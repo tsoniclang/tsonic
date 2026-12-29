@@ -356,7 +356,7 @@ export class Code {
             const method = this.method(item, position);
             this.labels(method.routine);
             this.text.out.text("def ");
-            this.text.out.text(method.name);
+            identifier(this.text.out, method.name);
             this.routine(method.routine, method, null);
         }
         this.text.out.depth -= 1;

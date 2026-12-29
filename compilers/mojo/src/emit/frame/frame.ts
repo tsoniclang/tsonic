@@ -61,6 +61,7 @@ export class Frame {
     samples: List<Snapshot>;
     loops: List<LoopBoundary>;
     loop: ExpressionId | null;
+    pendingReturn: ExpressionId | null;
     environment: ExpressionId | null;
     private segments: Uint32Vector;
     private resumes: Uint32Vector;
@@ -133,6 +134,7 @@ export class Frame {
         this.loops = createList<LoopBoundary>();
         this.loop = null;
         this.environment = null;
+        this.pendingReturn = null;
         this.segments = new Uint32Vector(0xffff_ffff);
         this.resumes = new Uint32Vector(0xffff_ffff);
         this.fields = zeros(rowCount(body.bindings));

@@ -1,3 +1,7 @@
+import { Binding } from "../../tree/binding.js";
+import { scalar } from "../../layout/union.js";
+import { Ordinary, Task, ConstructorBody, type Invocation } from "@program/targets/control/bodies";
+import { valueType } from "../types/typing.js";
 import { kindNever, kindVoid } from "@types/domains/domains";
 import { lexicalEnds, beginIntervals, endIntervals } from "../cleanup/ordered.js";
 import {
@@ -44,7 +48,6 @@ import {
 import { plainType } from "../../layout/shape.js";
 import { viewed } from "../adapters/view.js";
 import { holding, heldAs, type Frame } from "../frame/frame.js";
-import { Task, ConstructorBody, type Invocation } from "@program/targets/control/bodies";
 import { armOut } from "../values/arm.js";
 import { enterCleanup, enterScope } from "../cleanup/entries.js";
 import { type ExpressionKind, Projection, Field, SharedField, Read, Literal } from "@core/bodies/expressions";
@@ -538,6 +541,35 @@ function writeTraversal(
     complete(reading, frame, node.onBreak);
 }
 
+// Mojo 1.3 can crash lowering an early return through finally containing a Never call.
+// For a sole scalar return the continuation can read the saved result directly.
+function returnSlot(reading: Reading, frame: mut<Frame>, body: StatementRef): ExpressionId | null {
+    const result = reading.body.signature.result;
+    if (!is<Ordinary>(reading.body.form) || !result.mode.owned() || !scalar(reading.program.types.kind(result.type))) {
+        return null;
+    }
+    const suite: borrow<StatementKind<Use, Suspension, ItemDelivery>> = reading.body.statement(body).kind;
+    if (!is<Sequence>(suite) || rowCount(suite.children) !== 1) {
+        return null;
+    }
+    const statement = reading.body.statement(rowAt(suite.children, 0));
+    const last: borrow<StatementKind<Use, Suspension, ItemDelivery>> = statement.kind;
+    if (!statement.reachable || !is<ReturnValue<Use>>(last)) {
+        return null;
+    }
+    const operand: borrow<Use | null> = last.value;
+    if (
+        operand === null ||
+        reading.program.types.kind(reading.body.expression(operand.expression).type).same(kindNever)
+    ) {
+        return null;
+    }
+    const name = frame.link.tree.bindings.add(new Binding(null));
+    const type = valueType(frame.link, result.type);
+    frame.statement(new Variable(name, type, null));
+    return reference(frame.link.tree, name);
+}
+
 function writeProtected(reading: Reading, frame: mut<Frame>, id: StatementRef, node: Protected): void {
     const choice = node.handler;
     const finalizer = node.finalizer;
@@ -548,7 +580,11 @@ function writeProtected(reading: Reading, frame: mut<Frame>, id: StatementRef, n
         complete(reading, frame, node.after);
         return;
     }
+    const outer = frame.pendingReturn;
+    const slot = finishes && !catches ? returnSlot(reading, frame, node.body) : null;
+    frame.pendingReturn = slot;
     const code = inside(reading, frame, node.body);
+    frame.pendingReturn = outer;
     let handler: Handler | null = null;
     if (choice !== null && catches) {
         const error = choice.error;
@@ -580,6 +616,9 @@ function writeProtected(reading: Reading, frame: mut<Frame>, id: StatementRef, n
         }
     }
     frame.statement(new Protect(code, handler, final));
+    if (slot !== null) {
+        frame.statement(new Return(slot));
+    }
     if (stops) {
         // Only a native suspension can skip the terminal suite. It already returned.
         const binding = frame.link.runtime(runtimeUnreached);

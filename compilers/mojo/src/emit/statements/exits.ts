@@ -1,3 +1,24 @@
+import {
+    FinalizeAt,
+    type Suspension,
+    type Use,
+    MeasuredLength,
+    TestOnly,
+    EntryKey,
+    type Event,
+    AlwaysCheck,
+    BoundCheck,
+    BreakTo,
+    Closing,
+    ContinueAt,
+    Path,
+    Raise,
+    ReturnResult,
+    type Outcome,
+    type Departure,
+    type Pending,
+    type Arrival,
+} from "@program/targets/control/events";
 import { LoopBoundary, Crossing, heldAs, exposed, holding, type Frame } from "../frame/frame.js";
 import { appendRow, editRow, popRow, type List, rowAt, rowCount } from "@platform/list";
 import { integer, binary, reference, take, type ExpressionId } from "../frame/expression.js";
@@ -18,26 +39,6 @@ import { operatorEqual } from "../../tree/operator.js";
 import { projection, MachineTarget } from "@core/operations/machine";
 import { ownedPassing, PassingMode } from "@types/rows/type-rows";
 import { type ExpressionKind, Call } from "@core/bodies/expressions";
-import {
-    type Suspension,
-    type Use,
-    MeasuredLength,
-    TestOnly,
-    EntryKey,
-    type Event,
-    AlwaysCheck,
-    BoundCheck,
-    BreakTo,
-    Closing,
-    ContinueAt,
-    Path,
-    Raise,
-    ReturnResult,
-    type Outcome,
-    type Departure,
-    type Pending,
-    type Arrival,
-} from "@program/targets/control/events";
 import { type Target, type Invocation, Task } from "@program/targets/control/bodies";
 import { CallSignature } from "@core/storage/signature";
 import { contentType } from "../types/typing.js";
@@ -102,7 +103,10 @@ export function arrive(
         const type = reading.body.binding(payload).type;
         const given =
             pending.mode.owned() && followed(frame.link.tree, value) ? movedOut(frame.link, type, value) : value;
-        if (needsFrame(reading.body)) {
+        const slot = frame.pendingReturn;
+        if (slot !== null && is<FinalizeAt>(arrival)) {
+            frame.statement(new Assign(slot, given));
+        } else if (needsFrame(reading.body)) {
             finishStep(frame, given);
         } else if (is<Task>(reading.body.form)) {
             const answer = eagerAnswer(frame, given, false);

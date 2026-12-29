@@ -1,3 +1,5 @@
+import { typedAs, single, convert, arithmetic, relation, operands } from "../values/number.js";
+import { valueType, contentType } from "../types/typing.js";
 import { type List, rowAt, rowCount } from "@platform/list";
 import {
     type Event,
@@ -84,11 +86,9 @@ import { handoff as startTask, retained } from "../adapters/roots.js";
 import { complete, checkAt } from "../statements/exits.js";
 import { settleCaptures } from "../types/environment.js";
 import { plainFunction, valueOf } from "../types/receiver.js";
-import { contentType } from "../types/typing.js";
 import { armOut } from "../values/arm.js";
 import { filled } from "../values/array.js";
 import { constantOperand } from "../values/constant.js";
-import { single, convert, arithmetic, relation, operands } from "../values/number.js";
 import { showPart, join } from "../values/text.js";
 import { test, widen } from "../values/union.js";
 import { view } from "../values/view.js";
@@ -102,11 +102,12 @@ export function writeUse(reading: Reading, frame: mut<Frame>, use: Use): Express
         return null;
     }
     const kind: borrow<ExpressionKind<Use, Invocation, Suspension>> = node.kind;
+    const consumes = use.mode.owned() && !is<SelectOnly>(use.access) && !is<Lend>(use.access);
     if (is<Construct<Use>>(kind) && use.save !== null && use.save.position === kind.receiver.position) {
         const form = reading.program.types.kind(node.type);
         if (form.same(kindList) || form.same(kindArray)) {
             complete(reading, frame, use.observe);
-            return use.mode.owned() ? movedOut(frame.link, node.type, value) : value;
+            return consumes ? movedOut(frame.link, node.type, value) : value;
         }
     }
     // Extraction is the transfer. The projected payload no longer names a place.
@@ -116,7 +117,7 @@ export function writeUse(reading: Reading, frame: mut<Frame>, use: Use): Express
     let result = observed;
     if (saved !== null) {
         result = save(reading, frame, saved, observed);
-        if (use.mode.owned() && reading.body.binding(saved).mode.owned()) {
+        if (consumes && reading.body.binding(saved).mode.owned()) {
             result = movedOut(frame.link, node.type, result);
         }
     }
@@ -192,7 +193,12 @@ export function writeExpression(
 }
 
 function writeLiteral(reading: Reading, frame: mut<Frame>, id: ExpressionRef, node: Literal): ExpressionId | null {
-    return constantOperand(frame.link, reading.program, node.constant);
+    const value = constantOperand(frame.link, reading.program, node.constant);
+    if (!frame.link.tree.form(value).literal) {
+        return value;
+    }
+    const type = valueType(frame.link, reading.body.expression(id).type);
+    return typedAs(frame.link, type, value);
 }
 
 function writeRead(frame: mut<Frame>, id: ExpressionRef, node: Read): ExpressionId | null {
@@ -217,7 +223,11 @@ function writeProjection(
     if (is<Field>(part)) {
         const value = projectField(frame, type, part.position, base);
         const kind = reading.program.types.kind(type);
-        if (kind.same(kindList) || kind.same(kindArray) || (use !== null && is<SelectOnly>(use.access))) {
+        if (
+            kind.same(kindList) ||
+            kind.same(kindArray) ||
+            (use !== null && use.place !== null && is<SelectOnly>(use.access))
+        ) {
             return value;
         }
         const field = fieldAt(reading.program, type, part.position);
