@@ -42,7 +42,7 @@
       ]
     },
     {
-      "rule": "both conditional arms move and overwriting the moved place reinitializes it",
+      "rule": "overwriting a place after a conditional move ends only a surviving value and reinitializes the place",
       "cases": [
         {
           "name": "conditional-reinstall", "library": true, "boundary": true, "accepted": ["run"],
@@ -54,7 +54,11 @@
         },
         { "name": "both-conditional-arms-move-overwriting-2", "accepted": true },
         { "name": "both-conditional-arms-move-overwriting-3", "accepted": true },
-        { "name": "both-conditional-arms-move-overwriting-4", "accepted": true }
+        { "name": "both-conditional-arms-move-overwriting-4", "accepted": true },
+        {
+          "name": "empty-arm-reinstall", "library": true, "boundary": true, "accepted": ["run"],
+          "calls": [{"call": "run", "with": [true], "gives": [1, 3, 2, 1, 5], "evaluation": "CONST03"}, {"call": "run", "with": [false], "gives": [2, 3, 1, 5], "evaluation": "CONST03"}]
+        }
       ]
     }
   ]
