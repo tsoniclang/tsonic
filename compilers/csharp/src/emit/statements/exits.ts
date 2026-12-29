@@ -1,3 +1,4 @@
+import { signalCompleted, signalLeft } from "@program/targets/control/bodies";
 import { Task, AsyncSequence, SequenceBody } from "@program/targets/control/bodies";
 import type { ImplicitlyCopyable } from "@platform/core";
 import { distinct } from "../../tree/item.js";
@@ -20,7 +21,7 @@ import { child, writeStatement } from "./statement.js";
 import { Break, Continue, Declare, Assign, If, Try, BlockStatement, Goto, Label } from "../../tree/statement.js";
 import { Syntax, DefaultValue } from "../../tree/expression.js";
 import { Type } from "../../tree/type.js";
-import { eventAt, emitGroup } from "../frame/events.js";
+import { eventAt, emitGroup, handled } from "../frame/events.js";
 import { type Event, type Outcome, Path } from "@program/targets/control/events";
 import { Finish, ReturnResult, Raise, Closing } from "@program/targets/control/events";
 import { Return, Raise as Throw, Yield } from "../../tree/statement.js";
@@ -86,6 +87,7 @@ export function leaving(
             for (let j: uint32 = 0; j < count; j += 1) {
                 const group = rowAt(groups, j);
                 const outcome: borrow<Outcome | null> = event.at(group.representative).left;
+                handled(frame, event, group, signalLeft, outcome);
                 if (!is<Path>(outcome)) {
                     continue;
                 }
@@ -443,6 +445,8 @@ export function writeFallthrough(frame: mut<Frame>, source: Source, id: Statemen
         const choices = event.at(group.representative);
         const result: borrow<Outcome | null> = choices.completed;
         const implicit: borrow<Outcome | null> = choices.left;
+        handled(frame, event, group, signalCompleted, result);
+        handled(frame, event, group, signalLeft, implicit);
         const block = frame.routine.child();
         frame.routine.enter(block);
         if (is<Path>(result)) {

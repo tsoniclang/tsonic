@@ -2,11 +2,22 @@ import type { Frame } from "./frame.js";
 import { Type } from "../../tree/type.js";
 import { If } from "../../tree/statement.js";
 import { Reference, Syntax } from "../../tree/expression.js";
-import type { NativeGroup } from "@program/targets/control/cleanup";
-import { rowAt, rowCount } from "@platform/list";
+import { Arrive, type NativeGroup } from "@program/targets/control/cleanup";
+import { rowAt, rowCount, type List } from "@platform/list";
 import { StatementRef, type Point } from "@core/bodies/structure";
-import type { SelectedBody } from "@program/targets/control/bodies";
-import { type Event, Outcomes } from "@program/targets/control/events";
+import type { Source } from "./source.js";
+import {
+    type SelectedBody,
+    type Signal,
+    impossibleSignal,
+    nativeSignal,
+    writtenSignal,
+    signalCompleted,
+    signalFailed,
+    signalYes,
+    signalNo,
+} from "@program/targets/control/bodies";
+import { type Event, type Outcome, Path, Impossible, ContinueHere, Outcomes } from "@program/targets/control/events";
 
 export function eventAt(body: SelectedBody, point: Point): borrow<Event, body> {
     const node = point.node;
@@ -47,4 +58,54 @@ export function emitGroup(frame: mut<Frame>, event: Event, group: NativeGroup, c
 
 export function resumeAt(event: Event, index: uint32): borrow<Outcomes, event> {
     return event.at(index);
+}
+
+export function handled(
+    frame: mut<Frame>,
+    event: Event,
+    row: uint32 | NativeGroup,
+    signal: Signal,
+    answer: Outcome | null,
+): void {
+    if (answer !== null) {
+        const how = is<Impossible>(answer) ? impossibleSignal : is<ContinueHere>(answer) ? nativeSignal : writtenSignal;
+        frame.emission.handle(event, row, signal, how);
+    }
+}
+
+export function nativeEdges(frame: mut<Frame>, source: Source, events: List<Event>): void {
+    for (let i: uint32 = 0; i < rowCount(events); i += 1) {
+        const event = rowAt(events, i);
+        const groups = source.cleanup.nativeGroups(event);
+        for (let j: uint32 = 0; j < rowCount(groups); j += 1) {
+            const group = rowAt(groups, j);
+            nativeEdge(frame, source, event, group, signalCompleted);
+            nativeEdge(frame, source, event, group, signalFailed);
+            nativeEdge(frame, source, event, group, signalYes);
+            nativeEdge(frame, source, event, group, signalNo);
+        }
+    }
+}
+
+function nativeEdge(frame: mut<Frame>, source: Source, event: Event, group: NativeGroup, signal: Signal): void {
+    const row = event.at(group.representative);
+    const answer: borrow<Outcome | null> =
+        signal.bit === signalCompleted.bit
+            ? row.completed
+            : signal.bit === signalFailed.bit
+              ? row.failed
+              : signal.bit === signalYes.bit
+                ? row.yes
+                : row.no;
+    if (answer === null) {
+        return;
+    }
+    if (is<Impossible>(answer)) {
+        frame.emission.handle(event, group, signal, impossibleSignal);
+    } else if (
+        is<ContinueHere>(answer) ||
+        (is<Path>(answer) && is<Arrive>(source.cleanup.first(answer.transfer.entry)))
+    ) {
+        frame.emission.handle(event, group, signal, nativeSignal);
+    }
 }

@@ -108,7 +108,7 @@ export function writeBody(
     const requests = replace(layout.requests, new Requirements());
     const cleanup = projectCleanup(body, homes);
     const source = new Source(program, body, layout, move(cleanup));
-    let frame = new Frame(move(routine), move(homes), move(requests), site);
+    let frame = new Frame(move(routine), move(homes), move(requests), site, body.emission());
     reserveGuards(frame, source);
     initializeInputs(frame, signature);
     const initial: borrow<Suspension | null> = body.initial;

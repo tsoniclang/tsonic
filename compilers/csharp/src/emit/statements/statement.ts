@@ -27,7 +27,7 @@ import { Ordered } from "@program/targets/control/cleanup";
 import { unionRead, deliverValue } from "../values/union.js";
 import { Task, SequenceBody, AsyncSequence } from "@program/targets/control/bodies";
 import { Elements, Scalars, Producer } from "@core/bodies/statements";
-import { eventAt } from "../frame/events.js";
+import { eventAt, nativeEdges } from "../frame/events.js";
 import { mark } from "../frame/frame.js";
 import { writeUse, writeInto, writeStoredLoan, finishNever } from "../expressions/expression.js";
 import { checkBound } from "../expressions/places.js";
@@ -131,6 +131,7 @@ export function writeStatement(frame: mut<Frame>, source: Source, id: StatementR
     } else {
         throw new Error("Unknown selected statement");
     }
+    nativeEdges(frame, source, entry.events);
     frame.line = previous;
     frame.site = site;
 }

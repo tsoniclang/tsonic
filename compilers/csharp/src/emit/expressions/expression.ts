@@ -32,7 +32,7 @@ import { location, measured } from "./places.js";
 import { CopyValue, BoundCheck, MeasuredLength, Proven, TestOnly } from "@program/targets/control/events";
 import { Field, FieldGroup, Initializer, AppendRange, SharedField, Element, ArmValue } from "@core/bodies/expressions";
 import { mark } from "../frame/frame.js";
-import { eventAt } from "../frame/events.js";
+import { eventAt, nativeEdges } from "../frame/events.js";
 import { constantOperand, zeroArray } from "../values/constant.js";
 import { binaryNumber, unaryNumber, conversion } from "../values/number.js";
 import { unionRead, test, widenValue, deliverValue, coalesce } from "../values/union.js";
@@ -150,6 +150,7 @@ export function writeExpression(frame: mut<Frame>, source: Source, id: Expressio
             completeAt(frame, source, acquire);
         }
     }
+    nativeEdges(frame, source, entry.events);
     frame.line = previous;
     frame.site = site;
     frame.type = outer;

@@ -1,6 +1,7 @@
+import { signalCompleted, signalFailed } from "@program/targets/control/bodies";
 import type { ImplicitlyCopyable } from "@platform/core";
 import { selectNative } from "../statements/exits.js";
-import { eventAt, emitGroup } from "../frame/events.js";
+import { eventAt, emitGroup, handled } from "../frame/events.js";
 import { type Event, type Outcome, Path, Outcomes } from "@program/targets/control/events";
 import type { Point } from "@core/bodies/structure";
 import { Syntax } from "../../tree/expression.js";
@@ -141,6 +142,7 @@ export function completeAt(frame: mut<Frame>, source: Source, at: Point): void {
     }
     if (is<Outcomes>(event.outcomes)) {
         const path: borrow<Outcome | null> = event.at(0).completed;
+        handled(frame, event, 0, signalCompleted, path);
         if (is<Path>(path)) {
             enterCleanup(frame, source, path.transfer, null);
         }
@@ -150,6 +152,7 @@ export function completeAt(frame: mut<Frame>, source: Source, at: Point): void {
     for (let i: uint32 = 0; i < rowCount(groups); i += 1) {
         const group = rowAt(groups, i);
         const result: borrow<Outcome | null> = event.at(group.representative).completed;
+        handled(frame, event, group, signalCompleted, result);
         if (is<Path>(result)) {
             const block = frame.routine.child();
             frame.routine.enter(block);
@@ -165,6 +168,7 @@ export function failAt(frame: mut<Frame>, source: Source, event: Event): void {
     for (let i: uint32 = 0; i < rowCount(groups); i += 1) {
         const group = rowAt(groups, i);
         const failure: borrow<Outcome | null> = event.at(group.representative).failed;
+        handled(frame, event, group, signalFailed, failure);
         if (is<Path>(failure)) {
             const block = frame.routine.child();
             frame.routine.enter(block);

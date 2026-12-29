@@ -1,10 +1,11 @@
+import { signalClosed } from "@program/targets/control/bodies";
 import { SequenceBody } from "@program/targets/control/bodies";
 import { rowAt, rowCount } from "@platform/list";
 import { Type } from "../../tree/type.js";
 import type { Outcome } from "@program/targets/control/events";
 import { redirect } from "../statements/exits.js";
 import { Path, FinalizeAt } from "@program/targets/control/events";
-import { eventAt, emitGroup, resumeAt } from "../frame/events.js";
+import { eventAt, emitGroup, resumeAt, handled } from "../frame/events.js";
 import { enterCleanup } from "../cleanup/entries.js";
 import { Reference, Syntax } from "../../tree/expression.js";
 import { Evaluate, Yield, Assign, Declare, If, Try } from "../../tree/statement.js";
@@ -18,6 +19,7 @@ export function closeUnopened(frame: mut<Frame>, source: Source, initial: Suspen
         return;
     }
     const outcome: borrow<Outcome | null> = at.at(0).closed;
+    handled(frame, at, 0, signalClosed, outcome);
     if (is<Path>(outcome)) {
         const block = frame.routine.child();
         frame.routine.enter(block);
@@ -40,6 +42,7 @@ export function closePaused(frame: mut<Frame>, source: Source, wait: Suspension,
         return;
     }
     const closed: borrow<Outcome | null> = resumeAt(at, active.context).closed;
+    handled(frame, at, active.context, signalClosed, closed);
     if (!is<Path>(closed)) {
         return;
     }
@@ -71,7 +74,9 @@ export function emitOffer(frame: mut<Frame>, source: Source, wait: Suspension, v
         const group = rowAt(groups, i);
         const block = frame.routine.child();
         frame.routine.enter(block);
-        offerGroup(frame, source, wait, value, event.at(group.representative).closed);
+        const closed: borrow<Outcome | null> = event.at(group.representative).closed;
+        offerGroup(frame, source, wait, value, closed);
+        handled(frame, event, group, signalClosed, closed);
         frame.routine.leave();
         emitGroup(frame, event, group, rowCount(groups), block);
     }

@@ -1,3 +1,4 @@
+import { signalExhausted } from "@program/targets/control/bodies";
 import { rowAt, rowCount } from "@platform/list";
 import type { Storage } from "@program/targets/control/bodies";
 import { Variable } from "../../tree/routine.js";
@@ -9,7 +10,7 @@ import { elementOf } from "../values/array.js";
 import { Path, MoveValue } from "@program/targets/control/events";
 import { writeUse } from "../expressions/expression.js";
 import { suspend } from "../suspension/resume.js";
-import { eventAt, emitGroup } from "../frame/events.js";
+import { eventAt, emitGroup, handled } from "../frame/events.js";
 import { depart } from "./exits.js";
 import { Syntax } from "../../tree/expression.js";
 import { Declare, Evaluate } from "../../tree/statement.js";
@@ -59,6 +60,7 @@ export function exhaust(frame: mut<Frame>, source: Source, loop: Traversal<Use, 
         for (let i: uint32 = 0; i < rowCount(groups); i += 1) {
             const group = rowAt(groups, i);
             const outcome: borrow<Outcome | null> = at.at(group.representative).exhausted;
+            handled(frame, at, group, signalExhausted, outcome);
             if (is<Path>(outcome)) {
                 const block = frame.routine.child();
                 frame.routine.enter(block);

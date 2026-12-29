@@ -1,3 +1,4 @@
+import { signalCompleted, signalExhausted, signalFailed } from "@program/targets/control/bodies";
 import { completeAt, completedAt } from "../cleanup/entries.js";
 import type { Storage } from "@program/targets/control/bodies";
 import { rowAt, rowCount } from "@platform/list";
@@ -5,7 +6,7 @@ import { Task, SequenceBody, AsyncSequence } from "@program/targets/control/bodi
 import { Path, ErrorDelivery, ExhaustedDelivery, type Outcome } from "@program/targets/control/events";
 import { ReadyTask, AsyncTask, Direct, IteratorBody, GatedBody } from "../../tree/routine.js";
 import { Await } from "../../tree/expression.js";
-import { eventAt, resumeAt } from "../frame/events.js";
+import { eventAt, resumeAt, handled } from "../frame/events.js";
 import { depart } from "../statements/exits.js";
 import { closePaused } from "./close.js";
 import type { Frame } from "../frame/frame.js";
@@ -66,10 +67,13 @@ export function resume(
     const at = eventAt(source.body, point);
     const answer = resumeAt(at, active.context);
     if (is<ErrorDelivery>(delivery)) {
+        handled(frame, at, active.context, signalFailed, answer.failed);
         continueAt(frame, source, answer.failed);
     } else if (is<ExhaustedDelivery>(delivery)) {
+        handled(frame, at, active.context, signalExhausted, answer.exhausted);
         continueAt(frame, source, answer.exhausted);
     } else {
+        handled(frame, at, active.context, signalCompleted, answer.completed);
         continueAt(frame, source, answer.completed);
     }
 }

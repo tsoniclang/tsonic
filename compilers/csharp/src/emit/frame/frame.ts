@@ -1,3 +1,4 @@
+import type { Emission } from "@program/targets/control/bodies";
 import { internal } from "../../selection/diagnostic.js";
 import type { TypeId } from "@types/rows/type-rows";
 import type { Layout } from "../../layout/layout.js";
@@ -21,6 +22,7 @@ export class Frame {
     site: SourceSite;
     readonly homes: Homes;
     routine: Routine;
+    emission: Emission;
     finalizers: uint32[];
     issue: Refusal | null;
     line: Line;
@@ -58,7 +60,14 @@ export class Frame {
         return this.value(move(item), site);
     }
 
-    constructor(routine: owned<Routine>, homes: owned<Homes>, requests: owned<Requirements>, site: SourceSite) {
+    constructor(
+        routine: owned<Routine>,
+        homes: owned<Homes>,
+        requests: owned<Requirements>,
+        site: SourceSite,
+        emission: owned<Emission>,
+    ) {
+        this.emission = move(emission);
         this.requests = move(requests);
         this.site = site;
         this.issue = homes.issue;
@@ -117,6 +126,7 @@ export class Frame {
         if (issue !== null) {
             return issue;
         }
+        this.emission.check();
         const site = this.site;
         const { routine, requests, variants } = move(this);
         for (const policy of routine.endPolicies) {

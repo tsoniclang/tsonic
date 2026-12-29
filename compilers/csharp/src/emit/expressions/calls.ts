@@ -1,3 +1,4 @@
+import { signalReplacement, writtenSignal, nativeSignal } from "@program/targets/control/bodies";
 import type { Selection } from "@program/targets/control/select";
 import { finishValue } from "./places.js";
 import { CallSignature } from "@core/storage/signature";
@@ -139,8 +140,12 @@ function protectedCall(frame: mut<Frame>, source: Source, event: Event, call: ui
     for (let i: uint32 = 0; i < rowCount(groups); i += 1) {
         const choices = event.at(rowAt(groups, i).representative);
         const contents = choices.replacement;
-        if (contents !== null && !is<Arrive>(source.cleanup.first(contents))) {
-            replacement = true;
+        if (contents !== null) {
+            if (is<Arrive>(source.cleanup.first(contents))) {
+                frame.emission.handle(event, rowAt(groups, i), signalReplacement, nativeSignal);
+            } else {
+                replacement = true;
+            }
         }
         if (is<Path>(choices.failed)) {
             fails = true;
@@ -154,6 +159,7 @@ function protectedCall(frame: mut<Frame>, source: Source, event: Event, call: ui
             frame.routine.enter(arm);
             if (contents !== null && !is<Arrive>(source.cleanup.first(contents))) {
                 enterCleanup(frame, source, contents, new ContentCall(call));
+                frame.emission.handle(event, group, signalReplacement, writtenSignal);
             } else {
                 frame.emit(new Evaluate(call));
                 frame.performed = call;

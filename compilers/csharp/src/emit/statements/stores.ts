@@ -1,10 +1,11 @@
+import { signalReplacement, writtenSignal, signalCompleted } from "@program/targets/control/bodies";
 import { completeAt, enterCleanup } from "../cleanup/entries.js";
 import { Reference, type Expression } from "../../tree/expression.js";
 import { writeUse } from "../expressions/expression.js";
 import { rowCount } from "@platform/list";
 import { Arrive, Install, Action, StepRef } from "@program/targets/control/cleanup";
 import { rowAt } from "@platform/list";
-import { eventAt, emitGroup } from "../frame/events.js";
+import { eventAt, emitGroup, handled } from "../frame/events.js";
 import { Try, Assign } from "../../tree/statement.js";
 import type { Frame } from "../frame/frame.js";
 import type { Source } from "../frame/source.js";
@@ -30,11 +31,13 @@ export function replace(
         frame.routine.enter(arm);
         if (replacement === null) {
             const done: borrow<Outcome | null> = at.at(group.representative).completed;
+            handled(frame, at, group, signalCompleted, done);
             if (is<Path>(done)) {
                 enterCleanup(frame, source, done.transfer, null);
             }
             install(frame, source, node.install, location, prepared);
         } else {
+            frame.emission.handle(at, group, signalReplacement, writtenSignal);
             const entry = rowAt(source.cleanup.entries, replacement.position);
             const start = entry.start;
             let direct = false;

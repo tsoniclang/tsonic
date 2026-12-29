@@ -29,32 +29,21 @@ export class Alternatives {
         this.deliveries = new Map<uint32, Set<uint32>>();
         const facts: borrow<Facts> = selected.facts;
         const dispatch: borrow<Dispatch> = facts.dispatch;
-        let types = new Map<uint32, uint32>();
-        let externals = new Map<uint32, uint32>();
-        for (let i: uint32 = 0; i < program.types.count(); i += 1) {
-            const id = new Id<TypeRow>(i);
-            if (program.types.kind(id).same(kindCallable)) {
-                types.set(dispatch.nodes.value(id), i);
-            }
-        }
-        for (let i: uint32 = 0; i < program.externals(); i += 1) {
-            externals.set(dispatch.nodes.external(new Id<ExternalKey>(i)), i);
-        }
         for (let i: uint32 = 0; i < dispatch.count(); i += 1) {
-            const type = types.get(dispatch.target(i));
-            if (type === null) {
+            const link = dispatch.callable(i);
+            if (link === null) {
                 continue;
             }
-            const supplier = dispatch.source(i);
-            const external = externals.get(supplier);
-            if (external !== null) {
+            const type = link.type.position;
+            const supplier = link.supplier;
+            if (is<Id<ExternalKey>>(supplier)) {
                 if (!this.suppliers.containsKey(type)) {
                     this.suppliers.set(type, new Set<uint32>());
                 }
-                this.suppliers[type].insert(external);
-            } else if (supplier < facts.bodies.count) {
+                this.suppliers[type].insert(supplier.position);
+            } else {
                 this.add(type, supplier);
-                if (program.callableOnce(new Id<TypeRow>(type))) {
+                if (program.callableOnce(link.type)) {
                     this.consuming.insert(supplier);
                 }
             }
