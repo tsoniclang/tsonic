@@ -2,7 +2,7 @@ import { execFileSync } from "node:child_process";
 import { dirname, join, relative, resolve } from "node:path";
 import { checkEntry } from "./compare.mjs";
 import { describe, issue, problem, shape } from "./contract.mjs";
-import { assertSkeleton, fn, markdown } from "./tree.mjs";
+import { assertSkeleton, fn, markdown, sourceFiles, sourceTree } from "./tree.mjs";
 import { models, snapshot } from "./verify.mjs";
 import { newTexts, policy } from "./policy.mjs";
 
@@ -58,16 +58,21 @@ function reader(components) {
         }
         return name;
     };
-    const paths = components.map(c => ({
-        name: c.name,
-        source: local(c.source),
-        design: local(c.design),
-        root: dirname(local(c.design)),
-    }));
-    return ref => {
+    const paths = components.map(c => {
+        const { root, folders } = sourceTree(c.source);
+        const design = local(c.design);
+        const sourceRoot = folders[0] ? dirname(local(join(root, folders[0]))) : local(root);
+        return { name: c.name, source: { root: sourceRoot, folders }, design, root: dirname(design) };
+    });
+    return (ref, required = false) => {
         const files = blobs(
             ref,
-            paths.flatMap(c => [c.design, c.source, join(c.root, "HLD.md"), join(c.root, "hld")]),
+            paths.flatMap(c => [
+                c.design,
+                ...c.source.folders.map(folder => join(c.source.root, folder)),
+                join(c.root, "HLD.md"),
+                join(c.root, "hld"),
+            ]),
             cache,
         );
         function select(path, accepts = file => file.endsWith(".ts")) {
@@ -78,10 +83,17 @@ function reader(components) {
                     .map(([file, text]) => [file.slice(prefix.length), text]),
             );
         }
+        function source(path) {
+            const found = select(path);
+            if (required && !found.size) {
+                throw Error(path + " contains no TypeScript files at " + ref);
+            }
+            return found;
+        }
         return paths.map(c => ({
             name: c.name,
             design: select(c.design),
-            source: select(c.source),
+            source: sourceFiles(c.source, source),
             hld: select(c.root, name => name === "HLD.md" || (/^hld\/[^/]+$/.test(name) && markdown(name))),
             prose: select(c.design, markdown),
         }));
@@ -230,7 +242,7 @@ export async function history(components, range, moving) {
             findings.push({ ...f, commit: hash.slice(0, 12) });
         }
     }
-    const final = get(head);
+    const final = get(head, true);
     for (const c of final) {
         assertSkeleton(c.name + "/lld", c.prose.keys());
         if (!c.design.size || !c.source.size) {

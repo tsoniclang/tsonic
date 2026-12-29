@@ -65,6 +65,10 @@ export function addRoot(project: mut<SourceProject>, instance: string, module: s
     design();
 }
 
+export function includeModule(project: mut<SourceProject>, instance: string, module: string): void {
+    design();
+}
+
 export function addDriver(
     project: mut<SourceProject>,
     slot: string,
