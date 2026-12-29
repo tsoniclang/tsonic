@@ -58,6 +58,11 @@ Dynamic consumers may escape observation. A hint never authorizes removal.
 
 Check design modules together as library roots with Tsonic and the compiler's
 platform declarations. No source implementation fills a missing declaration.
+Resolve the compiler's implicit `common:prelude` names and explicit
+`common:text` imports through the real common library. Follow re-exports
+to their declarations and load each dependency once. For example, a
+`Map<string, uint32>` in a command signature must satisfy the key bound
+of the library's Map. A misspelled type or a bad key still fails.
 A function returning `int32` can call the supplied never-returning stub.
 Returning `"zero"` instead fails. Report invalid inputs and exhausted limits too.
 
