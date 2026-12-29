@@ -5,7 +5,7 @@ import { addExecutor, addFrame } from "./entry/executor.mjs";
 
 let api;
 before(async () => {
-    api = await bodyClient(["test/program/bodies/phase.tsonic.ts"]);
+    api = await bodyClient(["test/program/bodies/phase.tsonic.ts", "test/program/bodies/variants.tsonic.ts"]);
 });
 
 function compile(text, driver = null) {
@@ -631,6 +631,10 @@ test("a protected sequence completes directly at its finalizer", () => {
     const end = body.event(leave).outcomes.value.completed.value.transfer;
     assert.deepEqual(end.arrival.value.body, region.finalizer);
     assert.equal(end.continuation.length, 1);
+    const departure = explicitLeave(body, "ThrowValue");
+    assert.equal(api.variantReason(departure.pending.reason), "Raise");
+    assert.equal(api.variantArrival(departure.arrival), "Finish");
+    assert.ok(departure.pending.payload);
     checkNamedArrivals(body);
 });
 
@@ -661,4 +665,63 @@ test("a traversal in finally shares its local fallthrough and preserves the thre
         assert.deepEqual(row.completed.value.transfer.arrival.value, region.after);
     }
     checkNamedArrivals(body);
+});
+
+function leaveEvent(body, kind) {
+    const row = body.statements.filter(s => api.variantStatement(s.row.kind) === kind).at(-1);
+    return row.events.find(
+        event => api.phaseName(event.phase) === "Leave" && [event.outcomes.value].flat().some(o => o.left),
+    );
+}
+
+function explicitLeave(body, kind) {
+    const row = leaveEvent(body, kind).outcomes.value;
+    assert.ok(!Array.isArray(row));
+    assert.deepEqual(row.context, { waiting: [], closing: [] });
+    const path = row.left.value.transfer;
+    assert.deepEqual(path.context, row.context);
+    assert.deepEqual(path.continuation, []);
+    return path;
+}
+
+test("an overriding return keeps operand evaluation contextual until the leave", () => {
+    const body = compile(`
+        function compute(n: int32): int32 {
+            if (n < 0) throw new Error("operand");
+            return n + 1;
+        }
+        export function run(n: int32): int32 {
+            try { if (n === 1) return 1; throw new Error("first"); }
+            finally { return compute(n); }
+        }
+    `)();
+    const call = body
+        .named("call")
+        .find(row => body.source.slice(row.row.site.start, row.row.site.end) === "compute(n)");
+    const cases = body.event(call.value.invoke).outcomes.value;
+    assert.equal(cases.length, 2);
+    for (const row of cases) {
+        assert.equal(row.context.waiting.length, 1);
+        assert.ok(row.failed.value.transfer);
+    }
+    const transfer = explicitLeave(body, "ReturnValue");
+    assert.equal(api.variantReason(transfer.pending.reason), "ReturnResult");
+    assert.ok(transfer.pending.payload);
+});
+
+test("a caught throw in finally preserves the still active transfer", () => {
+    const body = compile(`
+        export function run(n: int32): int32 {
+            try { if (n === 1) return 1; throw new Error("first"); }
+            finally {
+                try { throw new Error("other"); } catch (e) {}
+            }
+        }
+    `)();
+    const rows = leaveEvent(body, "ThrowValue").outcomes.value;
+    assert.equal(rows.length, 2);
+    for (const row of rows) {
+        assert.equal(row.context.waiting.length, 1);
+        assert.equal(api.variantArrival(row.left.value.transfer.arrival), "CatchAt");
+    }
 });
