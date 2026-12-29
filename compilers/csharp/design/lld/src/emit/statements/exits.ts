@@ -49,7 +49,7 @@ function openJoin(frame: mut<Frame>, last: StatementRef, entry: Event): void {
 }
 
 /** [lld] An entering direct transfer saves the payload before cleanup and records FinalizeAt.context before leaving the protected block. The normal entry needs no jump. */
-function redirect(
+export function redirect(
     frame: mut<Frame>,
     destination: FinalizeAt,
     payload: uint32 | null,

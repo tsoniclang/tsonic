@@ -557,6 +557,58 @@ handle. Dispose after either is a no-op. Do not retain the old
 the published reader. No interface conversion of these structs is
 required.
 
+### Closing an offer that enters an overriding finalizer
+
+The closed departure at the current offer supplies its first arrival.
+When that arrival is a `FinalizeAt` for an active explicit join of
+`Protected.leavesFinalizer`, CLR disposal alone skips the code after
+the yield. Mark only that offer for resumption. The writer records
+`Routine.resumeOnClose` if it emits such an offer. It uses the
+existing iterator activation even with no unopened duties. With an
+empty unopened close it exits immediately on `Interrupted` before
+executing any source statement.
+
+The ordinary runtime has one disposal operation in each iterator base.
+
+```cs
+// async/Sequence.cs on Iterator<T>
+protected virtual void CloseCurrent(IEnumerator<T> active)
+// async/AsyncSequence.cs on AsyncIterator<T>
+protected virtual void CloseCurrent(IAsyncEnumerator<T> active)
+```
+
+The sync default calls `Dispose`. The async default calls `DisposeAsync`
+and consumes its completed result. Suspension here is an invariant error.
+The existing close paths set `Interrupted`, preserve unopened behavior,
+settle any outstanding move first and call this operation at disposal.
+There is no additional field or conditional in either ordinary iterator.
+Registration is detached before close, so a second close does nothing.
+
+Only a generated activation with `resumeOnClose` declares a private
+Boolean and overrides `CloseCurrent`. The writer evaluates the offered
+value first. It sets the Boolean immediately before that yield. The
+first instruction after it checks `Interrupted`. Normal resumption clears
+the Boolean before further source work. On close the override consumes
+the Boolean before one move. For sync this is `MoveNext()`. For async
+this is `MoveNextAsync()`, whose result must be complete and is read
+once. A new item or suspension is an invariant error. Always call
+`base.CloseCurrent(active)` in a CLR finally. An ordinary yield inside
+the same activation leaves the Boolean clear and goes directly to
+disposal. No other activation has an override.
+
+The interrupted branch enters the exact closed cleanup, including
+the claim of the delivered item, and jumps to `FinalizeAt.context`
+at the existing join. A surviving close ends iteration. A replacement
+follows its own destination, including code after a loop when a
+finalizer breaks out of it. A fault escapes to the closer through
+the existing fault path. No exception is used for a loop jump.
+
+Exercise both iterator kinds before the first item, at a plain
+offer and at a protected offer. Check that closing twice has no
+additional effect, a throwing finalizer reaches the closer and no
+next request runs. In `sequence-regions-at-suspensions`, closing at
+one produces `[11, 1]`. Closing at two produces `[11, 1, 12, 2, 99]`.
+
 ### Machine and release expressions
 
 `MachineTarget.type` is the selected collection type for Pop. Read
