@@ -1,3 +1,4 @@
+import { unionInput } from "../values/union.js";
 import {
     Impossible,
     Outcomes,
@@ -227,7 +228,10 @@ function writeDeclare(reading: Reading, frame: mut<Frame>, id: StatementRef, nod
         if (value === null) {
             return;
         }
-        save(reading, frame, node.binding, value);
+        const input = reading.body.expression(initial.expression).type;
+        const target = reading.body.binding(node.binding);
+        const given = unionInput(frame, input, target.type, target.mode.owned(), value);
+        save(reading, frame, node.binding, given);
         complete(reading, frame, initial.handoff);
     }
     complete(reading, frame, node.complete);
@@ -663,8 +667,12 @@ function writeReturnValue(reading: Reading, frame: mut<Frame>, id: StatementRef,
                 return;
             }
             const output = reading.body.signature.result;
+            const source = reading.body.expression(result.expression).type;
+            const given = is<Ordinary>(reading.body.form)
+                ? unionInput(frame, source, output.type, output.mode.owned(), observed)
+                : observed;
             const held = heldAs(frame.link, output.type, output.mode);
-            value = holding(frame.link, observed, held);
+            value = holding(frame.link, given, held);
         }
     }
     if (!leaving(reading, frame, id, value)) {

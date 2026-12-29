@@ -1,10 +1,10 @@
+import { readView, valueOf } from "../types/receiver.js";
+import { requirePlace, runtimeCall } from "../adapters/apply.js";
 import type { uint32, mut } from "@platform/core";
 import { kindSlice } from "@types/domains/domains";
 import { memberName } from "../../layout/view.js";
 import { runtimeNewobject, runtimeObjectof, runtimeViewobject } from "../../runtime/catalog.js";
 import { counted } from "../adapters/view.js";
-import { runtimeCall } from "../adapters/apply.js";
-import { valueOf } from "../types/receiver.js";
 import { invoke, member, type ExpressionId } from "../frame/expression.js";
 import type { Frame } from "../frame/frame.js";
 import { IdList } from "@base/identity/list";
@@ -15,7 +15,14 @@ import type { DeliveryId } from "@core/storage/key";
 export function view(frame: mut<Frame>, delivery: DeliveryId, value: ExpressionId): ExpressionId {
     const row = frame.link.program.delivery(delivery);
     const number = frame.link.names.callables.delivery(delivery);
-    if (frame.link.program.types.kind(row.concrete).same(kindSlice)) {
+    const slice = frame.link.program.types.kind(row.concrete).same(kindSlice);
+    if (frame.link.names.callables.receivers(row.seen) !== 0) {
+        if (!slice) {
+            requirePlace(frame.link, value);
+        }
+        return readView(frame.link, row.seen, number, value, slice);
+    }
+    if (slice) {
         const kept = frame.temporary(value, false);
         const object = runtimeCall(frame.link, runtimeViewobject, kept);
         const count = counted(frame.link, kept);

@@ -1,9 +1,8 @@
-import { heldAs, holding, type Frame } from "../frame/frame.js";
-import type { Reading } from "../frame/source.js";
-import { is, type uint32, type mut } from "@platform/core";
-import { rowAt, rowCount } from "@platform/list";
-import { SharedField } from "@core/bodies/expressions";
+import { type borrow, is, type uint32, type mut } from "@platform/core";
+import { type ExpressionKind, Read, SharedField } from "@core/bodies/expressions";
+import type { Invocation } from "@program/targets/control/bodies";
 import {
+    type Suspension,
     FieldPath,
     ArmPath,
     SavedIndex,
@@ -13,8 +12,13 @@ import {
     type Location,
     type Use,
 } from "@program/targets/control/events";
+import { loanForm, loanValue } from "../../layout/loan.js";
+import { kindUnion, kindArray, kindList } from "@types/domains/domains";
+import { copiedArm, armOut } from "../values/arm.js";
+import { heldAs, holding, type Frame } from "../frame/frame.js";
+import type { Reading } from "../frame/source.js";
+import { rowAt, rowCount } from "@platform/list";
 import type { TypeId } from "@types/rows/type-rows";
-import { kindArray, kindList } from "@types/domains/domains";
 import { fieldName, fieldAt } from "../../layout/class.js";
 import { plainType } from "../../layout/shape.js";
 import { Subscript } from "../../tree/expression.js";
@@ -22,7 +26,6 @@ import { Assign, Evaluate, Variable } from "../../tree/statement.js";
 import { runtimeBox } from "../../runtime/catalog.js";
 import { contentType } from "../types/typing.js";
 import { constantOperand } from "../values/constant.js";
-import { armOut } from "../values/arm.js";
 import { movedOut, onward } from "../slots/moved.js";
 import {
     reference,
@@ -94,6 +97,12 @@ export function observe(reading: Reading, frame: mut<Frame>, use: Use, value: Ex
         }
         return movedOut(frame.link, type, value);
     }
+    if (reading.program.types.kind(type).same(kindUnion) && readCarrier(reading, use)) {
+        const form = loanForm(reading.program, type, false);
+        if (!form.same(loanValue)) {
+            return copiedArm(frame.link, type, form, value);
+        }
+    }
     if (plainType(frame.link.program, type)) {
         return value;
     }
@@ -158,4 +167,17 @@ export function projectField(frame: mut<Frame>, type: TypeId, position: uint32, 
     const field = fieldAt(frame.link.program, type, position);
     const name = fieldName(frame.link.program, type, field.name);
     return member(frame.link.tree, value, name);
+}
+
+export function readCarrier(reading: Reading, use: Use): boolean {
+    const kind: borrow<ExpressionKind<Use, Invocation, Suspension>> = reading.body.expression(use.expression).kind;
+    if (!is<Read>(kind)) {
+        return false;
+    }
+    const root = kind.root;
+    if (!is<BindingRef>(root)) {
+        return false;
+    }
+    const mode = reading.body.binding(root).mode;
+    return !mode.owned() && !mode.mutable();
 }

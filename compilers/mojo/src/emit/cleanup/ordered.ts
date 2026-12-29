@@ -17,7 +17,7 @@ import { directEntries, passThrough, onFailure } from "../statements/exits.js";
 import type { Reading } from "../frame/source.js";
 import { rowAt, rowCount } from "@platform/list";
 import { If, Protect } from "../../tree/statement.js";
-import { applyChanges, writeEnd, guard } from "./ends.js";
+import { applyChanges, orderedEnd, guard } from "./ends.js";
 import type { Frame } from "../frame/frame.js";
 
 export function writeOrdered(
@@ -69,7 +69,7 @@ function suffix(
             frame.begin();
         }
         applyChanges(frame, end.before);
-        writeEnd(reading, frame, end.work, end.site, installation);
+        orderedEnd(reading, frame, end, installation);
         if (flag !== null) {
             const body = frame.end();
             const condition = guard(frame, flag);
@@ -159,7 +159,7 @@ function terminalEnds(reading: Reading, frame: mut<Frame>, order: Ordered, first
         const place = frame.home(id);
         const occupied = method0(frame.link.tree, place, "there");
         frame.begin();
-        writeEnd(reading, frame, end.work, end.site, null);
+        orderedEnd(reading, frame, end, null);
         const release = frame.end();
         frame.statement(new If(occupied, release, null));
         if (protect) {
@@ -283,7 +283,7 @@ export function endIntervals(reading: Reading, frame: mut<Frame>, scope: ScopeRe
         const end = rowAt(order.ends, i);
         const body = frame.end();
         frame.begin();
-        writeEnd(reading, frame, end.work, end.site, null);
+        orderedEnd(reading, frame, end, null);
         const after = frame.end();
         frame.statement(new Protect(body, null, after));
     }

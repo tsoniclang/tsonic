@@ -1,11 +1,20 @@
+import {
+    EndValue,
+    type OrderedEnd,
+    EndRange,
+    EndOffer,
+    ReleaseStorage,
+    type End,
+} from "@program/targets/control/cleanup";
+import { dispatched } from "../../layout/union.js";
+import { runtimeUnreached, runtimeTakefrom, runtimeDetachafter } from "../../runtime/catalog.js";
+import { Handler, Protect, Assign, If, Evaluate } from "../../tree/statement.js";
+import { reference, invoke0, member, method0, truth, take, unary, type ExpressionId } from "../frame/expression.js";
 import { followed, still, movedOut } from "../slots/moved.js";
 import type { Installation } from "../statements/stores.js";
-import { Assign, If, Evaluate } from "../../tree/statement.js";
 import { receiver, type Expression } from "../../tree/expression.js";
-import { member, method0, truth, take, unary, type ExpressionId } from "../frame/expression.js";
 import { BindingRef } from "@core/bodies/structure";
 import { Deref, type Guard, BoundCheck, Location, type Change } from "@program/targets/control/events";
-import { runtimeTakefrom, runtimeDetachafter } from "../../runtime/catalog.js";
 import { runtimeCall, runtimeCall2 } from "../adapters/apply.js";
 import { move, type borrow, is, Error, type uint32, type mut } from "@platform/core";
 import type { Reading } from "../frame/source.js";
@@ -15,7 +24,6 @@ import { IdList } from "@base/identity/list";
 import type { InstanceKey } from "@core/storage/key";
 import type { ConstantId } from "@core/storage/constant";
 import { rowAt, rowCount, type List } from "@platform/list";
-import { EndRange, EndOffer, ReleaseStorage, type End } from "@program/targets/control/cleanup";
 import { operatorNot } from "../../tree/operator.js";
 import { foreignCall } from "../adapters/foreign.js";
 import { location } from "../expressions/places.js";
@@ -167,4 +175,33 @@ export function checkedValue(reading: Reading, frame: mut<Frame>, value: Locatio
         return location(reading, frame, value);
     }
     return constantOperand(frame.link, reading.program, value);
+}
+
+export function orderedEnd(
+    reading: Reading,
+    frame: mut<Frame>,
+    end: OrderedEnd,
+    installation: Installation | null,
+): void {
+    const work: borrow<End> = end.work;
+    const wider =
+        !end.fails &&
+        is<EndValue>(work) &&
+        work.hook === null &&
+        dispatched(reading.program.types.kind(work.type)) &&
+        frame.link.layout.releasing.throws(work.type);
+    if (!wider) {
+        writeEnd(reading, frame, work, end.site, installation);
+        return;
+    }
+    frame.begin();
+    writeEnd(reading, frame, work, end.site, installation);
+    const body = frame.end();
+    frame.begin();
+    const binding = frame.link.runtime(runtimeUnreached);
+    const stop = reference(frame.link.tree, binding);
+    const failed = invoke0(frame.link.tree, stop);
+    frame.statement(new Evaluate(failed, true));
+    const handler = frame.end();
+    frame.statement(new Protect(body, new Handler(null, handler), null));
 }
