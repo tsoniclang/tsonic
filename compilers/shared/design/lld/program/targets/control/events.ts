@@ -585,7 +585,9 @@ export class EventSite implements ImplicitlyCopyable {
     readonly site: SourceSite;
     /** [lld] Supply `Event.reachable` at construction. */
     readonly reachable: boolean;
-    constructor(point: Point, phase: Phase, site: SourceSite, reachable: boolean) {
+    /** [lld] Supply Event.resumesWaiting at construction. */
+    readonly resumesWaiting: boolean;
+    constructor(point: Point, phase: Phase, site: SourceSite, reachable: boolean, resumesWaiting: boolean) {
         design();
     }
 }
@@ -600,6 +602,14 @@ export class Event {
     readonly site: SourceSite;
     /** [lld] Whether control can reach this phase. */
     readonly reachable: boolean;
+    /** [lld]
+     * True only at a reachable finalizer fallthrough with at least one
+     * completion, exactly when every completed outcome simply resumes its
+     * own waiting transfer unchanged. No extra end, install, guard change
+     * or other work may intervene. Preserve the individual outcomes. A
+     * native finally can end here without choosing a representative context.
+     */
+    readonly resumesWaiting: boolean;
     /** [lld] Exact bound operands and policy, another selected fault, or no check. */
     readonly check: Fault | BoundCheck | null;
     /** [lld] Changes performed on completion of the phase. */
