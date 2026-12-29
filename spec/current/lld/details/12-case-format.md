@@ -32,11 +32,21 @@ The reader rejects unknown fields of a case or diagnostic and unknown dimensions
 | `modules` | a list of `{ instance, module, logical, path, text or bytes, form }`. `bytes` is base64 for texts that are not UTF-8. With `form: true` the reader supplies a common form. | `source` is present or the reader loads it from the case file |
 | `roots` | a list of `[instance, module]` | `[["app", "entry"]]` |
 | `library` | `true` for a library | an application |
+| `graph` | Only `true`. Include the five modules of the installed graph fixture. | no reader package |
 | `ambient` | The `autoImport` lists by package instance. Preserve an explicit empty list. | `["lang:all"]` in shared cases |
 | `maps` | a list of `[instance, specifier, [instance, module]]` | none |
 | `libraries` | a list of described modules: `{ instance, module, native, content, items, refers, passes, omitted }` | none |
 | `statements` | further calls of the interface after all others, each `[function, input, …]`, for statements that are wrong | none |
 | `limits` | the limits that matter, by dimension | the shared case budgets in `read.mjs`, including 10000 diagnostics |
+
+**Graph fixture.** Only `projectOf` expands `graph: true`. Take the five
+modules of `test/project/graph-schema.mjs` in its reader instance with
+its own module names. Map the application import `foreign` to the
+fixture's entry. The case imports the declarations by name. No graph
+name is implicit or selected by the runner. Each compiler sees the same
+ordinary project, including the same origins and source limits. Reject
+any other value for graph and any duplicate module identity in reader.
+A case without the field gets no additional module, mapping or cost.
 
 The corpus reader supplies `lang:all` once per source instance when
 the case omits `ambient`. A case about imports or the setting itself
