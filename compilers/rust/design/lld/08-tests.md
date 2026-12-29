@@ -167,14 +167,10 @@ starts another. Call a Rust export without a selected executor.
   `storage/function.rs` use 1,024 nodes. This grows the pending work vector
   repeatedly. Each walk checks every visit. Native runs still use 300,000
   or 1,000,000 nodes.
-- Run `events::tests::immediate_exit_runs_once_even_when_the_hook_exits`
-  and `events::tests::unhandled_background_error_sets_status_and_prints_its_own_line`
-  natively. Both require a subprocess and its exit status.
-- Run `turns::tests::a_stalled_entry_stays_pending_until_an_inbox_notification`
-  natively for the blocking thread park.
-- Run `wait::signal_tests::idle_time_belongs_to_the_installed_loop`
-  natively. Miri can advance its virtual clock to the deadline before an
-  actual blocking wait. The timer and idle counter both use `Instant`.
+- Check a failing owner in two native subprocesses. Explicit release
+  returns the failure to the caller and the process exits successfully.
+  Abandoning the same owner prints the failure once and aborts the process.
+  Both paths must run without an ambient executor.
 - Run `number_text::tests::narrow_round_trips` natively over all 65,536 bit
   patterns for both F16 and BF16. It checks the value after printing and
   parsing each finite input. The first 16 patterns alone took 11.956 s under
@@ -184,19 +180,7 @@ starts another. Call a Rust export without a selected executor.
   `parse` (ties and near ties, F16 overflow and signed underflow).
   Neither test checks the combined text round trip. Both models also run
   `small::tests::round_trip` through binary64, without text.
-- The pinned Miri rejects `EPOLLONESHOT` at `epoll_ctl` on Linux. Run the
-  following nine tests natively for that reason. **Miri does not check the
-  unsafe code in `async/poller.rs`.**
-  - `poller::tests::dropped_future_removes_interest_and_handler_error_reaches_loop`
-  - `poller::tests::interrupt_before_close_and_immediate_descriptor_reuse`
-  - `poller::tests::interrupt_frees_both_keys_before_dispatch`
-  - `poller::tests::interrupted_registration_cannot_fire_its_replacement`
-  - `poller::tests::one_wait_per_direction`
-  - `poller::tests::peer_close_and_worker_wakeup`
-  - `poller::tests::persistent_handler_rearms_until_it_reports_an_error`
-  - `poller::tests::ready_both_directions_survive_either_registration_order`
-  - `poller::tests::unannounced_close_is_a_watch_failure_even_on_future_drop`
-- Tests starting pool workers join them on exit. Keep Miri leak checks on except for the separate invocation of `start::tests::forgotten_future_cannot_resume_a_read_or_its_child`. This one deliberately forgets a future and proves only that neither it nor its child resumes a read.
+- Keep leak checks enabled for every interpreted group.
 - **What Miri proves**: each run has no undefined behaviour under the model, reads nothing without a value, and gives back all blocks. It says nothing about ways that no test takes.
 - **A forgotten release** is no error for Rust. It is found by the trace of releases that a program prints, by the count of blocks, and by Miri.
 - **Warnings.** The output is built with the `allow` lines of [part 1](01-output.md#9-files-of-a-build), and any other warning fails.
