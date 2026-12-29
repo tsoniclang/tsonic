@@ -172,7 +172,9 @@ class Row {
 class Row {
     items: int32[];
     constructor() { this.items = [3, 4]; }
-    [operators.iterate](this: Row): origins<Walk, this> { return new Walk(this.items); }
+    [operators.iterate](this: Row): origins<Walk, this> {
+        return new Walk(this.items);
+    }
 }
 
 export function last(): int32 {

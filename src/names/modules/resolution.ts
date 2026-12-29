@@ -209,7 +209,7 @@ export class VisibleNames {
             if (label === "TypeReference") return graph.reference;
             if (label === "TypeAst") return graph.result;
         }
-        const own = this.declared.heads.language(this.syntax, label);
+        const own = this.declared.heads.language(label);
         return own === null ? null : own.type;
     }
 
@@ -242,11 +242,10 @@ export class VisibleNames {
             "Import TypeAst, TypeReference and FunctionAst from one graph schema."));
     }
 
-    // Notes the first name that leads to the source of the language.
-    lead(this: mut<VisibleNames>, site: NodeId, type: TypeTarget | null, value: ValueBinding | null): void {
-        if (!this.declared.heads.ofLanguage(this.syntax, type, value)) return;
+    // Only uses of the graph vocabulary need the embedded signatures.
+    quote(this: mut<VisibleNames>, site: NodeId): void {
+        this.requestGraph(site);
         if (this.rows.language === null) this.rows.language = site;
-        if (is<CoreDeclaration>(type) || is<Family>(value)) this.requestGraph(site);
     }
 
     value(owner: DeclarationId, site: NodeId): ValueBinding | null {
@@ -262,12 +261,22 @@ export class VisibleNames {
 
     // Notes that the declaration needs an answer while the compiler runs.
     asks(this: mut<VisibleNames>, owner: DeclarationId, site: NodeId, value: CoreDeclaration): void {
+        // The computed-text check reports forbidden requests at the written name.
+        if (this.syntax.computed(site)) return;
+        if (value.isQuotedAccess()) {
+            this.quote(site);
+            const file = this.syntax.language();
+            const name = file === null ? null : this.syntax.file(file).findName(value.name);
+            const family = name === null ? null : this.declared.heads.value(name, true);
+            if (!is<Family>(family)) throw new Error("Missing ast signatures");
+            this.rows.values.exchange(site, family);
+            return;
+        }
         if (!value.isComptimeOperation() && !value.isCodeOperation()) return;
         this.rows.required.insert(owner.position, 0, 0);
         if (!value.isCodeOperation()) return;
-        this.requestGraph(site);
+        this.quote(site);
         this.rows.makes = true;
-        if (this.rows.language === null) this.rows.language = site;
     }
 
     // In a text of `code` a type parameter stands for a closed type, which can be a class.

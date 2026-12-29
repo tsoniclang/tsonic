@@ -59,7 +59,9 @@ character with a zero-based offset.
 
 ```ts {file="index.ts" project="marks"}
 type Problem = { flags: boolean, offset: uint32, reason: string };
-type Result = { value: uint32, error: null } | { value: null, error: Problem };
+type Result =
+    | { value: uint32, error: null }
+    | { value: null, error: Problem };
 
 export function literal(pattern: string, flags: string): Result {
     let n: uint32 = 0;

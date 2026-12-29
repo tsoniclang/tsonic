@@ -138,7 +138,9 @@ An `OperationAst` gives the operation name, its inputs and its type. The input o
 ```ts {file="rule.ts" call='rule()' gives='"stock greaterOrEqual 5"'}
 import { comptime } from "lang:comptime";
 import { ast } from "lang:ast";
-import { ExpressionAst, FieldRead, WrittenValue, OperationAst } from "common:ast";
+import {
+    ExpressionAst, FieldRead, WrittenValue, OperationAst
+} from "common:ast";
 
 type Product = { stock: int32 };
 
@@ -175,7 +177,9 @@ Two [overloads](../functions/overloads.md) let callers choose. An arrow written 
 ```ts {file="columns.ts" call='labels()' gives='"Code, stock"'}
 import { comptime } from "lang:comptime";
 import { ast } from "lang:ast";
-import { FunctionAst, ExpressionAst, InputRead, FieldRead } from "common:ast";
+import {
+    FunctionAst, ExpressionAst, InputRead, FieldRead
+} from "common:ast";
 
 type Product = { stock: int32 };
 

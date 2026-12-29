@@ -113,7 +113,9 @@ Put the next two files under `src` of a [program](../modules/programs.md). The l
 ```ts {file="filter.ts" project="query"}
 import { comptime, code } from "lang:comptime";
 import { ast } from "lang:ast";
-import { TypeReference, ExpressionAst, InputRead, FieldRead, OperationAst } from "common:ast";
+import {
+    TypeReference, ExpressionAst, InputRead, FieldRead, OperationAst
+} from "common:ast";
 
 export type Product = { name: string, stock: int32, cents: int32 };
 type Comparison = { column: string, symbol: string };

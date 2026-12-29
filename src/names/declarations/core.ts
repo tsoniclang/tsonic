@@ -189,6 +189,7 @@ export function typeRole(binding: CoreDeclaration | null): CoreDeclaration | nul
 export function valueRole(binding: CoreDeclaration | null): CoreDeclaration | null {
     if (binding === null) return null;
     const meaning = binding.meaning;
+    if (binding.isQuotedAccess()) return binding;
     if (is<Library>(meaning)) return meaning.constructible() ? binding : null;
     return is<Qualifier>(meaning) || binding.isCapability() ? null : binding;
 }

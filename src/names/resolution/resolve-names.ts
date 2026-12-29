@@ -193,7 +193,7 @@ export class Resolver {
             return true;
         }
         this.names.rows.inputs.types.exchange(site, target);
-        this.names.lead(site, target, null);
+        if (is<CoreDeclaration>(target) && target.isQuotedAccess()) this.names.quote(site);
         if (!data.role.same(typeHeadName)) return true;
         return this.application(owner, new Id<Node>(site.position - 1), target);
     }
@@ -233,7 +233,6 @@ export class Resolver {
             : constructing ? this.names.constructing(owner, site) : this.names.value(owner, site);
         if (this.names.reports.stopped()) return false;
         this.names.rows.values.exchange(site, value);
-        this.names.lead(site, null, value);
         if (is<CoreDeclaration>(value)) this.names.asks(owner, site, value);
         if (constructing) this.constructorInputs(owner, site, value);
         else if (this.arrows.count() !== 0) {
@@ -423,7 +422,8 @@ export class Resolver {
         const language = this.names.syntax.language();
         const count = this.names.syntax.count();
         const end = language === null ? count : this.names.syntax.file(language).start;
-        this.names.rows.language = this.names.links.language;
+        // An import or re-export can carry ast without requesting its graph.
+        // Only a use supplies a home for the embedded signatures.
         if (!this.nodes(0, end) || this.names.rows.missingGraph) return false;
         const place = this.names.rows.language;
         if (place !== null) {

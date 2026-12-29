@@ -5,10 +5,10 @@ import { Contract, ModuleConstant, Routine } from "../../syntax/nodes/declaratio
 import type { NameId, NodeId } from "../../syntax/nodes/node.js";
 import { PartName } from "../../syntax/nodes/parts.js";
 import type { Syntax } from "../../syntax/tree/tree.js";
-import { type CoreCatalog, CoreDeclaration, typeRole, valueRole } from "../declarations/core.js";
+import { type CoreCatalog, typeRole, valueRole } from "../declarations/core.js";
 import { type DeclarationId, exported } from "../declarations/declaration.js";
 import { ClassValue, ConstantValue, DeclaredType, Families, Family, firstSource, Targets,
-    type SourceValue, type TypeTarget, type ValueBinding } from "../declarations/symbol.js";
+    type SourceValue } from "../declarations/symbol.js";
 
 // Project name ids already distinguish identical spellings in different modules.
 export class Heads {
@@ -48,27 +48,11 @@ export class Heads {
         return null;
     }
 
-    // The language's own meaning of a name. Its source has what the compiler does not have by itself.
-    language(syntax: Syntax, name: string): Targets | null {
+    // Links carry the catalog identity. The ast signatures belong to a graph
+    // request and can disappear if the program only passes the name on.
+    language(name: string): Targets | null {
         const binding = this.core.lookup(name);
-        const type = binding === null ? null : typeRole(binding);
-        const value = binding === null ? null : valueRole(binding);
-        const file = syntax.language();
-        const key = file === null ? null : syntax.file(file).findName(name);
-        if (key === null) return binding === null ? null : new Targets(type, value);
-        const written = this.direct(syntax, key, true);
-        if (binding === null && written.type === null && written.value === null) return null;
-        return new Targets(type ?? written.type, value ?? written.value);
-    }
-
-    // Whether a name leads to a declaration in the source of the language.
-    ofLanguage(syntax: Syntax, type: TypeTarget | null, value: ValueBinding | null): boolean {
-        const file = syntax.language();
-        if (file === null) return false;
-        // What such a parameter reads is a class of that source.
-        if (is<CoreDeclaration>(type)) return type.isQuotedAccess();
-        const owner = is<DeclaredType>(type) ? type.owner : firstSource(value);
-        return owner !== null && owner.position >= syntax.firstDefinition(file) && owner.position < syntax.firstDefinition(file + 1);
+        return binding === null ? null : new Targets(typeRole(binding), valueRole(binding));
     }
 
     declare(this: mut<Heads>, syntax: Syntax, name: NameId, id: DeclarationId): DeclarationId | null {

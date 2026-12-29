@@ -72,7 +72,25 @@ shapes src/square.ts src/square.ts
 
 If a module has a file for this target beside the file for all targets, the first one is added with `addModule` and the other one with `addForm`. Both get the same logical path with `nameModule`. The compiler compares what they offer and does not read the bodies of the second one. `restrictModule` says that a module exists for this target only.
 
+Call `shareModule(project)` immediately after adding a source or form
+that supplies a public contract across targets. Register the extension
+of a native source with `nativeEnding(project, extension)`. A command
+can ask `activeModules(project, linux)` for the requests that remain
+on the selected platform.
+
+Use `addDriver(project, slot, instance, module, exported)` to provide
+a driver root. It has no effect on the list of user exports.
+
 ### Ambient modules
+
+Start an explicit list with `beginAutoImports(project, instance, path, start, end)`.
+An empty list suppresses the default imports. Each `useAmbient` adds one
+module to this list.
+
+Use `useSlash(project, instance, specifier, exported, path, moduleSpan, nameSpan)`
+to select the factory for slash literals in a package. Build the spans of
+the module and export names with `settingsSpan(start, end)` using offsets
+in the settings file.
 
 `useAmbient(project, instance, specifier, path, start, end)` lets every file of the package use the exports of a library without an import. `path`, `start` and `end` say where the entry stands in the settings of the package. The library is wanted like one that is imported.
 

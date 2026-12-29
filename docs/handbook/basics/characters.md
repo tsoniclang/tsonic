@@ -10,7 +10,8 @@ In `"a😀b"` there are three characters. The two letters occupy one byte each i
 
 ```ts {file="size.ts" call='size("a😀b")' gives='"3 characters in 6 bytes"'}
 export function size(text: string): string {
-    return `${text.characterCount()} characters in ${text.byteCount()} bytes`;
+    const count = text.characterCount();
+    return `${count} characters in ${text.byteCount()} bytes`;
 }
 ```
 

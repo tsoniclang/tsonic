@@ -124,7 +124,7 @@ function declares(bindings: Bindings, list: NodeId, binder: NodeId): boolean {
     return false;
 }
 
-function asks(value: CoreDeclaration): boolean { return value.isComptimeOperation() || value.isCodeOperation(); }
+function asks(value: CoreDeclaration): boolean { return value.isComptimeOperation() || value.isCodeOperation() || value.isQuotedAccess(); }
 
 // Refuses each name of the text that leads to a request to the compiler, and each value without a meaning.
 function allowed(bindings: Bindings, first: uint32, reports: mut<Reports>): void {

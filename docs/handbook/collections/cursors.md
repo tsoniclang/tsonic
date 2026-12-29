@@ -26,13 +26,15 @@ class Walk {
 class Palette {
     items: string[];
     constructor() { this.items = ["red", "green", "blue"]; }
-    [operators.iterate](this: Palette): origins<Walk, this> { return new Walk(this.items); }
+    [operators.iterate](this: Palette): origins<Walk, this> {
+        return new Walk(this.items);
+    }
 }
 
 export function names(): string {
     let result = "";
     for (const colour of new Palette()) {
-        if (result !== "") result += " ";
+        if (result !== "") { result += " "; }
         result += colour;
     }
     return result;

@@ -28,7 +28,7 @@ export function internalName(syntax: Syntax, site: NodeId): boolean {
 export function implicitValue(syntax: Syntax, links: Links, heads: Heads, site: NodeId): ValueBinding | null {
     const label = spelling(syntax, site);
     if (label === "string" || internalName(syntax, site)) {
-        const own = heads.language(syntax, label);
+        const own = heads.language(label);
         return own === null ? null : own.value;
     }
     return ambientValue(syntax, links, heads, site);

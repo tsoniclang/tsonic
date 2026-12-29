@@ -250,8 +250,6 @@ export class Links {
     private passed: PairIndex;
     // The files where a finding at `export * from` says why names can be missing.
     private unsure: PairIndex;
-    // The first list that passes on a name from the source of the language.
-    language: NodeId | null;
     private ambients: Ambients;
     private slashOwners: TextIndex;
     private slashes: List<SlashBinding>;
@@ -266,7 +264,6 @@ export class Links {
         this.lists = new IdList<Group>();
         this.passed = new PairIndex();
         this.unsure = new PairIndex();
-        this.language = null;
     }
 
     static bind(syntax: Syntax, closure: Closure, heads: Heads, reports: mut<Reports>): Links | null {
@@ -410,8 +407,6 @@ export class Links {
                 continue;
             }
             editRow(this.groups, position).advance(null);
-            if (this.language === null && heads.ofLanguage(syntax, link.type, link.value)
-                && !syntax.fileOf(edge.asked.requested).parsed.unit().key().language()) this.language = edge.asked.requested;
         }
         return true;
     }
@@ -427,7 +422,7 @@ export class Links {
         if (target === null && (available === null || (available.type === null && available.value === null))) {
             if (edge.external) {
                 if (this.unsure.lookup(source.position, 0) !== null) return null;
-            } else if (syntax.file(source.position).parsed.unit().key().language()) available = heads.language(syntax, asked.name);
+            } else if (syntax.file(source.position).parsed.unit().key().language()) available = heads.language(asked.name);
             else available = null;
         }
         // A missing local export may come from an automatic import.
