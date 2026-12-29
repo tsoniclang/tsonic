@@ -5,7 +5,7 @@ import type { TypeId, TypeRow } from "../../types/rows/type-rows.js";
 import type { Program } from "../rows/program.js";
 import type { TypeContents } from "../types/type-contents.js";
 import type { Failures } from "./selection/failures.js";
-import type { Selection } from "./selection/selection.js";
+import type { Facts } from "./selection/facts.js";
 
 // The writer adds physical work. Only the published ownership edges
 // propagate that work. No writer mark can affect failure or recursion.
@@ -14,7 +14,7 @@ export class Releasing {
     private readonly failures: borrow<Failures, selected>;
     private active: Uint32Vector;
 
-    constructor(program: Program, selected: Selection, own: Uint32Vector) {
+    constructor(program: Program, selected: Facts, own: Uint32Vector) {
         this.contents = selected.contents;
         this.failures = selected.failures;
         this.active = zeros(program.types.count());

@@ -13,7 +13,7 @@ export function expressionInputs(row: ExpressionRow): List<Child> {
     design();
 }
 
-/** [lld] Include selectors, keys, guards and traversal protocol inputs at their own statement. */
+/** [lld] Include selectors, pattern limits, keys, guards and traversal protocol inputs at their own statement. */
 export function statementInputs(row: StatementRow): List<Child> {
     design();
 }

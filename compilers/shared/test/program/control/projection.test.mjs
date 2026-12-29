@@ -1,0 +1,33 @@
+import assert from "node:assert/strict";
+import { before, test } from "node:test";
+import { compileClient } from "../../../bootstrap/client.mjs";
+
+let client;
+before(async () => {
+    client = await compileClient("test/program/control/projection.tsonic.ts");
+});
+
+test("one guarded end and its unconditional suffix share an order beside a local install", () => {
+    assert.equal(client.checked(true, false, false), true);
+});
+test("removing a physical end retains the semantic suffix and renumbers the separate install", () => {
+    assert.equal(client.checked(false, false, false), true);
+});
+test("removing the only physical end removes its flag and preserves the handler and pass-through decisions", () => {
+    assert.equal(client.checked(false, false, true), true);
+    assert.equal(client.checked(true, false, true), true);
+});
+test("a choice between distinct tails requires explicit steps", () => {
+    assert.equal(client.checked(true, true, false), true);
+    assert.equal(client.checked(false, true, false), true);
+});
+test("failed ends with an identical residual order have one onward failure", () => {
+    assert.equal(client.failures(false), true);
+});
+test("a failed end skipping the normal suffix needs a general plan", () => {
+    assert.equal(client.failures(true), true);
+});
+test("foreign and out-of-range retained bindings fail before indexing", () => {
+    assert.throws(() => client.invalid(9, 0), /Retained binding/);
+    assert.throws(() => client.invalid(8, 2), /Retained binding/);
+});

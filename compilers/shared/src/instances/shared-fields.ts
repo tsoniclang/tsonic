@@ -1,9 +1,11 @@
+import { Field, Member, SharedField } from "../core/bodies/expressions.js";
+import { appendRow, createList, rowAt, rowCount } from "../platform/list.js";
 import type { Id } from "../base/identity/id.js";
 import { IdList } from "../base/identity/list.js";
 import { PairIndex } from "../base/identity/pair-index.js";
 import type { BodyRows } from "../core/bodies/body.js";
 import { FieldStep, MemberField, SharedStep } from "../core/storage/place.js";
-import { type borrow, Error, move, type mut, type uint32 } from "../platform/core.js";
+import { type borrow, Error, is, move, type mut, type uint32 } from "../platform/core.js";
 import { kindUnion } from "../types/domains/domains.js";
 import type { Types } from "../types/formation/formation.js";
 import type { TypeId, TypeRow } from "../types/rows/type-rows.js";
@@ -33,25 +35,45 @@ export class SharedFields {
         return this.types.kind(type).same(kindUnion) ? this.types.alternative(type, position) : type;
     }
 
-    // The step below a place of the type `parent`, or below a module constant if that is null. The types in `row` are closed
-    // already. A test has made sure that a member has the field, or this place would not be in the instance.
-    step(row: SharedStep, parent: TypeId | null, rows: mut<BodyRows>): FieldStep | SharedStep {
+    field(row: SharedField, parent: TypeId | null): Field | SharedField {
         const single = parent !== null && !this.types.kind(parent).same(kindUnion);
-        let found = new IdList<MemberField>();
+        let found = createList<Member>();
         let seen = new PairIndex();
-        for (let position: uint32 = 0; position < row.fields.count; position += 1) {
-            const known: MemberField = rows.members.at(rows.pool.at(row.fields, position));
-            const count = this.count(known.member);
-            for (let next: uint32 = 0; next < count; next += 1) {
-                const member = this.member(known.member, next);
-                const place = known.position ?? this.shapes.field(member, row.name, row.type);
-                if (place === null || seen.insert(member.position, 0, 0) !== null) {
+        for (let i: uint32 = 0; i < rowCount(row.members); i += 1) {
+            const known: Member = rowAt(row.members, i);
+            for (let next: uint32 = 0; next < this.count(known.type); next += 1) {
+                const member = this.member(known.type, next);
+                const position = known.field ?? this.shapes.field(member, row.name, row.type);
+                if (seen.insert(member.position, 0, 0) !== null) {
                     continue;
                 }
-                if (single) {
-                    return new FieldStep(place, row.type);
+                if (single && position !== null) {
+                    return new Field(position);
                 }
-                found.append(rows.members.add(new MemberField(member, place)));
+                appendRow(found, new Member(member, position));
+            }
+        }
+        if (rowCount(found) === 0) {
+            throw new Error("No alternative of a shared field");
+        }
+        return new SharedField(row.name, row.type, move(found));
+    }
+
+    step(row: SharedStep, parent: TypeId | null, rows: mut<BodyRows>): FieldStep | SharedStep {
+        let members = createList<Member>();
+        for (let i: uint32 = 0; i < row.fields.count; i += 1) {
+            const known = rows.members.at(rows.pool.at(row.fields, i));
+            appendRow(members, new Member(known.member, known.position));
+        }
+        const selected = this.field(new SharedField(row.name, row.type, move(members)), parent);
+        if (is<Field>(selected)) {
+            return new FieldStep(selected.position, row.type);
+        }
+        let found = new IdList<MemberField>();
+        for (let i: uint32 = 0; i < rowCount(selected.members); i += 1) {
+            const member: Member = rowAt(selected.members, i);
+            if (member.field !== null) {
+                found.append(rows.members.add(new MemberField(member.type, member.field)));
             }
         }
         if (found.count() === 0) {

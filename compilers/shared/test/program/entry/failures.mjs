@@ -4,7 +4,8 @@ import { test } from "node:test";
 export function failureTests(client, compile, range) {
     function checked(source, frame = false) {
         const api = client();
-        const program = compile({ "entry.ts": source }, ["entry.ts"], {}, {}, 1000, false, false, frame);
+        const assembly = compile({ "entry.ts": source }, ["entry.ts"], {}, {}, { frame });
+        const program = assembly.program;
         const entries = [...api.programEntries(program)].map(row => row.name);
         const names = range(api.instanceCount(program)).map(i => api.instanceText(program, i));
         return (name, first, second) => {
@@ -14,8 +15,8 @@ export function failureTests(client, compile, range) {
             };
             const selection =
                 second === undefined
-                    ? api.reachOf(program, pick(first))
-                    : api.reachBoth(program, pick(first), pick(second));
+                    ? api.reachOf(assembly, pick(first))
+                    : api.reachBoth(assembly, pick(first), pick(second));
             const number = names.indexOf(name);
             assert.ok(number >= 0 && api.reaches(selection, number), name);
             const read = query => api.selectedFailure(program, selection, number, query);
@@ -37,6 +38,11 @@ export function broken(): int32 { return invoke((n: int32): int32 => { throw new
     const closed = [true, false, false];
     const open = [true, true, true];
 
+    privateFailures(checked, functions, closed, open);
+    escapingFailures(checked, functions, closed, open);
+}
+
+function privateFailures(checked, functions, closed, open) {
     test("only private selected deliveries determine the invocation and its callers", () => {
         const inspect = checked(functions);
         assert.deepEqual(inspect("invoke", "plain"), closed);
@@ -100,7 +106,9 @@ export function outside(fs: owned<F[]>): void { clear(move(fs)); }`);
         assert.deepEqual(inspect("clear", "plain"), closed);
         assert.deepEqual(inspect("clear", "plain", "outside"), [true, false, true]);
     });
+}
 
+function escapingFailures(checked, functions, closed, open) {
     test("a second release and a captured failing end each keep an independent failure", () => {
         const inspect = checked(`
 class Lease {
