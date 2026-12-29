@@ -1,8 +1,11 @@
 /** [lld]
  * Data and work: Match operation offsets and validate modes, writes, retention and conditions
  * Keep the reader evidence unchanged for binding comparison. On an ordinary raw
- * operation with no caller evidence, form the residual call premise here. Leave
- * the availability test for the thread and the checks of special contracts intact.
+ * operation with no caller evidence, form the residual call premise here.
+ * For a directly imported native file only, an unstated calling thread
+ * restricts the call to the program thread. Preserve the caller premise.
+ * Package imports, authored bindings and special roles still require
+ * their own evidence. An input-relative thread remains unsupported.
  * The same call premise applies to an ordinary authored external with no condition.
  * Record statedRequires only for an explicit operation requires fact, before
  * supplying a default premise or applying any special marker rule.
