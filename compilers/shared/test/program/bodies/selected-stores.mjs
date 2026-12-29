@@ -128,6 +128,12 @@ export function selectedStores(api, body, literal, inputs, env) {
                     assert.equal(api.variantOutcome(failure), "Path");
                     return follow(failure.value.transfer.entry, error);
                 }
+                const delivery = op.delivery;
+                if (delivery !== null) {
+                    const value = read(delivery.staged);
+                    bindings.delete(delivery.staged.position);
+                    write(delivery.binding, value);
+                }
                 break;
             }
             case "Store": {
