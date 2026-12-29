@@ -118,12 +118,22 @@ export class DescribedModule {
 }
 
 // Why a name of a module means nothing.
-export class NotFound {
+export class NotFound implements Copy {
     readonly reason: string;
+    readonly missingStandard: boolean;
 
-    constructor(reason: string) {
+    constructor(reason: string, missingStandard: boolean = false) {
         this.reason = reason;
+        this.missingStandard = missingStandard;
     }
+}
+
+// A broken tool environment affects the whole question, including installed sources.
+function unreadable(name: string, message: string): NotFound {
+    if (message.contains("error: unable to locate module 'std'")) {
+        return new NotFound("Mojo could not find std. Run the command with pixi run.", true);
+    }
+    return new NotFound(`Mojo cannot read ${name}. ${message}`);
 }
 
 // The identity of a package in the manifest.
@@ -270,12 +280,12 @@ export class Descriptions {
                 );
                 reader.packages.push(identity);
             } catch (error) {
-                this.libraries.set(found.path, new NotFound(`Mojo cannot read ${found.path}. ${error.message}`));
+                this.libraries.set(found.path, unreadable(found.path, error.message));
             }
         }
         const library: borrow<Library | NotFound> = this.libraries[found.path];
         if (is<NotFound>(library)) {
-            return new NotFound(library.reason);
+            return library;
         }
         if (!library.has(specifier)) {
             return new NotFound(`The package ${found.path} has no module ${specifier}.`);
@@ -351,7 +361,7 @@ export class Descriptions {
             }
             return instance;
         } catch (error) {
-            return new NotFound(`Mojo cannot read ${specifier}. ${error.message}`);
+            return unreadable(specifier, error.message);
         }
     }
 }

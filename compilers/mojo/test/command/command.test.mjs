@@ -42,13 +42,8 @@ test("a package is checked, built, and the printed line builds its program", () 
         output = join(at, "out/mojo/tsonic_runtime");
     assert.deepEqual(readdirSync(output).sort(), readdirSync(source).sort());
     for (const name of readdirSync(source)) {
-        if (name !== "fault.mojo") {
-            assert.deepEqual(readFileSync(join(output, name)), readFileSync(join(source, name)), name);
-        }
+        assert.deepEqual(readFileSync(join(output, name)), readFileSync(join(source, name)), name);
     }
-    const fault = readFileSync(join(output, "fault.mojo"), "utf8");
-    assert.match(fault, /import Problem\b/);
-    assert.match(fault, /return problem\(/);
     assert.equal(manifest.files.filter(name => name === "tsonic_runtime/fault.mojo").length, 1);
 });
 
@@ -179,7 +174,7 @@ for (const [title, path, change, wanted] of [
         "an input too many",
         "src/clock.mojo",
         text => text.replace("def reset(mut meter", "def reset(mut counts: Counts, mut more: Counts, mut meter"),
-        /has another reset/,
+        /src\/clock\.ts:68:25 EXTERNAL02 What is stated about this function does not fit its type/,
     ],
     [
         "a misplaced explicit owner",
@@ -194,8 +189,8 @@ for (const [title, path, change, wanted] of [
     [
         "a missing function",
         "src/clock.mojo",
-        text => text.replace("def parse(", "def read(").replace("raises -> Int32", "raises -> Int32"),
-        /has no parse/,
+        text => text.replace("def parse(", "def read("),
+        /src\/clock\.ts:7:5 LINK03 "parse" The selected module does not export this name\./,
     ],
     [
         "an error that the rules exclude",
@@ -207,9 +202,14 @@ for (const [title, path, change, wanted] of [
         "a mistake in the file",
         "src/clock.mojo",
         text => text + "\nnonsense nonsense\n",
-        /Mojo cannot read the native files of this package/,
+        /src\/clock\.ts:14:8 LINK07 "\.\/clock\.mojo" .*Mojo cannot read \.\/clock\.mojo\.[\s\S]*src\/clock\.mojo:84:1: error: expressions must not appear at file scope; move this into a function body/,
     ],
-    ["a missing struct", "src/clock.mojo", text => text.replaceAll("Meter", "Metre"), /has no struct Meter/],
+    [
+        "a missing struct",
+        "src/clock.mojo",
+        text => text.replaceAll("Meter", "Metre"),
+        /src\/clock\.ts:9:5 LINK03 "Meter" The selected module does not export this name\./,
+    ],
 ]) {
     test("a native file with " + title, () => {
         const { code, errors } = run(
@@ -305,10 +305,20 @@ test("the version check also supplies the version of std", () => {
             'import { unsafe } from "lang:unsafe";\nimport { exp } from "std.math";\nexport function main(): void { if (unsafe(() => exp(0.0)) !== 1.0) throw new Error("exp"); }\n',
     );
     const path = join(at, ".pixi/envs/default/bin/mojo");
-    writeFileSync(path, readFileSync(path, "utf8").replace("exec ", 'echo "$1" >> queries\nexec '));
+    const log = 'for last do true; done\nprintf "%s %s\\n" "$1" "$last" >> queries\n';
+    writeFileSync(path, readFileSync(path, "utf8").replace("exec ", log + "exec "));
     const { code, errors } = run(at, "check");
     assert.equal(code, 0, errors);
-    assert.equal(readFileSync(join(at, "queries"), "utf8"), "--version\ndoc\n");
+    const queries = readFileSync(join(at, "queries"), "utf8").trimEnd().split("\n");
+    assert.equal(queries.shift(), "--version --version");
+    assert.equal(new Set(queries).size, queries.length);
+    const standard = "doc " + join(at, ".pixi/envs/default/lib/mojo/std.mojoc");
+    assert.ok(queries.includes(standard));
+    for (const query of queries) {
+        if (query !== standard) {
+            assert.match(query, /^doc .+\.mojo$/);
+        }
+    }
 });
 
 test("a client with no input reads EOF", async () => {
