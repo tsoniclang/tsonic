@@ -57,7 +57,7 @@ Each row gives the guarantee that would be lost with an ordinary call.
 The shared compiler chooses the meaning and order of operations and proves the obligations of each departure. The target chooses a native representation and executes those answers. A target does not recover a traversal, a place relationship or a cleanup decision from a pattern of smaller operations.
 
 The [core program](#5-core-program) defines the work. The [backend boundary](#9-backends)
-separates checked decisions from representation choices. The [closed typed body](hld/bodies.md) is the single executable interface to every writer. Its attached proof records ordering, access, transfers and exits.
+separates checked decisions from representation choices. The [closed typed body](hld/bodies.md) is the single executable interface to every writer. Its attached proof records ordering, access, transfers and exits. See [examples](hld/body-examples.md) and [scope of the change](hld/body-change.md).
 
 ## First condition: native first
 
@@ -97,10 +97,10 @@ This is no promise about any particular package or what its code does while load
       -> syntax tree        what is written
       -> names              what each name refers to
       -> signatures         types of declarations
-      -> typed bodies       what each expression means (per body, kept only while a stage can ask for it again)
-      -> core bodies        what happens, in order, with every ownership event
+      -> typed bodies       chosen constructs and uses, with transient typing data removed
+      -> core bodies        private proof operations linked to their typed occurrences
       -> verified bodies    checked operations, lifetime demands and complete typed departures
-      -> program            closed instances and constants, read by backends
+      -> program            selected typed bodies with proven facts, layouts and constants
 
 **What verification guarantees.** These promises cover every possible way through a checked body, including hidden work, calls, finalizers, instantiated bodies and compiler evaluation. A native writer must preserve them. External code is responsible for its declared contract.
 
@@ -173,9 +173,9 @@ private helpers and re-exports.
 | flow | places and their overlap, sparse facts with branch, join, loop and exits | - |
 | typing | typed tree, expected types, inference, selection, narrowing | language feature |
 | core | core program: places, operations, regions, one walker | - |
-| lowering | typed body -> core body | language feature |
+| lowering | typed body -> executable structure and linked proof operations | language feature |
 | verify | flow driver, rules, release decisions, effect summaries | rule |
-| instances | core template -> closed core body | - |
+| instances | template -> closed structure and corresponding private proof body | - |
 | evaluate | interpreter for verified closed core bodies | operation group |
 | program | the driver, the closed program, queries for tools | - |
 | project | input inventory, limits, collecting, the answers of a target | - |
@@ -387,7 +387,7 @@ to the backend. A [`Kind`](lld/types/domains/domains.ts) is
 a position in the shared type vocabulary. A backend can copy a position
 and consult the vocabulary without copying a row.
 
-The shared compiler binds [attributes](../../../docs/handbook/compile-time/attributes.md) once. `Program.attributes` gives each target the subject, declaration identity and constant arguments. The target must implement the request or report why it cannot at the marker. A target uses [`Bound.check(test)`](lld/core/operations/compute.ts) for each bound. Only emission takes the build's test mode. Verification and compile-time evaluation keep the same obligations.
+The shared compiler binds [attributes](../../../docs/handbook/compile-time/attributes.md) once. `Program.attributes` gives each target the subject, declaration identity and constant arguments. The target must implement the request or report why it cannot at the marker. Each typed access supplies its bound policy. Emit the check on a possible failure unless the range is acknowledged and this is a non-test build. Only emission takes the build's test mode. Verification and compile-time evaluation keep the same obligations.
 
 [Call conditions](../../../docs/language/BOUNDARIES.md) belong to the selected operation, including a checked body or an interface method. They do not turn a checked body into a foreign function. [Vectors](../../../libs/packages/simd/design/LLD.md) and [storage and addresses](../../../libs/packages/memory/design/LLD.md) use ordinary library declarations and target implementations. The [editor declarations](../../../cli/command/design/21-command.md#editor-declarations) are a packaging output. Only Tsonic sources and facts enter the checker.
 

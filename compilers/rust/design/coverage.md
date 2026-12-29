@@ -77,7 +77,7 @@ refer to the following files.
 | Kernels | GPU support | [9](lld/09-kernels.md). Rust refuses the GPU package at compile time. |
 | [Public contracts](../../shared/test/cases/public-contracts.test.mjs) | Carriers, static orders, copied views, projected methods and iteration. | 2 §§8–10, 4 §3 and 10 §§1,4–5. Inspect generated methods, typed actions and negative raw boundaries. |
 | [Attributes](../../../docs/handbook/compile-time/attributes.md) | Checked attributes belong to source declarations and imported item identities. | 2 Target access. Bind in the reader, select by origin and emit Rust attributes. RUST_ATTRIBUTE names the unsupported request at the marker. |
-| [Access](../../../docs/handbook/collections/unchecked.md) | Bound.check(test) chooses the comparison at a single acknowledged projection. | 2 Target access. Preserve the address and the checked failure path for test output. |
+| [Access](../../../docs/handbook/collections/unchecked.md) | The typed access carries the test policy of the single acknowledged projection. | 2 Target access. Preserve the address and the checked failure path for test output. |
 | [SIMD](../../../libs/packages/simd/design/LLD.md) | Shared vector and mask package, contiguous lane order and scalar arithmetic semantics. | 2 Target access. Rust owns packed storage and primitive operations. |
 | [Memory](../../../libs/packages/memory/design/LLD.md) | Plain unfilled storage, pointers and selected allocators via library contracts. | 2 Target access. Use the storage and pointer providers selected for Rust. |
 

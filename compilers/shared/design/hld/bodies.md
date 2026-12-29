@@ -2,6 +2,8 @@
 
 [Program and selection](writers.md#delivery) own the answers. JavaScript, C#, Rust and Mojo start emission at the root of a **closed typed body**. A writer visits the declaration, loop, call or expression that the program means to execute. It chooses a native representation for that construct. It never searches instructions for a source construct.
 
+[Examples and output limits](body-examples.md) · [Change, tests and work order](body-change.md)
+
 ## 1. One body and its proof
 
 Typing builds the tree. Lowering records the correspondence as it produces the operations used for verification. A typed node can have several evaluations. For example, two arms can evaluate the same projection. Give each occurrence its own children and proof sites. Preserve a single evaluation shared by two users as a binding and two reads.
@@ -12,25 +14,21 @@ A verification operation has exactly one owning occurrence and phase. For exampl
 
 ## 2. Interface
 
-Use the existing selected body number and execution domain. The following queries describe the public contract. Results borrow their owner. A child, binding, event, exit or suspension id is local to that body. Never combine answers across a selection, domain or activation.
+Use five reads. Results borrow the selected owner. References are typed and local to that closed body and domain. Never mix activations or selections. A writer starts at the root and follows children. It cannot submit a candidate sequence for recognition.
 
-| Query | Answer |
-| --- | --- |
-| `selection.body(number, domain)` | Selected closed signature, parameters, captures, result, implicit inputs, source definition and actuals where present, root block and execution form. One entry for a reached instance or closure in this domain. |
-| `body.definition()` | Optional proof that selected instances of one declaration are substitutions of the same complete typed definition. Supply its parameters, uses, closed substitutions and corresponding sites. Preserve each actual body id. |
-| `body.block(id)` | Scope, declarations, ordered statement children, entry and fallthrough including an empty block. The declaring statement owns each initializer. |
-| `body.statement(id)` | One closed statement with named children, original site and its proof sites. A declaration supplies binding and initializer. Assignment supplies destination, operation and input. An exit names its target and any payload. |
-| `body.expression(id)` | One closed expression with type, value or place, selected meaning, ordered children, origin and its proof sites. A call includes the selected callee, receiver, arguments, conversions, captures where applicable and handoff. |
-| `body.binding(id)` | Source name and declaration when written, scope, closed type, access and required storage interval including pending reads, cleanup and suspension. Distinct declarations keep distinct ids even when names coincide. |
-| `body.use(parent, role, index)` | The exact child evaluation, delivery by value, move, copy or loan, place and saved selectors, supporting owners, rights, interval, required ordering and result use. An observation of an original place names its complete support through intervening conversions. |
-| `body.event(id)` | Reached and completing outcomes, proof of the required action, direct fault and source site, changes to ownership, each possible departure and evidence for impossible ones. Events have named phases within a node. |
-| `body.departure(event, outcome, context)` | Checked start, ordered changes, crossed scopes, bound payload, reason, arrival and continuation. Context carries the active waiting and closing entries. |
-| `body.cleanup(retained)` | The one projection of the selected exits for the native storage that must remain live. Index its region by scope, its entry by departure and its work by action. Use the same selection as for the body. |
-| `body.suspension(id)` | Await, yield or request, start and delivery sites, ready and pending outcomes, live bindings and supports, resume, close, pending transfers, execution owner and required timing. |
+| Read | Necessary answer | Why it is separate |
+| --- | --- | --- |
+| `selection.body(number, domain)` | Closed signature, form, parameters, captures, implicit inputs, result, definition, actuals, optional common-definition proof and root block | A selected instance or closure needs a calling convention and an entry point before its children can be visited. |
+| `body.statement(id)` | Statement kind, named children, sites and departures. A block is a statement with scope, ordered children, entry and fallthrough even when empty. | A writer needs control, declaration order, protected regions and jump targets. |
+| `body.expression(id)` | Selected meaning, type, value or place, children, sites and departures. A call carries its target, receiver, arguments, conversions and handoff. | A writer needs the selected result, operand order and access, which a statement alone cannot supply. |
+| `body.binding(id)` | Declaration, source name if any, closed type, scope, rights and storage interval through last support, end or resume | Multiple uses, shadowing and suspended references must identify one owner, even outside the declaring child. |
+| `body.cleanup(retained)` | Scope regions with entries by departure, shared actions and successors projected for the required native storage | Only after native layout is known can shared remove irrelevant physical work while preserving all changes and destinations. |
+
+Six former lookups become fields on their owners. The definition belongs to the selected body. A block uses the statement read. Each child edge owns its use, with role and position, observation point, passing mode, place, saved selectors, supporting owners through conversions, activation, interval and handoff. Each node owns its named event phases. A phase records reachability, completion, required check or effect, changes and fault site. Its outcomes carry the departure for each active waiting and closing context, or the proof of impossibility. A departure identifies the crossed scopes, pending reason and payload, changes, arrival and continuation. Only a wait, yield or request carries suspension data, including timing, liveness, ready, pending, resume and close. Repeated answers may share storage without exposing another search.
+
+A missing required fact fails publication. An absent optional permission keeps the explicit typed construct and any necessary bindings. A writer sees no instruction id. For example, the first argument of `save` has a call expression and an owned use. The failure of its sibling enters that scope's cleanup. The writer never has to find the producer by scanning backwards.
 
 Only attest a common definition if substitution commutes with every selected child, type, value, call, conversion, access, check, suspension, effect, end and continuation. Use the template's recorded correspondence during closure. Never generalize from two equal printed bodies. A writer may still need separate native layouts, symbols or ABIs. Shared can supply a verified size for an existing native hint without exposing any instructions.
-
-The writer can inspect these facts directly. It cannot submit a candidate sequence to be recognized. A missing required fact is a compiler error at publication. An absent optional native permission keeps the explicit **typed** construct with the necessary bindings and exits.
 
 ### Statement and expression families
 
@@ -43,6 +41,10 @@ The writer can inspect these facts directly. It cannot submit a candidate sequen
 Use closed alternatives and typed references throughout. An external without a body has a selected contract and no invented block. A written call and an implicit call use the same call form. A selected machine operation keeps its exact instruction, types, permission, bounds and fault policy.
 
 ## 3. Build the correspondence forwards
+
+The current `Origin` identifies a syntax node, role and optional pattern source. Typed expression and statement ids identify rows in a typing arena. Neither gives each evaluation its own identity. A projection remembered twice can lose its earlier site. An erased generic operation leaves no site to find. The selected facts for uses, live places, exits and continuations already exist. What is missing is the forward link from each typed occurrence to those answers.
+
+Keep the committed structure in `core/bodies/structure`. Record correspondence in `lowering/frame/occurrences` through the body builder. Let `instances` carry it with existing relocation. Bind selected views in `program/targets/control/bodies` and scope entries in `program/targets/control/cleanup` using the current action and flag projection. The closed program owns the data. The view adds no second interpreter or target-specific reconstruction. See the [inventory](modules.md).
 
 1. Commit only the final typing round. Keep expression and statement ids local to their typed owner. Preserve the source names and scope of bindings. Keep the structured alternatives at the point typing chooses them, including switch arms before they become branches.
 2. On entry to a construct, open its occurrence under the parent role and index. When creating an instruction, record the occurrence and phase with the new id. Record empty regions, conditional children, generated bindings and the move into a receiver or argument at construction. A list of consecutive instruction numbers cannot represent nested arms.

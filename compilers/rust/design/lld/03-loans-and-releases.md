@@ -9,7 +9,7 @@ Which form a loan has in Rust, which rules this backend keeps for it, and how th
 | File | Owns | Excludes |
 | --- | --- | --- |
 | `layout/loan` | native representation of the delivered loan, support and access | deciding legality |
-| `emit/slots/space` | Rust drop guards and retained releases | the order of releases, which is in `Program` |
+| `emit/slots/space` | typed conditional bindings and retained releases | the order of releases, which is in `Program` |
 | `emit/operations/transfer` | `Move`, `Copy`, `Borrow`, `Write` | |
 | `emit/values/place` | field, element, common field, arm and referent expressions | projecting through a method twice |
 | the checked program control and the writer interface projection | starts, flags, work, ends and destinations | native layout |
@@ -18,7 +18,7 @@ Which form a loan has in Rust, which rules this backend keeps for it, and how th
 | `emit/releases/release` | action work including the selected element end | inferring omitted ends |
 | `emit/releases/flags` | native representation of ordered changes | adding language changes |
 | `emit/releases/step` | direct and iterative release of ordered parts | following a borrowed edge |
-| `runtime/storage/place` | safe projections. Conditional duties use ordinary typed bindings in the generated scope | |
+| `runtime/storage/place` | test disjoint projections and saved selectors | |
 
 ## 2. The forms of a loan
 

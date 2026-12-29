@@ -95,14 +95,13 @@ Each folder holds at most 20 units directly, preferably 15. A source, native imp
           plain.ts              a declared function or a native one as a function value
           driver.ts           map selected driver operations to closed calls
         control/              control flow and suspension
-          control.ts            bind checked starts to native control blocks
+          control.ts            map typed departures to native control blocks
           finalizer.ts          save the selected waiting payload and render one finalizer
           suspend.ts            waits, items, and requests of a sequence
         frame/                the state of the writer for one body
-          choices.ts            shared ordered tests and their Rust patterns
           frame.ts              the state of one body: names, open expressions, statements
           link.ts               names from other modules, and the use lines they need
-          source.ts             slot uses, operand placement and temporaries that only name a place
+          source.ts             typed body, uses, saved observations and native bindings
         operations/           selected meanings on typed expressions
           call.ts               calls: inputs, results, errors
           argument.ts           constant input modes and stable loan storage
@@ -138,7 +137,6 @@ Each folder holds at most 20 units directly, preferably 15. A source, native imp
           constant.ts           constants in place and of a module
           number.ts             arithmetic, comparison, conversion and their checks
           place.ts              a place as an expression of Rust
-          stable.ts             reuse of one evaluated place through a loan
           text.ts               text joins from checked parts
           union.ts              tests of an arm, a value in a wider union
           view.ts               interface values
@@ -175,7 +173,7 @@ Each folder holds at most 20 units directly, preferably 15. A source, native imp
         guard.rs              guard native calls, future polls and destruction
         machine.rs            typed blocks, initialized ranges and cell access
         place.rs              checked element and optional payload projection
-        space.rs              a variable that Rust does not follow
+        space.rs              lifetime-bound aggregate and zero-extent marker
         unknown.rs            opaque values at a native boundary
       text/                 UTF-8 text
         text.rs               the form of a text, copies, comparison, extension in place
@@ -468,7 +466,8 @@ Call the platform directly first. Write missing pure calculations once in ets. F
 | `storage/function.rs` | A stored heterogeneous callable can owe an explicit capture end. Direct function items and closures need no handle. |
 | `storage/guard.rs` | Native panic containment covers entry, suspension and destruction at the host boundary. |
 | `storage/machine.rs` | Retain the allocation layout and typed holes. Each read, move or cell projection has the proof of part 10. |
-| `storage/place.rs` | Saved checked indices and disjoint typed projections. |
+| `storage/place.rs` | Test saved indices and disjoint typed projections. |
+| `storage/space.rs` | Lifetime-bound aggregate and zero-extent marker. No raw local storage. |
 | `text/text.rs` | Static literals and retained ranges share a backing without copying. Prefer str for transient reads. |
 | `sharing/atomic.rs` | Provide a sequentially consistent cell for each supported scalar. |
 | `sharing/scope.rs` | Join the borrowed work before the scope ends and deliver failures. |
