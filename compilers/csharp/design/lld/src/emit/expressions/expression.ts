@@ -185,3 +185,8 @@ export function writeStoredLoan(frame: mut<Frame>, source: Source, use: Use): ui
 export function stableHome(frame: mut<Frame>, source: Source, slot: uint32): void {
     design();
 }
+
+/** [lld] Complete a never-typed use for C# control flow after its required evaluation. No language failure or result is created. */
+export function finishNever(frame: mut<Frame>, value: uint32): void {
+    design();
+}

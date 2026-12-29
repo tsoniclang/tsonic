@@ -909,3 +909,42 @@ Both iterator forms create a cursor with `Start()`. The async
 variant overrides `Produce` and starts on the first request.
 `Execute` belongs to a task. Calling it at iterator creation
 would start the body before an element is requested.
+
+### Decisions with only one successor
+
+Read `Use.decision` and the active `Outcomes.yes` and `no`.
+`Impossible` removes just that edge. Evaluate the test once at
+the original point, including every iteration, even if its truth
+value is fixed. A branch with an impossible false edge runs its
+true arm directly even when no else was written. A loop can use
+`while (true)` with the required observation at the test point.
+Keep a normal C# condition whenever both outcomes are possible.
+A return operand of type `never` ends with the same explicit
+unreachable endpoint as a nonreturning conditional arm. There is
+no language return or replacement of a pending result there.
+
+### Staged elements and replacement inputs
+
+For a checked part of an element pattern the staging slot can
+have an absence arm even if the destination cannot. Select the
+source element type from the collection. Deliver that type into
+the actual `Part.binding` representation only in the in-bounds
+arm, leaving the other arm default. Preserve the acquisition and
+the order of checks. After the selected bounds check succeeds,
+deliver `PatternDelivery.staged` into `PatternDelivery.binding`
+using the same type conversion as any other assignment.
+For `ReplaceValue` the second input goes into `MachineTarget.type`
+before the exchange. A narrowed view of the old value changes
+neither the target slot nor the type of its replacement.
+
+### Transient slice inputs
+
+A slice binding without backing, suspension, escape or capture can
+use a native `ReadOnlySpan<T>` or `Span<T>` according to the
+selected access. The span keeps the fixed array in place. Use
+`Slice<T>` at every boundary that needs a managed view. A fixed
+array supplies `ReadPart()` for reading and `Part()` for changing
+before a range operation. Act on this span, preserving its length
+and the requested bounds. A list block and the managed view
+already own their range operations. An ordinary array supplies a
+view of the same elements. Do not copy an array to adapt a borrow.
