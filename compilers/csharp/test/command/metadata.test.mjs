@@ -592,7 +592,7 @@ export function main(): void { if (Tools.Next(4) !== 5) throw new Error("project
         references.filter(row => row.origin.startsWith("project/")),
         [{ origin: "project/Support/1.0.0", role: "compile", identity: "Support,1.0.0.0,,", digest }],
     );
-    execFileSync("dotnet", ["run", "--no-restore", "--project", file, "-c", "Release"], options);
+    execFileSync("dotnet", ["run", "--no-restore", "--project", file, "-c", "Release", ...sdkTargets(cwd)], options);
     writeFileSync(source, "namespace Lib; public static class Tools {}");
     refusal();
 });
