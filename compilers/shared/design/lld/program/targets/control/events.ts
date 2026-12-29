@@ -874,3 +874,13 @@ export function samePoint(left: Point, right: Point): boolean {
 export function sameContinuation(left: Departure, right: Departure): boolean {
     design();
 }
+
+/** [lld]
+ * Compare a local transfer relative to each original event row.
+ * A preserved incoming wait stays with its row. Require the same
+ * pending work, closing path, local arrival and nested entries.
+ * A changed wait needs the full sameContinuation comparison.
+ */
+export function sameLocalTransfer(left: Departure, right: Departure, a: Context, b: Context): boolean {
+    design();
+}

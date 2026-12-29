@@ -469,3 +469,30 @@ export class Cleanup {
         design();
     }
 }
+
+/** [lld] Compare guard identity in this projection, including absence. */
+export function sameGuard(a: Guard | null, b: Guard | null): boolean {
+    design();
+}
+
+/** [lld] Compare end work, origin, changes and fallibility. An installation is separate work. */
+export function sameEnd(a: Action, b: Action): boolean {
+    design();
+}
+
+/** [lld] Compare exact escaping errors, allowing the specified count of already crossed scopes. */
+export function compatible(left: Departure, right: Departure, skip: uint32): boolean {
+    design();
+}
+
+/** [lld]
+ * Compare both successors of the remaining cleanup by effect, with no
+ * substitution for the saved transfer. During ordering, forbid crossing
+ * an installation by its site. In nativeGroups compare the actual
+ * installation and compare transfers relative to their event rows.
+ * Event.resumesWaiting proves there is no intervening local work at
+ * that completion. The resumed outer work belongs to the original row.
+ */
+export function sameResidual(all: Cleanup, left: uint32, right: uint32): boolean {
+    design();
+}
