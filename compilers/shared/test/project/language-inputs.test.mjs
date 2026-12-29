@@ -806,6 +806,9 @@ test("a native shape belongs solely to an authored binding", () => {
         return project;
     }
     check(input(callable, fn));
+    const caller = callable.replace("binds:host", 'binds:host, executor:"caller"');
+    check(input(caller, fn), "EXTERNAL02");
+    check(input(caller, fn.with(4, 2)));
     check(input(callable, cls), "EXTERNAL02");
     check(input(callable, fn.with(4, 2)), "EXTERNAL02");
     check(input("export function f():uint32 {return host(2);}", fn), "refused");

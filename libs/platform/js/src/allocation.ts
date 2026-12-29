@@ -38,12 +38,14 @@ attr(
         }),
         ptrEq: native({ thread: "any", requires: "nothing", fails: false, reenters: false }),
         take: native({
+            receiver: { escapes: "no" },
             thread: "any",
             fails: false,
             reenters: false,
             requires: { text: "Take the live payload exactly once after its last loan. Leave the header live." },
         }),
         release: native({
+            receiver: { escapes: "no" },
             thread: "any",
             fails: false,
             reenters: false,
@@ -58,6 +60,6 @@ export declare class Allocation<H, T>
     header(): borrow<H, this>;
     value(): borrow<T, this>;
     ptrEq(other: Allocation<H, T>): boolean;
-    take(): T;
-    release(): H;
+    take(): origins<T, never>;
+    release(): origins<H, never>;
 }
