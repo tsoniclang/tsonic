@@ -154,7 +154,7 @@ Each folder holds at most 20 units directly, preferably 15. A source, native imp
       fault.rs              the error of the language
       async/                task delivery, sequences and entry status
         sequence.rs           suspended sequences and async sequences
-        traversal.rs          synchronous traversal and unopened inputs
+        traversal.rs          synchronous producer and cursor requests with explicit close
         start.rs              an entry from its call to the exit code
         task.rs               the block of a task: start, wake, result, close
       collections/          lists and slices

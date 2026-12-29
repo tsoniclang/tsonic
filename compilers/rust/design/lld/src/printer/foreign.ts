@@ -25,14 +25,17 @@ export function nativeError(out: mut<Writer>, row: NativeResult): void {
     design();
 }
 
+/** [lld] Start the single native Cursor conversion for an admitted iterator or iterator-result. */
 export function iteratorStart(out: mut<Writer>, row: Converted): boolean {
     design();
 }
 
+/** [lld] Convert one item while the native guard and selected loans are live. */
 export function iteratorStep(out: mut<Writer>, row: Converted, name: string): void {
     design();
 }
 
+/** [lld] Finish cursor construction with the selected close. */
 export function iteratorEnd(out: mut<Writer>, row: Converted): void {
     design();
 }

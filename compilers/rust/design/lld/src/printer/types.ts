@@ -21,6 +21,7 @@ export function printType(out: mut<Writer>, tree: Tree, type: Type): void {
     design();
 }
 
+/** [lld] Print the selected type. Synchronous producer results always have the one Sequence interface. No alternate concrete producer return path. */
 export function renderType(out: mut<Writer>, tree: Tree, type: Type, bound: boolean): void {
     design();
 }

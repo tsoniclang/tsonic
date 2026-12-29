@@ -243,7 +243,7 @@ Apply [the shared timing limits](../../../shared/design/hld/verification.md#cost
 - `countedWords` at 1.5. Each put transfers an owned text key. A hit releases the spare claim. The handwritten map borrows keys from the input list. With 100,003 inputs the median ratio in five CPU measurements was 1.320.
 - `records` at 1.5. Both pushes store the two words directly. Rust output checks that the length still fits uint32. For the sum, keep the source loop and its conditional addition. The handwritten Rust uses `filter`, `map` and `sum`. On Linux x64 rustc 1.98.1 reduced eight records at a time there and one per turn in the checked loop. Do not recognize a sum or change the order of additions in the writer.
 - `cuts` at 3.0. The library cursor keeps its source. Slice must check both sources and their order at the call site. The Rust client gets two local offsets and counts bytes in a borrowed range.
-- `passed` and `stored` at 2.50. A parameter or field hides the producer. Its erased round costs one indirect call per item. A loop over a known local maker needs none. On Rust `51a260716` the two pairs took 84,341 and 84,831 ns for 100,000 inputs against 35,301 and 35,480 ns by hand. A program-wide enum would duplicate the round for every producer and consumer pair.
+- `passed` and `stored` at 2.50. A parameter or field can hide the producer. Retain this limit only for those two existing cases. The ordinary default still applies to a known local maker. Measure the single request path independently of the former erased callback timings.
 
 Use the five shared inputs, clock declaration and clock rules of the shared test plan,
 Cost on each target. Rust owns the matching `hand.rs` files and the clock
@@ -264,6 +264,8 @@ argument, a field moved out by destructuring and two successive calls to
 one generator function. A second traversal of the same moved value is a
 shared refusal. The Rust control passes an iterator by value and uses a
 recursive walk in the same order over the same binary tree.
+
+Keep the source and result assertions in test/output/generators.test.mjs and test/output/output.test.mjs. Replace counts of relay, walk and prepare strings with checks for a single producer body, one item acquisition per successful request, one close per abandoned owner and no alternate traversal routine. Retain the recursive, delegated, early return, outer continue, failed step and close traces. Include both exported and local producers. Verify the absence of duplicate code even when one producer is consumed locally and also stored. In runtime/async/traversal.rs preserve the cold and partially consumed cases, item counts, stop and close failure cases at the request boundary. Keep the native inventory and timing requirements. A change of spelling cannot justify relaxing any cost limit.
 
 For asynchronous iteration, measure ready delivery, a producer waiting
 periodically and a synchronous producer with a waiting body. Drive both

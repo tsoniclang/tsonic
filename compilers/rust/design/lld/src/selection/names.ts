@@ -16,10 +16,6 @@ export function externalName(id: ExternalId): string {
     design();
 }
 
-export function externalWalk(id: ExternalId): string {
-    design();
-}
-
 export function supplierTag(id: TypeId): string {
     design();
 }

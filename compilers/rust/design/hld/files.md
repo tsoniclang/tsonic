@@ -19,13 +19,13 @@ Baseline at `9befefcc98` is 128 TypeScript files and 23,949 physical lines under
 | `emit/types` | `packing` | `arrow`, `environment`, `interface`, `struct`, `typing`, `variant` | — | — |
 | `emit/values` | — | `arm`, `array`, `constant`, `number`, `text`, `union`, `view` | — | `build`, `place`, `stable` |
 | `layout` | `attributes`, `carrier`, `class`, `origins`, `packed`, `shape`, `view` | `box`, `deliveries`, `driver`, `environment`, `layout`, `loan`, `union` | — | `rounds`, `whole` |
-| `printer` | `access`, `attributes`, `driver`, `enum`, `foreign`, `machine`, `names`, `numbers`, `parts`, `runtime`, `struct`, `types`, `words`, `writer` | `code`, `frame`, `loop`, `module`, `statement` | — | `walk` |
+| `printer` | `access`, `attributes`, `driver`, `enum`, `machine`, `names`, `numbers`, `parts`, `runtime`, `struct`, `words`, `writer` | `code`, `foreign`, `frame`, `loop`, `module`, `statement`, `types` | — | `walk` |
 | `printer/release` | `header`, `step`, `work` | — | — | — |
 | `project` | `files`, `manifest` | `emission`, `exposure`, `start` | — | — |
-| `selection` | `diagnostic`, `identifiers`, `names`, `native` | `arguments`, `constructors`, `exports`, `links`, `members`, `modules`, `once`, `options`, `structs` | — | — |
+| `selection` | `diagnostic`, `identifiers`, `native` | `arguments`, `constructors`, `exports`, `links`, `members`, `modules`, `names`, `once`, `options`, `structs` | — | — |
 | `tree` | `attribute`, `binding`, `block`, `driver`, `instruction`, `literal`, `operator`, `rows`, `run`, `type`, `usage`, `work` | `expression`, `item`, `routine`, `statement`, `tree` | — | — |
 
-Outside src the only planned compiler signature change is command/target.ts passing the mutable assembly. Keep reader, host and runtime interfaces. Keep the existing packages, safety gates, link inspection and launch boundary. These files are excluded from the percentage denominator.
+Outside src the only planned compiler signature change is command/target.ts passing the mutable assembly. Keep reader and host interfaces. For the runtime preserve the public request, delivery and close contract in [part 5](05-tasks-and-threads.md#stored-requests). Retire the unused synchronous traversal helpers described there. Keep the existing packages, safety gates, link inspection and launch boundary. These files are excluded from the percentage denominator.
 
 ## Replacement boundaries
 
@@ -41,15 +41,15 @@ Counts of present files, baseline and whole-file removals are measured. Replacem
 
 | Category | Lines | Baseline share |
 | --- | ---: | ---: |
-| Retained in the proposed tree | 14,507 | 60.57% |
+| Retained in the proposed tree | 14,450 | 60.34% |
 | Removed with complete files | 4,150 | 17.33% |
-| Removed within changed files | 5,292 | 22.10% |
-| Total removed | 9,442 | 39.43% |
+| Removed within changed files | 5,349 | 22.33% |
+| Total removed | 9,499 | 39.66% |
 | Incoming in new files | 3,214 | 13.42% |
-| Incoming within changed files | 2,264 | 9.45% |
-| Total incoming | 5,478 | 22.87% |
-| Projected total | 19,985 | 83.45% |
-| Net reduction | 3,964 | 16.55% |
+| Incoming within changed files | 2,270 | 9.48% |
+| Total incoming | 5,484 | 22.90% |
+| Projected total | 19,934 | 83.24% |
+| Net reduction | 4,015 | 16.76% |
 
 ## Estimate by changed folder
 
@@ -70,9 +70,9 @@ Use the full previous size for removed files. For a change count only the replac
 | `emit/types` | 132 | 132 | 0 |
 | `emit/values` | 570 | 390 | 0 |
 | `layout` | 460 | 219 | 0 |
-| `printer` | 397 | 212 | 0 |
+| `printer` | 450 | 218 | 0 |
 | `project` | 68 | 68 | 0 |
-| `selection` | 550 | 269 | 0 |
+| `selection` | 554 | 269 | 0 |
 | `tree` | 391 | 115 | 0 |
 
 Count at most 20 direct units per folder, 1,050 lines per file, 120 per function and five explicit inputs. A folder does not count its children as files. The largest new file budget is 510 lines. Preserve the separate four-times [generated function limit](body-readings.md#line-charges).
