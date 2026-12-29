@@ -32,6 +32,7 @@ export class Frame {
     loopBlocks: uint32[];
     guards: Map<string, uint32>;
     /** [lld] Binding position of an item already transferred by native yield during the closed path. */
+    /** [lld] The consumer took this offer or the task gate already closed this child. Scope the binding to the selected close transfer. */
     claimed: uint32 | null;
     samples: Map<string, uint32>;
     /** [lld] A void call already emitted by its failure region. The enclosing Evaluate consumes the same expression once. */

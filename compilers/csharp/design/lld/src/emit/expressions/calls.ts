@@ -4,7 +4,7 @@ import type { Frame } from "../frame/frame.js";
 import type { Source } from "../frame/source.js";
 import type { Call } from "@core/bodies/expressions";
 import type { Invocation, Forward, Submissions } from "@program/targets/control/bodies";
-import type { Event, Use } from "@program/targets/control/events";
+import type { Event, Use, Suspension } from "@program/targets/control/events";
 
 /** [lld] Use the prepared callee, receiver and inputs. Apply the shared transfer point once after all children succeed. Select each formal callback from its suppliers and distinct call and end executor needs. */
 export function handoff(frame: mut<Frame>, source: Source, call: Call<Use, Invocation>, values: uint32[]): void {
@@ -22,11 +22,11 @@ export function invoke(
     design();
 }
 
-/** [lld] At every invoke event follow replacement, independently of invocation.fails. Supply ContentCall for an effective range end. Respect the direct failed entry separately. Only a nonempty unprotected cleanup needs a local catch and bare rethrow. Evaluate the result inside that protection, after handoff. Emit the supplied range replacement in its active group. Keep the prepared operation single and separate the direct failure path from a removed item’s end failure. Record signalReplacement at its own group, independently of signalFailed, including a range with no residual work. Use the same operation boundary for a failing Observe, a pending wait and a request. Only the selected event may protect that evaluation. Leave earlier operands and successful handoff outside its catch. For a native await attach closePaused at the same operation. Use one protected evaluation even with both handlers. An empty failed block requires no Fault catch. */
+/** [lld] At every invoke event follow replacement, independently of invocation.fails. Supply ContentCall for an effective range end. Respect the direct failed entry separately. Only a nonempty unprotected cleanup needs a local catch and bare rethrow. Evaluate the result inside that protection, after handoff. Emit the supplied range replacement in its active group. Keep the prepared operation single and separate the direct failure path from a removed item’s end failure. Record signalReplacement at its own group, independently of signalFailed, including a range with no residual work. Use the same operation boundary for a failing Observe, a pending wait and a request. Only the selected event may protect that evaluation. Leave earlier operands and successful handoff outside its catch. For a native await attach closePaused at the same operation. Use one protected evaluation even with both handlers. An empty failed block requires no Fault catch. A suspension names its own event and supplies the single outstanding child in each context. Ordinary operations have no such child. */
 export function protectedValue(
     frame: mut<Frame>,
     source: Source,
-    event: Event,
+    operation: Event | Suspension,
     call: uint32,
     reference: string,
 ): uint32 {

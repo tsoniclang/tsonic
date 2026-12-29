@@ -1,15 +1,15 @@
 import { design } from "../../../design.js";
 import type { Frame } from "../frame/frame.js";
 import type { Source } from "../frame/source.js";
-import type { Suspension, Event, FinalizeAt, Outcome } from "@program/targets/control/events";
+import type { Suspension, FinalizeAt, Outcome } from "@program/targets/control/events";
 
 /** [lld] End owned inputs on the selected initial closed path without running the lazy body. Keep the closing yield break only in a synchronous iterator. An async activation renders this block in CloseUnopened. Omit the guard or override for no work. */
 export function closeUnopened(frame: mut<Frame>, source: Source, initial: Suspension): void {
     design();
 }
 
-/** [lld] For each selected native group emit only the unprotected closed transfer at the suspension operation. Return its catch block or null. The runtime owns the child and any close failure. Never detach a second time. */
-export function closePaused(frame: mut<Frame>, source: Source, event: Event): uint32 | null {
+/** [lld] For each selected native group emit only the unprotected closed transfer at the suspension operation. Return its catch block or null. The runtime owns the child and any close failure. Never detach a second time. For a task gate select Resumption.outstanding by the group context. While emitting that transfer the gate has already taken this child. Restore the prior claim before the next group. An asynchronous traversal retains its own cursor close. */
+export function closePaused(frame: mut<Frame>, source: Source, wait: Suspension): uint32 | null {
     design();
 }
 

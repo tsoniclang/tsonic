@@ -1189,7 +1189,12 @@ shares one `protectedValue` for these and invocation. It emits a
 catch only for residual work outside existing protection.
 
 The wait and its continuations use the same native group. The
-awaiter owns cancellation of the child. If `closed` at the operation
+awaiter owns cancellation of the child. `Gate.BeginClose` takes the
+child of `Wait` before resuming the parent with `Closed`. In this
+context `Resumption.outstanding` identifies the whole end that has
+already run. Emit no second end for that binding. A projection, a
+different local or the enclosing file in reading 14 remains subject to
+its selected cleanup. If `closed` at the operation
 still has work outside surrounding `finally` blocks, catch the runtime
 `Closed` at that await and run the residual transfer. Propagate the
 same close unless the transfer fails. Carry such a fault on `Closed`
