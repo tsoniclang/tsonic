@@ -75,3 +75,8 @@ function reserveLocal(body: SelectedBody, layout: mut<Layout>, row: Routine, id:
 function capturedName(body: SelectedBody, row: Routine, use: Use): string | null {
     design();
 }
+
+/** [lld] True for a formal whose checked loan outlives this activation and requires a managed location. Use identically on its declaration and direct call. */
+export function storedInput(input: Binding, type: Type): boolean {
+    design();
+}

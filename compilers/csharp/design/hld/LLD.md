@@ -507,7 +507,7 @@ cursor retains the independent `advance` and `close` calls.
 
 `Store.previous` is the one saved read of a compound store before
 the right operand. Declare its `saved` binding from the selected
-place at `old`, consume the event changes and let the operator call
+place at `old`, enter its projected completion and let the operator call
 read that binding. The conditional old-value test is independent.
 
 A synchronous producer eligible for `foreach` supplies the pattern
@@ -589,7 +589,7 @@ with an unentered continuation never requests a missing callee.
 `Start.background` transfers the job into the background root with
 the selected admission operation. An ordinary start keeps the job
 under its current owner. A direct-call-only local function has no
-delegate object to save. Its callee read consumes its changes but
+delegate object to save. Its callee read consumes its projected entry but
 needs no local declaration. A temporary read of a constructed
 value is a value even when shared supplies its future location in
 `Use.place`. The deciding location precedes the save. Use
@@ -810,3 +810,22 @@ policies. When it emits an end implementation, index that method in
 as its release policy. Otherwise it uses plain capture storage. Testing
 only whether a capture needs native backing misses user end hooks on
 inline records. A borrowed capture does not acquire its owner's duty.
+
+### Passing a retained field loan
+
+A direct call and its formal read the same input binding. Use
+`Storage.escapes` for lifetime and `Storage.addressRequired` for
+whole-slot replacement. They answer different questions. A retained
+loan to an aggregate needs a location even if only a nested field
+changes. Call-only loans keep `in` or `ref`. Dedicated sum, callable
+and view descriptors keep their own passing rules.
+
+Use `writeStoredLoan` at that input, at an initializer of a borrowed
+field and on replacement of its descriptor. Forward an existing
+`Loan<T>`. Otherwise use the checked whole backing or reborrow support
+with already evaluated selectors. Retain a managed cell or typed
+getter to the actual slot. Preserve observation, acquisition and the
+single evaluation of the argument. Ordinary reads use `Value` on the
+descriptor at a selected `Deref`. A field destination ending at the
+field itself receives the descriptor. A destination through the loan
+writes the referent. Do not copy an aggregate to retain a reference.

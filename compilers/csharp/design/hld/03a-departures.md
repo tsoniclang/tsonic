@@ -13,11 +13,13 @@ is independent of the region of the surrounding scope.
 
 | Scope answer | Entry answer | Native form |
 | --- | --- | --- |
-| null | No local region | No scope-end code. Apply any independent event or entry changes and follow the supplied destination. Keep authored protection and local replacements. |
+| null | No local region | No scope-end code. Apply any projected entry changes and follow the supplied destination. Keep authored protection and local replacements. |
 | `Region.form` is `Ordered` | `NoWork` or `OrderedStart(index)` | NoWork skips this entry's ends only. Otherwise `writeOrdered` starts at index and follows the supplied list through the last end. |
 | `Region.form` is `GeneralRef` | `NoWork` or `StepRef(plan, position)` | NoWork still follows success. Otherwise `writeGeneral` addresses that exact projected plan. Emit each reachable guard and action once. |
 
-Initialize `Region.initial` on each entry, including each new loop visit.
+Initialize `Region.initial` at `Sequence.enter`, including each new loop visit.
+A scope without a sequence initializes once on fresh routine entry.
+On resumption keep the existing values.
 Never infer simplicity from the number of actions, sort by declaration
 order or compare suffixes. `StepRef.plan` indexes `cleanup.generals`
 even for a replacement within an otherwise empty or ordered scope.
@@ -26,8 +28,8 @@ the target can read the verification steps.
 
 ## Leaving and entering
 
-1. At a reached point read the event in the owning row. Apply the event's
-   changes at that phase. Select the exact `Outcomes` for the current
+1. At a reached point read the event in the owning row.
+   Select the exact `Outcomes` for the current
    waiting and closing context. Null signals do not apply. An impossible
    outcome emits no edge. A local outcome continues locally. On `Path`
    pass its transfer to `depart`. Preserve the pending reason, payload,
@@ -39,8 +41,8 @@ the target can read the verification steps.
    those catches. Preserve the distinction between a failed child, failed
    invocation, failed cleanup and a failure inside a handler.
 3. `enterCleanup` looks up the selected entry by owner and position.
-   Snapshot `Entry.sample` **before** departure and entry changes. Apply
-   departure changes once for the departure and each entry's changes
+   Snapshot `Entry.sample` before `Entry.changes`. The projected first
+   entry owns every transfer write, even for `NoWork`. Apply them
    once at that entry. Evaluate `Change.unless` against the pre-change
    flags for that group. Skip just that write when true. Sample anew
    on the next entry. A guard tests its saved value throughout this work.

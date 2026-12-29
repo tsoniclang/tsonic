@@ -172,6 +172,11 @@ export function writeArgument(frame: mut<Frame>, source: Source, node: Call<Use,
 }
 
 /** [lld] Preserve the selected containing address through nested field and element projections. Handle observation and save once. */
-function writeReceiver(frame: mut<Frame>, source: Source, use: Use, writable: boolean): uint32 {
+function writeReceiver(frame: mut<Frame>, source: Source, use: Use, writable: boolean, stored: boolean): uint32 {
+    design();
+}
+
+/** [lld] Evaluate a loan once. Forward its typed descriptor or capture its selected managed backing. */
+export function writeStoredLoan(frame: mut<Frame>, source: Source, use: Use): uint32 {
     design();
 }
