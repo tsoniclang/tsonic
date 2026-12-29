@@ -357,7 +357,7 @@ class Additions {
             appendRow<Phase>(phases, new Complete());
             const site = new Site(rowAt(this.blanks, i), move(phases));
             const block = new Sequence(scope, createList<StatementRef>(), new Point(id, 0), new Point(id, 1));
-            appendRow(result, new StatementRow(move(site), move(block)));
+            appendRow(result, new StatementRow(move(site), move(block), null));
         }
     }
 }
@@ -471,7 +471,16 @@ export function statements(
         if (is<Renumbering>(change) && !change.retained().statement(id)) {
             continue;
         }
-        appendRow(result, new StatementRow(ids.site(id, rows), statement(ids, id, extra)));
+        const site = ids.site(id, rows);
+        const kind = statement(ids, id, extra);
+        const original = rowAt(ids.source.statements, i).destination;
+        const destination =
+            !is<Store<Child> | Update<Child>>(kind) || original === null
+                ? null
+                : is<Renumbering>(change)
+                  ? change.place(original)
+                  : original;
+        appendRow(result, new StatementRow(move(site), move(kind), destination));
     }
     const root: borrow<StatementKind<Child, Pause, Point>> = rowAt(
         ids.source.statements,

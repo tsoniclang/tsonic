@@ -6,6 +6,7 @@ import type { OpenOperation } from "../../types/builtins/open-numbers.js";
 import type { Target } from "../operations/call.js";
 import type { OperationId } from "../operations/operation.js";
 import type { Origin } from "../storage/origin.js";
+import type { PlaceId } from "../storage/place.js";
 import type { SlotId } from "../storage/slot.js";
 import type { ScopeId } from "../storage/marks.js";
 import type { PassingMode, TypeId } from "../../types/rows/type-rows.js";
@@ -52,8 +53,10 @@ export class Pause implements ImplicitlyCopyable {
 export class StatementRow {
     readonly site: Site;
     readonly kind: StatementKind<Child, Pause, Point>;
+    readonly destination: PlaceId | null;
 
-    constructor(site: owned<Site>, kind: owned<StatementKind<Child, Pause, Point>>) {
+    constructor(site: owned<Site>, kind: owned<StatementKind<Child, Pause, Point>>, destination: PlaceId | null) {
+        this.destination = destination;
         this.site = move(site);
         this.kind = move(kind);
     }

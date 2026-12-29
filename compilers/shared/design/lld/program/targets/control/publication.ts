@@ -69,6 +69,9 @@ export function invocation(view: Observations, expression: ExpressionRef, suppli
  * sequence. A writer can choose a native finally at the protected statement
  * without walking its children. FinalizeAt.context still selects the
  * incoming transfer and does not decide whether the finalizer can leave.
+ * Require the original selected location on Store.place and Update.place.
+ * Preserve all selected indices before an abrupt right operand. A writer
+ * never infers a destination from a read or a later installation.
  * Map Read.acquire, Projection.acquire and Coalesce.acquire to their
  * exact selected Acquire events. Coalesce.acquire belongs only to the
  * present arm, after testing the single observation of the left operand.

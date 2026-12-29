@@ -83,6 +83,11 @@ export class Builder {
         design();
     }
 
+    /** [lld] Capture the exact place once on the open statement before evaluating the value. */
+    destination(this: mut<Builder>, place: PlaceId): void {
+        design();
+    }
+
     /** [lld] Enter an evaluated expression. Save its result type with its own site. */
     expression(this: mut<Builder>, origin: Origin, type: TypeId): ExpressionRef {
         design();
