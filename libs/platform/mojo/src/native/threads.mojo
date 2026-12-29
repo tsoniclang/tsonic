@@ -1,10 +1,10 @@
+from std.memory import ArcPointer
 from std.atomic import Atomic
 from std.ffi import _Global, external_call
 from std.sys import CompilationTarget
 from tsonic_runtime.inbox import Condition as Signal, Lock as SleepingLock
-from tsonic_runtime.callback import Callback
 from tsonic_runtime.fault import Failure, report
-from tsonic_runtime.loop import Loop
+from .loop import Executor
 from tsonic_runtime.place import Change, lendmut
 from tsonic_runtime.pool import FinishedJob, Order, PoolShare, Thread, _start, startthread
 from tsonic_runtime.task import Transfer
@@ -12,24 +12,24 @@ from tsonic_runtime.task import Transfer
 
 struct Group(Movable, Deinitable):
     # Only the invoking body can use this token. A worker never receives it.
-    var _jobs: List[Optional[Thread[NoneType]]]
+    var _jobs: ArcPointer[List[Optional[Thread[NoneType]]]]
 
     def __init__(out self):
-        self._jobs = {}
+        self._jobs = ArcPointer(List[Optional[Thread[NoneType]]]())
 
     def spawn[W: Transfer, //](ref self, var job: W) raises Failure where W.Result == NoneType:
         # Reserve before handoff. A refused launch leaves an empty slot.
-        var index = len(self._jobs)
-        lendmut(self._jobs)[].append(None)
+        var index = len(self._jobs[])
+        self._jobs[].append(None)
         var thread = rebind_var[Thread[NoneType]](startthread(job^, ""))
-        lendmut(self._jobs)[][index] = thread^
+        self._jobs[][index] = thread^
 
     def _join(deinit self) raises Failure:
         var first: Optional[Failure] = None
-        for i in range(len(self._jobs)):
-            if self._jobs[i]:
+        for i in range(len(self._jobs[])):
+            if self._jobs[][i]:
                 try:
-                    _ = self._jobs[i].take().join("")
+                    _ = self._jobs[][i].take().join("")
                 except failure:
                     if not first:
                         first = failure^
@@ -37,15 +37,15 @@ struct Group(Movable, Deinitable):
             raise first.take()
 
 
-trait Body(Callback):
-    def invoke(self, mut loop: Loop, group: Group) raises Failure:
+trait Body(Movable):
+    def invoke(self, executor: Executor, group: Group) raises Failure:
         ...
 
 
-def scope[F: Body, //](mut loop: Loop, body: F) raises Failure:
+def scope[F: Body, //](executor: Executor, body: F) raises Failure:
     var group = Group()
     try:
-        body.invoke(loop, group)
+        body.invoke(executor, group)
     finally:
         group^._join()
 

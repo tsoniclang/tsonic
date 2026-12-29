@@ -132,6 +132,29 @@ for (const name of applications) {
     );
 }
 
+builds("executor reservation on the caller and a worker", [], async options => {
+    const source = `import { executor, slot, spawn } from "common:threads";
+class Cell {
+    readonly n: uint32;
+    constructor(n: uint32) { this.n = n; }
+}
+function read(n: uint32): uint32 {
+    return slot<Cell>(executor, () => new Cell(n)).value.n;
+}
+function child(): uint32 { return read(2) + read(3); }
+export function main(): void {
+    const first = read(1);
+    const worker = spawn<uint32>(child);
+    const result = move(worker).join();
+    if (first !== 1 || result !== 4 || read(4) !== 1) {
+        throw new Error("wrong executor slot");
+    }
+}
+`;
+    const outcome = await installedProgram("executor-slot", { "main.ts": source }, [], options);
+    assert.deepEqual(outcome, { code: 0, output: "", errors: "" });
+});
+
 // The platform's loop, diagnostics and a library used from a native entry.
 const programs = [
     ["status", 3, [memory]],

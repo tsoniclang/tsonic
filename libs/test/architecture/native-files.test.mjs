@@ -164,8 +164,8 @@ const approved = [
     [
         "platform/mojo/src/native/loop.mojo",
         264,
-        "eca85a1f7637e56b45110d0fba4cb6e34974ef19687e622f2bd44d8d21c770ce",
-        "Claude and Ada, 29 December 2026, 341, A-2635, edb988e9 and coordination/signatures/mojo-native.txt.",
+        "54032d282b7a99c2dcfde0d9f3b617be6b73c7a62a9ecfd7bc05a42089a5f068",
+        "Claude and Ada, 29 December 2026, A-2848. Reserve a slot on the trailing caller executor.",
     ],
     [
         "platform/mojo/src/native/pointers.mojo",
@@ -182,8 +182,8 @@ const approved = [
     [
         "platform/mojo/src/native/threads.mojo",
         294,
-        "28c25d7ceed35196202645863c49bac384c6e7663dd77513c799cf77d9d20150",
-        "Claude and Ada, 29 December 2026, A-2801. Platform gates and the identity used to enroll waiters.",
+        "f6783f2c471e579fa92a5b18ef1bf2dd17b6e5d18421b0e90c333ad61ed7474a",
+        "Claude and Ada, 29 December 2026, A-2848. Borrow the scope body and keep all join rights at one stable address.",
     ],
     [
         "platform/mojo/src/native/word_ops.mojo",

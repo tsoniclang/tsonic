@@ -59,19 +59,24 @@ if (process.platform === "darwin") {
 }
 
 // Those that start threads.
-const threaded = ["claim.mojo", "loop.mojo"];
+const threaded = ["claim.mojo", "loop.mojo", "scope.mojo"];
 
 // Each program tests one file and prints how much it checked. It ends with the code 1 after a wrong result.
 const builds = [{ name: "-O3", flags: ["-O3"] }, memoryCheck(), threadCheck()];
 for (const file of readdirSync("test/runtime")
     .filter(name => name.endsWith(".mojo"))
     .sort()) {
-    for (const check of builds) {
+    const scope = file === "scope.mojo";
+    const modes = scope ? [{ name: "-O0", flags: ["-O0"] }, ...builds] : builds;
+    const includes = scope
+        ? [...options, "-I", join(import.meta.dirname, "../../../../libs/platform/mojo/src")]
+        : options;
+    for (const check of modes) {
         if (check.name === "thread" && !threaded.includes(file)) {
             continue;
         }
         test(file + " " + check.name, context => {
-            const program = buildMojo(join(folder, file), [...options, ...check.flags]);
+            const program = buildMojo(join(folder, file), [...includes, ...check.flags]);
             if (file === "events.mojo") {
                 return events(program, check);
             }
