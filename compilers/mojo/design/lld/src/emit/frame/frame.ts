@@ -82,6 +82,9 @@ export class Frame {
     /** [lld] Native executor supplied by the selected signature. */
     loop: ExpressionId | null;
 
+    /** [lld] Native scalar destination during the sole returned expression of a synchronous protected suite. Clear before rendering its finalizer so a new transfer supersedes the pending return. */
+    pendingReturn: ExpressionId | null;
+
     /** [lld] Environment input of the active closure. */
     environment: ExpressionId | null;
 

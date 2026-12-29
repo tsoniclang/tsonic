@@ -48,7 +48,7 @@ export function writeExpression(
     design();
 }
 
-/** [lld] Use the selected constant id and expression type for exact bits, text or a module accessor. */
+/** [lld] Use the selected constant id and expression type for exact bits, text or a module accessor. Give each untyped numeric literal its selected width with typedAs before native inference, overload selection or optional injection. Leave already constructed native values intact. */
 function writeLiteral(reading: Reading, frame: mut<Frame>, id: ExpressionRef, node: Literal): ExpressionId | null {
     design();
 }
@@ -58,7 +58,7 @@ function writeRead(frame: mut<Frame>, id: ExpressionRef, node: Read): Expression
     design();
 }
 
-/** [lld] Visit the base before its chosen field, shared member, arm, through-loan or checked selector. Do not repeat an effectful index. A projected absence evaluates its base but has no payload to unbox. A device bound check returns its predicate to this projection. Use deviceRead for a selected value and deviceLoan for an address or destination so an invalid access never forms an out-of-bounds address. */
+/** [lld] Visit the base before its chosen field, shared member, arm, through-loan or checked selector. A SelectOnly field with a supplied destination place names the storage slot. For an intermediate base, expose the held loan before addressing the next member. The native pointer projection does not copy or move the pointee. Do not repeat an effectful index. A projected absence evaluates its base but has no payload to unbox. A device bound check returns its predicate to this projection. Use deviceRead for a selected value and deviceLoan for an address or destination so an invalid access never forms an out-of-bounds address. */
 function writeProjection(
     reading: Reading,
     frame: mut<Frame>,

@@ -3,6 +3,7 @@
  * Excludes: Calling a verifier walker or recovering loops from instruction order.
  */
 
+import type { ExpressionId } from "../frame/expression.js";
 import type { Reading } from "../frame/source.js";
 import { design } from "../../../design.js";
 import type {
@@ -101,7 +102,12 @@ function writeTraversal(
     design();
 }
 
-/** [lld] Protect the body with its actual reachable handler, including entry on a failed end. Omit unreachable catches and finalizers. With neither suite reachable, emit the body and the after event directly. Emit one source finalizer for all waiting transfers and preserve a locally caught error. Suspend without running the source finalizer. When a guarded finalizer has a single outcome row and neither normal completion nor a leaving edge, the step has no continuation through that block. Give Mojo unreached() after the protected statement. This spells the impossible native fallthrough from the suspension guard and never supplies a successful result. */
+/** [lld] For a synchronous try with just one reachable scalar return and a finalizer but no live catch, reserve one native result local. The native compiler can crash when a finally containing a Never call encloses an early return. Save the value at its selected arrival, then return after normal completion of finally. A stopping operand produces no value. */
+function returnSlot(reading: Reading, frame: mut<Frame>, body: StatementRef): ExpressionId | null {
+    design();
+}
+
+/** [lld] Protect the body with its actual reachable handler, including entry on a failed end. Omit unreachable catches and finalizers. With neither suite reachable, emit the body and the after event directly. Limit returnSlot to the protected body itself. Restore the enclosing destination before the finalizer and return the saved scalar only after the native try. Emit one source finalizer for all waiting transfers and preserve a locally caught error. Suspend without running the source finalizer. When a guarded finalizer has a single outcome row and neither normal completion nor a leaving edge, the step has no continuation through that block. Give Mojo unreached() after the protected statement. This spells the impossible native fallthrough from the suspension guard and never supplies a successful result. */
 function writeProtected(reading: Reading, frame: mut<Frame>, id: StatementRef, node: Protected): void {
     design();
 }

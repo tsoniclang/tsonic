@@ -24,7 +24,7 @@ export function depart(
     design();
 }
 
-/** [lld] Deliver the surviving transfer to its named continuation, handler, finalizer or Finish. An installation already executed cannot recur here. */
+/** [lld] Deliver the surviving transfer to its named continuation, handler, finalizer or Finish. For ReturnResult arriving at FinalizeAt with a pendingReturn destination, assign the surviving scalar there instead of emitting an early native return. An installation already executed cannot recur here. */
 export function arrive(
     reading: Reading,
     frame: mut<Frame>,
