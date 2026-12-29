@@ -29,6 +29,7 @@ import {
     ExpressionRow,
     Link,
     Local,
+    type OpenQuotation,
     type OpenScalar,
     type Pause,
     ScopeRow,
@@ -246,7 +247,7 @@ export class Builder {
     endExpression(
         this: mut<Builder>,
         id: ExpressionRef,
-        kind: owned<ExpressionKind<Child, Target, Pause> | OpenScalar>,
+        kind: owned<ExpressionKind<Child, Target, Pause> | OpenScalar | OpenQuotation>,
     ): void {
         if (!same(id, rowAt(this.open, this.top()).node)) {
             throw new Error("Unexpected expression completion");

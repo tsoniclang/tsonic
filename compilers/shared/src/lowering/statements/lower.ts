@@ -39,7 +39,7 @@ import { type Fragment, freePlaces } from "../frame/required.js";
 import type { Arena } from "../../base/identity/arena.js";
 import { Id } from "../../base/identity/id.js";
 import type { Body } from "../../core/bodies/body.js";
-import type { Constant } from "../../core/storage/constant.js";
+import { type Constant, ScalarConstant } from "../../core/storage/constant.js";
 import type { Block } from "../../core/storage/block.js";
 import {
     Choose,
@@ -55,7 +55,8 @@ import type { ClosureKey } from "../../core/storage/key.js";
 import { Origin, roleClosing, roleCondition, roleResult, roleWritten } from "../../core/storage/origin.js";
 import type { Operand } from "../../core/storage/place.js";
 import type { SlotId } from "../../core/storage/slot.js";
-import { kindString, kindVoid } from "../../types/domains/domains.js";
+import { truth } from "../../types/domains/value.js";
+import { kindBoolean, kindString, kindVoid } from "../../types/domains/domains.js";
 import { ownedPassing, readPassing, type TypeId } from "../../types/rows/type-rows.js";
 import type { Reports } from "../../diagnostics/reports.js";
 import { type borrow, Error, is, move, type mut, type owned, type uint32 } from "../../platform/core.js";
@@ -66,6 +67,7 @@ import { ArrowValue, type ExpressionId, type TypedExpression } from "../../typin
 import {
     Branch,
     CursorCalls,
+    type CaseArm,
     SwitchChoice,
     Break,
     Combine,
@@ -634,7 +636,7 @@ export function operand(
     const rows: borrow<TypedRows> = fragment.rows;
     const row = rows.expressions.at(fragment.input);
     const output = new BodyResult(row.type, ownedPassing, false);
-    let group = new Group(arrows, true);
+    let group = new Group(arrows, true, constants.count());
     const around = new Surroundings(group.numbers, freePlaces(rows, fragment.range));
     let frame = new Frame(stamps.next(), output, around, targets, constants, reports);
     if (!frame.admit(row.node)) {
@@ -657,8 +659,8 @@ export function operand(
     if (!group.inside(stamps, rows, fragment.range, targets, constants, reports)) {
         return null;
     }
-    group.put(0, move(root));
-    return group.finish();
+    group.put(0, move(root), null);
+    return group.finish(constants, targets);
 }
 
 function lowerBody(
@@ -727,7 +729,12 @@ class Group {
     readonly numbers: Numbers;
     private bodies: List<Body | null>;
 
-    constructor(arrows: Arrows, operand: boolean) {
+    private readonly firstConstant: uint32;
+    private keyed: boolean;
+
+    constructor(arrows: Arrows, operand: boolean, firstConstant: uint32) {
+        this.firstConstant = firstConstant;
+        this.keyed = false;
         let numbers = new Numbers(operand);
         let bodies = createList<Body | null>();
         appendRow<Body | null>(bodies, null);
@@ -741,7 +748,19 @@ class Group {
         this.bodies = move(bodies);
     }
 
-    put(this: mut<Group>, position: uint32, body: owned<Body>): void {
+    // A fragment does not inherit switches from its enclosing function.
+    put(this: mut<Group>, position: uint32, body: owned<Body>, rows: TypedRows | null): void {
+        if (rows !== null && !this.keyed) {
+            for (let i: uint32 = 0; i < rows.switches.count() && !this.keyed; i += 1) {
+                const arms = rows.switches.at(new Id<List<CaseArm>>(i));
+                for (let j: uint32 = 0; j < rowCount(arms); j += 1) {
+                    if (rowCount(rowAt(arms, j).keys) !== 0) {
+                        this.keyed = true;
+                        break;
+                    }
+                }
+            }
+        }
         exchangeRow<Body | null>(this.bodies, position, move(body));
     }
 
@@ -776,7 +795,7 @@ class Group {
                 return false;
             }
             const position = this.numbers.at(form.arrow).position - this.first;
-            this.put(position + 1, move(body));
+            this.put(position + 1, move(body), typed.rows);
             const inner = new Range(typed.rows, 0, typed.rows.expressions.count());
             if (!this.inside(stamps, typed.rows, inner, targets, constants, reports)) {
                 return false;
@@ -785,7 +804,23 @@ class Group {
         return true;
     }
 
-    finish(this: mut<Group>): List<Body> {
+    // Specialization can retain effects before an impossible match. Its
+    // false result uses an ordinary constant from this template's own range.
+    private supplyFalse(constants: mut<Arena<Constant>>, targets: Targets): void {
+        for (let i = this.firstConstant; i < constants.count(); i += 1) {
+            const value = constants.at(new Id<Constant>(i));
+            const flag = is<ScalarConstant>(value) ? value.value.booleanValue() : null;
+            if (flag !== null && !flag) {
+                return;
+            }
+        }
+        constants.add(new ScalarConstant(targets.primitive(kindBoolean), truth(false)));
+    }
+
+    finish(this: mut<Group>, constants: mut<Arena<Constant>>, targets: Targets): List<Body> {
+        if (this.keyed) {
+            this.supplyFalse(constants, targets);
+        }
         let result = createList<Body>();
         for (let i: uint32 = 0; i < rowCount(this.bodies); i += 1) {
             const body = exchangeRow<Body | null>(this.bodies, i, null);
@@ -807,7 +842,7 @@ export function lower(
     constants: mut<Arena<Constant>>,
     reports: mut<Reports>,
 ): List<Body> | null {
-    let group = new Group(arrows, false);
+    let group = new Group(arrows, false, constants.count());
     const outer = lowerBody(
         stamps,
         body,
@@ -820,6 +855,6 @@ export function lower(
     if (outer === null || !group.inside(stamps, body.rows, range, targets, constants, reports)) {
         return null;
     }
-    group.put(0, move(outer));
-    return group.finish();
+    group.put(0, move(outer), body.rows);
+    return group.finish(constants, targets);
 }

@@ -2,10 +2,11 @@ import type { OperationRow } from "../../src/core/operations/operation.js";
 import { Arena } from "../../src/base/identity/arena.js";
 import { Id } from "../../src/base/identity/id.js";
 import { IdList } from "../../src/base/identity/list.js";
-import { Compare, ShortCircuit as Either, TypeTest } from "../../src/core/bodies/expressions.js";
-import { type Child, type Pause } from "../../src/core/bodies/links.js";
+import { Fill, Compare, ShortCircuit as Either, TypeTest } from "../../src/core/bodies/expressions.js";
+import { OpenQuotation, type Child, type Pause } from "../../src/core/bodies/links.js";
 import {
     Branch as If,
+    Choose as Match,
     Declare,
     Elements,
     ReturnValue,
@@ -17,7 +18,7 @@ import {
 import { BodyStamps, Deliver, ExpressionRef, type Point, Request } from "../../src/core/bodies/structure.js";
 import type { CopyTarget, EvaluationTarget, Target } from "../../src/core/operations/call.js";
 import { Choose } from "../../src/core/operations/control.js";
-import type { Constant, ConstantId } from "../../src/core/storage/constant.js";
+import { type Constant, type ConstantId, ScalarConstant } from "../../src/core/storage/constant.js";
 import type { DeliveryId, ExternalId, InstanceId, ModuleConstantId } from "../../src/core/storage/key.js";
 import { Counter } from "../../src/diagnostics/counter.js";
 import { budgetWork } from "../../src/diagnostics/dimensions.js";
@@ -27,7 +28,7 @@ import { arrowsOf, lower } from "../../src/lowering/statements/lower.js";
 import { domainInt32 } from "../../src/names/declarations/standard.js";
 import { NumericBits } from "../../src/platform/bits.js";
 import { Error, is, move, type uint32 } from "../../src/platform/core.js";
-import { rowAt, rowCount } from "../../src/platform/list.js";
+import { appendRow, createList, rowAt, rowCount } from "../../src/platform/list.js";
 import { AnalysisLimits, EvaluationLimits, ProjectLimits, SourceLimits } from "../../src/source/limits.js";
 import { ModuleKey } from "../../src/source/project.js";
 import { Span } from "../../src/source/span.js";
@@ -60,10 +61,22 @@ import {
     type TypeRow,
 } from "../../src/types/rows/type-rows.js";
 import { BodyEnd, BodyResult, TypedBody, TypedRows } from "../../src/typing/rows/body.js";
-import { Comparison, Question, Read, ShortCircuit, Tested } from "../../src/typing/rows/expressions.js";
+import {
+    ArrayValue,
+    QuotedRead,
+    Comparison,
+    Question,
+    Read,
+    ShortCircuit,
+    Tested,
+} from "../../src/typing/rows/expressions.js";
 import { Local } from "../../src/typing/rows/locals.js";
 import {
     Branch,
+    CaseArm,
+    CaseKey,
+    Evaluation,
+    SwitchChoice,
     Declaration,
     Iteration,
     Return,
@@ -287,4 +300,98 @@ export function example(names: boolean): boolean {
         change.kind.old.phase < change.kind.compute.phase &&
         change.kind.compute.phase < change.kind.install.phase
     );
+}
+
+// The two labels and the default enter the same body. Both key tests
+// consume the held input. The second check runs only after the first miss.
+function keyed(written: boolean): TypedBody {
+    let rows = new TypedRows();
+    const site = new Id<Node>(0);
+    const input = rows.locals.input(new Local(site, "value", integer, readPassing, false));
+    const subject = rows.expression(site, integer, new Read(input));
+    let keys = createList<CaseKey>();
+    for (let i: uint32 = 0; i < 2; i += 1) {
+        const left = rows.expression(site, integer, new Read(input));
+        const right = rows.expression(site, integer, Scalar.number(domainInt32, new NumericBits(0, 0, 0, i)));
+        const test = rows.expression(site, logical, new Comparison(relationEqual, domainInt32, left, right));
+        appendRow(keys, new CaseKey(left, test));
+    }
+    const result = rows.expression(site, logical, Scalar.logical(!written));
+    const returned = rows.statement(site, new Return(result));
+    let cases = createList<CaseArm>();
+    appendRow(cases, new CaseArm(site, move(keys), true, returned));
+    const arms = rows.switches.add(move(cases));
+    let children = new IdList<TypedStatement>();
+    const array = rows.expression(site, list, new ArrayValue(integer, 0, 0, true));
+    const quotation = rows.expression(site, text, new QuotedRead(3));
+    children.append(rows.statement(site, new Evaluation(array)));
+    children.append(rows.statement(site, new Evaluation(quotation)));
+    children.append(rows.statement(site, new SwitchChoice(subject, arms)));
+    const group = rows.sequence(children);
+    const root = rows.statement(site, group);
+    return new TypedBody(
+        move(rows),
+        root,
+        new BodyResult(logical, ownedPassing, false),
+        null,
+        new BodyEnd(false, null, null),
+    );
+}
+
+export function grouped(written: boolean): boolean {
+    const limits = new ProjectLimits(
+        new SourceLimits(1, 1000, 1000, 10),
+        new AnalysisLimits(128, 100000, 100),
+        new EvaluationLimits(1000, 100, 1000),
+    );
+    let reports = new Reports(limits, new Counter(budgetWork, 100000));
+    let constants = new Arena<Constant>();
+    constants.add(new ScalarConstant(logical, Scalar.logical(false)));
+    let stamps = new BodyStamps();
+    const typed = keyed(written);
+    const closures = arrowsOf(typed.rows, 0);
+    const group = lower(stamps, typed, closures, new Types(), constants, reports);
+    if (group === null || rowCount(group) !== 1) {
+        return false;
+    }
+    let found: uint32 = 0;
+    for (let i: uint32 = 1; i < constants.count(); i += 1) {
+        const value = constants.at(new Id<Constant>(i));
+        const flag = is<ScalarConstant>(value) ? value.value.booleanValue() : null;
+        if (flag !== null && !flag) {
+            found += 1;
+        }
+    }
+    const body = rowAt(group, 0);
+    const tree = body.structure();
+    const root = rowAt(tree.statements, tree.root.position);
+    if (found !== 1 || !is<Sequence>(root.kind) || rowCount(root.kind.children) !== 3) {
+        return false;
+    }
+    const fill = rowAt(tree.expressions, 0);
+    const quote = rowAt(tree.expressions, 1);
+    if (!is<Fill>(fill.kind) || !is<OpenQuotation>(quote.kind) || quote.kind.quotation.position !== 3) {
+        return false;
+    }
+    const choice = rowAt(tree.statements, rowAt(root.kind.children, 2).position);
+    if (!is<Match<Child>>(choice.kind) || rowCount(choice.kind.arms) !== 1 || choice.kind.miss === null) {
+        return false;
+    }
+    const arm = rowAt(choice.kind.arms, 0);
+    if (rowCount(arm.keys) !== 2 || arm.body.position !== choice.kind.miss.position) {
+        return false;
+    }
+    let decisions: uint32 = 0;
+    for (let i: uint32 = 0; i < rowCount(tree.links); i += 1) {
+        const op = body.rows.operations.at(new Id<OperationRow>(i));
+        if (is<Choose>(op.operation)) {
+            const node = rowAt(tree.links, i).point.node;
+            const input = rowAt(arm.keys, 1 - decisions);
+            if (!is<ExpressionRef>(node) || input.decision === null || node.position !== input.expression.position) {
+                return false;
+            }
+            decisions += 1;
+        }
+    }
+    return decisions === 2 && rowCount(tree.links) === body.rows.operations.count();
 }

@@ -233,15 +233,7 @@ export class Construct<U> {
     }
 }
 
-export class Fill<U> {
-    readonly count: origins<U, count>;
-    readonly value: origins<U, value>;
-
-    constructor(count: owned<U>, value: owned<U>) {
-        this.count = move(count);
-        this.value = move(value);
-    }
-}
+export class Fill implements ImplicitlyCopyable {}
 
 export class Interpolate<U> {
     readonly parts: List<U>;
@@ -320,7 +312,7 @@ export type ExpressionKind<U, C, W> =
     | ShortCircuit<U>
     | Coalesce<U>
     | Construct<U>
-    | Fill<U>
+    | Fill
     | Interpolate<U>
     | FunctionValue<U>
     | Call<U, C>
