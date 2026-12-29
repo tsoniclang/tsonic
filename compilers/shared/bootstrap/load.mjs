@@ -15,7 +15,9 @@ const forbidden = new Set(
 // Validate the entire selection before loading its first module. The pinned
 // seed has Direct entries. A new writer can also pass its builder by location.
 export function compilerEntries(rows, locations = false) {
-    if (!Array.isArray(rows)) throw Error("Missing compiler entries");
+    if (!Array.isArray(rows)) {
+        throw Error("Missing compiler entries");
+    }
     const seen = new Set();
     for (const row of rows) {
         const { module, name, parameters, result } = row ?? {};
@@ -43,7 +45,9 @@ export function compilerEntries(rows, locations = false) {
 
 export async function loadCompiler(directory, field = "entries") {
     const manifest = JSON.parse(await readFile(join(directory, "manifest.json"), "utf8"));
-    if (field !== "entries" && field !== "exports") throw Error("Unknown compiler manifest");
+    if (field !== "entries" && field !== "exports") {
+        throw Error("Unknown compiler manifest");
+    }
     const api = Object.create(null);
     for (const { module, name, parameters } of compilerEntries(manifest[field], field === "exports")) {
         const unit = await import(pathToFileURL(join(directory, module)));
