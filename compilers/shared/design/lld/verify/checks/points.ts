@@ -1,5 +1,6 @@
 /** [lld]
  * Check the executable occurrences against closed verification evidence.
+ * Check structural sites before matching deliveries and walking proof blocks.
  * This check cannot manufacture a missing point or infer a different tree.
  */
 

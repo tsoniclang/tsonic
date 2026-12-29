@@ -17,6 +17,7 @@ import {
     LoopControl,
     LoopTest,
     Arm,
+    ArmRoute,
     Branch as If,
     BreakLoop,
     Choose as Switch,
@@ -375,10 +376,16 @@ function choice(frame: mut<Frame>, rows: TypedRows, node: NodeId, action: Switch
             }
             appendRow(
                 arms,
-                new Arm<Child>(move(keys), null, body, move(constants), move(points), grouped ? point : null),
+                new Arm<Child>(
+                    move(keys),
+                    null,
+                    new ArmRoute(grouped ? point : null, body),
+                    move(constants),
+                    move(points),
+                ),
             );
         } else {
-            appendRow(arms, new Arm<Child>(move(keys), null, body, null, null, grouped ? point : null));
+            appendRow(arms, new Arm<Child>(move(keys), null, new ArmRoute(grouped ? point : null, body), null, null));
         }
     }
     decisions(frame, labels);

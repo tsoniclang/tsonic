@@ -5,11 +5,37 @@
 
 import { design } from "../design.js";
 import type { BodyStamps } from "../core/bodies/structure.js";
-import type { ConstantId } from "../core/storage/constant.js";
+import type { Arena } from "../base/identity/arena.js";
+import type { Uint32Vector } from "../base/identity/uint32-vector.js";
+import type { DirectRows, Run } from "../core/storage/run.js";
+import type { Constant, ConstantId } from "../core/storage/constant.js";
 import { Body } from "../core/bodies/body.js";
 import { type mut, type owned } from "../platform/core.js";
 import { type Kept } from "./retention/kept.js";
 import { Uses } from "./retention/uses.js";
+
+/** [lld] Cache the two possible predicate literals across the bodies of one group. */
+export class PredicateLiterals {
+    constructor() {
+        design();
+    }
+
+    /** [lld] Mark the first matching constant once, only if the retained body needs it. */
+    require(
+        this: mut<PredicateLiterals>,
+        uses: Uses,
+        constants: Arena<Constant>,
+        range: Run<Constant, DirectRows>,
+        marks: mut<Uint32Vector>,
+    ): void {
+        design();
+    }
+
+    /** [lld] The marked literal of this answer, or null if none was required. */
+    at(answer: boolean): ConstantId | null {
+        design();
+    }
+}
 
 /**
  * [lld] Allocate a fresh owner even for an unchanged selection. Build one Renumbering for storage, blocks,
@@ -17,22 +43,15 @@ import { Uses } from "./retention/uses.js";
  * to record with the surviving operation. At width two record the second operation with link(id, 1). Give
  * the read its storage type and temporary, preserving the original output, scope and passing rights for Widen.
  * Call sealStructure after writing the destination rows, before the body can be observed.
+ * Pass the group literals for retained choices and null for an ordinary compaction.
+ * A chosen predicate without its required literal is a formation error.
  */
-export function tidy(body: Body, kept: Kept, uses: Uses, stamps: mut<BodyStamps>): Body {
-    design();
-}
-
-/**
- * [lld] For each decided choice that stays, supply the group literal matching its recorded
- * answer. A missing required literal is an error in formation. Ordinary tidy passes two nulls.
- */
-export function trim(
+export function tidy(
     body: Body,
     kept: Kept,
     uses: Uses,
     stamps: mut<BodyStamps>,
-    yes: ConstantId | null,
-    no: ConstantId | null,
+    literals: PredicateLiterals | null,
 ): Body {
     design();
 }

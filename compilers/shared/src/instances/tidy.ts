@@ -1,4 +1,5 @@
-import type { ConstantId } from "../core/storage/constant.js";
+import type { DirectRows, Run } from "../core/storage/run.js";
+import { type Constant, type ConstantId, ScalarConstant } from "../core/storage/constant.js";
 import type { BodyStamps } from "../core/bodies/structure.js";
 import { Occurrences } from "./occurrences.js";
 import { sealStructure } from "./structure.js";
@@ -57,19 +58,61 @@ function converted(rows: mut<BodyRows>, origin: Origin, op: Operation, ids: Occu
     rows.record(new OperationRow(new Origin(origin.node, roleWritten), result), ids.link(id, 1));
 }
 
-// Writes the rows that are used, in their old order and without gaps. The numbers of constants, types, arrows and called
-// functions do not change.
-export function tidy(body: Body, kept: Kept, uses: Uses, stamps: mut<BodyStamps>): Body {
-    return trim(body, kept, uses, stamps, null, null);
+function predicateLiteral(
+    constants: Arena<Constant>,
+    range: Run<Constant, DirectRows>,
+    marks: mut<Uint32Vector>,
+    answer: boolean,
+): Id<Constant> {
+    for (let i: uint32 = 0; i < range.count; i += 1) {
+        const id = new Id<Constant>(range.first + i);
+        const literal = constants.at(id);
+        const flag = is<ScalarConstant>(literal) ? literal.value.booleanValue() : null;
+        if (flag !== null && flag === answer) {
+            marks.replace(i, 1);
+            return id;
+        }
+    }
+    throw new Error("Missing boolean constant for a retained predicate");
 }
 
-export function trim(
+export class PredicateLiterals {
+    private yes: ConstantId | null;
+    private no: ConstantId | null;
+
+    constructor() {
+        this.yes = null;
+        this.no = null;
+    }
+
+    require(
+        this: mut<PredicateLiterals>,
+        uses: Uses,
+        constants: Arena<Constant>,
+        range: Run<Constant, DirectRows>,
+        marks: mut<Uint32Vector>,
+    ): void {
+        if (this.yes === null && uses.retained().needsLiteral(true)) {
+            this.yes = predicateLiteral(constants, range, marks, true);
+        }
+        if (this.no === null && uses.retained().needsLiteral(false)) {
+            this.no = predicateLiteral(constants, range, marks, false);
+        }
+    }
+
+    at(answer: boolean): ConstantId | null {
+        return answer ? this.yes : this.no;
+    }
+}
+
+// Writes the rows that are used, in their old order and without gaps. The numbers of constants, types, arrows and called
+// functions do not change.
+export function tidy(
     body: Body,
     kept: Kept,
     uses: Uses,
     stamps: mut<BodyStamps>,
-    yes: ConstantId | null,
-    no: ConstantId | null,
+    literals: PredicateLiterals | null,
 ): Body {
     const rows: borrow<BodyRows> = body.rows;
     const numbers = new Renumbering(rows, uses, kept);
@@ -121,7 +164,7 @@ export function trim(
         }
         const row = rows.operations.at(id);
         const answer = kept.chosen(id);
-        const literal = answer === null ? null : answer ? yes : no;
+        const literal = answer === null || literals === null ? null : literals.at(answer);
         if (answer !== null && literal === null) {
             throw new Error("Missing selected choice operand");
         }
@@ -173,5 +216,5 @@ export function withoutIdleRows(body: owned<Body>, kept: Kept, stamps: mut<BodyS
     const uses = new Uses(body, kept);
     return !kept.expanded && kept.count === body.rows.operations.count() && complete(uses)
         ? move(body)
-        : tidy(body, kept, uses, stamps);
+        : tidy(body, kept, uses, stamps, null);
 }

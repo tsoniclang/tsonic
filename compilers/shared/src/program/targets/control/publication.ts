@@ -48,6 +48,7 @@ import {
     LoopTest,
     SplitBindings,
     Arm,
+    ArmRoute,
     Branch,
     BreakLoop,
     Choose,
@@ -250,10 +251,9 @@ function choose(view: Observations, value: Choose<Child>): Choose<Use> {
             new Arm<Use>(
                 operands(view, part.keys),
                 optional(view, part.guard),
-                ref(view, part.body),
+                new ArmRoute(part.decision === null ? null : view.point(part.decision), ref(view, part.body)),
                 labels(part.constants),
                 labelPoints(view, part),
-                part.decision === null ? null : view.point(part.decision),
             ),
         );
     }

@@ -5,7 +5,6 @@ import type { Origin } from "../../core/storage/origin.js";
 import { is, move, type ImplicitlyCopyable, type mut, type uint32 } from "../../platform/core.js";
 import type { Child } from "../../core/bodies/links.js";
 import type { Taken } from "../../core/storage/place.js";
-import type { Run, BodyPool } from "../../core/storage/run.js";
 import type { SlotId } from "../../core/storage/slot.js";
 import type { Frame } from "./frame.js";
 
@@ -38,20 +37,14 @@ export class Invoked implements ImplicitlyCopyable {
     }
 }
 
-export function invocation(
-    frame: mut<Frame>,
-    origin: Origin,
-    target: Target,
-    result: SlotId | null,
-    inputs: Run<Taken, BodyPool> | null,
-    bounds: Point | null,
-): Invoked {
+export function invocation(frame: mut<Frame>, origin: Origin, call: Call | Target, bounds: Point | null): Invoked {
     const handoff = frame.builder.point(new Handoff());
     const invoke = frame.builder.point(new InvokePhase());
-    if (inputs !== null) {
-        frame.emitAt(origin, new Call(result, target, inputs), invoke);
+    if (is<Call>(call)) {
+        frame.emitAt(origin, call, invoke);
+        return new Invoked(call.result, call.target, handoff, invoke, bounds);
     }
-    return new Invoked(result, target, handoff, invoke, bounds);
+    return new Invoked(null, call, handoff, invoke, bounds);
 }
 
 export function unary(
@@ -62,9 +55,9 @@ export function unary(
     input: Taken | null,
 ): Invoked {
     if (input === null) {
-        return invocation(frame, origin, target, null, null, null);
+        return invocation(frame, origin, target, null);
     }
     const given = frame.builder.rows.taken.add(input);
     const args = frame.builder.rows.pool.single(given);
-    return invocation(frame, origin, target, result, args, null);
+    return invocation(frame, origin, new Call(result, target, args), null);
 }
