@@ -36,6 +36,43 @@ export function selection(api, content, entry) {
     return api.textSelection(checked(api, content), entry);
 }
 
+export async function retainedPart(api) {
+    const source = await readFile("test/cases/corpus/ownership/places/held/a-loan-of-an-element.ts", "utf8");
+    const body = api.textBody(selection(api, { library: true, source }, "run"), "run", null);
+    const full = api.textFullCleanup(body);
+    const position = full.entries.findIndex(entry => entry.install?.destination.path.length);
+    assert.ok(position >= 0);
+    const { destination, source: replacement } = full.entries[position].install;
+    const [component] = destination.path;
+    assert.equal(api.variantComponent(component), "SavedIndex");
+    const root = destination.root.value;
+    const index = component.value.index.value;
+    const type = api.textBinding(body, replacement.value.position).type;
+    assert.notDeepEqual(type, api.textBinding(body, root.position).type);
+    function check(plan, retained) {
+        const entry = plan.entries[position];
+        assert.deepEqual(entry.install.destination, destination);
+        assert.equal(api.variantStart(entry.start), "StepRef");
+        const step = ref => plan.generals[ref.plan.position].steps[ref.position].value;
+        let action = step(entry.start.value);
+        if (retained) {
+            assert.equal(api.variantWork(action.work), "EndValue");
+            const end = action.work.value;
+            assert.ok(end.storageOnly);
+            assert.equal(end.hook, null);
+            assert.deepEqual(end.type, type);
+            assert.deepEqual(end.value, destination);
+            action = step(action.success);
+        }
+        assert.equal(api.variantWork(action.work), "Install");
+        assert.equal(action.work.value.entry.position, position);
+    }
+    check(full, true);
+    check(api.textCleanup(body), false);
+    check(api.textRetainedCleanup(body, [index]), false);
+    check(api.textRetainedCleanup(body, [root]), true);
+}
+
 export function accountReadings(api) {
     assert.equal(account.trimEnd().split("\n").length, 44);
     const assembly = checked(api, { library: false, source: account });

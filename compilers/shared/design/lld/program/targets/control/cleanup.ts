@@ -167,7 +167,15 @@ export class EndValue {
     /** [lld] Selected explicit end function when present. */
     readonly hook: InstanceId | ExternalId | null;
 
-    constructor(value: owned<Location>, type: TypeId, hook: InstanceId | ExternalId | null) {
+    /** [lld]
+     * True only for a physical end below a retained binding. Such an end
+     * has no hook and cannot fail. A null hook alone does not distinguish
+     * it from an observable end of a value containing other values.
+     * Preserve this distinction when comparing duties and sharing suffixes.
+     */
+    readonly storageOnly: boolean;
+
+    constructor(value: owned<Location>, type: TypeId, hook: InstanceId | ExternalId | null, storageOnly: boolean) {
         design();
     }
 }
@@ -215,7 +223,7 @@ export class EndOffer implements ImplicitlyCopyable {
     }
 }
 
-/** [lld] Discharge retained physical storage without inventing an end hook. */
+/** [lld] Discharge the entire retained binding without inventing an end hook. */
 export class ReleaseStorage implements ImplicitlyCopyable {
     /** [lld] Storage selected for release. */
     readonly binding: BindingRef;
