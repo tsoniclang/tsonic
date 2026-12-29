@@ -908,8 +908,9 @@ loan to an aggregate needs a location even if only a nested field
 changes. A reference returned directly by the CLR can escape from an
 `in` or `ref` parameter. A result carrying a loan inside a value needs
 a stable address. `Storage.storedLoan` requires that address even for
-a function with a value result unrelated to the input. Use the same
-formal decision in the declaration, the call and the public wrapper.
+a function with a value result unrelated to the input. Use `layout/loan.storedInput` for this decision in the declaration,
+the call and the public wrapper. Selection and emission both depend
+on layout.
 A wrapper converts a kept input into a cell and passes its location,
 then writes a mutable cell back through the original CLR parameter.
 A separate activation takes the prepared input by its actual name.
@@ -993,7 +994,8 @@ mutable location. A call without residual work stays a direct expression.
 
 ### Nonreturning branches, interface loans and dispatch
 
-In a conditional or coalescing expression, an arm typed `never` contributes its work and no
+In a declaration, conditional, short circuit or coalescing expression,
+an operand typed `never` contributes its work and no
 value. In that block evaluate the arm once and finish with the CLR
 unreachable endpoint if its method has a void signature. Only the
 other arm reaches the continuation. Do not use a void invocation as

@@ -99,7 +99,7 @@ export function writeConditional(
     design();
 }
 
-/** [lld] Place the right operand behind the supplied decision, including its prefixes and cleanup. */
+/** [lld] Place the right operand behind the supplied decision, including its prefixes and cleanup. When the conditional right arm cannot return, emit its work inside the selected branch and use the left value as the only continuing result. */
 export function writeShortCircuit(
     frame: mut<Frame>,
     source: Source,
@@ -193,5 +193,10 @@ export function finishNever(frame: mut<Frame>, value: uint32): void {
 
 /** [lld] Consult the selected method's receiver binding before evaluating the actual. Pass a managed location only for storedInput. Dispatch and external receivers follow their own contracts. */
 function callReceiver(frame: mut<Frame>, source: Source, node: Call<Use, Invocation>, use: Use): uint32 {
+    design();
+}
+
+/** [lld] Keep right-side work within the selected short-circuit arm. Assign only a continuing right value. */
+function lazy(frame: mut<Frame>, source: Source, left: uint32, use: Use, operator: string): uint32 {
     design();
 }

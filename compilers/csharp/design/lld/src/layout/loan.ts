@@ -1,4 +1,4 @@
-import type { Binding } from "@program/targets/control/bodies";
+import type { Binding, SelectedBody } from "@program/targets/control/bodies";
 import type { Use } from "@program/targets/control/events";
 import { design } from "../../design.js";
 import type { ResultBinding } from "@types/rows/origins";
@@ -24,5 +24,10 @@ export function resultType(type: Type, read: boolean, ownedResult: boolean, nati
 
 /** [lld] Choose in or ref from the exact use and binding storage, preserving identity. */
 export function lend(use: Use, binding: Binding): boolean {
+    design();
+}
+
+/** [lld] Use the same selected formal for its declaration, direct call and CLR export. A stored, captured or suspended loan requires a stable address. An escaping loan returned by native reference can use in or ref, while an owned result carrying the loan needs a descriptor. A lazy iterator or a suspending task transports every by-reference input to its activation. Keep an existing view, read sum or callable representation. Scalars travel by value only without address or escape. */
+export function storedInput(body: SelectedBody, input: Binding, type: Type): boolean {
     design();
 }
