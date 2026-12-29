@@ -20,7 +20,7 @@ function isNumber(text: string): boolean {
             return false;
         }
     }
-    return !text.isEmpty;
+    return !text.isEmpty();
 }
 
 function isWord(text: string): boolean {
@@ -32,15 +32,15 @@ function isWord(text: string): boolean {
             return false;
         }
     }
-    return !text.isEmpty;
+    return !text.isEmpty();
 }
 
 // Three numbers, and after a `-` one or more words: `0.3.0`, `0.3.0-beta.1`.
 function isVersion(text: string): boolean {
     const cut = text.find("-");
-    const numbers = cut === null ? text : text.slice(text.start, cut);
+    const numbers = cut === null ? text : text.slice(text.start(), cut);
     const parts = numbers.split(".");
-    if (parts.count !== 3) {
+    if (parts.len() !== 3) {
         return false;
     }
     for (const part of parts) {
@@ -62,7 +62,7 @@ function isVersion(text: string): boolean {
 // The name of the program for a target, and its version: `tsonic-js 0.3.0`.
 function isProgram(target: string, text: string): boolean {
     const words = text.split(" ");
-    return words.count === 2 && words[0] === `tsonic-${target}` && isVersion(words[1]);
+    return words.len() === 2 && words[0] === `tsonic-${target}` && isVersion(words[1]);
 }
 
 // The target on the first line, so that no other target replaces the folder.
@@ -76,7 +76,7 @@ export function markerText(target: string, program: string): string {
 // Whether a text is a complete marker of a build for the target. The version can be another one.
 function marks(text: string, target: string): boolean {
     const lines = text.split("\n");
-    return lines.count === 3 && lines[0] === target && isProgram(target, lines[1]) && lines[2].isEmpty;
+    return lines.len() === 3 && lines[0] === target && isProgram(target, lines[1]) && lines[2].isEmpty();
 }
 
 function has(names: string[], name: string): boolean {
@@ -99,7 +99,7 @@ export function ours(path: string, target: string): boolean {
     if (!lstatSync(path).isDirectory()) {
         return false;
     }
-    if (readdirSync(path).count === 0) {
+    if (readdirSync(path).len() === 0) {
         return true;
     }
     const mark = join(path, marker);
@@ -110,7 +110,7 @@ export function ours(path: string, target: string): boolean {
     if (!found.isFile() || found.size > 4096) {
         return false;
     }
-    const text = string.fromBytes(readFileSync(mark));
+    const text = fromBytes(readFileSync(mark));
     return text !== null && marks(text, target);
 }
 

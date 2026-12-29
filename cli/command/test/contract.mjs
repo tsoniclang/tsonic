@@ -7,7 +7,8 @@ import { isDeepStrictEqual } from "node:util";
 import { archives } from "./archives.mjs";
 import { casesOf, exercise } from "./cases.mjs";
 import { treeOf } from "./tree.mjs";
-import { checkDriver } from "./executor.mjs";
+import { checkDriver, checkSourceType } from "./executor.mjs";
+import { profiles } from "./profile.mjs";
 
 const contract = fileURLToPath(new URL("../src/contract", import.meta.url));
 const faults = new URL("./faults.mjs", import.meta.url).href;
@@ -52,6 +53,7 @@ export async function checkContract(command, folder) {
         assert.deepEqual(await readdir(cwd), []);
     });
     installedLibraries(command, folder);
+    profiles(command, folder, write);
     archives(command, folder, contract, write);
     report(command, folder);
     interruptions(command, folder);
@@ -228,6 +230,7 @@ function installedLibraries(command, folder) {
 
     test("the private launcher comes from the selected wrapper installation", async () => {
         await checkDriver(join(folder, "checked-driver"), command, write);
+        await checkSourceType(join(folder, "wrapper-type"), command, write);
     });
 }
 

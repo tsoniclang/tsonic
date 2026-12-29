@@ -173,9 +173,23 @@ export class NamespaceValue implements ImplicitlyCopyable {
     }
 }
 
+export class NativeValue implements ImplicitlyCopyable {
+    readonly position: uint32;
+    constructor(position: uint32) {
+        this.position = position;
+    }
+}
+
 export type SourceValue = Family | ClassValue | ConstantValue;
 export type ValueBinding =
-    SourceValue | CoreDeclaration | LocalValue | ParameterValue | QuotedValue | BinderValue | NamespaceValue;
+    | SourceValue
+    | CoreDeclaration
+    | LocalValue
+    | ParameterValue
+    | QuotedValue
+    | BinderValue
+    | NamespaceValue
+    | NativeValue;
 
 export function firstSource(value: ValueBinding | null): DeclarationId | null {
     if (is<Family>(value)) {
@@ -199,6 +213,9 @@ export function sameType(left: TypeTarget | null, right: TypeTarget | null): boo
 }
 
 export function sameValue(left: ValueBinding | null, right: ValueBinding | null): boolean {
+    if (is<NativeValue>(left)) {
+        return is<NativeValue>(right) && left.position === right.position;
+    }
     if (is<CoreDeclaration>(left)) {
         return is<CoreDeclaration>(right) && left.id.same(right.id);
     }

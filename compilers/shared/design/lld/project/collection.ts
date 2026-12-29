@@ -1,5 +1,6 @@
 /** [lld]
  * Owns: the stage: admission, closure, state, the outcome that it ends with
+ * Data and work: Pass the newly admitted package settings to discovery before it reaches the files of this round
  * Excludes: the names of a request
  */
 

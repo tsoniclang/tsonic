@@ -198,6 +198,7 @@ export class Admitted {
     // What a target has described, after the last round.
     private items: List<Items>;
     described: IdList<ModuleKey>;
+    slashes: uint32;
     // Roots and mappings that were read, to refuse a second one.
     private chosen: PairIndex;
     private routes: PairIndex;
@@ -218,6 +219,7 @@ export class Admitted {
         this.wrappers = null;
         this.items = createList<Items>();
         this.described = new IdList<ModuleKey>();
+        this.slashes = 0;
         this.chosen = new PairIndex();
         this.routes = new PairIndex();
         this.round = 0;
@@ -278,6 +280,16 @@ export class Admitted {
                 return this.refused(InputIssue.mapping(null), problems);
             }
         }
+        // The catalog still contains only the packages from previous rounds.
+        const settings = rowCount(input.slashes);
+        if (!problems.admitRows(settings - this.slashes, reports)) {
+            return false;
+        }
+        for (let i = this.slashes; i < settings; i += 1) {
+            if (this.catalog.hasPackage(rowAt(input.slashes, i).settings.instance)) {
+                return this.refused(InputIssue.late("slash", null), problems);
+            }
+        }
         if (!this.readModules(input.inputs, problems)) {
             return false;
         }
@@ -302,7 +314,7 @@ export class Admitted {
             this.readRestrictions(input.restrictions, problems, reports) &&
             this.readRefusals(input, problems, reports) &&
             this.readAmbients(input.ambients, last, problems, reports) &&
-            this.readSlashes(input.slashes, first, last, problems, reports)
+            this.readSlashes(input.slashes, last, problems)
         );
     }
 
@@ -547,42 +559,30 @@ export class Admitted {
         return true;
     }
 
-    // `last`: all modules are known.
-    private readSlashes(
-        this: mut<Admitted>,
-        rows: List<SlashInput>,
-        first: boolean,
-        last: boolean,
-        problems: mut<Problems>,
-        reports: mut<Reports>,
-    ): boolean {
+    // A factory and the first module of its package may arrive in either order.
+    private readSlashes(this: mut<Admitted>, rows: List<SlashInput>, last: boolean, problems: mut<Problems>): boolean {
         const count = rowCount(rows);
-        if (first && !problems.admitRows(count, reports)) {
-            return false;
-        }
-        if (!first && !last) {
-            return true;
-        }
-        for (let position: uint32 = 0; position < count; position += 1) {
+        for (let position = this.slashes; position < count; position += 1) {
             const row = rowAt(rows, position);
-            if (first) {
-                const owner = this.settings.intern(row.settings.instance);
-                if (
-                    owner === null ||
-                    !row.settings.valid() ||
-                    !this.catalog.hasPackage(row.settings.instance) ||
-                    !validLabel(row.specifier) ||
-                    !validLabel(row.exported) ||
-                    !validSpan(row.moduleSpan) ||
-                    !validSpan(row.nameSpan) ||
-                    this.lists.lookup(owner, 1) !== null
-                ) {
-                    return this.refused(InputIssue.row("slash"), problems);
-                }
-                this.lists.insert(owner, 1, position);
+            const owner = this.settings.intern(row.settings.instance);
+            if (
+                owner === null ||
+                !row.settings.valid() ||
+                !this.catalog.hasPackage(row.settings.instance) ||
+                !validLabel(row.specifier) ||
+                !validLabel(row.exported) ||
+                !validSpan(row.moduleSpan) ||
+                !validSpan(row.nameSpan) ||
+                this.lists.insert(owner, 1, position) !== null
+            ) {
+                return this.refused(InputIssue.row("slash"), problems);
             }
-            if (last && this.catalog.find(row.settings) !== null) {
-                return this.refused(InputIssue.duplicate(row.settings), problems);
+        }
+        this.slashes = count;
+        for (let position: uint32 = 0; last && position < count; position += 1) {
+            const key = rowAt(rows, position).settings;
+            if (this.catalog.find(key) !== null) {
+                return this.refused(InputIssue.duplicate(key), problems);
             }
         }
         return true;

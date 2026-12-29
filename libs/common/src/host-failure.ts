@@ -1,5 +1,5 @@
 import { fault } from "platform:diagnostics";
-export { claim, damaged, stack } from "platform:diagnostics";
+export { raise, claim, damaged, stack } from "platform:diagnostics";
 import { Copy } from "lang:capabilities";
 
 export class NotFound implements Copy {}

@@ -1,6 +1,6 @@
 // The files of a new package.
 import { MakeDirectoryOptions, existsSync, mkdirSync, writeFileSync } from "node:fs";
-import { dirname, join, relative } from "node:path";
+import { dirname, join as joinPath, relative } from "node:path";
 import { libraryIn } from "../package/libraries";
 import type { Target } from "../target";
 import { Findings } from "./finding";
@@ -21,7 +21,7 @@ export class Created {
 }
 
 function write(folder: string, name: string, text: string): void {
-    const path = join(folder, name);
+    const path = joinPath(folder, name);
     let options = new MakeDirectoryOptions();
     options.recursive = true;
     mkdirSync(dirname(path), options);
@@ -53,36 +53,36 @@ function paths<T extends Target>(folder: string, target: T): string {
         if (name === null) {
             continue;
         }
-        if (places.has(name)) {
+        if (places.containsKey(name)) {
             places.set(name, "");
             continue;
         }
-        const path = row.paths.count === 0 ? row.folder : row.paths[0];
+        const path = row.paths.len() === 0 ? row.folder : row.paths[0];
         const place = relative(folder, path).replaceAll("\\", "/");
         places.set(name, place.startsWith("../") ? place : "./" + place);
-        names.add(name);
+        names.push(name);
     }
     let rows: string[] = [];
     for (const name of names) {
         const base = places[name];
-        if (base.isEmpty) {
+        if (base.isEmpty()) {
             continue;
         }
         if (name.endsWith(":")) {
-            rows.add(pathRow(name + "*", base, false));
+            rows.push(pathRow(name + "*", base, false));
         } else {
-            rows.add(pathRow(name, base, true));
-            rows.add(pathRow(name + "/*", base, false));
+            rows.push(pathRow(name, base, true));
+            rows.push(pathRow(name + "/*", base, false));
         }
     }
-    rows.add(pathRow("*", "./node_modules/*", true));
+    rows.push(pathRow("*", "./node_modules/*", true));
     return rows.join(",\n            ");
 }
 
 function editor<T extends Target>(result: mut<Created>, folder: string, target: T): void {
     const path = "tsconfig.json";
-    if (existsSync(join(folder, path))) {
-        result.kept.add(path);
+    if (existsSync(joinPath(folder, path))) {
+        result.kept.push(path);
         return;
     }
     write(
@@ -108,21 +108,21 @@ function editor<T extends Target>(result: mut<Created>, folder: string, target: 
 }
 `,
     );
-    result.written.add(path);
+    result.written.push(path);
 }
 
 // A new package. If the source exists, write nothing.
 export function newPackage<T extends Target>(folder: string, target: T, library: string | null): Created {
     let result = new Created();
     const source = library === null ? "src/main.ts" : "src/index.ts";
-    if (existsSync(join(folder, source))) {
-        result.kept.add(source);
+    if (existsSync(joinPath(folder, source))) {
+        result.kept.push(source);
         return move(result);
     }
     write(folder, settingsName, settingsText(target.name(), library));
     write(folder, source, library === null ? mainText : "");
-    result.written.add(settingsName);
-    result.written.add(source);
+    result.written.push(settingsName);
+    result.written.push(source);
     editor(result, folder, target);
     return move(result);
 }
