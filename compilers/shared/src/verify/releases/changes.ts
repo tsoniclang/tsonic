@@ -1,11 +1,17 @@
 import { Id } from "../../base/identity/id.js";
+import { Graph } from "../../base/order/graph.js";
 import { IdList } from "../../base/identity/list.js";
 import { PairIndex } from "../../base/identity/pair-index.js";
 import type { WorkAt } from "./sections.js";
 import { returnedTo } from "../../core/bodies/inputs.js";
 import { Edge, wayCompleted } from "../../core/bodies/edge.js";
 import {
+    Action,
     type ActionId,
+    ByFlag,
+    Possible,
+    Select,
+    Start,
     Flag,
     FlagChange,
     type FlagId,
@@ -17,7 +23,11 @@ import {
 } from "../../core/bodies/release.js";
 import type { Facts } from "../../core/bodies/verified.js";
 import { Value } from "../../core/bodies/ways.js";
-import { replacing } from "../state/recording.js";
+import { beforeOperation, type Points, replacing } from "../state/recording.js";
+import { Scope } from "../../core/operations/control.js";
+import type { OperationRow } from "../../core/operations/operation.js";
+import { type Uint32Vector, zeros } from "../../base/identity/uint32-vector.js";
+import { appendRow, createList, editRow, type List, rowAt, rowCount } from "../../platform/list.js";
 import type { Run, VerifiedPool } from "../../core/storage/run.js";
 import { CaptureSlot, InputSlot } from "../../core/storage/slot.js";
 import { type borrow, is, type mut, type uint32 } from "../../platform/core.js";
@@ -28,11 +38,197 @@ import { incomplete, unsure, whole } from "../state/state.js";
 import { ArrivalSubject, FieldSubject, type Subject, type SubjectId } from "../state/subjects.js";
 import { Groups, type Routes } from "./routes.js";
 
+function sampled(facts: Facts, work: Work): FlagId | null {
+    if (is<Select>(work)) {
+        return work.flag;
+    }
+    if (is<RunEnd>(work)) {
+        const when = facts.releases.at(work.step).when;
+        if (is<ByFlag>(when)) {
+            return when.flag;
+        }
+    }
+    return null;
+}
+
+// Inside a transfer a clear can feed a later round, including the
+// residual after a failed end. No path from a failure goes through the
+// actions it skipped. Each action has an input and an output vertex.
+function arm(edges: mut<Graph>, last: Uint32Vector, choice: uint32, head: ActionId | null): void {
+    const n = last.count();
+    if (head === null) {
+        edges.connect(n + choice, choice);
+    } else {
+        edges.connect(head.position, choice);
+        edges.connect(n + choice, n + last.at(head.position));
+    }
+}
+
+function residual(facts: Facts, live: mut<Uint32Vector>): void {
+    const n = facts.actions.count();
+    let edges = new Graph(n + n);
+    let demand = new PairIndex();
+    let last = zeros(n);
+    for (let i: uint32 = 0; i < n; i += 1) {
+        const action = facts.actions.at(new Id<Action>(i));
+        const work = action.work;
+        const flag = sampled(facts, work);
+        if (flag !== null) {
+            demand.insert(i, flag.position, 1);
+        }
+        // Tails and both arms are built before their caller.
+        const next = action.then;
+        const end = next === null ? i : last.at(next.position);
+        last.replace(i, end);
+        if (next !== null) {
+            edges.connect(next.position, n + i);
+        }
+        if (is<Select>(work)) {
+            arm(edges, last, i, work.yes);
+            arm(edges, last, i, work.no);
+        } else {
+            edges.connect(n + i, i);
+        }
+        const failure = action.failure;
+        if (is<Possible>(failure)) {
+            const first = facts.routes.at(failure.route).first;
+            if (first !== null) {
+                edges.connect(first.position, n + i);
+            }
+        }
+    }
+    for (let i: uint32 = 0; i < demand.count(); i += 1) {
+        const node = demand.leftAt(i);
+        const flag = demand.rightAt(i);
+        let supplied = false;
+        if (node >= n) {
+            const rows = facts.actions.at(new Id<Action>(node - n)).changes;
+            for (let j: uint32 = 0; j < rows.count; j += 1) {
+                const id = facts.pool.at(rows, j);
+                const change = facts.changes.at(id);
+                if (change.flag.position === flag) {
+                    live.replace(id.position, 1);
+                    supplied = change.unless === null;
+                }
+            }
+        }
+        if (!supplied) {
+            for (let link = edges.first(node); link !== 0; link = edges.next(link)) {
+                demand.insert(edges.target(link), flag, 1);
+            }
+        }
+    }
+}
+
+// Demand is at the entrance to a change group. Its own snapshot cannot
+// observe a write in the group. Index only the points that change a guard.
+class Samples {
+    private demand: PairIndex;
+    private heads: PairIndex;
+    private groups: List<IdList<FlagChange>>;
+
+    constructor() {
+        this.demand = new PairIndex();
+        this.heads = new PairIndex();
+        this.groups = createList<IdList<FlagChange>>();
+    }
+
+    private write(this: mut<Samples>, point: uint32, flag: FlagId, id: Id<FlagChange>): void {
+        const index = rowCount(this.groups);
+        const known = this.heads.insert(point, flag.position, index);
+        if (known === null) {
+            appendRow(this.groups, new IdList<FlagChange>());
+        }
+        editRow(this.groups, known ?? index).append(id);
+    }
+
+    action(this: mut<Samples>, facts: Facts, point: uint32, work: Work, changes: Run<FlagChange, VerifiedPool>): void {
+        const flag = sampled(facts, work);
+        if (flag !== null) {
+            this.demand.insert(point, flag.position, 1);
+        }
+        // Only installations survive the transfer. A consumption lasts
+        // until its scope ends or a replacement installs the next owner.
+        if (!is<Install>(work)) {
+            return;
+        }
+        for (let i: uint32 = 0; i < changes.count; i += 1) {
+            const id = facts.pool.at(changes, i);
+            this.write(point, facts.changes.at(id).flag, id);
+        }
+    }
+
+    // Install commits on both the normal and failed old end. Its write
+    // supersedes any earlier clear of that place in this replacement.
+    private supply(this: mut<Samples>, facts: Facts, point: uint32, flag: uint32, live: mut<Uint32Vector>): boolean {
+        const index = this.heads.lookup(point, flag);
+        if (index === null) {
+            return false;
+        }
+        const ids: borrow<IdList<FlagChange>> = rowAt(this.groups, index);
+        let definite = false;
+        for (let i: uint32 = 0; i < ids.count(); i += 1) {
+            const id = ids.at(i);
+            const change = facts.changes.at(id);
+            live.replace(id.position, 1);
+            const guard = change.unless;
+            if (guard !== null) {
+                this.demand.insert(point, guard.position, 1);
+            } else {
+                definite = true;
+            }
+        }
+        return definite;
+    }
+
+    prove(this: mut<Samples>, records: Records, facts: mut<Facts>, graph: Routes): void {
+        if (facts.changes.count() === 0) {
+            return;
+        }
+        for (let i: uint32 = 0; i < facts.changes.count(); i += 1) {
+            const id = new Id<FlagChange>(i);
+            const change = facts.changes.at(id);
+            const at = change.at;
+            if (is<Id<Start>>(at)) {
+                const answer = facts.answers.at(at);
+                if (is<Possible>(answer)) {
+                    this.write(graph.at(answer.route.position).point, change.flag, id);
+                }
+            }
+        }
+        let live = zeros(facts.changes.count());
+        residual(facts, live);
+        const points: borrow<Points> = records.points;
+        for (let i: uint32 = 0; i < this.demand.count(); i += 1) {
+            const point = this.demand.leftAt(i);
+            const flag = this.demand.rightAt(i);
+            if (points.phase(point) === beforeOperation) {
+                const op = records.body.row(new Id<OperationRow>(points.site(point))).operation;
+                if (is<Scope>(op) && op.mark.same(facts.flags.at(new Id<Flag>(flag)).scope)) {
+                    continue;
+                }
+            }
+            for (let j: uint32 = 0; j < points.incoming(point); j += 1) {
+                const from = points.from(points.predecessor(point, j));
+                if (!this.supply(facts, from, flag, live)) {
+                    this.demand.insert(from, flag, 1);
+                }
+            }
+        }
+        for (let i: uint32 = 0; i < live.count(); i += 1) {
+            if (live.at(i) === 0) {
+                facts.unobserved.insert(i, 0, 1);
+            }
+        }
+    }
+}
+
 // An arrival bit changes on the first fill of either field, never on an
 // occupied replacement. The two directional tests use the same old state.
 export class Changes {
     private readonly records: borrow<Records, records>;
     private flags: PairIndex;
+    private samples: Samples;
     private groups: Groups<FlagChange>;
     private paths: PairIndex;
     private branches: Groups<Subject>;
@@ -40,6 +236,7 @@ export class Changes {
     constructor(records: Records) {
         this.records = records;
         this.flags = new PairIndex();
+        this.samples = new Samples();
         this.groups = new Groups<FlagChange>(records.subjects.count());
         this.branches = new Groups<Subject>(records.subjects.count());
         this.paths = new PairIndex();
@@ -180,7 +377,14 @@ export class Changes {
                 this.put(facts, ids, id, new Fill(subject, old.operation, old.before));
             }
         }
-        return facts.pool.run(ids);
+        const run = facts.pool.run(ids);
+        this.samples.action(facts, point, work, run);
+        return run;
+    }
+
+    reuse(this: mut<Changes>, facts: Facts, point: uint32, id: ActionId): void {
+        const action = facts.actions.at(id);
+        this.samples.action(facts, point, action.work, action.changes);
     }
 
     publish(this: mut<Changes>, facts: mut<Facts>, graph: Routes): void {
@@ -227,5 +431,6 @@ export class Changes {
                 !is<ArrivalSubject>(this.records.subjects.at(subject)) && is<InputSlot | CaptureSlot>(slot.role);
             facts.flags.add(new Flag(slot.scope, present, facts.pool.run(this.groups.at(i))));
         }
+        this.samples.prove(this.records, facts, graph);
     }
 }

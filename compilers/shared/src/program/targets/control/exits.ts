@@ -209,7 +209,11 @@ export class Actions {
             this.connect(graph, code, id);
         }
         for (let i: uint32 = 0; i < code.facts.changes.count(); i += 1) {
-            const change = code.facts.changes.at(new Id<FlagChange>(i));
+            const id = new Id<FlagChange>(i);
+            if (!code.observed(id)) {
+                continue;
+            }
+            const change = code.change(id);
             const guard = change.unless;
             const at = change.at;
             const from = n + n + change.flag.position;

@@ -43,6 +43,7 @@ export class Actions {
     suffix(id: ActionId): boolean {
         design();
     }
+    /** [lld] An unobserved change demands neither its unless test nor its arm. */
     reads(flag: uint32): boolean {
         design();
     }
