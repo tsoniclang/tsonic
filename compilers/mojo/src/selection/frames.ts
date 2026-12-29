@@ -15,8 +15,8 @@ import { taskForm } from "@core/bodies/function";
 import type { Program } from "@program/rows/program";
 import type { OutputOrder } from "./exports.js";
 import type { ModuleId } from "@source/project";
-import { kindSequence } from "@types/domains/domains";
-import type { TypeId } from "@types/rows/type-rows";
+import { kindSequence, produces } from "@types/domains/domains";
+import type { TypeId, TypeRow } from "@types/rows/type-rows";
 import type { Layout } from "../layout/layout.js";
 import { concat } from "../platform/format.js";
 import type { HostInstances } from "./kernels.js";
@@ -257,6 +257,23 @@ export class FrameNames {
         return layout.looped(body) || layout.bodies.form(program, body).same(taskForm);
     }
 
+    // An empty optional or an input can require a typed close without any local producer.
+    closesInline(program: Program, layout: Layout): boolean {
+        for (let i: uint32 = 0; i < program.types.count(); i += 1) {
+            const type = new Id<TypeRow>(i);
+            const kind = program.types.kind(type);
+            if (
+                produces(kind) &&
+                !kind.same(kindSequence) &&
+                layout.demand.release(type) &&
+                !layout.releaseLooped(type)
+            ) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     stepped(program: Program, layout: Layout): boolean {
         if (layout.selected.driver.install !== null) {
             return true;
@@ -266,7 +283,7 @@ export class FrameNames {
                 return true;
             }
         }
-        return false;
+        return this.closesInline(program, layout);
     }
 
     nativeSource(type: TypeId): boolean {

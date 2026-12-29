@@ -10,7 +10,7 @@ import type { Outline } from "@program/rows/outline";
 import { fieldAt } from "../../layout/class.js";
 import type { Source } from "../frame/source.js";
 
-// Except for a constructor, Begin, the field writes in source order and Complete make one call.
+// Only constructions identified by the shared read can keep all their fields open until Complete.
 export class Literals {
     // One past the position of the field of a write, or of the first field for Begin and Complete. Zero elsewhere.
     private starts: Uint32Vector;

@@ -58,8 +58,8 @@ import {
     SignatureInput,
     Type,
 } from "../../tree/type.js";
-import { absent } from "../../tree/literal.js";
-import { type ExpressionId, reference } from "../frame/expression.js";
+
+import { type ExpressionId, invoke0, reference, typeValue } from "../frame/expression.js";
 import type { Link } from "../frame/link.js";
 
 // The forms of a type of the program: what `Link` knows them by.
@@ -363,7 +363,32 @@ export function loopParameter(link: mut<Link>, inputs: mut<IdList<Parameter>>): 
     return reference(link.tree, binding);
 }
 
-// An executor-free task has the same frame operations, with an empty argument.
+// The frame protocols keep the same arity for an empty input and an executor loan.
+export function frameInput(link: mut<Link>, loan: boolean): SignatureInput {
+    if (loan) {
+        return loopInput(link);
+    }
+    return new SignatureInput(conventionRead, link.plain(intrinsicNoneType));
+}
+
+export function frameArgument(link: mut<Link>, loop: ExpressionId | null, loan: boolean): ExpressionId {
+    if (!loan) {
+        const type = link.plain(intrinsicNoneType);
+        const empty = typeValue(link.tree, type);
+        return invoke0(link.tree, empty);
+    }
+    if (loop === null) {
+        throw new Error("A demanding frame needs its selected executor");
+    }
+    return loop;
+}
+
+export function closeLoan(link: Link, body: uint32): boolean {
+    const result = link.layout.result(link.program, body);
+    const inside = link.program.types.argument(result, 0);
+    return link.layout.looped(body) || link.layout.releaseLooped(inside);
+}
+
 export function frameParameter(link: mut<Link>, inputs: mut<IdList<Parameter>>, loan: boolean): ExpressionId {
     if (loan) {
         return loopParameter(link, inputs);
@@ -371,7 +396,7 @@ export function frameParameter(link: mut<Link>, inputs: mut<IdList<Parameter>>, 
     const binding = link.tree.bindings.add(new Binding("_loop"));
     const type = link.plain(intrinsicNoneType);
     inputs.append(link.tree.parameters.add(new Parameter(conventionRead, binding, type)));
-    return link.tree.expressions.add(absent);
+    return reference(link.tree, binding);
 }
 
 // The type of the frame of a body as everything outside of it writes it: load_frame, or load_frame[ImmUnsafeAnyOrigin].

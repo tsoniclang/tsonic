@@ -16,17 +16,18 @@ import {
 import { Binding } from "../../tree/binding.js";
 import { FunctionItem } from "../../tree/item.js";
 import { operatorEqual } from "../../tree/operator.js";
-import { absent } from "../../tree/literal.js";
+
 import { Routine } from "../../tree/routine.js";
 import { Evaluate, If, Return, type Statement } from "../../tree/statement.js";
 import { Parameter, conventionRead, Outcome, type Type } from "../../tree/type.js";
 import { applied2, runtimeCall } from "../adapters/apply.js";
 import { binary, integer, invoke0, member, reference } from "../frame/expression.js";
 import type { Link } from "../frame/link.js";
-import { frameParameter, frameTypeAt, loopInput, valueType } from "./typing.js";
+import { closeLoan, frameArgument, frameParameter, frameTypeAt, loopInput, valueType } from "./typing.js";
 
 export const stepFrames = "stepframes";
 export const closeFrames = "closeframes";
+export const closeInline = "closeinline";
 
 function frameAt(link: mut<Link>, index: uint32): Id<Type> {
     const count = link.names.frames.count();
@@ -44,12 +45,11 @@ function frameAt(link: mut<Link>, index: uint32): Id<Type> {
     return link.typeOf2(name, executor.type, value);
 }
 
-function dispatch(link: mut<Link>, close: boolean): void {
+function dispatch(link: mut<Link>, close: boolean, demanding: boolean): void {
     let inputs = new IdList<Parameter>();
     const at = link.tree.bindings.add(new Binding("at"));
     const address = link.runtimeType(runtimeAddress);
     inputs.append(link.tree.parameters.add(new Parameter(conventionRead, at, address)));
-    const demanding = link.layout.selected.driver.executor !== null;
     const loop = frameParameter(link, inputs, demanding);
     let statements = new IdList<Statement>();
     const count = link.names.frames.count();
@@ -59,10 +59,17 @@ function dispatch(link: mut<Link>, close: boolean): void {
         if (index < count && !link.names.frames.dispatched(link.program, link.layout, index)) {
             continue;
         }
+        const loan =
+            index >= count ||
+            (close
+                ? closeLoan(link, link.names.frames.row(index).body)
+                : link.layout.looped(link.names.frames.row(index).body));
+        if (loan && !demanding) {
+            continue;
+        }
         const form = frameAt(link, index);
         const place = reference(link.tree, at);
-        const loan = close || index >= count || link.layout.looped(link.names.frames.row(index).body);
-        const argument = loan ? loop : link.tree.expressions.add(absent);
+        const argument = demanding ? frameArgument(link, loop, loan) : loop;
         const call = applied2(link, action, form, place, argument);
         let inside = new IdList<Statement>();
         inside.append(link.tree.addStatement(new Evaluate(call, true)));
@@ -79,7 +86,8 @@ function dispatch(link: mut<Link>, close: boolean): void {
     const callee = reference(link.tree, fail);
     const call = invoke0(link.tree, callee);
     statements.append(link.tree.addStatement(new Evaluate(call, true)));
-    const binding = link.common(close ? closeFrames : stepFrames);
+    const inline = !demanding && link.layout.selected.driver.executor !== null;
+    const binding = link.common(close ? (inline ? closeInline : closeFrames) : stepFrames);
     const error = close ? link.runtimeType(runtimeFailure) : null;
     const parameters = link.tree.parameters.run(inputs);
     const body = link.tree.block(statements);
@@ -87,6 +95,10 @@ function dispatch(link: mut<Link>, close: boolean): void {
 }
 
 export function writeFrames(link: mut<Link>): void {
-    dispatch(link, false);
-    dispatch(link, true);
+    const demanding = link.layout.selected.driver.executor !== null;
+    dispatch(link, false, demanding);
+    dispatch(link, true, demanding);
+    if (demanding && link.names.frames.closesInline(link.program, link.layout)) {
+        dispatch(link, true, false);
+    }
 }
