@@ -123,8 +123,11 @@ Compare these traces with the corresponding checked answers.
 | `getFn()(a(),b())` | Evaluate each once. Fail b after a and verify the caller's ends. On success verify that invocation alone never takes the callee. Call a stored function twice. |
 | `take(move(xs))` | Verify `ExportExact(ref xs)` on spare and full storage. Check aliasing on repeated handles, a short mutable slice, retained input and failure during conversion. |
 
-For shared and generated cases install `addFrame` and `addExecutor` before
-`checkSource`. Use the same project for checking and emission. Resolve case
+For shared and generated cases install `addFrame(api, project, caseFrame)`
+and `addExecutor` before `checkSource`. The checked fixture returns stop and
+Send wake rights by ticket. Each native test host polls marked roots on the
+owner after the call, waits for foreign notices while independently live,
+and retires each ticket before end. Use the same project for checking and emission. Resolve case
 providers by declaring instance, source and name. Pass the checked id to the
 supplier. Each client supplies the executor only where the export requests it.
 
