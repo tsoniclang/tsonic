@@ -166,13 +166,29 @@ export class Omission {
     }
 }
 
+export class BindingForm implements ImplicitlyCopyable {
+    private readonly label: string;
+    constructor(label: string) {
+        this.label = label;
+    }
+    same(other: BindingForm): boolean {
+        design();
+    }
+}
+
+export const bindingFunction = new BindingForm("function");
+export const bindingClass = new BindingForm("class");
+export const bindingConstructor = new BindingForm("constructor");
+export const bindingMethod = new BindingForm("method");
+export const bindingStatic = new BindingForm("static");
+
 export class NativeBinding implements ImplicitlyCopyable {
     readonly id: string;
     readonly owner: string | null;
     readonly name: string;
-    readonly kind: string;
+    readonly kind: BindingForm;
     readonly arity: uint32;
-    constructor(id: string, owner: string | null, name: string, kind: string, arity: uint32) {
+    constructor(id: string, owner: string | null, name: string, form: string, arity: uint32) {
         design();
     }
 }
