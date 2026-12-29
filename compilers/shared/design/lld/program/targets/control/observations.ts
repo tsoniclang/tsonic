@@ -177,9 +177,10 @@ export class Observations {
      * including every earlier operand. A block change, suspension or
      * intervening effect requires the observed binding. Uninterrupted
      * copies and borrows need no snapshot.
-     * When alternative arms supply a single operand that survives a
-     * suspension, save the actual joined slot. The separate sources
-     * supporting a loan do not identify the reference held across the wait.
+     * For a joined value held across a later operand's suspension,
+     * name the common result slot in Use.save at observation. Keep
+     * the supporting roots of all arms alive as required. Those roots
+     * do not identify which value or loan reached the join.
      * When the child creates an owned temporary and lends that whole
      * value, name the newly filled backing as its save, even for immediate
      * handoff. The loan needs that home before it can be activated.
@@ -272,6 +273,11 @@ export class Observations {
      * Read it for the supplying input's node, independently of whether
      * this body captures the input binding or lets the loan escape.
      * Use occupancy evidence and exact live parts for conditional and partial.
+     * A presence guard on the end of a whole binding proves conditional
+     * occupancy even without a later replacement. Read the verified
+     * release before choosing a cleanup projection. Include storage-only
+     * ends. A guard on an individual part alone does not prove absence of
+     * the containing binding, nor does readiness of an offered item.
      * For replacesInput propagate LoanFlow.replaced to the mutable inputs
      * along selected paths preserving the whole referent, including reborrows,
      * calls, receiver dispatch and declared external writes on success or
