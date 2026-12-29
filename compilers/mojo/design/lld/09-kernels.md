@@ -141,6 +141,8 @@ Follow the device contract for device checks. A kernel has no failure exit. Reco
 
 Test before forming an address. Skip an invalid store. Read zero or lend zeroed scratch for a failed projection, discarding changes to it. An invalid part or split yields empty spans. Report bounds as 1. For `dst[i]=a/b` a zero divisor records 2 and writes zero at a valid i. Guard signed overflow too. Use 3 for a literal failure, 4 for an invalid lane, 5 for other checked arithmetic and 6 for invalid float conversion. Failed numeric operations give zero.
 
+On the failed edge construct the initialized zero of a Plain element. Use a typed scalar zero, fill a fixed array with its element zero, and build a record or value class from its field zeros in layout order. Reuse the fieldwise construction of constants, including packed fields and the constructor selector. Never call the user's initializer for scratch. Keep the scratch local alive through the last use of its loan. An empty fixed array needs no element.
+
 | Files | Responsibility |
 | --- | --- |
 | `src/emit/adapters/checks.ts`, `src/emit/frame/kernel.ts`, `src/emit/values/place.ts` | guard address formation and record the first failure |
