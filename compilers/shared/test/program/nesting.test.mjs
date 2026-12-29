@@ -284,6 +284,56 @@ function second(x: int32, y: int32): int32 { if (y === 0) throw new Error("y"); 
     }
 });
 
+test("only a discarded task call hands its result to a background start", () => {
+    const select = compile(
+        `
+        async function wait(): Task<void> {}
+        export function run(): void { wait(); }
+        export function indirect(f: () => Task<void>): void { f(); }
+        export function keep(): Task<void> { return wait(); }
+        export function read(t: Task<void>): void { t; }`,
+        (client, project) => {
+            addExecutor(client, project);
+            addFrame(client, project);
+        },
+    );
+    for (const name of ["run", "indirect"]) {
+        const body = select(name);
+        const evaluated = body.statements.filter(row => api.variantStatement(row.row.kind) === "Evaluate");
+        assert.equal(evaluated.length, 1, name);
+        const start = body.expression(evaluated[0].value.value);
+        assert.equal(api.variantExpression(start.row.kind), "Start", name);
+        assert.equal(start.value.background, true);
+        const task = start.value.task;
+        assert.equal(body.expression(task).name, "call");
+        assert.equal(body.named("call").length, 1);
+        assert.equal(task.handoff.node.value.position, start.position);
+        assert.equal(api.phaseName(body.event(task.handoff).phase), "Handoff");
+        assert.equal(api.variantAccess(task.access), "MoveValue");
+    }
+    for (const name of ["keep", "read"]) {
+        assert.equal(
+            select(name).expressions.some(row => api.variantExpression(row.row.kind) === "Start"),
+            false,
+            name,
+        );
+    }
+});
+
+test("closing an open call result preserves child delivery with and without a transfer", () => {
+    for (const type of ["int32", "Task<void>"]) {
+        const body = compile(
+            `function use<T>(f: () => T): void { f(); }
+             export function run(f: () => ${type}): void { use<${type}>(f); }`,
+            (client, project) => {
+                addExecutor(client, project);
+                addFrame(client, project);
+            },
+        )();
+        assert.equal(body.named("call").length, 1);
+    }
+});
+
 test("taking a return slot preserves the copy or move at the original read", () => {
     const select = compile(`
         class Point implements Copy { n: int32; constructor(n: int32) { this.n = n; } }
@@ -1038,4 +1088,17 @@ test("a loop enters its first child even after specialization removes the false 
         assert.equal(first.phase, 0);
         checkNamedArrivals(body);
     }
+});
+
+test("a retained evaluation enters its child when the proof scope is empty", () => {
+    const select = compile(`
+        function choose<B extends comptime<boolean>>(): int32 { if (B) return 1; return 2; }
+        export function run(): int32 { is<int64>(3); return choose<false>(); }
+    `);
+    const body = select();
+    const root = body.named("sequence")[0].value;
+    const first = body.event(root.enter).outcomes.value.completed.value.transfer.arrival.value;
+    assert.deepEqual(first.node.value, body.statements[1].value.value.expression);
+    assert.equal(first.phase, 0);
+    checkNamedArrivals(body);
 });

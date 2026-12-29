@@ -58,6 +58,75 @@ export function nestedReading(api) {
     return bodyText(api, api.textBody(selected, "run", null));
 }
 
+export function entryReachability(api) {
+    function load(code) {
+        const source = `
+            function stop(): never { while (true) {} }
+            function use(a: int32, b: int32): int32 { return a + b; }
+            export function run(n: int32): int32 { ${code} }
+        `;
+        const body = api.textBody(selection(api, { library: true, source }, "run"), "run", null);
+        function inspect(row, reachable) {
+            assert.equal(row.reachable, reachable, code);
+            if (!reachable) {
+                assert.ok(
+                    row.events.every(event => !event.reachable),
+                    code,
+                );
+            }
+            return row.kind.value;
+        }
+        const statement = (id, reachable) => inspect(api.textStatement(body, id), reachable);
+        const expression = (use, reachable) => inspect(api.textExpression(body, use.expression), reachable);
+        const children = statement(body.root, true).children;
+        return { children, statement, expression };
+    }
+    {
+        const { children, statement, expression } = load("if (false) { return n + 1; } return 2;");
+        const branch = statement(children[0], true);
+        expression(branch.test, true);
+        const block = statement(branch.yes, false);
+        const sum = expression(statement(block.children[0], false).value, false);
+        expression(sum.left, false);
+        expression(sum.right, false);
+        expression(statement(children[1], true).value, true);
+    }
+    {
+        const { children, statement } = load("try { return n; } catch (e) { return 2; }");
+        const guarded = statement(children[0], true);
+        statement(guarded.body, true);
+        const handler = statement(guarded.handler.body, false);
+        statement(handler.children[0], false);
+    }
+    for (const condition of [false, true]) {
+        const { children, statement, expression } = load("return " + condition + " ? 2 : 3;");
+        const choice = expression(statement(children[0], true).value, true);
+        expression(choice.test, true);
+        expression(choice.yes, condition);
+        expression(choice.no, !condition);
+    }
+    for (const test of ["true || false", "false && true", "false || true", "true && false"]) {
+        const { children, statement, expression } = load("const ok = " + test + "; return ok ? 1 : 2;");
+        const choice = expression(statement(children[0], true).initial, true);
+        expression(choice.left, true);
+        expression(choice.right, test === "true && false" || test === "false || true");
+    }
+    {
+        const { children, statement, expression } = load("return use(n, stop());");
+        const prefix = expression(statement(children[0], true).value, true);
+        expression(prefix.effects[0], true);
+        expression(prefix.result, true);
+    }
+    {
+        const { children, statement, expression } = load("if (true) { return 1; } let j: int32; j = n; return j;");
+        statement(children[1], false);
+        const store = statement(children[2], false);
+        expression(store.place, false);
+        expression(store.value, false);
+        statement(children[3], false);
+    }
+}
+
 export async function presentConversions(api) {
     for (const n of [6, 7]) {
         const file = new URL("../../cases/corpus/interfaces/choices/choice-parameter-" + n + ".ts", import.meta.url);
