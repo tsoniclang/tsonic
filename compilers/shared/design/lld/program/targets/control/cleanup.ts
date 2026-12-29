@@ -399,12 +399,14 @@ export function startsHere(
 
 /** [lld] One local action sequence shared by these rows of a single event in a native finalizer. */
 export class NativeGroup {
+    /** [lld] Stamped point owning these indices. */
+    readonly point: Point;
     /** [lld] First member. Its local work applies to the group, never its pending transfer. */
     readonly representative: uint32;
     /** [lld] Indices into this Event.at, in original order. */
     readonly indices: List<uint32>;
 
-    constructor(representative: uint32, indices: owned<List<uint32>>) {
+    constructor(point: Point, representative: uint32, indices: owned<List<uint32>>) {
         design();
     }
 }

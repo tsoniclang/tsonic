@@ -69,6 +69,24 @@ test("a writer can query one selection and use the four reads of its selected bo
     `);
 });
 
+test("only the writer record permits marking handled signals", () => {
+    const read = `
+        import type {Event} from "@program/targets/control/events";
+        import type {NativeGroup} from "@program/targets/control/cleanup";
+        import {Emission, SelectedBody, signalReplacement, writtenSignal} from "@program/targets/control/bodies";
+        function emit(body:SelectedBody,event:Event,group:NativeGroup) {
+            const record:Emission=body.emission();
+            record.handle(event,group,signalReplacement,writtenSignal);
+            record.check();
+        }
+    `;
+    check(read);
+    assert.throws(() => check(read + "new Emission();"), /cannot construct Emission/);
+    assert.throws(() => check(read + "new NativeGroup();"), /cannot construct NativeGroup/);
+    assert.throws(() => check(read.replace("record.check()", "record.masks")), /Emission.masks/);
+    assert.throws(() => check(read.replace("record.check()", "record.handle=null")), /write to Emission.handle/);
+});
+
 test("selection answers calls and release work without a second derivation", () => {
     const reader = `
         import type { Selection } from "@program/targets/control/select";
