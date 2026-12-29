@@ -979,3 +979,25 @@ still represents the descriptor, including a selected base with
 no separate location. Leave the descriptor itself intact when
 replacing a loan field. The native interior carrier also names
 its exposed field `Value`.
+
+### Native iteration, identity and union expressions
+
+The `Scalars` protocol takes one evaluated text, a zero unit
+offset and `TryNextScalar(ref offset, out var c)`. The text
+operation advances by the width of one scalar. A suspended loop
+retains the text and offset. A producer return after its selected
+cleanup is `yield break`. Parenthesize an awaited result when it
+is the receiver of `ReadAsync` or `Background`.
+
+Use the existing `Binary.pointerIdentity` to choose `Owner.Same`
+and its negation. Only ordinary value comparisons use C# equality.
+
+The native type used for a union conversion can occur only in
+an expression. Record each such type when constructing the
+expression. Submit these requests through `Layout.select` at
+`Frame.finish` with all the ordinary binding requests. Layout
+already deduplicates them. Never walk the output again. A
+conversion from `UnionLoan` reads the selected source payload
+before inspecting native fields. The absence arm has a tag and
+no payload. Preserve any evaluation of the original expression
+and produce the empty representation without accessing `a0`.
