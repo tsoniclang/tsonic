@@ -510,6 +510,24 @@ export class Handler implements ImplicitlyCopyable {
     }
 }
 
+/** [lld]
+ * A flag is true if a selected Offer in that child's statement subtree
+ * can reach its suspension point. Include nested regions in the same
+ * routine. An absent child and every child before selection give false.
+ */
+export class ProtectedOffers implements ImplicitlyCopyable {
+    /** [lld] The protected body alone. */
+    readonly body: boolean;
+    /** [lld] The handler body alone. */
+    readonly handler: boolean;
+    /** [lld] The finalizer body alone. */
+    readonly finalizer: boolean;
+
+    constructor(body: boolean, handler: boolean, finalizer: boolean) {
+        design();
+    }
+}
+
 /** [lld] Execute a protected statement with its bound continuations. */
 export class Protected implements ImplicitlyCopyable {
     /** [lld] Protected child. */
@@ -524,6 +542,8 @@ export class Protected implements ImplicitlyCopyable {
      * not count. False before selection and when there is no finalizer.
      */
     readonly leavesFinalizer: boolean;
+    /** [lld] Reachable item offers, independent of exits that replace a pending transfer. */
+    readonly offers: ProtectedOffers;
     /** [lld] Continuation on normal completion. */
     readonly after: Point;
 
@@ -532,6 +552,7 @@ export class Protected implements ImplicitlyCopyable {
         handler: Handler | null,
         finalizer: StatementRef | null,
         leavesFinalizer: boolean,
+        offers: ProtectedOffers,
         after: Point,
     ) {
         design();

@@ -93,7 +93,8 @@ export function arrowsOf(rows: TypedRows, first: uint32): Arrows {
  * It replaces both successors of a branch, the body of a pre-test loop
  * or the decision after a post-test loop body. No choice follows it.
  * A protected region includes its handler binding, finalizer and after point.
- * Set leavesFinalizer to false. Only selection has the reachable transfers.
+ * Set leavesFinalizer and all three Protected.offers flags to false.
+ * Only selection has the reachable transfers and offers.
  * Record Protect at Enter of that region, before any child runs. Its
  * Complete point is the continuation after the handler and finalizer.
  * Each explicit departure owns its reason, even if it has no cleanup.
