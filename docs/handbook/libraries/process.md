@@ -1,7 +1,7 @@
 ---
 title: "Processes and the console"
 description: "Print a message, read arguments and environment variables, and set the status returned to the caller."
-spec: ["lld/16-our-libraries.md", "lld/13-modules.md", "lld/15-iteration-and-async.md"]
+spec: ["LANGUAGE.md", "RESOURCES.md"]
 ---
 
 ## Print a line

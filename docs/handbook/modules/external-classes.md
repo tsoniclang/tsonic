@@ -1,7 +1,7 @@
 ---
 title: "Classes from outside the program"
 description: "Describe a class supplied by a library. Separate an independent value, a single owner and a handle that can name the same object as another handle."
-spec: ["lld/14-descriptions.md", "BOUNDARIES.md"]
+spec: ["BOUNDARIES.md"]
 ---
 
 ## Leave the implementation outside the declaration

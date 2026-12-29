@@ -1,7 +1,7 @@
 ---
 title: "Compilation targets"
 description: "Choose the output language for a project. The same checks for types and ownership apply to all four targets."
-spec: ["HLD.md", "lld/13-modules.md", "lld/21-command.md"]
+spec: ["../../compilers/shared/design/HLD.md", "LANGUAGE.md", "../../cli/command/design/21-command.md"]
 ---
 
 ## Choose a target

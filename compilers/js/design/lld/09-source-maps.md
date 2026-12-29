@@ -15,7 +15,7 @@ How an error and a debugger show the lines of the `.ts` files. The output has a 
 
 ## 2. Marks
 
-Use the same position mapping for every OriginRole in P0 “Field vocabulary”. Acknowledged, Written, Transfer, ImplicitCopy, Temporary, Argument, Receiver, Result, Closing, Condition, Omitted and Suspension describe attribution. None selects new JS work. In SlotName distinguish a missing declaration from a supplied origin without text. Neither needs a source spelling.
+Use the same position mapping for every OriginRole in the checked field vocabulary rules. Acknowledged, Written, Transfer, ImplicitCopy, Temporary, Argument, Receiver, Result, Closing, Condition, Omitted and Suspension describe attribution. None selects new JS work. In SlotName distinguish a missing declaration from a supplied origin without text. Neither needs a source spelling.
 
 Read P0 `Origin` and `site(origin)` through P24. At each reported mark use the path of its own module. A foreign mark never inherits the previous site. Keep only paths used by segments, home first when present, then the other paths in first segment order. Equal ranges do not identify an instance. Preserve the origin even on an unnamed slot.
 

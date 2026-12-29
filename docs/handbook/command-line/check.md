@@ -1,7 +1,7 @@
 ---
 title: "Checking a package"
 description: "Find source and configuration errors without writing output. Read a diagnostic and use the command's exit status in a script."
-spec: ["lld/21-command.md", "lld/13-modules.md"]
+spec: ["../../cli/command/design/21-command.md", "LANGUAGE.md"]
 ---
 
 ## Check the whole package

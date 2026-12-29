@@ -1,7 +1,7 @@
 ---
 title: "New records from existing fields"
 description: "Write `...` before a record or an instance of a class to include its public fields. You can add fields and replace a value as you go."
-spec: ["lld/20-records-and-patterns.md", "OWNERSHIP.md"]
+spec: ["LANGUAGE.md", "OWNERSHIP.md"]
 ---
 
 ## Replace a field

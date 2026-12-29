@@ -2,7 +2,7 @@
 
 The frontend checks a program and gives a backend everything it needs to translate it. It is a function of its input: it reads no files, prints nothing and keeps nothing between two calls. This page describes the functions that JavaScript calls, and how a program in Tsonic reads the result.
 
-[`host.d.ts`](../../compilers/shared/bootstrap/host.d.ts) declares every function and type for TypeScript. The [design](../../compilers/shared/design/legacy/lld/11-interface.md) gives the reasons.
+[`host.d.ts`](../../compilers/shared/bootstrap/host.d.ts) declares every function and type for TypeScript. The design gives the reasons.
 
 A backend includes the frontend. If you use one, import everything from its package: a program that `@tsonic/host` made does not work with the functions of `@tsonic/javascript`.
 
@@ -154,7 +154,7 @@ Call `wantedModules(project)` after adding the roots and after each batch of ans
 | `answerUnknown(project, instance, specifier, reason)` | No library supplies the name (`LINK07`). |
 | `answerSeveral(project, instance, specifier, reason)` | More than one library supplies the name (`LINK02`). |
 
-Resolve all files before describing libraries. A new file can introduce more imports or use more members. Send the remaining requests and `spelledMembers(project)`, the names written after a dot in the sources, to the target together. Give the resulting [descriptions in one batch](../../compilers/shared/design/legacy/lld/11-interface.md#with-parts-13-and-14).
+Resolve all files before describing libraries. A new file can introduce more imports or use more members. Send the remaining requests and `spelledMembers(project)`, the names written after a dot in the sources, to the target together. Give the resulting descriptions in one batch.
 
 ### Libraries without a source
 
@@ -322,7 +322,7 @@ A backend takes the program and the names of the functions that it has to transl
 
 ## Read a program in Tsonic
 
-A backend is written in Tsonic and is compiled together with the frontend. [Part 0](../../compilers/shared/design/legacy/lld/program/checked-program.md) defines the checked program. [Part 24](../../compilers/shared/design/legacy/lld/24-native-targets.md) defines what a backend may read. The backend requests a selection for its entries and uses the shared answers for reachable code, loans and cleanup.
+A backend is written in Tsonic and is compiled together with the frontend. [The checked program](../../compilers/shared/design/HLD.md#5-core-program) defines the checked program. [The target interface](../../compilers/shared/design/HLD.md#8-the-program-that-backends-read) defines what a backend may read. The backend requests a selection for its entries and uses the shared answers for reachable code, loans and cleanup.
 
 The [inspection example](../examples/inspect.ts) lists direct calls that receive a mutable loan in a slot. It scans the stored operations of all function instances, including operations that execution may never reach.
 

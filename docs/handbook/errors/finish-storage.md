@@ -1,7 +1,7 @@
 ---
 title: "Fields and containers that must be finished"
 description: "Give every stored reservation a way out. Check whether a field is empty before replacing it and whether construction has already made a complete owner."
-spec: ["RESOURCES.md", "lld/03-ownership.md", "lld/08-failure.md", "lld/17-arrays.md"]
+spec: ["RESOURCES.md", "OWNERSHIP.md", "VALUES.md"]
 ---
 
 ## Finish a field through its owner

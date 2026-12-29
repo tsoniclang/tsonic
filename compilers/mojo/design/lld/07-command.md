@@ -1,6 +1,6 @@
 # 7. Command
 
-[Shared part 0](https://github.com/tsoniclang/tsonic/blob/main/compilers/shared/design/lld/program/checked-program.md) defines meaning. [Shared part 24](https://github.com/tsoniclang/tsonic/blob/main/compilers/shared/design/lld/24-native-targets.md) supplies target queries.
+[The checked program](../../../shared/design/HLD.md#5-core-program) defines meaning. [The target interface](../../../shared/design/HLD.md#8-the-program-that-backends-read) supplies target queries.
 
 The Mojo command configures package discovery, emission and output. Build settings and installed packages cannot change any checked row.
 
@@ -32,7 +32,7 @@ For both `check` and `build` pass the command test setting to the Mojo options. 
 | Field | Default | Meaning |
 | --- | --- | --- |
 | `exports` | none | Convert shared settings into ordered ByName requests. Preserve repeated spellings for `select`. |
-| `output` | `out/mojo` | [part 13](https://github.com/tsoniclang/tsonic/blob/main/compilers/shared/design/lld/13-modules.md#3-form-of-a-package) of the specification |
+| `output` | `out/mojo` | [package settings](../../../../docs/handbook/modules/package-settings.md) of the specification |
 
     { "targets": { "mojo": { "exports": { "src/greet.ts": ["greet", "leave"] } } } }
 
@@ -62,7 +62,7 @@ manifest or task and invokes no platform command.
 | `name`, `program`, `sourceEnding` | `mojo`, `tsonic-mojo` with its version, `.mojo` |
 | `input` | transfer owned file bytes to the platform’s `InputBytes` |
 | `configure` | §2 settings and the selected native system before collection |
-| `installed` | the shared npm resolver of part 13 returns each direct dependency with its identity and real folder |
+| `installed` | the shared npm resolver of the module contract returns each direct dependency with its identity and real folder |
 | `describe` | verify Mojo once and read the shared Question under [part 6](06-libraries.md#11-functions-of-the-interface) |
 | `emit` | shared selection, provider matching in part 6, files, runtime and manifest |
 | `setup`, `handbook` | platform commands and `mojo`, for the build page of the target |
@@ -100,7 +100,7 @@ Use shared output/json helpers and the reader’s package identities. Read `root
 - The command tests use a JavaScript build on Node. `TSONIC_MOJO_COMMAND` can supply its absolute path to reuse one build.
 - For the native command, compile the same sources with `tsonic-mojo build` in the package that `build/command-package.mjs` writes, then `mojo build -O3`. `build/native-command.mjs` does both and puts the program and its files into a new folder, in the layout of its npm binary package: `bin/tsonic-mojo`, and `share/tsonic-mojo` with `version` and `mojo/tsonic_runtime`. The program finds them through its own path.
 - The same builder currently takes the sources of the JavaScript target.
-  The [compiler build plan](https://github.com/tsoniclang/tsonic/blob/main/compilers/shared/design/lld/10-self-build.md#native-commands) distinguishes this release from later builds.
+  The [compiler build plan](../../../../docs/guide/rebuild.md) distinguishes this release from later builds.
   Both commands use `reader/installation.mojo` for their directory and version (resolve `/proc/self/exe` on Linux and the path from `_NSGetExecutablePath` on Darwin through `realpath`), `command/package/metadata.ts` for metadata and `host/backend/bytes.ts` for input. The builder resolves `@mojo/bytes` to the input source. The JavaScript command owns its reader and its files in `share/tsonic-js`, specified in part 7 of that target. Only a request that needs JavaScript analysis or Node resolution starts the reader process.
 - **`platform`** keeps the replacements for the shared compiler at the top level and those for the Mojo backend in `backend/`. It has for Mojo what the shared compiler and `src` declare and leave to the platform. The package has these files in the place of the declarations, with the same names. What the language can say is written in Tsonic, and only the rest has a native file.
 
@@ -112,10 +112,10 @@ Use shared output/json helpers and the reader’s package identities. Read `root
 | `unicode` | a text is built as a list of parts, because the last part can be taken away again | |
 | `input`, `backend/bytes` | hold an owned `uint8[]` and construct `InputBytes` for `backend/libraries/bytes` | |
 | `utf8` | enforce the byte limit, call `string.fromBytes` and distinguish an oversized source from invalid UTF-8 | |
-| `bitcast` | the four equal-width scalar operations of shared part 10 through part 6 §19 | |
+| `bitcast` | the four equal-width scalar operations of the compiler build through part 6 §19 | |
 
 **Shared host sources.** A compiler running on Mojo uses
-`selfBuildSources("utf8")` from shared part 10, whichever target
+`selfBuildSources("utf8")` from the compiler build, whichever target
 it emits. Place every returned path and resolve its imports as for
 the other compiler files. Supply no native rules for these sources.
 This provides `strings`, `units`, `ieee`, `wide` and `backend/src/platform/format`.
@@ -131,7 +131,7 @@ the same high and low words as both signed and unsigned integers.
 The Node build uses its own host sources.
 
 **Whole numbers in the compiler.** Use `frontend/platform/wide.ts`
-from shared part 10 through the same codec as the formatter.
+from the compiler build through the same codec as the formatter.
 Keep no arithmetic or replacement module in the target.
 Test the sign and word boundaries,
 carry, borrow, the quotient and remainder identity with both

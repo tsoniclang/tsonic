@@ -51,7 +51,7 @@ Applications use [`common:threads`](../../../common/README.md#running-work-on-an
 
 ## Scoped work, conditions and storage
 
-Use the bounded inputs in shared part 14 §4. The writer refuses a
+Use the bounded inputs in the external contract. The writer refuses a
 reachable start, submit, scope, spawn or join. The provider supplies
 no parallel operations. On the single executing thread, Lock.enter
 returns false on reentry. A WaitSet remembers the first lock. A wait

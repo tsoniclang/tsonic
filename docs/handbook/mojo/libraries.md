@@ -1,7 +1,7 @@
 ---
 title: "Libraries and native files"
 description: "Install library sources, match a declaration to a Mojo function and diagnose a failed link."
-spec: ["BOUNDARIES.md", "lld/14-descriptions.md", "lld/16-our-libraries.md", "lld/09-concurrency.md"]
+spec: ["BOUNDARIES.md", "LANGUAGE.md", "RESOURCES.md"]
 ---
 
 ## Choose a package

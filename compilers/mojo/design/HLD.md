@@ -1,6 +1,6 @@
 # High-level design
 
-[Shared part 0](https://github.com/tsoniclang/tsonic/blob/main/compilers/shared/design/lld/program/checked-program.md) defines meaning. [Shared part 24](https://github.com/tsoniclang/tsonic/blob/main/compilers/shared/design/lld/24-native-targets.md) supplies target queries.
+[The checked program](../../shared/design/HLD.md#5-core-program) defines meaning. [The target interface](../../shared/design/HLD.md#8-the-program-that-backends-read) supplies target queries.
 
 ## 1. Task
 
@@ -8,7 +8,7 @@ The backend turns a checked `Program` of the shared compiler into modules of Moj
 
 The shared compiler evaluates static arguments and fixed extents, including calculations that depend on generic arguments. The target sees closed values. This includes the constants of each class application used in fields and method signatures. It never evaluates a size expression or fits its integer type.
 
-Read the selected Program through both shared parts. Build settings and native bindings cannot change a checked answer. Respect shared part 0, Where targets may differ. Locate unsupported uses. Missing required answers are compiler defects.
+Read the selected Program through both shared parts. Build settings and native bindings cannot change a checked answer. Respect the allowed target differences. Locate unsupported uses. Missing required answers are compiler defects.
 
 Mojo and Pixi build the emitted modules. The native libraries `globals-mojo` and `node-mojo` supply the contracts selected for `js:` and `node:`. A provider's own formatting conventions cannot set language results.
 
@@ -101,7 +101,7 @@ Trace every change of owner through all writers. For `x = fresh()` shared decide
 | --- | --- | --- |
 | `Failure` | `Error` | It preserves message and source location through cleanup. P10 compares the cost of raising both types. |
 | numeric text | `String(x)` | Use shared Results through the digit routines of part 2 §7 (P4). |
-| division, conversion and remainder | unchecked native operators | P4 differs from shared part 0, Scalar operations. |
+| division, conversion and remainder | unchecked native operators | P4 differs from the scalar operations. |
 | move-only or borrowed union | untyped storage | Fields retain ownership and origins through each projection. |
 | recursive storage | inline payload | Break infinite layout with typed indirection. |
 | function and interface values | closures and traits of Mojo | A closure has a type of its own, so two cannot be stored in one field. A trait has no value that hides its type. |
@@ -124,7 +124,7 @@ These differences are not reported by Mojo. Each has one owner here and tests of
 | Difference | What we do | Owner |
 | --- | --- | --- |
 | A late read in `a + bump(a)` can see the new a (P3). | Name the prepared value at its operation. | `emit/frame/source` |
-| A product and a sum may fuse (P5). | Permit native default fusion and platform floating power under shared part 0, Where targets may differ. Disable reassociation. | `emit/values/number` |
+| A product and a sum may fuse (P5). | Permit native default fusion and platform floating power under the allowed target differences. Disable reassociation. | `emit/values/number` |
 | A move can invalidate a projected address. | Retain the support and the complete saved position across suspension. | [3](lld/03-loans-and-releases.md) |
 | **Small types are passed by value**, also where a pointer to the input is returned (P18). | A loan of a number is its value, and one of a union is a value too. An input that must preserve its address uses `ref`. | `layout/loan`, `emit/types/typing` |
 | Atomic change through a read receiver requires interior storage (P29). | Preserve alignment and exclude plain accesses to a published Word. | [10](lld/10-machine.md) |

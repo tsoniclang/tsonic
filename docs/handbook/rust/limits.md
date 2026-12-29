@@ -1,7 +1,7 @@
 ---
 title: "Platform behaviour and refusals"
 description: "Handle Rust failures, keep returned loans live and check crate metadata, features and tool versions."
-spec: ["lld/14-descriptions.md", "lld/09-concurrency.md", "lld/03-ownership.md"]
+spec: ["BOUNDARIES.md", "RESOURCES.md", "OWNERSHIP.md"]
 ---
 
 ## Return a value or a failure

@@ -1,6 +1,6 @@
 # 5a. Executor boundary
 
-Use the closed [writer contract](../../../shared/design/legacy/lld/program/writers.md#entry-and-executor).
+Use the closed [writer contract](../../../shared/design/HLD.md#8-the-program-that-backends-read).
 A checked callback can have both an executor convention and a bounded
 region. Each convention has its own field and lifetime.
 
@@ -79,7 +79,7 @@ Observe all joins and the first failed worker in registration order.
 
 ## Bounded native inputs
 
-Use [part 0](../../../shared/design/legacy/lld/program/checked-program.md#bounded-inputs).
+Use [resource limits](../../../../docs/guide/frontend.md#limits).
 Read `rules.input(i).bound` on actual inputs and `rules.parameter(i).bound`
 at declaration parameters. A Fresh bound introduces one region for this
 invocation. A Receiver bound hands the owned job to the receiver of this

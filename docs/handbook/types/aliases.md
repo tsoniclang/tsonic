@@ -1,7 +1,7 @@
 ---
 title: "Type aliases"
 description: "Give a type a name with `type`. Use that name wherever you would otherwise repeat the type."
-spec: ["LANGUAGE.md", "VALUES.md", "lld/01-source-to-signatures.md", "lld/20-records-and-patterns.md"]
+spec: ["LANGUAGE.md", "VALUES.md"]
 ---
 
 ## Name a unit

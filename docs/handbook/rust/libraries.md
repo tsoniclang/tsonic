@@ -1,7 +1,7 @@
 ---
 title: "Libraries and native files"
 description: "Use js: and node: modules, select Cargo features and read Rust declarations."
-spec: ["BOUNDARIES.md", "lld/13-modules.md", "lld/14-descriptions.md"]
+spec: ["BOUNDARIES.md", "LANGUAGE.md"]
 ---
 
 ## Install dependencies

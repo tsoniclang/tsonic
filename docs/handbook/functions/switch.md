@@ -1,7 +1,7 @@
 ---
 title: "Choosing a case with switch"
 description: "A `switch` compares one value with several cases. The first matching case runs, and each case ends on its own."
-spec: ["lld/20-records-and-patterns.md", "lld/04-unions.md", "lld/02-functions.md"]
+spec: ["LANGUAGE.md", "VALUES.md"]
 ---
 
 ## Group values with the same result

@@ -1,6 +1,6 @@
 # 3. Loans and releases
 
-Read P0 “Slots and places”, “Control, releases and failure” and “Verified bodies” through P24 structure and control. Choose JS syntax and storage here.
+Read the checked slots, places, control flow, releases and verified bodies through P24 structure and control. Choose JS syntax and storage here.
 
 ## 1. Files
 
@@ -125,7 +125,7 @@ Use the projected actions from part 3. If no end remains, emit the body. If ther
 
 ## 8. Releases that fail
 
-Use P0 “Which releases can fail”. A nonthrowing `end(slot)` or `end(place)` can omit a catch for that occupant. A present null closure has no environment. A present closure names its proved environment. Absent proof keeps the full effect. NeverFails permits a direct call. ReleaseFailureOnly still needs the cleanup escape. WrittenFailurePossible preserves direct and cleanup paths at their respective cuts.
+Use the checked release failure facts. A nonthrowing `end(slot)` or `end(place)` can omit a catch for that occupant. A present null closure has no environment. A present closure names its proved environment. Absent proof keeps the full effect. NeverFails permits a direct call. ReleaseFailureOnly still needs the cleanup escape. WrittenFailurePossible preserves direct and cleanup paths at their respective cuts.
 
 Use nested finally when it implements the actions. Share code only for matching bindings, changes and continuations. Otherwise catch at the failing action. Index the supplied `FailedEnd` starts by action. Set the outer case and waiting bindings from that start, with closing intact. Run its local suffix and rethrow. A later error leaves instead. Read every crossed interval in order. An empty interval cannot hide a later loss in the same scope. Finish a detached range from its saved cursor. Keep the last error.
 
@@ -135,7 +135,7 @@ Use nested finally when it implements the actions. Share code only for matching 
 
 Catch only the end that can fail. Apply its own FailedEnd changes and select its outer cases only on failure. Keep one saved error with a separate presence bit, even for a thrown undefined. A later failure replaces it. After the run throw the saved error if present. Otherwise continue the original transfer. A differing suffix follows its own route as above.
 
-For `try { return file } finally { work() }` keep the owned result pending. A handled error inside work preserves it. An escaping error can lead to Lose. Protect that end in turn with its own failure answer. Preserve the displaced payload up to the exact loss boundary in P0 “A result that nobody gets”. [Part 4](04-functions.md#8-control-flow) maps destinations. The only special collision is P0 asynchronous iteration.
+For `try { return file } finally { work() }` keep the owned result pending. A handled error inside work preserves it. An escaping error can lead to Lose. Protect that end in turn with its own failure answer. Preserve the displaced payload up to the exact loss boundary in the rules for an undelivered result. [Part 4](04-functions.md#8-control-flow) maps destinations. The only special collision is P0 asynchronous iteration.
 
 ## 9. Deep structures
 

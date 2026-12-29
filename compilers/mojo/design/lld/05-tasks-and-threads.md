@@ -1,6 +1,6 @@
 # 5. Tasks, sequences and threads
 
-[Shared part 0](https://github.com/tsoniclang/tsonic/blob/main/compilers/shared/design/lld/program/checked-program.md) defines meaning. [Shared part 24](https://github.com/tsoniclang/tsonic/blob/main/compilers/shared/design/lld/24-native-targets.md) supplies target queries.
+[The checked program](../../../shared/design/HLD.md#5-core-program) defines meaning. [The target interface](../../../shared/design/HLD.md#8-the-program-that-backends-read) supplies target queries.
 
 The checked frame controls execution between suspension points. The selected package controls scheduling and shutdown. [Part 10](10-machine.md#3-driver-and-external-evidence) gives the ABI.
 
@@ -42,7 +42,7 @@ A waiting or yielding body has a typed record with its control point, active req
 
 - **Fixed storage.** Use the shared containment answer for a frame that ends inside its caller. Store an independently admitted frame in a stable typed owner. Do not move a frame with live projections. Frame declaration, opener and resumer must agree on the same placement.
 - **Field selection.** Read `frame(start)` only for a possible Suspend. Lay out the union of storage needed across points. Save that point's live places and remaining parts, supports, indices, cursor, persistent flags and bound waiting transfer. Honor stableAddress and pin any additional backing a native pointer needs. Keep outstanding and ready separately from Frame.live. The body can still use ordinary locals within a step.
-- Apply shared part 0, Suspension, equally to named, reassigned, temporary and loop loans. For `use(rows()[at],await step())` save the backing, rights and evaluated index. Pin or reproject with the same authority, parents first, without repeating any effect or check. Keep support through the last use or end on immediate or delayed delivery, failure, loss and close.
+- Apply the suspension rules, equally to named, reassigned, temporary and loop loans. For `use(rows()[at],await step())` save the backing, rights and evaluated index. Pin or reproject with the same authority, parents first, without repeating any effect or check. Keep support through the last use or end on immediate or delayed delivery, failure, loss and close.
 - A saved function descriptor retains its environment by the native convention in [part 4 §6](04-functions.md#6-function-values).
 - Reserve `base`, `step`, `drop` and `self` before naming frame fields. Each field is also an input to the fieldwise initializer. Mojo 1.3 treats `self` as its receiver even in backticks. A slot with a reserved name gets a free numbered name at construction and keeps it in every step.
 - **Storage.** `Keep` holds a whole optional value. Its final native destruction may see only automatic residue. Take any precisely timed owner before that. A `Space` uses the supplied actions, flags and live parts and has no implicit end. Do not transfer a live cell when initializing the frame. Build the empty frame first. An unread delivery remains with the outstanding request. The ready home at Yield has a single occupancy.
@@ -171,7 +171,7 @@ Use `Frame.close` on the owning thread. Close and resume are mutually exclusive.
 
 ### Consuming a synchronous sequence
 
-Use shared part 24, What lives across a suspension. At each reached Produce ask `Frames.walk(body, loop, running)`. Only a synchronous producer's run entry sets running. Use run on a positive answer for unopened program inputs if the visitor can capture its locals. Check every outer binding the visitor uses. Mojo cannot capture storage with a wildcard origin, including a function parameter, or take an uninitialized outer return variable. Omit wildcard inputs from the visitor's `imm` list. Listing an unused input would capture it too. Use requests when the visitor needs such storage, on a negative answer, for a started handle or a request-only provider. Read the handle state once. Never restart a sequence.
+Use the suspension liveness. At each reached Produce ask `Frames.walk(body, loop, running)`. Only a synchronous producer's run entry sets running. Use run on a positive answer for unopened program inputs if the visitor can capture its locals. Check every outer binding the visitor uses. Mojo cannot capture storage with a wildcard origin, including a function parameter, or take an uninitialized outer return variable. Omit wildcard inputs from the visitor's `imm` list. Listing an unused input would capture it too. Use requests when the visitor needs such storage, on a negative answer, for a started handle or a request-only provider. Read the handle state once. Never restart a sequence.
 
 Keep one owner and one set of inputs. Evaluate the call and transfer inputs at its checked position. Reach Start, doing no work beyond that gate. A close before the first request follows Start.closed. Only at Advance may a consumer start running the producer. Use the same verified blocks and exits for both entries. Generate only entries that selected uses and the public boundary can require.
 

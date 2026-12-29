@@ -1,7 +1,7 @@
 ---
 title: "Using an installed package"
 description: "Choose a library by its import name. Find out which package supplies a module and when the compiler reads TypeScript declarations."
-spec: ["lld/13-modules.md", "lld/14-descriptions.md", "lld/16-our-libraries.md"]
+spec: ["LANGUAGE.md", "BOUNDARIES.md"]
 ---
 
 ## Install one package

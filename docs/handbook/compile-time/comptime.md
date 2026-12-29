@@ -1,7 +1,7 @@
 ---
 title: "Running a calculation in the compiler"
 description: "Use `comptime` to require a value during compilation. The compiler checks the calculation and includes its result in the program."
-spec: ["GENERICS.md", "lld/07-evaluation.md", "lld/08-failure.md"]
+spec: ["GENERICS.md", "RESOURCES.md"]
 ---
 
 ## Calculate part of a result

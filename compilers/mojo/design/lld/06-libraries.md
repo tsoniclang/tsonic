@@ -1,8 +1,8 @@
 # 6. Libraries
 
-[Shared part 0](https://github.com/tsoniclang/tsonic/blob/main/compilers/shared/design/lld/program/checked-program.md) defines meaning. [Shared part 24](https://github.com/tsoniclang/tsonic/blob/main/compilers/shared/design/lld/24-native-targets.md) supplies target queries.
+[The checked program](../../../shared/design/HLD.md#5-core-program) defines meaning. [The target interface](../../../shared/design/HLD.md#8-the-program-that-backends-read) supplies target queries.
 
-Discovery (§§1–6) supplies declarations before checking. Emission uses the selected rows of shared parts 0 and 24 and native bindings.
+Discovery (§§1–6) supplies declarations before checking. Emission uses the selected rows of the checked program and writer interface and native bindings.
 
 See [part 6A](06a-boundaries.md) for archives, paths, native handles, foreign calls, scalar operations and address rights.
 
@@ -60,7 +60,7 @@ Pixi also installs native packages imported directly from Mojo.
 
 ### 2.1. Explicit Mojo imports
 
-Follow shared parts 13, 14 and 21. For a non-null `Use.source`
+Follow the module, external and command contracts. For a non-null `Use.source`
 group requests by installation and canonical `Use.specifier`. Unite
 the requested names before description. Keep a null source on the
 installed package path. Never try a package lookup for a file.
@@ -224,7 +224,7 @@ Keep the receiver distinct from numbered arguments before adding a selected exec
 
 For `edit(xs.slice(i,j))` a synchronous nonretaining binding can receive a span of the live interval. Match its access and origin. A retained foreign buffer must preserve its specified extent, identity, mutations and lifetime even with spare capacity. Do not copy a view whose writes the caller must observe. A transfer such as `take(move(xs))` gives the binding the storage once by `take(xs^)`. Use the retained flag in the applicable ParameterRule. If a required guarantee cannot be established the binding does not match.
 
-Use shared part 24, Supply over selected closed applications in first provider-use order. Read `at` and `repeated` per position. Keep the first demand positions for external types and functions in OutputOrder. Pass the same order from selection through command discovery and emission. Resolve the file relative to the declaration. Stop at the first missing, duplicate or incompatible provider and report `MOJO_LINK` at its demanding use. Keep declaration sites for the public field check. Use the supplied applied owner, overload, signature, `constructs` and external id. Never change a mode.
+Use the `Supply` over selected closed applications in first provider-use order. Read `at` and `repeated` per position. Keep the first demand positions for external types and functions in OutputOrder. Pass the same order from selection through command discovery and emission. Resolve the file relative to the declaration. Stop at the first missing, duplicate or incompatible provider and report `MOJO_LINK` at its demanding use. Keep declaration sites for the public field check. Use the supplied applied owner, overload, signature, `constructs` and external id. Never change a mode.
 
 | Row | Native obligation |
 | --- | --- |
@@ -232,13 +232,13 @@ Use shared part 24, Supply over selected closed applications in first provider-u
 | ParameterRule | Match receiver and inputs separately. Use normalWrite and failureWrite on their own paths. None permits no writes, Contents requires preserving the storage identity, Replace permits replacement. Honor retained and plain independently. |
 | Condition and AllowedValue | Use the checked AboveMinimum or Residual condition. Match provider constraints on Text, Number by decimal text or Truth. These are declaration checks, never extra program branches. |
 | CallRule | Apply the supplied rule to the indicated input or numbered place. Match stated, later, overlapping, refusal and kernel uses to a capable provider. Absence gives no additional promise. |
-| ResultOrigin | Preserve Leaf, Common and Subtree paths at their stated extent and input depth. Use the separate receiver numbering of shared part 0, ResultOrigin. Keep the actual loan or carried right. |
+| ResultOrigin | Preserve Leaf, Common and Subtree paths at their stated extent and input depth. Use the separate receiver numbering of the `ResultOrigin`. Keep the actual loan or carried right. |
 
 **One positional match.** Apply §5 to each selected application. Skip defaulted keyword-only inputs. Reject required ones and positional attempts to fill one. For a described import prefer the identical form over a conversion and publish each input form once in declaration order. For a native implementation require a single match as in §8. Check modes, result, constraints, effects, executor demand and callbacks. Preserve provider identity across reexports.
 
 **Where a name is.** A program writes `std.math`, and the function is in `std.math.math`. `mojo doc` does not say which names a package passes on. So a name is looked for in the module itself, then in the modules directly inside. If several of these have it, it is left out. The output imports it from the module that defines it.
 
-**Errors.** Enter the native handler after argument preparation. Forward `Failure` with origin and notification state. Otherwise use `fromnative` at arrival for shared part 0, Foreign results. Use the message when available. Only for a messageless error use the compile-time Mojo type name, as for a native `Opaque` with no payload.
+**Errors.** Enter the native handler after argument preparation. Forward `Failure` with origin and notification state. Otherwise use `fromnative` at arrival for the foreign results. Use the message when available. Only for a messageless error use the compile-time Mojo type name, as for a native `Opaque` with no payload.
 
     var value: Int64
     try:
@@ -257,7 +257,7 @@ and architecture. Select Linux on x64 and macOS on arm64.
 Leave any other pair without a selected system.
 
 For a native source file with one public overload, project the
-following signatures for binding under shared part 14. Supply native
+following signatures for binding under the external contract. Supply native
 shape and failure evidence only. The authored declaration owns
 the thread and safety contract. The import by itself grants neither.
 
@@ -342,13 +342,13 @@ imposes no public field requirement. Extra native fields are allowed.
 
 These are provider examples. Match them by their closed external bindings. No module name grants a native operation or extra access.
 
-- [`@tsonic/simd`](https://github.com/tsoniclang/tsonic/blob/main/compilers/shared/design/lld/target-access/29-simd.md)
+- [`@tsonic/simd`](../../../../libs/packages/simd/design/LLD.md)
   supplies `Vector` and `Mask` on the CPU. `gpu:core` exports the same types.
   `vector.mojo` uses exactly the requested number of elements, with scalar
   alignment. It operates on power-of-two SIMD blocks and handles the tail
   without reading padding. Keep the checks and reduction order of the
   library. A CPU import needs no GPU provider.
-- [`@tsonic/memory`](https://github.com/tsoniclang/tsonic/blob/main/compilers/shared/design/lld/target-access/30-memory.md)
+- [`@tsonic/memory`](../../../../libs/packages/memory/design/LLD.md)
   uses `List[T](unsafe_uninit_length=…)` or `Array[T, N](uninitialized=True)`.
   The element type must be `Plain`. The caller must initialize each element
   before reading, copying or exposing it, even when the allocation happens to contain zeros. Preserve the same element type and fixed extent as in part 2. Zero is valid. On a failed fill free the storage without reading unwritten elements.
@@ -365,9 +365,9 @@ A library iterator is an ordinary selected advance call and a test of the return
 
 ## 10. Selected operations
 
-Only the representation operations in [the shared boundary table](https://github.com/tsoniclang/tsonic/blob/main/compilers/shared/design/lld/program/writers.md#selected-boundaries) have intrinsic native handling. Read the checked discriminant of the exact closed type or external id. Use one implementation per selected declaration and domain, in first-use order, including calls through values. Never request an ordinary companion for a representation operation. Reject duplicate, unknown or missing implementations at the source use.
+Only the representation operations in [the shared boundary table](../../../shared/design/HLD.md#8-the-program-that-backends-read) have intrinsic native handling. Read the checked discriminant of the exact closed type or external id. Use one implementation per selected declaration and domain, in first-use order, including calls through values. Never request an ordinary companion for a representation operation. Reject duplicate, unknown or missing implementations at the source use.
 
-- Device and vector operations follow [part 9](09-kernels.md) and the selected vector width. Unfilled lists and arrays preserve the part 30 initialization proof.
+- Device and vector operations follow [part 9](09-kernels.md) and the selected vector width. Unfilled lists and arrays preserve the memory contract initialization proof.
 - [Part 6A](06a-boundaries.md#raw-addresses) owns raw addresses. A native allocator or a slice from a pointer is a regular linked call with its stated origins.
 - Both suspension overloads and uncaught delivery follow part 5. Host and claim preserve error identity and exclusive offer state under part 4 §11. Native failure detail and terminal damage are ordinary selected calls. A nonreturning call has no successor.
 - Resolve `target.linux` once on the selected system, using CompilationTarget.is_linux() for multi-system output. Do not introduce hidden state, a failure edge or dependency on an inactive branch.

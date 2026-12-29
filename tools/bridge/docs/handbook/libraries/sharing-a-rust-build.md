@@ -1,7 +1,7 @@
 ---
 title: "Share a Rust build with C# and Mojo"
 description: "Build one package that C# and Mojo programs can import without a Rust toolchain."
-spec: ["lld/13-modules.md", "lld/14-descriptions.md", "lld/16-our-libraries.md"]
+spec: ["LANGUAGE.md", "BOUNDARIES.md"]
 ---
 
 ## What the author builds

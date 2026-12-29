@@ -1,7 +1,7 @@
 ---
 title: "Storing a borrow"
 description: "A class can hold a borrow in a field. The resulting value is called a view because it depends on storage that belongs to someone else."
-spec: ["OWNERSHIP.md", "lld/03-ownership.md", "lld/01-source-to-signatures.md"]
+spec: ["OWNERSHIP.md", "LANGUAGE.md"]
 ---
 
 ## Read through a field

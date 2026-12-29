@@ -1,7 +1,7 @@
 ---
 title: "Call from the host"
 description: "Reference a generated class library, use its public type and method and check the failure path."
-spec: ["BOUNDARIES.md", "lld/13-modules.md", "lld/03-ownership.md"]
+spec: ["BOUNDARIES.md", "LANGUAGE.md", "OWNERSHIP.md"]
 ---
 
 ## Find the function

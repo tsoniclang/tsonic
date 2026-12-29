@@ -1,7 +1,7 @@
 ---
 title: "Declaring an outside function"
 description: "Describe what a function takes, what it returns and what it can do. Give the implementation to the target in a separate file."
-spec: ["BOUNDARIES.md", "lld/14-descriptions.md", "lld/09-concurrency.md"]
+spec: ["BOUNDARIES.md", "RESOURCES.md"]
 ---
 
 ## Write the signature

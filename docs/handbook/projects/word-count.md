@@ -1,7 +1,7 @@
 ---
 title: "Count words in files"
 description: "Read several order lists and report how often each word occurs. List the most frequent words first."
-spec: ["lld/16-our-libraries.md", "lld/19-regular-expressions.md", "lld/18-text-and-maps.md", "lld/03-ownership.md"]
+spec: ["LANGUAGE.md", "VALUES.md", "OWNERSHIP.md"]
 ---
 
 ## Decide what counts as a word

@@ -1,10 +1,10 @@
 # 9. Kernel output
 
-[Shared part 0](https://github.com/tsoniclang/tsonic/blob/main/compilers/shared/design/lld/program/checked-program.md) defines meaning. [Shared part 24](https://github.com/tsoniclang/tsonic/blob/main/compilers/shared/design/lld/24-native-targets.md) supplies target queries.
+[The checked program](../../../shared/design/HLD.md#5-core-program) defines meaning. [The target interface](../../../shared/design/HLD.md#8-the-program-that-backends-read) supplies target queries.
 
 A local kernel function has the number of its device entry binding in its name. Mojo checks these names across all branches of the enclosing submit method.
 
-Read `Selection.kernels` and domain demand from shared part 24, Selection.
+Read `Selection.kernels` and domain demand from the selection.
 Only a linked native package supplies a device. An application that does not
 link such a package has no dependency on MAX. The module `gpu:core`
 reexports the types from `@tsonic/simd`. A processor vector alone does
@@ -68,7 +68,7 @@ Bind a device instance to a separate function. It receives its position
 as context, then its captures in launch order and its ordinary inputs. A call uses the selected binding directly. There is no loop of host
 tasks, erased callback, allocation of a function table or native exception path. Use explicit failure branches below.
 Use native named fields for the declared value type of the position.
-For a native checked operation pass the registered origin id. Use the provider note and the next host wait as in shared part 0, Device kernels.
+For a native checked operation pass the registered origin id. Use the provider note and the next host wait as in the device kernels.
 
 First run a kernel with a buffer and a scalar, and check four distinct
 outputs. Also verify separate host use, selected features, alias rejection,
@@ -137,7 +137,7 @@ allocation through an ordinary input needs no such parameters.
 
 ## Failed checks
 
-Follow shared part 25 for device checks. A kernel has no failure exit. Record the first error with its source position and continue through every barrier. Deliver that error at the next host wait. Keep host launch and wait exits on their ordinary routes.
+Follow the device contract for device checks. A kernel has no failure exit. Record the first error with its source position and continue through every barrier. Deliver that error at the next host wait. Keep host launch and wait exits on their ordinary routes.
 
 Test before forming an address. Skip an invalid store. Read zero or lend zeroed scratch for a failed projection, discarding changes to it. An invalid part or split yields empty spans. Report bounds as 1. For `dst[i]=a/b` a zero divisor records 2 and writes zero at a valid i. Guard signed overflow too. Use 3 for a literal failure, 4 for an invalid lane, 5 for other checked arithmetic and 6 for invalid float conversion. Failed numeric operations give zero.
 
@@ -163,7 +163,7 @@ once in order. Append the diagnostic site of the original method
 call exactly when `devicePlace` requires it. No executable native
 binding is needed for this wrapper. The helper's selected callbacks,
 primitive leaves, features and barrier checks are those of shared
-part 25. Host calls retain their original route.
+the device contract. Host calls retain their original route.
 
 Assign a scratch identifier to each pair of original method site
 and inner allocation site. An ordinary allocation has a distinct

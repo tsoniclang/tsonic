@@ -1,7 +1,7 @@
 ---
 title: "Operators of a class"
 description: "A class can define what addition, subtraction, multiplication, division and remainder mean for its values. Each operation is a public static function with two inputs."
-spec: ["GENERICS.md", "VALUES.md", "lld/05-generics.md"]
+spec: ["GENERICS.md", "VALUES.md"]
 ---
 
 ## Add two amounts

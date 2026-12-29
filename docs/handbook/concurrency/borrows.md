@@ -1,7 +1,7 @@
 ---
 title: "Borrows and await"
 description: "Take the data you need before waiting. Give a task ownership of an object when it needs to keep the whole object."
-spec: ["lld/09-concurrency.md", "lld/03-ownership.md", "RESOURCES.md"]
+spec: ["RESOURCES.md", "OWNERSHIP.md"]
 ---
 
 ## Read the input before waiting

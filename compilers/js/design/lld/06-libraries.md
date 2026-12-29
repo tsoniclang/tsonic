@@ -39,7 +39,7 @@ provider use at its site.
 
 1. A short built-in name such as `fs` denotes Node itself. Read the importing package's [local declarations](#local-node-declarations). The name `node:fs` belongs to the library with the prefix `node:`. Look it up by rule 2.
 2. Any other installed name is looked up as Node does for an `import`, from the folder of the package that asks: once for the file with the types, and once for the file that Node loads. `exports` can name different types for `import` and `require`, and `typesVersions` other ones for a version of TypeScript. The source that asks is a module, so the types for `import` count. The second file is not run. Its format is that of its ending, else the `type` of its package, else whether it has the syntax of a module.
-    If nothing is found, the answer says that no installed package provides the name, and which name a package has to declare for it: the part up to the first `:`, else the name of the package on npm. The text is the same for every name. The reader knows no library in Tsonic, also none of ours, because anybody can provide a name such as `sample:clock` ([part 13 of the design of the language](../../../shared/design/legacy/lld/13-modules.md), section 6). The handbook says which package to install.
+    If nothing is found, the answer says that no installed package provides the name, and which name a package has to declare for it: the part up to the first `:`, else the name of the package on npm. The text is the same for every name. The reader knows no library in Tsonic, also none of ours, because anybody can provide a name such as `sample:clock` ([the module rules](../../../../docs/language/LANGUAGE.md#project-and-names)). The handbook says which package to install.
 3. **Identity:** the name, the version, and the place of the package relative to the folder of the application. Resolve both folders to real paths before computing the relative path. So two copies of one version are two libraries, and the ids do not contain a path of the computer.
 4. **The types of Node in a package.** A package must supply the names used by its declarations. Resolve host imports within the declaring package. A missing global type remains unresolved. Never inject all Node names into the project.
 5. **Content:** a digest of `package.json` and of all files with types of this package that were read. `contentOf(origin)` computes it again from the disk, so that the command sees whether a package was changed after it was described.
@@ -57,7 +57,7 @@ that a generated runtime import resolves to the intended file.
 
 ### Explicit JavaScript source imports
 
-Part 13 N1 selects the source. The target gives the collector `.js` as
+The module contract selects the source. The target gives the collector `.js` as
 its source ending. The command passes the same nullable `Use.source` through
 both reader transports. Only null requests installed lookup. The shared
 command owns aliasing, ambiguity, system choice and containment.
@@ -69,7 +69,7 @@ extensions or run the source. Use the actual Node format. Bind this
 request in the TypeScript program to the declaration even if the source
 folder differs from the package folder. Resolve its dependencies in that
 declaration's own context. Use the same exports, omissions, conversions,
-facts and calls as for installed modules (part 14, Native source imports).
+facts and calls as for installed modules (the native source import rules).
 
 Keep the declaring file's real home for types across re-exports. A project
 needs no npm name or manifest. Distinguish two installations and two
@@ -77,7 +77,7 @@ directories containing `pen.js`. Include the consulted declarations, the
 source and its format evidence in the state checked at link. Emit the
 selected file in place. Use the escaped path from the output for the
 application. For a dependency use the package name and subpath only
-when the isolated Node lookup reaches that exact real file (part 13 B9).
+when the isolated Node lookup reaches that exact real file (the native module rule).
 Otherwise use its escaped path. Retain the installed resolution checks
 for ordinary package names.
 
@@ -264,7 +264,7 @@ A selected Tsonic source imports a JavaScript file by relative path with its `.j
 
 For a re-export of a built-in such as `export { Agent as NativeAgent } from "http"`, the host owns the bindings. Use Node's isolated lookup process without hooks to ask for the export names of the resolved built-in only. Require both the `node:` scheme and Node's built-in check before loading it there. Read the callable own data properties of a class without calling getters. Use the same binding for a given canonical built-in URL and export name, whether written with or without the prefix. Apply the ordinary explicit, star, default and ambiguity rules. Reject an unknown built-in or missing name. No import of a file or package is allowed in that process.
 
-**The import** (B9 in part 13). The output refers to the file in place. `pathTo` and `named` in `reader.mjs` make the text, and `planned` for the file of this package that its own first build has not put in its place yet:
+**The import** (direct native import). The output refers to the file in place. `pathTo` and `named` in `reader.mjs` make the text, and `planned` for the file of this package that its own first build has not put in its place yet:
 
 | File | Import |
 | --- | --- |
@@ -461,7 +461,7 @@ Check the manifest and every package and dependency edge in the lock, including 
 
 ## Kernels
 
-Use P24 `kernels`. Host and device bodies keep distinct identities. Read kernel inputs at receiver-inclusive positions. Device-exclusive bodies have no JS function. Preserve ordinary host uses, actual capture evaluations, releases, checks and argument order. As in shared part 25, emit the host even with launches. Pass null for the kernel argument. The JS provider returns null from `await Gpu.first()` and an empty list from `await Gpu.all()`. A device launch needs a device the provider never gives. Never run the kernel on the CPU.
+Use P24 `kernels`. Host and device bodies keep distinct identities. Read kernel inputs at receiver-inclusive positions. Device-exclusive bodies have no JS function. Preserve ordinary host uses, actual capture evaluations, releases, checks and argument order. As in the device contract, emit the host even with launches. Pass null for the kernel argument. The JS provider returns null from `await Gpu.first()` and an empty list from `await Gpu.all()`. A device launch needs a device the provider never gives. Never run the kernel on the CPU.
 
 ## Local Node declarations
 
@@ -477,7 +477,7 @@ The declaration tree of a package has its own instance. Use the real `node-types
 
 ## Runtime keys and native failure
 
-Use the closed [writer boundaries](../../../shared/design/legacy/lld/program/writers.md#selected-boundaries). Only device, vector, unfilled memory, raw pointer, task suspension and reporting, native error transfer and system selection have representation-specific treatment. Use the checked system branch for `target.linux`. Call package services such as timers and thread creation through their selected bodies and links.
+Use the closed [writer boundaries](../../../shared/design/HLD.md#8-the-program-that-backends-read). Only device, vector, unfilled memory, raw pointer, task suspension and reporting, native error transfer and system selection have representation-specific treatment. Use the checked system branch for `target.linux`. Call package services such as timers and thread creation through their selected bodies and links.
 
 Use the same closed shapes for memory.list and memory.array as for
 ordinary list or array construction. A byte list has data and count.
@@ -541,7 +541,7 @@ a second error and a program with no reached provider.
 ### Ordinary platform imports
 
 Resolve a function at the ordinary import that uses it under shared
-parts 13, 14 and 16. The installed TypeScript declarations or the
+the module, external and library contracts. The installed TypeScript declarations or the
 explicit source's declarations supply its signatures and facts. Select
 by item id. Use section 7 for conversions, current content and links.
 JavaScript has no foreign archive ABI. Refuse such a reached request at the selected call.

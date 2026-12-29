@@ -1,7 +1,7 @@
 ---
 title: "Strings and templates"
 description: "A string holds text. Use quotes for a fixed value and backticks for a template that puts values into a sentence."
-spec: ["LANGUAGE.md", "VALUES.md", "lld/18-text-and-maps.md"]
+spec: ["LANGUAGE.md", "VALUES.md"]
 ---
 
 ## Write text in quotes

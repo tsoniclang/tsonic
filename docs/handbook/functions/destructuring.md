@@ -1,7 +1,7 @@
 ---
 title: "Destructuring"
 description: "Use a pattern to give parts of one value their own names. Braces select fields and brackets select positions."
-spec: ["lld/20-records-and-patterns.md", "lld/03-ownership.md", "lld/15-iteration-and-async.md"]
+spec: ["LANGUAGE.md", "OWNERSHIP.md", "RESOURCES.md"]
 ---
 
 ## Read fields by name

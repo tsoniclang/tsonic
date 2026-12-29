@@ -1,7 +1,7 @@
 ---
 title: "Reading a compiler limit report"
 description: "Tell a limit on compiler work from an error in a program. Find the source of an expensive calculation and reduce it."
-spec: ["lld/21-command.md", "lld/07-evaluation.md", "lld/23-code.md", "lld/11-interface.md"]
+spec: ["../../cli/command/design/21-command.md", "GENERICS.md", "../../compilers/shared/design/HLD.md"]
 ---
 
 ## Limit the number of messages

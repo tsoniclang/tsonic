@@ -58,7 +58,7 @@ last-modified time. Form data stores either text or a Blob per field.
 Take an explicit snapshot before multipart expansion or user callbacks.
 No platform byte store, handle allocation API or byte-range API remains.
 
-Under part 24 §8 and part 3, Blob and File
+Under the writer interface and the ownership model, Blob and File
 implement `Clone`. Their storage handle and the internal Field have
 the same rule. Taking a loan needs no copy. Storing a second owner
 requires `value.clone()`. A transfer still uses `move(value)`. The byte
@@ -146,7 +146,7 @@ failed system bytes and a close before opening completes.
 
 Queue opening on the executor's microtask queue so the caller can
 attach listeners first. Give the single socket task to
-`common:tasks.background` under part 9. Keep its stop function only
+`common:tasks.background` under the concurrency contract. Keep its stop function only
 while connecting. Closing before the queued start suppresses the
 handshake. Closing during it takes and calls that function once outside
 the guard. Abort the connection and queue the failed-opening event
@@ -171,7 +171,7 @@ while writes are queued.
 
 ## 6. End the node reader with its source
 
-Start `receive` as a standalone task call under part 9. The reader
+Start `receive` as a standalone task call under the concurrency contract. The reader
 holds the exchange and only a weak request while it waits. The last
 request owner closes an unanswered exchange on release. This wakes
 the initial connection wait or aborts the active wire. An outstanding

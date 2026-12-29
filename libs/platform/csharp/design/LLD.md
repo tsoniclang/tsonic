@@ -483,7 +483,7 @@ platform:descriptor by re-export from service:descriptor. Use this
 same route in io.ts. The common executor owns the persistent poll
 table, wake channel pair, token batch and wake drain on each platform.
 No second table in this package. The C# target owns the leases and
-maps live read and write generations to waiting tasks under part 9 §6.
+maps live read and write generations to waiting tasks under the concurrency contract.
 
 ## 15. Platform hash
 
@@ -508,8 +508,8 @@ The attributed declarations in `src/threads.ts` provide the dedicated handle, st
 join declared in the [shared contract](../../../common/design/LLD-tasks.md#writer-contract).
 Applications use [`common:threads`](../../../common/README.md#running-work-on-another-thread). The writer uses a new `System.Threading.Thread` for each dedicated start. Pooled jobs use the [package workers](LLD-services.md#16-platform-files-under-the-public-contracts).
 
-Use the ordinary bindings of shared part 14 §4 for the operations
-of shared part 9 §§6–7. Bind Group, scope, Lock and WaitSet to
+Use the ordinary bindings of the external contract for the operations
+of the concurrency contract. Bind Group, scope, Lock and WaitSet to
 explicit C# imports. The reader supplies the link and signature and the
 author supplies the bounded parameter contract. No name implies a role.
 

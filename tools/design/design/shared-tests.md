@@ -1,67 +1,51 @@
-# Shared structure assertions covered by the design checker
+# Checks of the shared compiler
 
-Paths below are under `compilers/shared/test/architecture` at `2284f53598`.
-Run `npm run test:design` after building shared. [The paired probes](../test/structure.test.mjs)
-use the same paths and mistakes as the original assertions. Keep the existing tests until
-the design tree, dependency rows and restrictions they rely on have landed.
+Run `npm run design -- check` after building the shared compiler.
+The [paired probes](../test/structure.test.mjs) exercise file coverage and
+dependency directions. The [compiler architecture tests](../../../compilers/shared/test/architecture)
+check the other properties below.
 
-## File coverage
+## Files
 
-`seed.test.ts:193–219` compares the written chapter paths with the source inventory.
-`modules.ts:159–163` exercises both directions. Rule 2 accepts a matching
-`core/storage/slot.ts`, rejects its missing design, and rejects an extra
-`core/storage/unlisted.ts` in the design. In a tree each path has one file.
-The separate comparison with the build inventory at `seed.test.ts:220–224` must stay.
-Rule 2 has no knowledge of bootstrap roots, planned chapters or test ownership.
+Rule 2 compares the skeleton and source trees in both directions. It accepts
+a matching `core/storage/slot.ts`, reports a missing design and rejects an
+extra `core/storage/unlisted.ts`. The path identifies the file uniquely.
+The seed test compares the skeleton to the bootstrap inventory. The module
+test checks directories, test ownership and the public files in the HLD.
 
-## Module references
+## Dependencies
 
-`structure.test.ts:41–45` probes a type import, a re-export, a literal dynamic
-import and import-like text inside a string. The rule 8 probe first permits every
-edge, then crosses a folder boundary with the same forms. It reports exactly
-the three real paths. This covers the compiler dependency probe. Keep the
-test-input reader in `rules.ts:201`, which also interprets URLs and test paths.
+Rule 8 reads the HLD table and all compiler imports. The probes exercise
+type imports, re-exports and literal dynamic imports, distinguish ordinary
+strings and check the following denials against the shared HLD.
 
-## Dependency directions
+| Importer | Forbidden dependency |
+| --- | --- |
+| syntax/tree | types/rows |
+| syntax/tree | names/resolution |
+| names/resolution | types/formation |
+| types/formation | program/rows |
+| core/bodies | project |
+| typing/calls | typing/choices |
 
-The type-only denial in `structure.test.ts:47–48`, the folder denials in
-`seed.test.ts:331–361` and the same-layer restriction at `modules.ts:151–154,165`
-can move to rule 8 once each corresponding row is present. The probes grant
-and then remove each of these edges.
+The compiler tests still check cycles, static loading, external packages,
+self imports, entry points, the bootstrap roots and ordering inside a
+folder such as `signatures/types`. The reader of test dependencies also
+understands URLs and paths to fixtures.
 
-- `syntax/a.ts` to `types/b.ts`
-- `syntax/tree` to `names/resolution`
-- `names/resolution` to `types/formation`
-- `types/formation` to `program/rows`
-- `core/bodies` to `project`
-- `typing/calls` to `typing/choices`
+## Visibility
 
-Keep the checks for application roots, installed modules, external packages,
-runtime and type cycles, and inventories of files at the same layer.
-In particular, `structure.test.ts:232` orders individual files even within
-`signatures/types`. A folder table permits imports inside a folder.
+The public file column of the [module table](../../../compilers/shared/design/HLD.md#module-boundaries)
+applies to every export, including future exports. For example, the module
+test rejects an import of `typing/calls/candidates.ts` from `typing/choices`.
+Rule 9 restricts individual declarations. Its [probes](../test/policy.test.mjs)
+follow aliases, re-exports and references from writers. The verifier test
+allows type references to `Verified` and restricts access to its constructor.
 
-## A private module
+## Other evidence
 
-`modules.ts:155–156,164` rejects access from `typing/choices/operands.ts`
-to `typing/calls/candidates.ts`. Rule 9 with `onlyFor: typing/calls` accepts
-an alias of `only` in `typing/calls/application.ts` and rejects it in
-`typing/choices/operands.ts`. [Additional probes](../test/policy.test.mjs)
-follow aliases, named and star re-exports, and references from writers.
-This replaces the assertion for an annotated export. Retain the blanket
-private-file check until all exports, including future ones, are covered.
-
-## Independent guarantees
-
-Keep `seed.test.ts:363–382`. It permits type-only references to `Verified`
-while limiting imports of its constructor. Restricting the entire class
-would reject legal type uses. Keep the checks for reached operations,
-access to target facts, folder and function size, ownership of vocabulary,
-unique labels, dependency cycles, static loading, public package exports
-and bootstrap composition. None of the ten rules implies those properties.
-
-[The shared integration test](../test/shared.test.mjs) separately generates a
-fresh design outside the source tree, checks it with Tsonic and the comparison,
-then introduces ten errors in memory. It prints the location and reason for
-each. It also generates and compares the four writer trees. Writer compilation
-requires the corresponding shared contracts.
+The compiler tests check reached operations, access to published facts,
+size limits, vocabulary ownership, unique labels, public package exports
+and bootstrap composition. The [integration test](../test/shared.test.mjs)
+generates a separate skeleton, checks it with Tsonic and introduces ten
+errors in memory. It also compares all four generated writer trees.

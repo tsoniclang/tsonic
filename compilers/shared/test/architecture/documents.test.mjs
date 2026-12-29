@@ -1,7 +1,7 @@
 import { declaredCodes, inputCodes, sentenceCodes } from "./declarations.ts";
 import assert from "node:assert/strict";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
-import { dirname, join, relative } from "node:path";
+import { dirname, join, relative, sep } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 
@@ -103,6 +103,28 @@ test("every link between the pages leads to a page and a section that exist", ()
         }
     }
     assert.deepEqual(wrong, []);
+});
+
+test("each handbook specification reference resolves from the language directory", () => {
+    const articles = pages.filter(page => page.startsWith(join("docs", "handbook") + sep));
+    const extra = "tools/bridge/docs/handbook";
+    for (const name of readdirSync(join(root, extra), { recursive: true })) {
+        if (name.endsWith(".md")) {
+            articles.push(join(extra, name));
+        }
+    }
+    for (const page of articles) {
+        const field = /^spec: (.+)$/m.exec(textOf(page));
+        if (!field) {
+            continue;
+        }
+        const names = JSON.parse(field[1]);
+        assert.ok(Array.isArray(names) && names.length > 0, page);
+        assert.equal(new Set(names).size, names.length, page);
+        for (const name of names) {
+            assert.ok(existsSync(join(root, "docs/language", name)), page + " cites " + name);
+        }
+    }
 });
 
 test("retired names occur on no page", () => {

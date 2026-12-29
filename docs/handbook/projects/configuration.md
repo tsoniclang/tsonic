@@ -1,7 +1,7 @@
 ---
 title: "Read an application configuration"
 description: "Read a JSON file for a report generator. Require an output folder, check the page size and supply a title when the file omits it."
-spec: ["lld/16-our-libraries.md", "lld/20-records-and-patterns.md", "lld/08-failure.md"]
+spec: ["LANGUAGE.md", "RESOURCES.md"]
 ---
 
 ## Describe the file

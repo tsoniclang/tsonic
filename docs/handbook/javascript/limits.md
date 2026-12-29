@@ -1,7 +1,7 @@
 ---
 title: "Platform behaviour and refusals"
 description: "Pass values across a JavaScript call, account for promise and iterator behaviour and read a target diagnostic."
-spec: ["BOUNDARIES.md", "lld/09-concurrency.md", "lld/14-descriptions.md"]
+spec: ["BOUNDARIES.md", "RESOURCES.md"]
 ---
 
 ## Pass numbers to JavaScript

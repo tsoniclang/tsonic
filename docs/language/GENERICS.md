@@ -67,8 +67,8 @@ A stored union of them is a different type. No runtime tag is added.
 Apply literal, numeric conversion and operator rules only where all
 members support them. An integer literal cannot be a generic string
 or boolean. An admitted set proves Plain only if each member is Plain.
-[Part 5](../../compilers/shared/design/legacy/lld/details/05-numeric-bounds.md#coverage-of-an-open-call)
-owns overload coverage and the diagnostic for an incomplete set.
+[The numeric bound checks](../../compilers/shared/design/lld/signatures/inputs/numeric-bounds.ts)
+cover overloads and diagnose an incomplete set.
 
 Expand aliases
 and remove equal members first. What is a bound by shape or an interface after
@@ -474,7 +474,7 @@ For example, `static readonly size: uint32 = N * 2;` gives `Ring<4>` the
 size 8. Where the class application is known, use `Ring.size` in an array type,
 a static argument or a value expression. A static function has no current application. A read of another constant that depends on those
 parameters has the same dependency. A constant independent of the arguments
-has one value for the class. See [class constants](../../compilers/shared/design/legacy/lld/13-modules.md#constants-of-a-class).
+has one value for the class. See [class constants](../handbook/compile-time/constants.md).
 
 A request always runs, also in a place that is never reached. A test around it
 does not decide whether it runs, so `if (false) { comptime(p(0)); }` has the
@@ -510,4 +510,4 @@ A checked constant may be shared physically only where unobservable.
 
 A cyclic value dependency, actual fault, unmaterializable result or exhausted
 budget is a diagnostic at the request with the dependency chain. Never
-silently emit runtime code. The low-level design has the [order of evaluation and its limits](../../compilers/shared/design/legacy/lld/07-evaluation.md).
+silently emit runtime code. The low-level design has the [order of evaluation and its limits](#mandatory-evaluation).

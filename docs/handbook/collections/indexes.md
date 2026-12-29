@@ -1,7 +1,7 @@
 ---
 title: "Checked indexes"
 description: "An index gives the position of one element. Use Index with a fixed array to check a position once and pass it to several operations that need the same size."
-spec: ["GENERICS.md", "lld/04-unions.md", "lld/17-arrays.md"]
+spec: ["GENERICS.md", "VALUES.md"]
 ---
 
 ## Read a position supplied by a caller

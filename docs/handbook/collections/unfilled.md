@@ -1,7 +1,7 @@
 ---
 title: "Unfilled lists and arrays"
 description: "Allocate a known number of plain elements and write them before the first read."
-spec: ["lld/target-access/30-memory.md"]
+spec: ["BOUNDARIES.md"]
 ---
 
 ## Fill every element

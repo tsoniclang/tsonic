@@ -19,7 +19,7 @@ result, never an unchecked call or a caller obligation.
 Import the 21 scalar operations from std.math under local names. At
 the platform function call the selected overload with float64 inputs
 and result. Acknowledge its residual condition in unsafe here. The
-caller of platform:math has no additional obligation. Shared part 14
+caller of platform:math has no additional obligation. The external contract
 admits these pure operations on any thread from the pinned Mojo 1.3.0
 CPU evidence. A single Float64 is the width-one case. These paths take
 no address or callback and retain no state. Require the reader's actual
@@ -109,7 +109,7 @@ Check the result on the supported x86-64 and AArch64 builds.
 
 ## 4. Local runtime operations
 
-The checked `runtime` fact in part 16 §5 chooses the operation for any
+The checked `runtime` fact in the library contract chooses the operation for any
 library. Keep the contract's modes, failure times and executor affinity.
 Each declaration has no body. Common owns the timer queue and cancellation.
 
@@ -198,7 +198,7 @@ and `address` on `mut<Slice<T>>`. Both require `unsafe`. The caller
 keeps the source live and stationary through the last access. A read
 address and every derived pointer or descriptor are read only. Neither
 operation retains the view. Test the address at a nonzero offset
-without copying the elements. See shared parts 16 and 30.
+without copying the elements. See the library and memory contracts.
 
 `Pointer<T>.cast<U extends Plain>()` has one type argument and a read
 receiver. It takes no value arguments and returns `Pointer<U>` by
@@ -253,7 +253,7 @@ Import the local cases of §§2–6 directly. Service calls are
 synchronous. Common owns blocking composition, retry and result
 interpretation. Do not catch a service failure and retry locally.
 Generated readers validate the extent before converting bytes and
-restore the original detail under part 14 §4. A missing reader is
+restore the original detail under the external contract. A missing reader is
 a link failure. Check the declaration list against every contract and
 run the shared cases with the selected archive on each supported host.
 
@@ -280,7 +280,7 @@ before the epoch and an access error. Compare all eight words.
 Pin `@tsonic/service` at 0.3.0. Import all endpoint operations from
 `service:io`. The common broker owns readiness. The optional third
 input of `suspend` reads the current reference flag on the owner
-thread as shared part 9 specifies. Neither operation needs a native
+thread as the concurrency contract specifies. Neither operation needs a native
 endpoint role or a second wait table. No open transfers
 a descriptor to the consumer. Standard streams and opened files use the
 same service as connections. Preserve one registration and retirement
@@ -409,7 +409,7 @@ The shared library owns mutex payloads, result posting and timers.
 The platform supplies one join right for a dedicated thread, acceptance
 of a void pool job and two synchronization primitives.
 
-Shared parts 9 and 14 keep the scoped callback and Group native.
+The concurrency and external contracts keep the scoped callback and Group native.
 Only the invoking thread registers workers. Reserve their join rights
 before launch. Join every accepted worker before releasing any loan
 or parent environment, even on body failure. The first failed worker

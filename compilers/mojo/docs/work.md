@@ -132,9 +132,9 @@ These decisions involve the shared compiler or the libraries.
 | Point | Where it is written |
 | --- | --- |
 | A chain of any length can be released. The release of a type that can contain itself uses no native stack that grows with the depth; order, exactly once and errors are those of nested releases. | here part 3, section 9 |
-| `Releasing.group` counts every type, also without a hook. A target leaves out what its platform releases by itself. | part 24 of the specification, section 8 |
-| A value that is copied by itself has no release in the plan. In a frame it is a field that is valid from the beginning. | part 24, section 6 |
+| `Releasing.group` counts every type, also without a hook. A target leaves out what its platform releases by itself. | the writer interface, section 8 |
+| A value that is copied by itself has no release in the plan. In a frame it is a field that is valid from the beginning. | the writer interface |
 | Closing a chain of tasks in which each one has the next uses the native stack, because each close runs a body. At a great depth the program ends. | here part 5, section 6; `tsonic-js` has the same case |
-| The `owner` of a class constant in `Program.constants()` gives `selection/names` the class for names such as `Math_PI`. | part 0 of the specification, and here part 1, section 6 |
+| The `owner` of a class constant in `Program.constants()` gives `selection/names` the class for names such as `Math_PI`. | the checked program, and here part 1, section 6 |
 | `fs.ts` and `fs/promises.ts` can each have a native file. The one of `fs.ts` is then `fs/__init__.mojo`. | here part 6, section 8 |
 | In phase A the native files of `node-mojo` and `globals-mojo` form packages of Mojo with `__init__.mojo` and relative imports. A state implements `Defaultable`. | here part 6, section 8 |

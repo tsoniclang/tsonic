@@ -26,7 +26,7 @@ For example, first validate a file path and construct its open request,
 then pass `move(() => runOpen(move(request)))`. Do not capture the open file's
 receiver or a caller loan. The body and captures, the zero-call
 destruction path, the result and its release must meet the shared thread
-and ownership rules of parts 3, 6, 9 and 14. A repeatable callable can
+and ownership rules of ownership, closures, concurrency and external calls. A repeatable callable can
 supply a consuming one. Never allow the reverse.
 
 ### Writer contract

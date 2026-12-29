@@ -1,6 +1,6 @@
 # 1. Output
 
-[Shared part 0](https://github.com/tsoniclang/tsonic/blob/main/compilers/shared/design/lld/program/checked-program.md) defines meaning. [Shared part 24](https://github.com/tsoniclang/tsonic/blob/main/compilers/shared/design/lld/24-native-targets.md) supplies target queries. From `Program` to the files that `mojo build` reads: `src/tree`, `src/printer`, `src/runtime`, `src/selection` and `src/project`. The form of values is in [part 2](02-values.md), the translation of functions in [part 4](04-functions.md).
+[The checked program](../../../shared/design/HLD.md#5-core-program) defines meaning. [The target interface](../../../shared/design/HLD.md#8-the-program-that-backends-read) supplies target queries. From `Program` to the files that `mojo build` reads: `src/tree`, `src/printer`, `src/runtime`, `src/selection` and `src/project`. The form of values is in [part 2](02-values.md), the translation of functions in [part 4](04-functions.md).
 
 ## 1. Directory structure
 Each folder holds at most 20 direct units. Files sharing a stem, including `.test.mjs` companions, count once. Subfolders have their own counts. The same limit applies to tests, scripts and the native platform. Files have at most 1,050 lines. Prefer 500 and split by subject. Functions have at most five explicit inputs and span at most 120 lines.
@@ -371,11 +371,11 @@ The target folders are ordered `tree`, `runtime`, `printer`, `layout`, `selectio
 | --- | --- |
 | `tree`, `printer` | `base`, `platform` |
 | `runtime` | `platform` for its TypeScript catalog |
-| layout, selection, emit, project | shared parts 0 and 24 |
+| layout, selection, emit, project | the checked program and writer interface |
 | `reader` | `platform`, `command/package/metadata` and `command/settings/paths` |
 | `command` | `base`, `platform`, `program` and the shared command. It also reads the target interface, selection, project types and `libraries`. |
 
-- Enforce shared part 24, Files, down to members and construction. Part 8 tests the boundary.
+- Enforce the import restrictions, down to members and construction. Part 8 tests the boundary.
 - `tree` and `printer` do not know Tsonic.
 - `libraries` imports nothing from `src`, and `src` nothing from it. `command` is the only place that knows both.
 - Test program operations by id and role. Compare text only for the specified native name, path, directive and link contracts. Never recognize a package by source spelling to change an operation.
@@ -448,7 +448,7 @@ Represent the optional caller slot, a callable parameter and a typed nested func
 - **Between modules.** Keep each root and exported spelling. In the defining module allocate the function once and publish its actual symbol for all reexports. Resolve public collisions by stable source identity.
 - **A constant of a class** is a constant of the module with the name of both: `Math.PI` is `Math_PI`. So two classes can have a constant with the same name, and a caller in Mojo recognises it. `Program` gives the class beside the name. If a name is taken, it gets a number like every other.
 - **Arrows.** `selection/closures` uses the enclosing function's name with `_closure` for the function and `_captures` for its environment. A collision adds a number.
-- Follow shared part 24, Public type names. Keep class and interface names. Qualify collisions by module. Use `names.alias(type)` and forward other aliases. Use the prescribed kind and `names.code(type)` for anonymous structures and the code for distinct applications. Report `collided(type)` extensions. Never use instance numbers in public names.
+- Follow the public type names. Keep class and interface names. Qualify collisions by module. Use `names.alias(type)` and forward other aliases. Use the prescribed kind and `names.code(type)` for anonymous structures and the code for distinct applications. Report `collided(type)` extensions. Never use instance numbers in public names.
 - Place instances and constants by module, closures by owner. Use the manifest to report the actual native names.
 - Map the empty language module to `tsonic_program/library.mojo`. Escape colliding paths by source identity.
 
@@ -471,7 +471,7 @@ The [runtime table](08a-dependencies.md#runtime-files) specifies every native mo
 | `names`, `taken` | the name of each function and constant in its module | names inside a function |
 | `methods`, `paths`, `select` | method spelling, returned path encoding, selected native representations | inferring loans, call targets or launch roots |
 
-- Use shared part 24, Selection. Call `select(program,choices)` once. Pass empty choices for an application. For libraries pass ordered ById or ByName requests. Report the first SelectionIssue with its position, including Repeated across both forms. Follow demand in order, retaining first origin per reason and exporting home. Keep type, End, delivery, code, capability and device uses distinct. Supply covers emitted domains only.
+- Use the selection. Call `select(program,choices)` once. Pass empty choices for an application. For libraries pass ordered ById or ByName requests. Report the first SelectionIssue with its position, including Repeated across both forms. Follow demand in order, retaining first origin per reason and exporting home. Keep type, End, delivery, code, capability and device uses distinct. Supply covers emitted domains only.
 
 - An invalid or repeated request is an error of the caller. Give its zero-based position and reason, without a source site. Include the export name and root file when available. A valid request whose implementation is refused keeps its source site.
 - The public signature includes exactly the visible type paths from each selected entry. Follow labelled TypeContents edges. Stop at restricted fields, captures and implementing classes. Reach for layout or release does not grant visibility. Require links for demanded native types only.
@@ -484,7 +484,7 @@ The codes are in [section 5 of the HLD](../HLD.md#5-limits-and-refusals).
 
 ### Source attributes
 
-Read shared part 24, Selection (Names and attributes).
+Read the selection (Names and attributes).
 Take the selected subject kind, original declaration and member or parameter position before erasure. A sorted structural field position is for access only. A foreign marker without a Mojo interpretation gets a refusal with marker, target and source site. Check placement after naming and before output. An attribute cannot add a call or hidden input.
 
 - Use the inline marker of the routine for `@always_inline`. Apply a source hint to each closed function or method, including a device copy. On a suspended function the callable entry receives it.
@@ -518,7 +518,7 @@ Complete planning for the selection before printing. A refusal leaves no files.
 
 - **`start.mojo`** is not part of a package. If it were, Mojo would have the module twice (P7).
 - **`tsonic_types.mojo`.** A closed record or union is one type in the whole program, so it has one struct in a place that every module can import. It imports the classes that it contains from their modules. Mojo allows modules that import each other in a circle, also for types that refer to each other (P7). Emit function descriptors only for the native uses in [part 4](04-functions.md#6-function-values).
-- **Native files** are compiled in place and not copied (rule B2 in [part 13 of the specification](https://github.com/tsoniclang/tsonic/blob/main/compilers/shared/design/lld/13-modules.md#8-building)). The import is `from tsonic_native.app.views.render import paint` ([part 6](06-libraries.md#8-native-files)). With `-I src` alone, the folders `views` of two packages would be the same module. A name that is no identifier, such as `my-views`, is written in backticks (P7).
+- **Native files** are compiled in place and not copied ([the build rules](../../../../cli/command/design/21-command.md#7-writing-the-output)). The import is `from tsonic_native.app.views.render import paint` ([part 6](06-libraries.md#8-native-files)). With `-I src` alone, the folders `views` of two packages would be the same module. A name that is no identifier, such as `my-views`, is written in backticks (P7).
 - The generated names use the prefix `tsonic_` to reduce collisions with library names.
 
 **Building an application.** The import folder contains the generated modules and runtime.

@@ -1,7 +1,7 @@
 ---
 title: "Pointers and allocators"
 description: "Keep storage alive while using a raw address and match allocations to their owner."
-spec: ["lld/target-access/30-memory.md"]
+spec: ["BOUNDARIES.md"]
 ---
 
 ## Take an address

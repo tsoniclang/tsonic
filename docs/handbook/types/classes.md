@@ -1,7 +1,7 @@
 ---
 title: "Classes and constructors"
 description: "Declare a class when a value has its own operations or must stay distinct from other types with the same fields. A constructor sets the fields of each new value."
-spec: ["LANGUAGE.md", "lld/01-source-to-signatures.md", "OWNERSHIP.md"]
+spec: ["LANGUAGE.md", "OWNERSHIP.md"]
 ---
 
 ## Build a value with `new`

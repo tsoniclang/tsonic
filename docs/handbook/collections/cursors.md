@@ -1,7 +1,7 @@
 ---
 title: "Collections of your own"
 description: "Use a cursor to lend items to a loop, one at a time."
-spec: ["LANGUAGE.md", "lld/26-public-contracts.md"]
+spec: ["LANGUAGE.md"]
 ---
 
 ## Make a class work in a loop

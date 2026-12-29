@@ -1,7 +1,7 @@
 ---
 title: "Comments, semicolons and names"
 description: "A comment explains a choice in the source. A semicolon ends a statement, and a name identifies a declaration by its spelling and scope."
-spec: ["LANGUAGE.md", "lld/01-source-to-signatures.md"]
+spec: ["LANGUAGE.md"]
 ---
 
 ## Explain a decision

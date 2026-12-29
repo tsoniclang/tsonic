@@ -37,8 +37,8 @@ A component creates a directory when it has a file to put there.
 
 Keep each part's high-level and low-level design under its own `design/`.
 The compiler's low-level design in `design/lld` has one generated file with
-the signatures for each source file, at the same path. The former documents
-are in `design/legacy/lld` until their decisions have a new place.
+the signatures for each source file, at the same path. The HLD names the public
+files and permitted dependencies of each module.
 The compiler's design owns the checked program and the interfaces exposed to
 writers. The command design owns command behavior. Local design paths follow
 the corresponding source roots. Local examples and documentation stay with

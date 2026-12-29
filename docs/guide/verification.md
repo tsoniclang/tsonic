@@ -2,7 +2,7 @@
 
 [Documentation](../README.md) / [Rebuilding](rebuild.md) / [Required observations](../../tests/TESTING.md)
 
-This page lists the checks and what each of them can show. The [design of the cases](../../compilers/shared/design/legacy/lld/12-cases.md) describes the files.
+This page lists the checks and what each of them can show. The [design of the cases](../../tests/TESTING.md) describes the files.
 
 ## Checks of this repository
 

@@ -1,7 +1,7 @@
 # 11. C# machine operations and selected services
 
-Use the [writer interface](../../../shared/design/legacy/lld/program/writers.md#types-and-instructions)
-and [part 26](../../../shared/design/legacy/lld/26-public-contracts.md).
+Use the [writer interface](../../../shared/design/HLD.md#8-the-program-that-backends-read)
+and [public contracts](../../../shared/test/cases/public-contracts.test.mjs).
 Dispatch an intrinsic only through `MachineTarget`. Feed it
 the selected closed type, prepared operands in Taken order, source site,
 result destination, and the selected end and clone where applicable.
@@ -56,7 +56,7 @@ loan when the selected backing outlives a call.
 ## 2. Word
 
 `lang:atomic` supplies `Word`. Read each `MemoryOrder` after static
-`OrderArgument` resolution. Validate both orders against shared part 26
+`OrderArgument` resolution. Validate both orders against the public contract
 §6. Init has neither order. Load and comparison failure admit Relaxed,
 Acquire and SeqCst. Store admits Relaxed, Release and SeqCst. Exchange,
 integer FetchAdd and comparison success admit all five including AcqRel.
@@ -156,7 +156,7 @@ direct-call diagnostic is never a reader fact. Preserve an explicit
 condition for every non-whole subject, even when the whole operation
 has a different condition.
 
-Publish hidden storage by type argument position under shared part 14.
+Publish hidden storage by type argument position under the external contract.
 The CLR array wrapper stores its elements. For an opaque CLR definition
 without a more precise contract, conservatively include every generic
 position as stored. This keeps the content obligations of each argument
@@ -185,7 +185,7 @@ reader. Preserve identity even when two methods share an ABI.
 Imported methods, classes, cursors, structural fields and constants use
 ordinary checked bodies. Keep carrier operations distinct from package
 calls even when the caller and method share the same spelling.
-Compare package programs under [paired costs](../../../shared/design/legacy/lld/details/package-gates.md#3-paired-costs).
+Compare package programs under [paired costs](../../../shared/design/HLD.md#moving-an-operation-to-a-library).
 Record allocations, object counts and elapsed time. Require a median
 ratio of at most 1.10 for each moved class or explicit review of the
 regression. Fixture results alone establish no speed claim.
@@ -200,6 +200,6 @@ without adding test entry points or native test files to the package.
 
 Hold four background workers in their first jobs. Queue more work and
 release one worker to observe FIFO order and thread slot reuse without
-an intermediate end. For shared part 9, fail both workers and the scope
+an intermediate end. For the concurrency contract, fail both workers and the scope
 body. Observe both joins and the first registered worker's failure after
 all three bodies end.

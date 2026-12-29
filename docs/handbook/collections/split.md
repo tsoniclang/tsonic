@@ -1,7 +1,7 @@
 ---
 title: "Split a slice"
 description: "Use split to borrow two separate parts of a collection in one operation. The compiler knows that changing an element in one part leaves the other part alone."
-spec: ["lld/17-arrays.md", "OWNERSHIP.md"]
+spec: ["VALUES.md", "OWNERSHIP.md"]
 ---
 
 ## Separate a header from the data

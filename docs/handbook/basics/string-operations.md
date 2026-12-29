@@ -1,7 +1,7 @@
 ---
 title: "Search, slice and change text"
 description: "Use a search to find a position, then take the part of a string you need. Each change gives a new string."
-spec: ["VALUES.md", "lld/18-text-and-maps.md"]
+spec: ["VALUES.md"]
 ---
 
 ## Test for a word
