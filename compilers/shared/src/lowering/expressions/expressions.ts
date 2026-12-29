@@ -98,7 +98,7 @@ import {
     UnaryCalculation,
     ValueCall,
 } from "../../typing/rows/expressions.js";
-import { buildArray, Fill, leading, Snapshot } from "./arrays.js";
+import { buildArray, Fill, leading, Snapshot, spreadInput } from "./arrays.js";
 import { close } from "./closures.js";
 import { presentArm, retained } from "./coalesce.js";
 import { emptyObject, quotedInput } from "../frame/construction.js";
@@ -342,7 +342,8 @@ class Expressions {
         const op = row.meaning;
         if (is<ListSource>(op)) {
             const lent = frame.targets.kind(rows.expressions.at(op.list).type).same(kindSlice);
-            this.push(Visit.value(op.list, lent ? readPassing : ownedPassing));
+            const input = spreadInput(frame, rows, row, op);
+            this.push(Visit.value(input, lent ? readPassing : ownedPassing));
             return;
         }
         if (is<RecordSource>(op)) {
