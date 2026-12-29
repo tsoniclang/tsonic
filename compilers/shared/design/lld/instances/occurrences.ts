@@ -88,6 +88,11 @@ export class Occurrences {
         design();
     }
 
+    /** [lld] Relocate an arm's staging or decision point. Return null only for an erased phase. */
+    labelPoint(value: Point): Point | null {
+        design();
+    }
+
     /**
      * [lld] Translate the child and its actual take, which may belong to a different node. Preserve the
      * committed passing mode unless the chosen operation changes that use. For a widened read the parent

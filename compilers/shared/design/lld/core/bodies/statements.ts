@@ -319,6 +319,13 @@ export class Arm<U> {
      * ordering and guard semantics. It never infers labels from predicates.
      */
     readonly constants: List<ConstantId> | null;
+    /** [lld]
+     * Null exactly when constants is null. Before selection, the points
+     * on Choose belonging to this arm's keys and their joint decision.
+     * At publication include all phases of the closed key expressions.
+     * Exclude the subject, guard, destination and other arms.
+     */
+    readonly labelPoints: List<Point> | null;
     /** [lld] Additional test after a matching key if present. */
     readonly guard: origins<U | null, guard>;
     /** [lld] Shared destination of the matching labels. */
@@ -329,6 +336,7 @@ export class Arm<U> {
         guard: owned<U | null>,
         body: StatementRef,
         constants: owned<List<ConstantId> | null>,
+        labelPoints: owned<List<Point> | null>,
     ) {
         design();
     }
@@ -365,6 +373,12 @@ export class Loop<U> {
     readonly initial: StatementRef | null;
     /** [lld] Repeated predicate if present. */
     readonly test: origins<U | null, test>;
+    /** [lld]
+     * Leave on the false edge of this test, null exactly when test is
+     * null. Its left outcome runs the exit before reaching onBreak.
+     * An explicit break has its own Leave.
+     */
+    readonly exhausted: Point | null;
     /** [lld] Check the predicate after each body when set. */
     readonly testAfterBody: boolean;
     /** [lld] Iteration statements. */
@@ -379,6 +393,7 @@ export class Loop<U> {
     constructor(
         initial: StatementRef | null,
         test: owned<U | null>,
+        exhausted: Point | null,
         testAfterBody: boolean,
         control: LoopControl,
         step: StatementRef | null,

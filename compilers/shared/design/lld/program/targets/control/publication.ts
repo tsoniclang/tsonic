@@ -64,6 +64,10 @@ export function invocation(view: Observations, expression: ExpressionRef, suppli
  * binding in the selected owner. Never repeat the destination read.
  * Map the count and skipped homes with the other pattern bindings. Preserve
  * each switch arm’s closed constants in label order alongside its predicates.
+ * For each constant arm, relocate the statement points of that arm and
+ * append the phases of its key expressions and all their operands. Walk
+ * expressionInputs iteratively, starting only at these keys. Preserve
+ * the predicates for targets that emit the comparisons themselves.
  * Bind the existing statement and expression alternatives in place order.
  * On Protected, publish Departures.leavesFinalizer for its own finalizer
  * sequence. A writer can choose a native finally at the protected statement
@@ -96,7 +100,11 @@ export function invocation(view: Observations, expression: ExpressionRef, suppli
  * Substitute Use, Invocation, Suspension and ItemDelivery for their private inputs. Carry
  * each point and reference into the selected owner, including decisions,
  * Prefix effects inside their operand, spread installations, fallthrough,
- * traversal and loop destinations. Keep the closed definition and actuals,
+ * traversal and loop destinations. Publish Loop.exhausted with the
+ * surviving test. Its false edge reaches that Leave before onBreak.
+ * For a traversal the request owns the exhausted outcome even when it
+ * suspends. Traversal.exhausted names the subsequent Leave.
+ * Keep the closed definition and actuals,
  * early producer close, exact signature, receiver, captures, form, sites and
  * verified cost. Publish canSuspend from the reachable possible suspensions
  * in Departures. Transfer the complete ordered binding table once, without

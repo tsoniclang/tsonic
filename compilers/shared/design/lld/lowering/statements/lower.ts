@@ -85,10 +85,15 @@ export function arrowsOf(rows: TypedRows, first: uint32): Arrows {
  * arm body. Save the subject in a loan temporary at subject.take. Its
  * last use is the last reached key, so it need not pin the subject in
  * the body. Join the answers of grouped keys before entering their one
- * body. The final clause is exhaustive by typing. Keep its tests in
+ * body. For each constant arm record exactly the phases added on the
+ * open Choose while lowering its keys and their joint decision. Include
+ * the staging writes and key scope exits. Finish this list before the
+ * guard or body. The final clause is exhaustive by typing. Keep its tests in
  * order and enter its body without an additional fallthrough path.
  * A conditional chain stays a Branch.
  * Keep initializer, test position, step and destinations on each loop.
+ * Keep the Leave returned by guard as Loop.exhausted with its pre-test
+ * or post-test. Without a repeated predicate both fields are null.
  * A non-returning test runs as an evaluation at its original position.
  * It replaces both successors of a branch, the body of a pre-test loop
  * or the decision after a post-test loop body. No choice follows it.

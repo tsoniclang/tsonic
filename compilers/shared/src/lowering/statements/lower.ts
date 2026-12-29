@@ -2,7 +2,7 @@ import { LocalDeclaration } from "../../core/bodies/builder.js";
 import {
     type BodyStamps,
     type StatementRef,
-    type Point,
+    Point,
     Acquire,
     Test,
     Complete,
@@ -306,6 +306,7 @@ function choice(frame: mut<Frame>, rows: TypedRows, node: NodeId, action: Switch
         let keys = createList<Child>();
         let constants = createList<ConstantId>();
         let pending = createList<Label>();
+        const firstPhase = frame.builder.phaseCount();
         let test: Operand | null = null;
         let point: Point | null = null;
         for (let k: uint32 = 0; k < count; k += 1) {
@@ -346,6 +347,7 @@ function choice(frame: mut<Frame>, rows: TypedRows, node: NodeId, action: Switch
             point = frame.builder.point(new Test());
         }
         decisions(frame, pending);
+        const endPhase = frame.builder.phaseCount();
         // Typing proved that there is no miss beyond the final clause.
         if (!last) {
             frame.arm();
@@ -367,9 +369,13 @@ function choice(frame: mut<Frame>, rows: TypedRows, node: NodeId, action: Switch
             miss = body;
         }
         if (!arm.otherwise && count !== 0 && rowCount(constants) === count) {
-            appendRow(arms, new Arm<Child>(move(keys), null, body, move(constants)));
+            let points = createList<Point>();
+            for (let phase = firstPhase; phase < endPhase; phase += 1) {
+                appendRow(points, new Point(subject.take.node, phase));
+            }
+            appendRow(arms, new Arm<Child>(move(keys), null, body, move(constants), move(points)));
         } else {
-            appendRow(arms, new Arm<Child>(move(keys), null, body, null));
+            appendRow(arms, new Arm<Child>(move(keys), null, body, null, null));
         }
     }
     decisions(frame, labels);
