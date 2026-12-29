@@ -41,6 +41,13 @@ import { phaseName } from "./phase.tsonic.js";
 import { Projections } from "./projection.tsonic.js";
 import { delivery, type Delivery } from "./traversal.tsonic.js";
 
+function sameOccurrence(left: Occurrence, right: Occurrence): boolean {
+    if (is<StatementRef>(left)) {
+        return is<StatementRef>(right) && left.owner.serial === right.owner.serial && left.position === right.position;
+    }
+    return is<ExpressionRef>(right) && left.owner.serial === right.owner.serial && left.position === right.position;
+}
+
 // This crossing test can see the sealed proof and the independently published
 // body. The writer-side executor must only use the latter.
 function events(site: Site, expected: Occurrence, rows: List<Event>): void {
@@ -56,13 +63,7 @@ function events(site: Site, expected: Occurrence, rows: List<Event>): void {
             throw new Error("Event needs a single outcome or multiple contexts");
         }
         const point = event.point;
-        const node = point.node;
-        if (
-            node.owner.serial !== expected.owner.serial ||
-            node.position !== expected.position ||
-            is<StatementRef>(node) !== is<StatementRef>(expected) ||
-            point.phase !== i
-        ) {
+        if (!sameOccurrence(point.node, expected) || point.phase !== i) {
             throw new Error("Event at the wrong occurrence or phase");
         }
     }

@@ -17,9 +17,7 @@ export const account = `class Account {
 function sum(xs: int32[]): int32 {
     let total: int32 = 0;
     for (const x of xs) {
-        if (x > 0) {
-            total += x;
-        }
+        if (x > 0) total += x;
     }
     return total;
 }
@@ -41,6 +39,8 @@ export function main(): void {
         throw new Error("balance");
     }
     const result = longest(["a", "bcd", "ef"]);
-    if (result === null || result !== "bcd") throw new Error("name");
+    if (result === null || result !== "bcd") {
+        throw new Error("name");
+    }
 }
 `;
