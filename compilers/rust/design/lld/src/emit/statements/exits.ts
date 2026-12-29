@@ -108,6 +108,6 @@ export function completes(frame: Frame, page: Source, id: StatementRef): boolean
 }
 
 /** [lld] Is a missing alternative excluded at the selected decision of this use? */
-export function excludesMiss(frame: Frame, page: Source, use: Use): boolean {
+export function excludesMiss(frame: Frame, page: Source, at: Point | null): boolean {
     design();
 }

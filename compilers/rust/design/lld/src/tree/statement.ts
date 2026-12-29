@@ -51,7 +51,6 @@ export class Assign implements ImplicitlyCopyable {
 
 export class Evaluate implements ImplicitlyCopyable {
     readonly value: Id<Expression>;
-    stops: boolean;
 
     constructor(value: Id<Expression>) {
         design();

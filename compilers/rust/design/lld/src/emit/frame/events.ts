@@ -4,12 +4,11 @@
  */
 
 import { design } from "../../../design.js";
-import type { Point } from "@core/bodies/structure";
+import type { Point, StatementRef } from "@core/bodies/structure";
 import type { borrow, mut, uint32 } from "@platform/core";
 import type { Frame } from "./frame.js";
 import type { NativeGroup } from "@program/targets/control/cleanup";
 import type { Source } from "./source.js";
-import type { List } from "@platform/list";
 import type { Disposition, Signal, SelectedBody } from "@program/targets/control/bodies";
 import type {
     Event,
@@ -66,8 +65,13 @@ export function testEdges(frame: mut<Frame>, page: Source, at: Point | null): vo
     design();
 }
 
-/** [lld] A fused return or loop transfer emits its selected left edge as part of the enclosing construct. */
-export function writtenExit(frame: mut<Frame>, page: Source, events: List<Event>): void {
+/** [lld] Account for the left outcome at the supplied leave point of a native transfer. */
+export function writtenExit(frame: mut<Frame>, page: Source, at: Point): void {
+    design();
+}
+
+/** [lld] A fused return installs its value before its own leave. Read both points from ReturnValue. */
+export function writtenReturn(frame: mut<Frame>, page: Source, id: StatementRef): void {
     design();
 }
 

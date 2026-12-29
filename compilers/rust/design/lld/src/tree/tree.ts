@@ -33,7 +33,8 @@ import type { Parameter, Type } from "./type.js";
 export class Tree {
     driver: DriverCalls | null;
     unicodeModule: boolean;
-    childBoundary: boolean;
+    /** [lld] A selected instruction with an acknowledged premise here or a child module that requires the boundary. */
+    moduleBoundary: boolean;
     usesAlloc: boolean;
     usage: Usage;
     activeArm: Id<Expression> | null;

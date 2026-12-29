@@ -188,7 +188,13 @@ function writeFunctionValue(
 }
 
 /** [lld] Consume failed and replacement at their own phases. An effective content end writes the invocation once and completes with unit. */
-function checkedValue(frame: mut<Frame>, page: Source, id: ExpressionRef, value: ExpressionId): ExpressionId | null {
+function checkedValue(
+    frame: mut<Frame>,
+    page: Source,
+    at: Point,
+    value: ExpressionId,
+    unit: boolean,
+): ExpressionId | null {
     design();
 }
 
