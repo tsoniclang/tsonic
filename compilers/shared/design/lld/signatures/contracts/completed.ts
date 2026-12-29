@@ -399,6 +399,10 @@ export class Headers {
         design();
     }
 
+    canReport(bindings: Bindings, id: DeclarationId): boolean {
+        design();
+    }
+
     canFrame(bindings: Bindings, id: DeclarationId): boolean {
         design();
     }

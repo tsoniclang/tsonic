@@ -47,7 +47,7 @@ import {
 import { type Contract, Contracts, ClaimSearch, type Offered } from "./contracts.js";
 import { Conformance } from "./interfaces.js";
 import type { SignatureFormation } from "../types/annotations.js";
-import { frameInstaller, installer } from "../inputs/runtime.js";
+import { failureReporter, frameInstaller, installer } from "../inputs/runtime.js";
 import { CallableOrigins, resultBinding } from "../inputs/origins.js";
 import { inferredSignature, outcome, type ReturnSource } from "../types/results.js";
 import { Storage } from "../types/storage.js";
@@ -549,6 +549,11 @@ export class Headers {
     canInstall(bindings: Bindings, id: DeclarationId): boolean {
         const signature = this.driverSignature(bindings, id);
         return signature !== null && installer(this.table, signature);
+    }
+
+    canReport(bindings: Bindings, id: DeclarationId): boolean {
+        const signature = this.driverSignature(bindings, id);
+        return signature !== null && failureReporter(this.table, signature);
     }
 
     canFrame(bindings: Bindings, id: DeclarationId): boolean {
