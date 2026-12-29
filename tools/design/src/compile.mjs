@@ -1,15 +1,22 @@
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
-import { fileURLToPath, pathToFileURL } from "node:url";
+import { pathToFileURL } from "node:url";
 import ts from "typescript";
 import { modulePath, tree } from "./tree.mjs";
 import { describe, enclosing, issue, lineAt } from "./contract.mjs";
 
-const root = fileURLToPath(new URL("../../../", import.meta.url));
+const root = process.cwd();
 const host = process.env.TSONIC_DESIGN_HOST ?? resolve(root, "compilers/shared");
 const load = path => import(pathToFileURL(resolve(host, path)));
 let ready;
 async function compiler() {
+    if (!existsSync(resolve(host, "dist/index.js"))) {
+        throw Error(
+            "Missing " +
+                resolve(host, "dist/index.js") +
+                ". Build the shared compiler first with npm --prefix compilers/shared run build",
+        );
+    }
     const api = await load("dist/index.js");
     const { build, outcomeOf } = await load("test/cases/current.mjs");
     const { limits } = await load("test/cases/read.mjs");
@@ -19,7 +26,7 @@ async function compiler() {
     const { formats } = await load("bootstrap/target-sources.mjs");
     const { unpack } = await load("bootstrap/archive.mjs");
     const { loadCompiler } = await load("bootstrap/load.mjs");
-    const temp = resolve(root, "tools/design/.temp");
+    const temp = resolve(import.meta.dirname, "../.temp");
     const platform = await catalog(await loadCompiler(await unpack(temp)), temp);
     return {
         api,

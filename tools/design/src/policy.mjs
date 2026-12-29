@@ -4,14 +4,15 @@ import { describe, enclosing, issue, lineAt, problem } from "./contract.mjs";
 import { modulePath, target } from "./tree.mjs";
 
 const names = text => text.split(",").map(s => s.trim());
-const under = (file, folder) => folder === "." || file.startsWith(folder + "/");
+const under = (file, folder) => (folder === "." ? !file.startsWith("../") : file.startsWith(folder + "/"));
 const metadata = /^(id|cites|onlyFor):\s*(.*)$/;
 const lines = c =>
     c.text
         .split("\n")
         .map(s => s.trim())
         .filter(Boolean);
-const documented = entry => entry.notes.some(c => lines(c).some(s => !metadata.test(s)));
+const prose = c => lines(c).some(s => !metadata.test(s));
+const documented = entry => entry?.notes.some(prose);
 
 function plain(node) {
     if (ts.isConstructorDeclaration(node)) {
@@ -38,40 +39,74 @@ function plain(node) {
     );
 }
 
-function annotations(component, moving) {
-    const { name, design, source } = component;
-    const ids = new Set(),
-        cites = [],
-        restricted = new Map(),
-        findings = [],
-        counts = new Map();
-    for (const [file, unit] of design.parsed) {
+function inventory(model, file) {
+    const unit = model.parsed.get(file);
+    return unit ? describe(unit, false).entries : new Map();
+}
+
+// Existing code may acquire a skeleton without new prose. Check a new declaration when
+// first designed and when implemented, including cases where the two commits are separate.
+export function newTexts(next, parents) {
+    const findings = [];
+    for (const [file, unit] of next.design.parsed) {
         if (file === "design.ts") {
             continue;
         }
+        const code = next.source.parsed.get(file);
+        if (
+            parents.some(
+                p => p.design.parsed.get(file)?.text === unit.text && p.source.parsed.get(file)?.text === code?.text,
+            )
+        ) {
+            continue;
+        }
+        const previous = parents.map(p => ({ source: inventory(p.source, file), design: inventory(p.design, file) }));
         const { entries, marked } = describe(unit);
-        const code = source.parsed.get(file);
-        let other;
+        const current = inventory(next.source, file);
+        const newFile = !parents.some(p => p.source.parsed.has(file) || p.design.parsed.has(file));
+        const added = code && !parents.some(p => p.source.parsed.has(file));
+        if ((newFile || added) && !marked.some(c => c.pos < (unit.statements[0]?.getStart() ?? unit.end) && prose(c))) {
+            findings.push(issue(6, file, "<file>", "new file needs [lld] text about its responsibility at the top"));
+        }
         for (const entry of entries.values()) {
             if (!entry.required || documented(entry)) {
                 continue;
             }
+            const implementation = current.get(entry.id);
             if (
-                entry.owner &&
-                documented(entry.owner) &&
-                (ts.isAccessor(entry.node) || ts.isConstructorDeclaration(entry.node))
+                previous.some(
+                    p =>
+                        p.source.get(entry.id)?.required ||
+                        (!implementation?.required && p.design.get(entry.id)?.required),
+                )
             ) {
-                other ??= code && describe(code, false).entries;
-                if (plain(other?.get(entry.id)?.node ?? entry.node)) {
-                    continue;
-                }
+                continue;
             }
-            if (moving) {
-                counts.set(file, (counts.get(file) ?? 0) + 1);
-            } else {
-                findings.push(problem(6, entry, "public declaration needs [lld] text"));
+            if (
+                documented(entry.owner) &&
+                (plain(implementation?.node ?? entry.node) || (!implementation && ts.isAccessor(entry.node)))
+            ) {
+                continue;
             }
+            findings.push(problem(6, entry, "new public declaration needs [lld] text"));
         }
+    }
+    return findings;
+}
+
+function annotations(component) {
+    const { name, design, source } = component;
+    const ids = new Set(),
+        cites = [],
+        restricted = new Map(),
+        findings = [];
+    for (const [file, unit] of design.parsed) {
+        if (file === "design.ts") {
+            continue;
+        }
+        const { marked } = describe(unit);
+        const code = source.parsed.get(file);
+        let other;
         for (const c of marked) {
             const report = (rule, message) => issue(rule, file, c.at?.label ?? "<file>", message, lineAt(unit, c.pos));
             for (const line of lines(c)) {
@@ -101,7 +136,7 @@ function annotations(component, moving) {
             }
         }
     }
-    return { name, ids, cites, restricted, findings, counts };
+    return { name, ids, cites, restricted, findings };
 }
 
 function restrict({ match, source, file, findings, restricted }, allowed, report) {
@@ -121,44 +156,64 @@ function restrict({ match, source, file, findings, restricted }, allowed, report
     }
 }
 
+// Compare with the declaration site instead of the import spelling. A writer's checker
+// has its own symbol objects for the same shared declarations.
 function consumers({ source }, rules, shared) {
     const external = new Map();
     if (shared && shared !== rules) {
         for (const [symbol, rule] of shared.restricted) {
             for (const def of symbol.declarations ?? []) {
-                external.set("@shared/" + def.getSourceFile().fileName + ":" + symbol.name, rule);
+                external.set("@shared/" + def.getSourceFile().fileName + ":" + def.pos, rule);
             }
         }
     }
     if (!rules.restricted.size && !external.size) {
         return;
     }
+    const { checker } = source;
     for (const [file, unit] of source.parsed) {
         let entries;
         const seen = new Set();
+        function use(n, symbol) {
+            const def = symbol?.declarations?.[0];
+            if (!def) {
+                return;
+            }
+            const from = def.getSourceFile().fileName;
+            const rule = rules.restricted.get(symbol) ?? external.get(from + ":" + def.pos);
+            if (
+                !rule ||
+                seen.has(rule) ||
+                from === file ||
+                (from === rule.file && rule.allowed.some(path => file === path || under(file, path)))
+            ) {
+                return;
+            }
+            seen.add(rule);
+            entries ??= describe(unit, false).entries;
+            const name = enclosing(entries, n.getStart())?.label ?? "import " + rule.label;
+            rules.findings.push(
+                issue(
+                    9,
+                    file,
+                    name,
+                    "use of " + rule.file + " " + rule.label + " outside onlyFor",
+                    lineAt(unit, n.getStart()),
+                ),
+            );
+        }
         function walk(n) {
             if (ts.isIdentifier(n) || (ts.isStringLiteral(n) && ts.isElementAccessExpression(n.parent))) {
-                const symbol = target(source.checker, n);
-                const from = symbol?.declarations?.[0]?.getSourceFile().fileName;
-                const rule = rules.restricted.get(symbol) ?? external.get(from + ":" + symbol?.name);
-                if (
-                    rule &&
-                    !seen.has(rule) &&
-                    (from !== file || rule.file !== file) &&
-                    !(from === rule.file && rule.allowed.some(path => file === path || under(file, path)))
-                ) {
-                    seen.add(rule);
-                    entries ??= describe(unit, false).entries;
-                    const name = enclosing(entries, n.getStart())?.label ?? "<import>";
-                    rules.findings.push(
-                        issue(
-                            9,
-                            file,
-                            name,
-                            "use of " + rule.file + " " + rule.label + " outside onlyFor",
-                            lineAt(unit, n.getStart()),
-                        ),
-                    );
+                use(n, target(checker, n));
+            }
+            if (
+                ts.isExportDeclaration(n) &&
+                n.moduleSpecifier &&
+                (!n.exportClause || ts.isNamespaceExport(n.exportClause))
+            ) {
+                const mod = checker.getSymbolAtLocation(n.moduleSpecifier);
+                for (const item of mod ? checker.getExportsOfModule(mod) : []) {
+                    use(n, item.flags & ts.SymbolFlags.Alias ? checker.getAliasedSymbol(item) : item);
                 }
             }
             ts.forEachChild(n, walk);
@@ -198,7 +253,8 @@ export function dependencies(source, hld, moving = false) {
         }
         table.set(path, { path, line: i + 1, grants: new Set(grants), used: new Set(), files: 0 });
     }
-    const sorted = [...table.values()].sort((a, b) => b.path.length - a.path.length);
+    const depth = r => (r.path === "." ? 0 : r.path.length);
+    const sorted = [...table.values()].sort((a, b) => depth(b) - depth(a));
     const owner = file => sorted.find(r => under(file, r.path));
     for (const [file, unit] of source.parsed) {
         const row = owner(file);
@@ -216,7 +272,7 @@ export function dependencies(source, hld, moving = false) {
                       : ts.isCallExpression(n) && n.expression.kind === ts.SyntaxKind.ImportKeyword
                         ? n.arguments[0]
                         : null;
-            if (spec && ts.isStringLiteral(spec)) {
+            if (spec && ts.isStringLiteralLike(spec)) {
                 const path = modulePath(file, spec.text);
                 if (path) {
                     const to = owner(path);
@@ -255,7 +311,7 @@ export function dependencies(source, hld, moving = false) {
 }
 
 export function policy(components, moving = false) {
-    const all = new Map(components.map(c => [c.name, annotations(c, moving)]));
+    const all = new Map(components.map(c => [c.name, annotations(c)]));
     for (const component of components) {
         const rules = all.get(component.name);
         for (const { ref, report } of rules.cites) {

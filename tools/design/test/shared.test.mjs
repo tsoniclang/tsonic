@@ -1,12 +1,12 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { existsSync, mkdirSync, mkdtempSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readdirSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { generate } from "../src/generate.mjs";
 import { changes } from "../src/history.mjs";
 import { compareTrees } from "../src/compare.mjs";
 import { compile } from "../src/compile.mjs";
-import { policy } from "../src/policy.mjs";
+import { policy, newTexts } from "../src/policy.mjs";
 import { models, read, snapshot } from "../src/verify.mjs";
 import { tree } from "../src/tree.mjs";
 
@@ -62,7 +62,13 @@ async function mistakes(input, base) {
     const hld = "| Folder | May use |\n| --- | --- |\n| . | base |\n| base | |";
     const restricted = { ...base, design: tree(restrictions), hld };
     const violations = policy([restricted]).get("shared").findings;
-    report(violations, 6, main);
+    const previous = tree(new Map());
+    const added = newTexts(base, [{ source: previous, design: previous }]);
+    report(
+        added.filter(f => f.declaration === "createProject"),
+        6,
+        main,
+    );
     report(violations, 7, id);
     report(violations, 8, arena);
     report(violations, 9, arena);
@@ -75,8 +81,8 @@ test("fresh shared design compiles and compares cleanly, then all ten mutations 
     const input = await create("shared", dir);
     const [base] = models([input]);
     const result = await snapshot([base], true);
-    assert.deepEqual(result.findings.slice(0, 5), []);
-    assert.ok(result.counts.length);
+    assert.deepEqual(result.findings.filter(f => !f.hint).slice(0, 5), []);
+
     await mistakes(input, base);
 });
 test("the four writer generators preserve every public signature", async () => {
@@ -89,13 +95,16 @@ test("the four writer generators preserve every public signature", async () => {
 });
 test("check the checked-in shared skeleton when the design move lands", async () => {
     const design = resolve(source("shared"), "../design/lld");
-    if (!existsSync(join(design, "design.ts")) && existsSync(join(design, "01-source-to-signatures.md"))) {
+    if (
+        existsSync(join(design, "01-source-to-signatures.md")) &&
+        !readdirSync(design, { recursive: true }).some(path => path.endsWith(".ts"))
+    ) {
         return;
     }
     const [base] = models([read({ name: "shared", source: source("shared"), design })]);
     const result = await snapshot([base], true);
-    assert.deepEqual(result.findings.slice(0, 8), []);
-    for (const { file, count } of result.counts) {
-        console.log(file, count, "missing texts");
+    assert.deepEqual(result.findings.filter(f => !f.hint).slice(0, 8), []);
+    for (const f of result.findings) {
+        console.log(f.file + ":" + f.line, f.declaration, f.problem);
     }
 });

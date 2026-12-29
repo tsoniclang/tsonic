@@ -1,6 +1,7 @@
 # Checking a compiler against its design
 
-From the root run `npm run design -- check` after building the shared compiler.
+From the root build the shared compiler with `npm --prefix compilers/shared run build`.
+Run `npm run design -- check`. The tool uses the compiler of the calling checkout.
 `npm run design -- generate` creates missing design files from the public
 surface, including private constructors, storage that gives a result its borrowed
 origins and dependencies needed by constants.
@@ -21,11 +22,17 @@ trees from Git, without changing the checkout. An error names the file,
 declaration and problem and gives a nonzero exit. A missing directory,
 unreadable input or parse failure also fails the check.
 
-Normal tests exercise the tool. Until the first shared skeleton lands they
-exercise generation and comparison in a separate tree. Once it lands, use
-`--moving` on the real design. Report missing text as a count by file and use the
-existing dependency tests until the folder table lands. All other rules
-apply from the first skeleton. The final check requires the table and text.
+Run `npm run test:design` for the tool suite. Normal tests exercise a freshly
+generated skeleton in isolation and the checked-in design when present.
+Use `--moving` only until the folder table lands. This permits a missing
+table while the existing dependency tests run. See [shared structure
+coverage](shared-tests.md) for the separate guarantees.
+
+A snapshot hints when a named export has no observed outside use or use
+in another public signature. It distinguishes file-local use from no observed
+use. The package entry and build-supplied platform are excluded. Test imports,
+writer imports, re-exports and the generated owner test inventory count.
+Dynamic consumers may escape observation. A hint never authorizes removal.
 
 ## 1. The design compiles
 
@@ -61,12 +68,14 @@ Recognize `// [lld]`, `/* [lld] */` and `/** [lld] */` at the start of comment
 text, including inside a body. A string containing the marker passes in
 source. An actual marked comment in source fails.
 
-## 6. Public declarations have text
+## 6. New public declarations and files have text
 
-Attach marked text to the declaration immediately below it. A class's text
-may cover a constructor and plain accessors. A documented class with that
-constructor passes. A public operation with no description fails. A metadata
-line alone does not describe an operation.
+A range checks additions against their parents. Existing source can acquire
+a skeleton without prose. A new file needs marked text at the top about its
+responsibility. A new public declaration needs text immediately above it.
+Class text may cover a constructor or plain accessor. A new class with a
+description and a constructor passes. Adding an undocumented operation
+fails. Metadata alone supplies no description. Reviewers judge the prose.
 
 ## 7. Rule names resolve
 

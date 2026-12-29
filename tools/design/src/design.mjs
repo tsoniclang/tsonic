@@ -57,12 +57,9 @@ async function run(command, args) {
     if (command !== "check" || dry) {
         throw Error("Expected generate or check");
     }
-    const { findings, counts } = range
+    const { findings } = range
         ? await history(components, range, moving)
         : await snapshot(models(components.map(read)), moving);
-    for (const { file, count, component } of counts) {
-        console.log(component + "/" + file, count, "missing texts");
-    }
     let errors = 0;
     for (const f of findings) {
         if (!f.hint) {
@@ -75,14 +72,7 @@ async function run(command, args) {
                 .join(" "),
         );
     }
-    console.log(
-        errors,
-        "errors,",
-        findings.length - errors,
-        "hints,",
-        counts.reduce((n, c) => n + c.count, 0),
-        "missing texts",
-    );
+    console.log(errors, "errors,", findings.length - errors, "hints");
     if (errors) {
         process.exitCode = 1;
     }

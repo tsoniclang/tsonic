@@ -77,6 +77,9 @@ export function shape(root, checker, blocks) {
             return;
         }
         parts.push(n.kind);
+        if (typeof n.operator === "number") {
+            parts.push(n.operator);
+        }
         if (blocks && ts.isBlock(n)) {
             blocks.push(n);
             return;
@@ -84,7 +87,7 @@ export function shape(root, checker, blocks) {
         if (ts.isIdentifier(n)) {
             const ref = checker && origin(checker, n);
             parts.push(ref ?? n.text);
-        } else if (n.text !== undefined) {
+        } else if (!ts.isSourceFile(n) && n.text !== undefined) {
             parts.push(n.text);
         } else if (ts.isVariableDeclarationList(n)) {
             parts.push(n.flags & ts.NodeFlags.BlockScoped);

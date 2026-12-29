@@ -50,7 +50,14 @@ test("a Git range reads each commit and ignores uncommitted edits", () => {
     const scratch = resolve(import.meta.dirname, "../.temp");
     mkdirSync(scratch, { recursive: true });
     const cwd = mkdtempSync(join(scratch, "history-"));
-    const run = (cmd, args) => execFileSync(cmd, args, { cwd, encoding: "utf8", timeout: 35000, stdio: "pipe" });
+    const run = (cmd, args) =>
+        execFileSync(cmd, args, {
+            cwd,
+            env: { ...process.env, TSONIC_DESIGN_HOST: process.env.TSONIC_DESIGN_HOST ?? resolve("compilers/shared") },
+            encoding: "utf8",
+            timeout: 35000,
+            stdio: "pipe",
+        });
     const git = (...args) =>
         run("git", [
             "-c",

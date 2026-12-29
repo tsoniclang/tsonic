@@ -1,14 +1,16 @@
 import { existsSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { files, tree } from "./tree.mjs";
-import { compareTrees } from "./compare.mjs";
+import { compareTrees, sourceMarkers } from "./compare.mjs";
 import { compile } from "./compile.mjs";
+import { exportHints } from "./exports.mjs";
 import { policy } from "./policy.mjs";
 
 export function read({ name, source, design }) {
     const path = join(dirname(design), "HLD.md");
     return {
         name,
+        location: source,
         source: files(source),
         design: files(design),
         hld: existsSync(path) ? readFileSync(path, "utf8") : undefined,
@@ -24,19 +26,19 @@ export function models(inputs) {
 }
 
 export async function snapshot(components, moving, compare = true) {
-    const findings = [],
-        counts = [];
+    const findings = [];
     const policies = policy(components, moving);
-    for (const { name, source, design } of components) {
+    for (const component of components) {
+        const { name, source, design } = component;
         const checks = policies.get(name);
-        const errors = compare ? [...compareTrees(design, source), ...checks.findings] : checks.findings;
+        const errors = [...(compare ? compareTrees(design, source) : sourceMarkers(source)), ...checks.findings];
+        if (compare) {
+            errors.push(...exportHints(component));
+        }
         for (const f of errors) {
             findings.push({ ...f, component: name });
         }
-        for (const [file, count] of checks.counts) {
-            counts.push({ component: name, file, count });
-        }
     }
     findings.push(...(await compile(components)));
-    return { findings, counts };
+    return { findings };
 }

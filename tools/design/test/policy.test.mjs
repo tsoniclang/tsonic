@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { policy, dependencies } from "../src/policy.mjs";
+import { policy, newTexts, dependencies } from "../src/policy.mjs";
 import { tree } from "../src/tree.mjs";
 const table = "| Folder | May use |\n| --- | --- |\n";
 function group(design, source = design, name = "shared") {
@@ -9,14 +9,23 @@ function group(design, source = design, name = "shared") {
 const files = text => [["item.ts", text]];
 const errors = (...components) => [...policy(components).values()].flatMap(r => r.findings.map(f => f.rule));
 
-test("class text covers a constructor and plain accessors, migration counts per file", () => {
+test("only a new file or public declaration needs text, including in a design-only commit", () => {
     const item = "export class C { constructor() {} get id(): int32 {return this.n;} private n:int32; }";
-    assert.deepEqual(errors(group(files("/** [lld] Holds an id. */\n" + item))), []);
-    assert.deepEqual(errors(group(files("// [lld] id: c\n" + item))), [6, 6, 6]);
-    assert.deepEqual(errors(group(files("// [lld] Holds an id.\n" + item.replace("this.n", "run()")))), [6]);
-    const moved = policy([group(files(item))], true).get("shared");
-    assert.deepEqual(moved.findings, []);
-    assert.equal(moved.counts.get("item.ts"), 3);
+    const fresh = (text, source = files(text)) =>
+        newTexts(group(files(text), source), [group([])]).map(f => f.declaration);
+    const documented = "// [lld] Owns identity.\n" + item;
+    assert.deepEqual(fresh(documented), []);
+    assert.deepEqual(fresh(documented.replace("this.n", "run()")), ["C.id"]);
+    assert.deepEqual(fresh("// [lld] id: c\n" + item), ["<file>", "C", "C.constructor", "C.id"]);
+    assert.deepEqual(fresh('import { x } from "./other";\n' + documented), ["<file>"]);
+    assert.deepEqual(fresh("export function f():void{}", []), ["<file>", "f"]);
+    const old = group(files(item));
+    assert.deepEqual(errors(old), []);
+    assert.deepEqual(newTexts(old, [group([], files(item))]), []);
+    assert.deepEqual(
+        newTexts(group(files(item + " export class Added {}")), [old]).map(f => f.declaration),
+        ["Added"],
+    );
 });
 test("ids are unique and local citations and references into shared must resolve", () => {
     const id = "/** [lld] The rule.\n * id: loan.storage\n */\nexport class A {}";
@@ -66,4 +75,27 @@ test("onlyFor follows an alias through a permitted barrel", () => {
     assert.deepEqual(inspect("ok/index.ts, ok/use.ts"), []);
     assert.deepEqual(inspect("ok, gone"), [9]);
     assert.deepEqual(inspect("ok", [["elsewhere.ts", 'import {B} from "./ok/index"; function f(x:B){}']]), [9]);
+});
+
+test("onlyFor rejects indirect exports and follows a shared declaration into a writer", () => {
+    const code = new Map([
+        ["a.ts", "export class A {}"],
+        ["ok/barrel.ts", 'export {A as B} from "../a";'],
+    ]);
+    const design = new Map(code).set("a.ts", "// [lld] onlyFor: ok\nexport class A {}");
+    const shared = group(design, code);
+    const writer = new Map([["use.ts", 'import { B as Alias } from "@ok/barrel"; function use(x:Alias){}']]);
+    const js = { name: "js", source: tree(writer, code), design: tree(writer, design) };
+    const findings = policy([shared, js], true).get("js").findings;
+    assert.deepEqual(
+        findings.map(f => f.rule),
+        [9],
+    );
+    const star = group(design, new Map(code).set("wrong.ts", 'export * from "./ok/barrel";'));
+    assert.deepEqual(
+        policy([star], true)
+            .get("shared")
+            .findings.map(f => f.rule),
+        [9],
+    );
 });

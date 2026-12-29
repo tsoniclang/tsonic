@@ -4,7 +4,7 @@ import { checkEntry } from "./compare.mjs";
 import { describe, issue, problem, shape } from "./contract.mjs";
 import { fn } from "./tree.mjs";
 import { models, snapshot } from "./verify.mjs";
-import { policy } from "./policy.mjs";
+import { newTexts, policy } from "./policy.mjs";
 
 function git(args, input) {
     return execFileSync("git", args, { input, maxBuffer: 128 * 1024 * 1024, timeout: 30000 });
@@ -159,6 +159,9 @@ export function changes(next, parents) {
     );
     for (const [i, component] of next.entries()) {
         const before = parents.map(p => p[i]);
+        for (const f of newTexts(component, before)) {
+            findings.push({ ...f, component: component.name });
+        }
         const paths = new Set([...component.source.parsed.keys(), ...before.flatMap(p => [...p.source.parsed.keys()])]);
         const changed = new Set();
         for (const file of paths) {
@@ -188,9 +191,11 @@ export function changes(next, parents) {
     return findings;
 }
 
-function sameSource(now, old) {
+function unchanged(now, old) {
     return now.every(
         (c, i) =>
+            c.design.size === old[i].design.size &&
+            [...c.design].every(([file, text]) => old[i].design.get(file) === text) &&
             c.source.size === old[i].source.size &&
             [...c.source].every(([file, text]) => old[i].source.get(file) === text),
     );
@@ -217,7 +222,7 @@ export async function history(components, range, moving) {
         const previous = parents.length
             ? parents.map(get)
             : [components.map(c => ({ name: c.name, source: new Map(), design: new Map() }))];
-        if (previous.some(p => sameSource(now, p))) {
+        if (previous.some(p => unchanged(now, p))) {
             continue;
         }
         for (const f of changes(models(now), previous.map(models))) {
@@ -232,5 +237,5 @@ export async function history(components, range, moving) {
     }
     // An earlier design may lead the implementation at the end of the range.
     const checked = await snapshot(models(final), moving, false);
-    return { findings: [...findings, ...checked.findings], counts: checked.counts };
+    return { findings: [...findings, ...checked.findings] };
 }

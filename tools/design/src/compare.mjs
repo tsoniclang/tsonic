@@ -19,7 +19,10 @@ function placeholder(statement, checker) {
         return false;
     }
     const def = target(checker, call.expression)?.declarations?.[0];
-    return !def || (def.getSourceFile().fileName === "design.ts" && def.name?.text === "design");
+    return (
+        (!def && !checker.getSymbolAtLocation(call.expression)) ||
+        (def?.getSourceFile().fileName === "design.ts" && def.name?.text === "design")
+    );
 }
 
 const within = (comments, node) => comments.filter(c => c.pos >= node.getStart() && c.end <= node.end);
@@ -97,6 +100,11 @@ function body(a, b, context) {
     }
 }
 
+function headerText(node) {
+    const end = node.body?.getStart() ?? (ts.isClassDeclaration(node) ? node.members.pos : node.end);
+    return node.getSourceFile().text.slice(node.getStart(), end).replace(/\s+/g, " ").trim().slice(0, 110);
+}
+
 export function checkEntry(a, b, design, source) {
     if (!a) {
         return b.required ? problem(3, b, "public declaration missing in design") : undefined;
@@ -114,7 +122,15 @@ export function checkEntry(a, b, design, source) {
         shape(a.node, design.checker) !== shape(b.node, source.checker) ||
         (fn(a.node) && !!a.node.body !== !!b.node.body)
     ) {
-        return problem(3, b, "signature, declaration value, resolved type or overload order differs");
+        const expected = headerText(a.node),
+            actual = headerText(b.node);
+        return problem(
+            3,
+            b,
+            expected === actual
+                ? "resolved declaration differs in " + actual
+                : "expected " + expected + ", found " + actual,
+        );
     }
     const header = entry => entry.kept.filter(c => !entry.node.body || c.pos < entry.node.body.getStart());
     let error = missing(header(a), header(b));
@@ -126,26 +142,41 @@ export function checkEntry(a, b, design, source) {
     }
 }
 
-const expectedStub = shape(ts.createSourceFile("design.ts", stub, ts.ScriptTarget.Latest, true).statements[0]);
-export function compareTrees(design, source) {
+const expectedStub = shape(ts.createSourceFile("design.ts", stub, ts.ScriptTarget.Latest, true));
+export function sourceMarkers(source) {
     const findings = [];
+    for (const [file, unit] of source.parsed) {
+        if (unit.text.includes("[lld]")) {
+            for (const c of describe(unit).marked) {
+                findings.push(issue(5, file, c.at?.label ?? "<file>", "[lld] text in code", lineAt(unit, c.pos)));
+            }
+        }
+    }
+    return findings;
+}
+
+function missingFile(unit, which) {
+    const entry = [...describe(unit, false).entries.values()].find(e => e.required);
+    const message = "missing " + which + " file";
+    return entry ? problem(2, entry, message) : issue(2, unit.fileName, "<file>", message);
+}
+
+export function compareTrees(design, source) {
+    const findings = sourceMarkers(source);
     for (const [file, unit] of design.parsed) {
         const other = source.parsed.get(file);
         if (file === "design.ts" && !other) {
-            if (unit.statements.length !== 1 || shape(unit.statements[0]) !== expectedStub) {
+            if (unit.statements.length !== 1 || shape(unit) !== expectedStub) {
                 findings.push(issue(3, file, "design", "invalid design stub"));
             }
             continue;
         }
         if (!other) {
-            findings.push(issue(2, file, "<file>", "missing source file"));
+            findings.push(missingFile(unit, "source"));
             continue;
         }
         const left = describe(unit),
-            right = describe(other, /\/\/|\/\*/.test(unit.text) || other.text.includes("[lld]"));
-        for (const c of right.marked) {
-            findings.push(issue(5, file, c.at?.label ?? "<file>", "[lld] text in code", lineAt(other, c.pos)));
-        }
+            right = describe(other, /\/\/|\/\*/.test(unit.text));
         for (const key of new Set([...left.entries.keys(), ...right.entries.keys()])) {
             const error = checkEntry(left.entries.get(key), right.entries.get(key), design, source);
             if (error) {
@@ -159,7 +190,7 @@ export function compareTrees(design, source) {
     }
     for (const file of source.parsed.keys()) {
         if (!design.parsed.has(file)) {
-            findings.push(issue(2, file, "<file>", "missing design file"));
+            findings.push(missingFile(source.parsed.get(file), "design"));
         }
     }
     return findings;

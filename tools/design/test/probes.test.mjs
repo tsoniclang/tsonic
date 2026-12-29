@@ -73,6 +73,7 @@ test("signatures resolve imports through aliases and re-exports", () => {
 test("modifiers, attributes, bounds, constants, members and overload order", () => {
     for (const [a, b] of [
         ["export const A=2;", "export const A=3;"],
+        ["export const A=-1;", "export const A=+1;"],
         ["export type T={a:string};", "export type T={a:int32};"],
         ["export class A {private constructor(){}}", "export class A {constructor(){}}"],
         ["export class A {}", "export class A { fun():void{} }"],
@@ -117,4 +118,18 @@ test("marked comments are forbidden anywhere in code, unlike data", () => {
         assert.deepEqual(check(c + run, body), []);
     }
     assert.deepEqual(check(run, run.replace("design();", 'print("// [lld]");')), []);
+});
+
+test("a locally declared design function and a replacement stub never hide work", () => {
+    const local = "function design():void {}";
+    assert.deepEqual(check(local + run, local + body), [4]);
+    const replacement = "export function design():never{throw new Error('different');}";
+    assert.deepEqual(
+        compare(new Map([["design.ts", replacement]]), new Map()).map(f => f.rule),
+        [3],
+    );
+    assert.deepEqual(
+        compare(new Map(), new Map([["new.ts", "// [lld] leaked\n" + body]])).map(f => f.rule),
+        [5, 2],
+    );
 });
