@@ -8,6 +8,7 @@ import {
     Element as AtIndex,
     type ExpressionKind,
     Member,
+    Prefix,
     Projection,
     Read,
     SharedField,
@@ -23,7 +24,7 @@ import {
     frameRequest,
     type Support as ProofSupport,
 } from "../../../core/bodies/release.js";
-import { Choose, Cursor, type StatementKind, Traversal } from "../../../core/bodies/statements.js";
+import { Choose, Cursor, Evaluate, type StatementKind, Traversal } from "../../../core/bodies/statements.js";
 import {
     Acquire,
     BindingRef,
@@ -624,6 +625,40 @@ export class Observations {
         return this.homes.computed(row.write) ? null : this.binding(value);
     }
 
+    private discarded(ref: ExpressionRef): boolean {
+        const tree = this.code.body.structure();
+        let current = ref;
+        while (true) {
+            const parent = this.points.parent(current);
+            if (is<StatementRef>(parent)) {
+                return is<Evaluate<Child>>(rowAt(tree.statements, parent.position).kind);
+            }
+            const row = rowAt(tree.expressions, parent.position);
+            if (!is<Prefix<Child>>(row.kind)) {
+                return false;
+            }
+            if (row.kind.result.expression.position !== current.position) {
+                return true;
+            }
+            current = parent;
+        }
+    }
+
+    private observation(ref: ExpressionRef, saved: BindingRef | null): Point {
+        if (saved !== null && this.discarded(ref)) {
+            const slot = new Id<Slot>(this.homes.slots.at(saved.position));
+            const maker = this.makers.source(slot);
+            if (maker !== null && this.homes.required(slot.position) && this.code.reached(maker)) {
+                // Completion can end this very result before a later Observe.
+                const at = this.code.body.structure().link(maker).point;
+                if (sameNode(at.node, ref)) {
+                    return at;
+                }
+            }
+        }
+        return this.points.observed(ref);
+    }
+
     private cleanupSave(ref: ExpressionRef, current: BindingRef | null): BindingRef | null {
         if (current !== null && this.homes.required(this.homes.slots.at(current.position))) {
             return current;
@@ -885,11 +920,12 @@ export class Observations {
                 save = this.binding(slot);
             }
         }
-        const observed = this.point(this.points.observed(ref));
+        const saved = this.cleanupSave(ref, save);
+        const observed = this.point(this.observation(ref, saved));
         const test = child.decision;
         const times = new UsePoints(
             observed,
-            this.cleanupSave(ref, save),
+            saved,
             this.point(child.take),
             test === null ? null : this.point(test),
             child.convert === null ? null : this.point(child.convert),

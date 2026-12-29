@@ -236,7 +236,11 @@ export class Use {
     readonly mode: PassingMode;
     /** [lld] Original selected place if this use has one. */
     readonly place: Location | null;
-    /** [lld] Event where the child selects its place or observes its value, including a required save. */
+    /** [lld]
+     * Event where the child selects its place or observes its value, including a required save.
+     * A discarded result held for cleanup is observed on successful production,
+     * before following the completed path. Failure produces no value to save.
+     */
     readonly observe: Point;
     /** [lld] Save into this binding at observe. Null permits using the observed result directly. */
     readonly save: BindingRef | null;
