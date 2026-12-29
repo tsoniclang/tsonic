@@ -3,7 +3,14 @@ export function reportSource(host: boolean, claim: boolean): string {
     if (!host && !claim) {
         return "";
     }
-    let lines: string[] = ["namespace Tsonic.Runtime;", "internal sealed partial class Fault", "{"];
+    const contract = "global::Tsonic.Native.IHostFailure";
+    const implementsHost = host ? " : " + contract : "";
+    let lines: string[] = [
+        "#nullable enable",
+        "namespace Tsonic.Runtime;",
+        "internal sealed partial class Fault" + implementsHost,
+        "{",
+    ];
     if (claim) {
         lines.push("    internal bool Offered;");
     }
@@ -12,6 +19,10 @@ export function reportSource(host: boolean, claim: boolean): string {
         lines.push("    internal int? Number { get; private init; }");
         lines.push("    internal Text? Code { get; private init; }");
         lines.push("    internal Text? Place { get; private init; }");
+        lines.push(`    uint? ${contract}.Kind => Kind;`);
+        lines.push(`    int? ${contract}.Number => Number;`);
+        lines.push(`    string? ${contract}.Code => Code is Text text ? Text.Export(text) : null;`);
+        lines.push(`    string? ${contract}.Place => Place is Text text ? Text.Export(text) : null;`);
         lines.push("    internal static Fault Host(uint? kind, int? number, Text? code, Text message, Text place)");
         lines.push("        => new Fault(message) { Kind = kind, Number = number, Code = code, Place = place };");
     }
