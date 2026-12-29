@@ -224,6 +224,11 @@ The choices of constants cover both arms of a conditional, a missing value, a sw
 
 Each set sends its prepared programs to `runBatch` in the same runner as the corpus. The runner matches pending names against actual refusals of the target and delivers each call's answer once. Checking and selection of generated sources precede this step. The comparison uses the model or the other members of the group. A missing member cannot make its siblings appear equal.
 
+The generated release trees and chains call record at each end and fold
+notes in order after cleanup. A stored object carries no loan for tracing.
+Only the four forms read counters during evaluation to choose a branch,
+assign an identifier or check live objects.
+
 The shared four-form generator passes the owner of a maker into a task
 or sequence. A nested call can borrow the maker while its owner lives.
 For a cloneable value it can repeat a view of the counter log. A library
