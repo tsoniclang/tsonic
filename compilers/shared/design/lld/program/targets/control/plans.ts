@@ -20,7 +20,8 @@ import type { CleanupPlan } from "./projection.js";
  * lexical exit and the destination owner's exit. The entry owns a single
  * installation. Both the successful and failed old end lead to it before
  * any handler can observe the destination.
- * A plain initialization cannot displace an owner. Apply the changes
+ * A plain initialization leaves no work for a prior occupant, even
+ * on repeated evaluation of the same temporary. Apply the changes
  * of its verified installation on the normal completion of the named
  * install, before any subsequent change group or temporary end. Use
  * Path with an entry even when no scopes are crossed if changes survive.
