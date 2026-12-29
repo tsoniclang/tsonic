@@ -13,7 +13,7 @@ import {
     SharedField,
     TypeTest,
 } from "../../../core/bodies/expressions.js";
-import { Fillers, wholeSlot } from "../../../core/bodies/fillers.js";
+import { filled, Fillers, wholeSlot } from "../../../core/bodies/fillers.js";
 import { type Child, type Pause, OpenScalar, OpenQuotation } from "../../../core/bodies/links.js";
 import {
     Conditional,
@@ -67,7 +67,16 @@ import {
     TargetStep,
     type Step,
 } from "../../../core/storage/place.js";
-import { InputSlot, isLocal, isResult, Slot, type SlotId, SlotUse, constantSlot } from "../../../core/storage/slot.js";
+import {
+    InputSlot,
+    isLocal,
+    isResult,
+    isTemporary,
+    Slot,
+    type SlotId,
+    SlotUse,
+    constantSlot,
+} from "../../../core/storage/slot.js";
 import { type borrow, Error, is, move, type mut, type origins, type uint32 } from "../../../platform/core.js";
 import { appendRow, createList, editRow, type List, rowAt, rowCount } from "../../../platform/list.js";
 import { readPassing, type TypeId } from "../../../types/rows/type-rows.js";
@@ -890,6 +899,27 @@ export class Observations {
         return true;
     }
 
+    // A new value needs an address before it can be lent. A mutable
+    // loan itself prevents Fillers from treating this home as unchanged.
+    private loanHome(ref: ExpressionRef, backing: PlaceId): BindingRef | null {
+        const slot = wholeSlot(this.code.body, backing);
+        if (slot === null || !isTemporary(this.code.body.slot(slot))) {
+            return null;
+        }
+        const end = this.points.observed(ref);
+        for (let i: uint32 = 0; i <= end.phase; i += 1) {
+            const at = new Point(ref, i);
+            for (let j: uint32 = 0; j < this.points.count(at); j += 1) {
+                const id = this.points.operation(at, j);
+                const result = filled(this.code.body, this.code.body.row(id).operation);
+                if (result !== null && result.same(slot) && this.code.reached(id)) {
+                    return this.binding(slot);
+                }
+            }
+        }
+        return null;
+    }
+
     private saved(use: ProofUse): BindingRef | null {
         const site = use.site;
         const slot = use.subject;
@@ -1006,8 +1036,9 @@ export class Observations {
                 appendRow(support, translated(this, right, final));
             }
             if (keys.count() === 1) {
-                save = this.saved(use);
                 backing = wholeBacking(this.code, use);
+                const home = is<Lend>(action) && backing !== null ? this.loanHome(ref, backing) : null;
+                save = home ?? this.saved(use);
                 if (is<Lend>(action)) {
                     activation = this.activation(child, use);
                 }

@@ -21,7 +21,7 @@ export async function compileBodyClient() {
     const api = await compileClient("test/program/bodies/coverage.tsonic.ts", { roots: clientRoots });
     // Use the same executor, launch and frame registrations as native case clients.
     // cases/current.build guards exact-budget projects before adding driver sources.
-    return withCaseDriver(api, caseFrame);
+    return { source: api, selection: withCaseDriver(api, caseFrame) };
 }
 
 function checked(api, content) {

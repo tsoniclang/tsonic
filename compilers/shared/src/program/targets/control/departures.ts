@@ -576,6 +576,7 @@ export class Departures {
     private readonly outline: Destinations;
     private readonly starts: Starts;
     private readonly reachability: Reachability;
+    readonly entryCount: uint32;
     private readonly entries: Uint32Vector;
     private readonly growth: Growth;
     private readonly deliveries: Deliveries;
@@ -656,6 +657,7 @@ export class Departures {
         this.view = view;
         this.ready = ready;
         this.outline = new Destinations(code, move(blocks), move(landings));
+        this.entryCount = next;
         this.entries = move(entries);
         this.starts = move(starts);
         this.reachability = new Reachability(view);

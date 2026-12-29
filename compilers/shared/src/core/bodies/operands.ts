@@ -45,6 +45,51 @@ export function sameNode(left: Occurrence, right: Occurrence): boolean {
     return is<ExpressionRef>(right) && left.owner.serial === right.owner.serial && left.position === right.position;
 }
 
+// Presence can be formed by negating a test of the absent alternatives.
+// Both observations must belong to this coalescence.
+export function observedPresence(
+    code: Verified,
+    makers: Fillers,
+    parent: ExpressionRef,
+    result: SlotId,
+): Presence | null {
+    const tree = code.body.structure();
+    const row = rowAt(tree.expressions, parent.position);
+    let slot = result;
+    let before = rowCount(row.site.phases);
+    for (let i: uint32 = 0; i < 2; i += 1) {
+        if (!isTemporary(code.body.slot(slot)) || !code.body.slot(slot).content.owned()) {
+            return null;
+        }
+        const id = makers.source(slot);
+        if (id === null || !code.reached(id)) {
+            return null;
+        }
+        const point = tree.link(id).point;
+        if (
+            !sameNode(point.node, parent) ||
+            point.phase >= before ||
+            !is<Observe>(rowAt(row.site.phases, point.phase))
+        ) {
+            return null;
+        }
+        const op = code.body.row(id).operation;
+        if (is<Presence>(op)) {
+            return op;
+        }
+        if (!is<Not>(op) || !is<Id<Place>>(op.operand)) {
+            return null;
+        }
+        const observed = wholeSlot(code.body, op.operand);
+        if (observed === null) {
+            return null;
+        }
+        slot = observed;
+        before = point.phase;
+    }
+    return null;
+}
+
 function matchesRead(code: Verified, read: Read, id: PlaceId): boolean {
     const tree = code.body.structure();
     const root = read.root;
@@ -137,46 +182,6 @@ export class OperandSources {
         return is<Write>(op) && is<Id<Slot>>(op.value) ? op.value : null;
     }
 
-    // Presence can be formed by negating a test of the absent alternatives.
-    // Both observations must belong to this coalescence.
-    private observation(code: Verified, parent: ExpressionRef, result: SlotId): PlaceId | null {
-        const tree = code.body.structure();
-        const row = rowAt(tree.expressions, parent.position);
-        let slot = result;
-        let before = rowCount(row.site.phases);
-        for (let i: uint32 = 0; i < 2; i += 1) {
-            if (!isTemporary(code.body.slot(slot)) || !code.body.slot(slot).content.owned()) {
-                return null;
-            }
-            const id = this.makers.source(slot);
-            if (id === null || !code.reached(id)) {
-                return null;
-            }
-            const point = tree.link(id).point;
-            if (
-                !sameNode(point.node, parent) ||
-                point.phase >= before ||
-                !is<Observe>(rowAt(row.site.phases, point.phase))
-            ) {
-                return null;
-            }
-            const op = code.body.row(id).operation;
-            if (is<Presence>(op)) {
-                return op.place;
-            }
-            if (!is<Not>(op) || !is<Id<Place>>(op.operand)) {
-                return null;
-            }
-            const observed = wholeSlot(code.body, op.operand);
-            if (observed === null) {
-                return null;
-            }
-            slot = observed;
-            before = point.phase;
-        }
-        return null;
-    }
-
     // The question asked by ?? belongs to the coalescence, while its
     // left input owns both the loan and the decision that consumes it.
     private presence(
@@ -205,10 +210,11 @@ export class OperandSources {
         ) {
             return false;
         }
-        const observed = this.observation(code, parent, result);
-        if (observed === null) {
+        const observation = observedPresence(code, this.makers, parent, result);
+        if (observation === null) {
             return false;
         }
+        const observed = observation.place;
         const direct = wholeSlot(code.body, observed);
         const slot = direct ?? behind(code.body, observed);
         if (slot === null || !isTemporary(code.body.slot(slot))) {
