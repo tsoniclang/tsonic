@@ -5,7 +5,7 @@ import { addExecutor, addFrame } from "./entry/executor.mjs";
 
 let api;
 before(async () => {
-    api = await bodyClient();
+    api = await bodyClient(["test/program/bodies/phase.tsonic.ts"]);
 });
 
 function compile(text, driver = null) {
@@ -595,4 +595,70 @@ test("a lexical capture of an integer needs no visible end", () => {
         }
     }
     assert.ok(cleanup.regions.every(region => region === null || region.form.value.ends.length === 0));
+});
+
+function checkNamedArrivals(body) {
+    for (const row of [...body.statements, ...body.expressions]) {
+        for (const event of row.events) {
+            for (const outcomes of [event.outcomes.value].flat()) {
+                for (const signal of ["completed", "failed", "left", "yes", "no", "exhausted", "closed"]) {
+                    const path = outcomes[signal]?.value;
+                    if (path?.next) {
+                        assert.notEqual(api.phaseName(body.event(path.next).phase), "ProofOnly");
+                    }
+                    const transfer = path?.transfer;
+                    if (transfer) {
+                        for (const target of [transfer.arrival, ...transfer.continuation]) {
+                            if (target.value.node) {
+                                assert.notEqual(api.phaseName(body.event(target.value).phase), "ProofOnly");
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+test("a protected sequence completes directly at its finalizer", () => {
+    const body = compile(`
+        export function* run(): Sequence<int32> {
+            try { yield 1; } finally { throw new Error("close"); }
+        }
+    `)();
+    const region = body.named("protected")[0].value;
+    const leave = body.statements[region.body.position].value.fallthrough;
+    const end = body.event(leave).outcomes.value.completed.value.transfer;
+    assert.deepEqual(end.arrival.value.body, region.finalizer);
+    assert.equal(end.continuation.length, 1);
+    checkNamedArrivals(body);
+});
+
+test("a traversal in finally shares its local fallthrough and preserves the three actual resumptions", () => {
+    const body = compile(`
+        export function run(a: int32[], n: int32): int32 {
+            let sum = 0;
+            try {
+                if (n === 1) return 1;
+                if (n === 2) throw new Error("oops");
+            } finally {
+                for (const x of a) { sum += x; }
+            }
+            return sum;
+        }
+    `)();
+    const loop = body.named("traversal")[0].value;
+    const inner = body.statements[loop.body.position].value;
+    const current = body.event(inner.fallthrough).outcomes.value;
+    assert.deepEqual(current.context.waiting, []);
+    assert.deepEqual(current.completed.value.transfer.arrival.value, loop.onContinue);
+    const region = body.named("protected")[0].value;
+    const outer = body.statements[region.finalizer.position].value;
+    const cases = body.event(outer.fallthrough).outcomes.value;
+    assert.equal(cases.length, 3);
+    assert.equal(new Set(cases.map(row => row.context.waiting[0].pending.reason.tag)).size, 3);
+    for (const row of cases) {
+        assert.deepEqual(row.completed.value.transfer.arrival.value, region.after);
+    }
+    checkNamedArrivals(body);
 });
