@@ -183,7 +183,7 @@ export interface TrailRow {
 export class Check {
     private constructor();
     private readonly brand: void;
-    readonly program: object | null;
+    readonly assembly: { readonly program: object } | null;
     readonly issue: {
         readonly code: string;
         readonly field: string;

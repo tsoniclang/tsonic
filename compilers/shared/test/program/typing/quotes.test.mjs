@@ -18,7 +18,8 @@ function checked(modules) {
         api.addModule(project, "app", name + ".ts", Buffer.from(source + graphImports));
     }
     api.addRoot(project, "app", "entry.ts");
-    const { program, diagnostics } = api.checkSource(project);
+    const { assembly, diagnostics } = api.checkSource(project);
+    const program = assembly?.program ?? null;
     assert.ok(program, JSON.stringify([...diagnostics].map(row => [row.code, row.site.start, row.site.end])));
     return program;
 }

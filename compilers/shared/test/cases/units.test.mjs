@@ -56,7 +56,7 @@ test("modules, findings and wanted names have the order of their characters on e
     const source = "import { " + names.join(", ") + ' } from "pkg"; export function run(): void { ' + uses + " }";
     const wanted = projectOf({ source, library: true });
     for (const api of [host, other]) {
-        const { program } = api.checkSource(build(api, pair("1")));
+        const program = api.checkSource(build(api, pair("1"))).assembly?.program ?? null;
         assert.deepEqual(
             api
                 .programModules(program)
@@ -91,7 +91,7 @@ test("joining text charges a step for each full 64 native units", () => {
                 result.diagnostics.map(row => row.code),
                 [],
             );
-            if (result.program !== null) {
+            if (result.assembly !== null) {
                 return true;
             }
             assert.equal(result.limit?.dimension, "evaluationSteps");

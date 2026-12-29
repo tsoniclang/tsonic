@@ -538,6 +538,43 @@ export function run(input: int32): int32 {
     assert.notDeepEqual(first.observe, first.handoff);
 });
 
+test("an arithmetic read keeps the copy made before a later operand changes the place", () => {
+    const select = compile(`
+function change(x: mut<int32>): int32 { x += 1; return x; }
+export function run(x: mut<int32>): int32 { x = x + change(x); return x; }
+export function stable(x: int32, y: int32): int32 { return x + y; }
+class Box { n: int32; constructor(n: int32) { this.n = n; } }
+export function field(x: mut<Box>): int32 { return x.n + change(x.n); }`);
+    for (const name of ["run", "field"]) {
+        const body = select(name);
+        const row = name === "run" ? body.named("store")[0] : body.named("return")[0];
+        const { left, right } = body.expression(row.value.value).value;
+        assert.equal(api.variantAccess(left.access), "CopyValue");
+        assert.ok(left.save);
+        assert.notDeepEqual(left.save, left.place.root.value);
+        assert.equal(api.bindingAt(body.sample, left.save).name, null);
+        assert.equal(body.expression(right).name, "call");
+        assert.equal(right.save, null);
+    }
+    const stable = select("stable");
+    const sum = stable.expression(stable.named("return")[0].value.value);
+    assert.equal(sum.value.left.save, null);
+    assert.equal(sum.value.right.save, null);
+});
+
+test("every earlier call operand keeps its own observation across a later change", () => {
+    const body = compile(`
+function change(x: mut<int32>): int32 { x += 1; return x; }
+function three(a: owned<int32>, b: owned<int32>, c: owned<int32>): int32 { return a + b + c; }
+export function run(x: mut<int32>): int32 { return three(x, x, change(x)); }`)();
+    const call = body.expression(body.named("return")[0].value.value);
+    const [a, b, c] = call.value.inputs;
+    assert.ok(a.save);
+    assert.ok(b.save);
+    assert.notDeepEqual(a.save, b.save);
+    assert.equal(c.save, null);
+});
+
 function checkMeasurement(body, event, base, selector) {
     assert.equal(api.variantCheck(event.check), "BoundCheck");
     const bound = event.check.value;

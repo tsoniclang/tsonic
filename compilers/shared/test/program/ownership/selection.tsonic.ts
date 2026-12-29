@@ -1,3 +1,4 @@
+import { selectedFacts } from "../selected-facts.tsonic.js";
 import { ElementUses } from "../../../src/core/bodies/element-uses.js";
 import type { Verified } from "../../../src/core/bodies/verified.js";
 import { Outline } from "../../../src/program/rows/outline.js";
@@ -18,7 +19,7 @@ import type { ExternalKey, InstanceKey } from "../../../src/core/storage/key.js"
 import { type borrow, is, type uint32 } from "../../../src/platform/core.js";
 import { appendRow, createList, rowAt, rowCount } from "../../../src/platform/list.js";
 import type { Entry } from "../../../src/program/rows/boundary.js";
-import { ById, ByName, type Choice, select, SelectionIssue } from "../../../src/program/targets/selection/selection.js";
+import { ById, ByName, type Choice, SelectionIssue } from "../../../src/program/targets/selection/facts.js";
 import type { ModuleKey } from "../../../src/source/project.js";
 import { failingTicketProgram } from "./ending.tsonic.js";
 import { ticketBody, ticketProgram } from "./ticket.tsonic.js";
@@ -27,7 +28,7 @@ function rejects(choice: Choice, reason: string): boolean {
     const program = ticketProgram();
     let choices = createList<Choice>();
     appendRow<Choice>(choices, choice);
-    const result = select(program, choices);
+    const result = selectedFacts(program, choices);
     if (!is<SelectionIssue>(result)) {
         return false;
     }
@@ -38,7 +39,7 @@ function rejects(choice: Choice, reason: string): boolean {
 export function selectionIssues(): boolean {
     const program = ticketProgram();
     let choices = createList<Choice>();
-    const none = select(program, choices);
+    const none = selectedFacts(program, choices);
     if (!is<SelectionIssue>(none) || none.reason !== "NoLibraryEntry" || none.position !== null) {
         return false;
     }
@@ -46,7 +47,7 @@ export function selectionIssues(): boolean {
     appendRow<Choice>(choices, new ByName(root, "run"));
     appendRow<Choice>(choices, new ById(new Id<Entry>(0)));
     appendRow<Choice>(choices, new ByName(root, "other"));
-    const duplicate = select(program, choices);
+    const duplicate = selectedFacts(program, choices);
     if (!is<SelectionIssue>(duplicate)) {
         return false;
     }
@@ -65,7 +66,7 @@ export function chosenTicket(): boolean {
     const program = ticketProgram();
     let choices = createList<Choice>();
     appendRow<Choice>(choices, new ById(new Id<Entry>(0)));
-    const result = select(program, choices);
+    const result = selectedFacts(program, choices);
     if (is<SelectionIssue>(result)) {
         return false;
     }
@@ -136,7 +137,7 @@ export function selectedHook(): boolean {
     const program = failingTicketProgram();
     let choices = createList<Choice>();
     appendRow<Choice>(choices, new ByName(new Id<ModuleKey>(0), "run"));
-    const result = select(program, choices);
+    const result = selectedFacts(program, choices);
     if (is<SelectionIssue>(result)) {
         return false;
     }
@@ -193,7 +194,7 @@ export function callDependencies(): boolean {
     const program = failingTicketProgram();
     let choices = createList<Choice>();
     appendRow<Choice>(choices, new ById(new Id<Entry>(0)));
-    const selected = select(program, choices);
+    const selected = selectedFacts(program, choices);
     if (is<SelectionIssue>(selected)) {
         return false;
     }
@@ -223,7 +224,7 @@ export function selectedLoans(): boolean {
     const program = ticketProgram();
     let choices = createList<Choice>();
     appendRow<Choice>(choices, new ById(new Id<Entry>(0)));
-    const selected = select(program, choices);
+    const selected = selectedFacts(program, choices);
     if (is<SelectionIssue>(selected)) {
         return false;
     }

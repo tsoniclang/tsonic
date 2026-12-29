@@ -122,6 +122,13 @@ export class Observations {
      * truth value. Complete that transfer, including the evaluation
      * scope's ends, before following the separate decision when present.
      * Save only the value or selectors required at the observation.
+     * Use the operation that actually consumes the observed result.
+     * A parent may read a whole temporary before its handoff phase,
+     * without a separate take. Match that read to the unique producer
+     * in the child. Apply the same interval test to reads and takes,
+     * including every earlier operand. A block change, suspension or
+     * intervening effect requires the observed binding. Uninterrupted
+     * copies and borrows need no snapshot.
      * When the child creates an owned temporary and lends that whole
      * value, name the newly filled backing as its save, even for immediate
      * handoff. The loan needs that home before it can be activated.
@@ -187,7 +194,10 @@ export class Observations {
      * begins at availability and runs through every last use, dependent end,
      * held transfer and resume. Require the same whole-replacement address
      * along a retained loan's path from the originating binding through
-     * forwarded parameters and stored loans. Retention alone imposes none.
+     * forwarded parameters and stored loans. Read the closed selection
+     * result for both sides of each boundary, including indirect calls
+     * and the default effects of external inputs. Retention alone imposes
+     * no address when all subsequent uses exclude whole replacement.
      * Use occupancy evidence and exact live parts for conditional and partial.
      * For replacesInput propagate LoanFlow.replaced to the mutable inputs
      * along selected paths preserving the whole referent, including reborrows,

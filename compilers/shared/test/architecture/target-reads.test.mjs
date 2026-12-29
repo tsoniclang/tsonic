@@ -668,7 +668,8 @@ interface Channel {
 }
 export function run(link: Channel): int32 { return readPort(); }
 export function idle(): int32 { return 0; }`;
-    const { program, diagnostics } = api.checkSource(build(api, projectOf({ source, library: true })));
+    const { assembly, diagnostics } = api.checkSource(build(api, projectOf({ source, library: true })));
+    const program = assembly?.program ?? null;
     assert.deepEqual(
         diagnostics.map(d => d.code),
         [],
@@ -726,9 +727,9 @@ export declare function acquire(): uint32;`;
         return api.checkSource(project);
     };
     const complete = check(', requires: { text: "hold the lease" }');
-    assert.ok(complete.program, JSON.stringify(complete.diagnostics));
+    assert.ok(complete.assembly?.program, JSON.stringify(complete.diagnostics));
     const missing = check("");
-    assert.equal(missing.program, null);
+    assert.equal(missing.assembly, null);
     assert.deepEqual(
         missing.diagnostics.map(row => row.code),
         ["EXTERNAL02"],
@@ -750,7 +751,8 @@ test("a second supplier for the same selected native declaration is a duplicate 
         },
         { instance: "app", module: "native.ts", text: native },
     ];
-    const { program, diagnostics } = api.checkSource(build(api, projectOf({ modules, library: true })));
+    const { assembly, diagnostics } = api.checkSource(build(api, projectOf({ modules, library: true })));
+    const program = assembly?.program ?? null;
     assert.deepEqual(
         diagnostics.map(row => row.code),
         [],

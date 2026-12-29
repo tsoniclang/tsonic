@@ -117,9 +117,16 @@ export class Entry {
     readonly changes: List<Change>;
     /** [lld] NoWork, a suffix of the scope's Ordered.ends or a step in the directly named plan. */
     readonly start: NoWork | OrderedStart | StepRef;
-    /** [lld] Next enclosing entry or arrival with the original transfer after successful local work. */
+    /** [lld]
+     * Next effective entry or Arrive with the original transfer after
+     * successful local work. A projected successor never starts an empty chain.
+     */
     readonly success: EntryKey | Arrive;
-    /** [lld] For a fallible ordered suffix only, departure carrying its last escaping error after every end. */
+    /** [lld]
+     * For a fallible ordered suffix only, the departure carrying its last
+     * escaping error after every end. Use Cleanup.first on its entry key.
+     * Arrive delivers that departure including its pending error.
+     */
     readonly onFailure: Departure | null;
     /** [lld] Direct decision for the incoming failure. Null on entries without an incoming error. */
     readonly failure: Failure | null;
@@ -169,12 +176,17 @@ export class EndValue {
 export class InstallValue {
     /** [lld] Selected destination whose old occupant was displaced. */
     readonly destination: Location;
-    /** [lld] Saved replacement or a constant. */
-    readonly source: BindingRef | ConstantId;
+    /** [lld]
+     * Saved replacement or a constant. Null denotes the value just
+     * computed by this operation for its own install, such as the result
+     * of Update.compute. Preserve that value across the old end and
+     * install it exactly once on either outcome. Never recompute it.
+     */
+    readonly source: BindingRef | ConstantId | null;
     /** [lld] Original installation point. */
     readonly at: Point;
 
-    constructor(destination: owned<Location>, source: BindingRef | ConstantId, at: Point) {
+    constructor(destination: owned<Location>, source: BindingRef | ConstantId | null, at: Point) {
         design();
     }
 }
@@ -351,13 +363,15 @@ export class General {
 export class Region {
     /** [lld] Owning scope. */
     readonly scope: ScopeRef;
-    /** [lld] Owning Sequence.enter, or null for initialization at fresh routine entry. */
+    /** [lld]
+     * Exact Sequence.enter for this scope. Null identifies a scope with
+     * no owning Sequence, initialized at fresh routine entry instead.
+     */
     readonly enter: Point | null;
     /** [lld]
-     * Initialize at Sequence.enter for a lexical scope. For a scope with
-     * no Sequence initialize once on fresh routine entry. Published changes
-     * establish the required state before every guard use on re-entry,
-     * including a loop backedge. Resumption preserves the current state.
+     * Initialize on every fresh entry identified above. Published changes
+     * establish the state before each later guard use, including across a
+     * loop backedge. Resumption preserves the current state.
      */
     readonly initial: List<InitialFlag>;
     /** [lld] Form of this lexical exit only. A local store has a separate entry and plan. */
@@ -391,6 +405,19 @@ export class Cleanup {
         regions: owned<List<Region | null>>,
         generals: owned<List<General>>,
     ) {
+        design();
+    }
+
+    /** [lld]
+     * Resolve a checked start in this projection. Check the body stamp
+     * and range. In one lookup return the key itself for local work, an
+     * installation, a sample or a change. Otherwise return the projected
+     * entry's already resolved success. Arrive means deliver the supplied
+     * transfer directly, preserving its destination and continuation.
+     * Use this for departures, replacements, ordered onFailure and failed
+     * actions. Never follow a chain to discover the first effective entry.
+     */
+    first(key: EntryKey): EntryKey | Arrive {
         design();
     }
 }

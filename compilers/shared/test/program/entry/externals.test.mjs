@@ -19,8 +19,10 @@ test("a clone of a described owner calls the declared operation", async () => {
     const rows = await readFileOfCases(new URL("../../cases/corpus/", import.meta.url), "modules/classes/interfaces");
     const example = rows.find(row => row.name === "modules/classes/interfaces:copied");
     const result = api.checkSource(build(api, projectOf(example.content)));
-    assert.ok(result.program, JSON.stringify(result.diagnostics));
-    const links = range(api.externalCount(result.program)).map(index => api.externalLink(result.program, index));
+    assert.ok(result.assembly?.program, JSON.stringify(result.diagnostics));
+    const links = range(api.externalCount(result.assembly?.program)).map(index =>
+        api.externalLink(result.assembly?.program, index),
+    );
     assert.equal(links.filter(link => link === "B.clone").length, 1);
 });
 
@@ -72,7 +74,7 @@ function compile(
             [...result.diagnostics].map(row => row.code),
             refused,
         );
-        assert.equal(result.program, null);
+        assert.equal(result.assembly, null);
         if (reason !== null) {
             assert.equal([...result.diagnostics][0].reason, reason);
         }
@@ -82,8 +84,8 @@ function compile(
         [...result.diagnostics].map(row => [row.code, row.site.line, row.site.column]),
         [],
     );
-    assert.ok(result.program, JSON.stringify([result.issue, result.limit]));
-    return result.program;
+    assert.ok(result.assembly?.program, JSON.stringify([result.issue, result.limit]));
+    return result.assembly?.program;
 }
 
 test("a mutable slice lends elements on each exit while a list can be replaced", () => {
@@ -941,7 +943,7 @@ test("a native reader offers a loan or the exact raw address at the same input",
     }
     for (const arg of ["r", "p.cast<Record>()"]) {
         const accepted = choose("unsafe(() => bind(" + arg + "))");
-        assert.ok(accepted.program, JSON.stringify(accepted.diagnostics));
+        assert.ok(accepted.assembly?.program, JSON.stringify(accepted.diagnostics));
         assert.deepEqual(
             choose("bind(" + arg + ")").diagnostics.map(row => row.code),
             ["UNSAFE01"],

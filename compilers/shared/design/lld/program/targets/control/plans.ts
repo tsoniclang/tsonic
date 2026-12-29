@@ -6,10 +6,6 @@ import type { Departures } from "./departures.js";
 import type { CleanupPlan } from "./projection.js";
 
 /** [lld]
- * Bind the owning Sequence.enter once per scope. Only the root sequence
- * owns the root scope. Empty specialized arms borrowing that scope never
- * reinitialize it. A scope without a sequence uses fresh routine entry.
- *
  * Reserve an entry per departure and crossed scope. Cut each route at
  * ScopeExit.first and after. Chain the last successful entry through
  * any invisible continuation to retain all checked scope crossings.
@@ -22,6 +18,19 @@ import type { CleanupPlan } from "./projection.js";
  * lexical exit and the destination owner's exit. The entry owns a single
  * installation. Both the successful and failed old end lead to it before
  * any handler can observe the destination.
+ *
+ * Bind InstallValue.source to the selected saved value or constant.
+ * Use null only for a result computed within this same operation and
+ * consumed solely by its install. Prove that correspondence on each
+ * path to Install, including residual work after a failed end. Preserve
+ * a binding needed for another use, loan support or suspension. Missing
+ * or ambiguous origin prevents publication.
+ *
+ * Resolve each lexical scope to its unique Sequence.enter in the selected
+ * body. Use the checked scope identity, including for an empty sequence.
+ * An empty specialized arm borrowing the root scope does not own it.
+ * Reject conflicting owners. Only a scope without a Sequence has null
+ * Region.enter. Keep this separate from acquisition of individual ends.
  *
  * Preserve the first completed acquisition across a later whole store
  * only for an occupied destination when every reachable replacement

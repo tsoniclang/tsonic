@@ -57,8 +57,8 @@ test("the compiler accepts its own sources, with the names of the language and w
     const { roots, result } = await own(),
         outcome = outcomeOf(host, result);
     assert.deepEqual(outcome.refused ?? outcome.invalid ?? outcome.limited ?? [], []);
-    const modules = host.programModules(result.program),
-        entries = host.programEntries(result.program);
+    const modules = host.programModules(result.assembly?.program),
+        entries = host.programEntries(result.assembly?.program);
     assert.deepEqual(modules.map(row => [row.instance, row.module]).sort(), roots.map(path => [instance, path]).sort());
     for (const { root, name } of entries) {
         assert.ok(root < modules.length, name);

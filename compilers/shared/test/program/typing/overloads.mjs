@@ -25,7 +25,7 @@ function overloadSelectionTests(client, check, accepted) {
             }
             const text = signatures + run;
             const result = check({ "entry.ts": text });
-            assert.equal(result.program, null);
+            assert.equal(result.assembly, null);
             assert.deepEqual(
                 result.diagnostics.map(d => [d.code, d.site.start, d.related[0].start]),
                 [["CALL04", text.lastIndexOf("pick"), signatures.lastIndexOf("pick")]],
@@ -42,7 +42,7 @@ function overloadSelectionTests(client, check, accepted) {
         const text = family + 'export function run():int32{return pick(true,"hi");}';
         assert.equal(client().instanceCount(accepted(check({ "entry.ts": text }))), 2);
         const result = check({ "entry.ts": family + "export function run():void{pick();}" });
-        assert.equal(result.program, null);
+        assert.equal(result.assembly, null);
         assert.deepEqual(
             result.diagnostics.map(d => d.code),
             ["CALL02"],
@@ -63,7 +63,7 @@ function overloadSpecializationTests(client, check, accepted) {
             assert.equal(client().instanceCount(accepted(check({ "entry.ts": open }))), 3);
             const closed = family + "export function run():string{return describe(int32(42));}";
             const result = check({ "entry.ts": closed });
-            assert.equal(result.program, null);
+            assert.equal(result.assembly, null);
             assert.deepEqual(
                 result.diagnostics.map(d => [d.code, d.site.start, d.related[0].start]),
                 [["CALL04", closed.lastIndexOf("describe"), family.lastIndexOf("describe")]],
@@ -78,7 +78,7 @@ function overloadSpecializationTests(client, check, accepted) {
             export function run():void{pick<3>();}
         `;
         const result = check({ "entry.ts": text });
-        assert.equal(result.program, null);
+        assert.equal(result.assembly, null);
         assert.deepEqual(
             result.diagnostics.map(d => d.code),
             ["CALL04"],
