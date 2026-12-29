@@ -254,7 +254,7 @@ def reserve_thread[S: AnyType, //, H: Movable, T: Movable](
 
 
 def reserve_executor[S: AnyType, //, H: Movable, T: Movable](
-    executor: Executor, scope: S, key: UInt32
+    scope: S, key: UInt32, executor: Executor
 ) raises Failure -> Reservation[H, T]:
     if executor.state[].closed:
         raise Failure("The executor has closed", "")

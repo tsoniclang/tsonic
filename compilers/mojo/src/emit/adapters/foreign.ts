@@ -97,9 +97,6 @@ export function nativeCallee(link: mut<Link>, id: ExternalId, object: Expression
 function calling(link: mut<Link>, loop: ExpressionId | null, id: ExternalId, given: IdList<Expression>): ExpressionId {
     const row = link.names.functions.at(id);
     let inputs = new IdList<Expression>();
-    if (loop !== null) {
-        inputs.append(loop);
-    }
     let object: ExpressionId | null = null;
     for (let position: uint32 = 0; position < given.count(); position += 1) {
         const value = given.at(position);
@@ -137,6 +134,9 @@ function calling(link: mut<Link>, loop: ExpressionId | null, id: ExternalId, giv
         }
     }
     const signature = link.program.external(id).signature;
+    if (loop !== null) {
+        inputs.append(loop);
+    }
     const callee = nativeCallee(link, id, object);
     if (signature.content.owned()) {
         return invoke(link.tree, callee, inputs);
@@ -147,7 +147,7 @@ function calling(link: mut<Link>, loop: ExpressionId | null, id: ExternalId, giv
 
 // The call, with its result as the program has it: a task for a result that comes later, `Int64(…)` for an `Int`. `place` is where
 // it stands in the source.
-// Null selects the legacy provider state. A selected false never adds a loop.
+// The closed effect alone selects the trailing executor input.
 export function foreignCall(
     link: mut<Link>,
     caller: ExpressionId | null,
@@ -166,7 +166,7 @@ export function foreignCall(
     const value = calling(link, loop, id, given);
     const number = link.names.frames.answer(id);
     if (number !== null && loop !== null) {
-        // answers(7, sleep(loop, ms), loop, "src/main.ts:3:5")
+        // answers(7, sleep(ms, loop), loop, "src/main.ts:3:5")
         let parts = new IdList<Expression>();
         parts.append(integer(link.tree, number));
         parts.append(value);

@@ -238,6 +238,11 @@ For a package using a shared publication cell, keep one typed result protected t
 
 A thread owns its executor and all frames on it. A job never receives the submitter’s executor implicitly. Preserve the shared thread and region proofs for every supplier and captured value. Send and Sync are evidence at the shared boundary. Do not infer them from native layout.
 
+Pass the scope body and selected executor by read loan. Keep both until
+every registered worker joins, including on body failure. Use the first
+worker failure in registration order before resuming the body exit.
+Only the checked caller ends the scope body.
+
 Thread and process slots are package-owned. Preserve the selected native ownership and failure protocol. End the executor before retiring its thread. A pool job ending does not retire thread storage. At true thread exit reject new claims, consume initialized cells in reverse publication order and keep the last failure before handing the outcome to a joiner or reporting it. Retained process roots must remain live for detached readers.
 
 ## 11. An entry that waits
