@@ -26,6 +26,10 @@ export function retained(
 /** [lld]
  * Refer to the retained left observation of Coalesce. Only the absent
  * outcome evaluates the fallback. Keep the original support in either case.
+ * Name a transfer acquiring the present payload at its own point on
+ * Coalesce.acquire. Reusing the observed value without an acquisition
+ * leaves this field null. Keep a widening arm explicit with its own
+ * operand points. Neither form repeats evaluation of the left operand.
  */
 export function presentArm(
     frame: mut<Frame>,
