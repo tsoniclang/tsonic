@@ -31,6 +31,12 @@ export class SlotState {
     changed: boolean;
     conditional: boolean;
     partial: boolean;
+    /** [lld]
+     * Mark an owned CaptureSlot on a verified consuming Take of its
+     * whole occupant. Include both a direct slot and its unprojected
+     * place. Exclude reads, loans, writes, cleanup and proper parts.
+     */
+    takesWholeCapture: boolean;
     suspended: boolean;
     advance: SlotId | null;
     escapes: boolean;

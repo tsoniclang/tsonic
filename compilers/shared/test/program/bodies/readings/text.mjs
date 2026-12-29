@@ -223,7 +223,7 @@ const schema = {
     Ordered: { ends: "OrderedEnd" },
     OrderedEnd: { work: "?Work", condition: "Guard", before: "Change", activeFrom: "?Acquisition" },
     General: { steps: "?Step" },
-    Guarded: { sample: "Guard", yes: "StepRef", no: "StepRef" },
+    Guarded: { sample: "Guard", yes: "StepRef", no: "StepRef", join: "StepRef" },
     Action: { work: "?Work", before: "Change", success: "StepRef", failure: "Departure" },
     EndValue: { value: "Location", hook: "?Hook" },
     EndRange: { source: "BindingRef", bounds: "Point" },

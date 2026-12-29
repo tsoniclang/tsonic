@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
-import { selectedFlow } from "./selected-flow.mjs";
-import { verifiedFlow } from "./verified-flow.mjs";
+import { selectedFlow } from "./selected/flow.mjs";
+import { verifiedFlow } from "./verified/flow.mjs";
 
 // Resolve each call at its own target. The two readers share explicit inputs
 // and the native first-request protocol, but never a frame or an end decision.

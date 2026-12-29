@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { readFileOfCases } from "../../cases/read.mjs";
 import { selection } from "../bodies/readings.mjs";
-import { followCleanup } from "../bodies/selected-cleanup.mjs";
+import { followCleanup } from "../bodies/execution/selected/cleanup.mjs";
 
 async function example(api, name) {
     const cases = await readFileOfCases(

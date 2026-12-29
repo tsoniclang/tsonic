@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { bodyText } from "./text.mjs";
-import { account } from "./account.mjs";
+import { account } from "../account.mjs";
 
 // Small model of the public reads. Renumbering local rows cannot change a
 // reading. Moving a failure, omitting an edge or changing its destination must.
