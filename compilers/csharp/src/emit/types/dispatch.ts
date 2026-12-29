@@ -104,8 +104,8 @@ function providers(
     let ids = new Set<uint32>();
     const root = tree.root;
     if (root !== null) {
-        ids.insert(root.cancel);
-        ids.insert(root.notify);
+        ids.insert(root.rights.cancel);
+        ids.insert(root.rights.notify);
     }
     let imported = new Set<uint32>();
     for (const adapter of tree.adapters) {

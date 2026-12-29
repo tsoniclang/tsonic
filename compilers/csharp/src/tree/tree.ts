@@ -59,37 +59,35 @@ export class Data {
     }
 }
 
-export class RootCalls implements ImplicitlyCopyable {
-    readonly body: uint32;
-    readonly executor: string;
-    readonly answer: Type;
-    readonly present: uint32;
-    readonly rights: string;
+export class RootRights implements ImplicitlyCopyable {
+    readonly name: string;
     readonly stop: uint32;
     readonly cancel: uint32;
     readonly wake: uint32;
     readonly notify: uint32;
 
-    constructor(
-        body: uint32,
-        executor: string,
-        answer: Type,
-        present: uint32,
-        rights: string,
-        stop: uint32,
-        cancel: uint32,
-        wake: uint32,
-        notify: uint32,
-    ) {
+    constructor(name: string, stop: uint32, cancel: uint32, wake: uint32, notify: uint32) {
+        this.name = name;
+        this.stop = stop;
+        this.cancel = cancel;
+        this.wake = wake;
+        this.notify = notify;
+    }
+}
+
+export class RootCalls implements ImplicitlyCopyable {
+    readonly body: uint32;
+    readonly executor: string;
+    readonly answer: Type;
+    readonly present: uint32;
+    readonly rights: RootRights;
+
+    constructor(body: uint32, executor: string, answer: Type, present: uint32, rights: RootRights) {
         this.body = body;
         this.executor = executor;
         this.answer = answer;
         this.present = present;
         this.rights = rights;
-        this.stop = stop;
-        this.cancel = cancel;
-        this.wake = wake;
-        this.notify = notify;
     }
 }
 

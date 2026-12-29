@@ -1,3 +1,4 @@
+import type { Plan } from "../slots/plan.js";
 import type { Routine } from "../../tree/routine.js";
 import type { Shapes } from "../../layout/size.js";
 import { loan, lend, carried } from "../../layout/loan.js";
@@ -58,14 +59,10 @@ function adapter(id: uint32): Invoke {
     return move(invoke);
 }
 
-export function valueCall(
-    shapes: Shapes,
-    rows: Body,
-    operation: Call,
-    target: ValueTarget,
-    choices: Alternatives,
-    routine: Routine,
-): Assign | null {
+export function valueCall(plan: Plan, operation: Call, target: ValueTarget, routine: Routine): Assign | null {
+    const shapes: borrow<Shapes> = plan.shapes;
+    const rows: borrow<Body> = plan.code.body;
+    const choices: borrow<Alternatives> = plan.choices;
     const program: borrow<Program> = shapes.program;
     const callee = target.callee;
     const source = is<Id<Constant>>(callee) ? program.value(callee) : null;

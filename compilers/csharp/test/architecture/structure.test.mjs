@@ -57,6 +57,7 @@ test("the rules refuse a later folder and a stage of the frontend that a program
     inspect(rules, "emit/a.ts", from("../selection/links.js") + from("@core/bodies/body"));
     inspect(rules, "printer/a.ts", from("../tree/type.js") + from("./words.js"));
     inspect(rules, "runtime/catalog.ts", from("../tree/type.js"));
+    inspect(rules, "selection/a.ts", from("@source/facts") + from("lang:storage"));
     for (const [file, path] of [
         ["selection/a.ts", "../emit/body.js"],
         ["printer/a.ts", "../emit/slots/operand.js"],
@@ -64,6 +65,13 @@ test("the rules refuse a later folder and a stage of the frontend that a program
         ["printer/a.ts", "../runtime/catalog.js"],
         ["printer/a.ts", "@platform/list"],
         ["tree/a.ts", "@core/bodies/body"],
+        ["tree/a.ts", "@source/facts"],
+        ["runtime/a.ts", "lang:storage"],
+        ["printer/a.ts", "lang:storage"],
+        ["selection/a.ts", "@source/facts/internal"],
+        ["emit/a.ts", "@source/facts-extra"],
+        ["project/a.ts", "lang:storage/extra"],
+        ["project/a.ts", "lang:storage2"],
         ["emit/a.ts", "@typing/check"],
         ["emit/a.ts", "@names/resolution/scopes"],
     ]) {

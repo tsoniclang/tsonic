@@ -111,9 +111,9 @@ function variant(lines: mut<string[]>, item: Struct): void {
         lines.push(
             "    [global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]",
         );
-        lines.push(`    internal static ${name} From(${field}? value) => value.HasValue`);
+        lines.push(`    internal static ${name} From(${field}? value) => value is { } present`);
         lines.push(
-            `        ? new ${name} { Tag = ${armIndex}U, Data = new Payload { a${armIndex} = value.Value } } : default;`,
+            `        ? new ${name} { Tag = ${armIndex}U, Data = new Payload { a${armIndex} = present } } : default;`,
         );
     }
 }

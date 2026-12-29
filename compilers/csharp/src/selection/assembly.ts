@@ -1,6 +1,6 @@
+import { Name, constructed, close } from "./signature.js";
 import { rawAdapter, rawCall } from "./raw.js";
 import { providerCall, providerAdapter } from "./bounded.js";
-import type { ImplicitlyCopyable } from "@platform/core";
 import { optionalPayload } from "@program/types/type-contents";
 import type { Field, ClassLayout } from "@core/storage/layout";
 import { clrHandle, fieldAt, fieldRun, opaqueValue } from "../layout/class.js";
@@ -14,17 +14,7 @@ import { armTag } from "../layout/union.js";
 import { Adapter, OutputSlot, Transport } from "../tree/binding.js";
 import { Type } from "../tree/type.js";
 import { type Supplier } from "./names.js";
-import { qualified } from "../layout/platform.js";
 import { metadata, transport, outcome } from "./arguments.js";
-
-class Name implements ImplicitlyCopyable {
-    readonly signature: string;
-    readonly spelling: string;
-    constructor(signature: string, spelling: string) {
-        this.signature = signature;
-        this.spelling = spelling;
-    }
-}
 
 function clrName(program: Program, layout: Layout, type: TypeId): Name | null {
     const scalar = transport(program, type);
@@ -69,27 +59,6 @@ function containing(program: Program, layout: Layout, owner: TypeId | null): Nam
     return move(args);
 }
 
-function constructed(owner: string, args: Name[]): Name | null {
-    const parts = owner.split("\u0060");
-    const spelling = qualified(parts[0]);
-    if (spelling === null) {
-        return null;
-    }
-    if (parts.len() === 1) {
-        return args.len() === 0 ? new Name(owner, "global::" + spelling) : null;
-    }
-    if (parts.len() !== 2 || parts[1] !== `${args.len()}`) {
-        return null;
-    }
-    let native: string[] = [];
-    let names: string[] = [];
-    for (const arg of args) {
-        native.push(arg.signature);
-        names.push(arg.spelling);
-    }
-    return new Name(`${owner}<${native.join(",")}>`, `global::${spelling}<${names.join(", ")}>`);
-}
-
 function field(program: Program, layout: mut<Layout>, id: TypeId, access: PassingMode): Transport | null {
     const part = optionalPayload(program, id) ?? id;
     if (opaqueValue(program, part)) {
@@ -128,38 +97,6 @@ function field(program: Program, layout: mut<Layout>, id: TypeId, access: Passin
         result.mode = "in ";
     }
     return result;
-}
-
-// M0, M1, ... are method parameters only where a type token begins.
-// Never substitute within a qualified name or the digits of another index.
-function close(signature: string, args: Name[], owners: Name[]): string {
-    let token = "";
-    let result = "";
-    for (const character of signature) {
-        const code = character.code;
-        const letter = fromCode(code) ?? "";
-        if ("(<,>&):".contains(letter)) {
-            result += substitute(token, args, owners) + letter;
-            token = "";
-        } else {
-            token += letter;
-        }
-    }
-    return result + substitute(token, args, owners);
-}
-
-function substitute(token: string, args: Name[], owners: Name[]): string {
-    for (let i: uint32 = 0; i < owners.len(); i += 1) {
-        if (token === `T${i}`) {
-            return owners[i].signature;
-        }
-    }
-    for (let i: uint32 = 0; i < args.len(); i += 1) {
-        if (token === `M${i}`) {
-            return args[i].signature;
-        }
-    }
-    return token;
 }
 
 // The selected reader row may omit a suffix of optional parameters.
