@@ -22,7 +22,6 @@ attr(
     },
 );
 export declare class Box<T> {
-    private items: T[];
     constructor();
     push(this: mut<Box<T>>, item: owned<T>): void;
     read(): borrow<T, this>;

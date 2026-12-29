@@ -12,12 +12,12 @@ test("a checked pointer cast uses the closed element and preserves the address",
         join(at, "src/address.ts"),
         `import { attr, native } from "lang:attributes";
 import { Plain, Copy } from "lang:capabilities";
-attr(native({ runtime: "pointer.Pointer", category: "handle", identity: true, types: [{ takes: "any" }] }), {
-    asType: native({ fails: false, reenters: false, thread: "any", receiver: {}, runtime: "pointer.cast",
+attr(native({ runtime: "pointer.Pointer", category: "handle", identity: true, types: [{ takes: "any", storage: "absent" }] }), {
+    asType: native({ fails: false, reenters: false, thread: "any", runtime: "pointer.cast",
         types: [{ takes: "any" }], requires: "nothing" }),
-    next: native({ fails: false, reenters: false, thread: "any", receiver: {}, runtime: "pointer.offset",
+    next: native({ fails: false, reenters: false, thread: "any", runtime: "pointer.offset",
         requires: { text: "Stay within one block or at its end." } }),
-    fetch: native({ fails: false, reenters: false, thread: "any", receiver: {}, runtime: "pointer.read",
+    fetch: native({ fails: false, reenters: false, thread: "any", runtime: "pointer.read",
         requires: { text: "Read one aligned live initialized element." } })
 });
 export declare class Address<T extends Plain> implements Copy {
@@ -62,10 +62,10 @@ test("slice addresses keep the offset, the original storage and the access premi
         join(at, "src/address.ts"),
         `import { attr, native } from "lang:attributes";
 import { Plain, Copy } from "lang:capabilities";
-attr(native({ runtime: "pointer.Pointer", category: "handle", identity: true, types: [{ takes: "any" }] }), {
-    fetch: native({ fails: false, reenters: false, thread: "any", receiver: {}, runtime: "pointer.read",
+attr(native({ runtime: "pointer.Pointer", category: "handle", identity: true, types: [{ takes: "any", storage: "absent" }] }), {
+    fetch: native({ fails: false, reenters: false, thread: "any", runtime: "pointer.read",
         requires: { text: "Read an initialized element." } }),
-    store: [native({ fails: false, reenters: false, thread: "any", receiver: {}, runtime: "pointer.write",
+    store: [native({ fails: false, reenters: false, thread: "any", runtime: "pointer.write",
         requires: { text: "Write one live element exclusively." } }), { value: native({ escapes: "no" }) }]
 });
 export declare class Address<T extends Plain> implements Copy {
@@ -145,22 +145,9 @@ export async function main(): Task<void> {
 test("a checked subscription carries its own answer through the private entry driver", () => {
     const at = placed("private-subscription", "test/command/hello", []);
     writeFileSync(
-        join(at, "src/wait.ts"),
-        `import { attr, native } from "lang:attributes";
-type Delivered = (error: owned<Error | null>) => void;
-type Register = (resume: owned<Delivered>) => void;
-attr(native({ runtime: "task.suspend", thread: "any", executor: "caller", requires: "nothing",
-    reenters: true, fails: true, failslater: true, failsclose: true }), {
-    register: native({ keeps: false, calls: ["during"], accepts: "native" }),
-    detach: native({ keeps: true, calls: ["later"], accepts: "native" })
-});
-export declare function wait(register: owned<Register>, detach: owned<() => void>): Task<void>;
-`,
-    );
-    writeFileSync(
         join(at, "src/main.ts"),
         `
-import { wait } from "./wait.js";
+import { suspend as wait } from "common:tasks/subscription";
 function register(resume: owned<(error: owned<Error | null>) => void>): void { resume(null); }
 function detach(): void {}
 export async function main(): Task<void> {
@@ -215,25 +202,19 @@ export function main(): void {
     assert.equal(result.code, 0, result.errors);
 });
 
-test("the idle role selects the broker function without a separate native counter", () => {
-    const at = placed("idle-broker", "test/command/hello", []);
-    writeFileSync(
-        join(at, "src/timing.ts"),
-        `import { attr, native } from "lang:attributes";
-attr(native({ runtime: "loop.idle", fails: true, reenters: false, thread: "program", requires: "nothing" }));
-export declare function count(): int64;
-`,
-    );
-    writeFileSync(
-        join(at, "src/main.ts"),
-        `import { count } from "./timing";
-export function main(): void { if (count() !== 73) throw new Error("counter"); }
-`,
+test("the broker supplies idle time without a separate native counter", () => {
+    const at = placed(
+        "idle-broker",
+        "test/command/hello",
+        [],
+        "src/main.ts",
+        () =>
+            'import { idle } from "common:executor/broker";\nexport function main(): void { if (idle() < 0) throw new Error("counter"); }\n',
     );
     const result = builtBy(at);
     assert.equal(result.code, 0, result.errors);
     const main = readFileSync(join(at, "out/mojo/tsonic_program/project/main.mojo"), "utf8");
-    assert.match(main, /elapsed\(/);
+    assert.match(main, /from .*\.executor\.broker import idle\b/);
     assert.doesNotMatch(main, /measureidle|idletime|drive_main/);
 });
 
@@ -248,7 +229,7 @@ export function main(): void { const intel = CompilationTarget.is_x86(); }
     );
     const found = run(at, "check");
     assert.notEqual(found.code, 0);
-    assert.match(found.errors, /UNSAFE01.*CompilationTarget\.is_x86/);
+    assert.match(found.errors, /src\/main\.ts:2:46 UNSAFE01 .*Check the native preconditions/);
     assert.doesNotMatch(found.errors, /LINK10/);
     writeFileSync(
         entry,
@@ -354,7 +335,8 @@ test("the reviewed scalar math overloads work on another thread and retain their
     writeFileSync(
         join(at, "src/listener.ts"),
         `import { attr, native } from "lang:attributes";
-attr(native({ fails: true, reenters: true, thread: "program", requires: "nothing" }),
+import { listen as nativeListen } from "./listener.mojo";
+attr(native({ binds: nativeListen, fails: true, reenters: true, thread: "program", requires: "nothing" }),
     { f: native({ keeps: true, calls: ["during", "foreign"], accepts: "native" }) });
 export declare function listen(f: owned<() => void>): void;
 `,

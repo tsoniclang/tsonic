@@ -32,6 +32,7 @@ export class Requirement {
 }
 
 export class NativeLink {
+    readonly position: uint32;
     readonly signature: string;
     binding: string | null;
     required: Requirement[];
@@ -47,6 +48,7 @@ export class NativeLink {
     conversions: string[];
     readonly raises: boolean;
     constructor(id: string, module: string, owner: string, row: DocFunction) {
+        this.position = row.position;
         this.signature = row.signature;
         this.binding = null;
         this.boundary = "";
