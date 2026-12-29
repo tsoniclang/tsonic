@@ -2,6 +2,7 @@ import { design } from "../../../design.js";
 import type { Frame } from "../frame/frame.js";
 import type { Source } from "../frame/source.js";
 import type { Cast, TypeTest } from "@core/bodies/expressions";
+import type { TypeId } from "@types/rows/type-rows";
 import type { Use } from "@program/targets/control/events";
 
 /** [lld] Use the closed tag, null test or proven discriminant without boxing. */
@@ -11,5 +12,15 @@ export function test(frame: mut<Frame>, source: Source, node: TypeTest<Use>, val
 
 /** [lld] Construct only the chosen arm and preserve the selected backing and payload. */
 export function widenValue(frame: mut<Frame>, source: Source, node: Cast<Use>, value: uint32): uint32 {
+    design();
+}
+
+/** [lld] Deliver an already checked alternative into its destination representation, including byte absence, tagged storage and exact identity. */
+export function deliverValue(frame: mut<Frame>, source: Source, from: TypeId, to: TypeId, value: uint32): uint32 {
+    design();
+}
+
+/** [lld] Read the selected nonempty payload once and keep evaluation of the fallback and all its prefix effects conditional. */
+export function coalesce(frame: mut<Frame>, source: Source, left: Use, fallback: Use, result: TypeId): uint32 {
     design();
 }

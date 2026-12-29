@@ -1,6 +1,7 @@
 import { design } from "../../../design.js";
 import type { Frame } from "../frame/frame.js";
 import type { Source } from "../frame/source.js";
+import type { TypeId } from "@types/rows/type-rows";
 import type { ExpressionRef } from "@core/bodies/structure";
 import type {
     Literal,
@@ -145,5 +146,10 @@ export function writeStart(frame: mut<Frame>, source: Source, id: ExpressionRef,
 
 /** [lld] Acquire the operand, consume inline where required or emit the specified await and its ready, pending and resume points. */
 export function writeWait(frame: mut<Frame>, source: Source, id: ExpressionRef, node: Wait<Use, Suspension>): uint32 {
+    design();
+}
+
+/** [lld] Apply the known destination layout after observation and saving of a child. No new language conversion is selected here. */
+export function writeInto(frame: mut<Frame>, source: Source, use: Use, target: TypeId): uint32 {
     design();
 }

@@ -1,11 +1,11 @@
 import { design } from "../../../design.js";
 import type { Frame } from "../frame/frame.js";
 import type { Source } from "../frame/source.js";
-import type { Construct, Fill } from "@core/bodies/expressions";
+import type { Construct } from "@core/bodies/expressions";
 import type { Use } from "@program/targets/control/events";
 
-/** [lld] Select a fixed array, list or managed storage from the admitted layout. Preserve independent rows on zero fill. */
-export function array(frame: mut<Frame>, source: Source, node: Construct<Use> | Fill, values: uint32[]): uint32 {
+/** [lld] Select a fixed array, list or managed storage from the admitted layout. Carry the native extent only for sequence storage. Record positions stay field indices. */
+export function array(frame: mut<Frame>, source: Source, node: Construct<Use>, values: uint32[]): uint32 {
     design();
 }
 
@@ -21,5 +21,10 @@ export function extentOf(frame: mut<Frame>, collection: uint32): uint32 {
 
 /** [lld] Index a native home or consume a slot from the runtime block. */
 export function elementOf(frame: mut<Frame>, collection: uint32, index: uint32, take: boolean): uint32 {
+    design();
+}
+
+/** [lld] Allocate the selected receiver before the first incremental install. Start lists empty and allocate the closed extent of fixed arrays. */
+export function beginAggregate(frame: mut<Frame>, source: Source, node: Construct<Use>): uint32 {
     design();
 }

@@ -426,3 +426,52 @@ an explicit length check, observe `MeasuredLength.base` once through the
 evaluated receiver. Store its extent at `MeasuredLength.at` in
 `MeasuredLength.binding`. Subsequent range cleanup reads this same
 binding. A proved access has no additional length operation.
+
+### Native storage at construction and delivery
+
+`Construct.receiver` supplies the storage type. In an aggregate with no
+prefix work, fixed arrays carry the closed extent and lists the installed
+count. A product carries field positions and no extent. For an incremental
+construction, allocate the closed fixed extent before the first install,
+assign by ordinal, and start a growable receiver empty. A spread preserves
+its own acquisition point. Zero fill uses the same recursive `zeroArray`
+as a constant so each nested row receives independent storage. If the
+completed receiver is itself `Use.save`, reuse its declaration. A saved
+temporary read of an rvalue owns its native value. Bind a byref only
+to an address. A saved local has its own representation on later reads.
+
+A plain read of a module constant names the constant **value** cell of
+the declaration. Its closed layout determines the projection. Use native
+list syntax only where the destination can retain that representation.
+A slice is a view of live backing. A list with an address, protected
+prefix or retained elements keeps that backing for its lifetime.
+
+`writeInto` receives the already selected destination type from the
+binding, place, result or enclosing expression. At this boundary
+`deliverValue` writes the active arm for a tagged destination. Identity
+requires no operation. An absent value has tag zero. A conversion of
+an existing union transports only the permitted alternatives. Do not
+read a tag on a single concrete type. Evaluate a type-test subject once,
+including when the only possible answer is a constant. For `Coalesce`
+the absent path evaluates the fallback and its prefixes. The present
+path extracts the payload of the checked type. A concrete present left
+keeps its value and an absent left keeps any effects before the fallback.
+`??` is available only on a native nullable representation.
+
+A statement that discards a value must still be legal C#. Print a
+discard assignment when the expression cannot be a statement. An
+expression returning void in a return position runs before a bare
+return and its cleanup. Continue to handle a protected call only once.
+A call with read-only arguments can omit the optional `in` modifier.
+An actual `ref` remains explicit. A struct member returning an address
+in its receiver exposes that lifetime on its signature via
+`UnscopedRef` only when the selected origin is the receiver.
+
+`Interpolate` is a single `TextCall` with method `Concat`. Each child
+supplies an ordered typed part via `Of`, `Character` or `Brain`.
+The request for the text formatter belongs to construction of the
+call. The test executor used by a public export must itself be public.
+
+On a reachable sequence exit consume its changes once. Where
+`Event.resumesWaiting` holds, native finally completes the waiting
+transfer directly. All other completions retain their selected paths.
