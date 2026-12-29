@@ -1,3 +1,4 @@
+import { declare } from "../frame/bindings.js";
 import { MachineTarget } from "@core/operations/machine";
 import { Id } from "@base/identity/id";
 import type { InstanceKey, ClosureKey } from "@core/storage/key";
@@ -59,7 +60,7 @@ import {
     operatorNot,
     operatorOr,
 } from "../../tree/operator.js";
-import { Constant, Evaluate, If, type Statement, Variable } from "../../tree/statement.js";
+import { Evaluate, If, type Statement, Variable } from "../../tree/statement.js";
 import { applyChanges } from "../cleanup/ends.js";
 import { complete, quiet, onExit, protectedWork } from "../cleanup/entries.js";
 import { releaser } from "../cleanup/release.js";
@@ -316,7 +317,7 @@ export function writeConstruct(frame: mut<Frame>, source: Source, id: Expression
     ) {
         return literalList(frame, source, node);
     }
-    const receiver = frame.homes.base(node.receiver);
+    const receiver = frame.homes.value(node.receiver);
     let initial: ExpressionId;
     if (is<ArrayShape>(shape)) {
         initial = emptyArray(frame.link.tree, shape);
@@ -326,8 +327,7 @@ export function writeConstruct(frame: mut<Frame>, source: Source, id: Expression
     } else {
         initial = object(frame.link.tree, new IdList<FieldValue>());
     }
-    const receiverName = frame.homes.name(node.receiver);
-    frame.statement(new Constant(receiverName, initial));
+    declare(frame, source, node.receiver, new Stored(initial, null));
     for (let i: uint32 = 0; i < rowCount(node.parts); i += 1) {
         const part = rowAt(node.parts, i);
         if (is<AppendRange<Use>>(part)) {

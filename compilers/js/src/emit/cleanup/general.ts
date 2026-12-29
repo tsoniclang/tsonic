@@ -1,9 +1,10 @@
-import type { Departure } from "@program/targets/control/events";
+import { silentChain, soleInstall } from "../frame/events.js";
+import { type Departure, EntryKey } from "@program/targets/control/events";
 import { type uint32, type borrow, Error, is, type mut } from "@platform/core";
-import { rowAt } from "@platform/list";
-import { type Work, type Entry, Guarded, Install, type StepRef } from "@program/targets/control/cleanup";
+import { rowAt, rowCount } from "@platform/list";
+import { Action, type Work, type Entry, Guarded, Install, StepRef } from "@program/targets/control/cleanup";
 import type { Block } from "../../tree/block.js";
-import { If } from "../../tree/statement.js";
+import { If, Finalized, Protect } from "../../tree/statement.js";
 import type { Frame } from "../frame/frame.js";
 import type { Source } from "../frame/source.js";
 import { applyChanges, sampled, writeEnd } from "./ends.js";
@@ -60,8 +61,32 @@ export function writeGeneral(
             writeEnd(frame, source, work, step.site);
             const items = frame.leave();
             const block = frame.link.tree.block(items);
+            if (installation !== null && installOnBoth(frame, source, step, failure, entry.key)) {
+                frame.statement(new Protect(block, new Finalized(installation)));
+                return;
+            }
             protectedWork(frame, source, block, failure, installation);
         }
         next = step.success;
     }
+}
+
+function installOnBoth(frame: Frame, source: Source, step: Action, failure: Departure, owner: EntryKey): boolean {
+    const successor = step.success;
+    if (successor === null || rowCount(failure.changes) !== 0 || !soleInstall(source.cleanup, successor, owner)) {
+        return false;
+    }
+    const entry = rowAt(source.cleanup.entries, failure.entry.position);
+    const start = entry.start;
+    if (
+        !is<StepRef>(start) ||
+        rowCount(entry.sample) !== 0 ||
+        rowCount(entry.changes) !== 0 ||
+        entry.onFailure !== null ||
+        !soleInstall(source.cleanup, start, owner)
+    ) {
+        return false;
+    }
+    const next = entry.success;
+    return !is<EntryKey>(next) || silentChain(source.cleanup, next, frame.limits);
 }

@@ -152,6 +152,10 @@ export function retained(): List<BindingRef> {
 }
 
 export function declare(frame: mut<Frame>, source: Source, id: BindingRef, input: Stored | null): void {
+    // A staged construct can be acquired directly into its operand's save.
+    if (input !== null && input.key === null && input.value.position === frame.homes.value(id).position) {
+        return;
+    }
     const local = binding(source.body, id);
     const name = frame.homes.name(id);
     if (cell(local)) {

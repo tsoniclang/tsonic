@@ -220,11 +220,19 @@ export function directInstall(cleanup: Cleanup, key: EntryKey): boolean {
     ) {
         return false;
     }
+    return soleInstall(cleanup, start, key);
+}
+
+export function soleInstall(cleanup: Cleanup, start: StepRef, expected: EntryKey): boolean {
     const plan = rowAt(cleanup.generals, start.plan.position);
     const step = rowAt(plan.steps, start.position);
     if (!is<Action>(step) || rowCount(step.before) !== 0 || step.success !== null || step.failure !== null) {
         return false;
     }
     const work: borrow<Work> = step.work;
-    return is<Install>(work) && work.entry.owner.serial === key.owner.serial && work.entry.position === key.position;
+    return (
+        is<Install>(work) &&
+        work.entry.owner.serial === expected.owner.serial &&
+        work.entry.position === expected.position
+    );
 }

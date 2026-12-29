@@ -1,3 +1,4 @@
+import { Path } from "@program/targets/control/events";
 import { closeEnds, openEnd } from "../cleanup/ordered.js";
 import {
     type StatementKind,
@@ -21,7 +22,7 @@ import {
     CloseBody,
     Offer,
 } from "@core/bodies/statements";
-import { type StatementRef, Leave } from "@core/bodies/structure";
+import { type BindingRef, type StatementRef, Leave } from "@core/bodies/structure";
 import { type borrow, Error, is, type mut, type uint32 } from "@platform/core";
 import type { Event, Location, ItemDelivery, Suspension, Use } from "@program/targets/control/events";
 import type { Frame } from "../frame/frame.js";
@@ -409,20 +410,13 @@ export function writeReturnValue(frame: mut<Frame>, source: Source, id: Statemen
         const write = frame.link.tree.addExpression(new Assign(dest, key));
         frame.effect(write);
     }
-    frame.enter();
-    leave(frame, source, id);
-    const cleanup = frame.leave();
-    const returned = cleanup.count() === 0 ? result.value : frame.keep(result.value, "result");
-    for (let i: uint32 = 0; i < cleanup.count(); i += 1) {
-        frame.include(cleanup.at(i));
-    }
+    const returned = exitingValue(frame, source, id, result);
     frame.statement(new Return(returned));
 }
 
 export function writeThrowValue(frame: mut<Frame>, source: Source, id: StatementRef, node: ThrowValue<Use>): void {
     const error = writeUse(frame, source, node.error);
-    const held = frame.keep(error.value, "error");
-    leave(frame, source, id);
+    const held = exitingValue(frame, source, id, error);
     frame.statement(new Raise(held));
 }
 
@@ -550,7 +544,27 @@ export function block(frame: mut<Frame>, source: Source, id: StatementRef): Bloc
     return frame.link.tree.block(items);
 }
 
-function leave(frame: mut<Frame>, source: Source, id: StatementRef): void {
+function exitingValue(frame: mut<Frame>, source: Source, id: StatementRef, result: Stored): ExpressionId {
+    frame.enter();
+    const payload = leave(frame, source, id);
+    const cleanup = frame.leave();
+    if (cleanup.count() === 0) {
+        return result.value;
+    }
+    let returned: ExpressionId;
+    if (payload === null) {
+        returned = frame.keep(result.value, "result");
+    } else {
+        declare(frame, source, payload, result);
+        returned = result.key === null ? frame.homes.value(payload) : frame.homes.base(payload);
+    }
+    for (let i: uint32 = 0; i < cleanup.count(); i += 1) {
+        frame.include(cleanup.at(i));
+    }
+    return returned;
+}
+
+function leave(frame: mut<Frame>, source: Source, id: StatementRef): BindingRef | null {
     const events: borrow<List<Event>> = source.body.statement(id).events;
     for (let i: uint32 = 0; i < rowCount(events); i += 1) {
         const event = rowAt(events, i);
@@ -559,8 +573,12 @@ function leave(frame: mut<Frame>, source: Source, id: StatementRef): void {
             const outcomes = outcomesAt(event, frame.context, source.cleanup);
             frame.link.report(checkDelivery(source.program, source.layout, outcomes, event.site));
             onExit(frame, source, outcomes.left);
+            if (is<Path>(outcomes.left)) {
+                return outcomes.left.transfer.pending.payload;
+            }
         }
     }
+    return null;
 }
 
 function selectedAddress(frame: mut<Frame>, source: Source, use: Use): Address {
