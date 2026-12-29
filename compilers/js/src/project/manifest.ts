@@ -4,7 +4,7 @@ import type { ExternalKey } from "@core/storage/key";
 import { appendRow, createList, type List, rowAt, rowCount } from "@platform/list";
 import type { Entry } from "@program/rows/boundary";
 import type { Program } from "@program/rows/program";
-import { type ImplicitlyCopyable, move, type owned, type uint32 } from "@platform/core";
+import { Error, type ImplicitlyCopyable, move, type owned, type uint32 } from "@platform/core";
 import type { Selection } from "@program/targets/selection/selection";
 import type { Refusal } from "@program/targets/refusal";
 import type { Layout } from "../layout/layout.js";
@@ -104,7 +104,14 @@ export function bindingRows(
             continue;
         }
         const link = links.at(id);
-        if (link.target.specifier === "" || seen.intern(link.id) !== rowCount(rows)) {
+        if (link.target.specifier === "") {
+            continue;
+        }
+        const index = seen.intern(link.id);
+        if (index === null) {
+            throw new Error("Too many JavaScript bindings");
+        }
+        if (index !== rowCount(rows)) {
             continue;
         }
         appendRow(rows, new JavaScriptBinding(link.id, external.name, link.target.specifier));

@@ -1,6 +1,6 @@
 import { declaredCodes, inputCodes, sentenceCodes } from "./declarations.ts";
 import assert from "node:assert/strict";
-import { existsSync, readdirSync, readFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join, relative, sep } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
@@ -9,6 +9,17 @@ import { applications, applicationFiles } from "../../../../tests/programs/appli
 import { graphFiles } from "../project/graph-schema.mjs";
 import { host } from "./inventory.ts";
 import { checkTestImports } from "./rules.ts";
+
+test("a TypeScript test can import an existing JavaScript file but cannot invent a sibling", () => {
+    mkdirSync(".temp", { recursive: true });
+    const folder = mkdtempSync(".temp/test-imports-");
+    const testFile = folder + "/case.ts";
+    writeFileSync(testFile, 'import "./record.js";');
+    assert.throws(() => checkTestImports([testFile], new Set()), /imports absent \.\/record\.js/);
+    checkTestImports([testFile], new Set([folder + "/record.ts"]));
+    writeFileSync(folder + "/record.js", "export {};");
+    checkTestImports([testFile], new Set());
+});
 
 test("all relative test imports resolve to actual inputs of the test runners", () => {
     const supplied = new Set(host.map(file => "src/" + file));
@@ -355,6 +366,6 @@ test("diagnostic coverage rejects missing and extra codes, a shortened range and
 });
 
 test("the command has a sentence for every code in the handbook, and no other", () => {
-    const sentences = sentenceCodes(readFileSync("../../cli/command/src/output/messages.ts", "utf8"));
+    const sentences = sentenceCodes(readFileSync("src/public/messages.ts", "utf8"));
     assert.deepEqual(sentences.toSorted(), handbookCodes.toSorted());
 });

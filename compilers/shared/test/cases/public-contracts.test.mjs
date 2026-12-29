@@ -66,6 +66,7 @@ test("dropping any single public contract case is detected", () => {
         "cursor:mutate-while-scanning",
         "orders:exchange",
         "orders:release-on-failure",
+        "orders:closed-word",
         "places:compound",
         "profile:shadow",
         "providers:unused",

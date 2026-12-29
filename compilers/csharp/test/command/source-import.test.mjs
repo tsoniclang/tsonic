@@ -2,7 +2,7 @@ import { commandPackage } from "../../build/command-package.mjs";
 import { application, moduleSource } from "../support/project.mjs";
 import assert from "node:assert/strict";
 import { spawnSync, execFileSync } from "node:child_process";
-import { copyFileSync, mkdirSync, writeFileSync } from "node:fs";
+import { copyFileSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { temporaryDirectory } from "../support/temporary.mjs";
 import { join, resolve } from "node:path";
 import test from "node:test";
@@ -130,6 +130,14 @@ export function main(): void {
     if (unsafe(() => next(41)) !== 42) throw new Error("raw result");
 }`;
     const cwd = project(main);
+    const app = join(cwd, "Example.csproj");
+    writeFileSync(
+        app,
+        readFileSync(app, "utf8").replace(
+            "</Project>",
+            '<ItemGroup><Using Include="Plain" Static="true"/><Using Include="System.Int32" Alias="Count"/></ItemGroup></Project>',
+        ),
+    );
     const native = join(cwd, "src/left/tools.cs");
     const ordinary = join(cwd, "src/right/tools.cs");
     const source = `public static class Counter {
@@ -139,6 +147,9 @@ export function main(): void {
     writeFileSync(ordinary, 'public class Plain { public const string Text = "unsafe"; }');
     const result = build(cwd);
     assert.equal(result.status, 0, result.output);
+    const directives = join(cwd, "out/csharp/generated/RawUsings.cs");
+    const selected = readFileSync(directives, "utf8");
+    assert.equal(selected, "global using Count = global::System.Int32;");
     const target = join(cwd, "out/csharp/Tsonic.targets");
     const compile = () =>
         spawnSync(
@@ -155,6 +166,11 @@ export function main(): void {
     const built = compile();
     assert.equal(built.status, 0, built.stdout + built.stderr);
     execFileSync("dotnet", ["bin/Debug/net11.0/Example.dll"], { cwd, timeout: 15000 });
+    writeFileSync(directives, selected + "\n");
+    const revised = compile();
+    assert.equal(revised.status, 1);
+    assert.match(revised.stdout + revised.stderr, /Changed generated storage operations or raw file .*RawUsings\.cs/);
+    writeFileSync(directives, selected);
     writeFileSync(native, source + "\n");
     const changed = compile();
     assert.equal(changed.status, 1);

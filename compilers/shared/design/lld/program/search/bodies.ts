@@ -1,8 +1,11 @@
 /** [lld]
  * Owns: Lower, solve effects, verify and deliver a group of bodies for publication or evaluation
+ * Collect the diagnostics of independent requests. A failed body projection leaves its group
+ * incomplete. Do not publish the group or verify callers against partial loan information.
  * Excludes: Choosing the group
  */
 
+import type { Sources } from "../templates/sources.js";
 import { design } from "../../design.js";
 import type { IdList } from "../../base/identity/list.js";
 import type { Declaration, DeclarationId } from "../../names/declarations/declaration.js";
@@ -22,6 +25,12 @@ import { Demand } from "../applications/demand.js";
 import { ProgramRows } from "../rows/program.js";
 
 export class Bodies {
+    observe(this: mut<Bodies>): void {
+        design();
+    }
+    intoSources(this: owned<Bodies>): Sources {
+        design();
+    }
     constructor() {
         design();
     }

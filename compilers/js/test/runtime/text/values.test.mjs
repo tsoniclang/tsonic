@@ -46,7 +46,9 @@ test("a list of bytes does what an array of numbers does", () => {
             const index = next(model.length);
             assert.equal(list.removeByte(bytes, index), model.splice(index, 1)[0]);
         } else if (pick === 16) {
-            list.reserveBytes(bytes, next(300));
+            const additional = next(300);
+            list.reserveAdditional(bytes, additional);
+            assert.ok(bytes.data.length >= model.length + additional);
         } else if (pick === 17) {
             const count = next(200);
             list.resizeBytes(bytes, count, value);

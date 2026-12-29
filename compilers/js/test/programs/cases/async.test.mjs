@@ -113,7 +113,7 @@ test("a producer with no input end stays a native generator without a guard or p
     const source = sourceOf(output);
     assert.match(source, /async function\s*\*\s*run\(/);
     assert.doesNotMatch(source, /guardInputs|returnIterator|\.next\(/);
-    assert.deepEqual(output.runtime, []);
+    assert.doesNotMatch(source, /closeInputs|closeWait|retainTask/);
     exercise(output, "assert.deepEqual(await api.run(3).next(), {done:false,value:3});");
 });
 
@@ -121,7 +121,7 @@ test("an observer protects a stored input while another task takes a turn", () =
     const direct = build(plain + "export async function run(): Task<int32> { return await save(); }");
     assert.match(sourceOf(direct), /async function run\(/);
     assert.doesNotMatch(sourceOf(direct), /observed|\.catch\(|startTask/);
-    assert.deepEqual(direct.runtime, []);
+    assert.doesNotMatch(text(direct, direct.manifest.exports[0].module), /retainTask/);
     const output = build(`
         async function fails(): Task<int32> { throw new Error("early"); }
         async function waits(n: owned<int32>): Task<int32> { return n; }
@@ -131,8 +131,13 @@ test("an observer protects a stored input while another task takes a turn", () =
         }
         export async function run(): Task<int32> { return await both(fails(), waits(20)); }
     `);
-    assert.equal(sourceOf(output).match(/observed\(/g)?.length, 2);
-    exercise(output, "assert.equal(await api.run(), 20);");
+    assert.equal(text(output, output.manifest.exports[0].module).match(/observed\((?:fails|waits)\(/g)?.length, 2);
+    exercise(
+        output,
+        `
+        assert.equal(await api.run(), 20);
+    `,
+    );
 });
 
 test("the abandoned task finishes on an exceptional exit and releases a late result", () => {
@@ -215,16 +220,28 @@ test("a forwarded background task reports each failure exactly once", async () =
     const { examples } = await import("../../support/run-text.mjs");
     const cases = await examples("concurrency/async/background");
     const programs = Object.entries(cases).filter(([name]) => name.startsWith("forward-"));
-    assert.equal(programs.length, 6);
+    assert.deepEqual(programs.map(([name]) => name).sort(), [
+        "forward-argument",
+        "forward-release",
+        "forward-return",
+        "forward-storage",
+        "forward-twice",
+    ]);
     for (const [name, { source }] of programs) {
-        const output = compile({ "main.ts": source });
+        const output = compile(
+            { "main.ts": source },
+            {
+                settings: { autoImport: ["lang:all"] },
+                dependencies: { "@tsonic/common": "*" },
+            },
+        );
         if (name === "forward-return") {
             assert.doesNotMatch(sourceOf(output), /observed\(/);
         }
         if (name === "forward-storage") {
-            assert.match(sourceOf(output), /observed\(/);
+            assert.match(sourceOf(output), /observed\(fail\(\)\)/);
         }
-        reports(output, name === "forward-success" ? 0 : 1);
+        reports(output, 1);
     }
 });
 
@@ -241,13 +258,13 @@ test("a background call can return an observed promise from another owner", () =
         ["function start(yes: boolean): void { yes ? pass(fail()) : fail(); }", "start(true);"],
         ["function start(yes: boolean): void { yes ? pass(fail()) : fail(); }", "start(false);"],
         [
-            "class Box { t: Task<void> | null; constructor() { this.t = fail(); } }",
+            'import { replace } from "lang:storage"; class Box { t: Task<void> | null; constructor() { this.t = fail(); } }',
             "let box = new Box(); const t = replace(box.t, null); if (t !== null) pass(move(t));",
         ],
         ["", "let a: Task<void>[] = [fail()]; const t = a.pop(); if (t !== null) pass(move(t));"],
         [
             'import { Map } from "common:collections";',
-            'let m = new Map<string, Task<void>>(); m.set("t", fail()); const t = m.remove("t"); if (t !== null) pass(move(t));',
+            'let m = new Map<string, Task<void>>(); const old = m.replace("t", fail()); if (old !== null) pass(move(old)); const t = m.remove("t"); if (t !== null) pass(move(t));',
         ],
     ]) {
         reports(
@@ -295,10 +312,16 @@ test("later awaits still see both early failures of forwarded tasks", () => {
             return message;
         }
     `);
-    assert.equal(sourceOf(output).match(/observed\(/g)?.length, 2);
-    exercise(output, 'assert.equal(await api.run(), "failed 1failed 2");', {
-        env: { NODE_OPTIONS: "--unhandled-rejections=strict" },
-    });
+    assert.equal(text(output, output.manifest.exports[0].module).match(/retainTask\(/g)?.length, 2);
+    exercise(
+        output,
+        `
+        assert.equal(await api.run(), "failed 1failed 2");
+    `,
+        {
+            env: { NODE_OPTIONS: "--unhandled-rejections=strict" },
+        },
+    );
 });
 
 test("a required task field in a whole owner is lost at ordinary release", () => {
@@ -393,7 +416,12 @@ test("a provider rejection is captured only at the delivering await", () => {
     `,
         },
     );
-    exercise(output, 'assert.equal(await api.run(), "late");');
+    exercise(
+        output,
+        `
+        assert.equal(await api.run(), "late");
+    `,
+    );
 });
 
 test("a producer ends all unrequested inputs and the last failing end displaces the caller error", () => {

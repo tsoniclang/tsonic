@@ -199,7 +199,10 @@ temporary only if neither order nor escape scope changes.
 In a synchronous body give the adjacent producer a whole owned local
 or result at FirstStore. Require the same closed type, a whole temporary
 taken once, the placement grant at that take and no intervening work.
-Install only on success. Keep a result protected through its return and
+Install only on success. Assign a whole list directly into vacant storage.
+For replacement the checked end of the old occupant owns its release policy.
+Installation does not end that occupant again or require its executor.
+Keep a result protected through its return and
 loss routes. Failure before installation creates no result. Do not move
 a store across an old end, a selector change or another effect.
 

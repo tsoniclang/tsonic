@@ -460,17 +460,13 @@ function assignment(symbols: Symbols, row: Routine, value: Assign, waits: boolea
     if (target !== null && native && value.install && is<DefaultValue>(value.value)) {
         return `${operand(symbols, target)} = [];`;
     }
-    const plain =
-        target !== null &&
-        !target.constant &&
-        target.fields.len() === 0 &&
-        row.slots[target.slot].type.plainCollection();
-    if (!native && !plain && value.install && target !== null) {
-        const policy = target.fields.len() === 0 ? symbols.policies.get(target.slot) : null;
-        const suffix = policy === null ? "" : ", " + policy;
-        return `${operand(symbols, target)}.Set(${expression(symbols, value.value, site)}${suffix});`;
+    // A whole block is vacant here. On replacement RunEnd owns the old
+    // elements and their policy before Install receives the new block.
+    const block = target !== null && !target.constant && target.fields.len() === 0 && row.slots[target.slot].type.block;
+    if (!native && !block && value.install && target !== null) {
+        return `${operand(symbols, target)}.Set(${expression(symbols, value.value, site)});`;
     }
-    if (!native && !plain && value.install) {
+    if (!native && !block && value.install) {
         return expression(symbols, value.value, site) + ".End();";
     }
     const left = target === null ? "" : operand(symbols, target);

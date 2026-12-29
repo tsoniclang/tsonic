@@ -375,6 +375,9 @@ An interpreter over verified closed core bodies, with its own frame stack, not t
 
 ## 8. The program that backends read
 
+The [read-only compiler interface](hld/interface.md) exposes source, syntax,
+findings, names, types and selected calls to clients of each compiler package.
+
 The [writer contract](hld/writers.md) defines selection, delivery, executor demands,
 machine instructions and the representation obligations of all four targets.
 

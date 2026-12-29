@@ -1,3 +1,4 @@
+import { bfloat16 } from "lang:numbers";
 import { unsafe } from "lang:unsafe";
 import { count, flip, half, named, positive, total, wide } from "acme.numbers";
 import { repeat } from "acme";

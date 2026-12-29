@@ -8,7 +8,7 @@ import type { Selection } from "@program/targets/selection/selection";
 import type { Refusal } from "@program/targets/refusal";
 import type { Layout } from "../layout/layout.js";
 import { type TakeBack } from "../selection/entries.js";
-import type { FunctionLink } from "../selection/library.js";
+import type { FunctionLinks } from "../selection/library.js";
 import type { Links } from "../selection/links.js";
 
 export class JavaScriptExport {
@@ -46,7 +46,7 @@ export function exportRows(
 export function bindingRows(
     program: Program,
     used: IdList<ExternalKey>,
-    links: List<FunctionLink>,
+    links: FunctionLinks,
 ): List<JavaScriptBinding> {
     design();
 }

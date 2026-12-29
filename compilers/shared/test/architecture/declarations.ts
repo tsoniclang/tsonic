@@ -66,16 +66,23 @@ export function inputCodes(source: string) {
 }
 
 export function sentenceCodes(source: string) {
-    const list = constants(parse(source)).find(item => item.name.getText() === "sentences")?.initializer;
-    assert.ok(list && ts.isArrayLiteralExpression(list) && list.elements.length % 2 === 0);
     const codes: string[] = [];
-    for (const [index, item] of list.elements.entries()) {
-        assert.ok(ts.isStringLiteral(item) && item.text.length > 0, item.getText());
-        if (index % 2 === 0) {
-            assert.ok(/^[A-Z]+\d+$/.test(item.text), item.text);
-            codes.push(item.text);
+    for (const branch of nodes(parse(source), ts.isIfStatement)) {
+        const test = branch.expression;
+        if (!ts.isBinaryExpression(test) || test.left.getText() !== "code") {
+            continue;
         }
+        assert.equal(test.operatorToken.kind, ts.SyntaxKind.EqualsEqualsEqualsToken);
+        assert.ok(ts.isStringLiteral(test.right) && /^[A-Z]+\d+$/.test(test.right.text));
+        const body = branch.thenStatement;
+        assert.ok(ts.isBlock(body) && body.statements.length === 1);
+        const returned = body.statements[0];
+        assert.ok(returned && ts.isReturnStatement(returned) && returned.expression);
+        assert.ok(ts.isStringLiteral(returned.expression) && returned.expression.text.length > 0);
+        assert.ok(!codes.includes(test.right.text), "Duplicate diagnostic sentence " + test.right.text);
+        codes.push(test.right.text);
     }
+    assert.ok(codes.length > 0);
     return codes;
 }
 

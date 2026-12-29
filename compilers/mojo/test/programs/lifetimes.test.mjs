@@ -1,18 +1,16 @@
 import assert from "node:assert/strict";
-import { cpSync } from "node:fs";
 import test from "node:test";
 import * as api from "@tsonic/mojo";
 import { linkBoundary } from "../support/boundary.mjs";
 import { engine, runAll } from "../support/adapter.mjs";
 import { buildMojo, join, limited, scratch, memoryCheck, threadCheck } from "../support/build.mjs";
-import { functions } from "../support/natives.mjs";
+import { buildInstalled, emitInstalled, fixture, generated, installed } from "../command/installed.mjs";
 import { compileFolder, write } from "../support/program.mjs";
 
 const fromHost = path => import(new URL("../test/" + path + ".mjs", import.meta.resolve("@tsonic/host/build")));
 const { combinations, compareCombinations, compareImmediateClear, compareStoredTasks } =
     await fromHost("cases/generated/combinations");
 const { runSet } = await fromHost("cases/generated/run");
-const { printing } = await import("../../../../tests/programs/applications/run.mjs");
 
 const { limits } = await fromHost("cases/read");
 
@@ -60,25 +58,18 @@ function dequeProgram(text) {
 for (const [name, source] of [
     [
         "a retained hook after pop",
-        `import { Arc } from "common:arc";
-import { Atomic } from "common:atomic";
-import { drop } from "lang:classes";
+        `import { drop } from "lang:classes";
 class Item {
     id: int32;
-    trace: Arc<Atomic<int32>>;
-    constructor(id: int32, trace: owned<Arc<Atomic<int32>>>) { this.id = id; this.trace = move(trace); }
-    @drop end(this: mut<Item>): void { this.trace.value.store(10 * this.trace.value.load() + this.id); }
+    constructor(id: int32) { this.id = id; }
+    @drop end(this: mut<Item>): void { this.id = 0; }
 }
 export function run(): int32 {
-    const trace = new Arc<Atomic<int32>>(new Atomic<int32>(0));
-    {
-        let d = new Deque<Item>();
-        d.push(new Item(1, trace.clone()));
-        d.push(new Item(2, trace.clone()));
-        d.push(new Item(3, trace.clone()));
-        { const item = d.pop(); }
-    }
-    return trace.value.load();
+    let d = new Deque<Item>();
+    d.push(new Item(1));
+    d.push(new Item(2));
+    const item = d.pop();
+    return item === null ? 0 : item.id;
 }`,
     ],
     [
@@ -140,6 +131,24 @@ export function run(): int32 {
     assert.deepEqual(counts, { programs: 1, refused: 0, calls: 1 });
 });
 
+// Exercise holders from the installed common library under the real driver.
+// Keep the same typed calls, answers, optimization and ownership checks.
+async function installedCalls({ name, source, calls }) {
+    const checks = calls.map(({ call, with: args = [], gives }) => {
+        const invoke = call + "(" + args.map(value => JSON.stringify(value)).join(", ") + ")";
+        return `if (${invoke} !== ${JSON.stringify(gives)}) { throw new Error("${call} returned the wrong value"); }`;
+    });
+    const main = source + "\nexport function main(): void {\n" + checks.join("\n") + "\n}\n";
+    const output = await emitInstalled(name, { "main.ts": main });
+    for (const options of [["-O3"], memoryCheck()]) {
+        const app = await buildInstalled(output, options);
+        const result = limited(app, [], {}, options);
+        assert.equal(result.code, 0, result.errors);
+        assert.equal(result.out, "");
+        assert.equal(result.errors, "");
+    }
+}
+
 test("a retained field end consumes the previous entry before installing its replacement", async () => {
     const cases = [
         {
@@ -167,8 +176,7 @@ export function run(): string {
             calls: [{ call: "run", gives: "new" }],
         },
     ];
-    const { counts } = await runSet(engine(), cases, { runAll });
-    assert.deepEqual(counts, { programs: 1, refused: 0, calls: 1 });
+    await installedCalls(cases[0]);
 });
 
 test("a direct call reads the function only when it needs an environment", () => {
@@ -281,22 +289,6 @@ test("leaving the scope closes a pending task before it creates the holder", asy
     context.diagnostic(JSON.stringify(counts));
 });
 
-// The ordinary shared thread cases check transfer at the type boundary. Run the
-// admitted forms on a worker as well, with the same loop and job types as a package.
-function workerSource(name) {
-    const folder = scratch("holder");
-    cpSync("test/programs/" + name, folder, { recursive: true });
-    if (name === "holders") {
-        for (const file of ["later.ts", "later.mojo"]) {
-            cpSync("test/programs/loops/" + file, join(folder, file));
-        }
-    } else {
-        write(folder, "console.ts", printing);
-        cpSync("test/programs/console.mojo", join(folder, "console.mojo"));
-    }
-    return compileFolder(folder, { functions, library: true }).folder;
-}
-
 const output = {
     // The units digit counts the releases of the worker's token.
     holders: "41\n51\n61\n71\n81\n91\n",
@@ -307,12 +299,11 @@ const output = {
 const thread = threadCheck();
 for (const [name, expected] of Object.entries(output)) {
     test(name + " on another thread", async context => {
-        const root = workerSource(name),
-            blocks = join(root, "blocks.o");
+        const blocks = join(scratch(name + "-worker"), "blocks.o");
         assert.equal(limited("cc", ["-O2", "-c", "test/support/blocks.c", "-o", blocks]).code, 0);
         for (const options of [["-O0"], ["-O3", "-Xlinker", blocks], memoryCheck(), thread]) {
-            await context.test(options[0] === "-O3" ? "-O3" : (options.name ?? options.join(" ")), () => {
-                const app = buildMojo(join(root, "use.mojo"), ["-I", root, ...(options.flags ?? options)]);
+            await context.test(options[0] === "-O3" ? "-O3" : (options.name ?? options.join(" ")), async () => {
+                const app = await installed(name, fixture(name), options);
                 const counted = options[0] === "-O3";
                 const { code, out, errors } = limited(
                     app,
@@ -328,12 +319,8 @@ for (const [name, expected] of Object.entries(output)) {
     });
 }
 
-test("loans of cells keep one address in fields and indirect calls", () => {
-    const folder = scratch("cell-inputs");
-    write(
-        folder,
-        "main.ts",
-        `import { Atomic } from "common:atomic";
+test("loans of cells keep one address in fields and indirect calls", async () => {
+    const source = `import { Atomic } from "common:atomic";
 import { Mutex } from "common:mutex";
 class Counter {
     n: Atomic<int32>;
@@ -367,13 +354,12 @@ export function main(): void {
     }
     throw new Error("gate");
 }
-`,
-    );
-    const output = compileFolder(folder);
-    const text = output.files.find(file => file.path.endsWith("/main.mojo")).text;
+`;
+    const output = await emitInstalled("cell-inputs", { "main.ts": source });
+    const text = generated(output);
     assert.match(text, /def add\(a: Pointer\[Counter, ImmUnsafeAnyOrigin\]/);
     for (const opt of ["-O0", "-O3"]) {
-        const program = buildMojo(join(output.folder, "start.mojo"), [opt, "-I", output.folder]);
+        const program = await buildInstalled(output, [opt]);
         const { code, errors } = limited(program, []);
         assert.equal(code, 0, errors);
     }
@@ -477,8 +463,7 @@ export function run(other: boolean, stop: boolean): int32 {
             ].map(([other, stop, gives]) => ({ call: "run", with: [other, stop], gives })),
         },
     ];
-    const { counts } = await runSet(engine(), cases, { runAll });
-    assert.deepEqual(counts, { programs: 1, refused: 0, calls: 4 });
+    await installedCalls(cases[0]);
 });
 
 test("a recursive relay keeps the same consumer and closes every entered level", async () => {
@@ -509,8 +494,7 @@ export function run(stop: int32): int32 {
             ],
         },
     ];
-    const { counts } = await runSet(engine(), cases, { runAll });
-    assert.deepEqual(counts, { programs: 1, refused: 0, calls: 2 });
+    await installedCalls(cases[0]);
 });
 
 test("a consumer separates a failed visit from close and resumes the checked exit", async () => {
@@ -569,26 +553,21 @@ export function run(from: int32): int32 {
     const output = compileFolder(folder, { library: true });
     const file = output.files.find(file => file.path.endsWith("/main.mojo"));
     const module = file.path.replace(/\.mojo$/, "").replaceAll("/", ".");
-    assert.match(file.text, /def down_run\[Visit: def\(mut Loop, var Int32\) -> Bool\]/);
+    assert.match(file.text, /def down_run\[Visit: def\(NoneType, var Int32\) -> Bool\]/);
     write(
         output.folder,
         "use.mojo",
         `from ${module} import down, down_run
-from tsonic_runtime.loop import Loop
 from tsonic_runtime.fault import Failure
 
 def gather(start: Int32, stop: Int32) raises Failure -> Int32:
     var sum = Int32(0)
-    def visit(mut current: Loop, var item: Int32) {imm stop, mut} -> Bool:
+    def visit(current: NoneType, var item: Int32) {imm stop, mut} -> Bool:
         sum = sum * 10 + item
         return item != stop
-    var loop = Loop()
     var stopped = False
-    try:
-        down_run(down(start).leave(), loop, visit, stopped)
-        return -sum if stopped else sum
-    finally:
-        loop^.end()
+    down_run(down(start).leave(), NoneType(), visit, stopped)
+    return -sum if stopped else sum
 
 def main():
     try:

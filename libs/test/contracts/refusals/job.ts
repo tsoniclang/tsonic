@@ -1,13 +1,19 @@
 import { Arc } from "common:arc";
 import { Atomic } from "common:atomic";
-import { Rc } from "common:rc";
 import { scope } from "common:threads";
+import { Send } from "lang:capabilities";
 
-function make(done: owned<Rc<Atomic<uint32>>>): () => void {
-    return move(() => { done.value.fetchAdd(1); });
+type Job = (() => void) & Send;
+
+function make(done: owned<Arc<Atomic<uint32>>>): Job {
+    return move(() => {
+        done.value.fetchAdd(1);
+    });
 }
 
-function forward(job: owned<() => void>): () => void { return move(job); }
+function forward(job: owned<Job>): Job {
+    return move(job);
+}
 
 export function main(): void {
     const done = new Arc<Atomic<uint32>>(new Atomic<uint32>(0));

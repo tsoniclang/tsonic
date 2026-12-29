@@ -13,6 +13,20 @@ const { frameSource, withCaseDriver } = await import(
 // Install the selected driver before the first library seals the sources.
 export const caseAPI = withCaseDriver(api, frameSource);
 
+// The module cases name these operations in their own declarations.
+function fixtureName(source, name, method) {
+    if (source === "native.ts" && name === "get") {
+        return method ? "echo" : "forward";
+    }
+    if (source === "native.ts" && name === "pass") {
+        return "same";
+    }
+    if (source === "entry" && name === "read") {
+        return "truth";
+    }
+    return name === "abs(int32)" ? "magnitude" : name === "abs(boolean)" ? "truth" : name;
+}
+
 export function links(request, options) {
     const functions = providers(api, request);
     const later = functions.find(
@@ -24,10 +38,24 @@ export function links(request, options) {
         api.linkValue(options, "task", 1);
         api.linkValue(options, "same", 0);
     }
-    const native = functions.filter(
-        site => site.id.startsWith("boundary#") || (site.instance === "app" && site.source === "boundary"),
+    // The retention control forwards its owned input unchanged.
+    const forward = functions.find(
+        site =>
+            site.id === "entry#foreign" ||
+            (site.instance === "app" && site.source === "entry" && site.name === "foreign"),
     );
-    for (const { id, method, name: declared, constructs, declaringClass } of native) {
+    if (forward) {
+        api.linkFunction(options, forward.id, "native", "./boundary.mjs", "named", "same");
+    }
+    const native = functions.filter(
+        site =>
+            site.id.startsWith("boundary#") ||
+            (site.instance === "app" &&
+                (site.source === "boundary" ||
+                    site.source === "native.ts" ||
+                    (site.source === "entry" && site.name === "read"))),
+    );
+    for (const { id, method, name: declared, constructs, declaringClass, source } of native) {
         const operation = id.startsWith("boundary#")
             ? id.slice("boundary#".length)
             : constructs
@@ -35,7 +63,7 @@ export function links(request, options) {
               : declared;
         const make = constructs || operation.endsWith(".constructor");
         const name = make ? operation.split(".")[0] : operation.split(".").at(-1);
-        const symbol = name === "abs(int32)" ? "magnitude" : name === "abs(boolean)" ? "truth" : name;
+        const symbol = fixtureName(source, name, method);
         api.linkFunction(
             options,
             id,
@@ -45,7 +73,7 @@ export function links(request, options) {
             symbol,
         );
     }
-    return native.length !== 0;
+    return forward !== undefined || native.length !== 0;
 }
 
 export async function emit(program, root, names) {
@@ -58,7 +86,7 @@ export async function emit(program, root, names) {
     const native = links(request, options);
     const { project, diagnostic, internal } = api.emitJavaScript(request, options);
     if (diagnostic !== null) {
-        return { failed: diagnostic.code + " " + diagnostic.message + (internal ? ": " + internal.cause.message : "") };
+        return { failed: diagnostic.code + " " + diagnostic.message + (internal ? ": " + internal.cause.stack : "") };
     }
     const folder = join(await caseFolder(), "out");
     const extra = new Map();

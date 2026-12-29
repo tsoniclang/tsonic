@@ -119,6 +119,7 @@ test("a native write is visible when the call fails", () => {
     writeFileSync(
         join(at, "src/main.ts"),
         [
+            'import { unsafe } from "lang:unsafe";',
             'import { change } from "acme.change";',
             "export function main(): void {",
             '    let value = "first";',
@@ -156,7 +157,7 @@ function use(name, value = "", module = "acme") {
         name +
         ' } from "' +
         module +
-        '";\nexport function main(): void { unsafe(() => ' +
+        '";\nimport { unsafe } from "lang:unsafe";\nexport function main(): void { unsafe(() => ' +
         name +
         "(" +
         value +
@@ -206,6 +207,7 @@ test("descriptions distinguish defaulted keywords, no result and nested element 
         "accepted",
         doc,
         [
+            'import { unsafe } from "lang:unsafe";',
             'import { take, triple, done } from "acme";',
             "export function main(): void {",
             "    const items: (int32 | null)[] = [1, null];",
@@ -252,6 +254,7 @@ function dualImports(first, second) {
     return [
         'import { ping } from "' + first + '";',
         'import { ping as other } from "' + second + '";',
+        'import { unsafe } from "lang:unsafe";',
         "export function main(): void { unsafe(() => ping()); unsafe(() => other()); }",
     ].join("\n");
 }
@@ -292,7 +295,8 @@ test("the first demanded implementation reports its call site and unused declara
         writeFileSync(
             join(at, "src", name + ".ts"),
             `import { attr, native } from "lang:attributes";
-attr(native({ fails: false, requires: "nothing", thread: "program" }));
+import { ${name} as nativeCall } from "./${name}.mojo";
+attr(native({ binds: nativeCall, fails: false, requires: "nothing", thread: "program" }));
 export declare function ${name}(): void;
 `,
         );
@@ -368,7 +372,8 @@ function nativeInput(name, declaration, body, source) {
     put(
         "edge.ts",
         `import { attr, native } from "lang:attributes";
-attr(native({ fails: false, thread: "program", requires: "nothing" }),
+import { check as nativeCheck } from "./edge.mojo";
+attr(native({ binds: nativeCheck, fails: false, thread: "program", requires: "nothing" }),
     { value: native({ escapes: "no" }) });
 export declare function check(value: ${declaration}): void;`,
     );
@@ -467,7 +472,8 @@ test("a method can consume another instance of Self", () => {
     writeFileSync(
         file("clock.ts"),
         `import { attr, native } from "lang:attributes";
-attr(native({ category: "owner", release: "platform" }), {
+import { Meter as nativeMeter } from "./clock.mojo";
+attr(native({ binds: nativeMeter, category: "owner", release: "platform" }), {
     constructor: native({ fails: false, requires: "nothing", thread: "program" }),
     accept: native({ fails: false, requires: "nothing", thread: "program", receiver: { escapes: "no" } })
 });
@@ -490,7 +496,7 @@ test("a program without a pixi environment names the missing search path", () =>
     cpSync("test/reader/forms", at, { recursive: true });
     writeFileSync(
         join(at, "src/main.ts"),
-        'import { flip } from "acme.numbers"; export function main(): void { unsafe(() => flip(true)); }',
+        'import { unsafe } from "lang:unsafe"; import { flip } from "acme.numbers"; export function main(): void { unsafe(() => flip(true)); }',
     );
     const path = dirname(process.env.TSONIC_MOJO ?? "mojo");
     const options = { cwd: at, env: { ...process.env, PATH: path + ":" + process.env.PATH } };
@@ -523,6 +529,7 @@ for (const [name, parameters, type] of [
         writeFileSync(
             join(at, "src/main.ts"),
             [
+                'import { unsafe } from "lang:unsafe";',
                 'import { change } from "acme.change";',
                 "export function main(): void {",
                 "    const xs: int32[] = [3];",
@@ -553,6 +560,7 @@ test("a package accepts read spans with inferred, declared and explicit origins"
     writeFileSync(
         join(at, "src/main.ts"),
         [
+            'import { unsafe } from "lang:unsafe";',
             'import { declared, explicit, inferred } from "acme.read";',
             "export function main(): void {",
             "    const xs: int32[] = [3];",

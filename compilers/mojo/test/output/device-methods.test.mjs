@@ -1,7 +1,10 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import * as api from "@tsonic/mojo";
-const { describe, nameAll } = await import(new URL("statements.mjs", import.meta.resolve("@tsonic/host/build")));
+const { inlineDeclarations } = await import(
+    new URL("../test/program/build.mjs", import.meta.resolve("@tsonic/host/build"))
+);
+const { describe } = await import(new URL("statements.mjs", import.meta.resolve("@tsonic/host/build")));
 
 function projectOf(text) {
     const project = api.createProject(false);
@@ -13,9 +16,10 @@ function projectOf(text) {
     return project;
 }
 
-function emit(project, options) {
+function emit(project, options, link) {
     const result = api.checkSource(project);
     assert.ok(result.program, JSON.stringify([result.issue, result.limit, result.diagnostics]));
+    link?.(result.program, options);
     api.selectEntry(options, 0);
     return api.emitMojo(result.program, options);
 }
@@ -74,44 +78,38 @@ export function choose<T extends uint32 | int32>(self: Lane, value: T, site: uin
     observe(site);
     return value;
 }`;
-    api.addModule(project, "app", "edge.ts", Buffer.from(edge));
     api.addModule(project, "app", "helper.ts", Buffer.from(helper));
     const pure = { fails: false, reenters: false, thread: "any", requires: "nothing" };
     const device = { ...pure, device: true, types: [{ takes: "any" }], receiver: {} };
-    nameAll(
-        api,
-        project,
-        { instance: "app", module: "edge.ts" },
-        edge,
-        [
-            {
-                name: "each",
-                facts: {
-                    ...pure,
-                    thread: "program",
-                    inputs: [{ escapes: "no", accepts: "kernel", calls: ["during", "repeated"] }],
-                },
+    const declarations = [
+        {
+            name: "each",
+            facts: {
+                ...pure,
+                thread: "program",
+                inputs: [{ escapes: "no", accepts: "kernel", calls: ["during", "repeated"] }],
             },
-            { name: "Lane", facts: { category: "value", device: true } },
-            {
-                name: "Lane.pick",
-                facts: { ...device, deviceBody: "chosen", devicePlace: true, inputs: [{ escapes: "no" }] },
-            },
-            { name: "Lane.shared", facts: { ...device, deviceRole: "shared", inputs: [] } },
-            { name: "observe", facts: { ...pure, device: true, inputs: [{}] } },
-        ].map(row => ({ ...row, id: "test#" + row.name })),
-    );
+        },
+        { name: "Lane", facts: { category: "value", device: true } },
+        {
+            name: "Lane.pick",
+            facts: { ...device, deviceBody: "chosen", devicePlace: true, inputs: [{ escapes: "no" }] },
+        },
+        { name: "Lane.shared", facts: { ...device, deviceRole: "shared", inputs: [] } },
+        { name: "observe", facts: { ...pure, device: true, inputs: [{}] } },
+    ];
+    api.addModule(project, "app", "edge.ts", Buffer.from(inlineDeclarations(edge, declarations)));
     const options = api.createOptions();
-    api.linkClass(options, "test#Lane", "gpu_test", "Lane");
-    for (const [name, owner, member] of [
-        ["each", "", "each"],
-        ["Lane.shared", "Lane", "shared"],
-        ["observe", "", "observe"],
-    ]) {
-        api.linkFunction(options, "test#" + name, "gpu_test", owner, member);
-        api.linkNeeds(options, false);
-    }
-    const { project: output, diagnostic } = emit(project, options);
+    const { project: output, diagnostic } = emit(project, options, (program, links) => {
+        const lane = api.externalClasses(program).find(site => site.name === "Lane");
+        api.linkClass(links, lane.id, "gpu_test", "Lane");
+        for (const site of api.externals(program)) {
+            if (site.name === "each" || site.name === "observe" || site.name === "shared") {
+                api.linkFunction(links, site.id, "gpu_test", site.name === "shared" ? "Lane" : "", site.name);
+                api.linkNeeds(links, false);
+            }
+        }
+    });
     assert.ok(output, JSON.stringify(diagnostic));
     const text = output.files.map(file => file.text).join("\n");
     const sites = [...text.matchAll(/\.shared\[UInt32, 4, (\d+)\]/g)].map(match => match[1]);

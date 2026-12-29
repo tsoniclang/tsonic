@@ -1612,11 +1612,11 @@ the address or obtains an address through an integer.
   duplicate, elision, combining or read before a write. Require a provider
   which can do this on the supported machine. Volatile neither makes a
   software race safe nor supplies a device barrier.
-* In `common:threads` export the five ordinary uint8 constants of the concurrency contract
-  in order from 0 through 4. Dispatch `fence(order)` on the four legal
-  values. Reject Relaxed and every other value before crossing the
-  boundary. The library accepts a uint8 value at run time. Atomic calls
-  separately require a compile-time constant. A release fence precedes
+* Export the five fixed order tags from `common:atomic`. Provide a
+  `fence(order)` overload for each of Acquire, Release, AcqRel and SeqCst.
+  Reject Relaxed, missing orders and ordinary numbers at compile time.
+  The implementation supplies the corresponding constant order to the
+  primitive. A release fence precedes
   publication and an acquire fence follows the read that observes it.
   Without an atomic communication between threads, two fences transfer
   nothing. A stronger fence is allowed. No user callback, blocking,
@@ -1664,9 +1664,15 @@ counter. Only the second writes one line through the standard output
 stream. This checks both releases after the caller has returned without
 opening a new slot during shutdown. A diagnostic must be reported
 at compilation. Check any required hint as well. A missing JavaScript provider
-gives JS_PROVIDER. Layout, words and mapped import @tsonic/pointers.
-Its package excludes JavaScript, so require LINK07 and the package
-message in jsMessage before the provider stage. Never simulate a
+gives JS_PROVIDER when the program passes shared checks. On JavaScript the
+process slot in slot-release fails SEND01 first. Its cleanup calls a host
+stream operation with no transfer guarantee. Run the non-cancelling queue
+checks in channel-queue on every target. The cancellation races in
+channel-async and channel-drops require ordinary release of an owned task,
+which JavaScript rejects with JS_ASYNC01.
+Layout, words and mapped import @tsonic/pointers. Its package excludes
+JavaScript. Require LINK09 at the package import with its available targets
+even if a separate platform import also fails. Never simulate a
 thread, raw memory or a native layout to make the test pass.
 
 The target runner enforces each record's timeout on the whole process
@@ -1703,13 +1709,14 @@ and count that as a failure. No test assumes a scheduler delay.
   suspension, packing and width diagnostics. Reuse the failing spawn,
   channel, slot and condition programs under `threads/`. Check positive
   capability proofs in `claims.ts` and `mobile.ts`. In `fence.ts` require
-  the library to reject Relaxed on a native target. This is a thrown
-  argument error because the order is a uint8 value.
+  the compiler to reject Relaxed on every target because no overload
+  accepts that order tag.
 
 The mapped program uses an unimplemented address declaration in
 `values/address/js.ts` where there is no raw address provider. The package diagnostic takes precedence over that declaration. In `refusals/group.ts`, passing the group to a helper is
 ORIGIN02. In `refusals/job.ts` start the worker in the scope body after
-a helper builds and another returns the job. The group stays local.
+a helper builds and another returns the job. Both signatures preserve
+the job's `Send` guarantee. The group stays local.
 
 ## Public value, ownership and service libraries
 
@@ -1950,7 +1957,7 @@ of the cross-target launch result.
 | `os/host.ts` calls the three matching `platform:os` functions for VM, CPU and interface samples. Rust supplies the result types but builds the samples in the Rust owner. | `os/host.rust.ts` keeps one Mach host port per process for the Rust sampling calls. The Rust interface walker yields an address at a time. Assign one index to each interface name in that snapshot. |
 | `process/host.ts` defines three functions. Each calls the matching operation in `platform:process` for mask access, signal subscription or release. Rust lacks those three exports. | `process/host.rust.ts` serializes process-wide mask changes and reads Linux status without changing the mask. Keep the signal slots and raw files in the native-only owner in `process/subscriptions.ts`. Keep the slots alive across handler restoration. Only the service imports its descriptor operation. Keep the native file private to the registration owner. Return the endpoint after adoption to local callers. |
 | `collections/seed.ts` uses a fixed seed and scalar iteration during evaluation. | `collections/seed.rust.ts` obtains a process seed from the Rust host and delegates mixing to the shared block reader over UTF-8 bytes. Evaluation has no host randomness. |
-| `text/units.ts` walks scalar boundaries using UTF-16 source units in evaluation. | `text/units.rust.ts` re-exports native access, slicing and scalar construction and selects UTF-8 byte offsets because Rust strings use UTF-8. |
+| `text/units.ts` walks scalar boundaries using UTF-16 source units in evaluation. The function `usesUtf16()` reports the offset unit of the selected implementation. An exported constant would have to agree across targets. | `text/units.rust.ts` re-exports native access, slicing and scalar construction and selects UTF-8 byte offsets because Rust strings use UTF-8. |
 
 For process masks and signals, machine samples, child processes and
 filesystem watches, the C# and Mojo callers import one relative owner.

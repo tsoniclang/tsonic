@@ -27,6 +27,7 @@ import { ProgramRows } from "../rows/program.js";
 import { direct, Facts, Pending } from "../applications/pending.js";
 import { Expansion } from "../applications/instantiate.js";
 import { checkRefused } from "../templates/remaining.js";
+import { Sources } from "../templates/sources.js";
 import { Templates } from "../templates/templates.js";
 import { Workers } from "./workers.js";
 
@@ -57,6 +58,17 @@ function deliver(
 }
 
 export class Bodies {
+    observe(this: mut<Bodies>): void {
+        this.templates.sources.retired = new Arena<Source>();
+    }
+
+    intoSources(this: owned<Bodies>): Sources {
+        const empty = new Sources();
+        const retained = move(this.templates.sources);
+        this.templates.sources = move(empty);
+        return move(retained);
+    }
+
     private pending: Pending;
     // The constants of bodies that are only checked.
     private hidden: Arena<Constant>;
@@ -123,6 +135,11 @@ export class Bodies {
                 return false;
             }
             this.blame(key, before, reports);
+            // A failed projection can leave some of the caller's layouts without loan positions.
+            // Collect other requests, but do not publish or verify an incomplete group.
+            if (bodies === null) {
+                sound = false;
+            }
             this.pending.add(first, move(bodies));
         }
         return sound;

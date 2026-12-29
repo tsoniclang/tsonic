@@ -1,6 +1,6 @@
-import type { OperatorBound } from "../../types/formation/bounds.js";
+import { OperatorBound } from "../../types/formation/bounds.js";
 import type { NumericOperator } from "../../syntax/tokens/operators.js";
-import { requiredOperator, operatorEvidence, missingOperator, type OperatorEvidence } from "./contracts.js";
+import { requiredOperator, type OperatorUse, type OperatorEvidence } from "./contracts.js";
 import { ScalarCalls } from "./scalar-calls.js";
 import { PairIndex } from "../../base/identity/pair-index.js";
 import type { Bindings } from "../../names/resolution/scopes.js";
@@ -436,39 +436,55 @@ export class Headers {
         return this.members.contracts.atHead(head);
     }
 
+    operatorClaim(index: uint32): OperatorBound | null {
+        return this.members.contracts.operatorClaim(index);
+    }
+
+    operatorMatches(
+        this: mut<Headers>,
+        bindings: Bindings,
+        use: OperatorUse,
+        reports: mut<Reports>,
+    ): List<OperatorEvidence> {
+        return use.candidates(bindings, this.table, this.formation, reports);
+    }
+
+    private operand(
+        this: mut<Headers>,
+        type: TypeId,
+        filled: Filled,
+        site: Span,
+        reports: mut<Reports>,
+    ): TypeId | null {
+        const enclosing = filled.enclosing;
+        const scope = filled.scope;
+        const outer = enclosing === null ? type : this.project(enclosing, type, reports, site);
+        return outer === null || scope === null ? outer : this.project(scope, outer, reports, site);
+    }
+
+    applyBound(
+        this: mut<Headers>,
+        bound: OperatorBound,
+        filled: Filled,
+        site: Span,
+        reports: mut<Reports>,
+    ): OperatorBound | null {
+        const right = bound.right.same(bound.left) ? filled.actual : this.operand(bound.right, filled, site, reports);
+        if (right === null) {
+            return null;
+        }
+        const result = bound.result.same(bound.left)
+            ? filled.actual
+            : this.operand(bound.result, filled, site, reports);
+        return result === null ? null : new OperatorBound(bound.requirement, filled.actual, right, result);
+    }
+
     operatorFor(left: TypeId, operator: NumericOperator, right: TypeId): OperatorBound | null {
         return requiredOperator(this.table, left, operator, right);
     }
 
-    operator(
-        this: mut<Headers>,
-        bindings: Bindings,
-        operator: NumericOperator,
-        left: TypeId,
-        right: TypeId,
-        site: Span,
-        reports: mut<Reports>,
-    ): OperatorEvidence | null {
-        return operatorEvidence(bindings, this.table, this.formation, operator, left, right, site, reports);
-    }
-
-    // The first operator or interface in the bounds that the type does not implement.
-    missing(this: mut<Headers>, bindings: Bindings, filled: Filled, site: Span, reports: mut<Reports>): NodeId | null {
+    missingInterface(this: mut<Headers>, filled: Filled, site: Span, reports: mut<Reports>): NodeId | null {
         const variable = this.table.parameter(filled.parameter.declaration, filled.parameter.position);
-        const missing = missingOperator(
-            bindings,
-            this.table,
-            this.formation,
-            variable,
-            filled.actual,
-            filled.enclosing,
-            filled.scope,
-            site,
-            reports,
-        );
-        if (missing !== null) {
-            return missing;
-        }
         const claims: borrow<Contracts> = this.members.contracts;
         const index = claims.groupIndex(variable);
         if (index === null) {

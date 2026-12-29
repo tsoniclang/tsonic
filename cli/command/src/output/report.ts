@@ -14,7 +14,7 @@ import { isFile, shown } from "../package/sources";
 import { Collecting } from "../project/collect";
 import { joined } from "../settings/paths";
 import { FileText, Finding } from "./finding";
-import { sentenceOf } from "./messages";
+import { sentenceOf } from "@public/messages";
 import { Place, placeIn } from "./place";
 
 function placed(path: string, place: Place | null): string {

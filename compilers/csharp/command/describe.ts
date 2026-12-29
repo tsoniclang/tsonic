@@ -41,6 +41,7 @@ export class References {
                 return;
             }
             let inputs = new Inputs(sdk, path);
+            this.sources.prepare(question);
             this.providers.imports(inputs);
             this.read(inputs, question, answer);
         } catch (error) {

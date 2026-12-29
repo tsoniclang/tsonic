@@ -27,10 +27,12 @@ export function projectPath(path: string): string {
 export class RawSources {
     files: Map<string, string>;
     references: string[];
+    usings: string;
 
     constructor() {
         this.files = new Map<string, string>();
         this.references = [];
+        this.usings = "";
     }
 
     add(this: mut<RawSources>, path: string, digest: string): void {
@@ -50,6 +52,9 @@ export class RawSources {
         for (const file of this.files) {
             hashes.push(file.value);
         }
+        if (!this.usings.isEmpty()) {
+            hashes.push(content(this.usings.toBytes()));
+        }
         return content(hashes.join("\n").toBytes());
     }
 }
@@ -67,13 +72,17 @@ export function rawTarget(rows: mut<string[]>, digest: string | null, raw: RawSo
     if (digest !== null) {
         input(rows, "generated/RawStorage.cs", digest);
     }
+    if (!raw.usings.isEmpty()) {
+        input(rows, "generated/RawUsings.cs", content(raw.usings.toBytes()));
+    }
     for (const file of raw.files) {
         input(rows, projectPath(relative(folder, file.key)), file.value);
     }
     rows.push('    <Compile Remove="@(_TsonicUnit)" MatchOnMetadata="FullPath" MatchOnMetadataOptions="PathLike" />');
     rows.push("  </ItemGroup>");
-    const steps = native ? "ResolveTargetingPackAssets;GenerateGlobalUsings" : "ResolveTargetingPackAssets";
-    rows.push(`  <Target Name="_TsonicStorage" BeforeTargets="ResolveAssemblyReferences" DependsOnTargets="${steps}">`);
+    rows.push(
+        '  <Target Name="_TsonicStorage" BeforeTargets="ResolveAssemblyReferences" DependsOnTargets="ResolveTargetingPackAssets">',
+    );
     rows.push('    <GetFileHash Files="@(_TsonicUnit)" Algorithm="SHA256">');
     rows.push('      <Output TaskParameter="Items" ItemName="_TsonicChecked" />');
     rows.push("    </GetFileHash>");
@@ -82,9 +91,6 @@ export function rawTarget(rows: mut<string[]>, digest: string | null, raw: RawSo
     );
     rows.push("    <ItemGroup>");
     if (native) {
-        rows.push(
-            `      <_TsonicUsings Include="$(GeneratedGlobalUsingsFile)" Condition="'@(Using)' != '' and Exists('$(GeneratedGlobalUsingsFile)')" />`,
-        );
         for (const path of raw.references) {
             const file = projectPath(relative(folder, path));
             rows.push(`      <_TsonicFramework Include="$(MSBuildThisFileDirectory)${file}" />`);
@@ -95,9 +101,7 @@ export function rawTarget(rows: mut<string[]>, digest: string | null, raw: RawSo
         );
     }
     rows.push("    </ItemGroup>");
-    rows.push(
-        '    <Csc Sources="@(_TsonicChecked);@(_TsonicUsings)" References="@(_TsonicFramework)" TargetType="Library"',
-    );
+    rows.push('    <Csc Sources="@(_TsonicChecked)" References="@(_TsonicFramework)" TargetType="Library"');
     rows.push(
         '         AllowUnsafeBlocks="true" NoConfig="true" NoStandardLib="true" Deterministic="true" Optimize="true"',
     );

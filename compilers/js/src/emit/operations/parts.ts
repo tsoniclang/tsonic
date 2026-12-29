@@ -224,8 +224,10 @@ function elements(frame: mut<Frame>, source: Source, homes: Homes, id: Operation
 // checkPart(xs.length, 0, at, …); const low = { data: xs, start: 0, count: at }; const high = { … };
 function halves(frame: mut<Frame>, source: Source, homes: Homes, id: OperationId, operation: Split): void {
     const loan = operation.source;
-    const value = behind(frame, source, loan);
-    const at = operand(frame, source, operation.at);
+    const base = behind(frame, source, loan);
+    const value = frame.keep(base, null);
+    const cut = operand(frame, source, operation.at);
+    const at = frame.keep(cut, null);
     const whole = new Whole(frame, source, source.slot(loan).type, value);
     if (operation.fails) {
         const zero = integer(frame.link.tree, 0);

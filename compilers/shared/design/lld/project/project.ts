@@ -13,6 +13,7 @@ import { ProjectInput } from "./input-data.js";
 import { Wanted } from "./wanted.js";
 
 export class Progress {
+    inspecting: boolean;
     problems: Problems | null;
     reports: Reports | null;
     collection: Collection;
@@ -35,6 +36,9 @@ export class Progress {
 }
 
 export class SourceProject {
+    observe(this: mut<SourceProject>): void {
+        design();
+    }
     input: ProjectInput;
 
     constructor(application: boolean) {

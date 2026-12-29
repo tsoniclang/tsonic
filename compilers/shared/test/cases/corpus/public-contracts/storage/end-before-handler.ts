@@ -13,12 +13,11 @@ class Trace {
 
 import { allocate, put, end, free } from "lang:storage";
 import { drop } from "lang:classes";
+import { started } from "./boundary";
 
-
-// The error escapes when the pending task closes, as allowed for a release in a drop hook.
-async function tick(): Task<void> {}
-async function pending(): Task<void> {
-    try { await tick(); }
+// The hook finishes normally. Releasing the suspended sequence runs its failing finalizer.
+function* pending(): Sequence<int32> {
+    try { yield 1; }
     finally { throw new Error("close"); }
 }
 class Item {
@@ -27,7 +26,7 @@ class Item {
     constructor(trace: Trace, id: int32) { this.trace = trace; this.id = id; }
     @drop close(this: mut<Item>): void {
         this.trace.add(this.id);
-        if (this.id === 2) { const ticket = pending(); }
+        if (this.id === 2) { const items = started(pending()); }
     }
 }
 export function run(): int32 {

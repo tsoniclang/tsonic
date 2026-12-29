@@ -1,3 +1,5 @@
+import type { Lexeme } from "../tokens/scan.js";
+import type { List } from "../../platform/list.js";
 import { Id } from "../../base/identity/id.js";
 import { Table } from "../../base/identity/table.js";
 import { TextIndex } from "../../base/text/text-index.js";
@@ -13,6 +15,7 @@ import { Module, ModulePath, TextLiteral, type Production } from "../nodes/produ
 
 // All positions here are local to this file. Only the project assigns global node ids.
 export class FileTree {
+    lexemes: List<Lexeme> | null;
     readonly source: UnitSource;
     readonly complete: boolean;
     // One row for each node: its text, the size of its subtree, and its children in `offsets`.
@@ -29,6 +32,7 @@ export class FileTree {
     constructor(source: owned<UnitSource>, complete: boolean, width: uint32, items: uint32) {
         const extent = new Span(source.key(), 0, source.text().length);
         this.source = move(source);
+        this.lexemes = null;
         this.complete = complete;
         this.starts = new Uint32Vector(0xffff_ffff);
         this.ends = new Uint32Vector(0xffff_ffff);

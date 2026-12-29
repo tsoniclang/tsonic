@@ -189,14 +189,8 @@ This is the complete list. `test/architecture/structure.test.mjs` compares it wi
     runtime/                the complete package copied into each output
       fault.mojo            the error of the language
       async/                tasks, suspension and threads
-        epoll.mojo            Linux event source
-        events.mojo           shutdown and uncaught failure delivery
         inbox.mojo            delivery between threads
-        kqueue.mojo           macOS event source
-        loop.mojo             native executor storage
-        poller.mojo           event readiness
         pool.mojo             worker transfers and joins
-        callback.mojo         the common end of a native callback
         producer.mojo         a synchronous sequence from a native file
         frame.mojo            the frame of a body that waits, tasks and async sequences
         task.mojo             results from native code, tasks in a block
@@ -310,6 +304,7 @@ This is the complete list. `test/architecture/structure.test.mjs` compares it wi
         kernels.test.mjs        device variants, captures, operations and queue recovery on the card
       command/                package inputs and native bindings (fixtures)
         command.test.mjs        packages that the command builds
+        installed.mjs           installed projects, emission and native builds for compiler tests
         providers.mjs           driver, host and library provider tests in the same command run
         language-inputs.test.mjs  common language declarations and links
         contract.test.mjs       shared checks with the invented and actual targets

@@ -1,3 +1,4 @@
+import assert from "node:assert/strict";
 import test from "node:test";
 import { adapter, caseEngine } from "../../support/adapter.mjs";
 import { joined } from "../../support/build.mjs";
@@ -117,11 +118,17 @@ export function run(): int32[] {
         await runSet(tool, [example], {
             runAll(rows) {
                 const text = rows[0].output.files.map(file => file.text).join("\n");
-                const calls = (text.match(/try \{ F\d+\(ref v\d+\); \} catch \(Fault failure\)/g) ?? []).length;
-                context.diagnostic(count + " owners, " + calls + " hook calls");
-                if (calls !== count) {
-                    throw Error("Expected " + count + " calls, saw " + calls);
-                }
+                const calls = [...text.matchAll(/try \{ M0\.end\(ref x(\d+)\); \} catch \(Fault failure\)/g)];
+                context.diagnostic(count + " owners, " + calls.length + " hook calls");
+                assert.deepEqual(
+                    calls.map(match => Number(match[1])).sort((a, b) => a - b),
+                    Array.from({ length: count }, (_, i) => i),
+                    text
+                        .split("\n")
+                        .filter(line => line.includes("catch (Fault"))
+                        .slice(0, 3)
+                        .join("\n"),
+                );
                 return runAll(rows);
             },
         });

@@ -280,10 +280,10 @@ the applicable limit is a defect.
 
 Decision for `cuts`, limit 3.00. A successful pair of searches
 produces two positions. Each keeps its source reachable.
-The slice checks that both positions fit this text and are ordered,
-then counts UTF-8 bytes directly. The C# control uses two integer
-offsets into one managed string and a span. Neither side copies the
-substring. Keep the ordinary limit for `largeCut`.
+The ordinary `common:text` operations check position identity and order,
+slice the string and count UTF-8 bytes. Measure the cost of that path
+against two offsets and a span over one managed string. Keep the
+ordinary limit for `largeCut`.
 
 Decision for `labelledBreak`, limit 2.95. The explicit copy of a Shared
 element takes a strong claim. Both loop exits release it. A hand CLR

@@ -2,9 +2,7 @@ import { expandOrigins } from "../../types/relations/origin-projection.js";
 import { OperatorRequirement } from "../../names/declarations/core.js";
 import { type NumericOperator, opAdd, operatorSlot } from "../../syntax/tokens/operators.js";
 import { OperatorBound } from "../../types/formation/bounds.js";
-import { type TypeRange, noArguments } from "../../types/rows/type-rows.js";
 import { scalarCount } from "../../types/builtins/open-numbers.js";
-import { issueBOUND01 } from "../../diagnostics/codes.js";
 import {
     is,
     move,
@@ -48,12 +46,12 @@ import type { SignatureFormation } from "../types/annotations.js";
 export class OperatorEvidence implements ImplicitlyCopyable {
     readonly result: TypeId;
     readonly method: DeclarationId | null;
-    readonly actuals: TypeRange;
+    readonly scope: Environment | null;
 
-    constructor(result: TypeId, method: DeclarationId | null, actuals: TypeRange) {
+    constructor(result: TypeId, method: DeclarationId | null, scope: Environment | null) {
         this.result = result;
         this.method = method;
-        this.actuals = actuals;
+        this.scope = scope;
     }
 }
 
@@ -176,91 +174,6 @@ function join(types: Types, record: TypeId, fields: mut<RecordFields>): boolean 
     return same;
 }
 
-// Infer a static method's own binders from both inputs. Recheck the projected
-// signature exactly, including repeated occurrences of a binder.
-function operatorMethod(
-    bindings: Bindings,
-    types: mut<Types>,
-    formation: mut<SignatureFormation>,
-    method: DeclarationId,
-    left: TypeId,
-    right: TypeId,
-    site: Span,
-    reports: mut<Reports>,
-): OperatorEvidence | null {
-    const definition = bindings.definition(method);
-    const signature = formation.annotations.get(definition);
-    if (signature === null || types.parameterCount(signature) !== 2 || types.hasNonReadInput(signature)) {
-        return null;
-    }
-    const origins = types.resultBinding(signature);
-    if (!origins.access.value() || origins.count() !== 0) {
-        return null;
-    }
-    const arity = typeParameterCount(bindings.syntax(), definition);
-    if (arity === 0) {
-        return types.parameterType(signature, 0).same(left) && types.parameterType(signature, 1).same(right)
-            ? new OperatorEvidence(types.resultType(signature), method, noArguments)
-            : null;
-    }
-    if (!reports.admitWork(chargeConformance, arity, site)) {
-        return null;
-    }
-    let variables = new PairIndex();
-    let patterns = new IdList<TypeRow>();
-    let values = new IdList<TypeRow>();
-    patterns.append(types.parameterType(signature, 1));
-    patterns.append(types.parameterType(signature, 0));
-    values.append(right);
-    values.append(left);
-    while (patterns.count() !== 0) {
-        const pattern = patterns.pop();
-        const actual = values.pop();
-        if (types.kind(pattern).same(kindVariable) && types.variable(pattern).declaration.same(method)) {
-            const previous = variables.insert(types.variable(pattern).position, 0, actual.position);
-            if (previous !== null && previous !== actual.position) {
-                return null;
-            }
-            continue;
-        }
-        if (pattern.same(actual)) {
-            continue;
-        }
-        if (!sameHead(types, pattern, actual)) {
-            return null;
-        }
-        const width = types.argumentCount(pattern);
-        if (width !== types.argumentCount(actual) || !reports.admitWork(chargeConformance, width, site)) {
-            return null;
-        }
-        for (let i: uint32 = 0; i < width; i += 1) {
-            patterns.append(types.argument(pattern, i));
-            values.append(types.argument(actual, i));
-        }
-    }
-    let argumentsList = new IdList<TypeRow>();
-    for (let i: uint32 = 0; i < arity; i += 1) {
-        const found = variables.lookup(i, 0);
-        if (found === null) {
-            return null;
-        }
-        argumentsList.append(new Id<TypeRow>(found));
-    }
-    const scope = formation.substitutions.bind(types, method, argumentsList, reports, site);
-    if (scope === null) {
-        return null;
-    }
-    const applied = formation.substitutions.project(types, scope, signature, reports, site);
-    if (
-        applied === null ||
-        !types.parameterType(applied, 0).same(left) ||
-        !types.parameterType(applied, 1).same(right)
-    ) {
-        return null;
-    }
-    return new OperatorEvidence(types.resultType(applied), method, scope.actuals);
-}
-
 export function requiredOperator(
     types: Types,
     left: TypeId,
@@ -275,123 +188,164 @@ export function requiredOperator(
     }
 }
 
-// Look up the two operand families once for each ordered pair. The expected result
-// never breaks a tie. A requirement can supply evidence only for an open parameter.
-export function operatorEvidence(
-    bindings: Bindings,
-    types: mut<Types>,
-    formation: mut<SignatureFormation>,
-    operator: NumericOperator,
-    left: TypeId,
-    right: TypeId,
-    site: Span,
-    reports: mut<Reports>,
-): OperatorEvidence | null {
-    if (left.same(right)) {
-        const set = types.scalars(left);
-        if (set !== null && (set.numeric() || (operator.same(opAdd) && !set.at(scalarCount - 2)))) {
-            return new OperatorEvidence(left, null, noArguments);
-        }
+function independentResult(types: Types, result: TypeId, reports: mut<Reports>, site: Span): boolean {
+    const paths = expandOrigins(types, result, true, reports, site);
+    return paths !== null && rowCount(paths) === 0;
+}
+
+export class OperatorUse implements ImplicitlyCopyable {
+    readonly operator: NumericOperator;
+    readonly left: TypeId;
+    readonly right: TypeId;
+    readonly site: Span;
+    constructor(operator: NumericOperator, left: TypeId, right: TypeId, site: Span) {
+        this.operator = operator;
+        this.left = left;
+        this.right = right;
+        this.site = site;
     }
-    const bound = requiredOperator(types, left, operator, right);
-    if (bound !== null) {
-        return new OperatorEvidence(bound.result, null, noArguments);
-    }
-    const slot = operatorSlot(operator);
-    if (slot === null) {
-        return null;
-    }
-    let chosen: OperatorEvidence | null = null;
-    for (let side: uint32 = 0; side < 2; side += 1) {
-        const type = side === 0 ? left : right;
-        if (!types.kind(type).same(kindNominal)) {
-            continue;
-        }
-        const owner = types.nominalOwner(type);
-        if (side !== 0 && types.kind(left).same(kindNominal) && types.nominalOwner(left).same(owner)) {
-            continue;
-        }
-        const family = bindings.operatorFamily(owner, slot);
-        if (family === null) {
-            continue;
-        }
-        if (!reports.admitWork(chargeConformance, family.count(), site)) {
+
+    // Infer a static method's own binders from both inputs. Recheck the projected
+    // signature exactly, including repeated occurrences of a binder.
+    private method(
+        bindings: Bindings,
+        types: mut<Types>,
+        formation: mut<SignatureFormation>,
+        method: DeclarationId,
+        reports: mut<Reports>,
+    ): OperatorEvidence | null {
+        const left = this.left;
+        const right = this.right;
+        const site = this.site;
+        const definition = bindings.definition(method);
+        const signature = formation.annotations.get(definition);
+        if (signature === null || types.parameterCount(signature) !== 2 || types.hasNonReadInput(signature)) {
             return null;
         }
-        for (let i: uint32 = 0; i < family.count(); i += 1) {
-            const method = bindings.overload(family, i);
-            const match = operatorMethod(bindings, types, formation, method, left, right, site, reports);
-            if (match !== null) {
-                if (chosen !== null) {
+        const origins = types.resultBinding(signature);
+        if (!origins.access.value() || origins.count() !== 0) {
+            return null;
+        }
+        const arity = typeParameterCount(bindings.syntax(), definition);
+        if (arity === 0) {
+            return types.parameterType(signature, 0).same(left) && types.parameterType(signature, 1).same(right)
+                ? new OperatorEvidence(types.resultType(signature), method, null)
+                : null;
+        }
+        if (!reports.admitWork(chargeConformance, arity, site)) {
+            return null;
+        }
+        let variables = new PairIndex();
+        let patterns = new IdList<TypeRow>();
+        let values = new IdList<TypeRow>();
+        patterns.append(types.parameterType(signature, 1));
+        patterns.append(types.parameterType(signature, 0));
+        values.append(right);
+        values.append(left);
+        while (patterns.count() !== 0) {
+            const pattern = patterns.pop();
+            const actual = values.pop();
+            if (types.kind(pattern).same(kindVariable) && types.variable(pattern).declaration.same(method)) {
+                const previous = variables.insert(types.variable(pattern).position, 0, actual.position);
+                if (previous !== null && previous !== actual.position) {
                     return null;
                 }
-                chosen = match;
+                continue;
+            }
+            if (pattern.same(actual)) {
+                continue;
+            }
+            if (!sameHead(types, pattern, actual)) {
+                return null;
+            }
+            const width = types.argumentCount(pattern);
+            if (width !== types.argumentCount(actual) || !reports.admitWork(chargeConformance, width, site)) {
+                return null;
+            }
+            for (let i: uint32 = 0; i < width; i += 1) {
+                patterns.append(types.argument(pattern, i));
+                values.append(types.argument(actual, i));
             }
         }
-    }
-    if (chosen !== null) {
-        const paths = expandOrigins(types, chosen.result, true, reports, site);
-        if (paths === null || rowCount(paths) !== 0) {
+        let argumentsList = new IdList<TypeRow>();
+        for (let i: uint32 = 0; i < arity; i += 1) {
+            const found = variables.lookup(i, 0);
+            if (found === null) {
+                return null;
+            }
+            argumentsList.append(new Id<TypeRow>(found));
+        }
+        const scope = formation.substitutions.bind(types, method, argumentsList, reports, site);
+        if (scope === null) {
             return null;
         }
-    }
-    return chosen;
-}
-
-function appliedOperatorType(
-    types: mut<Types>,
-    substitutions: mut<Substitutions>,
-    type: TypeId,
-    enclosing: Environment | null,
-    scope: Environment | null,
-    site: Span,
-    reports: mut<Reports>,
-): TypeId | null {
-    const outer = enclosing === null ? type : substitutions.project(types, enclosing, type, reports, site);
-    return outer === null || scope === null ? outer : substitutions.project(types, scope, outer, reports, site);
-}
-
-export function missingOperator(
-    bindings: Bindings,
-    types: mut<Types>,
-    formation: mut<SignatureFormation>,
-    variable: TypeId,
-    actual: TypeId,
-    enclosing: Environment | null,
-    scope: Environment | null,
-    site: Span,
-    reports: mut<Reports>,
-): NodeId | null {
-    for (let index: uint32 = 0; ; index += 1) {
-        const bound = types.bounds.operatorAt(variable, index);
-        if (bound === null) {
+        const applied = formation.substitutions.project(types, scope, signature, reports, site);
+        if (
+            applied === null ||
+            !types.parameterType(applied, 0).same(left) ||
+            !types.parameterType(applied, 1).same(right)
+        ) {
             return null;
         }
-        const right = bound.right.same(variable)
-            ? actual
-            : appliedOperatorType(types, formation.substitutions, bound.right, enclosing, scope, site, reports);
-        if (right === null) {
-            return bound.requirement.site;
+        return new OperatorEvidence(types.resultType(applied), method, scope);
+    }
+
+    // Look up the two operand families once for each ordered pair. The expected result
+    // never breaks a tie. A requirement can supply evidence only for an open parameter.
+    candidates(
+        bindings: Bindings,
+        types: mut<Types>,
+        formation: mut<SignatureFormation>,
+        reports: mut<Reports>,
+    ): List<OperatorEvidence> {
+        const left = this.left;
+        const right = this.right;
+        const operator = this.operator;
+        const site = this.site;
+        let matches = createList<OperatorEvidence>();
+        if (left.same(right)) {
+            const set = types.scalars(left);
+            if (set !== null && (set.numeric() || (operator.same(opAdd) && !set.at(scalarCount - 2)))) {
+                appendRow(matches, new OperatorEvidence(left, null, null));
+                return move(matches);
+            }
         }
-        const found = operatorEvidence(
-            bindings,
-            types,
-            formation,
-            bound.requirement.operator,
-            actual,
-            right,
-            site,
-            reports,
-        );
-        if (found === null) {
-            return bound.requirement.site;
+        const bound = requiredOperator(types, left, operator, right);
+        if (bound !== null) {
+            if (independentResult(types, bound.result, reports, site)) {
+                appendRow(matches, new OperatorEvidence(bound.result, null, null));
+            }
+            return move(matches);
         }
-        const result = bound.result.same(variable)
-            ? actual
-            : appliedOperatorType(types, formation.substitutions, bound.result, enclosing, scope, site, reports);
-        if (result === null || !found.result.same(result)) {
-            return bound.requirement.site;
+        const slot = operatorSlot(operator);
+        if (slot === null) {
+            return move(matches);
         }
+        for (let side: uint32 = 0; side < 2; side += 1) {
+            const type = side === 0 ? left : right;
+            if (!types.kind(type).same(kindNominal)) {
+                continue;
+            }
+            const owner = types.nominalOwner(type);
+            if (side !== 0 && types.kind(left).same(kindNominal) && types.nominalOwner(left).same(owner)) {
+                continue;
+            }
+            const family = bindings.operatorFamily(owner, slot);
+            if (family === null) {
+                continue;
+            }
+            if (!reports.admitWork(chargeConformance, family.count(), site)) {
+                return move(matches);
+            }
+            for (let i: uint32 = 0; i < family.count(); i += 1) {
+                const method = bindings.overload(family, i);
+                const match = this.method(bindings, types, formation, method, reports);
+                if (match !== null && independentResult(types, match.result, reports, site)) {
+                    appendRow(matches, match);
+                }
+            }
+        }
+        return move(matches);
     }
 }
 
@@ -664,33 +618,8 @@ export class Contracts {
         return true;
     }
 
-    checkOperators(
-        bindings: Bindings,
-        types: mut<Types>,
-        formation: mut<SignatureFormation>,
-        reports: mut<Reports>,
-    ): boolean {
-        const syntax = bindings.syntax();
-        for (let i: uint32 = 0; i < rowCount(this.operatorClaims); i += 1) {
-            const bound: OperatorBound = rowAt(this.operatorClaims, i);
-            const site = syntax.span(bound.requirement.site);
-            const evidence = operatorEvidence(
-                bindings,
-                types,
-                formation,
-                bound.requirement.operator,
-                bound.left,
-                bound.right,
-                site,
-                reports,
-            );
-            if (evidence === null || !evidence.result.same(bound.result)) {
-                if (reports.stopped() || !reports.report(Finding.plain(issueBOUND01, site, null))) {
-                    return false;
-                }
-            }
-        }
-        return true;
+    operatorClaim(index: uint32): OperatorBound | null {
+        return index < rowCount(this.operatorClaims) ? rowAt(this.operatorClaims, index) : null;
     }
 
     collect(

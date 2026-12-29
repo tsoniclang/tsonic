@@ -1,3 +1,6 @@
+import { spawn } from "common:threads";
+import { checkWorker, markCaller } from "./worker.js";
+import { print } from "./console.js";
 import { Arc } from "common:arc";
 import { Atomic } from "common:atomic";
 import { Mutex } from "common:mutex";
@@ -64,4 +67,23 @@ export async function run(which: owned<int32>): Task<int32> {
     await sleep(0);
     const value = exercise(which, which + 4, ends);
     return value * 10 + ends.value.load();
+}
+
+async function exerciseOnWorker(which: owned<int32>): Task<void> {
+    checkWorker();
+    const answer = await run(which);
+    print(`${answer}`);
+}
+
+export function main(): void {
+    markCaller();
+    for (let i: int32 = 0; i < 6; i += 1) {
+        const which = i;
+        const job = spawn(
+            move((): void => {
+                exerciseOnWorker(which);
+            }),
+        );
+        move(job).join();
+    }
 }

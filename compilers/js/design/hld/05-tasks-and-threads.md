@@ -105,6 +105,11 @@ right with the frame. Dropping the right does not stop the work.
 If admission fails, clean up the task first. A failing cleanup replaces the
 admission error. Keep the failure as the retained task's outcome, report
 it to common for a statement, or fail the callable form at the call site.
+For a native async function suspended at an await, cleanup keeps the
+rejection observer until settlement because the caller cannot close the
+function. In `refused-release` admission reports `start refused` with events
+`[1]` before the suspended function runs its finally. When a task supplies
+a synchronous close, its failure still replaces the admission error.
 
 ## 5. The loop of a thread
 

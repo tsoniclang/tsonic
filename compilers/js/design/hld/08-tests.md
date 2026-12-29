@@ -210,7 +210,7 @@ Use an opaque handle for direct link tests and
 
 ### Observations
 
-Use Tsonic source for the generated controls, owners and mixed values of part 4 section 14. For the interpreter comparison, use the shared evaluator on the accepted entry and its module constants. Read events from the returned record in evaluation memory and compare each numeric value and escaped fault with Node. Use one disposable Node worker per emitted module graph so cached modules of earlier seeds cannot accumulate. Keep all seeds and compare each guarded call with its unguarded twin. The test client does not construct bodies, exits or evidence. The scope tests independently predict events from the live owners of each entered block.
+Use Tsonic source for the generated controls, owners and mixed values of part 4 section 14. For the interpreter comparison, use the shared evaluator on the accepted entry and its module constants. Read events from the returned record in evaluation memory and compare each numeric value and escaped fault with Node. Compile the test client once. For each seed load that client, evaluate the entries and run their emitted module graph in one disposable Node worker. Exit the worker before the next seed so neither compiler state nor cached modules accumulate. Keep all seeds and compare each guarded call with its unguarded twin. The test client does not construct bodies, exits or evidence. The scope tests independently predict events from the live owners of each entered block.
 
 Shared refuses a copy of a type that has no copy. Test the internal guards in `test/output/layout/copies.ts` by requesting a copy helper directly for a type in an accepted program. Keep the requesting function, source position, type and cause on failure. Run the union helper on both a mutable copyable arm and an uncopyable arm. Require an independent value in the first case and an internal error in the second. Construct no program facts.
 
@@ -480,3 +480,8 @@ Some of the older tests looked for the text of helper functions. This lists the 
 | f03, provider | the program is accepted by the frontend | a missing provider is an error of the emission, not of the source | the code JS_PROVIDER, which only the emission reports |
 
 Use the manifest to find the emitted entry, then read its statements and required runtime imports.
+
+
+### Output of the shared cases
+
+Parse each selected module, including printed classes, switch clauses, spreads and postfix operations. Preserve lexical scopes in the comparison. Supply the identity provider for the nonretaining forward control. Report the case name for a failed emission and check each successful call against the shared trace. For list growth, exercise successful and failed clones and compare the installed prefix and the order of ends.

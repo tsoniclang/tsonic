@@ -310,6 +310,340 @@
           ]
         }
       ]
+    },
+    {
+      "rule": "The result alone must be independent after alias expansion and substitution",
+      "cases": [
+        {
+          "name": "aliased-result",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": 14
+            }
+          ]
+        },
+        {
+          "name": "borrowed-operands",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": 15
+            }
+          ]
+        },
+        {
+          "name": "borrowed-result",
+          "library": true,
+          "refused": [
+            {
+              "code": "BOUND01",
+              "at": "View",
+              "start": 430,
+              "end": 434,
+              "related": [
+                {
+                  "at": "Add<L, View>",
+                  "start": 306,
+                  "end": 318
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "unused-result-argument",
+          "library": true,
+          "refused": [
+            {
+              "code": "ORIGIN01",
+              "at": "U",
+              "start": 78,
+              "end": 79,
+              "related": []
+            }
+          ]
+        },
+        {
+          "name": "sum-slice",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": 11
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "The inferred arguments of a generic static operator must meet every requirement before it supplies evidence",
+      "cases": [
+        {
+          "name": "method-copy",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": 17
+            }
+          ]
+        },
+        {
+          "name": "method-copy-refused",
+          "library": true,
+          "refused": [
+            {
+              "code": "BOUND01",
+              "at": "Add<Other, int32>",
+              "start": 34,
+              "end": 51,
+              "related": []
+            }
+          ]
+        },
+        {
+          "name": "method-scalar",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": 17
+            }
+          ]
+        },
+        {
+          "name": "method-scalar-refused",
+          "library": true,
+          "refused": [
+            {
+              "code": "BOUND01",
+              "at": "Add<Other, int32>",
+              "start": 34,
+              "end": 51,
+              "related": []
+            }
+          ]
+        },
+        {
+          "name": "method-plain",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": 17
+            }
+          ]
+        },
+        {
+          "name": "method-plain-refused",
+          "library": true,
+          "refused": [
+            {
+              "code": "BOUND01",
+              "at": "Add<Other, int32>",
+              "start": 34,
+              "end": 51,
+              "related": []
+            }
+          ]
+        },
+        {
+          "name": "method-interface",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": 17
+            }
+          ]
+        },
+        {
+          "name": "method-interface-refused",
+          "library": true,
+          "refused": [
+            {
+              "code": "BOUND01",
+              "at": "Add<Other, int32>",
+              "start": 66,
+              "end": 83,
+              "related": []
+            }
+          ]
+        },
+        {
+          "name": "method-shape",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": 17
+            }
+          ]
+        },
+        {
+          "name": "method-shape-refused",
+          "library": true,
+          "refused": [
+            {
+              "code": "BOUND01",
+              "at": "Add<Other, int32>",
+              "start": 34,
+              "end": 51,
+              "related": []
+            }
+          ]
+        },
+        {
+          "name": "method-operator",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": 17
+            }
+          ]
+        },
+        {
+          "name": "method-operator-refused",
+          "library": true,
+          "refused": [
+            {
+              "code": "BOUND01",
+              "at": "Add<Other, int32>",
+              "start": 34,
+              "end": 51,
+              "related": []
+            }
+          ]
+        },
+        {
+          "name": "method-thread",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": 17
+            }
+          ]
+        },
+        {
+          "name": "method-thread-refused",
+          "library": true,
+          "refused": [
+            {
+              "code": "BOUND01",
+              "at": "Add<Other, int32>",
+              "start": 57,
+              "end": 74,
+              "related": []
+            }
+          ]
+        },
+        {
+          "name": "method-non-null",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": 17
+            }
+          ]
+        },
+        {
+          "name": "method-non-null-refused",
+          "library": true,
+          "refused": [
+            {
+              "code": "BOUND01",
+              "at": "Add<Other | null, int32>",
+              "start": 34,
+              "end": 58,
+              "related": []
+            }
+          ]
+        },
+        {
+          "name": "recursive-method",
+          "library": true,
+          "refused": [
+            {
+              "code": "BOUND01",
+              "at": "Add",
+              "start": 19,
+              "end": 22,
+              "related": []
+            }
+          ]
+        },
+        {
+          "name": "method-at-substitution",
+          "library": true,
+          "refused": [
+            {
+              "code": "BOUND01",
+              "at": "L",
+              "start": 290,
+              "end": 291,
+              "related": [
+                {
+                  "at": "Add<R, int32>",
+                  "start": 133,
+                  "end": 146
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "ignore-inapplicable",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": 17
+            }
+          ]
+        }
+      ]
     }
   ]
 }

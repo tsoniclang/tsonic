@@ -116,6 +116,7 @@ before(() => {
     needed = [];
     for (const [name, expected] of dependencies) {
         const entry = packages["node_modules/" + name];
+        assert.ok(entry, "Missing lockfile package " + name);
         const location = entry.link ? resolve(entry.resolved) : join(modules, name);
         const found = JSON.parse(readFileSync(join(location, "package.json")));
         assert.equal(found.name, name);
@@ -164,7 +165,7 @@ test("the installed command makes, checks and builds a program with a library th
         "Wrote tsonic.json\nWrote src/main.ts\nWrote tsconfig.json\n" + help,
     );
     assert.equal(readFileSync(join(at, "package.json"), "utf8"), before);
-    assert.equal(npm(at, "npx", "tsonic-js", "check"), `Checked ${preludeModules + 2} modules\n`);
+    assert.equal(npm(at, "npx", "tsonic-js", "check"), `Checked ${preludeModules + 1} modules\n`);
     writeFileSync(
         join(at, "src/main.ts"),
         'import { twice } from "count";\nimport { stdout } from "node:process";\nexport function main(): void { twice(4); stdout().write("end\\n"); }\n',

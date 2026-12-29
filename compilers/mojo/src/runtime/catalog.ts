@@ -252,7 +252,6 @@ export const runtimeEndsequence = new RuntimeName(frameFile, "endsequence", fals
 export const runtimeEndsequencelooped = new RuntimeName(frameFile, "endsequencelooped", false);
 export const runtimeDelivery = new RuntimeName(frameFile, "Delivery", false);
 export const runtimeSubscription = new RuntimeName(frameFile, "Subscription", false);
-export const runtimePublication = new RuntimeName(poolFile, "Publication", false);
 export const runtimeFinishedJob = new RuntimeName(poolFile, "FinishedJob", false);
 export const runtimeOutcome = new RuntimeName(taskFile, "Outcome", false);
 export const runtimeTransfer = new RuntimeName(taskFile, "Transfer", false);

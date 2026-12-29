@@ -69,7 +69,8 @@ import {
     unitCounter,
 } from "./control/control.js";
 import type { Projection } from "@program/targets/control/releases";
-import { operatorAdd, operatorGreater, operatorLess, operatorNot } from "../tree/operator.js";
+import { runtimeLibraryExecutor } from "../runtime/catalog.js";
+import { operatorAdd, operatorCoalesce, operatorGreater, operatorLess, operatorNot } from "../tree/operator.js";
 import { ListShape, SliceShape } from "../layout/model/shape.js";
 import {
     unary,
@@ -180,6 +181,12 @@ class Writer {
         if (this.source.layout.selection.needsExecutor(this.source.body)) {
             const executor = this.frame.link.tree.bindings.add(new Binding("executor"));
             this.frame.executor = executor;
+            if (this.source.program.main === null) {
+                const owner = reference(this.frame.link.tree, executor);
+                const fallback = this.frame.link.invoke(runtimeLibraryExecutor, new IdList<Expression>());
+                const actual = binary(this.frame.link.tree, operatorCoalesce, owner, fallback);
+                assign(this.frame, owner, actual);
+            }
             this.frame.settle(executor);
             result.append(executor);
         }
@@ -253,10 +260,11 @@ class Writer {
     private take(this: mut<Writer>, id: OperationId): void {
         const source: borrow<Source> = this.source;
         const inputs = source.code.uses(id);
+        const object = this.homes.literalObject(source.code.body, id);
         let count: uint32 = 0;
         for (let position: uint32 = 0; position < inputs.count; position += 1) {
             const slot = inputSlot(source.code, source.code.use(source.code.at(inputs, position)));
-            if (slot === null) {
+            if (slot === null || (object !== null && slot.same(object))) {
                 continue;
             }
             if (!source.nested(slot) && !this.homes.returned(slot)) {

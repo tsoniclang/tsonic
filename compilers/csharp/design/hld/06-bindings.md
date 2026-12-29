@@ -220,7 +220,9 @@ string. Do not interpret exception text. Transfer the same error
 through completion, source inspection and rethrow. Part 3 owns the
 operation site and replacement by later failing cleanup.
 
-Use the ordinary selected declaration to read native detail. A generated
+Use the ordinary selected declaration to read native detail. A nonmutable
+Error input passes its original exception as System.Exception. Match the
+same signature for a direct or optional owner result. A generated
 host fault implements `Tsonic.Native.IHostFailure` in the inspected SDK
 contract. Expose Kind, Number, Code and Place from the original payload.
 Read a present kind before inspecting the CLR cause. Zero denotes Other.
@@ -320,8 +322,11 @@ SDK files and generated application code keep unsafe disabled. Do
 not move an unimported file into the unit to repair a dependency.
 
 Inspect raw trees as a library with the restored compile references,
-the project's C# settings and its implicit usings. Only this compilation
-allows unsafe. Check bodies, preserve the source file of each public
+the project's C# settings and the SDK usings that Roslyn resolves in that
+unit. Supply exactly those directives as a checked input to the raw SDK
+build. The application validates the complete set, including aliases and
+static imports of its own types. Only the raw compilation allows unsafe.
+Check bodies, preserve the source file of each public
 name and mark its metadata image as raw. A dependency back on the
 application would form a cycle. Diagnose it in the raw compilation.
 Inspect ordinary source against that reference, never the reverse.
@@ -392,7 +397,8 @@ inputs, a handoff and a returned failure.
 
 Close a generic source handle over the physical types of all stored
 arguments. A copy aliases the same CLR object and ends no payload.
-Transfer an owned argument in its selected representation, including
+Emit a constructor as a call with the checked argument list, including
+an empty list. Transfer an owned argument in its selected representation, including
 its cleanup duty. A method returning it by value transfers that duty
 back. For a loan of a field through the receiver, retain the handle
 and project the actual field by ref. A read grant remains read-only

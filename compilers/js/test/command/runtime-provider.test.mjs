@@ -3,8 +3,8 @@ import { mkdirSync, mkdtempSync, rmSync, readFileSync, readdirSync, writeFileSyn
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
-import { fileURLToPath } from "node:url";
-import { command, installCommand, run } from "../support/project.mjs";
+import { fileURLToPath, pathToFileURL } from "node:url";
+import { command, compile, exercise, installCommand, run } from "../support/project.mjs";
 
 const root = fileURLToPath(new URL("../..", import.meta.url));
 const manifest = () => JSON.parse(readFileSync(join(root, "package.json")));
@@ -363,4 +363,84 @@ export function main(): void {}`,
     );
     run(cwd, [command, "build"]);
     run(cwd, ["out/js/start.mjs"]);
+});
+
+test("separate libraries keep their own executor across calls, callbacks, idle and failure", () => {
+    function library(initial) {
+        return compile(
+            {
+                "main.ts": `
+                import { slot, executor } from "common:threads";
+                import { Atomic } from "common:atomic";
+                import { microtask } from "common:tasks";
+                import { callback } from "./native";
+                import { drop } from "lang:classes";
+
+                class Counter {
+                    readonly count: Atomic<int32>;
+                    constructor() { this.count = new Atomic<int32>(${initial}); }
+                }
+                export function next(): int32 {
+                    const state = slot<Counter>(executor, () => new Counter());
+                    return state.value.count.fetchAdd(1);
+                }
+                export function later(): void { microtask((): void => { next(); }); }
+                export function nested(): int32 { next(); return callback(); }
+                class Ticket {
+                    @drop close(this: mut<Ticket>): void {
+                        // A lost slot or a failed call leaves the counter short of the required value.
+                        try { next(); } catch { return; }
+                    }
+                }
+                export function keep(): Ticket { return new Ticket(); }
+                export function end(t: owned<Ticket>): void {}
+                type Read = () => int32;
+                export function read(): Read { return (): int32 => next(); }
+                async function pause(): Task<void> {}
+                export async function advance(fail: boolean): Task<int32> {
+                    await pause();
+                    const n = next();
+                    if (fail) { throw new Error("declined"); }
+                    return n;
+                }
+            `,
+                "native.ts": `import { attr, native } from "lang:attributes";
+                import { invoke } from "./callback.js";
+                attr(native({ binds: invoke, thread: "program", requires: "nothing", fails: true, reenters: true }));
+                export declare function callback(): int32;`,
+                "callback.js": "export function invoke() { return globalThis.readCounter(); }",
+            },
+            {
+                names: ["next", "later", "nested", "keep", "end", "read", "advance"],
+                dependencies: { "@tsonic/common": "*" },
+            },
+        );
+    }
+    const a = library(0);
+    const b = library(50);
+    const other = pathToFileURL(join(b.cwd, "out", b.manifest.exports[0].module)).href;
+    exercise(
+        a,
+        `
+        import * as second from ${JSON.stringify(other)};
+        assert.equal(api.next(), 0);
+        assert.equal(second.next(), 50);
+        const ticket = api.keep();
+        const read = api.read();
+        globalThis.readCounter = api.next;
+        assert.equal(api.nested(), 2);
+        assert.deepEqual(await Promise.all([api.advance(false), second.advance(false), api.advance(false)]), [3, 51, 4]);
+        api.later();
+        await new Promise(resolve => setImmediate(resolve));
+        assert.equal(read(), 6);
+        api.end(ticket);
+        assert.equal(api.next(), 8);
+        await assert.rejects(api.advance(true), /declined/);
+        api.later();
+        await new Promise(resolve => setImmediate(resolve));
+        assert.equal(api.next(), 11);
+        assert.equal(second.next(), 52);
+    `,
+        { env: { NODE_OPTIONS: "--unhandled-rejections=strict" } },
+    );
 });
