@@ -65,7 +65,7 @@ export class StorageUses {
         design();
     }
 
-    /** [lld] Whether a whole replacement through a loan requires this binding's address. */
+    /** [lld] Preserve a whole replacement location or the original backing of a stored scalar loan. */
     requiresAddress(node: uint32): boolean {
         design();
     }
@@ -110,8 +110,8 @@ export class StorageUses {
  * along that input path. Carry each
  * requirement back through transfers and reborrows of the same whole
  * referent. Use LentPlace.whole, including an arm selected by narrowing.
- * Stop at proper projections and the common outside node. Identity,
- * retention, lexical capture and suspension alone impose no address.
+ * Stop at proper projections and the common outside node. Lexical
+ * capture of a binding and suspension alone impose no address.
  * A write through a projected loan does not replace its containing binding.
  *
  * Mark loans stored in fields or closure environments, even when the
@@ -123,6 +123,13 @@ export class StorageUses {
  * loan, reading or changing its contents or copying the referent into
  * a field does not by itself store the loan. Decide this independently
  * of escape from the current body and whole replacement.
+ *
+ * Preserve the location of a scalar lent to a keyed field even if
+ * every selected use excludes replacement. Carry the address requirement
+ * through the same whole-referent edges to the supplying owner, including
+ * the actual behind a constructor argument. Keep a projected loan's
+ * backing at its own place. Never promote it to whole replacement or
+ * require the containing binding's address on that account.
  *
  * Seed lasting projections from returned, captured, suspended and escaping
  * views and uses requiring a stable element address. Follow the selected
