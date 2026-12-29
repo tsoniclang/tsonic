@@ -8,6 +8,7 @@ import { Call } from "../../../core/operations/call.js";
 import { Advance, Element } from "../../../core/operations/control.js";
 import type { OperationId } from "../../../core/operations/operation.js";
 import { Borrow, Copy, Move, Pin, Unpin, Write } from "../../../core/operations/transfer.js";
+import { storedType } from "../../../core/storage/constant.js";
 import type { InstanceKey } from "../../../core/storage/key.js";
 import { ElementStep, type Place, type PlaceId, TargetStep, type Taken } from "../../../core/storage/place.js";
 import {
@@ -29,7 +30,6 @@ import {
     type owned,
     type uint32,
 } from "../../../platform/core.js";
-import { rowAt, rowCount } from "../../../platform/list.js";
 import {
     listAppend,
     listAppendOwned,
@@ -279,11 +279,24 @@ class Lists {
         }
     }
 
+    private parameter(called: uint32, position: uint32): uint32 {
+        return this.selected.loans.nodes.slots.listed(this.program, this.selected.bodies, called, false, position);
+    }
+
     private call(groups: mut<Groups>, call: Call): void {
         const target = call.target;
         const body: borrow<Body> = this.code.body;
         for (let i: uint32 = 0; i < call.inputs.count; i += 1) {
             const value = body.taken(body.at(call.inputs, i));
+            if (!is<Id<Slot>>(value)) {
+                if (is<Id<InstanceKey>>(target)) {
+                    const type = storedType(this.program.value(value));
+                    if (type !== null && this.program.types.kind(type).same(kindList)) {
+                        groups.mark(this.parameter(this.selected.bodies.instance(target), i), unknown);
+                    }
+                }
+                continue;
+            }
             const actual = this.node(value);
             if (actual === null) {
                 continue;
@@ -292,19 +305,16 @@ class Lists {
                 groups.mark(actual, receiver(target));
             } else if (is<Id<InstanceKey>>(target)) {
                 const called = this.selected.bodies.instance(target);
+                const parameter = this.parameter(called, i);
+                const content = body.slot(value).content;
                 const form = this.selected.bodies.form(this.program, called);
-                const parameter = this.selected.loans.nodes.slots.listed(
-                    this.program,
-                    this.selected.bodies,
-                    called,
-                    false,
-                    i,
-                );
-                if (form.waits || form.yields) {
+                if (!content.owned() && (form.waits || form.yields)) {
                     groups.mark(actual, unknown);
-                } else if (is<Id<Slot>>(value) && body.slot(value).content.read()) {
+                    groups.mark(parameter, unknown);
+                } else if (content.read()) {
                     groups.mark(actual, readProjection);
                 } else {
+                    // Moving the owner into a frame cannot change its representation.
                     groups.join(actual, parameter);
                 }
             } else {
@@ -358,13 +368,13 @@ class Lists {
         return is<Id<Slot>>(root) && isLoop(this.code.body.slot(root));
     }
 
-    scan(groups: mut<Groups>, entry: boolean): void {
+    scan(groups: mut<Groups>, boundary: boolean): void {
         const code: borrow<Verified> = this.code;
         for (let i: uint32 = 0; i < code.body.slotCount(); i += 1) {
             const slot = new Id<Slot>(i);
             const node = this.selected.loans.nodes.slot(this.number, slot);
             const row = code.body.slot(slot);
-            if (is<CaptureSlot>(row.role) || isResult(row) || (entry && is<InputSlot>(row.role))) {
+            if (is<CaptureSlot>(row.role) || isResult(row) || (boundary && is<InputSlot>(row.role))) {
                 groups.mark(node, unknown);
             } else if (isLocal(row) && !row.content.owned() && !this.iteration(node)) {
                 groups.mark(node, unknown);
@@ -406,13 +416,10 @@ export function storage(program: Program, selected: Selection): StorageUses {
     let parents = zeros(nodes.count());
     let marks = zeros(nodes.count());
     let groups = new Groups(parents, marks);
-    let boundary = zeros(selected.bodies.count);
-    for (let i: uint32 = 0; i < rowCount(selected.entries); i += 1) {
-        boundary.replace(selected.bodies.instance(rowAt(selected.entries, i).instance), 1);
-    }
     for (let i: uint32 = 0; i < selected.bodies.count; i += 1) {
         if (selected.index.body(i)) {
-            new Lists(program, selected, i).scan(groups, boundary.at(i) !== 0);
+            const entry = i < selected.bodies.instances && selected.index.entry(new Id<InstanceKey>(i));
+            new Lists(program, selected, i).scan(groups, entry || selected.indirectCaller(i));
         }
     }
     groups.close(selected.loans);
