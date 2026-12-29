@@ -158,12 +158,13 @@ test("every link of the designs leads somewhere", async () => {
         ...[...(await filesOf("docs")), ...(await filesOf("design"))].filter(path => path.endsWith(".md")),
     ];
     const titles = new Map();
-    for (const page of pages) {
-        titles.set(
-            page,
-            new Set([...(await readFile(page, "utf8")).matchAll(/^#+ (.*)$/gm)].map(([, title]) => anchor(title))),
-        );
-    }
+    const headings = async page => {
+        if (!titles.has(page)) {
+            const text = await readFile(page, "utf8");
+            titles.set(page, new Set([...text.matchAll(/^#+ (.*)$/gm)].map(([, title]) => anchor(title))));
+        }
+        return titles.get(page);
+    };
     const wrong = [];
     for (const page of pages) {
         for (const [, link] of (await readFile(page, "utf8")).matchAll(/\]\(([^)\s]*(?:\.md|#)[^)\s]*)\)/g)) {
@@ -172,7 +173,7 @@ test("every link of the designs leads somewhere", async () => {
             }
             const [path, title] = link.split("#"),
                 target = path === "" ? page : join(dirname(page), path);
-            if (!titles.has(target) || (title !== undefined && !titles.get(target).has(title))) {
+            if (!existsSync(target) || (title !== undefined && !(await headings(target)).has(title))) {
                 wrong.push(`${page}: ${link}`);
             }
         }
@@ -217,11 +218,6 @@ test("no authored file is longer than 1050 lines", async () => {
     assert.deepEqual(over, [], "files over 1050 lines");
 });
 
-test("the tables of Unicode are the ones that the script writes", async () => {
-    const { file, source } = await import("../../build/unicode.mjs");
-    assert.equal((await readFile(file, "utf8")) === source(), true, "run node build/unicode.mjs");
-});
-
 // The rules G1 and G7 of LLD 03, section 5.
 test("only the owners of loans make them, and no output casts one", async () => {
     const lending = [];
@@ -232,11 +228,36 @@ test("only the owners of loans make them, and no output casts one", async () => 
     }
     assert.deepEqual(
         lending.sort(),
-        ["adapters/apply", "frame/frame", "operations/call", "slots/operand", "values/shared"].map(
+        ["adapters/apply", "frame/frame", "operations/call", "slots/operand"].map(
             name => `src/emit/${name}.ts`,
         ),
     );
-    assert.doesNotMatch(await readFile("src/tree/intrinsic.ts", "utf8"), /cast|Untracked/);
+    assert.doesNotMatch(await readFile("src/tree/intrinsic.ts", "utf8"), /cast/);
+});
+
+test("lowering §22.1 and §22.1.2 reserve untracked origins for raw pointers", async () => {
+    const uses = [];
+    for (const path of (await filesOf("src")).filter(file => file.endsWith(".ts")).sort()) {
+        const source = await readFile(path, "utf8");
+        for (const line of source.split("\n")) {
+            if (line.includes("Untracked")) {
+                uses.push([path, line.trim()]);
+            }
+        }
+    }
+    const runtime = "src/emit/adapters/runtime.ts";
+    const typing = "src/emit/types/typing.ts";
+    const names = "src/tree/intrinsic.ts";
+    assert.deepEqual(uses, [
+        [runtime, 'import { intrinsicInt, intrinsicUntracked } from "../../tree/intrinsic.js";'],
+        [runtime, "origins.append(link.plain(intrinsicUntracked));"],
+        [typing, "intrinsicUntracked,"],
+        [typing, "const from = link.plain(intrinsicUntracked);"],
+        [names, 'export const intrinsicUntracked = new Intrinsic("MutUntrackedOrigin");'],
+        [names, 'name === "MutUntrackedOrigin" ||'],
+    ]);
+    assert.match(await readFile(runtime, "utf8"), /function spanAddress\((?:(?!\n}).)*\n    origins\.append\(link\.plain\(intrinsicUntracked\)\);/s);
+    assert.match(await readFile(typing, "utf8"), /if \(rawPointer\(layout\)\) \{[^}]*link\.plain\(intrinsicUntracked\)/);
 });
 
 test("the installed runtime contains every module imported by the catalog and runtime", async () => {

@@ -10,6 +10,7 @@ import {
     rolePointerRead,
     rolePointerWrite,
     roleTargetLinux,
+    roleTaskSuspend,
 } from "@source/facts";
 import { IdList } from "@base/identity/list";
 import type { ExternalId } from "@core/storage/key";
@@ -29,6 +30,7 @@ import {
     reference,
     typeValue,
 } from "../frame/expression.js";
+import { subscribe } from "./subscription.js";
 import { localCall } from "./local.js";
 import type { Link } from "../frame/link.js";
 
@@ -62,7 +64,11 @@ export function runtimeExpression(
     id: ExternalId,
     role: RuntimeRole,
     given: IdList<Expression>,
+    loop: ExpressionId | null,
 ): ExpressionId {
+    if (roleTaskSuspend.same(role)) {
+        return subscribe(link, id, loop, given);
+    }
     if (roleFailureClaim.same(role)) {
         return method0(link.tree, given.at(0), "claim");
     }
