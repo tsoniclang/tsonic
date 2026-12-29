@@ -1,3 +1,6 @@
+import type { uint32 } from "@platform/core";
+import { readPassing } from "@types/rows/type-rows";
+import { absence } from "./union.js";
 import { kindCallable } from "@types/domains/domains";
 import type { Layout } from "./layout.js";
 import type { Program } from "@program/rows/program";
@@ -26,4 +29,23 @@ export function pointer(program: Program, type: TypeId, mode: PassingMode, layou
         return false;
     }
     return !kind.same(kindAbsence) && !kind.numeric() && !kind.same(kindChar) && !kind.same(kindBoolean);
+}
+
+export function viewAddress(program: Program, layout: Layout, type: TypeId): boolean {
+    if (layout.sliced(type)) {
+        return true;
+    }
+    if (!program.types.kind(type).same(kindUnion)) {
+        return false;
+    }
+    for (let i: uint32 = 0; i < program.types.memberCount(type); i += 1) {
+        const part = program.types.member(type, i);
+        if (absence(program, part)) {
+            continue;
+        }
+        if (layout.sliced(part) || pointer(program, part, readPassing, layout)) {
+            return true;
+        }
+    }
+    return false;
 }

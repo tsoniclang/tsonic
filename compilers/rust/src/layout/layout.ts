@@ -2,6 +2,7 @@ import { Cleanup, type Requirement } from "@core/storage/layout";
 import type { Selection } from "@program/targets/control/select";
 import type { ClosureId, DeliveryKey, InstanceId } from "@core/storage/key";
 import { TypeContents } from "@program/types/type-contents";
+import { pointer, viewAddress } from "./loan.js";
 import { Boxes, needsClone, placesOf } from "./box.js";
 import type { Mark } from "../tree/attribute.js";
 import { type FieldName, FieldNames, type StructNames, nativeOwner } from "./class.js";
@@ -74,6 +75,12 @@ export class Layout {
 
     carriesLoan(type: TypeId): boolean {
         return this.selection.facts.contents.containsLoan(type);
+    }
+
+    private lifetimes: Uint32Vector;
+
+    lifetime(type: TypeId): boolean {
+        return this.lifetimes.at(type.position) !== 0;
     }
 
     private readonly local: Uint32Vector;
@@ -241,6 +248,38 @@ export class Layout {
         this.releasing = new Releasing(program, selection.facts, native);
         this.environments = new Environments(program, selection);
         this.selection = selection;
+        this.lifetimes = zeros(program.types.count());
+        this.storedAddresses(program);
+    }
+
+    // A read part is a source loan even when its representation is a
+    // scalar or function pointer. Only references need Rust lifetimes.
+    private storedAddresses(this: mut<Layout>, program: Program): void {
+        const contents: borrow<TypeContents> = this.selection.facts.contents;
+        for (let i: uint32 = 0; i < program.types.count(); i += 1) {
+            const type = new Id<TypeRow>(i);
+            if (program.types.open(type)) {
+                continue;
+            }
+            if (program.types.kind(type).same(kindCallable)) {
+                if (this.environments.borrows(type)) {
+                    this.lifetimes.replace(i, 1);
+                }
+                continue;
+            }
+            for (let at = contents.first(type); at !== 0; at = contents.next(at)) {
+                const edge = contents.edge(at);
+                const mode = edge.access;
+                if (!edge.support || mode === null) {
+                    continue;
+                }
+                if (pointer(program, edge.type, mode, this) || viewAddress(program, this, edge.type)) {
+                    this.lifetimes.replace(i, 1);
+                    break;
+                }
+            }
+        }
+        contents.named().spread(this.lifetimes);
     }
 
     // The result stays in the task until claimed or released on close.

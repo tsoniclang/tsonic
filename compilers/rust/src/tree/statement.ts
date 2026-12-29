@@ -513,6 +513,8 @@ export type Statement =
     | Pair
     | Pause
     | Resume
+    | CaughtValue
+    | AwaitResult
     | Finalized
     | Handled
     | Storage
@@ -565,12 +567,48 @@ export class Cases implements ImplicitlyCopyable {
     }
 }
 
+export class CaughtValue implements ImplicitlyCopyable {
+    readonly result: Id<Binding>;
+    readonly call: Id<Expression>;
+    readonly error: Id<Binding> | null;
+    readonly fallback: Id<Expression>;
+    constructor(result: Id<Binding>, call: Id<Expression>, error: Id<Binding> | null, fallback: Id<Expression>) {
+        this.result = result;
+        this.call = call;
+        this.error = error;
+        this.fallback = fallback;
+    }
+}
+
+export class AwaitResult implements ImplicitlyCopyable {
+    readonly child: Id<Expression>;
+    readonly name: Id<Binding>;
+    readonly output: Id<Expression>;
+    readonly owner: Id<Expression>;
+    readonly executor: boolean;
+    constructor(
+        child: Id<Expression>,
+        name: Id<Binding>,
+        output: Id<Expression>,
+        owner: Id<Expression>,
+        executor: boolean,
+    ) {
+        this.child = child;
+        this.name = name;
+        this.output = output;
+        this.owner = owner;
+        this.executor = executor;
+    }
+}
+
 export class Finalized implements ImplicitlyCopyable {
+    forward: boolean;
     readonly label: uint32;
     readonly body: Block;
     readonly finalizer: Block;
     readonly carries: boolean;
     constructor(label: uint32, body: Block, finalizer: Block, carries: boolean) {
+        this.forward = false;
         this.carries = carries;
         this.label = label;
         this.body = body;

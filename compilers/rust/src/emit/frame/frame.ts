@@ -17,7 +17,7 @@ import type { List } from "@platform/list";
 import type { SelectedBody } from "@program/targets/control/bodies";
 
 import type { Block } from "../../tree/block.js";
-import type { Statement } from "../../tree/statement.js";
+import type { Resume, Statement } from "../../tree/statement.js";
 import type { Home } from "./bindings.js";
 import type { Tree } from "../../tree/tree.js";
 import { Id } from "@base/identity/id";
@@ -27,12 +27,14 @@ export type ExpressionId = Id<Expression>;
 
 export class FinalizerRoute implements ImplicitlyCopyable {
     readonly label: uint32;
-    readonly resume: Id<Statement>;
-    readonly carries: boolean;
-    constructor(label: uint32, resume: Id<Statement>, carries: boolean) {
+    readonly resume: Resume;
+    readonly after: Point | null;
+    readonly raises: boolean;
+    constructor(label: uint32, resume: Resume, after: Point | null, raises: boolean) {
         this.label = label;
         this.resume = resume;
-        this.carries = carries;
+        this.after = after;
+        this.raises = raises;
     }
 }
 

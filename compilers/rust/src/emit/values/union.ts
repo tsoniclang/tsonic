@@ -1,3 +1,10 @@
+import { is, Error } from "@platform/core";
+import { type ExpressionKind, Read } from "@core/bodies/expressions";
+import { BindingRef } from "@core/bodies/structure";
+import type { Invocation } from "@program/targets/control/bodies";
+import type { Suspension } from "@program/targets/control/events";
+import { pointer } from "../../layout/loan.js";
+import { readPassing } from "@types/rows/type-rows";
 import type { Source } from "../frame/source.js";
 import type { borrow } from "@platform/core";
 import type { Program } from "@program/rows/program";
@@ -24,7 +31,11 @@ export function tag(tree: mut<Tree>, forms: Forms, union: TypeId, arm: TypeId, l
     if (absence(program, arm)) {
         return new VariantPath("", false);
     }
-    if (optionalPayload(program, union) !== null) {
+    const only = optionalPayload(program, union);
+    if (only !== null) {
+        if (!only.same(arm)) {
+            throw new Error("Excluded Rust optional arm");
+        }
         return new VariantPath("Some", false);
     }
     return new VariantPath(armPath(tree, forms, union, arm, loan), nullable(program, union));
@@ -47,10 +58,21 @@ export function nativeCode(tree: mut<Tree>, forms: Forms, code: TypeId, value: I
 export function test(frame: mut<Frame>, page: Source, row: TypeTest<Use>, value: ExpressionId): ExpressionId {
     const type = page.body.expression(row.value.expression).type;
     const forms = new Forms(page.program, page.layout);
+    const loan = storedView(page, row.value);
+    const union = page.program.types.kind(type).same(kindUnion);
     let tags = new IdList<VariantPath>();
     for (let i: uint32 = 0; i < rowCount(row.types); i += 1) {
-        const arm = tag(frame.tree, forms, type, rowAt(row.types, i), row.value.mode.read());
-        tags.append(frame.tree.tags.add(arm));
+        const member = rowAt(row.types, i);
+        if (type.same(member)) {
+            return frame.expression(new Matches(value, true));
+        }
+        if (union && contains(page.program, type, member)) {
+            const arm = tag(frame.tree, forms, type, member, loan);
+            tags.append(frame.tree.tags.add(arm));
+        }
+    }
+    if (tags.count() === 0) {
+        return frame.expression(new Matches(value, false));
     }
     const pattern = new Matches(value, frame.tree.tags.run(tags));
     return frame.expression(pattern);
@@ -60,8 +82,9 @@ export function widen(
     page: Source,
     row: Cast<Use>,
     value: ExpressionId,
-    target: TypeId,
+    consumer: Use,
 ): ExpressionId | null {
+    const target = page.body.expression(consumer.expression).type;
     const type = page.body.expression(row.value.expression).type;
     if (type.same(target)) {
         return value;
@@ -76,25 +99,95 @@ export function widen(
         const args = frame.tree.expressions.run(inputs);
         return frame.expression(new Builtin(variant, args, false));
     }
+    const source = new ArmSource(type, value, storedView(page, row.value), false);
     if (page.program.types.kind(target).same(kindUnion)) {
-        if (absence(page.program, type)) {
-            return frame.expression(new Optional(null));
-        }
-        if (!page.program.types.kind(type).same(kindUnion)) {
-            return pack(frame.tree, forms, target, type, value);
-        }
-        let maps = new IdList<Mapping>();
-        for (let i: uint32 = 0; i < page.program.types.memberCount(type); i += 1) {
-            const arm = page.program.types.member(type, i);
-            const from = tag(frame.tree, forms, type, arm, row.value.mode.read());
-            const to = tag(frame.tree, forms, target, arm, row.value.mode.read());
-            maps.append(frame.tree.mappings.add(new Mapping(from, to, "same")));
-        }
-        const mapping = new Remap(value, frame.tree.mappings.run(maps), row.value.mode.read(), false);
-        return frame.expression(mapping);
+        return convertUnion(frame, page, source, target, consumer.mode.read());
     }
     if (page.program.types.kind(type).same(kindUnion)) {
-        return selectArm(frame.tree, forms, new ArmSource(type, value, row.value.mode.read(), false), target);
+        return selectArm(frame.tree, forms, source, target);
     }
     return value;
+}
+
+export function storedView(page: Source, use: Use): boolean {
+    const kind: borrow<ExpressionKind<Use, Invocation, Suspension>> = page.body.expression(use.expression).kind;
+    if (is<Read>(kind)) {
+        const root = kind.root;
+        return is<BindingRef>(root) && page.body.binding(root).mode.read();
+    }
+    return use.mode.read();
+}
+
+export function deliverUnion(
+    frame: mut<Frame>,
+    page: Source,
+    use: Use,
+    value: ExpressionId,
+    wanted: TypeId,
+): ExpressionId {
+    if (!page.program.types.kind(wanted).same(kindUnion) || use.mode.mutable()) {
+        return value;
+    }
+    const type = page.body.expression(use.expression).type;
+    const loan = storedView(page, use);
+    const read = use.mode.read();
+    if (type.same(wanted) && (loan || !read)) {
+        return value;
+    }
+    return convertUnion(frame, page, new ArmSource(type, value, loan, false), wanted, read);
+}
+
+function contains(program: Program, union: TypeId, arm: TypeId): boolean {
+    for (let i: uint32 = 0; i < program.types.memberCount(union); i += 1) {
+        if (arm.same(program.types.member(union, i))) {
+            return true;
+        }
+    }
+    return false;
+}
+
+// The input can be a selected owner even when the cast result is read.
+// Build the source pattern from its storage and the target from this use.
+function convertUnion(frame: mut<Frame>, page: Source, source: ArmSource, target: TypeId, read: boolean): ExpressionId {
+    const forms = new Forms(page.program, page.layout);
+    if (absence(page.program, source.type)) {
+        return frame.expression(new Optional(null));
+    }
+    if (!page.program.types.kind(source.type).same(kindUnion)) {
+        if (!read) {
+            return pack(frame.tree, forms, target, source.type, source.value);
+        }
+        if (optionalPayload(page.program, target) !== null) {
+            return frame.expression(new Optional(source.value));
+        }
+        let args = new IdList<Expression>();
+        args.append(source.value);
+        const path = armPath(frame.tree, forms, target, source.type, true);
+        const inputs = frame.tree.expressions.run(args);
+        const loan = frame.expression(new Builtin(path, inputs, false));
+        return nullable(page.program, target) ? frame.expression(new Optional(loan)) : loan;
+    }
+    let maps = new IdList<Mapping>();
+    let partial = false;
+    const reference = read && !source.loan;
+    for (let i: uint32 = 0; i < page.program.types.memberCount(source.type); i += 1) {
+        const arm = page.program.types.member(source.type, i);
+        if (!contains(page.program, target, arm)) {
+            partial = true;
+            continue;
+        }
+        const from = tag(frame.tree, forms, source.type, arm, source.loan);
+        const to = tag(frame.tree, forms, target, arm, read);
+        let action = "same";
+        if (reference && !absence(page.program, arm)) {
+            if (page.layout.boxes.has(arm)) {
+                action = "block";
+            } else if (!pointer(page.program, arm, readPassing, page.layout)) {
+                action = "scalar";
+            }
+        }
+        maps.append(frame.tree.mappings.add(new Mapping(from, to, action)));
+    }
+    const mapping = new Remap(source.value, frame.tree.mappings.run(maps), reference, partial);
+    return frame.expression(mapping);
 }

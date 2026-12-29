@@ -133,6 +133,21 @@ export function observe(frame: mut<Frame>, page: Source, use: Use, value: Expres
             return frame.expression(new Extract(selected.value, selected.tag, false, true, selected.boxed));
         }
     }
+    if (
+        is<CopyValue>(use.access) &&
+        use.mode.read() &&
+        use.save === null &&
+        pointer(page.program, page.body.expression(use.expression).type, use.mode, page.layout)
+    ) {
+        if (frame.tree.isReference(value)) {
+            return value;
+        }
+        const selected = frame.tree.expressions.at(value);
+        if (is<Load>(selected) && selected.safe) {
+            return selected.pointer;
+        }
+        return frame.expression(new Address(value, false, true));
+    }
     const observed = frame.tree.isReference(value) && is<CopyValue>(use.access) ? frame.tree.dereference(value) : value;
     if (
         is<CopyValue>(use.access) &&

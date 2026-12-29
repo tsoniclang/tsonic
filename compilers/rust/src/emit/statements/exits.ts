@@ -1,15 +1,22 @@
 import { type borrow } from "@platform/core";
 import { kindVoid } from "@types/domains/domains";
 import { type Sequence, Evaluate, type StatementKind } from "@core/bodies/statements";
-import { type StatementRef } from "@core/bodies/structure";
+import { type ScopeRef, type StatementRef } from "@core/bodies/structure";
 import { type ExpressionKind, Call, Read, Literal } from "@core/bodies/expressions";
 import { type Invocation } from "@program/targets/control/bodies";
-import { type ItemDelivery, type Suspension, type Outcome, type Use, Path } from "@program/targets/control/events";
+import {
+    type EntryKey,
+    type ItemDelivery,
+    type Suspension,
+    type Outcome,
+    type Use,
+    Path,
+} from "@program/targets/control/events";
 import { type End, type GeneralRef, OrderedStart, Ordered, EndValue } from "@program/targets/control/cleanup";
 import { IdList } from "@base/identity/list";
 import type { Expression } from "../../tree/expression.js";
 import { UnitChain } from "../../tree/statement.js";
-import { prepareCall, handoff, invoke } from "../expressions/calls.js";
+import { rawCall } from "../expressions/calls.js";
 import { location } from "../expressions/places.js";
 import { eventAt, outcomesAt } from "../frame/events.js";
 import { appendRow } from "@platform/list";
@@ -51,22 +58,31 @@ import type { Frame } from "../frame/frame.js";
 import type { Departure, Pending, Arrival } from "@program/targets/control/events";
 
 export function directFinish(page: Source, exit: Departure): boolean {
-    if (!is<Finish>(exit.arrival) || rowCount(exit.changes) !== 0) {
-        return false;
-    }
-    let key = exit.entry;
-    for (let i: uint32 = 0; i < rowCount(page.cleanup.entries); i += 1) {
+    return is<Finish>(exit.arrival) && rowCount(exit.continuation) === 0 && unchanged(page, exit);
+}
+
+export function unchanged(page: Source, exit: Departure): boolean {
+    return rowCount(exit.changes) === 0 && is<Arrive>(afterEmpty(page, exit.entry));
+}
+
+export function afterEmpty(page: Source, first: EntryKey | Arrive): EntryKey | Arrive {
+    let key = first;
+    for (let i: uint32 = 0; i <= rowCount(page.cleanup.entries); i += 1) {
+        if (is<Arrive>(key)) {
+            return key;
+        }
         const entry = rowAt(page.cleanup.entries, key.position);
-        if (!is<NoWork>(entry.start) || rowCount(entry.sample) !== 0 || rowCount(entry.changes) !== 0) {
-            return false;
+        if (
+            !is<NoWork>(entry.start) ||
+            entry.install !== null ||
+            rowCount(entry.sample) !== 0 ||
+            rowCount(entry.changes) !== 0
+        ) {
+            return key;
         }
-        const next = entry.success;
-        if (is<Arrive>(next)) {
-            return true;
-        }
-        key = next;
+        key = entry.success;
     }
-    return false;
+    throw new Error("Cycle of empty cleanup entries");
 }
 
 export function depart(
@@ -157,8 +173,9 @@ function continueAt(frame: mut<Frame>, page: Source, exit: Departure, arrival: A
     const continuation = frame.end();
     const index = rowCount(frame.routes);
     const resume = new Resume(index, continuation, failed, payload);
-    const branch = frame.tree.addStatement(resume, false);
-    appendRow(frame.routes, new FinalizerRoute(label, branch, payload !== null));
+    const last = next + 1 === rowCount(exit.continuation) ? rowAt(exit.continuation, next) : null;
+    const after = is<Normal>(exit.pending.reason) && is<Point>(last) ? last : null;
+    appendRow(frame.routes, new FinalizerRoute(label, resume, after, failed && is<Finish>(last)));
     frame.statement(new Pause(label, index, failed, payload));
 }
 
@@ -168,49 +185,54 @@ function terminalEnd(page: Source, node: Sequence, exit: Departure): boolean {
     if (!is<Finish>(exit.arrival) || rowCount(exit.changes) !== 0 || rowCount(exit.continuation) !== 0) {
         return false;
     }
-    let key = exit.entry;
-    for (let i: uint32 = 0; i < rowCount(page.cleanup.entries); i += 1) {
-        const entry = rowAt(page.cleanup.entries, key.position);
-        if (rowCount(entry.changes) !== 0 || rowCount(entry.sample) !== 0 || entry.install !== null) {
-            return false;
-        }
-        const start = entry.start;
-        const next = entry.success;
-        if (is<NoWork>(start)) {
-            if (is<Arrive>(next)) {
-                return false;
-            }
-            key = next;
-            continue;
-        }
-        const scope = entry.scope;
-        if (!is<OrderedStart>(start) || !is<Arrive>(next) || scope === null || scope.position !== node.scope.position) {
-            return false;
-        }
-        const region = rowAt(page.cleanup.regions, scope.position);
-        if (region === null) {
-            return false;
-        }
-        const order: borrow<Ordered | GeneralRef> = region.form;
-        if (!is<Ordered>(order) || start.index + 1 !== rowCount(order.ends)) {
-            return false;
-        }
-        const action = rowAt(order.ends, start.index);
-        const failed: borrow<Departure | null> = entry.onFailure;
-        return (
-            action.fails &&
-            action.condition === null &&
-            rowCount(action.before) === 0 &&
-            is<EndValue>(action.work) &&
-            failed !== null &&
-            is<Raise>(failed.pending.reason) &&
-            directFinish(page, failed)
-        );
-    }
-    return false;
+    return lastEnd(page, node.scope, exit.entry, false);
 }
 
-function inlineInput(page: Source, use: Use): boolean {
+export function lastEnd(page: Source, scope: ScopeRef, first: EntryKey, closing: boolean): boolean {
+    const key = afterEmpty(page, first);
+    if (is<Arrive>(key)) {
+        return false;
+    }
+    const entry = rowAt(page.cleanup.entries, key.position);
+    if (rowCount(entry.changes) !== 0 || rowCount(entry.sample) !== 0 || entry.install !== null) {
+        return false;
+    }
+    const start = entry.start;
+    const next = entry.success;
+    const selectedScope = entry.scope;
+    if (
+        !is<OrderedStart>(start) ||
+        !is<Arrive>(next) ||
+        selectedScope === null ||
+        selectedScope.position !== scope.position ||
+        selectedScope.owner.serial !== scope.owner.serial
+    ) {
+        return false;
+    }
+    const region = rowAt(page.cleanup.regions, scope.position);
+    if (region === null) {
+        return false;
+    }
+    const order: borrow<Ordered | GeneralRef> = region.form;
+    if (!is<Ordered>(order) || start.index + 1 !== rowCount(order.ends)) {
+        return false;
+    }
+    const action = rowAt(order.ends, start.index);
+    const failed: borrow<Departure | null> = entry.onFailure;
+    return (
+        action.fails &&
+        action.condition === null &&
+        rowCount(action.before) === 0 &&
+        is<EndValue>(action.work) &&
+        failed !== null &&
+        (closing
+            ? is<Closing>(failed.pending.reason) && failed.pending.payload !== null
+            : is<Raise>(failed.pending.reason)) &&
+        directFinish(page, failed)
+    );
+}
+
+export function inlineInput(page: Source, use: Use): boolean {
     if (
         use.save !== null ||
         rowCount(eventAt(page.body, use.observe).changes) !== 0 ||
@@ -298,10 +320,7 @@ export function writeChain(frame: mut<Frame>, page: Source, node: Sequence, firs
         if (!is<Call<Use, Invocation>>(call)) {
             throw new Error("Missing unit call");
         }
-        let values = new IdList<Expression>();
-        const target = prepareCall(frame, page, call, values);
-        handoff(frame, page, call, values);
-        const result = invoke(frame, page, call, target, values);
+        const result = rawCall(frame, page, call);
         if (result === null) {
             throw new Error("Missing unit invocation");
         }

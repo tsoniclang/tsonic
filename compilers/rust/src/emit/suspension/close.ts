@@ -1,3 +1,4 @@
+import type { EntryKey } from "@program/targets/control/events";
 import { BindingRef } from "@core/bodies/structure";
 import { type Departure, Closing, Finish } from "@program/targets/control/events";
 import {
@@ -7,14 +8,13 @@ import {
     type Work,
     type End,
     Arrive,
-    NoWork,
     OrderedStart,
     Ordered,
     type GeneralRef,
 } from "@program/targets/control/cleanup";
 import { End as EndCall, CloseResult } from "../../tree/statement.js";
 import { location } from "../expressions/places.js";
-import { directFinish } from "../statements/exits.js";
+import { directFinish, afterEmpty } from "../statements/exits.js";
 import type { Source } from "../frame/source.js";
 import type { borrow } from "@platform/core";
 import type { Outcome } from "@program/targets/control/events";
@@ -23,7 +23,7 @@ import { is, type uint32 } from "@platform/core";
 import { Path } from "@program/targets/control/events";
 import { Offer } from "../../tree/statement.js";
 import { eventAt, outcomesAt } from "../frame/events.js";
-import { depart } from "../statements/exits.js";
+import { depart, lastEnd } from "../statements/exits.js";
 
 import type { mut } from "@platform/core";
 import type { Frame } from "../frame/frame.js";
@@ -52,9 +52,7 @@ export function closePaused(frame: mut<Frame>, page: Source, wait: Suspension, a
     }
 }
 
-// A closed child has already been consumed. Preserve the delivered
-// Result when success and failure only report that Result to the closer.
-function forwardClose(frame: mut<Frame>, page: Source, transfer: Departure, active: Resumption): boolean {
+export function childSuffix(page: Source, transfer: Departure, active: Resumption): EntryKey | Arrive | null {
     const child = active.outstanding;
     if (
         child === null ||
@@ -64,75 +62,72 @@ function forwardClose(frame: mut<Frame>, page: Source, transfer: Departure, acti
         rowCount(transfer.continuation) !== 0 ||
         rowCount(transfer.changes) !== 0
     ) {
-        return false;
+        return null;
     }
     const first = rowAt(page.cleanup.entries, transfer.entry.position);
     const start = first.start;
-    if (!is<StepRef>(start) || rowCount(first.changes) !== 0 || rowCount(first.sample) !== 0) {
-        return false;
+    if (
+        !is<StepRef>(start) ||
+        rowCount(first.changes) !== 0 ||
+        rowCount(first.sample) !== 0 ||
+        first.install !== null
+    ) {
+        return null;
     }
     const action = rowAt(rowAt(page.cleanup.generals, start.plan.position).steps, start.position);
     if (!is<Action>(action) || action.success !== null || rowCount(action.before) !== 0) {
-        return false;
+        return null;
     }
     const end: borrow<Work> = action.work;
     if (!is<EndValue>(end) || rowCount(end.value.path) !== 0) {
-        return false;
+        return null;
     }
     const root = end.value.root;
     if (!is<BindingRef>(root) || root.position !== child.position || root.owner.serial !== child.owner.serial) {
-        return false;
+        return null;
     }
     const failure: borrow<Departure | null> = action.failure;
     if (failure !== null && !reportsClose(page, failure)) {
+        return null;
+    }
+    const next = afterEmpty(page, first.success);
+    // An error path that skips the remaining work must keep its own route.
+    return failure === null || is<Arrive>(next) ? next : null;
+}
+
+// The closed child has already been consumed by the await.
+function forwardClose(frame: mut<Frame>, page: Source, transfer: Departure, active: Resumption): boolean {
+    const first = childSuffix(page, transfer, active);
+    if (first === null) {
         return false;
     }
-    let next = first.success;
-    for (let i: uint32 = 0; i < rowCount(page.cleanup.entries); i += 1) {
-        if (is<Arrive>(next)) {
-            frame.statement(new CloseResult(null, false));
-            return true;
-        }
-        const entry = rowAt(page.cleanup.entries, next.position);
-        if (rowCount(entry.changes) !== 0 || rowCount(entry.sample) !== 0) {
-            return false;
-        }
-        const suffix = entry.start;
-        if (is<NoWork>(suffix)) {
-            next = entry.success;
-            continue;
-        }
-        const scope = entry.scope;
-        if (failure !== null || !is<OrderedStart>(suffix) || scope === null || !is<Arrive>(entry.success)) {
-            return false;
-        }
-        const region = rowAt(page.cleanup.regions, scope.position);
-        if (region === null) {
-            return false;
-        }
-        const order: borrow<Ordered | GeneralRef> = region.form;
-        if (!is<Ordered>(order) || suffix.index + 1 !== rowCount(order.ends)) {
-            return false;
-        }
-        const last = rowAt(order.ends, suffix.index);
-        const failed: borrow<Departure | null> = entry.onFailure;
-        const work: borrow<End> = last.work;
-        if (
-            !is<EndValue>(work) ||
-            !last.fails ||
-            last.condition !== null ||
-            rowCount(last.before) !== 0 ||
-            failed === null ||
-            !reportsClose(page, failed)
-        ) {
-            return false;
-        }
-        frame.statement(new EndCall(null, null, false));
-        const value = location(frame, page, work.value);
-        frame.statement(new CloseResult(value, page.layout.releaseExecutor(work.type) !== null));
+    if (is<Arrive>(first)) {
+        frame.statement(new CloseResult(null, false));
         return true;
     }
-    return false;
+    const entry = rowAt(page.cleanup.entries, first.position);
+    const start = entry.start;
+    const scope = entry.scope;
+    if (scope === null || !lastEnd(page, scope, first, true) || !is<OrderedStart>(start)) {
+        return false;
+    }
+    const region = rowAt(page.cleanup.regions, scope.position);
+    if (region === null) {
+        return false;
+    }
+    const order: borrow<Ordered | GeneralRef> = region.form;
+    if (!is<Ordered>(order) || start.index + 1 !== rowCount(order.ends)) {
+        return false;
+    }
+    const last = rowAt(order.ends, start.index);
+    const work: borrow<End> = last.work;
+    if (!is<EndValue>(work)) {
+        return false;
+    }
+    frame.statement(new EndCall(null, null, false));
+    const value = location(frame, page, work.value);
+    frame.statement(new CloseResult(value, page.layout.releaseExecutor(work.type) !== null));
+    return true;
 }
 
 function reportsClose(page: Source, departure: Departure): boolean {

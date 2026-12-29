@@ -87,7 +87,7 @@ export function sealRoutine(frame: mut<Frame>, page: Source, block: Block, effec
     let item = new Routine(name, frame.tree.parameters.run(inputs), output, block, effects);
     const form = body.form;
     const owner = is<ConstructorBody>(form) ? form.receiver : signature.receiver;
-    item.ownerBorrowed = owner !== null && page.layout.carriesLoan(body.binding(owner).type);
+    item.ownerBorrowed = owner !== null && page.layout.lifetime(body.binding(owner).type);
     item.holdsExecutor = held && rowCount(signature.implicit) !== 0;
     return item;
 }

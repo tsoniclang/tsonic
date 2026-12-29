@@ -1,4 +1,4 @@
-import { Method } from "../../tree/expression.js";
+import { Excluded, Method } from "../../tree/expression.js";
 import { Host } from "@program/targets/control/bodies";
 import type { Departure } from "@program/targets/control/events";
 import type { Source } from "../frame/source.js";
@@ -12,7 +12,7 @@ import type { Event as SharedEvent } from "@program/targets/control/events";
 import type { Outcome } from "@program/targets/control/events";
 import { ReserveList, PushItem } from "../../tree/statement.js";
 import { Variable } from "../../tree/expression.js";
-import { test, widen } from "../values/union.js";
+import { storedView, test, widen } from "../values/union.js";
 import { view } from "../values/view.js";
 import { zeroArray } from "../values/array.js";
 import { Id } from "@base/identity/id";
@@ -75,7 +75,7 @@ import { constant, zeros } from "../values/constant.js";
 import { convert, relation, single, checked, arithmetic } from "../values/number.js";
 import { bound } from "../values/text.js";
 import { awaitValue } from "../suspension/resume.js";
-import { prepareCall, handoff, invoke } from "./calls.js";
+import { rawCall } from "./calls.js";
 import { installField, installGroup, appendRange, completeReceiver } from "./construction.js";
 import { save, observe } from "./places.js";
 
@@ -114,9 +114,9 @@ export function operand(frame: mut<Frame>, page: Source, use: Use): ExpressionId
     return value;
 }
 export function writeUse(frame: mut<Frame>, page: Source, use: Use): ExpressionId | null {
-    const child = writeExpression(frame, page, use.expression);
-    if (child === null) {
-        return null;
+    const child = writeExpression(frame, page, use);
+    if (child === null || !page.body.expression(use.expression).reachable) {
+        return child;
     }
     const value = observe(frame, page, use, child);
     const temporary = use.save;
@@ -137,7 +137,11 @@ export function writeUse(frame: mut<Frame>, page: Source, use: Use): ExpressionI
     return delivered;
 }
 
-export function writeExpression(frame: mut<Frame>, page: Source, id: ExpressionRef): ExpressionId | null {
+export function writeExpression(frame: mut<Frame>, page: Source, use: Use): ExpressionId | null {
+    const id = use.expression;
+    if (!page.body.expression(id).reachable) {
+        return frame.expression(new Excluded());
+    }
     const node: borrow<ExpressionKind<Use, Invocation, Suspension>> = page.body.expression(id).kind;
     if (is<Literal>(node)) {
         return writeLiteral(frame, page, id, node);
@@ -152,7 +156,7 @@ export function writeExpression(frame: mut<Frame>, page: Source, id: ExpressionR
         return writeTypeTest(frame, page, id, node);
     }
     if (is<Cast<Use>>(node)) {
-        return writeCast(frame, page, id, node);
+        return writeCast(frame, page, use, node);
     }
     if (is<Scalar<Use>>(node)) {
         return writeScalar(frame, page, id, node);
@@ -241,14 +245,7 @@ function writeProjection(
     if (is<ThroughLoan>(part)) {
         return frame.expression(new Load(value, true));
     }
-    const base: borrow<ExpressionKind<Use, Invocation, Suspension>> = page.body.expression(node.base.expression).kind;
-    let loan = node.base.mode.read();
-    if (is<Read>(base)) {
-        const root = base.root;
-        if (is<BindingRef>(root)) {
-            loan = page.body.binding(root).mode.read();
-        }
-    }
+    const loan = storedView(page, node.base);
     const owner = new ArmSource(type, value, loan, node.base.mode.mutable());
     if (is<ArmValue>(part)) {
         return selectArm(frame.tree, forms, owner, part.type);
@@ -267,7 +264,8 @@ function writeTypeTest(frame: mut<Frame>, page: Source, id: ExpressionRef, node:
     return test(frame, page, node, value);
 }
 
-function writeCast(frame: mut<Frame>, page: Source, id: ExpressionRef, node: Cast<Use>): ExpressionId | null {
+function writeCast(frame: mut<Frame>, page: Source, use: Use, node: Cast<Use>): ExpressionId | null {
+    const id = use.expression;
     const value = operand(frame, page, node.value);
     const expression = page.body.expression(id);
     const numeric = node.numeric;
@@ -280,7 +278,7 @@ function writeCast(frame: mut<Frame>, page: Source, id: ExpressionRef, node: Cas
     if (node.delivery !== null) {
         return view(frame, page, node, value);
     }
-    return widen(frame, page, node, value, expression.type);
+    return widen(frame, page, node, value, use);
 }
 
 function writeScalar(frame: mut<Frame>, page: Source, id: ExpressionRef, node: Scalar<Use>): ExpressionId | null {
@@ -310,7 +308,7 @@ function comparisonOperand(frame: mut<Frame>, page: Source, use: Use): Expressio
     if (use.save !== null || !is<CopyValue>(use.access)) {
         return operand(frame, page, use);
     }
-    const value = writeExpression(frame, page, use.expression);
+    const value = writeExpression(frame, page, use);
     if (value === null) {
         throw new Error("Missing Rust comparison operand");
     }
@@ -464,10 +462,7 @@ function writeCall(
     id: ExpressionRef,
     node: Call<Use, Invocation>,
 ): ExpressionId | null {
-    let values = new IdList<Expression>();
-    const target = prepareCall(frame, page, node, values);
-    handoff(frame, page, node, values);
-    const value = invoke(frame, page, node, target, values);
+    const value = rawCall(frame, page, node);
     return value === null ? null : checkedValue(frame, page, id, value);
 }
 

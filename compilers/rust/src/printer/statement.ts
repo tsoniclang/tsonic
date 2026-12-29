@@ -1,4 +1,13 @@
-import { UnitChain, PassEnd, ReportEnd, SaveEnd, NextItem, CloseResult } from "../tree/statement.js";
+import {
+    CaughtValue,
+    AwaitResult,
+    UnitChain,
+    PassEnd,
+    ReportEnd,
+    SaveEnd,
+    NextItem,
+    CloseResult,
+} from "../tree/statement.js";
 import { Remember } from "../tree/statement.js";
 import { quote } from "./words.js";
 import { enqueue } from "./release/work.js";
@@ -85,6 +94,12 @@ export function block(out: mut<Writer>, tree: Tree, body: Block): void {
 }
 
 export function statement(out: mut<Writer>, tree: Tree, row: Statement): void {
+    if (is<CaughtValue>(row)) {
+        return caughtValue(out, tree, row);
+    }
+    if (is<AwaitResult>(row)) {
+        return awaitResult(out, tree, row);
+    }
     if (is<UnitChain>(row)) {
         return unitChain(out, tree, row);
     }
@@ -464,15 +479,28 @@ function finalized(out: mut<Writer>, tree: Tree, row: Finalized): void {
     const label = decimal(row.label);
     out.text("let _ts0_pending");
     out.text(label);
-    out.text(": (u32, Result<Option<");
-    out.text(row.carries ? "_" : "()");
-    out.text(">, tsonic_runtime::Failure>) = 'finish");
+    const previous = out.forwarding;
+    if (row.forward) {
+        out.forwarding = row.label;
+        out.text(": Result<(), tsonic_runtime::Failure> = 'finish");
+    } else {
+        out.text(": (u32, Result<Option<");
+        out.text(row.carries ? "_" : "()");
+        out.text(">, tsonic_runtime::Failure>) = 'finish");
+    }
     out.text(label);
     out.text(": ");
     block(out, tree, row.body);
+    out.forwarding = previous;
     out.text(";");
-    out.line();
-    sequence(out, tree, row.finalizer);
+    for (let i: uint32 = 0; i < row.finalizer.count; i += 1) {
+        out.line();
+        statement(out, tree, tree.statement(row.finalizer, i));
+    }
+    if (row.forward) {
+        out.line();
+        out.text(concat("_ts0_pending", concat(label, "?;")));
+    }
 }
 
 function cases(out: mut<Writer>, tree: Tree, row: Cases): void {
@@ -743,6 +771,11 @@ function failureExit(out: mut<Writer>, tree: Tree, failed: Block | null): void {
 function pause(out: mut<Writer>, tree: Tree, row: Pause): void {
     out.text("break 'finish");
     out.text(decimal(row.target));
+    const forwarding = out.forwarding;
+    if (forwarding !== null && forwarding === row.target) {
+        out.text(row.failure ? " Err(ts0_error);" : " Ok(());");
+        return;
+    }
     out.text(" (");
     out.text(decimal(row.number));
     const payload = row.payload;
@@ -761,4 +794,65 @@ function caught(out: mut<Writer>, row: CatchError): void {
     out.text("break 'catch");
     out.text(decimal(row.target.position));
     out.text(" ts0_error;");
+}
+
+function caughtValue(out: mut<Writer>, tree: Tree, row: CaughtValue): void {
+    out.text(concat("let ", concat(binding(tree, row.result), " = match ")));
+    printExpression(out, tree, row.call, false);
+    out.text(" {");
+    out.depth += 1;
+    out.line();
+    out.text("Ok(value) => value,");
+    out.line();
+    const error = row.error;
+    if (error !== null) {
+        out.text("#[allow(unused_variables)]");
+        out.line();
+    }
+    out.text("Err(");
+    out.text(error === null ? "_" : binding(tree, error));
+    out.text(") => ");
+    expression(out, tree, row.fallback);
+    out.text(",");
+    out.depth -= 1;
+    out.line();
+    out.text("};");
+}
+
+function awaitResult(out: mut<Writer>, tree: Tree, row: AwaitResult): void {
+    out.text("use tsonic_runtime::task::Delivery as Ts0Delivery;");
+    out.line();
+    out.text("let ts0_result = match ");
+    expression(out, tree, row.child);
+    out.text(".await {");
+    out.depth += 1;
+    out.line();
+    out.text("Ts0Delivery::Delivered(");
+    out.text(binding(tree, row.name));
+    out.text(") => Ts0Delivery::Delivered(");
+    expression(out, tree, row.output);
+    out.text("),");
+    out.line();
+    out.text("Ts0Delivery::Failed(error) => Ts0Delivery::Failed(error),");
+    out.line();
+    out.text("Ts0Delivery::Closed(end) => Ts0Delivery::Closed(end),");
+    out.depth -= 1;
+    out.line();
+    out.text("};");
+    out.line();
+    out.text("return match (ts0_result, ");
+    out.text(endCall(true, row.executor));
+    expression(out, tree, row.owner);
+    endTail(out, row.executor);
+    out.text(") {");
+    out.depth += 1;
+    out.line();
+    out.text("(result, Ok(())) => result,");
+    out.line();
+    out.text("(Ts0Delivery::Closed(_), Err(error)) => Ts0Delivery::Closed(Err(error)),");
+    out.line();
+    out.text("(_, Err(error)) => Ts0Delivery::Failed(error),");
+    out.depth -= 1;
+    out.line();
+    out.text("};");
 }

@@ -4,8 +4,8 @@ import { linkFrame } from "../../support/boundary/frame.mjs";
 import { collect } from "../applications/packages.mjs";
 import { reading } from "./sources.mjs";
 
-export function compileReading(number) {
-    const { source, entry, name } = reading(number);
+export function compileReading(number, variant) {
+    const { source, entry, name } = reading(number, variant);
     const input = sourceProject(false, source);
     const options = api.createOptions();
     collect(input, options);
@@ -17,6 +17,12 @@ export function compileReading(number) {
     api.selectNamedEntry(options, 0, entry);
     linkFrame(assembly.program, options, true);
     for (const site of api.externals(assembly.program)) {
+        if (site.instance === "app" && site.name === "later") {
+            api.linkFunction(options, site.id, "crate::provider::later");
+            api.linkValue(options, "direct");
+            api.linkNeeds(options, "none", "failure", null, "safe");
+            continue;
+        }
         if (site.instance !== "app" || site.name !== "started") {
             continue;
         }
@@ -29,5 +35,5 @@ export function compileReading(number) {
     if (diagnostic) {
         throw new Error(JSON.stringify(diagnostic));
     }
-    return { number, name, project };
+    return { number, name, project, variant };
 }

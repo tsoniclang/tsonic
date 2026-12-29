@@ -60,7 +60,7 @@ export function variant(tree: mut<Tree>, program: Program, union: TypeId, layout
         layout.releasing.throws(union),
     );
     enumeration.group = group;
-    enumeration.lifetime = layout.carriesLoan(union);
+    enumeration.lifetime = layout.lifetime(union);
     enumeration.executor = layout.releaseExecutor(union);
     tree.items.add(enumeration);
     return true;

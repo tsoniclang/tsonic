@@ -306,6 +306,7 @@ export type Expression =
     | Fallible
     | IfValue
     | TailValue
+    | Excluded
     | Truth
     | Instruction
     | ByteStep
@@ -692,6 +693,8 @@ export class Separated implements ImplicitlyCopyable {
         this.fields = fields;
     }
 }
+
+export class Excluded implements ImplicitlyCopyable {}
 
 export class Truth implements ImplicitlyCopyable {
     readonly value: boolean;

@@ -8,12 +8,14 @@ export class Writer {
     surface: boolean;
     direct: boolean;
     ownsExecutor: boolean;
+    forwarding: uint32 | null;
 
     constructor() {
         this.pieces = createText();
         this.surface = false;
         this.direct = false;
         this.ownsExecutor = false;
+        this.forwarding = null;
         this.depth = 0;
     }
 

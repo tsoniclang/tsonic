@@ -65,7 +65,30 @@ async function read(file: File): Task<int32> { return file.n; }`,
     ],
 ]);
 
-export function reading(number) {
+// Change only the called functions. The selected source and the authored
+// names of the measured statement and expression occurrences stay fixed.
+function dependencies(number, variant) {
+    if (number === 13 && variant) {
+        const n = variant === "caught" ? -1 : 7;
+        return `function load(n: int32): int32 { if (n < 0) throw new Error("read"); return n; }
+function read(): int32 { return load(${n}); }
+function note(): void { load(1); }`;
+    }
+    if (number === 14 && variant) {
+        const n = variant === "closeFails" ? 2 : 3;
+        return (
+            file +
+            `
+attr(native({ fails: false, reenters: false, thread: "program", requires: "nothing" }));
+declare function later(): Task<void>;
+async function open(): Task<File> { return new File(${n}); }
+async function read(file: File): Task<int32> { const n = file.n; await later(); return n; }`
+        );
+    }
+    return support.get(number) ?? "";
+}
+
+export function reading(number, variant) {
     const body = spans.get(number);
     if (number === 4) {
         return { entry: "shutdown", name: "retire", source: surroundings + body + shutdown };
@@ -78,6 +101,6 @@ export function reading(number) {
         };
     }
     const name = /function\*? (\w+)/.exec(body)[1];
-    const source = (support.get(number) ?? "") + "\n" + (body.startsWith("export ") ? body : "export " + body);
+    const source = dependencies(number, variant) + "\n" + (body.startsWith("export ") ? body : "export " + body);
     return { entry: name, name, source };
 }

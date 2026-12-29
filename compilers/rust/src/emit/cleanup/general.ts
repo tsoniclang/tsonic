@@ -1,6 +1,6 @@
 import { Task, AsyncSequence, SequenceBody } from "@program/targets/control/bodies";
 import { Raise, Finish, EntryKey } from "@program/targets/control/events";
-import { type Action, NoWork, Arrive } from "@program/targets/control/cleanup";
+import { type Action, Arrive } from "@program/targets/control/cleanup";
 import { SaveEnd, ReportEnd } from "../../tree/statement.js";
 import { entryBlock, Prepared } from "./entries.js";
 import type { Block } from "../../tree/block.js";
@@ -13,7 +13,7 @@ import { is, type uint32 } from "@platform/core";
 import { rowAt, rowCount } from "@platform/list";
 import { Guarded, Install } from "@program/targets/control/cleanup";
 import { Branch } from "../../tree/statement.js";
-import { finishInterval, depart } from "../statements/exits.js";
+import { afterEmpty, finishInterval, depart } from "../statements/exits.js";
 import { install } from "../statements/stores.js";
 import type { InstallValue } from "@program/targets/control/cleanup";
 import { Error } from "@platform/core";
@@ -125,17 +125,11 @@ function commonInstall(frame: mut<Frame>, page: Source, step: Action, failed: De
     writeEnd(frame, page, end, new SaveEnd(saved), input);
     install(frame, page, value, is<Prepared>(input) ? input : null);
     const following = entry.success;
-    let direct = is<Finish>(failed.arrival) && !is<Task | AsyncSequence | SequenceBody>(page.body.form);
-    if (is<EntryKey>(following)) {
-        const tail = rowAt(page.cleanup.entries, following.position);
-        direct =
-            direct &&
-            is<NoWork>(tail.start) &&
-            is<Arrive>(tail.success) &&
-            rowCount(tail.sample) === 0 &&
-            rowCount(tail.changes) === 0 &&
-            tail.install === null;
-    }
+    const direct =
+        is<Finish>(failed.arrival) &&
+        rowCount(failed.continuation) === 0 &&
+        !is<Task | AsyncSequence | SequenceBody>(page.body.form) &&
+        is<Arrive>(afterEmpty(page, following));
     let residual: Block | null = null;
     if (!direct) {
         frame.begin();

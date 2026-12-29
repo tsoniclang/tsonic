@@ -96,7 +96,7 @@ function declarations(tree: mut<Tree>, program: Program, forms: Layout, structs:
             const spelling = rustPath(tree, path);
             let alias = new NativeAlias(forms.structs.name(type), spelling, tree.types.run(args));
             alias.scoped = forms.environments.group(type);
-            alias.lifetime = !alias.scoped && forms.carriesLoan(type);
+            alias.lifetime = !alias.scoped && forms.lifetime(type);
             tree.items.add(alias);
             continue;
         }
@@ -159,7 +159,7 @@ function structure(tree: mut<Tree>, typesOf: Forms, type: TypeId, exposed: boole
         forms.selection.facts.contents.finish(type),
         tree.fields.count() - fields.count,
     );
-    form.lifetime = forms.carriesLoan(type);
+    form.lifetime = forms.lifetime(type);
     let row = new Struct(forms.structs.name(type), run, form, method, attributes);
     const problem = packing(tree, program, type, row);
     if (problem !== null) {

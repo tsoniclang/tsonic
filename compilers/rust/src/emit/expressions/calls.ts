@@ -4,10 +4,8 @@ import { BindingRef } from "@core/bodies/structure";
 import { Read } from "@core/bodies/expressions";
 import type { CallSignature } from "@core/storage/signature";
 import type { TypeId } from "@types/rows/type-rows";
-import { optionalPayload } from "@program/types/type-contents";
 import type { TypeRow } from "@types/rows/type-rows";
-import { Forms } from "../types/typing.js";
-import { pack } from "../values/arm.js";
+import { deliverUnion } from "../values/union.js";
 import { pointer } from "../../layout/loan.js";
 import type { Source } from "../frame/source.js";
 import type { borrow } from "@platform/core";
@@ -19,7 +17,7 @@ import { is, Error, type uint32 } from "@platform/core";
 import { type InstanceKey, type ExternalKey, type ClosureKey } from "@core/storage/key";
 import { MachineTarget } from "@core/operations/machine";
 import { Callable, DispatchSlot } from "@program/targets/control/bodies";
-import { Lend, Immediate, MoveValue } from "@program/targets/control/events";
+import { Lend, Immediate, MoveValue, CopyValue } from "@program/targets/control/events";
 import { Invoke, Indirect, Dispatch, Builtin, Address, Launch, Truth } from "../../tree/expression.js";
 import { arrowPath, externalName } from "../../selection/names.js";
 import { concat } from "../../platform/format.js";
@@ -81,21 +79,34 @@ export function handoff(
     const signature: borrow<CallSignature | TypeId> = call.target.signature;
     for (let i: uint32 = 0; i < values.count(); i += 1) {
         const use: borrow<Use> = receiver !== null && i === 0 ? receiver : rowAt(call.inputs, i - offset);
-        if (is<Callable>(call.target.target) && is<Id<TypeRow>>(signature) && i >= offset) {
-            const wanted = page.program.types.parameterType(signature, i - offset);
-            const arm = optionalPayload(page.program, wanted);
-            if (arm !== null && arm.same(page.body.expression(use.expression).type)) {
-                const supplied = values.at(i);
-                const value = pack(frame.tree, new Forms(page.program, page.layout), wanted, arm, supplied);
-                values.replace(i, value);
-            }
-        }
-        if (is<Lend>(use.access) && !is<Immediate>(use.activation)) {
+        const deferred = is<Lend>(use.access) && !is<Immediate>(use.activation);
+        const held = is<CopyValue>(use.access) && use.mode.read() && use.save !== null;
+        if (deferred || held) {
             const value = values.at(i);
             const type = page.body.expression(use.expression).type;
             if (pointer(page.program, type, use.mode, page.layout) && !frame.tree.isReference(value)) {
                 values.replace(i, frame.expression(new Address(value, use.mode.mutable(), false)));
             }
+        }
+        let wanted: TypeId | null = null;
+        if (is<Id<TypeRow>>(signature)) {
+            if (
+                is<Callable>(call.target.target) &&
+                i >= offset &&
+                i - offset < page.program.types.parameterCount(signature)
+            ) {
+                wanted = page.program.types.parameterType(signature, i - offset);
+            }
+        } else {
+            const slot = signature.receiver && receiver === null ? i + 1 : i;
+            if (slot < signature.inputs.count) {
+                wanted = page.program.input(page.program.at(signature.inputs, slot)).type;
+            }
+        }
+        if (wanted !== null) {
+            const supplied = values.at(i);
+            const delivered = deliverUnion(frame, page, use, supplied, wanted);
+            values.replace(i, delivered);
         }
     }
     applyChanges(frame, eventAt(page.body, call.handoff).changes);
@@ -173,4 +184,11 @@ export function invoke(
         return frame.expression(new Launch(result, 0, "retain", null));
     }
     return result;
+}
+
+export function rawCall(frame: mut<Frame>, page: Source, call: Call<Use, Invocation>): ExpressionId | null {
+    let values = new IdList<Expression>();
+    const target = prepareCall(frame, page, call, values);
+    handoff(frame, page, call, values);
+    return invoke(frame, page, call, target, values);
 }

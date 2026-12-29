@@ -27,8 +27,8 @@ import {
 import { readPassing, type PassingMode, type TypeId } from "@types/rows/type-rows";
 
 import { nativeOwner, pointerClass } from "../../layout/class.js";
-import { pointer } from "../../layout/loan.js";
-import { absence, loanPath, nullable, tagged, unionPath } from "../../layout/union.js";
+import { pointer, viewAddress } from "../../layout/loan.js";
+import { loanPath, nullable, tagged, unionPath } from "../../layout/union.js";
 
 import { representation } from "../../layout/carrier.js";
 import { scalarType } from "../../layout/shape.js";
@@ -142,7 +142,7 @@ function buildValue(tree: mut<Tree>, forms: Forms, id: TypeId): Type | null {
         const path = unionPath(id);
         tree.usage.name(path);
         let choice = new Type(path, null, null, null);
-        choice.lifetime = forms.layout.carriesLoan(id);
+        choice.lifetime = forms.layout.lifetime(id);
         if (!nullable(program, id)) {
             return choice;
         }
@@ -166,7 +166,7 @@ function buildValue(tree: mut<Tree>, forms: Forms, id: TypeId): Type | null {
     }
     if (program.fieldsOf(id) !== null || program.classLayout(id) !== null) {
         let item = new Type(forms.layout.structs.path(id), null, null, null);
-        item.lifetime = forms.layout.carriesLoan(id);
+        item.lifetime = forms.layout.lifetime(id);
         return nativeOwner(program, id) ? new Type("tsonic_runtime::Native", tree.types.add(item), null, null) : item;
     }
     if (!kind.same(kindList) && !kind.same(kindArray) && !kind.same(kindSlice)) {
@@ -236,26 +236,8 @@ function representationOf(tree: mut<Tree>, forms: Forms, id: TypeId, mode: Passi
     return new Type(mode.mutable() ? "&mut" : "&", row, null, null);
 }
 
-// Option<&T> retains the null niche, including for trait objects.
-// A read union carries a reference to the value of its active payload.
-// A union of scalar values has no borrowed storage to protect.
 export function carriesAddress(forms: Forms, id: TypeId): boolean {
-    if (forms.layout.sliced(id)) {
-        return true;
-    }
-    if (!forms.program.types.kind(id).same(kindUnion)) {
-        return false;
-    }
-    for (let i: uint32 = 0; i < forms.program.types.memberCount(id); i += 1) {
-        const part = forms.program.types.member(id, i);
-        if (absence(forms.program, part)) {
-            continue;
-        }
-        if (forms.layout.sliced(part) || pointer(forms.program, part, readPassing, forms.layout)) {
-            return true;
-        }
-    }
-    return false;
+    return viewAddress(forms.program, forms.layout, id);
 }
 
 export function lentArm(tree: mut<Tree>, forms: Forms, id: TypeId): Type | null {

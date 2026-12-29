@@ -317,3 +317,41 @@ test("Cargo checks each additional entry exposed by shared inline cases", async 
     context.diagnostic(rows.length + " additional libraries");
     runAll(rows);
 });
+
+test("an owned four-arm union narrows to one optional payload before the call", () => {
+    const input = sourceProject(
+        false,
+        `
+class A { n: int32; constructor(n: int32) { this.n = n; } }
+class B { m: int32; constructor(m: int32) { this.m = m; } }
+function take(a: owned<A | null>): int32 { return a === null ? 7 : a.n; }
+function one(x: owned<A | B | string | null>): int32 {
+    if (is<B>(x)) return x.m;
+    if (is<string>(x)) return 5;
+    return take(move(x));
+}
+export function run(kind: int32): int32 {
+    if (kind === 0) return one(null);
+    if (kind === 1) return one(new A(1));
+    if (kind === 2) return one(new B(2));
+    return one("text");
+}`,
+    );
+    const checked = api.checkSource(input);
+    assert.ok(checked.assembly, JSON.stringify(checked.diagnostics));
+    const options = api.createOptions();
+    api.selectNamedEntry(options, 0, "run");
+    const { project, diagnostic } = selected(checked.assembly, options);
+    assert.equal(diagnostic, null);
+    runClient(
+        project,
+        `
+fn main() {
+    assert_eq!(library::run(0), 7);
+    assert_eq!(library::run(1), 1);
+    assert_eq!(library::run(2), 2);
+    assert_eq!(library::run(3), 5);
+}
+`,
+    );
+});

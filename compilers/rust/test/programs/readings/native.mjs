@@ -47,9 +47,22 @@ const clients = [
     assert!(matches!(value, tsonic_runtime::task::Delivery::Delivered(4)));`,
 ];
 
+const suspended = `use std::future::Future;
+    let mut job = std::pin::pin!(main::f(case_driver::Executor));
+    let mut cx = std::task::Context::from_waker(std::task::Waker::noop());
+    assert!(job.as_mut().poll(&mut cx).is_pending());
+    let close = tsonic_runtime::task::close_frame(job.as_mut(), |_| Ok(()));
+    `;
+const alternatives = new Map([
+    ["read", "assert_eq!(main::readOrZero().unwrap(), 7);"],
+    ["caught", "assert_eq!(main::readOrZero().unwrap(), 0);"],
+    ["closed", suspended + "close.unwrap();"],
+    ["closeFails", suspended + 'assert!(close.unwrap_err().message() == tsonic_runtime::Text::literal("close"));'],
+]);
+
 // Each crate keeps the writer's original module paths. Append only the client
 // and explicitly selected boundary modules, after measuring the original output.
-export function runReadings(outputs) {
+export function runReadings(outputs, supplements) {
     const folder = temporaryDirectory("rust-readings-");
     assert.equal(outputs.length, clients.length);
     const manifest = [
@@ -61,10 +74,14 @@ export function runReadings(outputs) {
         "[dependencies]",
         "tsonic_runtime = { path = " + JSON.stringify(runtime) + " }",
     ];
-    for (const { number, project } of outputs) {
-        const name = "reading_" + number;
+    assert.deepEqual(
+        supplements.map(row => row.variant),
+        Array.from(alternatives.keys()),
+    );
+    for (const { number, project, variant } of [...outputs, ...supplements]) {
+        const name = "reading_" + number + (variant ? "_" + variant.toLowerCase() : "");
         manifest.push("[[test]]", 'name = "' + name + '"', 'path = "' + name + '/lib.rs"');
-        const client = clients[number - 1];
+        const client = variant ? alternatives.get(variant) : clients[number - 1];
         assert.ok(client);
         for (const file of project.files) {
             const path = join(folder, name, file.path);
