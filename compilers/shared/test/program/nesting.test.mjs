@@ -288,6 +288,22 @@ function second(x: int32, y: int32): int32 { if (y === 0) throw new Error("y"); 
     }
 });
 
+test("layout demand includes expression types with no slot or place of their own", () => {
+    const body = compile(`
+        export function run(): int32 {
+            let value: int32 | string | null = null;
+            value ??= "ab";
+            return is<string>(value) ? 2 : 1;
+        }`)();
+    const types = new Set(
+        body.sample.selection.facts.demand.filter(row => row.reason === "Type").map(row => row.subject.value.position),
+    );
+    assert.ok(body.expressions.some(({ row }) => api.variantExpression(row.kind) === "Cast"));
+    for (const { row } of body.expressions) {
+        assert.ok(types.has(row.type.position), api.variantExpression(row.kind));
+    }
+});
+
 test("only a discarded task call hands its result to a background start", () => {
     const select = compile(
         `
