@@ -456,3 +456,52 @@ test("a final declaration leaves its fallible owner end on the enclosing sequenc
         assert.notDeepEqual(phase.outcomes?.value.completed?.value.transfer.entry, exit.entry);
     }
 });
+
+function completedCleanup(body, point) {
+    const path = body.event(point).outcomes.value.completed.value.transfer;
+    const entry = api.cleanupOf(body.sample, true).entries[path.entry.position];
+    assert.ok(path.crossed.some(scope => scope.position === entry.scope.position));
+    assert.ok(entry.start.value.index !== undefined || entry.start.value.plan !== undefined);
+    return entry.scope;
+}
+
+test("leaving a traversal ends the source and completing a nested body ends the current item", () => {
+    const body = compile(`
+        class Item {
+            n: int32;
+            constructor() { this.n = 1; }
+            @drop release(this: mut<Item>): void {}
+        }
+        function* produce(): Sequence<Item> { yield new Item(); }
+        export function run(): int32 {
+            let total = 0;
+            for (const item of produce()) {
+                if (item.n === 2) { break; }
+                total += item.n;
+            }
+            return total;
+        }
+    `)();
+    const row = body.named("traversal")[0].value;
+    const source = completedCleanup(body, row.onBreak);
+    const item = completedCleanup(body, row.onContinue);
+    assert.notDeepEqual(source, item);
+});
+
+test("the completion of a for loop leaves the scope of its acquired initializer", () => {
+    const body = compile(`
+        class Item {
+            n: int32;
+            constructor() { this.n = 1; }
+            @drop release(this: mut<Item>): void {}
+        }
+        export function run(limit: int32): int32 {
+            let result = 0;
+            for (let box = new Item(); result < limit; box.n = 9) {
+                result += box.n;
+            }
+            return result;
+        }
+    `)();
+    completedCleanup(body, body.named("loop")[0].value.onBreak);
+});
