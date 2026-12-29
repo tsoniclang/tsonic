@@ -13,6 +13,14 @@ The scalar operations and their rounding belong to the library.
 Required native addresses have no JS representation. Reject such a
 provider use at its site.
 
+Report a reached job or provider failure as `JS_PROVIDER` at the
+operation in the requesting package that first led to it. Follow the
+selected demand, including calls through libraries. Keep the failing
+operation as a related location when it lies outside the package.
+A missing provider for a fresh foreign callback cannot run the job on
+another thread. An unknown supplier alone does not establish that cause.
+Only a choice of export carries an index into the requested entries.
+
 ## 1. Files
 
 | File | Responsibility |

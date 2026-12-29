@@ -2,16 +2,7 @@ import { Id } from "@base/identity/id";
 import { IdList } from "@base/identity/list";
 import { Uint32Vector, zeros } from "@base/identity/uint32-vector";
 import type { ClosureKey, ExternalKey, InstanceKey, ModuleConstantKey } from "@core/storage/key";
-import {
-    type borrow,
-    type ImplicitlyCopyable,
-    is,
-    move,
-    type mut,
-    type origins,
-    type owned,
-    type uint32,
-} from "@platform/core";
+import { type borrow, is, move, type mut, type origins, type owned, type uint32 } from "@platform/core";
 import { appendRow, createList, type List, rowAt, rowCount } from "@platform/list";
 import type { Entry } from "@program/rows/boundary";
 import type { Program } from "@program/rows/program";
@@ -85,22 +76,13 @@ export class JavaScriptRequest {
     }
 }
 
-export class PreparationIssue implements ImplicitlyCopyable {
-    readonly position: uint32 | null;
-    readonly reason: string;
-    constructor(position: uint32 | null, reason: string) {
-        this.position = position;
-        this.reason = reason;
-    }
-}
-
 export function prepare(
     program: Program,
     choices: JavaScriptChoices,
-): origins<JavaScriptRequest | PreparationIssue, program> {
+): origins<JavaScriptRequest | SelectionIssue, program> {
     const answer = select(program, choices.rows);
     if (is<SelectionIssue>(answer)) {
-        return new PreparationIssue(answer.position, answer.reason);
+        return answer;
     }
     return new JavaScriptRequest(program, move(answer));
 }

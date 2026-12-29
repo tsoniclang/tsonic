@@ -68,7 +68,8 @@ export class SupplyGraph {
 }
 
 export class Jobs {
-    issue: string | null;
+    // The failed deferred call, even if a driver request failed in the same round.
+    issue: UseSite | null;
 
     constructor() {
         design();

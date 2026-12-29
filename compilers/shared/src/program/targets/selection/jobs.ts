@@ -478,7 +478,8 @@ function needsLaunch(context: Context, site: UseSite, graph: SupplyGraph, execut
 export class Jobs {
     private sites: List<UseSite>;
     private choices: List<InstanceId>;
-    issue: string | null;
+    // The failed deferred call, even if a driver request failed in the same round.
+    issue: UseSite | null;
 
     constructor() {
         this.sites = createList<UseSite>();
@@ -526,7 +527,7 @@ export class Jobs {
         for (let i = this.count(); i < rowCount(this.sites); i += 1) {
             const needed = needsLaunch(context, this.site(i), graph, executor);
             if (needed === null) {
-                this.issue = "Unresolved fresh job supplier";
+                this.issue = this.site(i);
                 return;
             }
             const target = needed ? context.program.rows.freshJob : context.program.rows.plainJob;

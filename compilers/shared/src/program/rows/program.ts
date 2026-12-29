@@ -42,7 +42,15 @@ import { Pool } from "../../core/storage/pool.js";
 import type { Origin } from "../../core/storage/origin.js";
 import type { DeclarationId } from "../../names/declarations/declaration.js";
 import { sendable, shareable, type ThreadCapability } from "../../names/declarations/standard.js";
-import { type borrow, Error, move, type mut, type owned, type uint32 } from "../../platform/core.js";
+import {
+    type borrow,
+    type ImplicitlyCopyable,
+    Error,
+    move,
+    type mut,
+    type owned,
+    type uint32,
+} from "../../platform/core.js";
 import { appendRow, createList, type List, rowAt, rowCount } from "../../platform/list.js";
 import type { Lines, Position } from "../../source/position.js";
 import type { ModuleId, ModuleKey } from "../../source/project.js";
@@ -566,4 +574,23 @@ export class Program {
     position(module: ModuleId, offset: uint32): Position {
         return rowAt(this.lines, module.position).at(offset);
     }
+}
+
+// The package and the name of a source module, and an offset in its text. Two packages can have modules with the same name.
+export class SourceSite implements ImplicitlyCopyable {
+    readonly instance: string;
+    readonly source: string;
+    readonly start: uint32;
+
+    constructor(instance: string, source: string, start: uint32) {
+        this.instance = instance;
+        this.source = source;
+        this.start = start;
+    }
+}
+
+export function siteOf(program: Program, origin: Origin): SourceSite {
+    const site = program.site(origin);
+    const module = program.rows.modules.at(site.module);
+    return new SourceSite(module.packageInstance, module.name, site.start);
 }

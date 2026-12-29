@@ -19,7 +19,7 @@ import type { ExternalId, ExternalKey } from "@core/storage/key";
 import type { JavaScriptRequest } from "./request.js";
 import { appendRow, createList, type List, replaceRow, rowAt, rowCount } from "@platform/list";
 import type { External } from "@program/rows/boundary";
-import { Refusal, siteOf } from "@program/targets/refusal";
+import { Refusal } from "@program/targets/refusal";
 import type { Program } from "@program/rows/program";
 import { Supply } from "@program/targets/supply";
 import { type borrow, Error, type ImplicitlyCopyable, is, move, type mut, type uint32 } from "@platform/core";
@@ -586,6 +586,14 @@ export function selectLinks(
         let problem: string | null = null;
         if (found === null) {
             problem = " has no JavaScript provider";
+            for (let i: uint32 = 0; i < external.rules.parameterCount(); i += 1) {
+                const rule = external.rules.parameter(i);
+                const executor = rule.executor;
+                if (rule.calls.foreign && executor !== null && executor.fresh) {
+                    problem = " has no JavaScript provider to run a job on another thread";
+                    break;
+                }
+            }
         } else if (supply.repeated(position)) {
             problem = " has two links";
         } else {
@@ -612,6 +620,8 @@ export function selectLinks(
 // Reader and backend refusals use the same requesting operation.
 export function providerRefusal(request: JavaScriptRequest, position: uint32, message: string): Refusal {
     const demand = rowAt(request.selection.demand, request.providerUses.at(position));
-    const refusal = new Refusal(codeProvider, message, siteOf(request.program, demand.origin));
+    const issue = request.selection.providerIssue(request.program, demand, message);
+    let refusal = new Refusal(codeProvider, issue.reason, issue.site);
+    refusal.related = issue.related;
     return demand.body === null ? refusal : inBody(request.program, demand.body, refusal);
 }

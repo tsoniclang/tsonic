@@ -25,7 +25,7 @@ export function findingLines(lines: mut<string[]>, finding: Finding): void {
     lines.push(`${placed(finding.path, finding.place)} ${finding.code} ${finding.sentence}`);
     const related = finding.related;
     if (related !== null) {
-        lines.push(`  related ${placed(finding.path, related)}`);
+        lines.push(`  related ${placed(related.path, related.place)}`);
     }
 }
 

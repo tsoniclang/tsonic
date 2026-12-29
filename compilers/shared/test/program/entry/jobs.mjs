@@ -133,6 +133,7 @@ export function freshJobTests(compile, client, whole) {
             }`;
         const program = compile(source, { native, named, launch: true, executor: true });
         assert.equal(client().jobs(program, false), "Unresolved fresh job supplier");
+        assert.equal(client().jobIssueStart(program), source.indexOf("move(run)"));
     });
 
     test("job demand follows cleanup and the next argument can fail after transfer", () => {
