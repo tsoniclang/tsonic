@@ -795,6 +795,8 @@ export function main(): void {
     }
 }`,
     );
+    // The native boundary only observes nullness. Neither signature reads through
+    // either address. The second deliberately has the wrong width and must be refused.
     writeFileSync(
         join(dir, "src/addresses.rs"),
         "pub fn compare(a: *mut i8, b: *const i8) -> bool { !a.is_null() && b.is_null() }",
@@ -849,4 +851,80 @@ export function main(): void {
         assert.equal(run.status, 0, run.stderr);
         assert.equal(run.stderr, "");
     }
+});
+
+test("a reached platform clock call requires the application's own libc edge and uses its alias", async () => {
+    for (const command of await commandsForInputs()) {
+        const folder = temporaryDirectory("rust direct libc ");
+        const write = project(folder);
+        const path = join(folder, "Cargo.toml");
+        const manifest = readFileSync(path, "utf8").replace('libc="0.2"', "");
+        write("Cargo.toml", manifest);
+        write("src/main.ts", 'import { now } from "platform:clock"; export function main(): void { now(true); }');
+        const lock = () => {
+            const result = execute(folder, "cargo", ["generate-lockfile", "--offline"]);
+            assert.equal(result.status, 0, result.stderr);
+        };
+        lock();
+        for (const action of ["check", "build"]) {
+            const output = commandResult(command, folder, action, 1);
+            assert.match(output, /RUST_LINK .*cargo add libc@0\.2\b/);
+            assert.doesNotMatch(output, /cargo fetch/);
+            assert.equal(readFileSync(path, "utf8"), manifest);
+        }
+        write("Cargo.toml", manifest + 'os_calls={package="libc",version="0.2"}\n');
+        lock();
+        commandResult(command, folder, "build", 0);
+        const generated = join(folder, "out/rust");
+        const code = readdirSync(generated, { recursive: true })
+            .filter(name => name.endsWith(".rs"))
+            .map(name => readFileSync(join(generated, name), "utf8"))
+            .join("\n");
+        assert.match(code, /os_calls::/);
+        const built = execute(folder, "cargo", ["check", "--locked", "--offline"]);
+        assert.equal(built.status, 0, built.stderr);
+    }
+});
+
+test("a package imports a different version from the application's native dependency", async () => {
+    const command = [process.execPath, await executable()];
+    const folder = temporaryDirectory("rust indirect crate ");
+    const write = project(folder);
+    const pkg = JSON.parse(readFileSync(join(folder, "package.json"), "utf8"));
+    pkg.dependencies.peer = "1.0.0";
+    write("package.json", JSON.stringify(pkg));
+    write("node_modules/peer/package.json", JSON.stringify({ name: "peer", version: "1.0.0" }));
+    write("node_modules/peer/tsonic.json", JSON.stringify({ name: "peer:", targets: ["rust"] }));
+    const name = "dep with spaces";
+    write(
+        "node_modules/peer/Cargo.toml",
+        `[package]
+name="peer"
+version="1.0.0"
+edition="2024"
+[dependencies]
+selected={package="reader-math",path="${name}"}
+`,
+    );
+    write("node_modules/peer/src/lib.rs", "pub fn local() -> i32 { selected::value() }");
+    write(
+        "node_modules/peer/" + name + "/Cargo.toml",
+        '[package]\nname="reader-math"\nversion="2.0.0"\nedition="2024"',
+    );
+    write("node_modules/peer/" + name + "/src/lib.rs", "pub fn value() -> i32 { 2 }");
+    write(
+        "node_modules/peer/src/read.ts",
+        `import { value } from "selected";
+export function plain(): int32 { return 0; }
+export function read(): int32 { return value(); }`,
+    );
+    const projectManifest = readFileSync(join(folder, "Cargo.toml"), "utf8") + 'peer={path="node_modules/peer"}\n';
+    write("Cargo.toml", projectManifest);
+    const lock = execute(folder, "cargo", ["generate-lockfile", "--offline"]);
+    assert.equal(lock.status, 0, lock.stderr);
+    write("src/main.ts", 'import { plain } from "peer:read"; export function main(): void { plain(); }');
+    commandResult(command, folder, "check", 0);
+    write("src/main.ts", 'import { read } from "peer:read"; export function main(): void { read(); }');
+    const failure = commandResult(command, folder, "build", 1);
+    assert.match(failure, /RUST_LINK .*cargo add --path 'node_modules\/peer\/dep with spaces' --rename selected/);
 });

@@ -88,17 +88,32 @@ export class Bindings {
             if (!row.library) {
                 continue;
             }
+            const missing = reader.missingEdge(row.marker);
+            if (missing !== null) {
+                const site = siteOf(program, row.site);
+                output.refuseAt(site.instance, site.source, site.start, "RUST_LINK", missing);
+                return null;
+            }
             const marker = reader.marker(row.marker);
             if (marker !== null) {
                 linkMarker(options, row.marker, marker.path, marker.derive);
             }
         }
         this.types(program, reader, options, output);
+        if (output.refusals.len() !== 0) {
+            return null;
+        }
         for (let i: uint32 = 0; i < selected.providers.externals.count(); i += 1) {
             const key = selected.providers.externals.at(i);
             const row = program.external(key);
             if (row.rules.effects.runtime !== null) {
                 continue;
+            }
+            const missing = reader.missingEdge(row.rules.id);
+            if (missing !== null) {
+                const site = siteOf(program, row.origin);
+                output.refuseAt(site.instance, site.source, site.start, "RUST_LINK", missing);
+                return null;
             }
             const link = reader.find(row.rules.id);
             if (link !== null) {
@@ -136,6 +151,11 @@ export class Bindings {
     private types(program: Program, reader: Reader, options: mut<RustOptions>, output: mut<Output>): void {
         for (const entry of this.classes) {
             const site = entry.site;
+            const missing = reader.missingEdge(site.id);
+            if (missing !== null) {
+                output.refuseAt(site.instance, site.source, site.start, "RUST_LINK", missing);
+                return;
+            }
             const link = reader.find(site.id);
             if (link === null) {
                 continue;

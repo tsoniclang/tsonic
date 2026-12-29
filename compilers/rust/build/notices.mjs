@@ -1,8 +1,8 @@
 // Run with the Rust toolchain, Cargo.lock and cached crates of the native compiler build.
-import { parse } from "smol-toml";
+import { archive } from "../reader/tool.mjs";
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { readFileSync, readdirSync, writeFileSync } from "node:fs";
+import { readFileSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { dirname, join } from "node:path";
 
@@ -13,35 +13,11 @@ if (!install) {
 if (!homes.length) {
     homes.push(process.env.CARGO_HOME ?? join(homedir(), ".cargo"));
 }
-const caches = homes.flatMap(home => {
-    const cache = join(home, "registry/cache");
-    return readdirSync(cache, { withFileTypes: true })
-        .filter(d => d.isDirectory())
-        .map(d => join(cache, d.name));
-});
-
 const digest = bytes => createHash("sha256").update(bytes).digest("hex");
 const read = path => readFileSync(path, "utf8");
 const rustc = (...args) => execFileSync("rustc", args, { encoding: "utf8" }).trim();
 
-function archive(id, checksum) {
-    for (const path of caches) {
-        try {
-            const bytes = readFileSync(join(path, id + ".crate"));
-            if (digest(bytes) === checksum) {
-                return bytes;
-            }
-        } catch (error) {
-            if (error.code !== "ENOENT") {
-                throw error;
-            }
-        }
-    }
-    throw Error("No cached archive matches Cargo.lock for " + id);
-}
-
-function crate(id, checksum) {
-    const input = archive(id, checksum);
+function crate(id, input) {
     const tar = (...args) => execFileSync("tar", args, { input, encoding: "utf8", maxBuffer: 8 << 20 });
     const names = tar("-tzf", "-")
         .split("\n")
@@ -99,17 +75,29 @@ const notices = [
     "The inventory includes build dependencies and entries for other platforms.",
     ...standard(),
 ];
-const parsed = parse(locked);
-if (parsed.version !== 4) {
-    throw Error("Expected Cargo.lock version 4");
+const graph = JSON.parse(
+    execFileSync("cargo", ["metadata", "--locked", "--offline", "--format-version", "1", "--all-features"], {
+        cwd: dirname(lock),
+        encoding: "utf8",
+        maxBuffer: 128 << 20,
+    }),
+);
+const records = locked.replaceAll("\r\n", "\n");
+if (
+    !records.includes("\nversion = 4\n") ||
+    records.split("\n[[package]]\n").length - 1 !== graph.packages.length ||
+    read(join(graph.workspace_root, "Cargo.lock")) !== locked
+) {
+    throw Error("Expected complete Cargo.lock version 4 for the command");
 }
-for (const { name, version, source, checksum } of parsed.package) {
+for (const pkg of graph.packages) {
+    const { name, version, source } = pkg;
     if (!/^[\w-]+$/.test(name ?? "") || !/^[\w.+-]+$/.test(version ?? "")) {
         throw Error("Invalid Cargo.lock package identity");
     }
     const id = name + "-" + version;
     if (source === "registry+https://github.com/rust-lang/crates.io-index") {
-        notices.push(...crate(id, checksum));
+        notices.push(...crate(id, archive(pkg, locked, homes).bytes));
     } else if (!source && local.delete(name)) {
         notices.push(id + " (Tsonic MIT license reproduced in LICENSE)");
     } else {

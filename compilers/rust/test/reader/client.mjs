@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { cpSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
-import { parse } from "smol-toml";
+import { cargoPackage } from "../../reader/tool.mjs";
 import { executable } from "../command/cli.mjs";
 import { executeAsync, runtime, target } from "../support/build.mjs";
 import { miri } from "../support/miri.mjs";
@@ -20,8 +20,8 @@ function install(folder, provider) {
     for (const file of ["package.json", ...pkg.files]) {
         cpSync(join(provider, file), join(dest, file), { recursive: true });
     }
-    const cargo = parse(readFileSync(join(dest, "Cargo.toml"), "utf8"));
-    const crate = cargo.package.name;
+    const cargo = cargoPackage(dest);
+    const crate = cargo.name;
     const binary = "app_" + randomUUID().replaceAll("-", "");
     const prepared = "node_modules/@tsonic/rust/runtime";
     cpSync(process.env.TSONIC_RUST_RUNTIME ?? runtime, join(folder, prepared), {

@@ -12,7 +12,9 @@ attr(native({ fails: true, reenters: false, thread: "program", requires: "nothin
 export declare function roots(folder: string): string[];
 
 attr(native({ fails: true, reenters: false, thread: "program", requires: "nothing" }));
-export declare function documentation(folder: string, alias: string): string[];
+export declare function documentation(folder: string, alias: string, producer: string): string[];
+attr(native({ fails: true, reenters: false, thread: "program", requires: "nothing" }));
+export declare function cargoGraph(folder: string): string[];
 attr(native({ fails: true, reenters: false, thread: "program", requires: "nothing" }));
 export declare function dependency(folder: string, packageFolder: string): string[];
 attr(native({ fails: true, reenters: false, thread: "program", requires: "nothing" }), {

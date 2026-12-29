@@ -74,11 +74,13 @@ function outputSystem(folder: string): string {
 
 export class Rust implements Target {
     private reader: Reader;
+    private setupProblem: string | null;
     private projection: Projection | null;
 
     constructor(projection: owned<Projection | null>) {
         this.projection = move(projection);
         this.reader = new Reader();
+        this.setupProblem = null;
     }
 
     name(): string {
@@ -104,6 +106,12 @@ export class Rust implements Target {
     }
     configure(this: mut<Rust>, own: mut<Fields>, plan: mut<Plan>): void {
         readExports(own, plan);
+        this.setupProblem = this.reader.tools.missing(plan.folder, false);
+        if (this.setupProblem !== null) {
+            // Without a compiler host there is no system for filtering modules.
+            // Report this once through the command's global diagnostic in describe.
+            return;
+        }
         plan.system(outputSystem(plan.folder));
         const wrapper = "@tsonic/rust";
         plan.driver(wrapper, "launch", "common:executor/driver", "launch");
@@ -121,6 +129,10 @@ export class Rust implements Target {
     }
 
     describe(this: mut<Rust>, question: Question, answer: mut<Answer>): void {
+        const reason = this.setupProblem;
+        if (reason !== null) {
+            return answer.refuse("RUST_VERSION", reason + "\n" + handbook);
+        }
         describe(this.reader, question, answer);
     }
 
