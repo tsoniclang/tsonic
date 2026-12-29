@@ -70,6 +70,10 @@ export function describe(reader: mut<Reader>, question: Question, answer: mut<An
                 ? rows.read(use.specifier, names[key], reader)
                 : rows.source(use.instance, use.specifier, source, names[key], reader);
         if (is<NotFound>(found)) {
+            if (found.missingStandard) {
+                answer.refuse("MOJO_LINK", found.reason);
+                return;
+            }
             missing.set(key, found.reason);
         } else {
             instances.set(key, found);
@@ -104,7 +108,7 @@ function module(row: DescribedModule, question: Question, answer: mut<Answer>): 
         const shape = handle.source;
         if (shape === null) {
             const parameters = handle.link.phantom ? "<T>" : "";
-            answer.type(id, handle.name, native, `export declare class ${handle.name}${parameters}`);
+            answer.type(id, handle.link.name, native, `export declare class ${handle.name}${parameters}`);
             if (handle.link.phantom) {
                 answer.fact(id, "type", 0, "takes", "any");
                 answer.fact(id, "type", 0, "storage", "absent");
@@ -114,7 +118,7 @@ function module(row: DescribedModule, question: Question, answer: mut<Answer>): 
         } else {
             answer.type(
                 id,
-                handle.name,
+                handle.link.name,
                 native,
                 `export declare class ${handle.name}${shape.argumentsText} implements Copy`,
             );
