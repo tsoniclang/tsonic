@@ -39,6 +39,12 @@ UnsafeCell lies inline. Enclose, Open and Exclusive use new, into_inner
 and get_mut. Access and Inspect borrow the content for change and reading respectively. Only these raw calls rely on the caller's
 exclusion proof. No dynamic borrow state is added.
 
+For Inspect apply the same read representation as for ordinary
+arguments. When the result slot holds a scalar, load it from the
+checked address exactly once before leaving the operation. Keep a
+pointer for a loan with a backing place. Never load through Access
+instead of passing its mutable address.
+
 Word lies inline as the standard atomic matching the closed integer,
 boolean or address. Init constructs it. Load, Store, Exchange, strong
 CompareExchange and FetchAdd use load, store, swap, compare_exchange
