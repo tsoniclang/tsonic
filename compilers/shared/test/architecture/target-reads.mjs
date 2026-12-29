@@ -247,7 +247,7 @@ allow("program/rows/body-list", "BodyList");
 allow("program/rows/kernel-checks", "KernelPlan FeatureUse FeatureGuard KernelAccess FeatureTest CaptureField");
 allow(
     "program/targets/control/select",
-    "select Selection SelectionIssue Choice ById ByName Demand Subject Source Entry SelectedKernels",
+    "select Selection SelectionIssue Choice ById ByName Demand Subject Source Entry SelectedKernels DeviceCapture DeviceEnvironment DeviceSupplier",
 );
 allow("program/targets/selection/facts", "Facts");
 allow("program/targets/selection/ends", "SelectedEnds");
@@ -286,10 +286,13 @@ const fieldTypes = new Map([
     ["program/targets/selection/facts.ByName", words("root name")],
     ["program/targets/selection/facts.SelectionIssue", words("position reason site related")],
     ["program/targets/selection/dispatch.Dispatch", words("count target")],
+    ["program/targets/selection/demand.DeviceSupplier", words("layout invocation")],
+    ["program/targets/selection/demand.DeviceEnvironment", words("closure fields")],
+    ["program/targets/selection/demand.DeviceCapture", words("type mode layout")],
     ["program/rows/demand.UseSite", words("origin home source body")],
     [
         "program/targets/selection/demand.SelectedKernels",
-        words("hosts launches devices hostNumber hostInstance deviceNumber"),
+        words("hosts launches devices hostNumber hostInstance deviceNumber environments"),
     ],
 ]);
 
