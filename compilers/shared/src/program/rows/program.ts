@@ -580,16 +580,18 @@ export class Program {
     }
 }
 
-// The package and the name of a source module, and an offset in its text. Two packages can have modules with the same name.
+// Half-open range in the originating module. Two packages can have modules with the same name.
 export class SourceSite implements ImplicitlyCopyable {
     readonly instance: string;
     readonly source: string;
     readonly start: uint32;
+    readonly end: uint32;
 
-    constructor(instance: string, source: string, start: uint32) {
+    constructor(instance: string, source: string, start: uint32, end: uint32) {
         this.instance = instance;
         this.source = source;
         this.start = start;
+        this.end = end;
     }
 }
 
@@ -611,5 +613,5 @@ export class Refusal implements ImplicitlyCopyable {
 export function siteOf(program: Program, origin: Origin): SourceSite {
     const site = program.site(origin);
     const module = program.rows.modules.at(site.module);
-    return new SourceSite(module.packageInstance, module.name, site.start);
+    return new SourceSite(module.packageInstance, module.name, site.start, site.end);
 }

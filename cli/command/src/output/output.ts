@@ -81,9 +81,9 @@ export class Output {
         this.refusals.push(new Refusal(code, sentence, null));
     }
 
-    // `start` is an offset in the source of the module.
+    // An offset-only refusal names an empty range at that offset.
     refuseAt(this: mut<Output>, instance: string, module: string, start: uint32, code: string, sentence: string): void {
-        this.refusals.push(new Refusal(code, sentence, new SourceSite(instance, module, start)));
+        this.refusals.push(new Refusal(code, sentence, new SourceSite(instance, module, start, start)));
     }
 
     notice(this: mut<Output>, line: string): void {
