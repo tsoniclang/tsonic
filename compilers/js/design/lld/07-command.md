@@ -157,6 +157,7 @@ Forward every declared driver input by declaration id.
 | launch | `common:executor/driver` | `launch` |
 | executor | `common:executor/driver` | `Executor` |
 | install | `common:tasks/install` | `install` |
+| frame | `common:tasks/frame` | `frame` |
 | uncaught | `common:tasks` | `uncaught` |
 | host | `common:host-failure` | `raise` |
 | claim | `common:host-failure` | `claim` |
@@ -175,6 +176,13 @@ alternative dependency. Bind a reference into those sources with
 with equal module paths but different instance ids.
 
 ### 8.1. First command imports
+
+The four first command builds use the same installed source resolver.
+Register launch, executor, install, frame, uncaught, host and claim with
+the project before asking for imports. Add each module once using the
+installed package identity and variant. These entries are driver inputs,
+never extra public roots. A source-only compiler bootstrap has no installed
+resolver and no package driver.
 
 The Node URL provider imports Address from common:url/endpoint. During
 the first command build, collect common: modules from the wrapper's
