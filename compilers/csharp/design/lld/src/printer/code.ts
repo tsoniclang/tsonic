@@ -41,7 +41,7 @@ function viewBinding(symbols: Symbols, value: View): string {
     design();
 }
 
-/** [lld] Pop or take the selected element once and encode presence with the supplied arm tag. Keep the empty list unchanged. */
+/** [lld] Pop or take the selected element once and encode presence with the supplied arm tag. Keep the empty list unchanged. For a single representation such as never[] popped as null, return the element directly when present and default on empty. Only a tagged result has a payload field. */
 function optionalElement(symbols: Symbols, value: OptionalElement): string {
     design();
 }

@@ -41,7 +41,7 @@ export function writeEvaluate(frame: mut<Frame>, source: Source, id: StatementRe
     design();
 }
 
-/** [lld] Write LocalFunction for a reserved lexical closure after observing its captures in order. Otherwise initialize the native binding. When a byref local crosses suspension, use writeStoredLoan to evaluate the loan once and retainLocal for its stable home. A CLR ref cannot survive await or yield. Apply successful acquisition once in either case. If the selected initializer has type never, evaluate its effects and close the block with finishNever. There is no native variable or completed installation on that path. A captured loan also requires a stable descriptor at its declaration, before a closure can refer to it. A lexical function owns the same initialization phases as its expression. Apply its Complete and native outcomes at the declaration. */
+/** [lld] Write LocalFunction for a reserved lexical closure after observing its captures in order. Otherwise initialize the native binding. When a byref local crosses suspension, use writeStoredLoan to evaluate the loan once and retainLocal for its stable home. A CLR ref cannot survive await or yield. Apply successful acquisition once in either case. If the selected initializer has type never, evaluate its effects and close the block with finishNever. There is no native variable or completed installation on that path. A captured loan also requires a stable descriptor at its declaration, before a closure can refer to it. A lexical function owns the same initialization phases as its expression. Apply its Complete and native outcomes at the declaration. For an owned local with a duty and no source initializer, use default storage so the CLR accepts a read in a finally reached only after initialization. No live flag changes on reserving storage. */
 export function writeDeclare(frame: mut<Frame>, source: Source, id: StatementRef, node: Declare<Use>): void {
     design();
 }
@@ -56,7 +56,7 @@ export function writePatternCheck(frame: mut<Frame>, source: Source, id: Stateme
     design();
 }
 
-/** [lld] Select the destination once. Test condition.old if present, evaluate value only in the writing arm and replace once. When the right side has no reachable observation, finish its effects inside the selected arm. Neither replace nor install can execute. Select the representation of the actual place, including unionRead for a stored UnionLoan. Only an owned tagged destination receives a tagged value. */
+/** [lld] Select the destination once. Test condition.old if present, evaluate value only in the writing arm and replace once. When the right side has no reachable observation, finish its effects inside the selected arm. Neither replace nor install can execute. Select the representation of the actual place, including unionRead for a stored UnionLoan. Only an owned tagged destination receives a tagged value. If the selected condition has no reachable replacement, account for its test and omit the impossible operation. */
 export function writeStore(frame: mut<Frame>, source: Source, id: StatementRef, node: Store<Use>): void {
     design();
 }
@@ -76,7 +76,7 @@ export function writeBranch(frame: mut<Frame>, source: Source, id: StatementRef,
     design();
 }
 
-/** [lld] Bind the subject once. Use a switch for compatible cases and ordered conditions for dynamic keys and guards. Keep miss. Explicit unreachable arms cannot fall through to the statement after the switch. For constant labels use the shared operation on the arm at the native label. Shared owns its covered comparisons and final test. An ordered key or guard uses writeTest so its handoff stays on the tested edge. At each constant arm use emission.labels with the original zero-based arm position including skipped defaults. Subject and guards retain their own signals. */
+/** [lld] Bind the subject once. Use a switch for compatible cases and ordered conditions for dynamic keys and guards. Keep miss. Explicit unreachable arms cannot fall through to the statement after the switch. For constant labels use the shared operation on the arm at the native label. Shared owns its covered comparisons and final test. An ordered key or guard uses writeTest so its handoff stays on the tested edge. At each constant arm use emission.labels with the original zero-based arm position including skipped defaults. Subject and guards retain their own signals. When the default and a key share a child, put both labels on one native case. */
 export function writeChoose(frame: mut<Frame>, source: Source, id: StatementRef, node: Choose<Use>): void {
     design();
 }
@@ -141,7 +141,7 @@ function labels(type: Type, node: Choose<Use>): boolean {
     design();
 }
 
-/** [lld] Evaluate each ordered test up to the first hit and each guard only after a hit. */
+/** [lld] Evaluate each ordered test up to the first hit and each guard only after a hit. An arm sharing its child with the miss jumps there after its guard succeeds. Emit the child just once, keeping its declarations in one scope. */
 function decisions(frame: mut<Frame>, source: Source, node: Choose<Use>): void {
     design();
 }
@@ -164,11 +164,6 @@ function writeCursor(
     cursor: uint32,
     body: uint32,
 ): void {
-    design();
-}
-
-/** [lld] Execute a discarded value exactly once. Use a discard assignment for a value and a call statement for void, respecting already performed calls. */
-export function discard(frame: mut<Frame>, value: uint32): void {
     design();
 }
 

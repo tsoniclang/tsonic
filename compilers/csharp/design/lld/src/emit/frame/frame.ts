@@ -132,3 +132,8 @@ export class OpenReader {
         design();
     }
 }
+
+/** [lld] Execute a discarded value exactly once. Use a discard assignment for a value and a call statement for void, respecting already performed calls. */
+export function discard(frame: mut<Frame>, value: uint32): void {
+    design();
+}

@@ -1,9 +1,10 @@
 import { design } from "../../design.js";
 import type { Routine } from "../tree/routine.js";
 import { type Symbols } from "./types.js";
-import { Label, type Statement } from "../tree/statement.js";
+import type { Statement } from "../tree/statement.js";
 
-export function label(value: Label): string {
+/** [lld] Add the method number to local function labels. Jumps and declarations use the same spelling so a nested label cannot shadow the outer one. */
+function label(row: Routine, number: uint32): string {
     design();
 }
 

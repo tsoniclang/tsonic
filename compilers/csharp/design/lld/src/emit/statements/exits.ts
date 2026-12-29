@@ -18,7 +18,7 @@ export function arrive(frame: mut<Frame>, source: Source, transfer: Departure): 
     design();
 }
 
-/** [lld] Apply the reachable Install of the pending payload before its Leave. Emit the selected events as a native prefix after saving the payload, so a replacing finalizer can release the original result. Preserve the payload before work. A selected FinalizeAt entering an explicit join routes there instead of emitting the original CLR jump. A throw still enters through the CLR fault handler. Preserve one payload across the selected native groups. Each group follows its own destination, including the selector and saved result of an outer join. When a native finalizer has reserved this result, assign its payload exactly once before the guards. Return that same local. */
+/** [lld] Apply the reachable Install of the pending payload before its Leave. Emit the selected events as a native prefix after saving the payload, so a replacing finalizer can release the original result. Preserve the payload before work. A selected FinalizeAt entering an explicit join routes there instead of emitting the original CLR jump. A throw still enters through the CLR fault handler. Preserve one payload across the selected native groups. Each group follows its own destination, including the selector and saved result of an outer join. When a native finalizer has reserved this result, assign its payload exactly once before the guards. Return that same local. After the first FinalizeAt, continue through the supplied ordered continuation up to the first active join. Intervening native finally blocks execute on the jump. Install the pending value before leaving the inner try. */
 export function leaving(
     frame: mut<Frame>,
     source: Source,
@@ -74,7 +74,7 @@ function finishJoin(frame: mut<Frame>, source: Source, join: FinalizerJoin, entr
     design();
 }
 
-/** [lld] Forward nested entries by their own FinalizeAt.context or issue the native surviving exit. Typed returns and fault delivery use the original homes. Resume an iterator return as yield break, including a return routed through an offering finalizer. */
+/** [lld] Forward nested entries by their own FinalizeAt.context or issue the native surviving exit. Typed returns and fault delivery use the original homes. Resume an iterator return as yield break, including a return routed through an offering finalizer. Search the supplied resume destinations in order for the next active explicit join. A native finally before it is crossed by the same CLR transfer. */
 function resumeWaiting(frame: mut<Frame>, source: Source, pending: Waiting, fault: uint32 | null): void {
     design();
 }

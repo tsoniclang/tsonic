@@ -88,7 +88,7 @@ export function writePrefix(frame: mut<Frame>, source: Source, id: ExpressionRef
     design();
 }
 
-/** [lld] Keep each arm local. Choose a C# conditional or an assigned local when a branch has statements. For a stored borrow select the two stable descriptors by value. For an ordinary loan of two places use a ref conditional, including readonly places. Owned arms and non-addressable operands remain values. Use the selected descriptor type for a materialized result. */
+/** [lld] Keep each arm local. Choose a C# conditional or an assigned local when a branch has statements. For a stored borrow select the two stable descriptors by value. For an ordinary loan of two places use a ref conditional, including readonly places. Owned arms and non-addressable operands remain values. Use the selected descriptor type for a materialized result. Two void arms are an if statement. Emit and discard each operation inside its own arm. Mark the conditional performed. A background start already emitted by writeStart is never evaluated a second time. */
 export function writeConditional(
     frame: mut<Frame>,
     source: Source,
