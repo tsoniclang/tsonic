@@ -1,4 +1,6 @@
 == a finding in a text shows the text with a mark, and the calls that lead to it
+-- installed
+common@1 ../schema
 -- tsonic.json
 { "main": "src/main.ts", "targets": ["x"] }
 -- src/main.ts
@@ -11,6 +13,9 @@ function printer(type: TypeAst): Text {
 function print<T>(value: T): string { return code<(x: T) => string>(printer(ast<T>()))(value); }
 type Row = { inner: int32[][] };
 export function main(): void { const row: Row = { inner: [[1]] }; print<Row>(row); }
+import { TypeAst, TypeReference, FunctionAst, ListType, BasicType } from "common:ast";
+import { code } from "lang:comptime";
+import { ast } from "lang:ast";
 $ check
 ! src/main.ts:7:46 FIELD04 "nope" found int32 There is no member with this name.
 !   in the text of this `code`, at 15:
@@ -23,6 +28,8 @@ $ check
 = 1
 
 == of six calls the first three and the last two are shown, and long types are cut
+-- installed
+common@1 ../schema
 -- tsonic.json
 { "main": "src/main.ts", "targets": ["x"] }
 -- src/main.ts
@@ -34,6 +41,8 @@ function c<T>(x: T): string { return b<T>(x); }
 function d<T>(x: T): string { return c<T>(x); }
 function e<T>(x: T): string { return d<T>(x); }
 export function main(): void { e<int32>(1); }
+import { TypeAst, TypeReference, FunctionAst } from "common:ast";
+import { code } from "lang:comptime";
 $ check
 ! src/main.ts:1:38 BODY02 expected string found int32 The value does not have the type that this place asks for.
 !   in the text of this `code`, at 5:
@@ -58,6 +67,8 @@ function b<T>(x: T): string { return a<T>(x); }
 function c<T>(x: T): string { return b<T>(x); }
 function d<T>(x: T): string { return c<T>(x); }
 export function main(): void { d<Long>({ firstField: 1, secondField: 2, thirdField: 3, fourthField: 4, fifthField: 5 }); }
+import { TypeAst, TypeReference, FunctionAst } from "common:ast";
+import { code } from "lang:comptime";
 $ check
 ! src/main.ts:1:38 BODY02 expected string found int32 The value does not have the type that this place asks for.
 !   in the text of this `code`, at 5:
@@ -75,6 +86,8 @@ $ check
 = 1
 
 == of a long line there are 120 characters around the place, and control characters are escaped
+-- installed
+common@1 ../schema
 -- tsonic.json
 { "main": "src/main.ts", "targets": ["x"] }
 -- src/main.ts
@@ -86,6 +99,8 @@ function first(x: int32): string { return code<(x: int32) => string>({ text: "1"
 function last(x: int32): string { return code<(x: int32) => string>({ text: "x => {", types: [] })(x); }
 function lines(x: int32): string { return code<(x: int32) => string>({ text: "x => {\n    const y = x;\n}", types: [] })(x); }
 export function main(): void { f(1); g(1); first(1); last(1); lines(1); }
+import { TypeAst, TypeReference, FunctionAst } from "common:ast";
+import { code } from "lang:comptime";
 $ check
 ! src/main.ts:3:39 BIND04 "nope" No value with this name is visible here.
 !   in the text of this `code`, at 90:
@@ -114,11 +129,15 @@ $ check
 = 1
 
 == a related place in a text is shown in the same way
+-- installed
+common@1 ../schema
 -- tsonic.json
 { "main": "src/main.ts", "targets": ["x"] }
 -- src/main.ts
 class Box { constructor() {} }
 export function main(): void { code<(x: owned<Box>) => void>({ text: "x => { const a = move(x); const b = move(x); }", types: [] })(new Box()); }
+import { TypeAst, TypeReference, FunctionAst } from "common:ast";
+import { code } from "lang:comptime";
 $ check
 ! src/main.ts:2:32 LOCAL01 This binding may be uninitialized or already consumed.
 !   in the text of this `code`, at 41:
@@ -131,6 +150,8 @@ $ check
 = 1
 
 == the caller sees why the library could not generate a function
+-- installed
+common@1 ../schema
 -- tsonic.json
 { "main": "src/main.ts", "targets": ["x"] }
 -- src/main.ts
@@ -144,6 +165,9 @@ function row(t: TypeAst): { text: string, types: TypeReference[] } {
 export function toCsv<T>(x: T): int32 {
     return code<(x: T) => int32>(row(ast<T>()))(x);
 }
+import { TypeAst, TypeReference, FunctionAst, RecordType } from "common:ast";
+import { code } from "lang:comptime";
+import { ast } from "lang:ast";
 $ check
 ! src/main.ts:2:32 CONST04 found Throw A required compile-time evaluation failed. a CSV row\nhas to be a record
 !   related src/csv.ts:6:12

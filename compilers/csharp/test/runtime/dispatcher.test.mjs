@@ -134,7 +134,7 @@ namespace Tsonic.Runtime;
 struct Item : ReleaseItem<int>
 {
     internal static int Ends;
-    public static void End(ref int n) { Ends++; throw new Fault("cleanup"); }
+    public void Release(ref int n) { Ends++; throw new Fault("cleanup"); }
 }
 static class Probe
 {

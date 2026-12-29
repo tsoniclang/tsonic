@@ -13,7 +13,7 @@ internal struct ListBlock<T, Policy> : StoredValue<ListBlock<T, Policy>> where P
     internal static ListBlock<T, Policy> Create(uint size) =>
         new() { data = new T[Capacity.Length(size)], count = size };
 
-    internal static ListBlock<T, Policy> ImportOwners<U>(U[] source, Func<U, T> adopt) where U : IDisposable
+    internal static ListBlock<T, Policy> ImportOwners<U>(U[] source, Func<U, T> adopt, Policy policy = default) where U : IDisposable
     {
         var result = Create((uint)source.Length);
         int next = 0;
@@ -29,7 +29,7 @@ internal struct ListBlock<T, Policy> : StoredValue<ListBlock<T, Policy>> where P
         }
         finally
         {
-            try { result.End(); }
+            try { result.End(policy); }
             finally
             {
                 Exception? last = null;
@@ -49,7 +49,7 @@ internal struct ListBlock<T, Policy> : StoredValue<ListBlock<T, Policy>> where P
         return new() { data = items, count = (uint)items.Length };
     }
 
-    internal static ListBlock<T, Policy> Filled(uint size, T seed)
+    internal static ListBlock<T, Policy> Filled(uint size, T seed, Policy policy = default)
     {
         var result = Create(size);
         try
@@ -57,7 +57,7 @@ internal struct ListBlock<T, Policy> : StoredValue<ListBlock<T, Policy>> where P
             result.Fill(0, size, seed);
             return result;
         }
-        finally { Policy.End(ref seed); }
+        finally { policy.Release(ref seed); }
     }
 
     // Used for independent zero rows. The language grants no implicit list copy.
@@ -72,9 +72,9 @@ internal struct ListBlock<T, Policy> : StoredValue<ListBlock<T, Policy>> where P
     public static void Release(ref ListBlock<T, Policy> source) => source.End();
 
     // Sparse changes can replace a complete default row.
-    internal ListBlock<T, Policy> Initial(uint index, T value)
+    internal ListBlock<T, Policy> Initial(uint index, T value, Policy policy = default)
     {
-        if (Policy.Releases) Policy.End(ref data![index]);
+        if (Policy.Releases) { policy.Release(ref data![index]); }
         data![index] = value;
         return this;
     }
@@ -86,15 +86,15 @@ internal struct ListBlock<T, Policy> : StoredValue<ListBlock<T, Policy>> where P
         return result;
     }
 
-    internal void End()
+    internal void End(Policy policy = default)
     {
-        try { if (Policy.Releases) Clear(); }
+        try { if (Policy.Releases) { Clear(policy); } }
         finally { this = default; }
     }
 
-    internal void Set(ListBlock<T, Policy> next)
+    internal void Set(ListBlock<T, Policy> next, Policy policy = default)
     {
-        try { End(); }
+        try { End(policy); }
         finally { this = next; }
     }
 
@@ -158,9 +158,9 @@ internal struct ListBlock<T, Policy> : StoredValue<ListBlock<T, Policy>> where P
     // The closed clone owns its uncommitted result on failure.
     internal delegate T DuplicateItem(in T value);
 
-    internal void ResizeFrom(uint size, in T fill, DuplicateItem? clone)
+    internal void ResizeFrom(uint size, in T fill, DuplicateItem? clone, Policy policy = default)
     {
-        if (size < count) { Trim(size); return; }
+        if (size < count) { Trim(size, policy); return; }
         Reserve(size);
         if (clone == null)
         {
@@ -175,16 +175,16 @@ internal struct ListBlock<T, Policy> : StoredValue<ListBlock<T, Policy>> where P
         }
     }
 
-    internal void ResizeOwned(uint size, T value)
+    internal void ResizeOwned(uint size, T value, Policy policy = default)
     {
-        try { Resize(size, value); }
-        finally { Policy.End(ref value); }
+        try { Resize(size, value, policy); }
+        finally { policy.Release(ref value); }
     }
 
-    internal void Resize(uint size, T value)
+    internal void Resize(uint size, T value, Policy policy = default)
     {
         Reserve(size);
-        if (count > size) Trim(size);
+        if (count > size) { Trim(size, policy); }
         Fill(count, size, value);
         count = size;
     }
@@ -202,15 +202,15 @@ internal struct ListBlock<T, Policy> : StoredValue<ListBlock<T, Policy>> where P
     // The pending release keeps the allocation live until this slot ends.
     internal ref T DetachLast() { return ref data![--count]; }
 
-    internal void DiscardAt(uint index, uint site)
+    internal void DiscardAt(uint index, uint site, Policy policy = default)
     {
         T old = Remove(index, site);
-        if (Policy.Releases) Policy.End(ref old);
+        if (Policy.Releases) { policy.Release(ref old); }
     }
 
-    internal void EndRange(uint first, uint end)
+    internal void EndRange(uint first, uint end, Policy policy = default)
     {
-        EndDetached(first, Math.Min(count, end));
+        EndDetached(first, Math.Min(count, end), policy);
     }
 
     // Every live position now belongs to a named slot, skipped, tail
@@ -221,9 +221,9 @@ internal struct ListBlock<T, Policy> : StoredValue<ListBlock<T, Policy>> where P
         End();
     }
 
-    internal void DiscardLast()
+    internal void DiscardLast(Policy policy = default)
     {
-        if (count != 0) DiscardAt(count-1,0);
+        if (count != 0) { DiscardAt(count - 1, 0, policy); }
     }
 
     internal void Range(ref ListBlock<T, Policy> source, uint first, uint end)
@@ -286,14 +286,14 @@ internal struct ListBlock<T, Policy> : StoredValue<ListBlock<T, Policy>> where P
         source.Part().Span().Clear();
     }
 
-    private void Trim(uint size)
+    private void Trim(uint size, Policy policy)
     {
         uint limit = count;
         count = size;
-        EndDetached(size, limit);
+        EndDetached(size, limit, policy);
     }
 
-    private void EndDetached(uint first, uint limit)
+    private void EndDetached(uint first, uint limit, Policy policy)
     {
         if (limit <= first) return;
         if (!Policy.Releases)
@@ -304,14 +304,14 @@ internal struct ListBlock<T, Policy> : StoredValue<ListBlock<T, Policy>> where P
         Fault? failure = null;
         while (limit > first)
         {
-            try { Policy.End(ref data![--limit]); }
+            try { policy.Release(ref data![--limit]); }
             catch (Fault error) { failure = error; }
             finally { data![limit] = default!; }
         }
         if (failure != null) throw failure;
     }
 
-    internal void Clear() => Trim(0);
+    internal void Clear(Policy policy = default) => Trim(0, policy);
 }
 
 // CLR List has value access only. Its storage group excludes loans,

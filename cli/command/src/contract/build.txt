@@ -76,7 +76,7 @@ $ build
 = 0
 - there
 
-== a library is checked with all its modules, and not built
+== a source library checks every public module, including unused bodies
 -- tsonic.json
 { "name": "words", "targets": ["x"] }
 -- src/index.ts

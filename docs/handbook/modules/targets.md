@@ -199,7 +199,9 @@ For an exported class keep the declared name, public fields in order, public con
 
 ## Give a helper to just one target
 
-Only a target file may depend on a helper that exists solely for that target. A common module using that helper would leave another target with no file to load.
+A file can import a module available on every target that the file needs. A common file needs all targets of its own package. A file for one target needs only that target.
+
+For example, a library supporting only Rust can import a module supplied by `screen.rust.ts` from its common `index.ts`. If the library also supports JavaScript, the same import needs a JavaScript implementation as well. Supply a common helper or one file for each required target. An import that leaves a required target uncovered gives `LINK09` when the selected file exists.
 
 ```ts {file="screen.js.ts" target="js" project="helper"}
 export function screen(): string { return "Preview"; }
@@ -247,4 +249,4 @@ import { mode } from "./display.ts";
 export function show(): string { return mode(); }
 ```
 
-A [project setting](settings.md) can put target files in folders with `"files": "{target}/{path}"`. Relative paths still start at the file containing the import. Applications and libraries follow the same rules. For example, a library can ship `index.ts` and `index.rust.ts` together. The Rust file must provide the same exports. If only `index.rust.ts` exists, import it from another Rust-specific file.
+A [project setting](settings.md) can put target files in folders with `"files": "{target}/{path}"`. Relative paths still start at the file containing the import. Applications and libraries follow the same rules. For example, a library can ship `index.ts` and `index.rust.ts` together. The Rust file must provide the same exports. If only `index.rust.ts` exists, the importing file must require Rust alone.

@@ -68,13 +68,26 @@ export function background(task, release, admit, owner) {
 
     function publish(error, value) {
         pending = false;
+        if (retired && error) {
+            return;
+        }
         failed = error;
         outcome = value;
         ready = true;
-        if (retired) {
-            consume();
-        } else {
+        if (!retired) {
             rights.wake();
+            return;
+        }
+        // The retired ticket has no receiver. A late value still has an end.
+        try {
+            consume();
+        } catch (failure) {
+            // Offer a failed end through the ordinary package delivery.
+            try {
+                background(Promise.reject(failure), null, admit, owner);
+            } catch {
+                // An executor that has closed cannot accept another delivery.
+            }
         }
     }
 
