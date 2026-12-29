@@ -19,7 +19,7 @@ export function terminalSize(fd: int32): uint32 | null {
 // The provider lends the terminal to this executor until its slot ends.
 // A size query never creates a mode owner.
 function rawMode(enabled: boolean | null): boolean {
-    const state = slot<TerminalState>(executor, terminalState);
+    const state = slot<TerminalState>(executor, () => terminalState());
     return updateRawMode(state.value, enabled);
 }
 

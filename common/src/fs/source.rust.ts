@@ -4,7 +4,7 @@ import { replace } from "../ownership";
 import { endsWith } from "../text";
 import { adopt, type Endpoint, fileDescriptor } from "platform:io";
 import { linux } from "platform:system/host";
-import { type Info, observe, directory } from "platform:fs/watch";
+import { type Info, observe, directory as scanDirectory } from "platform:fs/watch";
 import { type Subscription, notifications, subscribe, unsubscribe, nextEvent } from "platform:fs/events";
 
 export type WatchRecord = { kind: string, name: string };
@@ -83,7 +83,7 @@ class Tree {
             if (folder === null) break;
             let names: string[] = [];
             let present = new Set<string>();
-            for (const { name, info } of directory(child(this.root, folder))) {
+            for (const { name, info } of scanDirectory(child(this.root, folder))) {
                 if (info.symlink || (linux() && !info.directory)) continue;
                 const relative = child(folder, name);
                 names.push(relative);

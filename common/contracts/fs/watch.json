@@ -78,6 +78,6 @@
         "requires": "nothing",
         "reason": "Enumerate names and metadata from the same directory stream.",
         "behavior": "Creation retains the owned path. Opening, reading, decoding and metadata lookup can fail during iteration. End the stream on early exit.",
-        "demand": "common/src/fs/source.rust.ts#directory"
+        "demand": "common/src/fs/source.rust.ts#scanDirectory"
     }
 }
