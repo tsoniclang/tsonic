@@ -524,7 +524,8 @@ function region(exits: Departures, position: uint32, ref: GeneralRef): Region {
         const id = flags.at(i);
         appendRow(rows, new InitialFlag(bit(view, id), view.code.flag(id).start));
     }
-    return new Region(new ScopeRef(view.owner, position), move(rows), ref);
+    const enter = exits.owners.enter(view.code, proof);
+    return new Region(new ScopeRef(view.owner, position), enter === null ? null : view.point(enter), move(rows), ref);
 }
 
 function plans(rows: mut<List<List<Step>>>): List<General> {
