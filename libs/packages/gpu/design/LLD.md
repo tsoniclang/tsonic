@@ -46,6 +46,11 @@ required device facility lacks an approved safe form, leave that binding
 open. No fallback to CPU kernel execution or silent loss of acceleration.
 
 The device page owns the inventories for device and math.
+
+Bind the thirty scalar operations in `scalar.mojo.ts` to the matching
+single and double functions in `math.mojo`. Each signature permits device
+execution and calls on any host thread. The leaf takes only numbers and
+cannot retain, fail or reenter. Keep conversions in `math.ts`.
 `README.md` gives installation and an example. The structure check enforces
 1,050 lines per source file, 120 lines per function, five inputs and 20 units
 per folder, with a companion set counted once. The six coordinates of the
