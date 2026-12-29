@@ -54,6 +54,10 @@ export class Changes {
      * settled predecessors backwards, including failed ends, handlers,
      * finalizers, loop backs and close. A fresh scope starts a new guard.
      * A reaching write supplies the sample. Stop at a definite overwrite.
+     * The initial value supplies demand at body entry for a root flag
+     * or just before its own Scope for a nested flag. Combine all fresh
+     * entries. Resumption stays within the same activation. Without a
+     * recorded entry or complete predecessors keep the initial value.
      * For a conditional write also follow the skipped path and demand its
      * unless input before the group. Visit each demanded point and guard
      * once. Demand after a departure enters the last action of every

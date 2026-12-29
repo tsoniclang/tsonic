@@ -285,7 +285,11 @@ export class Facts {
     replacements: Arena<Replacement>;
     flags: Arena<Flag>;
     changes: Arena<FlagChange>;
-    /** [lld] Change ids with no later sample before reinitialization. Keep every change for ownership replay. */
+    /** [lld]
+     * Writes proved unused before overwrite or fresh entry. Index a change
+     * by its id and zero, an initial value by its flag id and one.
+     * Keep every change for ownership replay.
+     */
     unobserved: PairIndex;
     exits: Arena<ScopeExit>;
     proofs: Arena<Proof>;
@@ -360,8 +364,11 @@ export class Verified {
     flag(id: Id<Flag>): Flag {
         design();
     }
-    /** [lld] Can a later guard sample use this change in the same activation? */
-    observed(id: Id<FlagChange>): boolean {
+    /** [lld]
+     * Can a sample in this activation use this change or the flag's
+     * initial value? A missing proof always answers yes.
+     */
+    observed(id: Id<FlagChange> | Id<Flag>): boolean {
         design();
     }
     change(id: Id<FlagChange>): FlagChange {
