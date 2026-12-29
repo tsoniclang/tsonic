@@ -95,6 +95,9 @@ import { replace } from "./stores.js";
 import type { StatementRef } from "@core/bodies/structure";
 
 export function writeStatement(reading: Reading, frame: mut<Frame>, id: StatementRef): void {
+    if (!reading.body.statement(id).reachable) {
+        return;
+    }
     const node: borrow<StatementKind<Use, Suspension, ItemDelivery>> = reading.body.statement(id).kind;
     if (is<Sequence>(node)) {
         return writeSequence(reading, frame, id, node);
@@ -382,8 +385,19 @@ function writeSplit(reading: Reading, frame: mut<Frame>, id: StatementRef, node:
 
 function writeBranch(reading: Reading, frame: mut<Frame>, id: StatementRef, node: Branch<Use>): void {
     const test = required(reading, frame, node.test);
-    const yes = inside(reading, frame, node.yes);
     const other = node.no;
+    const yesLive = reading.body.statement(node.yes).reachable;
+    const noLive = other === null || reading.body.statement(other).reachable;
+    if (!yesLive || !noLive) {
+        frame.statement(new Discard(test, false));
+        if (yesLive) {
+            writeStatement(reading, frame, node.yes);
+        } else if (other !== null) {
+            writeStatement(reading, frame, other);
+        }
+        return;
+    }
+    const yes = inside(reading, frame, node.yes);
     const no = other === null ? null : inside(reading, frame, other);
     frame.statement(new If(test, yes, no));
 }
@@ -419,15 +433,19 @@ function writeChoose(reading: Reading, frame: mut<Frame>, id: StatementRef, node
         const empty = truth(frame.link.tree, rowCount(arm.keys) === 0);
         const found = frame.temporary(empty, false);
         for (let k: uint32 = 0; k < rowCount(arm.keys); k += 1) {
+            const input = rowAt(arm.keys, k);
+            if (!reading.body.expression(input.expression).reachable) {
+                continue;
+            }
             const checking = unary(frame.link.tree, operatorNot, found);
             frame.begin();
-            const key = required(reading, frame, rowAt(arm.keys, k));
+            const key = required(reading, frame, input);
             frame.statement(new Assign(found, key));
             const compare = frame.end();
             frame.statement(new If(checking, compare, null));
         }
         const check: borrow<Use | null> = arm.guard;
-        if (check !== null) {
+        if (check !== null && reading.body.expression(check.expression).reachable) {
             frame.begin();
             const answer = required(reading, frame, check);
             frame.statement(new Assign(found, answer));
@@ -508,19 +526,26 @@ function writeTraversal(
 }
 
 function writeProtected(reading: Reading, frame: mut<Frame>, id: StatementRef, node: Protected): void {
-    const code = inside(reading, frame, node.body);
     const choice = node.handler;
+    const finalizer = node.finalizer;
+    const catches = choice !== null && reading.body.statement(choice.body).reachable;
+    const finishes = finalizer !== null && reading.body.statement(finalizer).reachable;
+    if (!catches && !finishes) {
+        writeStatement(reading, frame, node.body);
+        complete(reading, frame, node.after);
+        return;
+    }
+    const code = inside(reading, frame, node.body);
     let handler: Handler | null = null;
-    if (choice !== null) {
+    if (choice !== null && catches) {
         const error = choice.error;
         const name = error === null ? null : frame.name(error);
         const body = inside(reading, frame, choice.body);
         handler = new Handler(name, body);
     }
-    const finalizer = node.finalizer;
     let final: Block | null = null;
     let stops = false;
-    if (finalizer !== null) {
+    if (finalizer !== null && finishes) {
         const action = inside(reading, frame, finalizer);
         if (reading.body.canSuspend) {
             frame.begin();
@@ -611,6 +636,9 @@ function inside(reading: Reading, frame: mut<Frame>, id: StatementRef): Block {
     return frame.end();
 }
 function testLoop(reading: Reading, frame: mut<Frame>, test: Use): void {
+    if (!reading.body.expression(test.expression).reachable) {
+        return;
+    }
     const value = required(reading, frame, test);
     const stop = unary(frame.link.tree, operatorNot, value);
     frame.begin();

@@ -127,6 +127,9 @@ export function writeExpression(
     id: ExpressionRef,
     use: Use | null,
 ): ExpressionId | null {
+    if (!reading.body.expression(id).reachable) {
+        return null;
+    }
     const node: borrow<ExpressionKind<Use, Invocation, Suspension>> = reading.body.expression(id).kind;
     if (is<Literal>(node)) {
         return writeLiteral(reading, frame, id, node);
@@ -341,6 +344,18 @@ function writeConditional(
     node: Conditional<Use>,
 ): ExpressionId | null {
     const condition = required(reading, frame, node.test);
+    const yesLive = reading.body.expression(node.yes.expression).reachable;
+    const noLive = reading.body.expression(node.no.expression).reachable;
+    if (!yesLive || !noLive) {
+        frame.statement(new Evaluate(condition, false));
+        if (!yesLive && !noLive) {
+            return null;
+        }
+        const selected: borrow<Use> = yesLive ? node.yes : node.no;
+        const answer = writeUse(reading, frame, selected);
+        complete(reading, frame, selected.handoff);
+        return answer;
+    }
     const result = joinPlace(reading, frame, id);
     const yes = branchValue(reading, frame, result, node.yes);
     const no = branchValue(reading, frame, result, node.no);
@@ -355,6 +370,9 @@ function writeShortCircuit(
     node: ShortCircuit<Use>,
 ): ExpressionId | null {
     const left = required(reading, frame, node.left);
+    if (!reading.body.expression(node.right.expression).reachable) {
+        return left;
+    }
     const result = frame.temporary(left, false);
     const condition = node.decisive ? unary(frame.link.tree, operatorNot, result) : result;
     const other = branchValue(reading, frame, result, node.right);
@@ -370,6 +388,9 @@ function writeCoalesce(
 ): ExpressionId | null {
     const first = required(reading, frame, node.left);
     const value = frame.temporary(first, false);
+    if (!reading.body.expression(node.fallback.expression).reachable) {
+        return method0(frame.link.tree, value, "value");
+    }
     const none = frame.link.tree.addExpression(absent);
     const present = binary(frame.link.tree, operatorIsNot, value, none);
     const result = joinPlace(reading, frame, id);
