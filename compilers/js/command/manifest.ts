@@ -24,7 +24,9 @@ export function manifestText(project: JavaScriptProject, program: string): strin
     let bindings: string[] = [];
     for (let position: uint32 = 0; position < rowCount(project.bindings); position += 1) {
         const row: borrow<JavaScriptBinding> = rowAt(project.bindings, position);
-        bindings.push(`{ "id": ${quoted(row.id)}, "name": ${quoted(row.name)}, "specifier": ${quoted(row.specifier)} }`);
+        bindings.push(
+            `{ "id": ${quoted(row.id)}, "name": ${quoted(row.name)}, "specifier": ${quoted(row.specifier)} }`,
+        );
     }
     const launcher = project.launcher;
     const start = launcher === null ? "null" : quoted(launcher);
