@@ -21,7 +21,8 @@ function client(name, source, extra = []) {
 test("unfilled native blocks support zero, fixed extent and partial abandonment", () => {
     client(
         "memory",
-        `import { unfilled, unfilledArray } from "@tsonic/memory";
+        `import { unsafe } from "lang:unsafe";
+import { unfilled, unfilledArray } from "@tsonic/memory";
 function partial(): void {
     let work = unsafe(() => unfilled<uint8>(4));
     work[0] = 1;
@@ -29,7 +30,7 @@ function partial(): void {
 }
 export function main(): void {
     let bytes = unsafe(() => unfilled<uint8>(0));
-    if (bytes.count !== 0) throw new Error("empty");
+    if (bytes.len() !== 0) throw new Error("empty");
     let pair = unsafe(() => unfilledArray<int32, 2>());
     pair[0] = 20;
     pair[1] = 22;
@@ -43,7 +44,8 @@ export function main(): void {
 test("pointer offsets and allocator growth retain the initialized prefix", () => {
     client(
         "pointers",
-        `import { pointer, Heap, AllocatedList, AllocatedBox } from "@tsonic/pointers";
+        `import { unsafe } from "lang:unsafe";
+import { pointer, Heap, AllocatedList, AllocatedBox } from "@tsonic/pointers";
 export function main(): void {
     let values: int32[] = [3,4,5];
     const p = unsafe(() => pointer<int32>(values.slice(0)));
@@ -54,8 +56,8 @@ export function main(): void {
     if (values[2] !== 8 || n !== 4) throw new Error("offset");
     const heap = new Heap<int32>();
     let items = unsafe(() => new AllocatedList<int32, Heap<int32>>(heap));
-    items.add(3);
-    items.add(7);
+    items.push(3);
+    items.push(7);
     items.reserve(17);
     const second = items.slice()[1];
     const lastItem = items.pop();
@@ -97,7 +99,7 @@ test("wide vector copies keep the immutable native payload alive", () => {
         `import { Vector } from "@tsonic/simd";
 export function main(): void {
     let first = new Vector<int32,513>(2);
-    const previous = copy(first);
+    const previous = first.clone();
     first = new Vector<int32,513>(5);
     const result = first.multiplyAdd(previous, previous);
     if (result.get(512) !== 12 || previous.get(0) !== 2) throw new Error("wide");
@@ -108,12 +110,13 @@ export function main(): void {
 test("a file-declared pointer handle remains a typed address through a copied record", () => {
     client(
         "pointers",
-        `import { pointer } from "@tsonic/pointers";
+        `import { unsafe } from "lang:unsafe";
+import { pointer } from "@tsonic/pointers";
 export function main(): void {
     let values: int32[] = [42];
     const p = unsafe(() => pointer<int32>(values.slice(0)));
     const record = { address: p };
-    const other = copy(record);
+    const other = record.clone();
     unsafe(() => other.address.write(8));
     if (unsafe(() => record.address.read()) !== 8) throw new Error("handle");
 }`,
@@ -123,7 +126,8 @@ export function main(): void {
 test("pointer reads and writes of fixed arrays keep independent storage", () => {
     client(
         "pointers",
-        `import { pointer } from "@tsonic/pointers";
+        `import { unsafe } from "lang:unsafe";
+import { pointer } from "@tsonic/pointers";
 export function main(): void {
     let rows: (int32[2])[] = [[1,2],[3,4]];
     const p = unsafe(() => pointer<int32[2]>(rows.slice(0)));
@@ -140,7 +144,8 @@ export function main(): void {
 test("a partially filled array releases only initialized backing", () => {
     client(
         "memory",
-        `import { unfilled } from "@tsonic/memory";
+        `import { unsafe } from "lang:unsafe";
+import { unfilled } from "@tsonic/memory";
 export function main(): void {
     let cells = unsafe(() => unfilled<int32[2]>(3));
     cells[1] = [7, 8];
@@ -153,15 +158,16 @@ export function main(): void {
 test("growing an allocated list retains wide vector lanes independently", () => {
     client(
         "pointers",
-        `import { Heap, AllocatedList } from "@tsonic/pointers";
+        `import { unsafe } from "lang:unsafe";
+import { Heap, AllocatedList } from "@tsonic/pointers";
 import { Vector } from "@tsonic/simd";
 type Row = Vector<int32, 513>;
 export function main(): void {
     const heap = new Heap<Row>();
     let rows = unsafe(() => new AllocatedList<Row, Heap<Row>>(heap));
-    rows.add(new Vector<int32, 513>(7));
+    rows.push(new Vector<int32, 513>(7));
     rows.reserve(3);
-    rows.add(new Vector<int32, 513>(8));
+    rows.push(new Vector<int32, 513>(8));
     if (rows.slice()[0].get(512) !== 7 || rows.slice()[1].get(0) !== 8) throw new Error("lanes");
 }`,
         ["simd"],
@@ -195,7 +201,8 @@ for (const [type, init] of [
         writeFileSync(join(cwd, "tsonic.json"), JSON.stringify({ main: "src/main.ts", targets: ["csharp"] }));
         writeFileSync(
             join(cwd, "src/main.ts"),
-            `@reference class Box {
+            `import { reference } from "lang:classes";
+@reference class Box {
     name: string;
     constructor(name: string) { this.name = name + "!"; }
 }
@@ -257,7 +264,7 @@ export function main(): void {
     const edge = new Vector<int32,1024>(3);
     const exact = edge.multiplyAdd(edge, edge);
     let next = new Vector<int32,1025>(2);
-    const saved = copy(next);
+    const saved = next.clone();
     next = new Vector<int32,1025>(7);
     const wide = next.multiplyAdd(saved, saved);
     if (exact.get(1023) !== 12 || wide.get(1024) !== 16 || saved.get(0) !== 2) throw new Error("width");
@@ -268,7 +275,8 @@ export function main(): void {
 test("one application links the generated V2 and V4 carriers of memory and simd", () => {
     client(
         "memory",
-        `import { unfilledArray } from "@tsonic/memory";
+        `import { unsafe } from "lang:unsafe";
+import { unfilledArray } from "@tsonic/memory";
 import { Vector } from "@tsonic/simd";
 export function main(): void {
     let pair = unsafe(() => unfilledArray<int32, 2>());

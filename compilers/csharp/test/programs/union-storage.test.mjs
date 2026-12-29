@@ -48,12 +48,12 @@ export function main(): void {
 });
 
 test("reading and copying a union preserve independent claims", () => {
-    const code = run(`function duplicate(x: string | int32 | null): string | int32 | null { return copy(x); }
+    const code = run(`function duplicate(x: string | int32 | null): string | int32 | null { return x.clone(); }
 export function main(): void {
     const n = "7";
     const a: string | int32 | null = "name" + n;
     const b = duplicate(a);
-    const c = copy(b);
+    const c = b.clone();
     const d = duplicate(7);
     if (!is<string>(c) || c !== "name7" || !is<int32>(d) || d !== 7 || duplicate(null) !== null) throw new Error("copy");
 }`);
@@ -164,7 +164,7 @@ test("two checks on one line keep distinct source sites through cleanup and reth
     let xs: int32[] = [7];
     try { return xs[i] + xs[j]; }
     catch (error) { throw move(error); }
-    finally { xs.add(1); }
+    finally { xs.push(1); }
 }
 export function main(): void {
     try { read(1, 0); } catch (e) { }
@@ -219,7 +219,7 @@ test("escaping and pending faults use the CLR exception while the handler binds 
     const code = run(`function at(xs: int32[], i: uint32): int32 { return xs[i]; }
 function pending(xs: int32[], i: uint32): int32 {
     try { return at(xs, i); }
-    finally { if (xs.count !== 1) throw new Error("size"); }
+    finally { if (xs.len() !== 1) throw new Error("size"); }
 }
 export function main(): void {
     const xs: int32[] = [7];
@@ -249,8 +249,8 @@ export function main(): void {
     const next = move(a);
     if (!is<Alt599>(next.value)) throw new Error("tag");
     const w: Wide = { ${values} };
-    const pair: Both = { first: copy(w), second: copy(w) };
-    let other = copy(pair);
+    const pair: Both = { first: w.clone(), second: w.clone() };
+    let other = pair.clone();
     other.second.n139 = 4;
     if (pair.second.n139 !== 139 || other.first.n139 !== 139 || other.second.n139 !== 4) throw new Error("copy");
 }`);
@@ -309,13 +309,13 @@ export function main(): void {
 test("a local, a result and a tagged arm take a single copy directly", () => {
     const code = run(`class Row {
     name: string;
-    constructor(name: string) { this.name = copy(name); }
+    constructor(name: string) { this.name = name.clone(); }
 }
-function label(row: Row): string { return copy(row.name); }
-function arm(row: Row): string | null { return copy(row.name); }
+function label(row: Row): string { return row.name.clone(); }
+function arm(row: Row): string | null { return row.name.clone(); }
 export function main(): void {
     const row = new Row("ok");
-    const local = copy(row.name);
+    const local = row.name.clone();
     const tag = arm(row);
     if (local !== "ok" || label(row) !== "ok" || tag === null || tag !== "ok") throw new Error("copy");
 }`);
@@ -497,9 +497,9 @@ test("value-only growth and removal preserve order and the displaced values", ()
     values.insert(1,3);
     values.exchange(0,2);
     const removed = values.remove(1);
-    values.add(8);
+    values.push(8);
     const final = values.pop();
-    if (removed !== 3 || values.count !== 2 || values[0] !== 2 || final === null || final !== 8) throw new Error("list");
+    if (removed !== 3 || values.len() !== 2 || values[0] !== 2 || final === null || final !== 8) throw new Error("list");
 }
 `);
     assert.match(code, /System.Collections.Generic.List<int>/);
@@ -508,7 +508,7 @@ test("value-only growth and removal preserve order and the displaced values", ()
 
 test("one read input accepts both a counted buffer and a fixed array", () => {
     const code = run(`function head(x: int32[]): int32 { return x[0]; }
-function add(x: mut<int32[]>): void { x.add(9); }
+function add(x: mut<int32[]>): void { x.push(9); }
 export function main():void {
     let data:int32[] = []; add(data);
     let y:int32[] = [4,5]; let k:int32 = 0;
@@ -642,8 +642,8 @@ test("a list read projected into a managed range keeps both array and counted ow
 function describe(inputs: string[]): string { return listed(inputs); }
 export function main(): void {
     let growing: string[] = [];
-    growing.add("a");
-    growing.add("b");
+    growing.push("a");
+    growing.push("b");
     const fixed: string[] = ["x", "y"];
     if (describe(growing) !== "a:b" || describe(fixed) !== "x:y") throw new Error("range");
 }`);

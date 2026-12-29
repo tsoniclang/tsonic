@@ -66,7 +66,7 @@ function collection(name, args, hand) {
         const read = words ? "System.Text.Encoding.UTF8.GetByteCount(value)" : "value";
         return `var source = new System.Collections.Generic.List<${item}>(); for (int i = 0; i < ${length}; ++i) source.Add(${element}); uint sum = 0; foreach (var value in Hand.${hand}(${args})) sum += (uint)${read}; return sum;`;
     }
-    return `let source: ${type}[] = []; for (let i: int32 = 0; i < ${length}; i += 1) source.add(${element}); const values = ${name}(${source}); let sum: uint32 = 0; for (const value of values) sum += uint32(value${take}); return sum;`;
+    return `let source: ${type}[] = []; for (let i: int32 = 0; i < ${length}; i += 1) source.push(${element}); const values = ${name}(${source}); let sum: uint32 = 0; for (const value of values) sum += uint32(value${take}); return sum;`;
 }
 
 export function probes(group, source) {
