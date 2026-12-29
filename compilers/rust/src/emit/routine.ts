@@ -1,3 +1,5 @@
+import { lends } from "../layout/origins.js";
+import { pointer, viewAddress } from "../layout/loan.js";
 import { ConstructorBody } from "@program/targets/control/bodies";
 import type { RoutineName } from "../tree/routine.js";
 import type { Source } from "./frame/source.js";
@@ -48,7 +50,13 @@ export function sealRoutine(frame: mut<Frame>, page: Source, block: Block, effec
     const result = signature.result;
     const forms = new Forms(page.program, page.layout);
     const outputType = is<Task>(body.form) ? page.program.types.argument(result.type, 0) : result.type;
-    const output = contentType(frame.tree, forms, outputType, result.mode, false);
+    const origins = page.program.types.binding(result.origins);
+    const bound =
+        origins.count() !== 0 &&
+        (pointer(page.program, outputType, result.mode, page.layout) ||
+            page.layout.lifetime(outputType) ||
+            (result.mode.read() && viewAddress(page.program, page.layout, outputType)));
+    const output = contentType(frame.tree, forms, outputType, result.mode, bound);
     if (output === null) {
         return internal("selected result representation", body.definition.site);
     }
@@ -68,10 +76,11 @@ export function sealRoutine(frame: mut<Frame>, page: Source, block: Block, effec
     }
     const receiver = signature.receiver;
     if (receiver !== null) {
-        parameter(frame, inputs, receiver);
+        parameter(frame, inputs, receiver, bound && lends(origins, true, 0));
     }
     for (let i: uint32 = 0; i < rowCount(signature.parameters); i += 1) {
-        parameter(frame, inputs, rowAt(signature.parameters, i));
+        const index = receiver === null ? i : i + 1;
+        parameter(frame, inputs, rowAt(signature.parameters, i), bound && lends(origins, receiver !== null, index));
     }
     const held = effects.waits && !effects.yields;
     for (let i: uint32 = 0; i < rowCount(signature.implicit); i += 1) {
@@ -92,8 +101,9 @@ export function sealRoutine(frame: mut<Frame>, page: Source, block: Block, effec
     return item;
 }
 
-function parameter(frame: mut<Frame>, inputs: mut<IdList<Parameter>>, id: BindingRef): void {
+function parameter(frame: mut<Frame>, inputs: mut<IdList<Parameter>>, id: BindingRef, bound: boolean): void {
     const name = frame.name(id);
-    const type = frame.type(id);
+    let type = frame.type(id);
+    type.bound = bound;
     inputs.append(frame.tree.parameters.add(new Parameter(name, type)));
 }

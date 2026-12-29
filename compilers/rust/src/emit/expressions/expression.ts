@@ -1,3 +1,4 @@
+import { proceed } from "../statements/exits.js";
 import { Excluded, Method } from "../../tree/expression.js";
 import { Host } from "@program/targets/control/bodies";
 import type { Departure } from "@program/targets/control/events";
@@ -67,13 +68,13 @@ import { Forms } from "../types/typing.js";
 import { plain, invocationEffect } from "../adapters/plain.js";
 import { eventAt, outcomesAt } from "../frame/events.js";
 import { placeText } from "../frame/link.js";
-import { applyChanges } from "../cleanup/ends.js";
 import { depart, directFinish } from "../statements/exits.js";
 import { ArmSource, common, selectArm, pack } from "../values/arm.js";
 import { tag } from "../values/union.js";
 import { constant, zeros } from "../values/constant.js";
 import { convert, relation, single, checked, arithmetic } from "../values/number.js";
 import { bound } from "../values/text.js";
+import { bound as checkBound } from "../operations/list.js";
 import { awaitValue } from "../suspension/resume.js";
 import { rawCall } from "./calls.js";
 import { installField, installGroup, appendRange, completeReceiver } from "./construction.js";
@@ -126,13 +127,13 @@ export function writeUse(frame: mut<Frame>, page: Source, use: Use): ExpressionI
         const home = frame.name(temporary);
         frame.tree.substitute(home, value);
         if (use.observe.phase !== use.handoff.phase) {
-            applyChanges(frame, eventAt(page.body, use.handoff).changes);
+            proceed(frame, page, use.handoff);
         }
         return value;
     }
     const delivered = temporary === null ? value : save(frame, temporary, value);
     if (use.observe.phase !== use.handoff.phase) {
-        applyChanges(frame, eventAt(page.body, use.handoff).changes);
+        proceed(frame, page, use.handoff);
     }
     return delivered;
 }
@@ -255,8 +256,10 @@ function writeProjection(
     }
     const index = operand(frame, page, part.selector);
     const fixed = page.program.types.kind(type).same(kindArray);
-    const result = frame.expression(new Element(value, index, node.base.mode.mutable(), null, fixed));
-    return checkedValue(frame, page, id, result);
+    const event = eventAt(page.body, part.bounds);
+    checkBound(frame, page, event, value);
+    proceed(frame, page, part.bounds);
+    return frame.expression(new Element(value, index, node.base.mode.mutable(), null, fixed));
 }
 
 function writeTypeTest(frame: mut<Frame>, page: Source, id: ExpressionRef, node: TypeTest<Use>): ExpressionId | null {
@@ -312,9 +315,9 @@ function comparisonOperand(frame: mut<Frame>, page: Source, use: Use): Expressio
     if (value === null) {
         throw new Error("Missing Rust comparison operand");
     }
-    applyChanges(frame, eventAt(page.body, use.observe).changes);
+    proceed(frame, page, use.observe);
     if (use.observe.phase !== use.handoff.phase) {
-        applyChanges(frame, eventAt(page.body, use.handoff).changes);
+        proceed(frame, page, use.handoff);
     }
     return frame.tree.isReference(value) ? frame.tree.dereference(value) : value;
 }
@@ -390,7 +393,7 @@ function writeConstruct(frame: mut<Frame>, page: Source, id: ExpressionRef, node
         }
     }
     const result = completeReceiver(frame, page, node.receiver);
-    applyChanges(frame, eventAt(page.body, node.complete).changes);
+    proceed(frame, page, node.complete);
     return result;
 }
 
@@ -544,7 +547,7 @@ function listLiteral(frame: mut<Frame>, page: Source, node: Construct<Use>): Exp
                 const saved = frame.fresh();
                 frame.statement(new Hold(saved, value));
                 prefix.append(frame.tree.read(saved));
-                applyChanges(frame, eventAt(page.body, part.install).changes);
+                proceed(frame, page, part.install);
             }
         } else if (is<AppendRange<Use>>(part)) {
             const value = operand(frame, page, part.source);
@@ -567,7 +570,7 @@ function listLiteral(frame: mut<Frame>, page: Source, node: Construct<Use>): Exp
             throw new Error("A list receiver has a record field group");
         }
     }
-    applyChanges(frame, eventAt(page.body, node.complete).changes);
+    proceed(frame, page, node.complete);
     if (open) {
         return frame.local(node.receiver);
     }

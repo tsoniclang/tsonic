@@ -83,7 +83,7 @@ export function writeStep(frame: mut<Frame>, page: Source, at: StepRef, input: C
 // installation itself is common. Preserve the rest of each continuation.
 function commonInstall(frame: mut<Frame>, page: Source, step: Action, failed: Departure, input: CleanupInput): boolean {
     const next = step.success;
-    if (next === null || !is<Raise>(failed.pending.reason) || rowCount(failed.changes) !== 0) {
+    if (next === null || !is<Raise>(failed.pending.reason)) {
         return false;
     }
     const entry = rowAt(page.cleanup.entries, failed.entry.position);

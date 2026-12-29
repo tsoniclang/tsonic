@@ -59,8 +59,7 @@ export function childSuffix(page: Source, transfer: Departure, active: Resumptio
         !is<Closing>(transfer.pending.reason) ||
         transfer.pending.payload !== null ||
         !is<Finish>(transfer.arrival) ||
-        rowCount(transfer.continuation) !== 0 ||
-        rowCount(transfer.changes) !== 0
+        rowCount(transfer.continuation) !== 0
     ) {
         return null;
     }

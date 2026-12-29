@@ -1,5 +1,5 @@
 import { is, Error } from "@platform/core";
-import { type ExpressionKind, Read } from "@core/bodies/expressions";
+import { type ExpressionKind, Read, Projection, Field, Element } from "@core/bodies/expressions";
 import { BindingRef } from "@core/bodies/structure";
 import type { Invocation } from "@program/targets/control/bodies";
 import type { Suspension } from "@program/targets/control/events";
@@ -114,6 +114,18 @@ export function storedView(page: Source, use: Use): boolean {
     if (is<Read>(kind)) {
         const root = kind.root;
         return is<BindingRef>(root) && page.body.binding(root).mode.read();
+    }
+    if (is<Projection<Use>>(kind)) {
+        const base = page.body.expression(kind.base.expression).type;
+        if (is<Field>(kind.part)) {
+            const fields = page.program.fieldsOf(base);
+            if (fields !== null) {
+                return page.program.field(page.program.at(fields, kind.part.position)).content.read();
+            }
+        }
+        if (is<Element<Use>>(kind.part)) {
+            return false;
+        }
     }
     return use.mode.read();
 }

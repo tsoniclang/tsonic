@@ -1,3 +1,4 @@
+import { proceed } from "../statements/exits.js";
 import type { Location } from "@program/targets/control/events";
 import type { borrow } from "@platform/core";
 import { Deref } from "@program/targets/control/events";
@@ -12,7 +13,6 @@ import { BindingRef } from "@core/bodies/structure";
 import { is, Error } from "@platform/core";
 import { eventAt, outcomesAt } from "../frame/events.js";
 import { entryBlock } from "../cleanup/entries.js";
-import { applyChanges } from "../cleanup/ends.js";
 import { location } from "../expressions/places.js";
 import { Forms } from "../types/typing.js";
 import { constant } from "../values/constant.js";
@@ -37,7 +37,7 @@ export function replace(
     const entry = outcomesAt(event, frame.context).replacement;
     if (entry === null) {
         frame.statement(new Store(place, value));
-        applyChanges(frame, eventAt(page.body, installation).changes);
+        proceed(frame, page, installation);
         return;
     }
     const plan = rowAt(page.cleanup.entries, entry.position);
@@ -85,5 +85,5 @@ export function install(frame: mut<Frame>, page: Source, work: InstallValue, pre
         const occupied = frame.expression(new Optional(value));
         frame.statement(new Store(target, occupied));
     }
-    applyChanges(frame, eventAt(page.body, work.at).changes);
+    proceed(frame, page, work.at);
 }

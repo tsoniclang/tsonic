@@ -1,3 +1,10 @@
+import { proceed } from "../statements/exits.js";
+import { Id } from "@base/identity/id";
+import type { TypeRow } from "@types/rows/type-rows";
+import { MachineTarget, projection } from "@core/operations/machine";
+import { type ExpressionKind, Call, Projection, Read } from "@core/bodies/expressions";
+import { Callable, type Invocation } from "@program/targets/control/bodies";
+import type { Suspension } from "@program/targets/control/events";
 import { MoveValue } from "@program/targets/control/events";
 import { Payload, Method, Extract } from "../../tree/expression.js";
 import { ConstructorBody } from "@program/targets/control/bodies";
@@ -22,7 +29,6 @@ import { Forms } from "../types/typing.js";
 import { constant } from "../values/constant.js";
 import { ArmSource, selectArm, common } from "../values/arm.js";
 import { eventAt } from "../frame/events.js";
-import { applyChanges } from "../cleanup/ends.js";
 
 import type { borrow, mut } from "@platform/core";
 import type { ExpressionId, Frame } from "../frame/frame.js";
@@ -35,9 +41,15 @@ export function location(frame: mut<Frame>, page: Source, place: Location): Expr
     const value = is<BindingRef>(root)
         ? frame.local(root)
         : frame.expression(new Global(root.position, false, page.layout.lazyConstants.at(root.position) !== 0));
-    return selectPlace(frame, page, place, value);
+    return selectPlace(frame, page, place, value, false);
 }
-export function selectPlace(frame: mut<Frame>, page: Source, place: Location, value: ExpressionId): ExpressionId {
+export function selectPlace(
+    frame: mut<Frame>,
+    page: Source,
+    place: Location,
+    value: ExpressionId,
+    write: boolean,
+): ExpressionId {
     const root = place.root;
     let type = is<BindingRef>(root) ? page.body.binding(root).type : page.program.constant(root).type;
     const forms = new Forms(page.program, page.layout);
@@ -69,11 +81,11 @@ export function selectPlace(frame: mut<Frame>, page: Source, place: Location, va
             if (index === null) {
                 throw new Error("Missing Rust array selector");
             }
-            result = frame.expression(new Element(result, index, false, null, part.bound !== null));
+            result = frame.expression(new Element(result, index, write, null, part.bound !== null));
         } else if (is<Deref>(part)) {
             result = frame.expression(new Load(result, true));
         } else {
-            const owner = new ArmSource(type, result, false, false);
+            const owner = new ArmSource(type, result, false, write);
             const arm = is<ArmPath>(part)
                 ? selectArm(frame.tree, forms, owner, part.type)
                 : common(frame.tree, forms, owner, part);
@@ -97,31 +109,51 @@ export function selectPlace(frame: mut<Frame>, page: Source, place: Location, va
 
 export function observe(frame: mut<Frame>, page: Source, use: Use, value: ExpressionId): ExpressionId {
     const observation = eventAt(page.body, use.observe);
-    applyChanges(frame, observation.changes);
+    proceed(frame, page, observation.point);
     const place: borrow<Location | null> = use.place;
+    const expression = page.body.expression(use.expression);
+    const kind: borrow<ExpressionKind<Use, Invocation, Suspension>> = expression.kind;
+    let selectedPlace = value;
     if (place !== null && (is<SelectOnly>(use.access) || use.mode.mutable())) {
         const root = place.root;
         if (is<BindingRef>(root)) {
             const name = frame.name(root);
-            const form = page.body.form;
-            if (is<ConstructorBody>(form) && form.receiver.position === root.position && rowCount(place.path) > 0) {
-                return selectPlace(frame, page, place, value);
-            }
             frame.tree.markWrite(name);
-            if (is<SelectOnly>(use.access) && frame.tree.isReference(value)) {
-                return frame.tree.dereference(value);
+            if (rowCount(place.path) !== 0 && is<Read | Projection<Use>>(kind)) {
+                const base = frame.local(root);
+                selectedPlace = selectPlace(frame, page, place, base, true);
+            } else if (is<SelectOnly>(use.access) && frame.tree.isReference(value)) {
+                selectedPlace = frame.tree.dereference(value);
             }
         }
     }
+    if (is<SelectOnly>(use.access)) {
+        return selectedPlace;
+    }
     if (is<Lend>(use.access)) {
-        if (!is<Immediate>(use.activation) || frame.tree.isReference(value)) {
-            return value;
+        if (!is<Immediate>(use.activation) || frame.tree.isReference(selectedPlace)) {
+            return selectedPlace;
         }
-        const type = page.body.expression(use.expression).type;
-        if (!pointer(page.program, type, use.mode, page.layout)) {
-            return value;
+        if (!pointer(page.program, expression.type, use.mode, page.layout)) {
+            return selectedPlace;
         }
-        return frame.expression(new Address(value, use.mode.mutable(), false));
+        if (is<Call<Use, Invocation>>(kind)) {
+            const signature = kind.target.signature;
+            if (is<Id<TypeRow>>(signature)) {
+                if (is<MachineTarget>(kind.target.target) && projection(kind.target.target) !== null) {
+                    return selectedPlace;
+                }
+                if (is<Callable>(kind.target.target)) {
+                    const result = page.program.types.resultBinding(signature).access;
+                    if (result.mutable() || result.read()) {
+                        return selectedPlace;
+                    }
+                }
+            } else if (!signature.content.owned()) {
+                return selectedPlace;
+            }
+        }
+        return frame.expression(new Address(selectedPlace, use.mode.mutable(), true));
     }
     if (is<MoveValue>(use.access)) {
         const selected = frame.tree.expressions.at(value);

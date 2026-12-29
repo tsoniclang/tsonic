@@ -6,6 +6,7 @@ import { type ExpressionKind, Call, Read, Literal } from "@core/bodies/expressio
 import { type Invocation } from "@program/targets/control/bodies";
 import {
     type EntryKey,
+    type Event,
     type ItemDelivery,
     type Suspension,
     type Outcome,
@@ -62,7 +63,7 @@ export function directFinish(page: Source, exit: Departure): boolean {
 }
 
 export function unchanged(page: Source, exit: Departure): boolean {
-    return rowCount(exit.changes) === 0 && is<Arrive>(afterEmpty(page, exit.entry));
+    return is<Arrive>(afterEmpty(page, exit.entry));
 }
 
 export function afterEmpty(page: Source, first: EntryKey | Arrive): EntryKey | Arrive {
@@ -182,7 +183,7 @@ function continueAt(frame: mut<Frame>, page: Source, exit: Departure, arrival: A
 // Compare the effective entry within the selected scope. Empty links can
 // separate the call site from the shared ordered end.
 function terminalEnd(page: Source, node: Sequence, exit: Departure): boolean {
-    if (!is<Finish>(exit.arrival) || rowCount(exit.changes) !== 0 || rowCount(exit.continuation) !== 0) {
+    if (!is<Finish>(exit.arrival) || rowCount(exit.continuation) !== 0) {
         return false;
     }
     return lastEnd(page, node.scope, exit.entry, false);
@@ -232,11 +233,11 @@ export function lastEnd(page: Source, scope: ScopeRef, first: EntryKey, closing:
     );
 }
 
-export function inlineInput(page: Source, use: Use): boolean {
+export function inlineInput(frame: Frame, page: Source, use: Use): boolean {
     if (
         use.save !== null ||
-        rowCount(eventAt(page.body, use.observe).changes) !== 0 ||
-        rowCount(eventAt(page.body, use.handoff).changes) !== 0
+        !continues(frame, page, eventAt(page.body, use.observe)) ||
+        !continues(frame, page, eventAt(page.body, use.handoff))
     ) {
         return false;
     }
@@ -259,24 +260,27 @@ function unitCall(frame: Frame, page: Source, node: Sequence, id: StatementRef):
         return false;
     }
     if (
-        rowCount(eventAt(page.body, call.handoff).changes) !== 0 ||
-        rowCount(eventAt(page.body, statement.value.observe).changes) !== 0 ||
-        rowCount(eventAt(page.body, statement.value.handoff).changes) !== 0
+        !continues(frame, page, eventAt(page.body, call.handoff)) ||
+        !continues(frame, page, eventAt(page.body, statement.value.observe)) ||
+        !continues(frame, page, eventAt(page.body, statement.value.handoff))
     ) {
         return false;
     }
     const callee: borrow<Use | null> = call.callee;
     const receiver: borrow<Use | null> = call.receiver;
-    if ((callee !== null && !inlineInput(page, callee)) || (receiver !== null && !inlineInput(page, receiver))) {
+    if (
+        (callee !== null && !inlineInput(frame, page, callee)) ||
+        (receiver !== null && !inlineInput(frame, page, receiver))
+    ) {
         return false;
     }
     for (let i: uint32 = 0; i < rowCount(call.inputs); i += 1) {
-        if (!inlineInput(page, rowAt(call.inputs, i))) {
+        if (!inlineInput(frame, page, rowAt(call.inputs, i))) {
             return false;
         }
     }
     const invokeAt = eventAt(page.body, call.invoke);
-    if (!invokeAt.reachable || rowCount(invokeAt.changes) !== 0) {
+    if (!invokeAt.reachable || !continues(frame, page, invokeAt)) {
         return false;
     }
     const failed: borrow<Outcome | null> = outcomesAt(invokeAt, frame.context).failed;
@@ -293,7 +297,7 @@ export function chainStart(frame: Frame, page: Source, node: Sequence): uint32 {
         return first;
     }
     const event = eventAt(page.body, node.fallthrough);
-    if (!event.reachable || rowCount(event.changes) !== 0) {
+    if (!event.reachable || !continues(frame, page, event)) {
         return first;
     }
     const left: borrow<Outcome | null> = outcomesAt(event, frame.context).left;
@@ -342,4 +346,23 @@ export function writeChain(frame: mut<Frame>, page: Source, node: Sequence, firs
     const run = frame.tree.expressions.run(calls);
     const name = frame.fresh();
     frame.statement(new UnitChain(name, run, owner, page.layout.releaseExecutor(end.type) !== null));
+}
+
+export function proceed(frame: mut<Frame>, page: Source, at: Point): void {
+    const event = eventAt(page.body, at);
+    if (!event.reachable) {
+        return;
+    }
+    const outcome: borrow<Outcome | null> = outcomesAt(event, frame.context).completed;
+    if (is<Path>(outcome)) {
+        depart(frame, page, outcome.transfer, null, null);
+    }
+}
+
+export function continues(frame: Frame, page: Source, event: Event): boolean {
+    if (!event.reachable) {
+        return true;
+    }
+    const outcome: borrow<Outcome | null> = outcomesAt(event, frame.context).completed;
+    return !is<Path>(outcome) || (is<Point>(outcome.transfer.arrival) && unchanged(page, outcome.transfer));
 }

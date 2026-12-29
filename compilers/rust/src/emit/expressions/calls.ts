@@ -1,3 +1,5 @@
+import type { Selection } from "@program/targets/control/select";
+import { proceed } from "../statements/exits.js";
 import type { ExpressionKind } from "@core/bodies/expressions";
 import type { Suspension } from "@program/targets/control/events";
 import { BindingRef } from "@core/bodies/structure";
@@ -16,7 +18,7 @@ import { rowCount, rowAt } from "@platform/list";
 import { is, Error, type uint32 } from "@platform/core";
 import { type InstanceKey, type ExternalKey, type ClosureKey } from "@core/storage/key";
 import { MachineTarget } from "@core/operations/machine";
-import { Callable, DispatchSlot } from "@program/targets/control/bodies";
+import { Callable, DispatchSlot, Task } from "@program/targets/control/bodies";
 import { Lend, Immediate, MoveValue, CopyValue } from "@program/targets/control/events";
 import { Invoke, Indirect, Dispatch, Builtin, Address, Launch, Truth } from "../../tree/expression.js";
 import { arrowPath, externalName } from "../../selection/names.js";
@@ -26,7 +28,6 @@ import { eventAt } from "../frame/events.js";
 import { machineCall } from "../operations/machine.js";
 import { Hold } from "../../tree/statement.js";
 import { operand } from "./expression.js";
-import { applyChanges } from "../cleanup/ends.js";
 
 import type { mut } from "@platform/core";
 import type { ExpressionId, Frame } from "../frame/frame.js";
@@ -89,6 +90,7 @@ export function handoff(
             }
         }
         let wanted: TypeId | null = null;
+        let address = false;
         if (is<Id<TypeRow>>(signature)) {
             if (
                 is<Callable>(call.target.target) &&
@@ -96,22 +98,34 @@ export function handoff(
                 i - offset < page.program.types.parameterCount(signature)
             ) {
                 wanted = page.program.types.parameterType(signature, i - offset);
+                address = pointer(
+                    page.program,
+                    wanted,
+                    page.program.types.parameterAccess(signature, i - offset),
+                    page.layout,
+                );
             }
         } else {
             const slot = signature.receiver && receiver === null ? i + 1 : i;
             if (slot < signature.inputs.count) {
-                wanted = page.program.input(page.program.at(signature.inputs, slot)).type;
+                const input = page.program.input(page.program.at(signature.inputs, slot));
+                wanted = input.type;
+                address = pointer(page.program, input.type, input.content, page.layout);
             }
         }
         if (wanted !== null) {
             const supplied = values.at(i);
             const delivered = deliverUnion(frame, page, use, supplied, wanted);
-            values.replace(i, delivered);
+            if (address && !is<Lend>(use.access) && !held && !frame.tree.isReference(delivered)) {
+                values.replace(i, frame.expression(new Address(delivered, use.mode.mutable(), true)));
+            } else {
+                values.replace(i, delivered);
+            }
         }
     }
-    applyChanges(frame, eventAt(page.body, call.handoff).changes);
+    proceed(frame, page, call.handoff);
     if (call.target.requiresExecutor) {
-        callerArgument(frame.tree, values, call.target.retainsTask);
+        callerArgument(frame.tree, values, taskBody(page, call.target));
     }
 }
 
@@ -184,6 +198,20 @@ export function invoke(
         return frame.expression(new Launch(result, 0, "retain", null));
     }
     return result;
+}
+
+export function taskBody(page: Source, invocation: Invocation): boolean {
+    const target: borrow<SharedTarget> = invocation.target;
+    const selection: borrow<Selection> = page.layout.selection;
+    if (is<Id<InstanceKey>>(target)) {
+        const index = selection.facts.bodies.instance(target);
+        return is<Task>(selection.body(index, invocation.domain).form);
+    }
+    if (is<Id<ClosureKey>>(target)) {
+        const index = selection.facts.bodies.closure(target);
+        return is<Task>(selection.body(index, invocation.domain).form);
+    }
+    return invocation.retainsTask;
 }
 
 export function rawCall(frame: mut<Frame>, page: Source, call: Call<Use, Invocation>): ExpressionId | null {

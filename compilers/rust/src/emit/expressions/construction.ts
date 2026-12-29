@@ -1,3 +1,4 @@
+import { proceed } from "../statements/exits.js";
 import type { Source } from "../frame/source.js";
 import { Error } from "@platform/core";
 import { array } from "../values/array.js";
@@ -10,7 +11,6 @@ import { Parameter } from "../../tree/type.js";
 import { Forms, contentType } from "../types/typing.js";
 import { fieldPath } from "../../layout/packed.js";
 import { identity } from "../../layout/class.js";
-import { applyChanges } from "../cleanup/ends.js";
 import { eventAt } from "../frame/events.js";
 
 import type { mut } from "@platform/core";
@@ -66,7 +66,7 @@ export function installField(
         const fieldName = frame.part(receiver, field.position);
         frame.statement(new Hold(fieldName, value));
     }
-    applyChanges(frame, eventAt(page.body, field.install).changes);
+    proceed(frame, page, field.install);
 }
 
 export function appendRange(
@@ -79,7 +79,7 @@ export function appendRange(
     const at = eventAt(page.body, range.install);
     const target = frame.local(receiver);
     frame.statement(new Grow(target, value, !range.source.mode.owned()));
-    applyChanges(frame, at.changes);
+    proceed(frame, page, at.point);
 }
 
 export function installGroup(frame: mut<Frame>, group: FieldGroup<Use>, value: ExpressionId): void {

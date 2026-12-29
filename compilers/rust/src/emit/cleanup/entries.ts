@@ -57,7 +57,6 @@ export function finishScope(frame: mut<Frame>, region: Region | null): void {
 }
 
 export function enterCleanup(frame: mut<Frame>, page: Source, departure: Departure, input: CleanupInput): void {
-    applyChanges(frame, departure.changes);
     entryBlock(frame, page, departure.entry, input);
 }
 

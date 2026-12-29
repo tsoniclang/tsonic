@@ -1,3 +1,4 @@
+import { proceed } from "../statements/exits.js";
 import { NextItem } from "../../tree/statement.js";
 import { Point } from "@core/bodies/structure";
 import type { ImplicitlyCopyable } from "@platform/core";
@@ -17,7 +18,6 @@ import { Evaluate, Request, RequestExits, Traversal as NativeLoop, Hold, exitLoo
 import { Method } from "../../tree/expression.js";
 import { operand, writeUse } from "../expressions/expression.js";
 import { eventAt, outcomesAt } from "../frame/events.js";
-import { applyChanges } from "../cleanup/ends.js";
 import { suspend } from "../suspension/resume.js";
 import { depart } from "./exits.js";
 
@@ -48,7 +48,7 @@ export function request(
     const kind: borrow<Protocol<Use>> = loop.protocol;
     const target = frame.name(loop.item);
     const request = eventAt(page.body, loop.request);
-    applyChanges(frame, request.changes);
+    proceed(frame, page, request.point);
 
     if (is<Cursor<Use>>(kind)) {
         const next = operand(frame, page, kind.advance);
@@ -118,7 +118,6 @@ export function deliver(
     item: ExpressionId,
 ): void {
     const event = eventAt(page.body, loop.deliver.point);
-    applyChanges(frame, event.changes);
     const outcome: borrow<Outcome | null> = outcomesAt(event, frame.context).completed;
     if (is<Path>(outcome)) {
         depart(frame, page, outcome.transfer, null, null);

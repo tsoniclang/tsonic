@@ -1,32 +1,86 @@
+import type { ConstantId } from "@core/storage/constant";
+import type { Fault } from "@types/domains/operators";
+import { Task, SequenceBody, AsyncSequence } from "@program/targets/control/bodies";
+import { Fallible, Method } from "../../tree/expression.js";
+import { Hold } from "../../tree/statement.js";
+import { constant } from "../values/constant.js";
+import { Forms } from "../types/typing.js";
+import { location } from "../expressions/places.js";
+import { outcomesAt } from "../frame/events.js";
+import { depart, directFinish } from "../statements/exits.js";
 import type { Source } from "../frame/source.js";
 import { IdList } from "@base/identity/list";
-import { is, type mut } from "@platform/core";
+import { Error, is, type borrow, type mut } from "@platform/core";
 import { type Split } from "@core/bodies/statements";
-import { type BoundCheck, Proven, TestOnly, type Use } from "@program/targets/control/events";
+import {
+    type Event,
+    type Outcome,
+    Path,
+    Raise,
+    Location,
+    MeasuredLength,
+    BoundCheck,
+    Proven,
+    TestOnly,
+    type Use,
+} from "@program/targets/control/events";
 import { type ExpressionId, type Frame } from "../frame/frame.js";
 import { Builtin, type Expression, Address, TextValue } from "../../tree/expression.js";
 import { Evaluate, Pair } from "../../tree/statement.js";
 import { placeText } from "../frame/link.js";
 
-export function bound(
-    frame: mut<Frame>,
-    page: Source,
-    check: BoundCheck,
-    index: ExpressionId,
-    length: ExpressionId,
-): void {
+export function bound(frame: mut<Frame>, page: Source, event: Event, base: ExpressionId): void {
+    const check: borrow<Fault | BoundCheck | null> = event.check;
+    if (!event.reachable || !is<BoundCheck>(check)) {
+        return;
+    }
+    const forms = new Forms(page.program, page.layout);
+    const key: borrow<Location | ConstantId> = check.index;
+    const index = is<Location>(key) ? location(frame, page, key) : constant(frame.tree, forms, key);
+    const limit: borrow<Location | ConstantId | MeasuredLength> = check.length;
+    let length: ExpressionId | null = null;
+    if (is<MeasuredLength>(limit)) {
+        let sizes = new IdList<Expression>();
+        sizes.append(frame.expression(new Method(base, "len")));
+        const inputs = frame.tree.expressions.run(sizes);
+        const count = frame.expression(new Builtin("tsonic_runtime::list::count", inputs, false));
+        const home = frame.name(limit.binding);
+        frame.statement(new Hold(home, count));
+        length = frame.local(limit.binding);
+    } else if (is<Location>(limit)) {
+        length = location(frame, page, limit);
+    } else {
+        length = constant(frame.tree, forms, limit);
+    }
     if (is<Proven>(check.policy) || (is<TestOnly>(check.policy) && !page.layout.test)) {
         return;
     }
+    const measured = length;
+    if (index === null || measured === null) {
+        throw new Error("Missing Rust bound operand");
+    }
     const path = check.inclusive ? "tsonic_runtime::slice::split_check" : "tsonic_runtime::slice::check";
-    const site = placeText(page.program, page.body.definition.site);
     let args = new IdList<Expression>();
     args.append(index);
-    args.append(length);
-    args.append(frame.expression(new TextValue(site, false)));
+    args.append(measured);
+    args.append(frame.expression(new TextValue(placeText(page.program, event.site), false)));
     const call = new Builtin(path, frame.tree.expressions.run(args), true);
-    const result = frame.expression(call);
-    frame.statement(new Evaluate(result));
+    const value = frame.expression(call);
+    const outcome: borrow<Outcome | null> = outcomesAt(event, frame.context).failed;
+    if (
+        is<Path>(outcome) &&
+        (!is<Raise>(outcome.transfer.pending.reason) ||
+            !directFinish(page, outcome.transfer) ||
+            is<Task | SequenceBody | AsyncSequence>(page.body.form))
+    ) {
+        frame.begin();
+        depart(frame, page, outcome.transfer, null, null);
+        const failed = frame.end();
+        const result = frame.expression(new Fallible(value, failed, true));
+        frame.statement(new Evaluate(result));
+        return;
+    }
+    frame.statement(new Evaluate(value));
 }
 export function sliceBase(frame: mut<Frame>, source: Use, value: ExpressionId): ExpressionId {
     if (frame.tree.isReference(value)) {

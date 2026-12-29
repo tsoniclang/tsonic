@@ -1,3 +1,4 @@
+import { proceed, continues } from "../statements/exits.js";
 import { type Sequence, type StatementKind, Declare, ReturnValue } from "@core/bodies/statements";
 import { type ExpressionKind, Wait, Literal, Read, Scalar } from "@core/bodies/expressions";
 import { Point, type StatementRef } from "@core/bodies/structure";
@@ -19,7 +20,6 @@ import { Error, is, type uint32 } from "@platform/core";
 import { Path, ValueDelivery, ErrorDelivery, ExhaustedDelivery } from "@program/targets/control/events";
 import { Delivery as Receive } from "../../tree/statement.js";
 import { eventAt, outcomesAt } from "../frame/events.js";
-import { applyChanges } from "../cleanup/ends.js";
 import { depart } from "../statements/exits.js";
 import { closePaused } from "./close.js";
 
@@ -55,7 +55,7 @@ import type { Frame } from "../frame/frame.js";
 import type { Suspension, Resumption, Delivery } from "@program/targets/control/events";
 
 export function suspend(frame: mut<Frame>, page: Source, wait: Suspension, active: Resumption): Block | null {
-    applyChanges(frame, eventAt(page.body, wait.point).changes);
+    proceed(frame, page, wait.point);
     const closed: borrow<Outcome | null> = outcomesAt(eventAt(page.body, wait.pending), active.context).closed;
     if (!is<Path>(closed)) {
         return null;
@@ -79,7 +79,6 @@ export function resume(
         : is<ExhaustedDelivery>(delivery)
           ? answers.exhausted
           : answers.completed;
-    applyChanges(frame, event.changes);
     if (is<Path>(outcome)) {
         depart(frame, page, outcome.transfer, null, null);
     }
@@ -91,13 +90,13 @@ function sameResumeEnd(frame: Frame, page: Source, node: Sequence, wait: Suspens
     if (
         wait.immediate === null ||
         rowCount(wait.cases) !== 1 ||
-        rowCount(eventAt(page.body, wait.point).changes) !== 0
+        !continues(frame, page, eventAt(page.body, wait.point))
     ) {
         return false;
     }
     const active = rowAt(wait.cases, 0);
     const event = eventAt(page.body, wait.resume);
-    if (active.context !== frame.context || rowCount(event.changes) !== 0) {
+    if (active.context !== frame.context || !continues(frame, page, event)) {
         return false;
     }
     const closed: borrow<Outcome | null> = outcomesAt(eventAt(page.body, wait.pending), active.context).closed;
@@ -119,7 +118,6 @@ function sameResumeEnd(frame: Frame, page: Source, node: Sequence, wait: Suspens
         (is<Raise>(failed.transfer.pending.reason) &&
             is<Finish>(failed.transfer.arrival) &&
             rowCount(failed.transfer.continuation) === 0 &&
-            rowCount(failed.transfer.changes) === 0 &&
             lastEnd(page, node.scope, failed.transfer.entry, false))
     );
 }
@@ -131,7 +129,7 @@ function sameReturnEnd(frame: Frame, page: Source, node: Sequence, id: Statement
         if (!event.reachable) {
             continue;
         }
-        if (rowCount(event.changes) !== 0) {
+        if (!continues(frame, page, event)) {
             return false;
         }
         const left: borrow<Outcome | null> = outcomesAt(event, frame.context).left;
@@ -140,7 +138,6 @@ function sameReturnEnd(frame: Frame, page: Source, node: Sequence, id: Statement
                 is<ReturnResult>(left.transfer.pending.reason) &&
                 is<Finish>(left.transfer.arrival) &&
                 rowCount(left.transfer.continuation) === 0 &&
-                rowCount(left.transfer.changes) === 0 &&
                 lastEnd(page, node.scope, left.transfer.entry, false)
             );
         }
@@ -151,15 +148,15 @@ function sameReturnEnd(frame: Frame, page: Source, node: Sequence, id: Statement
 function deliveredValue(frame: Frame, page: Source, use: Use): boolean {
     if (
         use.save !== null ||
-        rowCount(eventAt(page.body, use.observe).changes) !== 0 ||
-        rowCount(eventAt(page.body, use.handoff).changes) !== 0
+        !continues(frame, page, eventAt(page.body, use.observe)) ||
+        !continues(frame, page, eventAt(page.body, use.handoff))
     ) {
         return false;
     }
     const expression = page.body.expression(use.expression);
     for (let i: uint32 = 0; i < rowCount(expression.events); i += 1) {
         const event = rowAt(expression.events, i);
-        if (event.reachable && (rowCount(event.changes) !== 0 || is<Path>(outcomesAt(event, frame.context).failed))) {
+        if (event.reachable && (!continues(frame, page, event) || is<Path>(outcomesAt(event, frame.context).failed))) {
             return false;
         }
     }
@@ -185,7 +182,7 @@ export function terminalAwait(frame: mut<Frame>, page: Source, node: Sequence): 
         !is<ReturnValue<Use>>(last) ||
         !page.body.statement(id).reachable ||
         !page.body.statement(previous).reachable ||
-        rowCount(eventAt(page.body, before.complete).changes) !== 0
+        !continues(frame, page, eventAt(page.body, before.complete))
     ) {
         return false;
     }
@@ -198,8 +195,8 @@ export function terminalAwait(frame: mut<Frame>, page: Source, node: Sequence): 
         !page.body
             .expression(result.expression)
             .type.same(page.program.types.argument(page.body.signature.result.type, 0)) ||
-        rowCount(eventAt(page.body, input.observe).changes) !== 0 ||
-        rowCount(eventAt(page.body, input.handoff).changes) !== 0
+        !continues(frame, page, eventAt(page.body, input.observe)) ||
+        !continues(frame, page, eventAt(page.body, input.handoff))
     ) {
         return false;
     }

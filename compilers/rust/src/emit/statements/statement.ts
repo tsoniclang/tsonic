@@ -1,5 +1,9 @@
+import { proceed, continues } from "../statements/exits.js";
 import type { ExpressionKind } from "@core/bodies/expressions";
 import type { Invocation } from "@program/targets/control/bodies";
+import { pointer } from "../../layout/loan.js";
+import { Address } from "../../tree/expression.js";
+import { bound } from "../operations/list.js";
 import { deliverUnion } from "../values/union.js";
 import type { ClosureKey } from "@core/storage/key";
 import { rawCall } from "../expressions/calls.js";
@@ -65,7 +69,6 @@ import { writeUse, writeExpression, operand } from "../expressions/expression.js
 import { completeReceiver } from "../expressions/construction.js";
 import { arithmetic, checked } from "../values/number.js";
 import { finishScope } from "../cleanup/entries.js";
-import { applyChanges } from "../cleanup/ends.js";
 import { suspend, terminalAwait } from "../suspension/resume.js";
 import { save } from "../expressions/places.js";
 import { replace } from "./stores.js";
@@ -348,6 +351,7 @@ function writeUpdate(frame: mut<Frame>, page: Source, id: StatementRef, node: Up
 function writeSplit(frame: mut<Frame>, page: Source, id: StatementRef, node: Split<Use>): void {
     const source = operand(frame, page, node.source);
     const at = operand(frame, page, node.at);
+    bound(frame, page, eventAt(page.body, node.begin), source);
     point(frame, page, node.begin);
     const bisect = new Bisect(source, at, frame.name(node.left), frame.name(node.right), node.mode.mutable());
     frame.statement(bisect);
@@ -378,9 +382,9 @@ function writeChoose(frame: mut<Frame>, page: Source, id: StatementRef, node: Ch
     if (subject === null) {
         throw new Error("Missing Rust switch subject");
     }
-    applyChanges(frame, eventAt(page.body, node.subject.observe).changes);
+    proceed(frame, page, node.subject.observe);
     if (node.subject.observe.phase !== node.subject.handoff.phase) {
-        applyChanges(frame, eventAt(page.body, node.subject.handoff).changes);
+        proceed(frame, page, node.subject.handoff);
     }
     const forms = new Forms(page.program, page.layout);
     let arms = new IdList<MatchArm>();
@@ -555,7 +559,7 @@ function throughFinalizer(
     if (
         !is<Sequence>(sequence) ||
         rowCount(sequence.children) !== 1 ||
-        rowCount(eventAt(page.body, sequence.enter).changes) !== 0
+        !continues(frame, page, eventAt(page.body, sequence.enter))
     ) {
         return null;
     }
@@ -574,8 +578,8 @@ function throughFinalizer(
         use === null ||
         use.save !== null ||
         !page.body.expression(use.expression).type.same(page.body.signature.result.type) ||
-        rowCount(eventAt(page.body, use.observe).changes) !== 0 ||
-        rowCount(eventAt(page.body, use.handoff).changes) !== 0
+        !continues(frame, page, eventAt(page.body, use.observe)) ||
+        !continues(frame, page, eventAt(page.body, use.handoff))
     ) {
         return null;
     }
@@ -584,7 +588,7 @@ function throughFinalizer(
         if (!event.reachable) {
             continue;
         }
-        if (rowCount(event.changes) !== 0) {
+        if (!continues(frame, page, event)) {
             return null;
         }
         const left: borrow<Outcome | null> = outcomesAt(event, frame.context).left;
@@ -637,7 +641,7 @@ function caughtReturn(frame: mut<Frame>, page: Source, node: Protected, finalize
     if (
         !is<Path>(failed) ||
         !is<Raise>(failed.transfer.pending.reason) ||
-        rowCount(invoke.changes) !== 0 ||
+        !continues(frame, page, invoke) ||
         rowCount(failed.transfer.continuation) !== 0 ||
         !unchanged(page, failed.transfer)
     ) {
@@ -650,11 +654,14 @@ function caughtReturn(frame: mut<Frame>, page: Source, node: Protected, finalize
     // A failing operand would depart before the native match could catch it.
     const callee: borrow<Use | null> = call.callee;
     const receiver: borrow<Use | null> = call.receiver;
-    if ((callee !== null && !inlineInput(page, callee)) || (receiver !== null && !inlineInput(page, receiver))) {
+    if (
+        (callee !== null && !inlineInput(frame, page, callee)) ||
+        (receiver !== null && !inlineInput(frame, page, receiver))
+    ) {
         return false;
     }
     for (let i: uint32 = 0; i < rowCount(call.inputs); i += 1) {
-        if (!inlineInput(page, rowAt(call.inputs, i))) {
+        if (!inlineInput(frame, page, rowAt(call.inputs, i))) {
             return false;
         }
     }
@@ -743,7 +750,6 @@ function point(frame: mut<Frame>, page: Source, at: Point): void {
     if (!event.reachable) {
         return;
     }
-    applyChanges(frame, event.changes);
     if (event.resumesWaiting) {
         return;
     }
@@ -804,8 +810,19 @@ function empty(frame: mut<Frame>): Block {
     return frame.end();
 }
 function testStore(frame: mut<Frame>, page: Source, node: Store<Use>, place: ExpressionId): void {
+    const previous = node.previous;
+    if (previous !== null) {
+        point(frame, page, previous.old);
+        const old = page.body.binding(previous.saved);
+        const observed = pointer(page.program, old.type, old.mode, page.layout)
+            ? frame.expression(new Address(place, old.mode.mutable(), true))
+            : place;
+        save(frame, previous.saved, observed);
+    }
     const value = operand(frame, page, node.value);
-    replace(frame, page, node, place, value);
+    const wanted = page.body.expression(node.place.expression).type;
+    const installed = deliverUnion(frame, page, node.value, value, wanted);
+    replace(frame, page, node, place, installed);
 }
 function selectionArm(frame: mut<Frame>, page: Source, subject: ExpressionId, node: Choose<Use>, index: uint32): void {
     if (index === rowCount(node.arms)) {
