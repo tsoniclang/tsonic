@@ -31,7 +31,7 @@ import { structForm } from "../releases/ending.js";
 import { binary, type ExpressionId, integer, invoke, invoke0, member, reference, take } from "../frame/expression.js";
 import { Consumer } from "./traversal.js";
 import type { Link } from "../frame/link.js";
-import { frameTypeAt, inputsType, loopParameter, valueType } from "./typing.js";
+import { frameTypeAt, inputsType, loopInput, loopParameter, valueType } from "./typing.js";
 
 const addressName = "at";
 
@@ -66,7 +66,7 @@ function branch(
     statements.append(link.tree.addStatement(new If(test, taken, null)));
 }
 
-// A function with a branch for each generator: def next(deinit self, mut loop: Loop) raises Failure -> Optional[Address]
+// Each branch receives the same borrowed executor, including the one for a native producer.
 function branching(link: mut<Link>, type: TypeId, name: string, result: Id<Type> | null): Method {
     let inputs = new IdList<Parameter>();
     const loop = loopParameter(link, inputs);
@@ -180,7 +180,7 @@ export function writeSequence(link: mut<Link>, type: TypeId): void {
         const item = valueType(link, element);
         const method = consume(link, type, item);
         methods.append(link.tree.methods.add(method));
-        const bound = new ElementTrait(link.runtime(runtimeWalking), item, "T");
+        const bound = new ElementTrait(link.runtime(runtimeWalking), item, "T", loopInput(link).type);
         form = new StructForm(false, false, copyNever, form.end, bound);
     }
     const all = link.tree.fields.run(fields);
