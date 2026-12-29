@@ -19,6 +19,8 @@ export class Tree {
     methods: Rows<Method>;
     cases: Rows<MatchCase>;
     types: Rows<Type>;
+    /** True as soon as an emitted import requests the project identity. */
+    usesIdentity: boolean;
     items: Rows<Item>;
     notes: Rows<Deprecation>;
 

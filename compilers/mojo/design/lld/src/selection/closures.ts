@@ -5,11 +5,12 @@
 
 import { design } from "../../design.js";
 import type { ClosureId } from "@core/storage/key";
-import { type ImplicitlyCopyable, type mut } from "@platform/core";
+import type { ImplicitlyCopyable, mut } from "@platform/core";
 import type { Program } from "@program/rows/program";
 import type { OutputOrder } from "./exports.js";
 import type { ModuleId } from "@source/project";
 import type { TakenNames } from "./taken.js";
+import type { BodyList } from "@program/rows/body-list";
 
 class ClosureName implements ImplicitlyCopyable {
     readonly module: ModuleId;
@@ -23,7 +24,7 @@ class ClosureName implements ImplicitlyCopyable {
 
 export class ClosureNames {
     /** [lld] Reserve an environment from the selected signature.captures and environmentFree answer. */
-    constructor(program: Program, order: OutputOrder, names: mut<TakenNames>) {
+    constructor(program: Program, order: OutputOrder, bodies: BodyList, names: mut<TakenNames>) {
         design();
     }
 

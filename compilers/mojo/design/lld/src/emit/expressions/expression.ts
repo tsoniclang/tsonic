@@ -33,7 +33,7 @@ import type { Suspension, Use } from "@program/targets/control/events";
 import type { Frame } from "../frame/frame.js";
 import type { ExpressionId } from "../frame/expression.js";
 
-/** [lld] Visit this child at its source position. Apply observe, save, selectors, support, activation, decision and handoff as given. A void or stopped child has no native value. */
+/** [lld] Visit this child at its source position. Apply observe, save, selectors, support, activation, decision and handoff as given. When a collection receiver is itself the selected save, the constructed home already exists. Pass that home to the consumer once. Carry an owned saved argument by move at handoff. A void or stopped child has no native value. */
 export function writeUse(reading: Reading, frame: mut<Frame>, use: Use): ExpressionId | null {
     design();
 }
@@ -88,7 +88,7 @@ function writeNegate(reading: Reading, frame: mut<Frame>, id: ExpressionRef, nod
     design();
 }
 
-/** [lld] Preserve the relation and subject domain, including signedness, text and identity. */
+/** [lld] Preserve the relation and subject domain, including signedness, text and identity. Compare text by read access. Only a second owner requires a copy. */
 function writeCompare(reading: Reading, frame: mut<Frame>, id: ExpressionRef, node: Compare<Use>): ExpressionId | null {
     design();
 }
@@ -185,5 +185,10 @@ function writeWait(
     id: ExpressionRef,
     node: Wait<Use, Suspension>,
 ): ExpressionId | null {
+    design();
+}
+
+/** [lld] Demand a native value for this operand and reject an absent result. */
+export function required(reading: Reading, frame: mut<Frame>, use: Use): ExpressionId {
     design();
 }

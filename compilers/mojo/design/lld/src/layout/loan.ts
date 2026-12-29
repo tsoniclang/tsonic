@@ -5,7 +5,7 @@
 
 import { design } from "../../design.js";
 import type { Graph } from "@base/order/graph";
-import { type ImplicitlyCopyable } from "@platform/core";
+import type { ImplicitlyCopyable } from "@platform/core";
 import type { Selection } from "@program/targets/control/select";
 import type { Program } from "@program/rows/program";
 import type { TypeId } from "@types/rows/type-rows";
@@ -34,7 +34,7 @@ export const loanWide = new LoanForm("wide", true);
 export const loanPointer = new LoanForm("pointer", false);
 
 /** [lld] Forbid a scalar snapshot when the selected storage escapes or requires an address, or when change is true. */
-export function loanForm(program: Program, type: TypeId, change: boolean, fixed: boolean): LoanForm {
+export function loanForm(program: Program, type: TypeId, change: boolean): LoanForm {
     design();
 }
 

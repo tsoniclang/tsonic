@@ -6,12 +6,12 @@
 import { design } from "../../design.js";
 import type { NativeCalls } from "./raising.js";
 import { Graph } from "@base/order/graph";
-import { type borrow, type origins, type owned, type uint32 } from "@platform/core";
+import type { borrow, origins, owned, uint32 } from "@platform/core";
 import type { Outside } from "@program/types/outside";
 import type { Selection } from "@program/targets/control/select";
 import type { DemandIndex } from "@program/rows/demand";
 import type { Program } from "@program/rows/program";
-import { type TypeContents } from "@program/types/type-contents";
+import type { TypeContents } from "@program/types/type-contents";
 import type { TypeId } from "@types/rows/type-rows";
 import { Boxes } from "./box.js";
 import { Bits } from "./constant.js";
@@ -20,6 +20,7 @@ import { Loans } from "./loan.js";
 import { Releasing } from "./release.js";
 import { Steps } from "./step.js";
 import { Views } from "./view.js";
+import type { BodyList } from "@program/rows/body-list";
 
 export class Layout {
     /** [lld] One shared selection for all host and device output. */
@@ -29,7 +30,7 @@ export class Layout {
     readonly outside: borrow<Outside, selection>;
     readonly boxes: Boxes;
     readonly places: Graph;
-    readonly environments: Environments;
+    readonly environments: origins<Environments, selection>;
     readonly releasing: origins<Releasing, selection>;
     readonly steps: Steps;
     readonly loans: Loans;
@@ -77,4 +78,7 @@ export class Layout {
     releaseLooped(type: TypeId): boolean {
         design();
     }
+
+    /** [lld] Selected body rows shared by representation decisions. */
+    readonly bodies: borrow<BodyList, selection>;
 }

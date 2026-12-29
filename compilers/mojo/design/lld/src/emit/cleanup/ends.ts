@@ -8,16 +8,28 @@ import { design } from "../../../design.js";
 import type { mut } from "@platform/core";
 import type { Frame } from "../frame/frame.js";
 import type { End } from "@program/targets/control/cleanup";
-import type { Change } from "@program/targets/control/events";
+import type { Change, Guard, Location } from "@program/targets/control/events";
 import type { List } from "@platform/list";
 import type { SourceSite } from "@program/rows/program";
+import type { ConstantId } from "@core/storage/constant";
+import type { ExpressionId } from "../frame/expression.js";
 
-/** [lld] End a value at its supplied location, a removed interval from high to low after shortening, an unclaimed offer or explicit physical storage. Keep the original site. */
+/** [lld] End a value at its supplied location, a removed interval from high to low after shortening, an unclaimed offer or explicit physical storage. Keep the original site. An owned native struct release includes its selected hook and its fields. Use the prepared reference during replacement. Take a guarded occupant once. */
 export function writeEnd(reading: Reading, frame: mut<Frame>, end: End, site: SourceSite): void {
     design();
 }
 
 /** [lld] Sample each unless guard before the corresponding writes, then execute just the enabled writes in order. Never resample an entry condition after a write. */
 export function applyChanges(frame: mut<Frame>, changes: List<Change>): void {
+    design();
+}
+
+/** [lld] Address the initialized native flag by scope and position. */
+export function guard(frame: Frame, flag: Guard): ExpressionId {
+    design();
+}
+
+/** [lld] Read the designated location or constant without replaying selection. */
+export function checkedValue(reading: Reading, frame: mut<Frame>, value: Location | ConstantId): ExpressionId {
     design();
 }

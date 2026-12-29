@@ -5,15 +5,23 @@
 
 import { design } from "../../../design.js";
 import type { BindingRef, Point } from "@core/bodies/structure";
-import type { borrow, mut, owned, uint32 } from "@platform/core";
+import type { borrow, mut, owned, uint32, ImplicitlyCopyable } from "@platform/core";
 import type { List } from "@platform/list";
 import type { SelectedBody } from "@program/targets/control/bodies";
-
 import type { Block } from "../../tree/block.js";
-import type { Statement } from "../../tree/statement.js";
+import type { Statement, MatchCase } from "../../tree/statement.js";
 import type { Home } from "./bindings.js";
 import type { ExpressionId } from "./expression.js";
 import type { Link } from "./link.js";
+import type { Id } from "@base/identity/id";
+import type { IdList } from "@base/identity/list";
+import type { PairIndex } from "@base/identity/pair-index";
+import type { ConstantId } from "@core/storage/constant";
+import type { PassingMode, TypeId } from "@types/rows/type-rows";
+import type { Binding } from "../../tree/binding.js";
+import type { Tree } from "../../tree/tree.js";
+import type { Type } from "../../tree/type.js";
+import type { SourceSite } from "@program/rows/program";
 
 /** [lld] One host or device activation. Each generated frame owns its output independently. */
 export class Frame {
@@ -26,6 +34,10 @@ export class Frame {
 
     /** [lld] Prepared destination and source while the selected replacement entry runs. Restore on exit. */
     installPlace: ExpressionId | null;
+    /** [lld] Shared prepared reference whose dereference is the active native destination. */
+    installPointer: uint32 | null;
+    /** [lld] Installation fills a vacant native slot after a consuming release. */
+    installEmpty: boolean;
     installValue: ExpressionId | null;
     /** [lld] Selected waiting and closing context for this native arm. */
     context: uint32;
@@ -57,4 +69,107 @@ export class Frame {
     end(this: mut<Frame>): Block {
         design();
     }
+
+    /** [lld] Guard names keyed by scope and flag. */
+    flags: PairIndex;
+
+    /** [lld] Saved native operands for selected observations. */
+    samples: PairIndex;
+
+    /** [lld] Native executor supplied by the selected signature. */
+    loop: ExpressionId | null;
+
+    /** [lld] Environment input of the active closure. */
+    environment: ExpressionId | null;
+
+    /** [lld] Cases collected for the enclosing native selection. */
+    arms: IdList<MatchCase>;
+
+    /** [lld] Current operation span for runtime diagnostics. */
+    site: SourceSite;
+
+    /** [lld] Literal device diagnostic text when available. */
+    deviceLiteral: string | null;
+
+    /** [lld] Native bounds predicate for the selected place. */
+    valid: ExpressionId | null;
+
+    /** [lld] Prepared callable of the current invocation. */
+    prepared: ExpressionId | null;
+
+    /** [lld] Error value bound by the active exception handler. */
+    failure: ExpressionId | null;
+
+    /** [lld] Allocate a unique output name once per binding. */
+    name(this: mut<Frame>, id: BindingRef): Id<Binding> {
+        design();
+    }
+
+    /** [lld] Associate the selected binding with an existing native operand. */
+    bind(this: mut<Frame>, id: BindingRef, value: ExpressionId): void {
+        design();
+    }
+
+    /** [lld] Address local or activation storage according to the selected home. */
+    home(this: mut<Frame>, id: BindingRef): ExpressionId {
+        design();
+    }
+
+    /** [lld] Evaluate once at this point, preserving a loan when requested. */
+    temporary(this: mut<Frame>, value: ExpressionId, loan: boolean): ExpressionId {
+        design();
+    }
+
+    /** [lld] Give an addressable constant a stable home. */
+    constantPlace(this: mut<Frame>, id: ConstantId, type: Id<Type>, value: ExpressionId): ExpressionId {
+        design();
+    }
+}
+
+/** [lld] Spell the positional field of a native aggregate. */
+export function fieldName(position: uint32): string {
+    design();
+}
+
+/** [lld] Native carrier for the selected passing mode. */
+class Held implements ImplicitlyCopyable {
+    readonly label: string;
+
+    constructor(label: string) {
+        this.label = label;
+    }
+    same(other: Held): boolean {
+        design();
+    }
+}
+
+export type { Held };
+
+/** [lld] Direct value or projected register address. */
+export const heldValue = new Held("value");
+
+/** [lld] Immutable native loan. */
+export const heldRead = new Held("read");
+
+/** [lld] Mutable native loan. */
+export const heldChange = new Held("change");
+
+/** [lld] Identify native literals without evaluating them. */
+export function literal(tree: Tree, value: ExpressionId): boolean {
+    design();
+}
+
+/** [lld] Supply type context before Optional conversion of an untyped literal or static text. */
+export function bare(link: Link, value: ExpressionId): boolean {
+    design();
+}
+
+/** [lld] Choose the native carrier from mode, layout and device register form. */
+export function heldAs(link: Link, type: TypeId, content: PassingMode): Held {
+    design();
+}
+
+/** [lld] Form the required carrier and reuse an existing pointer of the same mode. */
+export function holding(link: mut<Link>, value: ExpressionId, held: Held): ExpressionId {
+    design();
 }

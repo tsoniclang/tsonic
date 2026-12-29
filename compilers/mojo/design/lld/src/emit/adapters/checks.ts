@@ -12,6 +12,7 @@ import type { Link } from "../frame/link.js";
 import type { SourceSite } from "@program/rows/program";
 import type { BoundCheck } from "@program/targets/control/events";
 import type { NumericOperation } from "@types/domains/operators";
+import type { TypeId } from "@types/rows/type-rows";
 
 /** [lld] Use the original module and span for the native failure record. */
 export function devicePlace(link: mut<Link>, site: SourceSite, message: string): ExpressionId {
@@ -19,7 +20,7 @@ export function devicePlace(link: mut<Link>, site: SourceSite, message: string):
 }
 
 /** [lld] Encode the first reported device fault without changing its source. */
-export function noted(link: mut<Link>, site: SourceSite, code: uint32, message: string): ExpressionId {
+export function noted(link: mut<Link>, origin: SourceSite, code: uint32, message: string): ExpressionId {
     design();
 }
 
@@ -31,10 +32,26 @@ export function deviceBound(reading: Reading, frame: mut<Frame>, check: BoundChe
 /** [lld] Guard the selected division and preserve truncation and failure attribution. */
 export function division(
     frame: mut<Frame>,
-    operation: NumericOperation,
+    op: NumericOperation,
     first: ExpressionId,
     second: ExpressionId,
-    site: SourceSite,
+    origin: SourceSite,
+): ExpressionId {
+    design();
+}
+
+/** [lld] Select the checked value or a safe register zero after reporting a device fault. */
+export function deviceRead(frame: mut<Frame>, type: TypeId, value: ExpressionId, test: ExpressionId): ExpressionId {
+    design();
+}
+
+/** [lld] Form the native loan with the selected bounds condition and mutability. */
+export function deviceLoan(
+    frame: mut<Frame>,
+    type: TypeId,
+    element: ExpressionId,
+    test: ExpressionId,
+    change: boolean,
 ): ExpressionId {
     design();
 }

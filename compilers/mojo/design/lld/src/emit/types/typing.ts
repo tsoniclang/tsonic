@@ -6,11 +6,10 @@
 import { design } from "../../../design.js";
 import { Id } from "@base/identity/id";
 import { IdList } from "@base/identity/list";
-import { type mut, type uint32 } from "@platform/core";
+import type { mut, uint32 } from "@platform/core";
 import type { PassingMode, TypeId } from "@types/rows/type-rows";
 import { Parameter, SignatureInput, Type } from "../../tree/type.js";
-
-import { type ExpressionId } from "../frame/expression.js";
+import type { ExpressionId } from "../frame/expression.js";
 import type { Link } from "../frame/link.js";
 
 export function storeType(link: mut<Link>, inside: Id<Type>, keeps: boolean): Id<Type> {
@@ -102,9 +101,5 @@ export function frameType(link: mut<Link>, body: uint32): Id<Type> {
 }
 
 export function frameTypeAt(link: mut<Link>, position: uint32): Id<Type> {
-    design();
-}
-
-export function inputsType(link: mut<Link>, position: uint32): Id<Type> {
     design();
 }

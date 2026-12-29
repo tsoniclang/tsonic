@@ -9,6 +9,7 @@ import type { mut, uint32 } from "@platform/core";
 import type { Id } from "@base/identity/id";
 import type { Type } from "../../tree/type.js";
 import type { DeviceCapture } from "@program/targets/selection/demand";
+import type { ClosureId } from "@core/storage/key";
 
 /** [lld] Declare the closed device environment for the selected number and captured types. */
 export function fixedForm(link: mut<Link>, device: uint32): Id<Type> {
@@ -27,5 +28,10 @@ export function capture(link: Link, device: uint32, position: uint32): DeviceCap
 
 /** [lld] Write each retained environment by layout with its original closure, including never-called captures. */
 export function fixedLayout(link: mut<Link>, layout: uint32): Id<Type> {
+    design();
+}
+
+/** [lld] Select the native environment only for a fixed device closure with captures. */
+export function environment(link: Link, fixed: uint32): ClosureId | null {
     design();
 }

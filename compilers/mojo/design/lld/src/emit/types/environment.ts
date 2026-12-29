@@ -5,15 +5,16 @@
 
 import { design } from "../../../design.js";
 import type { Link } from "../frame/link.js";
-import type { mut, uint32 } from "@platform/core";
+import type { mut, uint32, borrow } from "@platform/core";
 import type { Id } from "@base/identity/id";
-import type { Type } from "../../tree/type.js";
-import type { SelectedBody } from "@program/targets/control/bodies";
+import type { Type, Parameter } from "../../tree/type.js";
+import type { SelectedBody, Binding as SelectedBinding } from "@program/targets/control/bodies";
 import type { ClosureId } from "@core/storage/key";
 import type { Frame } from "../frame/frame.js";
 import type { ExpressionId } from "../frame/expression.js";
 import type { IdList } from "@base/identity/list";
 import type { Expression } from "../../tree/expression.js";
+import type { Statement } from "../../tree/statement.js";
 
 /** [lld] Name an otherwise unnamed environment field at its stable capture position. */
 export function captureName(position: uint32): string {
@@ -30,7 +31,61 @@ export function writeEnvironment(link: mut<Link>, body: SelectedBody): void {
     design();
 }
 
-/** [lld] Move only the prepared captures into the chosen environment and preserve supports through the entire callable lifetime. */
+/** [lld] Store an origin-qualified pointer for each borrowed capture and project it on entry. For a selected local closure use native frame storage and its exact origins. Reserve erased storage for a callable that requires it. Move only the prepared captures into the chosen environment and preserve supports through the entire callable lifetime. */
 export function settleCaptures(frame: mut<Frame>, id: ClosureId, values: IdList<Expression>): ExpressionId {
+    design();
+}
+
+/** [lld] Spell the native object field used for a captured environment. */
+export const objectName = "object";
+
+/** [lld] Read one capture from the ordered signature. */
+export function captureSlot(link: Link, id: ClosureId, position: uint32): borrow<SelectedBinding, link> {
+    design();
+}
+
+/** [lld] Use the signature capture count, including zero. */
+export function captureCount(link: Link, id: ClosureId): uint32 {
+    design();
+}
+
+/** [lld] Query the selected capture modes for a native loan. */
+export function lends(link: Link, id: ClosureId, change: boolean): boolean {
+    design();
+}
+
+/** [lld] Determine whether owned capture storage needs explicit native release. */
+export function endsPlanned(link: Link, id: ClosureId): boolean {
+    design();
+}
+
+/** [lld] Use the loop-aware native release convention for owned captures requiring it. */
+export function endsLooped(link: Link, id: ClosureId): boolean {
+    design();
+}
+
+/** [lld] Use a raising release signature when an owned capture can fail on release. */
+export function endsThrowing(link: Link, id: ClosureId): boolean {
+    design();
+}
+
+/** [lld] Release owned fields of the native closure object. */
+export function endObject(
+    link: mut<Link>,
+    id: ClosureId,
+    object: ExpressionId,
+    loop: ExpressionId | null,
+    proved: boolean,
+): Statement {
+    design();
+}
+
+/** [lld] Use the selected native capture layout for the environment address. */
+export function environmentPointer(link: mut<Link>, id: ClosureId): Id<Type> {
+    design();
+}
+
+/** [lld] Add one environment pointer input and reference it in the closure body. */
+export function capturedInput(link: mut<Link>, id: ClosureId, extra: mut<IdList<Parameter>>): ExpressionId {
     design();
 }

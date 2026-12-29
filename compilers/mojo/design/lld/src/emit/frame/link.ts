@@ -8,9 +8,9 @@ import { PairIndex } from "@base/identity/pair-index";
 import { Id } from "@base/identity/id";
 import { KernelOutput } from "./kernel.js";
 import { IdList } from "@base/identity/list";
-import { type ConstantId } from "@core/storage/constant";
+import type { ConstantId } from "@core/storage/constant";
 import type { ClosureId, InstanceId, ModuleConstantId } from "@core/storage/key";
-import { type borrow, type mut, type uint32 } from "@platform/core";
+import type { borrow, mut, uint32 } from "@platform/core";
 import type { Program, SourceSite } from "@program/rows/program";
 import type { ModuleId } from "@source/project";
 import type { TypeId, TypeRow } from "@types/rows/type-rows";
@@ -18,8 +18,8 @@ import type { Layout } from "../../layout/layout.js";
 import type { RuntimeName } from "../../runtime/catalog.js";
 import type { OutputNames } from "../../selection/names.js";
 import { Binding } from "../../tree/binding.js";
-import { type Expression } from "../../tree/expression.js";
-import { type Item } from "../../tree/item.js";
+import type { Expression } from "../../tree/expression.js";
+import type { Item } from "../../tree/item.js";
 import { Tree } from "../../tree/tree.js";
 import { Type, type TypeName } from "../../tree/type.js";
 
@@ -95,22 +95,6 @@ export class Link {
         design();
     }
 
-    inputsAt(this: mut<Link>, position: uint32): Id<Binding> {
-        design();
-    }
-
-    step(this: mut<Link>, body: uint32): Id<Binding> {
-        design();
-    }
-
-    run(this: mut<Link>, body: uint32): Id<Binding> {
-        design();
-    }
-
-    runAt(this: mut<Link>, position: uint32): Id<Binding> {
-        design();
-    }
-
     constant(this: mut<Link>, id: ModuleConstantId): Id<Binding> {
         design();
     }
@@ -167,7 +151,7 @@ export class Link {
         design();
     }
 
-    place(this: mut<Link>, site: SourceSite): Id<Expression> {
+    place(this: mut<Link>, origin: SourceSite): Id<Expression> {
         design();
     }
 

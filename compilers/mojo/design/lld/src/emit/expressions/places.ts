@@ -5,11 +5,12 @@
 
 import type { Reading } from "../frame/source.js";
 import { design } from "../../../design.js";
-import type { mut } from "@platform/core";
+import type { mut, uint32 } from "@platform/core";
 import type { Frame } from "../frame/frame.js";
 import type { ExpressionId } from "../frame/expression.js";
 import type { Location, Use } from "@program/targets/control/events";
 import type { BindingRef } from "@core/bodies/structure";
+import type { TypeId } from "@types/rows/type-rows";
 
 /** [lld] Address the evaluated root and path with their original saved selectors. Do not fetch contents or activate a later right. */
 export function selectPlace(reading: Reading, frame: mut<Frame>, place: Location, value: ExpressionId): ExpressionId {
@@ -23,5 +24,15 @@ export function observe(reading: Reading, frame: mut<Frame>, use: Use, value: Ex
 
 /** [lld] Install the observed result once in its preselected home before any following child that can invalidate it. */
 export function save(reading: Reading, frame: mut<Frame>, id: BindingRef, value: ExpressionId): ExpressionId {
+    design();
+}
+
+/** [lld] Address the typed location from its selected root and projections. */
+export function location(reading: Reading, frame: mut<Frame>, place: Location): ExpressionId {
+    design();
+}
+
+/** [lld] Use native field selection or indexed storage according to representation. */
+export function projectField(frame: mut<Frame>, type: TypeId, position: uint32, value: ExpressionId): ExpressionId {
     design();
 }

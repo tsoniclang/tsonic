@@ -5,7 +5,7 @@
 
 import { design } from "../../design.js";
 import type { InstanceId } from "@core/storage/key";
-import { type uint32 } from "@platform/core";
+import type { uint32 } from "@platform/core";
 import type { Program } from "@program/rows/program";
 import type { Layout } from "../layout/layout.js";
 import type { OutputOrder } from "./exports.js";
@@ -27,6 +27,11 @@ export class Constructors {
         design();
     }
     after(id: InstanceId): InstanceId | null {
+        design();
+    }
+
+    /** [lld] Reserve an all-fields overload after the authored constructors. */
+    whole(type: TypeId): uint32 | null {
         design();
     }
 }

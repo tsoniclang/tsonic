@@ -4,8 +4,8 @@
  */
 
 import { design } from "../../design.js";
-import { type borrow, type ImplicitlyCopyable, type mut, type uint32 } from "@platform/core";
-import { type List } from "@platform/list";
+import type { borrow, ImplicitlyCopyable, mut, uint32 } from "@platform/core";
+import type { List } from "@platform/list";
 import type { SelectedBody } from "@program/targets/control/bodies";
 import type { Program } from "@program/rows/program";
 import type { OutputOrder } from "./exports.js";
@@ -13,6 +13,7 @@ import type { ModuleId } from "@source/project";
 import type { TypeId } from "@types/rows/type-rows";
 import type { Layout } from "../layout/layout.js";
 import type { TakenNames } from "./taken.js";
+import type { Uint32Vector } from "@base/identity/uint32-vector";
 
 export const framesModule = "tsonic_frames";
 
@@ -25,12 +26,9 @@ export class FrameName implements ImplicitlyCopyable {
     readonly body: uint32;
     readonly module: ModuleId;
     readonly name: string;
-    readonly step: string;
-    run: string | null;
-    inputs: string | null;
     readonly result: TypeId;
 
-    constructor(body: uint32, module: ModuleId, name: string, step: string, result: TypeId) {
+    constructor(body: uint32, module: ModuleId, name: string, result: TypeId) {
         design();
     }
 }
@@ -72,6 +70,34 @@ export class FrameNames {
     }
 
     of(type: TypeId): List<uint32> {
+        design();
+    }
+
+    /** [lld] Native record grants for the emitted frames. */
+    origins: FrameOrigins;
+
+    /** [lld] Return the native frame number of a selected body. */
+    number(body: uint32, host: uint32 | null): uint32 {
+        design();
+    }
+}
+
+/** [lld] Index the supplied grants at the creator for frame and input records independently. */
+export class FrameOrigins {
+    reads: Uint32Vector;
+    changes: Uint32Vector;
+
+    constructor(count: uint32) {
+        design();
+    }
+
+    index(body: uint32, inputs: boolean): uint32 {
+        design();
+    }
+    reading(body: uint32, inputs: boolean): boolean {
+        design();
+    }
+    changing(body: uint32, inputs: boolean): boolean {
         design();
     }
 }

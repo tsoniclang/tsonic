@@ -4,7 +4,7 @@
  */
 
 import { design } from "../../../design.js";
-import type { mut } from "@platform/core";
+import type { mut, uint32 } from "@platform/core";
 import type { Frame } from "../frame/frame.js";
 import type { ExpressionId } from "../frame/expression.js";
 import type { SourceSite } from "@program/rows/program";
@@ -18,5 +18,10 @@ export function deviceNumber(
     right: ExpressionId | null,
     site: SourceSite,
 ): ExpressionId {
+    design();
+}
+
+/** [lld] Bind the result once and report failure against the original span. */
+export function deviceResult(frame: mut<Frame>, origin: SourceSite, value: ExpressionId, code: uint32): ExpressionId {
     design();
 }

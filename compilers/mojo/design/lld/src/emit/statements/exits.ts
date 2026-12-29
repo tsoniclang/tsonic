@@ -7,7 +7,10 @@ import type { Reading } from "../frame/source.js";
 import { design } from "../../../design.js";
 import type { mut } from "@platform/core";
 import type { Frame } from "../frame/frame.js";
-import type { Departure, Pending, Arrival } from "@program/targets/control/events";
+import type { Departure, Pending, Arrival, Outcome } from "@program/targets/control/events";
+import type { Point, StatementRef } from "@core/bodies/structure";
+import type { Handler } from "../../tree/statement.js";
+import type { ExpressionId } from "../frame/expression.js";
 
 /** [lld] Save the pending payload and destination. Pass the full departure to enterCleanup before applying any changes. Keep the enclosing context across a caught failure. */
 export function depart(reading: Reading, frame: mut<Frame>, exit: Departure): void {
@@ -19,7 +22,43 @@ export function arrive(reading: Reading, frame: mut<Frame>, arrival: Arrival, pe
     design();
 }
 
-/** [lld] Let Mojo propagate a failure when the selected path has no intervening cleanup, guard changes or pending installation. */
+/** [lld] Read Entry.failure directly. PassOn needs no native handler. The enclosing native try owns Handler when no entry changes intervene. EnterCleanup owns the precise first entry. Ordinary completions defer no work only along a chain of empty entries. */
 export function passThrough(reading: Reading, departure: Departure): boolean {
+    design();
+}
+
+/** [lld] Enter the named departure of a path outcome. */
+export function follow(reading: Reading, frame: mut<Frame>, edge: Outcome | null): void {
+    design();
+}
+
+/** [lld] Apply event changes once and follow the selected normal edge in this context. */
+export function complete(reading: Reading, frame: mut<Frame>, point: Point): void {
+    design();
+}
+
+/** [lld] Materialize a pending return value before changing guards or entering any cleanup that can observe or release its operands. A direct return without intervening work needs no temporary. */
+export function leaving(reading: Reading, frame: mut<Frame>, id: StatementRef, value: ExpressionId | null): boolean {
+    design();
+}
+
+/** [lld] Bind the active error while emitting the given failure departure. */
+export function onFailure(reading: Reading, frame: mut<Frame>, departure: Departure): Handler {
+    design();
+}
+
+/** [lld] Retain the success value across the handler for this call only. */
+export function callResult(
+    reading: Reading,
+    frame: mut<Frame>,
+    point: Point,
+    value: ExpressionId | null,
+    fails: boolean,
+): ExpressionId | null {
+    design();
+}
+
+/** [lld] Emit the supplied bound or fault policy at its event. */
+export function checkAt(reading: Reading, frame: mut<Frame>, point: Point): void {
     design();
 }

@@ -9,9 +9,8 @@ import type { mut } from "@platform/core";
 import type { Frame } from "../frame/frame.js";
 import type { Departure, EntryKey } from "@program/targets/control/events";
 import type { SelectedBody } from "@program/targets/control/bodies";
-import type { Cleanup } from "@program/targets/control/cleanup";
+import type { Cleanup, Region } from "@program/targets/control/cleanup";
 import type { List } from "@platform/list";
-import type { Region } from "@program/targets/control/cleanup";
 import type { BindingRef } from "@core/bodies/structure";
 
 /** [lld] Use body.cleanup(retained) once after choosing storage. Keep distinct replacement plans even in a scope with a null region. */
@@ -31,5 +30,10 @@ export function enterCleanup(reading: Reading, frame: mut<Frame>, departure: Dep
 
 /** [lld] Emit one entry join for its named start. Follow NoWork, the selected ordered suffix or a general step, then success or onFailure. */
 export function entryBlock(reading: Reading, frame: mut<Frame>, key: EntryKey): void {
+    design();
+}
+
+/** [lld] Initialize the native flags from Region.initial on each entry. */
+export function enterScope(frame: mut<Frame>, region: Region | null): void {
     design();
 }
