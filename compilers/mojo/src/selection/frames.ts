@@ -2,7 +2,7 @@ import { PairIndex } from "@base/identity/pair-index";
 import { IdList } from "@base/identity/list";
 import { Call } from "@core/operations/call";
 import type { OperationId, OperationRow } from "@core/operations/operation";
-import { frameBody } from "@program/targets/control/frames";
+import { frameBody } from "@program/targets/selection/ready";
 import { Graph } from "@base/order/graph";
 import type { BodyList } from "@program/rows/body-list";
 import { Id } from "@base/identity/id";

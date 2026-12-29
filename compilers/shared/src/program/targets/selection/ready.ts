@@ -1,9 +1,10 @@
+import { roleTaskBackground } from "../../../source/facts.js";
 import { Id } from "../../../base/identity/id.js";
 import { PairIndex } from "../../../base/identity/pair-index.js";
 import { Uint32Vector, zeros } from "../../../base/identity/uint32-vector.js";
 import { Graph } from "../../../base/order/graph.js";
 import { Edge, wayCompleted, wayFailed } from "../../../core/bodies/edge.js";
-import { filled, Fillers } from "../../../core/bodies/fillers.js";
+import { filled, Fillers, wholeSlot } from "../../../core/bodies/fillers.js";
 import {
     Completed,
     FirstStore,
@@ -17,12 +18,12 @@ import {
 import { type Use, usePut, useTake, type Verified } from "../../../core/bodies/verified.js";
 import { suspends } from "../../../core/bodies/walk.js";
 import { Widen } from "../../../core/operations/build.js";
-import { Call } from "../../../core/operations/call.js";
-import { Await } from "../../../core/operations/control.js";
+import { bodyOfTarget, Call, externalOfTarget } from "../../../core/operations/call.js";
+import { Await, Background, Leave, ReturnExit } from "../../../core/operations/control.js";
 import type { OperationId, OperationRow } from "../../../core/operations/operation.js";
 import { Move, Write } from "../../../core/operations/transfer.js";
-import type { Place, PlaceRoot } from "../../../core/storage/place.js";
-import { isTemporary, type Slot } from "../../../core/storage/slot.js";
+import type { Place, PlaceRoot, Taken } from "../../../core/storage/place.js";
+import { isResult, isTemporary, type Slot, type SlotId } from "../../../core/storage/slot.js";
 import {
     type borrow,
     type ImplicitlyCopyable,
@@ -33,10 +34,51 @@ import {
     type uint32,
 } from "../../../platform/core.js";
 import { appendRow, createList, type List, rowAt, rowCount } from "../../../platform/list.js";
+import { kindTask } from "../../../types/domains/domains.js";
 import type { BodyList } from "../../rows/body-list.js";
 import { Outline, Spot, StartChanges } from "../../rows/outline.js";
 import type { Program } from "../../rows/program.js";
-import { frameBody, makerOf } from "./frames.js";
+import type { Body } from "../../../core/bodies/body.js";
+import type { InstanceKey } from "../../../core/storage/key.js";
+
+// The call that made what is in the slot, as long as only one operation fills each slot on the way. Null if it is not known.
+export function makerOf(body: Body, fillers: Fillers, slot: SlotId): OperationId | null {
+    let at = slot;
+    for (let step: uint32 = 0; step < body.slotCount(); step += 1) {
+        const filler = fillers.source(at);
+        if (filler === null) {
+            return null;
+        }
+        const operation = body.row(filler).operation;
+        if (is<Call>(operation)) {
+            return filler;
+        }
+        let from: Taken | null = null;
+        if (is<Write>(operation)) {
+            from = operation.value;
+        } else if (is<Widen>(operation)) {
+            from = operation.value;
+        } else if (is<Move>(operation)) {
+            from = wholeSlot(body, operation.place);
+        }
+        if (!is<Id<Slot>>(from)) {
+            return null;
+        }
+        at = from;
+    }
+    return null;
+}
+
+// The body that a call runs as a task or a sequence, or null.
+export function frameBody(program: Program, bodies: BodyList, call: Call): uint32 | null {
+    const target = bodyOfTarget(call.target);
+    if (target === null) {
+        return null;
+    }
+    const body = is<Id<InstanceKey>>(target) ? bodies.instance(target) : bodies.closure(target);
+    const form = bodies.form(program, body);
+    return form.waits || form.yields ? body : null;
+}
 
 // Part 24 §6. The outer await still follows the scheduling rules of the platform.
 export class Immediate implements ImplicitlyCopyable {
@@ -76,6 +118,73 @@ function takers(code: Verified): Uint32Vector {
         }
     }
     return move(takes);
+}
+
+// A named destination is storage even if a later await is its only use.
+// Follow anonymous transfers to see who takes responsibility for the task.
+function retained(program: Program, code: Verified, takes: Uint32Vector, result: SlotId): boolean {
+    let slot = result;
+    for (let i: uint32 = 0; i < code.body.slotCount(); i += 1) {
+        const target = code.body.slot(slot);
+        if (isResult(target)) {
+            return false;
+        }
+        if (!isTemporary(target)) {
+            return true;
+        }
+        const next = takes.at(slot.position);
+        if (next === 0 || next === 0xffff_ffff) {
+            return true;
+        }
+        const op = code.body.row(new Id<OperationRow>(next - 1)).operation;
+        if (is<Await | Background>(op) || (is<Leave>(op) && is<ReturnExit>(op.exit))) {
+            return false;
+        }
+        if (is<Call>(op)) {
+            const target = externalOfTarget(op.target);
+            return target === null || !roleTaskBackground.same(program.external(target).rules.effects.runtime);
+        }
+        if (!is<Move | Write | Widen>(op)) {
+            return true;
+        }
+        const filledSlot = filled(code.body, op);
+        if (filledSlot === null) {
+            return true;
+        }
+        slot = filledSlot;
+    }
+    return true;
+}
+
+// Mark reached calls whose owned task can outlive immediate consumption.
+// A body with no such call needs no marks.
+export function retainedCalls(program: Program, code: Verified): Uint32Vector | null {
+    let takes: Uint32Vector | null = null;
+    let marks: Uint32Vector | null = null;
+    for (let id = code.nextReached(0); id !== null; id = code.nextReached(id.position + 1)) {
+        const op = code.body.row(id).operation;
+        if (!is<Call>(op)) {
+            continue;
+        }
+        const result = op.result;
+        if (result === null) {
+            continue;
+        }
+        const slot = code.body.slot(result);
+        if (!slot.content.owned() || !program.types.kind(slot.type).same(kindTask)) {
+            continue;
+        }
+        if (takes === null) {
+            takes = takers(code);
+        }
+        if (retained(program, code, takes, result)) {
+            if (marks === null) {
+                marks = zeros(code.body.operationCount());
+            }
+            marks.replace(id.position, 1);
+        }
+    }
+    return move(marks);
 }
 
 class Consumption {
@@ -277,6 +386,10 @@ export class ReadyTasks {
         this.waits = move(waits);
         this.makers = move(makers);
         this.proved = completion(callers, pending);
+    }
+
+    completes(body: uint32): boolean {
+        return this.proved.at(body) !== 0;
     }
 
     at(body: uint32, wait: OperationId): Immediate | null {

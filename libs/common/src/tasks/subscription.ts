@@ -46,7 +46,17 @@ export declare function suspend(
 ): Task<void>;
 
 // Dropping the stop function leaves the task with its background owner.
-attr(native({ thread: "program", executor: "caller", requires: "nothing", reenters: false, fails: true }), {
-    task: native({ keeps: true }),
-});
+attr(
+    native({
+        runtime: "task.background",
+        thread: "program",
+        executor: "caller",
+        requires: "nothing",
+        reenters: false,
+        fails: true,
+    }),
+    {
+        task: native({ keeps: true }),
+    },
+);
 export declare function background(task: owned<Task<void>>): () => void;

@@ -16,7 +16,7 @@ import type {
     ModuleConstantId,
 } from "../../core/storage/key.js";
 import type { Origin } from "../../core/storage/origin.js";
-import { type ImplicitlyCopyable, is, type mut, type uint32 } from "../../platform/core.js";
+import { Error, type ImplicitlyCopyable, is, type mut, type uint32 } from "../../platform/core.js";
 import { type List, rowAt, rowCount } from "../../platform/list.js";
 import type { ModuleId } from "../../source/project.js";
 import type { TypeId, TypeRow } from "../../types/rows/type-rows.js";
@@ -83,6 +83,7 @@ export class Demand implements ImplicitlyCopyable {
 // A dense index of selected rows. Keep body numbers and provider ids in the original program.
 export class DemandIndex {
     private jobs: PairIndex;
+    private retained: PairIndex;
     private code: Uint32Vector;
     private exposed: Uint32Vector;
     private providers: Uint32Vector;
@@ -92,9 +93,26 @@ export class DemandIndex {
 
     readonly driver: DriverBodies;
 
-    constructor(program: Program, bodies: BodyList, entries: List<Entry>, demand: List<Demand>, driver: DriverBodies) {
+    constructor(
+        program: Program,
+        bodies: BodyList,
+        entries: List<Entry>,
+        demand: List<Demand>,
+        driver: DriverBodies,
+        retained: List<UseSite>,
+    ) {
         this.driver = driver;
         this.jobs = new PairIndex();
+        this.retained = new PairIndex();
+        for (let i: uint32 = 0; i < rowCount(retained); i += 1) {
+            const site = rowAt(retained, i);
+            const body = site.body;
+            const operation = site.operation;
+            if (body === null || operation === null) {
+                throw new Error("Missing retained task call");
+            }
+            this.retained.insert(body, operation.position, 0);
+        }
         this.code = zeros(bodies.count);
         this.exposed = zeros(bodies.instances);
         this.providers = zeros(program.externals());
@@ -125,6 +143,11 @@ export class DemandIndex {
                 this.releases.replace(id.position, 1);
             }
         }
+    }
+
+    // A pending task from this call needs an owner until awaited, transferred or closed.
+    retainsTask(body: uint32, operation: OperationId): boolean {
+        return this.retained.lookup(body, operation.position) !== null;
     }
 
     choose(this: mut<DemandIndex>, body: uint32, operation: OperationId, target: InstanceId): void {

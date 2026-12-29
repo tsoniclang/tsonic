@@ -5,18 +5,16 @@ import { PairIndex } from "../../../base/identity/pair-index.js";
 import { Id } from "../../../base/identity/id.js";
 import { Uint32Vector, zeros } from "../../../base/identity/uint32-vector.js";
 import type { Body } from "../../../core/bodies/body.js";
-import { Widen } from "../../../core/operations/build.js";
-import { bodyOfTarget, Call } from "../../../core/operations/call.js";
-import { Fillers, wholeSlot } from "../../../core/bodies/fillers.js";
-import { ExternalKey, InstanceKey } from "../../../core/storage/key.js";
+import { frameBody, makerOf } from "../selection/ready.js";
+import { Call } from "../../../core/operations/call.js";
+import { Fillers } from "../../../core/bodies/fillers.js";
+import { ExternalKey } from "../../../core/storage/key.js";
 import type { OperationId, OperationRow } from "../../../core/operations/operation.js";
-import type { Taken } from "../../../core/storage/place.js";
 import { Edge, wayCompleted } from "../../../core/bodies/edge.js";
 import { Empty, Possible, Start } from "../../../core/bodies/release.js";
 import { suspends } from "../../../core/bodies/walk.js";
 import { Advance, Await, Loop, Produce, Scope, Yield } from "../../../core/operations/control.js";
-import type { Slot, SlotId } from "../../../core/storage/slot.js";
-import { Move, Write } from "../../../core/operations/transfer.js";
+import type { Slot } from "../../../core/storage/slot.js";
 import type { Verified } from "../../../core/bodies/verified.js";
 import { type borrow, invalidRange, is, move, type mut, type uint32 } from "../../../platform/core.js";
 import { kindSequence } from "../../../types/domains/domains.js";
@@ -24,45 +22,6 @@ import type { BodyList } from "../../rows/body-list.js";
 import { StartChanges } from "../../rows/outline.js";
 import type { Program } from "../../rows/program.js";
 import { Stays } from "./stays.js";
-
-// The call that made what is in the slot, as long as only one operation fills each slot on the way. Null if it is not known.
-export function makerOf(body: Body, fillers: Fillers, slot: SlotId): OperationId | null {
-    let at = slot;
-    for (let step: uint32 = 0; step < body.slotCount(); step += 1) {
-        const filler = fillers.source(at);
-        if (filler === null) {
-            return null;
-        }
-        const operation = body.row(filler).operation;
-        if (is<Call>(operation)) {
-            return filler;
-        }
-        let from: Taken | null = null;
-        if (is<Write>(operation)) {
-            from = operation.value;
-        } else if (is<Widen>(operation)) {
-            from = operation.value;
-        } else if (is<Move>(operation)) {
-            from = wholeSlot(body, operation.place);
-        }
-        if (!is<Id<Slot>>(from)) {
-            return null;
-        }
-        at = from;
-    }
-    return null;
-}
-
-// The body that a call runs as a task or a sequence, or null.
-export function frameBody(program: Program, bodies: BodyList, call: Call): uint32 | null {
-    const target = bodyOfTarget(call.target);
-    if (target === null) {
-        return null;
-    }
-    const body = is<Id<InstanceKey>>(target) ? bodies.instance(target) : bodies.closure(target);
-    const form = bodies.form(program, body);
-    return form.waits || form.yields ? body : null;
-}
 
 // A wait owns its own task. Other tasks sharing this activation must
 // be able to run while it waits. The union is queried per pause.
