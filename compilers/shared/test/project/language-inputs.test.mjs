@@ -921,6 +921,10 @@ test("a native shape belongs solely to an authored binding", () => {
     check(input(callable.replace("binds:host", "binds:host, device:true"), fn));
     check(input(callable.replace("binds:host", "binds:host, encoded:true"), fn), "EXTERNAL02");
     check(input(callable, fn));
+    const empty = fn.with(0, "zero").with(4, 0);
+    check(input(callable, empty, fn));
+    check(input(callable, fn, empty));
+    check(input(callable, empty, fn.with(4, 2)), "EXTERNAL02");
     const caller = callable.replace("binds:host", 'binds:host, executor:"caller"');
     check(input(caller, fn), "EXTERNAL02");
     check(input(caller, fn.with(4, 2)));
@@ -929,6 +933,9 @@ test("a native shape belongs solely to an authored binding", () => {
     check(input("export function f():uint32 {return host(2);}", fn), "refused");
     check(input("export function f(x:host):void {}", cls), "refused");
     check(input(owner, cls, ctor, method, factory));
+    check(input(owner, cls, ctor.with(0, "default").with(4, 0), ctor, method, factory));
+    check(input(owner, cls, ctor, method.with(0, "more").with(4, 1), method, factory));
+    check(input(owner, cls, ctor, method, factory.with(0, "other").with(4, 2), factory));
     check(input(owner, fn), "EXTERNAL02");
     check(input(owner, cls, ctor, factory), "EXTERNAL02");
     check(input(owner, cls, ctor.with(4, 0), method, factory), "EXTERNAL02");
@@ -939,5 +946,37 @@ test("a native shape belongs solely to an authored binding", () => {
         assert.equal(result.program, null);
         assert.equal(result.issue?.code, "IN10");
         assert.equal(result.issue.field, "native binding");
+    }
+});
+
+test("a described type uses its public spelling for imports and its own identifier in the head", () => {
+    function input(name, local, request) {
+        const project = begin(
+            `import { ${request} as ProviderApi } from "foreign";
+            export function keep(x: ProviderApi): void {}`,
+            ["lang:all"],
+        );
+        api.mapModule(project, "app", "foreign", "sys", "foreign");
+        describe(api, project, {
+            instance: "sys",
+            module: "foreign",
+            native: "provider",
+            content: "1",
+            items: [
+                {
+                    id: "T",
+                    name,
+                    native: "Native.Type",
+                    text: "export declare class " + local,
+                    members: [],
+                    facts: { category: "owner", release: "platform" },
+                },
+            ],
+        });
+        return project;
+    }
+    for (const name of ["class", "type", "meter"]) {
+        check(input(name, "LocalType", name));
+        check(input(name, "LocalType", "LocalType"), "refused");
     }
 });

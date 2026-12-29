@@ -442,8 +442,7 @@ export class Workers {
                 const external = rows.externals.at(target);
                 if (!external.rules.effects.independent) {
                     const site = syntax.span(external.origin.node);
-                    const hint = `The operation ${external.name} requires the program thread.`;
-                    this.reports.report(Finding.hinted(issueSEND01, site, null, hint));
+                    this.reports.report(Finding.thread(site, null, external.name));
                     return false;
                 }
             }

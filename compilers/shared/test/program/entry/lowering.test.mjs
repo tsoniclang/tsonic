@@ -640,7 +640,7 @@ function withInstallation(options = {}) {
         Buffer.from(`
         import { attr, native } from "lang:attributes";
         ${waitTypes}
-        attr(native({runtime:"task.suspend", thread:"program", executor:"caller", requires:"nothing",
+        attr(native({runtime: "task.suspend", thread: "any", executor: "caller", requires:"nothing",
             reenters:true, fails:true, failslater:true, failsclose:true}),
             { register:native({keeps:false,calls:["during"],accepts:"native"}),
               detach:native({keeps:true,calls:["later"],accepts:"native"})${annotation} });
@@ -792,6 +792,29 @@ test("a kept task owns a root while the following direct await stays on the curr
         export function run(): void { const saved = immediate(); }`),
         "-",
     );
+});
+
+test("ending a list of tasks in a producer uses the selected task executor for the list and the sequence", () => {
+    const source = `
+        import { Sequence } from "lang:sequences";
+        async function child(): Task<void> {}
+        async function start(): Task<void> { await child(); }
+        function* items(tasks: owned<Task<void>[]>): Sequence<int32> {
+            try { tasks.clear(); } catch (error) { yield 1; }
+            yield 2;
+        }
+        export function run(): void {
+            for (const n of items([start()])) { break; }
+        }`;
+    for (const [input, expected] of [
+        [source, "TLCS"],
+        [source.replace("await child();", ""), "----"],
+    ]) {
+        const checked = frameProgram(input, "package");
+        assert.ok(checked.program, JSON.stringify([checked.issue, checked.limit, checked.diagnostics]));
+        const program = checked.program;
+        assert.equal(api.taskCleanup(program, body(program, "start"), body(program, "items")), expected);
+    }
 });
 
 test("advancing and closing use the executor of just the selected sequence producers", () => {

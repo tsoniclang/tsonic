@@ -22,7 +22,7 @@ export function attach(register: owned<Register>, detach: owned<Action>, questio
 function declaration(name, question) {
     const extra = question ? ', live: native({ keeps: true, calls: ["later", "repeated"], accepts: "native" })' : "";
     return `
-attr(native({runtime:"task.suspend", thread:"program", executor:"caller", requires:"nothing",
+attr(native({runtime: "task.suspend", thread: "any", executor: "caller", requires:"nothing",
     reenters:true, fails:true, failslater:true, failsclose:true}), {
     register: native({ keeps: false, calls: ["during"], accepts: "native" }),
     detach: native({ keeps: true, calls: ["later"], accepts: "native" })${extra}

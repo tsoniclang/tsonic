@@ -296,7 +296,7 @@ export class Answers implements Evidence, SourceIndex {
         return (external.position & 4) !== 0;
     }
     externalName(external: ExternalId): string {
-        return `operation${external.position}`;
+        return "operation";
     }
     independent(external: ExternalId): boolean {
         return external.position < 10;

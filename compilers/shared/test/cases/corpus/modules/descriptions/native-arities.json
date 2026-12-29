@@ -1,0 +1,124 @@
+{
+  "rules": [
+    {
+      "rule": "an authored constructor selects the exact native arity on the instance side",
+      "noRuntime": "The inputs describe native forms without an implementation. The checked result is the binding or a duplicate input error.",
+      "cases": [
+        {
+          "name": "constructor-matches-count",
+          "library": true,
+          "modules": [
+            {
+              "instance": "app",
+              "module": "entry",
+              "logical": "entry.ts",
+              "path": "src/entry.ts"
+            }
+          ],
+          "maps": [
+            [
+              "app",
+              "./meter.mojo",
+              [
+                "sys",
+                "meter"
+              ]
+            ]
+          ],
+          "libraries": [
+            {
+              "instance": "sys",
+              "module": "meter",
+              "native": "meter.mojo",
+              "content": "1",
+              "ending": ".mojo",
+              "bindings": [
+                {
+                  "id": "meter",
+                  "name": "Meter",
+                  "kind": "class",
+                  "arity": 0
+                },
+                {
+                  "id": "init.first",
+                  "name": "constructor",
+                  "owner": "Meter",
+                  "kind": "constructor",
+                  "arity": 0
+                },
+                {
+                  "id": "init.second",
+                  "name": "constructor",
+                  "owner": "Meter",
+                  "kind": "constructor",
+                  "arity": 1
+                }
+              ]
+            }
+          ],
+          "accepted": true
+        },
+        {
+          "name": "ambiguous-constructor",
+          "library": true,
+          "modules": [
+            {
+              "instance": "app",
+              "module": "entry",
+              "logical": "entry.ts",
+              "path": "src/entry.ts"
+            }
+          ],
+          "maps": [
+            [
+              "app",
+              "./meter.mojo",
+              [
+                "sys",
+                "meter"
+              ]
+            ]
+          ],
+          "libraries": [
+            {
+              "instance": "sys",
+              "module": "meter",
+              "native": "meter.mojo",
+              "content": "1",
+              "ending": ".mojo",
+              "bindings": [
+                {
+                  "id": "meter",
+                  "name": "Meter",
+                  "kind": "class",
+                  "arity": 0
+                },
+                {
+                  "id": "init.first",
+                  "name": "constructor",
+                  "owner": "Meter",
+                  "kind": "constructor",
+                  "arity": 1
+                },
+                {
+                  "id": "init.second",
+                  "name": "constructor",
+                  "owner": "Meter",
+                  "kind": "constructor",
+                  "arity": 1
+                }
+              ]
+            }
+          ],
+          "invalid": {
+            "code": "IN10",
+            "instance": "sys",
+            "module": "meter",
+            "field": "native binding",
+            "item": "init.second"
+          }
+        }
+      ]
+    }
+  ]
+}

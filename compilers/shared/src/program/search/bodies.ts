@@ -9,7 +9,7 @@ import { type Roots, type Progress, type Waiting, waitingIn } from "./waiting.js
 import { Arena } from "../../base/identity/arena.js";
 import { Id } from "../../base/identity/id.js";
 import type { Constant } from "../../core/storage/constant.js";
-import { InstanceKey } from "../../core/storage/key.js";
+import { ClosureKey, InstanceKey } from "../../core/storage/key.js";
 import type { Reports } from "../../diagnostics/reports.js";
 import type { GroupCode } from "../../instances/template.js";
 import type { Bindings } from "../../names/resolution/scopes.js";
@@ -485,6 +485,22 @@ export class Bodies {
                 return false;
             }
         }
-        return demands.solve(reports) && threads.solve(reports);
+        if (!demands.solve(reports) || !threads.solve(reports)) {
+            return false;
+        }
+        // Verification also visits unpublished template instances.
+        // Publish only the restrictions on bodies of the checked program.
+        const instances = rows.instances.count();
+        for (let i: uint32 = 0; i < instances; i += 1) {
+            if (threads.reason(new Id<InstanceKey>(i)) !== null) {
+                rows.programThread.append(i);
+            }
+        }
+        for (let i: uint32 = 0; i < rows.closures.count(); i += 1) {
+            if (threads.reason(new Id<ClosureKey>(i)) !== null) {
+                rows.programThread.append(instances + i);
+            }
+        }
+        return true;
     }
 }

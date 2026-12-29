@@ -144,7 +144,7 @@ class Answers implements Evidence {
         return false;
     }
     externalName(external: ExternalId): string {
-        return `operation${external.position}`;
+        return "operation";
     }
     independent(external: ExternalId): boolean {
         return true;

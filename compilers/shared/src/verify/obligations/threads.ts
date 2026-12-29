@@ -19,7 +19,6 @@ import {
 import { type Operation, OperationRow } from "../../core/operations/operation.js";
 import type { PlaceId } from "../../core/storage/place.js";
 import { Slot, type SlotId } from "../../core/storage/slot.js";
-import { issueSEND01 } from "../../diagnostics/codes.js";
 import { Finding } from "../../diagnostics/finding.js";
 import type { Reports } from "../../diagnostics/reports.js";
 import { type borrow, Error, type ImplicitlyCopyable, is, move, type mut, type uint32 } from "../../platform/core.js";
@@ -243,8 +242,7 @@ export class Threads {
         for (let position: uint32 = 0; position < sites.count(); position += 1) {
             const need = sites.at(position);
             const reason = this.known(need.runner.position);
-            const hint = `The thread restriction comes from ${reason.operation}.`;
-            if (!reports.report(Finding.hinted(issueSEND01, need.site, reason.site, hint))) {
+            if (!reports.report(Finding.thread(need.site, reason.site, reason.operation))) {
                 return false;
             }
         }

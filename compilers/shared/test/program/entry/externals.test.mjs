@@ -677,6 +677,28 @@ test("closed native calls keep stated requires independent of the residual condi
     }
 });
 
+test("program thread requirements reach callers through calls and cleanup independently of executor loans", () => {
+    const native = "export declare function get(): int32;";
+    for (const thread of ["any", "program"]) {
+        const named = [{ name: "get", facts: { ...whole, thread, reenters: false } }];
+        for (const entry of [
+            "function inner(): int32 { return get(); } export function read(): int32 { return inner(); }",
+            "class File { @drop close(this: mut<File>): void { get(); } } export function read(): void { const f = new File(); }",
+        ]) {
+            const program = compile('import { get } from "./native.ts"; ' + entry, { native, named });
+            assert.equal(api.needsProgramThread(program), thread === "program", entry);
+            assert.equal(api.needsExecutor(program), false);
+        }
+    }
+    const loan = compile('import { get } from "./native.ts"; export function read(): int32 { return get(); }', {
+        native,
+        named: [{ name: "get", facts: { ...whole, executor: "caller", reenters: false } }],
+        executor: true,
+    });
+    assert.equal(api.needsExecutor(loan), true);
+    assert.equal(api.needsProgramThread(loan), false);
+});
+
 test("a library query asks for the caller executor through its declaration", () => {
     const facts = { ...whole, thread: "program", executor: "caller", reenters: false, fails: true };
     const entry = 'import { elapsed } from "./native.ts"; export function read(): int64 { return elapsed(); }';
