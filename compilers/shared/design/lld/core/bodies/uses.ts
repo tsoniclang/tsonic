@@ -86,7 +86,11 @@ export class PointUses {
     /** [lld]
      * The actual takes of one child, including distinct consuming arms.
      * At a common handoff, partition by receiver, argument and element order.
-     * Equal operands still have separate uses. Do not invent a use for a
+     * Equal operands still have separate uses. A copied input can arrive
+     * as a read loan only through the recorded acquisition of its own
+     * value before handoff. Trace the whole temporary through widening
+     * or literal storage to its child. Reject a different producer,
+     * a projected place or a change loan. Do not invent a use for a
      * skipped arm, a bare selection or a literal with no consuming operation.
      */
     takes(child: ExpressionRef): borrow<IdList<Use>, this> {
