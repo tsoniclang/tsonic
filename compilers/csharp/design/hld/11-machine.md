@@ -49,7 +49,7 @@ do not make a slot a hole.
 | Slide | Validate the source and only the uncovered destination. Copy with memmove semantics. Clear just the uncovered source prefix or suffix. Equal offsets and empty ranges make no changes. |
 | Free, implicit end | Retire empty storage. Test builds reject live slots and use after retirement. No walk that invents an element end. |
 | UnsafeCell, Enclose | Inline Interior<T> struct with one initialized field in its containing object, array or local. |
-| Exclusive, Access, Inspect | Project the cell field by ref, ref or ref readonly respectively. Retain Loan.Field from the prepared owner for a kept grant. Access leaves other fields unchanged and makes no synchronization claim. |
+| Exclusive, Access, Inspect | Project the cell field by ref, ref or ref readonly respectively. Use the same field projection as a stored field, including UnionLoan for a tagged read and Loan.Field from the prepared owner for a kept grant. Access leaves other fields unchanged and makes no synchronization claim. |
 | Open, implicit cell end | Exchange the field with default to empty it, transferring the value to the result or its selected end. Never run both. |
 
 Normal execution relies on the checked raw author for occupancy.

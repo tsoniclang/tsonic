@@ -267,6 +267,8 @@ installation and canonical relative specifier. Group requests before
 reading. Two directories with a Tools.cs are distinct. A second alias
 of one file keeps one actual CLR type and member identity.
 
+Identify each tree by project, selected framework and path. Keep linked files in every owning compilation. Refuse a file import with several owners in its package.
+
 Inspect a file as part of the selected SDK compilation. Use the SDK
 inspector's Roslyn trees with the project language version, symbols,
 global usings and restored compile references. Include explicit
