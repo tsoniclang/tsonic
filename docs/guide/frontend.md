@@ -36,7 +36,8 @@ The other functions add to the project from top to bottom:
 | --- | --- |
 | `addModule(project, instance, module, bytes)` | A module: its package, its name in the package, and its text in UTF-8. Do not change the bytes before `checkSource` returns. |
 | `nameModule(project, logical, physical, diagnostic)` | Paths for the last module. The logical path identifies the module across targets. Relative imports start from the physical path. Diagnostics show the diagnostic path. All three default to the module name. |
-| `addRoot(project, instance, module)` | A root |
+| `addRoot(project, instance, module)` | A public root |
+| `includeModule(project, instance, module)` | Include an existing source and follow its dependencies without exposing an entry. Register it before the first source question. Repeated inclusion of the same module has no further effect. |
 | `reservedLibraryReason(name)` | Why `tsonic`, `tsonic/…` and `tsonic:…` cannot name a library, or `null` for other names. The compiler reports LINK07 for these imports without asking for them. A mapping for a reserved name is IN10. |
 | `mapModule(project, owner, specifier, instance, module)` | What an import without a relative path means in the package `owner` |
 
@@ -77,6 +78,13 @@ that supplies a public contract across targets. Register the extension
 of a native source with `nativeEnding(project, extension)`. A command
 can ask `activeModules(project, linux)` for the requests that remain
 on the selected platform.
+
+A native reader may need a type from a Tsonic library the application
+does not import. Add its source and call `includeModule` using the
+installation and logical module chosen for the reader. Resolve all
+source questions before describing the native module. Use `referSource`
+in the description to bind the type to the selected export. The
+inclusion itself selects no export or runtime operation.
 
 Use `addDriver(project, slot, instance, module, exported)` to provide
 a driver root. It has no effect on the list of user exports.

@@ -34,10 +34,6 @@ function declare(answer: mut<Answer>, item: Item): void {
     for (const fact of item.facts) {
         state(answer, item.id, fact);
     }
-    const shape = item.binding;
-    if (shape !== null) {
-        answer.binding(shape.id, shape.owner, shape.name, shape.form, shape.arity);
-    }
 }
 
 function omit(answer: mut<Answer>, row: Item | Omission, reason: string): void {
@@ -340,6 +336,10 @@ class Sources {
                 work.push(gap.id);
             }
             for (const item of lib.items) {
+                if (!item.reason.isEmpty()) {
+                    unavailable.set(item.id, item.reason);
+                    work.push(item.id);
+                }
                 for (const path of item.dependencies) {
                     const id = lib.standards.get(path) ?? lib.instance + "::" + path;
                     if (!users.containsKey(id)) {
@@ -382,6 +382,10 @@ class Sources {
                 break;
             }
             for (const item of lib.items) {
+                const shape = item.binding;
+                if (shape !== null) {
+                    answer.binding(shape.id, shape.owner, shape.name, shape.form, shape.arity);
+                }
                 if (!item.owner.isEmpty() && omissions.containsKey(item.owner)) {
                     continue;
                 }

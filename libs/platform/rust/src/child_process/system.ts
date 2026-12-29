@@ -86,7 +86,7 @@ function exited(): File {
     return File.from(OwnedFd.from(move(first)));
 }
 
-export function monitor(pid: int32, finished: () => boolean): File {
+export function monitor(pid: int32, finished: mut<() => boolean>): File {
     if (linux()) {
         const result = unsafe(() => syscall(SYS_pidfd_open, pid, 0));
         if (result < 0) {

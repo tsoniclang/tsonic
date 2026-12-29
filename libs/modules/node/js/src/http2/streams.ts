@@ -63,7 +63,8 @@ function failResponseHeaders(state: Rc<Mutex<StreamResponseState>>, message: str
     {
         let guard = state.value.lock();
         if (guard.value.headers === null) {
-            guard.value.failure = chooseError(guard.value.failure, message);
+            const failure = chooseError(guard.value.failure, message);
+            guard.value.failure = failure;
             wakes = guard.value.waiters.drain();
         }
     }
@@ -209,8 +210,9 @@ export class ClientHttp2Stream implements ReadableSource, WritableSink, StreamSt
             let ticket: WaitTicket;
             {
                 let guard = state.value.lock();
-                if (guard.value.headers !== null) {
-                    return headersFromNative(guard.value.headers);
+                const headers: borrow<HeaderSnapshot | null> = guard.value.headers;
+                if (headers !== null) {
+                    return headersFromNative(headers);
                 }
                 const failure = guard.value.failure;
                 if (failure !== null) {

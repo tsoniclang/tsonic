@@ -96,7 +96,7 @@ function allocateId(state: Rc<Mutex<SubscriptionState>>): uint32 {
     {
         let guard = state.value.lock();
         id = guard.value.nextId;
-        guard.value.nextId = guard.value.nextId + 1;
+        guard.value.nextId = id + 1;
     }
     return id;
 }
