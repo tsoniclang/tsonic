@@ -399,7 +399,9 @@ export class Expression {
 export class Sharing implements ImplicitlyCopyable {
     /** [lld] Supply `Storage.addressRequired` at construction. */
     readonly addressRequired: boolean;
-    /** [lld] Supply `Storage.sharedCell` at construction. */
+    /** [lld] Derive sharedCell once from captured && changedAfterCapture.
+     * Address requirements, input replacement and stored loans are independent.
+     */
     readonly sharedCell: boolean;
     /** [lld] Supply `Storage.captured` at construction. */
     readonly captured: boolean;
@@ -411,7 +413,6 @@ export class Sharing implements ImplicitlyCopyable {
     readonly storedLoan: boolean;
     constructor(
         addressRequired: boolean,
-        sharedCell: boolean,
         captured: boolean,
         changedAfterCapture: boolean,
         replacesInput: boolean,
