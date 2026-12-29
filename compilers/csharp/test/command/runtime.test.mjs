@@ -41,6 +41,14 @@ test("checked keys survive renaming, executor detach and borrowed failure altern
     execFileSync("dotnet", ["run", "--project", "Example.csproj", "--disable-build-servers"], { cwd, timeout: 60000 });
 });
 
+function platformProject(cwd) {
+    application(cwd);
+    const path = join(cwd, "package.json");
+    const manifest = JSON.parse(readFileSync(path, "utf8"));
+    manifest.dependencies["@tsonic/platform-csharp"] = "*";
+    writeFileSync(path, JSON.stringify(manifest));
+}
+
 const endpointProgram = `import { Socket, SocketType, ProtocolType, AddressFamily } from "System.Net.Sockets";
 import { SafeFileHandle } from "Microsoft.Win32.SafeHandles";
 import { File, FileMode, FileAccess, FileShare, FileOptions, RandomAccess } from "System.IO";
@@ -77,7 +85,7 @@ export function main(): void {
 test("a live endpoint lease delays retirement and projects only its exact closed payload", () => {
     const cwd = temporaryDirectory("checked owner ");
     mkdirSync(join(cwd, "src"));
-    application(cwd);
+    platformProject(cwd);
     writeFileSync(join(cwd, "tsonic.json"), '{"main":"src/main.ts","targets":["csharp"]}');
     writeFileSync(join(cwd, "src/main.ts"), endpointProgram);
     const entry = resolve(process.env.TSONIC_CSHARP_COMMAND);
@@ -91,16 +99,8 @@ test("a live endpoint lease delays retirement and projects only its exact closed
     // must fail at linking even when the caller discards the union.
     const path = join(cwd, "node_modules/@tsonic/platform-csharp/src/io.ts");
     const source = readFileSync(path, "utf8");
-    assert.ok(source.includes("file(): borrow<SafeFileHandle, this>"));
-    writeFileSync(
-        path,
-        source
-            .replace("file(): borrow<SafeFileHandle, this>", "file(): borrow<Socket, this>")
-            .replace(
-                "handle(lease: Lease): borrow<SafeFileHandle, lease>",
-                "handle(lease: Lease): borrow<Socket, lease>",
-            ),
-    );
+    assert.ok(source.includes("binds: NativeLease.file"));
+    writeFileSync(path, source.replace("binds: NativeLease.file", "binds: NativeLease.socket"));
     writeFileSync(
         join(cwd, "src/main.ts"),
         endpointProgram.replace(/    const resource:[^}]+/, "    resourceOf(lease); return 1;\n"),
@@ -113,7 +113,7 @@ test("a live endpoint lease delays retirement and projects only its exact closed
 test("the common broker uses the selected subscription without a generated broker", () => {
     const cwd = temporaryDirectory("checked wait ");
     mkdirSync(join(cwd, "src"));
-    application(cwd);
+    platformProject(cwd);
     writeFileSync(join(cwd, "tsonic.json"), '{"main":"src/main.ts","targets":["csharp"]}');
     const main = join(cwd, "src/main.ts");
     writeFileSync(main, "export function main(): void {}");
