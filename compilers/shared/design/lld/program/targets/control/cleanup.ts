@@ -490,8 +490,9 @@ export function compatible(left: Departure, right: Departure, skip: uint32): boo
  * substitution for the saved transfer. During ordering, forbid crossing
  * an installation by its site. In nativeGroups compare the actual
  * installation and compare transfers relative to their event rows.
- * Event.resumesWaiting proves there is no intervening local work at
- * that completion. The resumed outer work belongs to the original row.
+ * Event.resumesWaiting makes only the terminal resumption independent
+ * of the active row. Include the whole completed entry chain, even the
+ * residual ends beyond ResumeWaiting. Distinct ends need distinct groups.
  */
 export function sameResidual(all: Cleanup, left: uint32, right: uint32): boolean {
     design();

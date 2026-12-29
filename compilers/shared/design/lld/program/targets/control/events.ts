@@ -690,9 +690,11 @@ export class Event {
     /** [lld]
      * True only at a reachable finalizer fallthrough with at least one
      * completion, exactly when every completed outcome simply resumes its
-     * own waiting transfer unchanged. No extra end, install, guard change
-     * or other work may intervene. Preserve the individual outcomes. A
-     * native finally can end here without choosing a representative context.
+     * own waiting transfer unchanged. No extra end, install or guard
+     * change may intervene before ResumeWaiting. The resumed transfer
+     * can still owe cleanup. Execute completed.entry through its effective
+     * successors before letting a native finally resume the pending exit.
+     * Preserve each original row even when its work can be shared.
      */
     readonly resumesWaiting: boolean;
     /** [lld] Exact bound operands and policy, another selected fault, or no check. */
