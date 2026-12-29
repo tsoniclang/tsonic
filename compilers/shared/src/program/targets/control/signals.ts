@@ -34,16 +34,7 @@ import {
     type StartId,
 } from "../../../core/bodies/release.js";
 import type { Child, Pause, Site } from "../../../core/bodies/links.js";
-import {
-    Branch,
-    Evaluate,
-    Loop,
-    Protected,
-    Sequence,
-    Store,
-    Traversal,
-    Update,
-} from "../../../core/bodies/statements.js";
+import { Branch, Evaluate, Loop, Protected, Sequence, Traversal } from "../../../core/bodies/statements.js";
 import {
     ExpressionRef,
     type Occurrence,
@@ -72,21 +63,7 @@ import {
 import { appendRow, createList, editRow, type List, rowAt, rowCount } from "../../../platform/list.js";
 import type { Outline } from "../../rows/outline.js";
 import { Breaking, Normal } from "../../../core/bodies/ways.js";
-import type { Flags } from "./flags.js";
-import { type Actions, sameEscape, sameExit } from "./exits.js";
-
-// Specialization can turn a conversion on the same statement into a write.
-export function replacementAt(code: Verified, point: Point): Point | null {
-    const node = point.node;
-    if (!is<StatementRef>(node)) {
-        return null;
-    }
-    const row = rowAt(code.body.structure().statements, node.position);
-    if (is<Store<Child>>(row.kind)) {
-        return samePoint(row.kind.install, point) ? row.kind.replace : null;
-    }
-    return is<Update<Child>>(row.kind) && samePoint(row.kind.install, point) ? row.kind.replace : null;
-}
+import { type Actions, arrives, completed, type Flags, replacementAt, sameEscape, sameExit } from "./exits.js";
 
 export function proofOnly(code: Verified, point: Point): boolean {
     const tree = code.body.structure();
@@ -504,34 +481,6 @@ export class Landing implements ImplicitlyCopyable {
         this.route = route;
         this.point = point;
     }
-}
-
-function arrives(start: Start, at: Context): boolean {
-    const left = start.waiting;
-    const right = at.waiting;
-    const a = start.closing;
-    const b = at.closing;
-    return (
-        (left === null ? right === null : right !== null && left.same(right)) &&
-        (a === null ? b === null : b !== null && a.same(b))
-    );
-}
-
-export function completed(code: Verified, op: OperationId, at: Context): StartId | null {
-    const run = code.starts(op);
-    let found: StartId | null = null;
-    for (let i: uint32 = 0; i < run.count; i += 1) {
-        const id = code.at(run, i);
-        const start = code.start(id);
-        const edge = start.site;
-        if (is<Edge>(edge) && edge.way.same(wayCompleted) && arrives(start, at)) {
-            if (found !== null) {
-                return null;
-            }
-            found = id;
-        }
-    }
-    return found;
 }
 
 export function resumption(code: Verified, id: StartId): boolean {

@@ -5,7 +5,7 @@ import { bodyClient, compileEntries, readBody } from "../bodies.mjs";
 import { followCleanup } from "../bodies/selected-cleanup.mjs";
 import { build } from "../../cases/current.mjs";
 import { projectOf } from "../../cases/read.mjs";
-import { terminalClear, loopClear, waitClear, protectedClear } from "./guards.mjs";
+import { initialGuards, terminalClear, loopClear, waitClear, protectedClear } from "./guards.mjs";
 import { priorAssignments, fieldAssignments } from "./history.mjs";
 import { presentPayload, specializedStores, statementChoices, foldedStatement } from "./specialization.mjs";
 import { partialConstructor, listOperations, zeroFill } from "./shortening.mjs";
@@ -27,6 +27,8 @@ before(async () => {
     ]);
 });
 
+test("a guard needs its initial write only when a path observes it before replacement", () =>
+    initialGuards(api, compile));
 test("a clear on a returning arm and the clear after the last sample are dead", () => terminalClear(api, compile));
 test("the next loop iteration samples a clear before its replacement", () => loopClear(api, compile));
 test("the close of a wait observes a clear before suspension", () => waitClear(api, compile));
