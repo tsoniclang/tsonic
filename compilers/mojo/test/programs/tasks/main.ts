@@ -1,3 +1,5 @@
+import { Sequence, AsyncSequence } from "lang:sequences";
+import { drop } from "lang:classes";
 import { lost, print, refused, sleep, twice } from "./later.js";
 
 class Trace {

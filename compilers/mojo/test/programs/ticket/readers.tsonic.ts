@@ -36,7 +36,7 @@ function stores(code: Verified, expected: uint32): boolean {
             child !== null &&
             child.position === 4 &&
             is<Possible>(code.answer(frame.close)) &&
-            deliveries.count === 2 &&
+            deliveries.len() === 2 &&
             code.delivery(code.at(deliveries, 0)).kind.same(frameValue) &&
             code.delivery(code.at(deliveries, 1)).kind.same(frameError)
         );

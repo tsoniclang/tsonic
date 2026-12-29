@@ -67,9 +67,10 @@ test("checked arithmetic follows the handler and the finalizer can replace a res
     writeFileSync(join(cwd, "tsonic.json"), JSON.stringify({ main: "src/main.ts", targets: ["csharp"] }));
     writeFileSync(
         join(cwd, "src/main.ts"),
-        `function result(x: int8, replace: boolean): int8 {
+        `import { add as checkedAdd } from "common:checked";
+function result(x: int8, replace: boolean): int8 {
     try {
-        return checked(x + 1);
+        return checkedAdd(x, 1);
     } catch {
         return 42;
     } finally {
@@ -96,7 +97,8 @@ test("a constructor, a local loan and a move preserve native identity and conten
     writeFileSync(join(cwd, "tsonic.json"), JSON.stringify({ main: "src/main.ts", targets: ["csharp"] }));
     writeFileSync(
         join(cwd, "src/main.ts"),
-        `@reference
+        `import { reference } from "lang:classes";
+@reference
 class Box {
     value: int32;
     constructor(value: int32) { this.value = value; }
@@ -125,7 +127,8 @@ test("a user hook receives the original storage on ordinary and exceptional exit
     writeFileSync(join(cwd, "tsonic.json"), JSON.stringify({ main: "src/main.ts", targets: ["csharp"] }));
     writeFileSync(
         join(cwd, "src/main.ts"),
-        `class Count {
+        `import { drop } from "lang:classes";
+class Count {
     seen: mut<int32>;
     constructor(target: mut<int32>) { this.seen = target; }
     @drop end(this: mut<Count>): void { this.seen += 1; }
@@ -183,7 +186,7 @@ test("list mutation and lending use the same storage", () => {
     values.exchange(0, 2);
     const removed = values.remove(1);
     const tail = values.slice(1);
-    while (removed !== 3 || values.count !== 2 || values[0] !== 2 || tail[0] !== 7) {}
+    while (removed !== 3 || values.len() !== 2 || values[0] !== 2 || tail[0] !== 7) {}
 }
 `,
     );
@@ -222,7 +225,7 @@ test("spread, pop, skipped elements and a short rest", () => {
     let values: int32[] = [...source, 3];
     const last = values.pop();
     const [first, , third = null, ...tail] = move(values);
-    while (source.count !== 2 || last === null || last !== 3 || first === null || first !== 1 || third !== null || tail.count !== 0) {}
+    while (source.len() !== 2 || last === null || last !== 3 || first === null || first !== 1 || third !== null || tail.len() !== 0) {}
 }
 `,
     );
@@ -271,7 +274,7 @@ test("text list range copies survive shrinking and moving the source", () => {
     const last = parts.pop();
     parts.resize(1, "");
     const first = parts.remove(0);
-    while (first !== "x" || joined !== "x,😀," || last === null || last !== "" || parts.count !== 0) {}
+    while (first !== "x" || joined !== "x,😀," || last === null || last !== "" || parts.len() !== 0) {}
 }
 `,
     );
@@ -309,18 +312,21 @@ test("a weak upgrade holds the original payload and a guard releases its lock", 
     writeFileSync(join(cwd, "tsonic.json"), JSON.stringify({ main: "src/main.ts", targets: ["csharp"] }));
     writeFileSync(
         join(cwd, "src/main.ts"),
-        `export function main(): void {
-    const owner = new Shared<int32>(7);
-    const weak = owner.weak();
+        `import { Arc } from "common:arc";
+import { Atomic } from "common:atomic";
+import { Mutex } from "common:mutex";
+export function main(): void {
+    const owner = new Arc<int32>(7);
+    const weak = owner.downgrade();
     const kept = weak.upgrade();
     const counter = new Atomic<int32>(0);
     const mutex = new Mutex<int32>(3);
     {
-        using guard = mutex.lock();
+        let guard = mutex.lock();
         guard.value = 5;
     }
     {
-        using guard = mutex.lock();
+        let guard = mutex.lock();
         counter.store(guard.value);
     }
     while (kept === null || kept.value !== 7 || counter.load() !== 5) {}
@@ -338,7 +344,8 @@ test("map replacement transfers optional text owners through clear", () => {
     writeFileSync(join(cwd, "tsonic.json"), JSON.stringify({ main: "src/main.ts", targets: ["csharp"] }));
     writeFileSync(
         join(cwd, "src/main.ts"),
-        `export function main(): void {
+        `import { Map } from "common:collections";
+export function main(): void {
     let table = new Map<int32, string>();
     table.set(1, "a");
     table.set(1, "b");
@@ -346,7 +353,7 @@ test("map replacement transfers optional text owners through clear", () => {
     const removed = table.remove(1);
     table.set(2, "d");
     table.clear();
-    while (previous === null || previous !== "b" || removed === null || removed !== "c" || table.count !== 0) {}
+    while (previous === null || previous !== "b" || removed === null || removed !== "c" || table.len() !== 0) {}
 }
 `,
     );
@@ -495,14 +502,15 @@ test("lists retain record text and release shared handles once", () => {
     writeFileSync(join(cwd, "tsonic.json"), JSON.stringify({ main: "src/main.ts", targets: ["csharp"] }));
     writeFileSync(
         join(cwd, "src/main.ts"),
-        `type RecordItem = { name: string, n: int32 };
+        `import { Arc } from "common:arc";
+type RecordItem = { name: string, n: int32 };
 export function main(): void {
     let records: RecordItem[] = [];
     let name = "ab";
     name += "cd";
-    records.add({ name, n: 7 });
-    let items: Shared<int32>[] = [new Shared<int32>(3), new Shared<int32>(5)];
-    const held = copy(items[1]);
+    records.push({ name, n: 7 });
+    let items: Arc<int32>[] = [new Arc<int32>(3), new Arc<int32>(5)];
+    const held = items[1].clone();
     items.clear();
     const item = records.remove(0);
     while (held.value !== 5 || item.name !== "abcd" || item.n !== 7) {}
@@ -542,7 +550,8 @@ test("retained union conversions move a single active payload and map misses sup
     writeFileSync(join(cwd, "tsonic.json"), JSON.stringify({ main: "src/main.ts", targets: ["csharp"] }));
     writeFileSync(
         join(cwd, "src/main.ts"),
-        `function widen(value: owned<string | null>): string | int32 | null { return move(value); }
+        `import { Map } from "common:collections";
+function widen(value: owned<string | null>): string | int32 | null { return move(value); }
 export function main(): void {
     let table = new Map<int32, string>();
     table.set(1, "a" + "b");
@@ -597,7 +606,7 @@ test("fixed scalar storage uses the inclusive byte limit and a zero marker", () 
     local[1] = 19;
     edge[1023] = local[1];
     over[1024] = edge[1023];
-    if (empty.slice(0).count !== 0 || over[1024] !== 19) throw new Error("extent");
+    if (empty.slice(0).len() !== 0 || over[1024] !== 19) throw new Error("extent");
 }`,
     );
     execFileSync(process.execPath, [resolve(process.env.TSONIC_CSHARP_COMMAND), "build"], { cwd, timeout: 30000 });
@@ -648,7 +657,8 @@ test("nested local iteration returns early and break propagates generator cleanu
     writeFileSync(join(cwd, "tsonic.json"), JSON.stringify({ main: "src/main.ts", targets: ["csharp"] }));
     writeFileSync(
         join(cwd, "src/main.ts"),
-        `function* pair(): Sequence<int32> { yield 1; yield 2; }
+        `import { Sequence } from "lang:sequences";
+function* pair(): Sequence<int32> { yield 1; yield 2; }
 function nested(): int32 {
     for (let i: int32 = 0; i < 3; i += 1) {
         for (const value of pair()) if (i === 1) return value;

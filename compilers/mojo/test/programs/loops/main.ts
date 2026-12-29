@@ -1,3 +1,4 @@
+import { AsyncSequence } from "lang:sequences";
 import { sleep, twice } from "./later.js";
 
 async function* parts(count: owned<int32>): AsyncSequence<int32> {

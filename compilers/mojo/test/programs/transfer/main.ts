@@ -1,3 +1,5 @@
+import { Send } from "lang:capabilities";
+import { drop } from "lang:classes";
 import { print } from "./console.js";
 
 export class Ticket {

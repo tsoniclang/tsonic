@@ -7,7 +7,8 @@ import { heap, runClient } from "../support/build.mjs";
 
 for (const conditional of [false, true]) {
     test("a moved capture is refilled before the next call, conditional = " + conditional, () => {
-        const { project, diagnostic } = emit(`
+        const { project, diagnostic } = emit(`import { drop } from "lang:classes";
+
 class R {
     n: int32;
     constructor(n: int32) { this.n = n; }
@@ -59,7 +60,7 @@ class Edit {
 type Member = string | int32 | Edit;
 function plain(m: Member): string | int32 {
     if (is<Edit>(m)) return 0;
-    return copy(m);
+    return m.clone();
 }
 export function go(flag: boolean): int32 {
     let x: int32 = 7;
@@ -133,7 +134,8 @@ test("a library may start tasks after checking its caller's loop", () => {
 });
 
 test("recursive constant arms allocate the same blocks as runtime values", () => {
-    const { project, diagnostic } = emit(`
+    const { project, diagnostic } = emit(`import { reference } from "lang:classes";
+
         @reference class Node { child: Link | null; constructor() { this.child = null; } }
         class Link { next: Node | null; constructor() { this.next = null; } }
         const head: Link | null = new Link();
@@ -146,7 +148,8 @@ test("recursive constant arms allocate the same blocks as runtime values", () =>
 });
 
 test("zero-length fields preserve a reference class's address stride", () => {
-    const { project, diagnostic } = emit(`
+    const { project, diagnostic } = emit(`import { reference } from "lang:classes";
+
         @reference class Cell {
             a: int32[0];
             constructor() { this.a = []; }
@@ -215,7 +218,8 @@ export function run(): Task<int32> {
 }
 
 test("an unclaimed async arrow result uses its release hook", () => {
-    const { project, diagnostic } = emit(`
+    const { project, diagnostic } = emit(`import { drop } from "lang:classes";
+
 class R { @drop end(this: mut<R>): void {} }
 export async function run(): Task<void> {
     const work = async (): Task<R> => new R();
@@ -248,7 +252,8 @@ test("a single formatted float does not allocate a second text", () => {
 });
 
 test("Rust callers retain the release obligation until transfer or drop", () => {
-    const { project, diagnostic } = emit(`
+    const { project, diagnostic } = emit(`import { drop } from "lang:classes";
+
         class Ticket {
             id: int32;
             constructor(id: int32) { this.id = id; }
@@ -331,7 +336,7 @@ class Value implements Clone {
     field: ${type};
     constructor(x: ${type}) { this.field = x; }
 }
-export function duplicate(value: Value): Value { return copy(value); }`);
+export function duplicate(value: Value): Value { return value.clone(); }`);
         assert.equal(diagnostic, null);
         const text = project.files.map(file => file.text).join("\n");
         if (scalar) {
@@ -397,7 +402,8 @@ export function read(x: Score | null): int32 { return points<Score | null>(x); }
 });
 
 test("a partially built record keeps the first field across a failing second call", () => {
-    const { project, diagnostic } = emit(`
+    const { project, diagnostic } = emit(`import { drop } from "lang:classes";
+
 class Part {
     value: int32;
     constructor(n: int32) { this.value = n; }
@@ -416,7 +422,8 @@ export function run(n: int32): int32 {
 });
 
 test("a sparse static with nullable text never drops the original zero in const evaluation", () => {
-    const { project, diagnostic } = emit(`
+    const { project, diagnostic } = emit(`import { comptime } from "lang:comptime";
+
 function make(): (string | null)[8] {
     let a = new (string | null)[8]();
     a[3] = "three";
@@ -469,7 +476,8 @@ export function answer(): int32 {
 });
 
 test("equal structural records keep separate deprecation labels", () => {
-    const { project, diagnostic } = emit(`
+    const { project, diagnostic } = emit(`import { attr, deprecated } from "lang:attributes";
+
 attr(deprecated("replace"), { total: deprecated("old field") });
 type Old = { total: int32 };
 type New = { total: int32 };
@@ -497,7 +505,8 @@ test("the program rejects duplicate exported symbols across library roots", () =
 });
 
 test("only the small receiver gets an automatic hint beside a task, a generator and a free entry", () => {
-    const { project, diagnostic } = emit(`
+    const { project, diagnostic } = emit(`import { Sequence } from "lang:sequences";
+
 class Item { next(n: int32): int32 { return n + 1; } }
 export async function work(): Task<int32> { return 3; }
 export function* nums(): Sequence<int32> { yield 2; }
@@ -600,20 +609,23 @@ fn main() {
 });
 
 test("a fully initialized constructor ends its separate fields if the next call fails", () => {
-    const { project, diagnostic } = emit(`
+    const { project, diagnostic } = emit(`import { Arc, Weak } from "common:arc";
+import { Mutex } from "common:mutex";
+import { Clone } from "lang:capabilities";
+
 class State { running: boolean; constructor() { this.running = false; } }
 function check(fail: boolean): void { if (fail) throw new Error("after"); }
 class Branch implements Clone {
     readonly weak: Weak<Mutex<State>>;
-    constructor(state: Shared<Mutex<State>>, fail: boolean) {
-        this.weak = state.weak();
-        using guard = state.value.lock();
+    constructor(state: Arc<Mutex<State>>, fail: boolean) {
+        this.weak = state.downgrade();
+        let guard = state.value.lock();
         guard.value.running = true;
         check(fail);
     }
 }
 export function branch(fail: boolean): boolean {
-    const state = new Shared<Mutex<State>>(new Mutex<State>(new State()));
+    const state = new Arc<Mutex<State>>(new Mutex<State>(new State()));
     const branch = new Branch(state, fail);
     return branch.weak.upgrade() !== null;
 }`);

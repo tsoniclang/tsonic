@@ -1,3 +1,4 @@
+import { drop } from "lang:classes";
 class Entry {
     id: int32;
     log: mut<string[]>;
@@ -9,13 +10,13 @@ class Entry {
 
     @drop
     close(this: mut<this>): void {
-        this.log.add(`close ${this.id}`);
+        this.log.push(`close ${this.id}`);
     }
 }
 
 function check(values: int32[], limit: int32): int32 {
     let sum = 0;
-    for (let i: uint32 = 0; i < values.count; i += 1) {
+    for (let i: uint32 = 0; i < values.len(); i += 1) {
         sum += values[i];
     }
     if (sum > limit) {
@@ -34,9 +35,9 @@ export function main(): void {
     let values: int32[] = [1, 2, 3];
     let log: string[] = [];
     const sum = store(values, log);
-    values.add(sum);
+    values.push(sum);
     if (log[0] !== "close 2" || log[1] !== "close 1") {
         throw new Error(`${log[0]}, ${log[1]}`);
     }
-    values.add(store(values, log));
+    values.push(store(values, log));
 }

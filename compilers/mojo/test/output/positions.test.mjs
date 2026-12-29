@@ -6,25 +6,26 @@ import { runOutput } from "../support/output.mjs";
 
 for (const captures of [false, true]) {
     test(`shared cells carry the origins of a stored callback into enclosing records (captures ${captures})`, () => {
-        const source = `
+        const source = `import { Arc } from "common:arc";
+
 class Job {
     run: () => int32;
     constructor(run: owned<() => int32>) { this.run = move(run); }
 }
 class Queue {
-    job: Shared<Job>;
-    constructor(job: owned<Shared<Job>>) { this.job = move(job); }
+    job: Arc<Job>;
+    constructor(job: owned<Arc<Job>>) { this.job = move(job); }
 }
 function take(job: owned<Queue>): void {
-    const observer = job.job.weak();
+    const observer = job.job.downgrade();
     const last = observer.upgrade();
     if (last === null || last.value.run() !== 41) throw new Error("callback");
 }
 export function main(): void {
 
     ${captures ? "const answer: int32 = 41;" : ""}
-    const job = new Shared<Job>(new Job(${captures ? "move((): int32 => answer)" : "() => 41"}));
-    const weak = job.weak();
+    const job = new Arc<Job>(new Job(${captures ? "move((): int32 => answer)" : "() => 41"}));
+    const weak = job.downgrade();
     take(new Queue(move(job)));
     if (weak.upgrade() !== null) throw new Error("expired");
 }
@@ -154,7 +155,8 @@ export async function main(): Task<void> {
 });
 
 test("a later failing cleanup discards the returned owner once", () => {
-    const source = `
+    const source = `import { drop } from "lang:classes";
+
 import { record as note, notes } from "./boundary";
 import { later as tick } from "./turn";
 async function pending(): Task<void> {

@@ -1,6 +1,11 @@
 export type JavaScriptChoices = Handle<"JavaScriptChoices">;
 export type JavaScriptRequest = Handle<"JavaScriptRequest">;
-export type SelectionIssue = { readonly position: number | null; readonly reason: string };
+export interface SelectionIssue {
+    readonly position: number | null;
+    readonly reason: string;
+    readonly site: Refusal["site"];
+    readonly related: Refusal["site"];
+}
 export type JavaScriptOptions = Handle<"JavaScriptOptions"> & { test: boolean };
 
 export type TargetProfile = "Node" | "NodeWorker";

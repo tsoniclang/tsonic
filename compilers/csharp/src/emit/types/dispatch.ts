@@ -22,7 +22,7 @@ function signature(program: Program, layout: mut<Layout>, index: uint32): Dispat
         return null;
     }
     const access = program.types.resultBinding(type).access;
-    output = resultType(output, access.read(), access.value());
+    output = resultType(output, access.read(), access.value(), false);
     let row = new Dispatch(index, output);
     for (let i: uint32 = 0; i < program.types.parameterCount(type); i += 1) {
         const parameterType = program.types.parameterType(type, i);

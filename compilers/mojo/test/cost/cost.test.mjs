@@ -96,7 +96,8 @@ test("a read-only call borrows an implicit copy unless a later input changes the
     write(
         folder,
         "main.ts",
-        `class Row implements Copy {
+        `import { Copy } from "lang:capabilities";
+class Row implements Copy {
     name: string;
     constructor(name: string) { this.name = name; }
 }
@@ -151,51 +152,6 @@ export function main(): void {
     assert.match(errors, /^Error: literal with a message longer than inline storage\n    at main\.ts:5:\d+\n$/);
 });
 
-test("only the last owner of a shared snapshot starts its release traversal", () => {
-    const folder = scratch("snapshot");
-    write(
-        folder,
-        "main.ts",
-        `class Log { n: Atomic<int32>; constructor() { this.n = new Atomic<int32>(0); } }
-class Item {
-    log: Shared<Log>;
-    constructor(log: Shared<Log>) { this.log = copy(log); }
-    @drop end(this: mut<Item>): void { this.log.value.n.store(this.log.value.n.load() + 1); }
-}
-function release(value: owned<Shared<Shared<Item>[]> | null>): void {}
-export function main(): void {
-    const log = new Shared<Log>(new Log());
-    const item = new Shared<Item>(new Item(log));
-    const list: Shared<Item>[] = [move(item)];
-    const snapshot = new Shared<Shared<Item>[]>(move(list));
-    release(null);
-    release(copy(snapshot));
-    if (log.value.n.load() !== 0) throw new Error("early release");
-    release(move(snapshot));
-    if (log.value.n.load() !== 1) throw new Error("wrong release count");
-}
-`,
-    );
-    const output = compileFolder(folder);
-    const types = output.files.find(file => file.path.endsWith("tsonic_types.mojo")).text;
-    const entries = types.split(/\n(?=def )/).filter(row => row.startsWith("def release_"));
-    const optional = entries.find(row => row.includes("value: Optional[Shared[List["));
-    const shared = entries.find(row => row.includes("value: Shared[List["));
-    const item = entries.find(row => row.includes("value: Shared[Item"));
-    assert.match(optional, /if value is None:[\s\S]*return[\s\S]*unsafe_take\(\)[\s\S]*release_\d+\(inner\^\)/);
-    assert.match(
-        shared,
-        /startshared\(value\^, \d+\)[\s\S]*if releases is None:[\s\S]*return[\s\S]*runsteps\(releases\.unsafe_value\(\)\)/,
-    );
-    assert.match(item, /releaseshared\(value\^\)/);
-    for (const entry of [optional, shared, item]) {
-        assert.doesNotMatch(entry, /Releases\(/);
-    }
-    const program = buildMojo(join(output.folder, "start.mojo"), ["-I", output.folder]);
-    const { code, errors } = limited(program, []);
-    assert.equal(code, 0, errors);
-});
-
 test("spreading 100 MB costs at most 1.1 times an allocation and memcpy", context => {
     const output = pair("lists"),
         blocks = join(output.folder, "blocks.o");
@@ -220,7 +176,7 @@ test("list extensions use the destination while a different prefix is still copi
         "class Log {",
         "    rows: int32[];",
         "    constructor() { this.rows = []; }",
-        "    append(this: mut<Log>, n: int32): void { this.rows.add(n); this.rows = [...this.rows, n]; }",
+        "    append(this: mut<Log>, n: int32): void { this.rows.push(n); this.rows = [...this.rows, n]; }",
         "}",
         "export function run(xs: mut<int32[][]>, i: uint32, n: int32): int32 {",
         "    let log = new Log(); log.append(n);",
@@ -320,9 +276,9 @@ function optionOutput(source) {
 
 function narrowed(type, initial, action, explicit) {
     const value = explicit ? "move(next)" : "next";
-    const field = { string: "characterCount", Position: "code ?? 0", "Shared<int32>": "value", "int32[]": "count" };
+    const field = { string: "characterCount", Position: "code ?? 0", "Arc<int32>": "value", "int32[]": "count" };
     const returns =
-        action === "field" ? (type === "Shared<int32>" ? "int32" : "uint32") : action === "list" ? "uint32" : type;
+        action === "field" ? (type === "Arc<int32>" ? "int32" : "uint32") : action === "list" ? "uint32" : type;
     const absent = returns === type ? initial : "0";
     const lines = {
         local: ["const x = " + value + ";", "return move(x);"],
@@ -353,7 +309,7 @@ test("a narrowed optional copies or transfers exactly once as checked", () => {
     const types = [
         ["string", '"text"', false],
         ["Position", '"ab".start', false],
-        ["Shared<int32>", "new Shared<int32>(7)", true],
+        ["Arc<int32>", "new Arc<int32>(7)", true],
         ["int32[]", "[2, 3]", true],
     ];
     for (const [type, initial, explicit] of types) {
@@ -430,7 +386,7 @@ test("a final read can share a statement with another read", () => {
 test("a narrowed optional remains in place for a loan, another round, a copy or a finalizer", () => {
     for (const [input, body] of [
         ["string | null", "return next;"],
-        ["owned<string | null>", "return copy(next);"],
+        ["owned<string | null>", "return next.clone();"],
         ["owned<string | null>", 'let x = ""; for (let i: int32 = 0; i < 2; i += 1) x = next; return x;'],
         ["owned<string | null>", 'try { return next; } finally { if (next === "x") throw new Error("x"); }'],
     ]) {

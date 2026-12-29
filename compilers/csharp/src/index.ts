@@ -2,6 +2,8 @@ import type { ModuleKey } from "@source/project";
 import { ById, ByName, type Choice } from "@program/targets/selection/selection";
 import { appendRow } from "@platform/list";
 import type { ExternalKey } from "@core/storage/key";
+import type { ClassLayout } from "@core/storage/layout";
+import type { TypeRow } from "@types/rows/type-rows";
 import { sourceMember, supply } from "./selection/names.js";
 import { qualified, identifier } from "./layout/platform.js";
 import { Id } from "@base/identity/id";
@@ -45,6 +47,7 @@ export class ExternalSite {
     readonly source: string;
     readonly name: string;
     readonly constructs: boolean;
+    readonly declaringClass: string | null;
 
     constructor(program: Program, external: External) {
         const module = program.module(external.module);
@@ -53,6 +56,8 @@ export class ExternalSite {
         this.source = module.name;
         this.name = external.name;
         this.constructs = external.constructs();
+        const owner = external.declaringClass;
+        this.declaringClass = owner === null ? null : program.name(owner);
     }
 }
 
@@ -63,6 +68,37 @@ export function externals(program: Program): ExternalSite[] {
         const row = program.external(new Id<ExternalKey>(i));
         if (seen.insert(row.rules.id)) {
             result.push(new ExternalSite(program, row));
+        }
+    }
+    return move(result);
+}
+
+export class ExternalType {
+    readonly id: string;
+    readonly instance: string;
+    readonly source: string;
+    readonly name: string;
+
+    constructor(program: Program, id: string, layout: ClassLayout) {
+        const module = program.module(program.site(layout.origin).module);
+        this.id = id;
+        this.instance = module.packageInstance;
+        this.source = module.name;
+        this.name = layout.name;
+    }
+}
+
+export function externalTypes(program: Program): ExternalType[] {
+    let result: ExternalType[] = [];
+    let seen = new Set<string>();
+    for (let i: uint32 = 0; i < program.types.count(); i += 1) {
+        const layout: borrow<ClassLayout | null> = program.classLayout(new Id<TypeRow>(i));
+        if (layout === null) {
+            continue;
+        }
+        const id = layout.form.external;
+        if (id !== null && seen.insert(id)) {
+            result.push(new ExternalType(program, id, layout));
         }
     }
     return move(result);

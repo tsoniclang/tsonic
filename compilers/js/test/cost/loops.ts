@@ -1,3 +1,6 @@
+import { add } from "common:checked";
+import { drop } from "lang:classes";
+
 export function scalar(n: uint32): int32 {
     let sum: int32 = 0;
     for (let i: uint32 = 0; i < n; i += 1) {
@@ -9,7 +12,7 @@ export function scalar(n: uint32): int32 {
 export function guarded(n: uint32): int32 {
     let sum: int32 = 0;
     for (let i: uint32 = 0; i < n; i += 1) {
-        sum = checked(sum + int32(i & 7));
+        sum = add(sum, int32(i & 7));
     }
     return sum;
 }

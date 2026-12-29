@@ -1,3 +1,4 @@
+import { drop } from "lang:classes";
 import { apply, cancel, log, submit } from "./edge";
 
 function nested(n: int32): int32 {

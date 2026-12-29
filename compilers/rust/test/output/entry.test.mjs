@@ -9,7 +9,8 @@ import test from "node:test";
 import { emit } from "./source.mjs";
 
 test("map updates check the actual key and evaluate the fallback only on a miss", () => {
-    const { project, diagnostic } = emit(`
+    const { project, diagnostic } = emit(`import { Map } from "common:collections";
+
 function read(fail: boolean): int32 { if (fail) throw new Error("fallback"); return 7; }
 export function run(k: int32, other: int32, fail: boolean): int32 {
     let m = new Map<int32, int32>();
@@ -100,7 +101,7 @@ export function width(value: {width:int32}): int32 {return value.width;}
 export function small(value: Parcel<int32>): int32 {return value.value;}
 export function large(value: Parcel<int64>): int64 {return value.value;}
 export function match(): int32 {return 1;}`;
-    const projects = [base, "export function extra(r:{zone:string}): string {return copy(r.zone);}\n" + base].map(
+    const projects = [base, "export function extra(r:{zone:string}): string {return r.zone.clone();}\n" + base].map(
         source => {
             const { project, diagnostic } = emit(source);
             assert.equal(diagnostic, null);
@@ -216,7 +217,8 @@ fn main() {
 });
 
 test("public sequences use aliases of the runtime type", () => {
-    const { project, diagnostic } = emit(`
+    const { project, diagnostic } = emit(`import { Sequence, AsyncSequence } from "lang:sequences";
+
 export type Steps = Sequence<int32>;
 export function* values(): Steps {yield 1;}
 export async function* later(): AsyncSequence<int32> {yield 2;}`);
@@ -293,7 +295,8 @@ export function 𐐀():int32 { return 5; }`);
 });
 
 test("an explicit receiver inline mark suppresses the automatic hint", () => {
-    const { project, diagnostic } = emit(`
+    const { project, diagnostic } = emit(`import { attr, inline } from "lang:attributes";
+
 attr({ get: inline });
 class Count { get():int32 {return 1;} }
 export function run():int32 {return new Count().get();}`);
@@ -518,7 +521,8 @@ fn main() {
 });
 
 test("changing a planned public view twice leaves its one end with the caller", () => {
-    const { project, diagnostic } = emit(`
+    const { project, diagnostic } = emit(`import { drop } from "lang:classes";
+
 class View {
     ends: mut<int32, ends>;
     n: int32;
@@ -543,7 +547,8 @@ fn main() {
 });
 
 test("a finish duty warns through the public re-export and a consuming call satisfies it", () => {
-    const { project, diagnostic } = emit(`
+    const { project, diagnostic } = emit(`import { finish } from "lang:classes";
+
 class Work {
     n: int32;
     constructor() { this.n = 1; }
@@ -619,7 +624,8 @@ fn main() {
 });
 
 test("an interface read stays a trait reference when an implementation stores a loan", () => {
-    const { project, diagnostic } = emit(`
+    const { project, diagnostic } = emit(`import { drop } from "lang:classes";
+
 export interface Part { value(): int32; }
 class View implements Part {
     n: mut<int32>;

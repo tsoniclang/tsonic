@@ -50,13 +50,13 @@ export async function main(): Task<void> {
     const values = gpu.buffer<float32>([1, 2, 3, 4]);
     const factor: float32 = 3;
     const multiply = (v: float32): float32 => v * factor;
-    gpu.each(values.count, at => {
+    gpu.each(values.len(), at => {
         const cells = at.cells(values);
         const forward = (v: float32): float32 => multiply(v);
         cells.store(at.index, apply(forward, cells.load(at.index)));
     });
     const result = await values.read();
-    if (result.count !== 4 || result[0] !== 3 || result[1] !== 6 ||
+    if (result.len() !== 4 || result[0] !== 3 || result[1] !== 6 ||
         result[2] !== 9 || result[3] !== 12) throw new Error("GPU scale");
 }
 `,
@@ -76,14 +76,14 @@ export async function main(): Task<void> {
     if (gpu === null) throw new Error("This computer has no usable GPU");
     const values = gpu.buffer<float32>([1, 2, 3, 4]);
     const factor: float32 = 3;
-    gpu.each(values.count, at => {
+    gpu.each(values.len(), at => {
         const cells = at.cells(values);
         const local = at.shared<float32, 4>();
         local.store(at.index, cells.load(at.index) * factor);
         cells.store(at.index, at.wave.join(local.load(at.index), (a, b) => a + b));
     });
     const result = await values.read();
-    if (result.count !== 4 || result[0] !== 30 || result[1] !== 30 ||
+    if (result.len() !== 4 || result[0] !== 30 || result[1] !== 30 ||
         result[2] !== 30 || result[3] !== 30) throw new Error("GPU scale");
 }
 `,
@@ -332,7 +332,8 @@ export async function main(): Task<void> {
 kernel(
     "acknowledged",
     "test mode retains the acknowledged device fault and recovers",
-    `import { Gpu } from "gpu:core";
+    `import { unsafe } from "lang:unsafe";
+import { Gpu } from "gpu:core";
 
 export async function main(): Task<void> {
     const gpu = await Gpu.first();

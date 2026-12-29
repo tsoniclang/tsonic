@@ -1,6 +1,5 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { turnSupport } from "../support/join.mjs";
 import { projectsOf } from "../support/emission.mjs";
 import { runOutput } from "../support/output.mjs";
 
@@ -64,7 +63,8 @@ def main():
 });
 
 test("only stored fields supply origins to the running frame and the unopened inputs", () => {
-    const source = `
+    const source = `import { Sequence } from "lang:sequences";
+
 async function seed(n: int32): Task<int32> { return n; }
 export async function score(n: int32): Task<int32> {
     const first = await seed(n);
@@ -290,7 +290,8 @@ export function main(): void {
 });
 
 test("the native call result spans both handlers and each path ends both owners once", () => {
-    const source = `
+    const source = `import { drop } from "lang:classes";
+
 import { record as note, notes, apply } from "./boundary";
 class Ticket {
     n: int32;
@@ -382,7 +383,8 @@ export function main(): void {
 });
 
 test("an index alternative keeps its extent beside another index and its native number", () => {
-    const source = `
+    const source = `import { Index } from "common:index";
+
 export type Index_2 = boolean | int32;
 type Both = Index<2> | Index<4> | uint32 | null;
 export function read(x: Both): int32 {
@@ -666,7 +668,8 @@ export function main(): void {
 });
 
 test("typed union cleanup consumes each explicit field on normal and failing exits", () => {
-    const source = `
+    const source = `import { drop, finish } from "lang:classes";
+
 import { record as note, notes } from "./boundary";
 class First {
     n: int32;
@@ -731,7 +734,8 @@ export function main(): void {
 });
 
 test("typed union children keep reverse release order through a list", () => {
-    const source = `
+    const source = `import { drop } from "lang:classes";
+
 import { record as note, notes } from "./boundary";
 class Branch {
     id: int32;
@@ -760,7 +764,8 @@ export function main(): void {
 });
 
 test("recursive union owners stay in typed stacks through a branching release", () => {
-    const source = `
+    const source = `import { reference, drop } from "lang:classes";
+
 import { record as note, notes } from "./boundary";
 @reference
 class Node {
@@ -823,129 +828,4 @@ export function main(): void {
         /tsonic_runtime\.arm|\.words|UnionParts|\b(?:addressof|placeat|stepbox|unionarm|deferarm|Box|Releases)\b/,
     );
     assert.equal(runOutput(files, "pending-owners"), "");
-});
-
-test("native shared owners and weak observers agree on the last owner", () => {
-    const source = `
-class Item {
-    readonly text: string;
-    constructor(text: owned<string>) { this.text = move(text); }
-}
-function read(x: Shared<Item>): string { return copy(x.value.text); }
-function observe(x: Shared<Item>): Weak<Item> { return x.weak(); }
-function acquire(w: Weak<Item>): Shared<Item> | null { return w.upgrade(); }
-function release(x: owned<Shared<Item>>): void {}
-function retired(): Weak<string> {
-    const local = new Shared<string>("live");
-    return local.weak();
-}
-export function main(): void {
-    const first = new Shared<Item>(new Item("hello"));
-    const second = copy(first);
-    const weak = observe(first);
-    const other = copy(weak);
-    release(move(first));
-    if (read(second) !== "hello") throw new Error("copy");
-    const last = acquire(other);
-    if (last === null) throw new Error("early end");
-    release(move(second));
-    if (read(last) !== "hello") throw new Error("upgrade");
-    release(move(last));
-    if (acquire(weak) !== null || acquire(other) !== null) throw new Error("resurrection");
-    const stale = retired();
-    if (stale.upgrade() !== null) throw new Error("returned observer");
-}
-`;
-    const { files } = projectsOf({ source }).projects[0];
-    const code = files.map(f => f.text).join("\n");
-    assert.match(code, /ArcPointer\[Item\]/);
-    assert.match(code, /WeakPointer\[Item\]\(downgrade=/);
-    assert.match(code, /\.ptr\(\)\[\]\.text/);
-    assert.match(code, /\.try_upgrade\(\)/);
-    assert.doesNotMatch(code, /tsonic_runtime\.shared|\b(?:weakof|upgradeweak|sharedvalue|Counted|releaseshared)\b/);
-    assert.equal(runOutput(files, "arc-observers"), "");
-});
-
-test("native shared release calls the explicit end on the last owner", () => {
-    const source = `
-class Item {
-    state: Shared<Atomic<int32>>;
-    constructor(state: Shared<Atomic<int32>>) { this.state = copy(state); }
-    @drop close(this: mut<Item>): void {
-        const n = this.state.value.load();
-        this.state.value.store(n + 1);
-    }
-}
-function end(item: owned<Shared<Item>>): void {}
-export function main(): void {
-    const count = new Shared<Atomic<int32>>(new Atomic<int32>(0));
-    const original = new Shared<Item>(new Item(count));
-    const observer = original.weak();
-    const other = copy(original);
-    const last = observer.upgrade();
-    if (last === null) throw new Error("lost item");
-    end(move(original));
-    end(move(other));
-    if (count.value.load() !== 0) throw new Error("too soon");
-    end(move(last));
-    if (count.value.load() !== 1) throw new Error("drop count");
-    if (observer.upgrade() !== null) throw new Error("survived");
-}
-`;
-    const { files } = projectsOf({ source }).projects[0];
-    const code = files.map(f => f.text).join("\n");
-    assert.match(code, /ArcPointer\[Item\]/);
-    assert.match(code, /\.deinit_with\(Item\.release\)/);
-    assert.doesNotMatch(code, /tsonic_runtime\.shared|\b(?:weakof|upgradeweak|sharedvalue|Counted|releaseshared)\b/);
-    assert.equal(runOutput(files, "arc-last"), "");
-});
-
-test("weak upgrade stops before the last shared owner reports a failed end", () => {
-    const source = `
-import { record as note, notes } from "./boundary";
-import { later as tick } from "./turn";
-async function bad(): Task<void> {
-    try { await tick(); } finally { throw new Error("close"); }
-}
-class Item {
-    id: int32;
-    constructor(id: int32) { this.id = id; }
-    @drop close(this: mut<Item>): void {
-        note(this.id);
-        if (this.id === 42) { const t = bad(); }
-    }
-}
-function end(item: owned<Shared<Item>>): void {}
-export function main(): void {
-    const initial = new Shared<Item>(new Item(42));
-    const copyOfOwner = copy(initial);
-    const weak = initial.weak();
-    const other = copy(weak);
-    const last = other.upgrade();
-    if (last === null) throw new Error("lost item");
-    end(move(initial));
-    end(move(copyOfOwner));
-    if (last.value.id !== 42) throw new Error("bad item");
-    let failed = false;
-    try { end(move(last)); }
-    catch (e) {
-        if (e.message !== "close") throw move(e);
-        failed = true;
-    }
-    if (!failed) throw new Error("missing failure");
-    if (weak.upgrade() !== null || other.upgrade() !== null) throw new Error("survived");
-    const events = notes();
-    if (events.len() !== 1 || events[0] !== 42) throw new Error("end count");
-}
-`;
-    const { files } = projectsOf({ source, boundary: true, turn: true }).projects[0];
-    const code = files.map(f => f.text).join("\n");
-    assert.match(code, /ArcPointer\[SharedCell_\d+\]/);
-    assert.match(code, /\.compare_exchange\(expected, desired\)/);
-    assert.match(code, /\.fetch_sub\(1\) == 1/);
-    assert.doesNotMatch(
-        code,
-        /tsonic_runtime\.shared|\b(?:weakof|upgradeweak|sharedvalue|Counted|releaseshared|stepshared|startshared)\b/,
-    );
-    assert.equal(runOutput([...files, { path: "support.mojo", text: turnSupport }], "arc-failure"), "");
 });

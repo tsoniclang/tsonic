@@ -68,11 +68,24 @@ export function adapter(api) {
         const options = api.createOptions();
         options.identity = "case";
         options.internalOnly = internalOnly;
-        for (const { id } of api.externals(program)) {
-            if (!id.startsWith("boundary#") && id !== "turn#later") {
+        for (const type of api.externalTypes(program)) {
+            if (type.instance === "driver" && type.source === "executor.ts" && type.name === "Executor") {
+                api.supplySourceClass(options, type.id, "System.Threading.CancellationTokenSource");
+            }
+        }
+        for (const site of api.externals(program)) {
+            const { id, instance, source, constructs } = site;
+            const described = id.startsWith("boundary#");
+            const authored =
+                instance === "app" && (source === "boundary" || (source === "turn" && site.name === "later"));
+            if (!described && !authored) {
                 continue;
             }
-            const name = id.split("#")[1].split("(")[0].split(".").at(-1);
+            const name = described
+                ? id.slice("boundary#".length).split("(")[0].split(".").at(-1)
+                : constructs
+                  ? "constructor"
+                  : site.name;
             api.supplySerialSource(program, options, id, "CaseProvider", name);
         }
         return options;

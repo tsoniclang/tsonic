@@ -50,6 +50,7 @@ export class TypeBounds {
     private exclusions: PairIndex;
     private nonNull: PairIndex;
     private confined: PairIndex;
+    private stated: PairIndex;
     private trusted: PairIndex;
     private promises: List<ThreadPromise>;
     private copyRights: PairIndex;
@@ -76,6 +77,7 @@ export class TypeBounds {
         this.exclusions = new PairIndex();
         this.nonNull = new PairIndex();
         this.confined = new PairIndex();
+        this.stated = new PairIndex();
         this.trusted = new PairIndex();
         this.promises = createList<ThreadPromise>();
         this.copyRights = new PairIndex();
@@ -262,6 +264,18 @@ export class TypeBounds {
 
     threadBoundClass(owner: DeclarationId): boolean {
         return this.confined.lookup(owner.position, 0) !== null;
+    }
+
+    stateThread(this: mut<TypeBounds>, owner: DeclarationId, capability: ThreadCapability): void {
+        this.stated.insert(owner.position, capability.send ? 1 : 0, 0);
+    }
+
+    statesThread(owner: DeclarationId, capability: ThreadCapability): boolean {
+        const promise: borrow<ThreadPromise | null> = this.promise(owner, capability);
+        if (promise !== null) {
+            return promise.count() === 0;
+        }
+        return this.stated.lookup(owner.position, capability.send ? 1 : 0) !== null;
     }
 
     trust(

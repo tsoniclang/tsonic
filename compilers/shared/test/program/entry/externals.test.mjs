@@ -206,8 +206,55 @@ test("promises apply to the class independently of native requests", () => {
         const type = api.closedType(program, name);
         assert.equal(api.classConditions(program, type, true), send);
         assert.equal(api.classConditions(program, type, false), share);
-        assert.deepEqual(proofs(program, name), [name === "A<int32>", false]);
+        assert.deepEqual(proofs(program, name), [name === "A<int32>" || name === "C", name === "B" || name === "C"]);
     }
+});
+
+test("a closed class publishes its stated proofs without a native use, never an unstated structural capability", () => {
+    const program = compile(
+        `class Both implements Send, Sync {}
+class OnlySend implements Send {}
+class OnlySync implements Unsafe<Sync> {}
+class Derived {}
+export function run(a: Both, b: OnlySend, c: OnlySync, d: Derived): void {}`,
+        { native: "", named: [] },
+    );
+    assert.deepEqual(proofs(program, "Both"), [true, true]);
+    assert.deepEqual(proofs(program, "OnlySend"), [true, false]);
+    assert.deepEqual(proofs(program, "OnlySync"), [false, true]);
+    assert.deepEqual(proofs(program, "Derived"), [false, false]);
+});
+
+test("a checked service publishes each stated capability through fields up to the trusted owner", () => {
+    const program = compile(
+        `class State implements Unsafe<Send>, Unsafe<Sync> {
+            readonly data: UnsafeCell<int32>;
+            constructor(value: int32) { this.data = enclose(value); }
+        }
+        class Wrapper {
+            readonly state: State;
+            constructor(state: owned<State>) { this.state = move(state); }
+        }
+        class Service implements Send, Sync {
+            readonly wrapper: Wrapper;
+            constructor(wrapper: owned<Wrapper>) { this.wrapper = move(wrapper); }
+        }
+        class Transfer<T extends Send> implements Send {
+            readonly value: T;
+            constructor(value: owned<T>) { this.value = move(value); }
+        }
+        class Payload {}
+        class Unstated {}
+        export function start(s: Service, t: Transfer<Payload>, u: Unstated): void {}`,
+        { native: "", named: [] },
+    );
+    for (const name of ["Service", "Wrapper", "State"]) {
+        assert.deepEqual(proofs(program, name), [true, true], name);
+    }
+    assert.deepEqual(proofs(program, "UnsafeCell<int32>"), [false, false]);
+    assert.deepEqual(proofs(program, "Transfer<Payload>"), [true, false]);
+    assert.deepEqual(proofs(program, "Payload"), [true, false]);
+    assert.deepEqual(proofs(program, "Unstated"), [false, false]);
 });
 
 test("an external operation publishes the premises of exactly its declared bounds, including forwarded ones", () => {
@@ -235,7 +282,7 @@ test("native proofs follow closed fields and each premise of a trusted condition
     const native = "export declare function use<T extends Send>(x: T): void;";
     const program = compile(
         `import { use } from "./native";
-class Data implements Unsafe<Send> {}
+class Data {}
 class Local implements ThreadBound {}
 class Lock<T> implements Unsafe<Sync, Send<T>> {
     readonly data: UnsafeCell<T>;
@@ -262,8 +309,8 @@ export function run(s: Shared<Signals<Lock<Data>>>, unused: Lock<Local>): void {
 
 test("a Send closure publishes each capture and the exact conditional premises without a native type argument", () => {
     const program = compile(
-        `class Data implements Unsafe<Send> {}
-class Other implements Unsafe<Send> {}
+        `class Data {}
+class Other {}
 class Local implements ThreadBound {}
 class Lock<T> implements Unsafe<Sync, Send<T>> {
     readonly data: UnsafeCell<T>;
@@ -290,8 +337,8 @@ export function make(s: owned<Shared<Lock<Data>>>, second: owned<Other>, unused:
 
 test("a shared callable publishes Sync for its environment but an ordinary capture publishes neither bound", () => {
     const program = compile(
-        `class Visible implements Unsafe<Sync> {}
-class Private implements Unsafe<Sync> {}
+        `class Visible {}
+class Private {}
 function see<T>(value: T): void {}
 export function shared(value: owned<Visible>): (() => void) & Sync {
     return move((): void => { see(value); });
@@ -309,7 +356,7 @@ test("the closure of a native class bound terminates on recursive fields and ski
     const native = "export declare class Holder<T extends Sync> { private items: T[]; }";
     const program = compile(
         `import { Holder } from "./native";
-class Item implements Unsafe<Sync> {}
+class Item {}
 class Empty {}
 class Chain {
     next: Chain[];

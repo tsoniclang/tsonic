@@ -74,7 +74,9 @@ export function main(): void {
 
 const { applications, runApplication } = await import("../../../../tests/programs/applications/run.mjs");
 for (const name of applications) {
-    test("shared application " + name, () => runApplication(name, runProgram));
+    test("shared application " + name, () =>
+        runApplication(name, (files, args) => runProgram(files, args, name === "mixed")),
+    );
 }
 
 test("one million ended awaits and a thousand nested tasks", () => {

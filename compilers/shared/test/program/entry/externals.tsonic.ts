@@ -654,6 +654,20 @@ function deniedJobEnds(code: Verified, job: Id<Slot>): boolean {
     return false;
 }
 
+export function jobIssueStart(program: Program): uint32 | null {
+    let choices = createList<Choice>();
+    appendRow<Choice>(choices, new ById(new Id<Entry>(0)));
+    const selected = select(program, choices);
+    if (!is<SelectionIssue>(selected)) {
+        throw new Error("Expected the job to be unresolved");
+    }
+    const site = selected.site;
+    if (selected.position !== null || selected.related !== null || site === null || site.source !== "entry.ts") {
+        throw new Error("Job failed outside its own call");
+    }
+    return site.start;
+}
+
 export function jobs(program: Program, later: boolean): string {
     let choices = createList<Choice>();
     appendRow<Choice>(choices, new ById(new Id<Entry>(0)));
