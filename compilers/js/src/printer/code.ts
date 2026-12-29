@@ -25,15 +25,7 @@ import {
     type YieldValue,
 } from "../tree/expression.js";
 import { type Intrinsic } from "../tree/intrinsic.js";
-import {
-    FloatLiteral,
-    IntegerLiteral,
-    type Keyword,
-    PatternLiteral,
-    TextLiteral,
-    TruthLiteral,
-    WideLiteral,
-} from "../tree/literal.js";
+import { FloatLiteral, IntegerLiteral, type Keyword, TextLiteral, TruthLiteral, WideLiteral } from "../tree/literal.js";
 import { operatorNegate } from "../tree/operator.js";
 import {
     accessStrength,
@@ -304,12 +296,6 @@ export class Code {
         if (is<WideLiteral>(row)) {
             this.out.text(wideText(row));
             return this.out.text("n");
-        }
-        if (is<PatternLiteral>(row)) {
-            this.out.text("/");
-            this.out.text(row.text);
-            this.out.text("/");
-            return this.out.text(row.flags);
         }
         if (is<Unary>(row)) {
             return this.unary(row);

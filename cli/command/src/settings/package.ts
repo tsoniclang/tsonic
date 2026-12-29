@@ -42,7 +42,7 @@ export class Settings {
 }
 
 // Folders are paths from the folder of the package.
-export class Layout implements ImplicitlyCopyable {
+export class Layout implements Copy {
     readonly source: string;
     readonly output: string;
     readonly files: string;
@@ -54,7 +54,7 @@ export class Layout implements ImplicitlyCopyable {
     }
 }
 
-export class Archive implements ImplicitlyCopyable {
+export class Archive implements Copy {
     readonly linux: string | null;
     readonly macos: string | null;
 
@@ -70,7 +70,7 @@ function archivePath(fields: mut<Fields>, system: string): string | null {
         return null;
     }
     const text = path.text;
-    if (staysInside(text) && !cleaned(text).isEmpty && !text.contains(":") && !text.contains("\0")) {
+    if (staysInside(text) && !cleaned(text).isEmpty() && !text.contains(":") && !text.contains("\0")) {
         return cleaned(text);
     }
     fields.refuse(path.at, "An archive is a file inside the declaring package.");
@@ -85,7 +85,7 @@ function archivesOf(fields: mut<Fields>): Map<string, Archive> {
     }
     const keys = table.names();
     for (const key of keys) {
-        if (key.isEmpty) {
+        if (key.isEmpty()) {
             const at = table.place(key);
             table.refuse(at, "An archive needs a name.");
         }
@@ -107,24 +107,64 @@ function archivesOf(fields: mut<Fields>): Map<string, Archive> {
     return move(result);
 }
 
+export class Slash {
+    readonly module: TextValue;
+    readonly exported: TextValue;
+
+    constructor(module: owned<TextValue>, exported: owned<TextValue>) {
+        this.module = move(module);
+        this.exported = move(exported);
+    }
+}
+
+function slashOf(fields: mut<Fields>): Slash | null {
+    let object = fields.object("slash");
+    if (object === null) {
+        return null;
+    }
+    for (const key of ["module", "export"]) {
+        if (!object.has(key)) {
+            const at = object.place(key);
+            object.refuse(at, `Missing slash.${key}.`);
+        }
+    }
+    const module = object.text("module");
+    const exported = object.text("export");
+    object.finish();
+    fields.absorb(object);
+    if (module === null || exported === null) {
+        return null;
+    }
+    return new Slash(move(module), move(exported));
+}
+
+export class Profile {
+    readonly list: Span | null;
+    readonly autoImport: TextValue[];
+    readonly slash: Slash | null;
+
+    constructor(fields: mut<Fields>) {
+        this.list = fields.has("autoImport") ? fields.place("autoImport") : null;
+        this.autoImport = modulesIn(fields, "autoImport");
+        this.slash = slashOf(fields);
+    }
+}
+
 // The name of a library, the modules whose names need no import, and those that no other package can import.
 export class Uses {
     readonly name: string | null;
-    readonly list: Span | null;
-    readonly autoImport: TextValue[];
+    readonly profile: Profile;
     readonly internal: TextValue[];
     readonly archives: Map<string, Archive>;
 
     constructor(
         name: string | null,
-        list: Span | null,
-        autoImport: owned<TextValue[]>,
+        profile: owned<Profile>,
         internal: owned<TextValue[]>,
         archives: owned<Map<string, Archive>>,
     ) {
         this.name = name;
-        this.list = list;
-        this.autoImport = move(autoImport);
+        this.profile = move(profile);
         this.internal = move(internal);
         this.archives = move(archives);
     }
@@ -152,7 +192,7 @@ export class Targets {
 
 export function libraryNameIssue(name: string): string | null {
     const first = name.split("/")[0];
-    if (first.isEmpty || first === "." || first === "..") {
+    if (first.isEmpty() || first === "." || first === "..") {
         return "The name of a library cannot begin like a path.";
     }
     return reservedLibraryReason(name);
@@ -192,7 +232,7 @@ function addTarget(fields: mut<Fields>, names: mut<string[]>, name: string, at: 
             fields.refuse(at, `The target ${name} is there twice.`);
         }
     }
-    names.add(name);
+    names.push(name);
 }
 
 function listed(fields: mut<Fields>, list: ListValue): string[] {
@@ -226,7 +266,7 @@ function targetsOf(fields: mut<Fields>, target: string, own: mut<Value | null>):
     } else {
         fields.refuse(at, "The field targets is a list of names or an object.");
     }
-    if (given && names.count === 0) {
+    if (given && names.len() === 0) {
         fields.refuse(at, "A package has at least one target.");
     }
     return new Targets(move(names), at);
@@ -240,8 +280,8 @@ function pattern(fields: mut<Fields>, name: string, otherwise: string, module: b
         return cleaned(otherwise);
     }
     const text = value.text;
-    const paths = text.split("{path}").count - 1;
-    const targets = text.split("{target}").count - 1;
+    const paths = text.split("{path}").len() - 1;
+    const targets = text.split("{target}").len() - 1;
     const rest = replaced(replaced(text, "{path}", ""), "{target}", "");
     const wanted: uint32 = module ? 1 : 0;
     const right =
@@ -269,8 +309,8 @@ function layoutOf(fields: mut<Fields>, own: mut<Fields>, target: string): Layout
     const common = pattern(fields, "output", outputPattern, false);
     const at = own.has("output") ? own.place("output") : fields.place("output");
     const output = replaced(pattern(own, "output", common, false), "{target}", target);
-    const inside = !source.isEmpty && holds(source, output);
-    if (output.isEmpty || inside || holds(output, source)) {
+    const inside = !source.isEmpty() && holds(source, output);
+    if (output.isEmpty() || inside || holds(output, source)) {
         own.refuse(at, "The field output is a folder that is apart from the package itself and its sources.");
     }
     return new Layout(source, output, files);
@@ -294,7 +334,7 @@ function modulesIn(fields: mut<Fields>, field: string): TextValue[] {
     const rows = fields.texts(field);
     let known = new Set<string>();
     for (const row of rows) {
-        if (!known.add(row.text)) {
+        if (!known.insert(row.text)) {
             fields.refuse(row.at, `The module ${row.text} is there twice.`);
         }
     }
@@ -304,7 +344,7 @@ function modulesIn(fields: mut<Fields>, field: string): TextValue[] {
 function internalOf(fields: mut<Fields>, name: string | null): TextValue[] {
     const at = fields.place("internal");
     const rows = modulesIn(fields, "internal");
-    if (rows.count > 0 && name === null) {
+    if (rows.len() > 0 && name === null) {
         fields.refuse(at, "Only a package with a name has modules that others cannot import.");
     }
     for (const row of rows) {
@@ -350,10 +390,9 @@ export function readSettings(
     const name = nameOf(fields);
     const layout = layoutOf(fields, own, target);
     const main = mainOf(fields, layout.source);
-    const list = fields.has("autoImport") ? fields.place("autoImport") : null;
-    const autoImport = modulesIn(fields, "autoImport");
+    const profile = new Profile(fields);
     const internal = internalOf(fields, name);
-    const uses = new Uses(name, list, move(autoImport), move(internal), archivesOf(fields));
+    const uses = new Uses(name, move(profile), move(internal), archivesOf(fields));
     fields.finish();
     fields.absorb(own);
     if (!findings.fields(file, fields)) {

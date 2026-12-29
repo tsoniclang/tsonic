@@ -1,7 +1,6 @@
 import {
     Fault as HostFault,
     fault as readFault,
-    claim as HostClaim,
     damaged as HostDamaged,
     stack as HostStack,
 } from "./native/diagnostics.js";
@@ -23,10 +22,22 @@ attr(native({ binds: readFault, thread: "any", requires: "nothing", fails: false
 });
 export declare function fault(error: Error): Fault | null;
 
-attr(native({ binds: HostClaim, thread: "any", requires: "nothing", fails: false, reenters: false }), {
+attr(
+    native({ runtime: "failure.host", thread: "any", requires: "nothing", fails: true, ends: false, reenters: false }),
+    {
+        kind: native({ escapes: "no" }),
+        code: native({ escapes: "no" }),
+        message: native({ escapes: "no" }),
+        place: native({ escapes: "no" }),
+    },
+);
+export declare function raise(kind: uint32 | null, code: int32 | string | null, message: string, place: string): never;
+
+attr(native({ runtime: "failure.claim", thread: "any", requires: "nothing", fails: false, reenters: false }), {
     error: native({ escapes: "no", writes: ["contents", "none"] }),
 });
 export declare function claim(error: mut<Error>): boolean;
+
 attr(native({ binds: HostDamaged, thread: "any", requires: "nothing", fails: false, reenters: false }));
 export declare function damaged(message: string): never;
 attr(native({ binds: HostStack, thread: "any", requires: "nothing", fails: true, reenters: false }));

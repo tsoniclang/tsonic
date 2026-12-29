@@ -1,7 +1,7 @@
 // The values in a file of settings, each with its place.
 
 // Offsets in units of 16 bits.
-export class Span implements ImplicitlyCopyable {
+export class Span implements Copy {
     readonly start: uint32;
     readonly end: uint32;
 

@@ -54,17 +54,6 @@ export class FloatLiteral implements ImplicitlyCopyable {
     }
 }
 
-// A pattern between slashes, and its flags in the order of the alphabet.
-export class PatternLiteral implements ImplicitlyCopyable {
-    readonly text: string;
-    readonly flags: string;
-
-    constructor(text: string, flags: string) {
-        this.text = text;
-        this.flags = flags;
-    }
-}
-
 class Keyword implements ImplicitlyCopyable {
     readonly text: string;
     readonly strength: uint32;

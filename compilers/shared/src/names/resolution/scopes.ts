@@ -215,6 +215,14 @@ export class Bindings {
         return site === null ? null : new Id<Node>(site);
     }
 
+    bindNative(this: mut<Bindings>, id: DeclarationId, position: uint32): void {
+        this.providers.insert(id.position, 2, position);
+    }
+
+    boundNative(id: DeclarationId): uint32 | null {
+        return this.providers.lookup(id.position, 2);
+    }
+
     provide(this: mut<Bindings>, id: DeclarationId, source: DeclarationId): void {
         this.providers.insert(id.position, 1, source.position);
     }

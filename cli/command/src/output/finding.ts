@@ -39,27 +39,27 @@ export class Findings {
     }
 
     none(): boolean {
-        return this.rows.count === 0;
+        return this.rows.len() === 0;
     }
 
     add(this: mut<Findings>, path: string, code: string, sentence: string): void {
-        this.rows.add(new Finding(path, null, code, sentence, null));
+        this.rows.push(new Finding(path, null, code, sentence, null));
     }
 
     at(this: mut<Findings>, file: FileText, code: string, span: Span, sentence: string): void {
-        this.rows.add(new Finding(file.path, placeIn(file.text, span.start), code, sentence, null));
+        this.rows.push(new Finding(file.path, placeIn(file.text, span.start), code, sentence, null));
     }
 
     wrong(this: mut<Findings>, file: FileText, wrong: Wrong): void {
         const related = wrong.related;
         const other: Place | null = related === null ? null : placeIn(file.text, related.start);
-        this.rows.add(new Finding(file.path, placeIn(file.text, wrong.at.start), wrong.code, wrong.sentence, other));
+        this.rows.push(new Finding(file.path, placeIn(file.text, wrong.at.start), wrong.code, wrong.sentence, other));
     }
 
     // All mistakes of the fields in the order of their places. The result says whether there is none.
     fields(this: mut<Findings>, file: FileText, fields: Fields): boolean {
         let after: uint32 | null = null;
-        for (let count: uint32 = 0; count < fields.wrongs.count;) {
+        for (let count: uint32 = 0; count < fields.wrongs.len();) {
             const next = following(fields.wrongs, after);
             if (next === null) {
                 break;
@@ -73,7 +73,7 @@ export class Findings {
             }
             after = next;
         }
-        return fields.wrongs.count === 0;
+        return fields.wrongs.len() === 0;
     }
 }
 

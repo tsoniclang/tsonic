@@ -106,6 +106,10 @@ function releasable(headers: Headers, type: TypeId): boolean {
 // The id that a target gave to the declaration, or null.
 export function externalId(bindings: Bindings, declaration: DeclarationId): string | null {
     const items: borrow<Items> = bindings.syntax().items;
+    const symbol = bindings.boundNative(declaration);
+    if (symbol !== null) {
+        return items.binding(symbol).id;
+    }
     const position = items.placed(bindings.definition(bindings.provider(declaration) ?? declaration).position);
     return position === null ? null : items.at(position).id;
 }

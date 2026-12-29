@@ -1,3 +1,4 @@
+import { inlineDeclarations } from "../../../../../shared/test/program/build.mjs";
 import assert from "node:assert/strict";
 import { createRequire } from "node:module";
 import { join } from "node:path";
@@ -132,8 +133,12 @@ async function describedProgram(source, text, rules) {
             source: (instance, module) => ({
                 instance,
                 module,
-                bytes: Buffer.from(text),
-                named: Object.entries(rules),
+                bytes: Buffer.from(
+                    inlineDeclarations(
+                        text,
+                        Object.entries(rules).map(([name, facts]) => ({ name, facts })),
+                    ),
+                ),
             }),
         }),
     );

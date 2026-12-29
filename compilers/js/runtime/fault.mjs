@@ -1,68 +1,27 @@
-// A generated project's runtime is private to its output directory.
-let makeReport, kinds;
-export function installFailure(factory, tags) {
-    makeReport = factory;
-    kinds = tags;
-}
-
-const codes = {
-    ENOENT: "NotFound",
-    ENOTDIR: "NotDirectory",
-    EACCES: "PermissionDenied",
-    EPERM: "PermissionDenied",
-    EEXIST: "AlreadyExists",
-    EISDIR: "IsDirectory",
-    ENOTEMPTY: "DirectoryNotEmpty",
-    EINVAL: "InvalidInput",
-    EROFS: "ReadOnlyFilesystem",
-    EXDEV: "CrossesDevices",
-    ELOOP: "TooManyLinks",
-    EBUSY: "Busy",
-    ENAMETOOLONG: "NameTooLong",
-    ENOSPC: "NoSpace",
-    EMFILE: "TooManyOpenFiles",
-    ENFILE: "SystemFileLimit",
-    ENOBUFS: "NoBuffers",
-    ENOMEM: "OutOfMemory",
-    EAFNOSUPPORT: "FamilyUnsupported",
-    EADDRNOTAVAIL: "AddressUnavailable",
-    ECONNREFUSED: "ConnectionRefused",
-    EAGAIN: "WouldBlock",
-    EWOULDBLOCK: "WouldBlock",
-    EPIPE: "BrokenPipe",
-};
-
-function detail(code) {
-    if (code === null || kinds === undefined) {
-        return null;
-    }
-    const name = Object.hasOwn(codes, code) ? codes[code] : "Other";
-    const tag = kinds[name] ?? kinds.Other;
-    return tag === undefined ? null : { kind: { tag, value: {} }, nativeCode: code };
-}
-
-// The report belongs to the error. A detail read gets its own snapshot.
-export function failureDetail(error) {
-    const value = error.report?.detail;
-    return value == null ? null : { kind: { tag: value.kind.tag, value: {} }, nativeCode: value.nativeCode };
-}
-
+// A trigger belongs to the error, including through catch and rethrow.
 export function claimFailure(base, key) {
-    const report = base[key].report;
-    if (report.offered) {
+    const error = base[key];
+    if (error.offered) {
         return false;
     }
-    report.offered = true;
+    error.offered = true;
     return true;
+}
+
+export function raiseFailure(kind, code, text, place) {
+    const error = new Failure(text, place, undefined, code);
+    error.kind = kind;
+    throw error;
 }
 
 // Node uses the class name in the uncaught error line.
 export const Failure = class Error extends globalThis.Error {
     constructor(text, place = "", options, code = null) {
         super(text, options);
-        if (makeReport !== undefined) {
-            this.report = makeReport(text, place, detail(code));
-        }
+        this.place = place;
+        this.code = code;
+        this.kind = null;
+        this.offered = false;
     }
 };
 

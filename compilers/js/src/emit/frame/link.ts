@@ -14,7 +14,6 @@ import type {
 } from "@core/storage/key";
 import type { Origin } from "@core/storage/origin";
 import { appendRow, createList, type List, popRow, rowAt, rowCount } from "@platform/list";
-import type { PatternText } from "@patterns/pattern";
 import type { Module } from "@program/rows/boundary";
 import { Refusal, siteOf } from "@program/targets/refusal";
 import type { Program } from "@program/rows/program";
@@ -30,7 +29,7 @@ import { accessNamed, type LibraryExport } from "../../selection/library.js";
 import { constantName, ImportLink, type Links } from "../../selection/links.js";
 import { Binding } from "../../tree/binding.js";
 import { type Expression, FieldValue, ObjectBuild, Reference } from "../../tree/expression.js";
-import { PatternLiteral, TextLiteral } from "../../tree/literal.js";
+import { TextLiteral } from "../../tree/literal.js";
 import { Mark } from "../../tree/mark.js";
 import { ConstantItem, Import, type ModuleItem } from "../../tree/module.js";
 import { Tree } from "../../tree/tree.js";
@@ -100,9 +99,6 @@ export class Link {
     private libraryNames: TextIndex;
     private libraryBindings: IdList<Binding>;
     private siteBinding: Id<Binding> | null;
-    // The patterns by their flags and text, each written once.
-    private patternNames: TextIndex;
-    private patternBindings: IdList<Binding>;
     private instances: Known;
     private constants: Known;
     private externals: Known;
@@ -139,8 +135,6 @@ export class Link {
         this.libraryNames = new TextIndex(0xffff_fff0);
         this.libraryBindings = new IdList<Binding>();
         this.siteBinding = null;
-        this.patternNames = new TextIndex(0xffff_fff0);
-        this.patternBindings = new IdList<Binding>();
         this.instances = new Known();
         this.constants = new Known();
         this.externals = new Known();
@@ -292,26 +286,6 @@ export class Link {
         const run = this.tree.fields.run(fields);
         const value: Id<Expression> = this.tree.expressions.add(new ObjectBuild(run, null));
         this.item(new ConstantItem(binding, value));
-        return binding;
-    }
-
-    // The constant of the module with this pattern.
-    pattern(this: mut<Link>, value: PatternText): Id<Binding> {
-        const flags = concat(
-            concat("dg", value.flags.ignoresCase ? "i" : ""),
-            concat(value.flags.everyLine ? "m" : "", value.flags.dotAll ? "su" : "u"),
-        );
-        const position = this.patternNames.intern(concat(concat(flags, "/"), value.text));
-        if (position === null) {
-            throw new Error("Too many patterns");
-        }
-        if (position < this.patternBindings.count()) {
-            return this.patternBindings.at(position);
-        }
-        const binding = this.declare("pattern");
-        this.patternBindings.append(binding);
-        const literal = this.tree.expressions.add(new PatternLiteral(value.text, flags));
-        this.item(new ConstantItem(binding, literal));
         return binding;
     }
 
