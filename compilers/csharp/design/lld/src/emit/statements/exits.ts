@@ -1,3 +1,4 @@
+import type { ImplicitlyCopyable } from "@platform/core";
 import type { Break, Continue } from "../../tree/statement.js";
 import { design } from "../../../design.js";
 import type { StatementRef } from "@core/bodies/structure";
