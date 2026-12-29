@@ -167,6 +167,8 @@ remains reusable when its full key still matches.
    replacements, failed ends, close and residual work. Preserve the same
    exits and first-fault locations through native representation choices.
 
+Use `facts.dispatch.callable(i)` for each link below `count()` to obtain the callable type and its selected body number or external identity. Skip other destinations. Use `callableCount()`, `supplierType(i)` and `seenType(i)` for the distinct direct widening pairs. Shared owns dispatch node numbers. Use `facts.kernels.additionalHosts()` for the extra host numbers, `facts.contents.owned()` to propagate native storage requirements through ownership, and `Supply.at` and `Supply.repeated` to match selected external demands to supplied links.
+
 ## Common writer outline
 
 Use this outline below each compiler's `src/emit`. The [five reads](bodies.md#2-interface) are the complete body interface. Names in the right column are functions. A row with several functions groups closely related operations. The names apply to JavaScript, Mojo, Rust and C# wherever the work is the same. Native tree building, type layout, ABI, adapters, runtime, names and printing remain local to the target.
@@ -205,6 +207,12 @@ Follow every supplied `Outcomes.replacement` once at its phase, including ends o
 
 Every row of a finalizer's `Sequence.enter` continues locally without transfer work, so a native `finally` that preserves the pending transfer runs `Region.initial` once on entry and follows the body's events in their active context.
 When an event inside that finalizer has several native groups, select the group by the innermost active `Waiting.entry` in each original row's context, which is present and unique to one group at that event.
+
+### Checking emitted outcomes
+
+Start one `body.emission()` record in the writer frame. Its obligations come from the selected rows independently of writer visits. At the operation handling a signal call `handle(event, row, signal, how)` for that one signal. Record explicit work with `writtenSignal`, a transfer or fallthrough supplied by the target with `nativeSignal`, and a checked impossible outcome with `impossibleSignal`. Use the checked index or the actual native group for that event. A read, preflight pass or group comparison discharges nothing. In particular a direct failure decision never covers replacement.
+
+Call `check()` before accepting every emitted body, including suspended bodies and device code. An unhandled non-null outcome is a compiler error. Keep the negative test that reads all signals and skips just the replacement of a clearing call, and compare actual ordered cleanup independently.
 
 ## Types and instructions
 

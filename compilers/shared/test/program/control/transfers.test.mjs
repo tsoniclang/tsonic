@@ -9,6 +9,7 @@ import { terminalClear, loopClear, waitClear, protectedClear } from "./guards.mj
 import { priorAssignments, fieldAssignments } from "./history.mjs";
 import { specializedStores } from "./specialization.mjs";
 import { partialConstructor, listOperations, zeroFill } from "./shortening.mjs";
+import { emissionCoverage } from "./emission.mjs";
 
 let api;
 before(async () => {
@@ -34,6 +35,8 @@ test("a failed clear ends the partial receiver and then the unconsumed construct
     partialConstructor(api));
 test("resize, indexed replacement and pop have separate release sites", () => listOperations(api));
 test("a zero fill owns no previous element", () => zeroFill(api));
+test("handling one signal covers exactly its own selected rows, irrespective of planning reads", () =>
+    emissionCoverage(api));
 
 function compile(text, driver = null) {
     const select = compileEntries(api, text, driver);

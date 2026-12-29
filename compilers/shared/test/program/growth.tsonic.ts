@@ -1,6 +1,6 @@
 import { AppendRange, Construct } from "../../src/core/bodies/expressions.js";
 import { Child } from "../../src/core/bodies/links.js";
-import { Store } from "../../src/core/bodies/statements.js";
+import { Store, StorePoints } from "../../src/core/bodies/statements.js";
 import { BodyStamp, ExpressionRef, Point, StatementRef } from "../../src/core/bodies/structure.js";
 import { Verified } from "../../src/core/bodies/verified.js";
 import { type borrow, Error, is, type uint32 } from "../../src/platform/core.js";
@@ -143,8 +143,7 @@ export function growthLink(change: uint32): boolean {
         new Store<Child>(
             new Child(place, ownedPassing, select, null),
             new Child(list, ownedPassing, replace, null),
-            replace,
-            install,
+            new StorePoints(replace, install),
             null,
             null,
         ),

@@ -5,9 +5,7 @@ import {
     Action,
     type ActionId,
     ByFlag,
-    Empty,
     EndRemaining,
-    FailedEnd,
     FirstStore,
     Flag,
     FlagChange,
@@ -18,26 +16,23 @@ import {
     Replace,
     RunEnd,
     Select,
-    Shorten,
     Start,
     type StartId,
-    Suspend,
 } from "../../../src/core/bodies/release.js";
 import type { Child } from "../../../src/core/bodies/links.js";
 import { Store, Update } from "../../../src/core/bodies/statements.js";
 import { StatementRef } from "../../../src/core/bodies/structure.js";
 import type { Verified } from "../../../src/core/bodies/verified.js";
 import { Value } from "../../../src/core/bodies/ways.js";
-import type { OperationRow } from "../../../src/core/operations/operation.js";
 import { Cleanup } from "../../../src/core/storage/layout.js";
-import { type ScopeId, ScopeMark } from "../../../src/core/storage/marks.js";
+import { ScopeMark } from "../../../src/core/storage/marks.js";
 import { Place } from "../../../src/core/storage/place.js";
 import { is, move, type mut, type uint32 } from "../../../src/platform/core.js";
 import { type List, rowAt, rowCount } from "../../../src/platform/list.js";
-import type { Outline } from "../../../src/program/rows/outline.js";
 import type { Program } from "../../../src/program/rows/program.js";
-import type { Region } from "../../../src/program/targets/control/regions.js";
-import type { Projection, Retained } from "../../../src/program/targets/control/releases.js";
+import { Actions, type Retained } from "../../../src/program/targets/control/exits.js";
+import { carriesWork } from "../../../src/program/targets/control/signals.js";
+import { Flags, Initializations } from "../../../src/program/targets/control/flags.js";
 import { TypeRow } from "../../../src/types/rows/type-rows.js";
 
 // Compare requests in their original domains. A place and a step at the same
@@ -284,26 +279,30 @@ class Expected {
         return this.flags.at(id.position) !== 0;
     }
 
-    check(code: Verified, view: Projection): string | null {
+    check(code: Verified, actions: Actions, view: Flags): string | null {
         for (let i: uint32 = 0; i < code.actionCount(); i += 1) {
             const id = new Id<Action>(i);
-            if (view.work(id) !== (this.work.at(i) !== 0)) {
+            if (actions.work(id) !== (this.work.at(i) !== 0)) {
                 return "different retained action";
             }
-            if (view.fails(id) !== is<Possible>(code.action(id).failure)) {
+            if (actions.fails(id) !== is<Possible>(code.action(id).failure)) {
                 return "different failure";
             }
         }
         for (let i: uint32 = 0; i < code.startCount(); i += 1) {
             const id = new Id<Start>(i);
             const answer = code.answer(id);
+            // Guard changes are indexed even for an impossible start.
+            // Only a possible departure can run them. Check the full
+            // change index independently below, including impossible starts.
             const needed =
                 is<Possible>(answer) && (this.starts.at(i) !== 0 || this.needed(code.route(answer.route).first));
-            if (view.matters(id) !== needed) {
+            const visible = carriesWork(code, actions, id) || (is<Possible>(answer) && view.changes(id).count() !== 0);
+            if (visible !== needed) {
                 return "different work at start";
             }
         }
-        if (!this.order(code, view)) {
+        if (!this.order(code, actions, view)) {
             return "different flag scope or order";
         }
         if (!this.changes(code, view)) {
@@ -312,11 +311,11 @@ class Expected {
         return null;
     }
 
-    private order(code: Verified, view: Projection): boolean {
+    private order(code: Verified, actions: Actions, view: Flags): boolean {
         let positions = zeros(code.body.scopeCount());
         for (let i: uint32 = 0; i < code.flagCount(); i += 1) {
             const id = new Id<Flag>(i);
-            if (view.reads(id) !== this.read(id)) {
+            if (actions.reads(id.position) !== this.read(id)) {
                 return false;
             }
             if (!this.read(id)) {
@@ -340,7 +339,7 @@ class Expected {
 
     // Compute each change's rank from its peers. Guarded changes must see
     // the entering values even when an unconditional write clears a guard.
-    private changes(code: Verified, view: Projection): boolean {
+    private changes(code: Verified, view: Flags): boolean {
         let count: uint32 = 0;
         for (let i: uint32 = 0; i < code.startCount(); i += 1) {
             count += view.changes(new Id<Start>(i)).count();
@@ -387,146 +386,11 @@ class Expected {
     }
 }
 
-// Ascend the enclosing operations instead of using the implementation's
-// interval calculation. A start in a child block protects its parent operation.
-function inside(outline: Outline, region: Region, start: Start): boolean {
-    const site = start.site;
-    const op = is<Edge>(site)
-        ? site.operation
-        : is<Replace>(site)
-          ? site.write
-          : is<Shorten>(site)
-            ? site.call
-            : is<Suspend>(site)
-              ? site.operation
-              : null;
-    if (op === null) {
-        return true;
-    }
-    let spot = outline.spot(op);
-    while (spot.block !== region.block.position) {
-        const parent = outline.owner(spot.block);
-        if (parent === 0) {
-            return true;
-        }
-        spot = outline.spot(new Id<OperationRow>(parent - 1));
-    }
-    return region.first <= spot.position && spot.position < region.after;
-}
-
-function belongs(code: Verified, outline: Outline, id: StartId, scope: ScopeId): boolean {
-    const site = code.start(id).site;
-    if (is<FailedEnd>(site) && code.action(site.action).scope.same(scope)) {
-        return true;
-    }
-    if (is<Empty>(site)) {
-        const local = outline.scopeOf(site.block.position);
-        if (local !== null && local.same(scope)) {
-            return true;
-        }
-    }
-    const exits = code.exits(id);
-    for (let i: uint32 = 0; i < exits.count; i += 1) {
-        if (code.exit(code.at(exits, i)).scope.same(scope)) {
-            return true;
-        }
-    }
-    return false;
-}
-
-function partition(code: Verified, region: Region): boolean {
-    let seen = zeros(code.routeCount());
-    for (let i: uint32 = 0; i < rowCount(region.cases); i += 1) {
-        const item = rowAt(region.cases, i);
-        if (item.number !== i || item.starts.count() === 0 || !mark(seen, item.answer.route.position)) {
-            return false;
-        }
-        for (let j: uint32 = 0; j < item.starts.count(); j += 1) {
-            const answer = code.answer(item.starts.at(j));
-            if (!is<Possible>(answer) || !answer.route.same(item.answer.route)) {
-                return false;
-            }
-        }
-    }
-    return true;
-}
-
-function interval(code: Verified, outline: Outline, view: Projection, scope: ScopeId): string | null {
-    const region = view.region(scope);
-    let starts = zeros(code.startCount());
-    let exits = zeros(code.startCount());
-    if (region !== null) {
-        const block = outline.scope(scope);
-        if (region.block.position !== block || region.first > region.after || region.after > outline.size(block)) {
-            return "bad interval";
-        }
-        if (!partition(code, region)) {
-            return "bad case partition";
-        }
-        for (let i: uint32 = 0; i < rowCount(region.cases); i += 1) {
-            const item = rowAt(region.cases, i);
-            for (let j: uint32 = 0; j < item.starts.count(); j += 1) {
-                if (!mark(starts, item.starts.at(j).position)) {
-                    return "start appears twice";
-                }
-            }
-        }
-        for (let i: uint32 = 0; i < region.exits.count(); i += 1) {
-            if (!mark(exits, region.exits.at(i).position)) {
-                return "boundary appears twice";
-            }
-        }
-    }
-    let first: uint32 | null = null;
-    for (let i: uint32 = 0; i < code.startCount(); i += 1) {
-        const id = new Id<Start>(i);
-        const answer = code.answer(id);
-        if (!is<Possible>(answer) || !belongs(code, outline, id, scope)) {
-            if (starts.at(i) !== 0 || exits.at(i) !== 0) {
-                return "foreign start";
-            }
-            continue;
-        }
-        const start = code.start(id);
-        const site = start.site;
-        if (region === null) {
-            if (view.matters(id) || is<FailedEnd>(site)) {
-                return "unprotected departure";
-            }
-            if (first !== null && first !== answer.route.position) {
-                return "missing distinct cases";
-            }
-            first = answer.route.position;
-            continue;
-        }
-        if (starts.at(i) === 0 || !inside(outline, region, start)) {
-            return "uncovered departure";
-        }
-        const boundary = is<Empty>(site) || (is<Edge>(site) && site.way.same(wayCompleted));
-        if (boundary !== (exits.at(i) !== 0)) {
-            return "different boundary transfers";
-        }
-    }
-    return null;
-}
-
-export function compareStorage(
-    program: Program,
-    code: Verified,
-    outline: Outline,
-    list: List<Retained>,
-    view: Projection,
-): string | null {
+// Individual proof actions, flags and remaining parts are below the
+// binding-based target interface. Check their demand graph directly.
+export function compareStorage(program: Program, code: Verified, list: List<Retained>): string | null {
     const expected = new Expected(program, code, list);
-    const mismatch = expected.check(code, view);
-    if (mismatch !== null) {
-        return mismatch;
-    }
-    for (let i: uint32 = 0; i < code.body.scopeCount(); i += 1) {
-        const problem = interval(code, outline, view, new Id<ScopeMark>(i));
-        if (problem !== null) {
-            return problem;
-        }
-    }
-    return null;
+    const actions = new Actions(program, code, list, null);
+    const flags = new Flags(code, actions, new Initializations(code));
+    return expected.check(code, actions, flags);
 }

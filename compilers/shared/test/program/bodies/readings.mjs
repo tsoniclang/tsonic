@@ -267,6 +267,41 @@ export function switchSubjects(api) {
     }
 }
 
+export function callableLinks(api) {
+    const source = `
+        import { attr, native } from "lang:attributes";
+        attr(native({ fails: false, reenters: false, thread: "program", requires: "nothing" }));
+        declare function outside(): int32;
+        interface Shape { size(this: this): int32; }
+        class Box implements Shape { constructor() {} size(this: Box): int32 { return 1; } }
+        function use(f: () => int32): int32 { return f(); }
+        function first(): int32 { return 4; }
+        function second(): int32 { return 5; }
+        export function run(n: int32): int32 {
+            const box: Shape = new Box();
+            return box.size() + use(first) + use(first) + use(outside) + use((): int32 => n);
+        }
+        export function other(): int32 { return use(second); }
+    `;
+    for (const root of ["run", "other"]) {
+        const assembly = checked(api, { library: true, source });
+        const selected = api.textSelection(assembly, root);
+        const use = api.textBody(selected, "use", null);
+        const type = api.textBinding(use, use.signature.parameters[0].position).type;
+        const links = api.callableLinks(selected);
+        const names = [];
+        for (const link of links) {
+            if (link !== null) {
+                assert.deepEqual(link.type, type);
+                names.push(api.supplierName(assembly, selected, link));
+            }
+        }
+        assert.deepEqual(names.sort(), root === "run" ? ["closure", "first", "outside"] : ["second"]);
+        assert.equal(links.length - names.length, root === "run" ? 1 : 0);
+        assert.throws(() => api.pastCallable(selected));
+    }
+}
+
 export function callablePairs(api) {
     const source = `
         function use(f: () => int32): int32 { return f(); }

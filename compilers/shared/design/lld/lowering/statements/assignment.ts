@@ -14,7 +14,11 @@ import type { Frame } from "../frame/frame.js";
  * Keep declaration and initialization distinct. Select a store destination
  * before its value. Preserve that place on the statement even when
  * the right operand never returns. Record replacement independently from installation so a
- * failed end follows its actual continuation. A closed numeric Update owns
+ * failed end follows its actual continuation. Close a store with the
+ * prepared write including the checked view. When the right side
+ * never returns, keep the selection, old operand and both points on
+ * the statement without emitting a write.
+ * A closed numeric Update owns
  * the old observation and its exact copy binding, right child, checked or wrapping compute, replacement
  * and install. For open arithmetic, text extension and an operator call bind
  * the selected location once and store the OpenScalar, Interpolate or Call
