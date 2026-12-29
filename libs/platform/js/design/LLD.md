@@ -129,8 +129,8 @@ Use a notification handle for the caller executor. Its only public
 operation queues a turn on Node. Clear its callback at retirement.
 There is one common drive callback per executor. Call it on the owner
 with the idle flag and its executor. A false result ends the watch.
-Use a single one-shot Node timer for a positive timeout and a process
-claim for an indefinite live wait at idle. Release that claim on the
-next host callback. A beforeExit listener asks the drive to recheck
-liveness. Keep no ticket, subscription or task state in the host.
+Use a single one-shot Node timer for a positive timeout. Otherwise
+a beforeExit listener lets the drive retire remaining work. Set exit
+status 13 when the drive reports an unfinished main. Do not manufacture
+a live handle for an indefinite wait. Keep no ticket, subscription or task state in the host.
 Use the monotonic clock in nanoseconds for deadlines.

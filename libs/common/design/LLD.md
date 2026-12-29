@@ -2014,7 +2014,9 @@ On JavaScript install one callback on the executor. A post to the inbox
 requests a host turn. A local change to readiness or liveness requests
 the same turn. Drain ready work, arm only the earliest deadline and give
 control back to Node. An empty set of live claims permits retirement
-only at host idle, after ready promises. Recheck questions there and on
-the next host callback. Retire the inbox before returning completion.
+only at host idle, after ready promises. Recheck questions there.
+At beforeExit a pending main without a producer or a deadline sets the
+Node exit status to 13. Retire the remaining work. A host operation that
+can still deliver must keep its own handle referenced. Retire the inbox before returning completion.
 Late posts see the closed inbox. Retire executor slots after the last
 callback has returned.
