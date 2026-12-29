@@ -8,6 +8,8 @@ import type { Arena } from "../../base/identity/arena.js";
 import { Id } from "../../base/identity/id.js";
 import type { Block } from "../../core/storage/block.js";
 import { type Body } from "../../core/bodies/body.js";
+import { Occurrences } from "./occurrences.js";
+import type { BodyStamp, Phase, Point, StatementRef } from "../../core/bodies/structure.js";
 import { Builder } from "../../core/bodies/builder.js";
 import type { CopyTarget, EvaluationTarget, Target } from "../../core/operations/call.js";
 import type { Constant, ConstantId } from "../../core/storage/constant.js";
@@ -101,11 +103,18 @@ export class Frame {
     readonly targets: borrow<Targets, targets>;
     constants: mut<Arena<Constant>, constants>;
     builder: Builder;
+    /** [lld] Direct child results pending attachment in this activation. */
+    occurrences: Occurrences;
     readonly fragment: boolean;
     readonly output: BodyResult;
     readonly object: SlotId | null;
 
+    /** [lld]
+     * Start one independent builder and occurrence stack per activation.
+     * Inputs and captures are registered before opening the root sequence.
+     */
     constructor(
+        owner: BodyStamp,
         body: TypedBody | BodyResult,
         around: Surroundings,
         targets: Targets,
@@ -115,6 +124,10 @@ export class Frame {
         design();
     }
 
+    /** [lld]
+     * Save the checked selector of this place within the current proof.
+     * Its reuse is a read of the retained binding, never an occurrence lookup.
+     */
     remember(this: mut<Frame>, element: ExpressionId, step: Id<Step>): void {
         design();
     }
@@ -145,6 +158,16 @@ export class Frame {
         design();
     }
 
+    /** [lld] Pair a new proof loop with its already open loop or traversal statement. */
+    newLoop(this: mut<Frame>): LoopId {
+        design();
+    }
+
+    /** [lld] Resolve break and continue through the same loop identity as the proof. */
+    loopStatement(loop: LoopId): StatementRef {
+        design();
+    }
+
     loop(): LoopId | null {
         design();
     }
@@ -153,6 +176,10 @@ export class Frame {
         design();
     }
 
+    /** [lld]
+     * Allocate both the proof slot and the source binding in its naming
+     * scope. For a pattern, retain the enclosing declaration through its parts.
+     */
     declare(this: mut<Frame>, id: LocalId, local: Local): void {
         design();
     }
@@ -188,6 +215,10 @@ export class Frame {
         design();
     }
 
+    /** [lld]
+     * Start an expression lifetime scope under the current proof scope.
+     * Nested typed occurrences within it have independent references.
+     */
     beginExpression(this: mut<Frame>): void {
         design();
     }
@@ -200,7 +231,20 @@ export class Frame {
         design();
     }
 
-    emit(this: mut<Frame>, origin: Origin, operation: Operation): OperationId {
+    /** [lld]
+     * Create a fresh phase and append its single operation. The emitting
+     * producer chooses the phase while the corresponding occurrence is open.
+     */
+    emit(this: mut<Frame>, origin: Origin, operation: Operation, phase: Phase): OperationId {
+        design();
+    }
+
+    /** [lld]
+     * Share an explicit point among the proof steps for one semantic action.
+     * Each append consumes the next ordinal of that same phase. When a
+     * choice follows both blocks, pass the testing child's reserved point.
+     */
+    emitAt(this: mut<Frame>, origin: Origin, operation: Operation, point: Point): OperationId {
         design();
     }
 
@@ -216,6 +260,10 @@ export class Frame {
         design();
     }
 
+    /** [lld]
+     * Require the root to be complete and return the sealed body. Neither
+     * the temporary child stack nor a typed arena survives this handoff.
+     */
     finish(this: owned<Frame>): Body {
         design();
     }

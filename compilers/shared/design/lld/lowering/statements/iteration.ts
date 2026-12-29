@@ -15,11 +15,17 @@ import { type ExpressionId } from "../../typing/rows/expressions.js";
 import { type Bound, type Iteration, type Relaying } from "../../typing/rows/statements.js";
 import type { Frame } from "../frame/frame.js";
 
+/** [lld]
+ * Build one Traversal, preserving the selected element, scalar, cursor or
+ * producer protocol. Private loop counters need no public index unless a
+ * value, location or required check uses that index.
+ */
 export class Walk implements ImplicitlyCopyable {
     private constructor(origin: Origin, frame: mut<Frame>, scope: ScopeId, source: SlotId, cursor: SlotId | null) {
         design();
     }
 
+    /** [lld] Acquire the source once and keep its support until exhaustion or departure. */
     static open(
         frame: mut<Frame>,
         rows: TypedRows,
@@ -30,19 +36,32 @@ export class Walk implements ImplicitlyCopyable {
         design();
     }
 
+    /** [lld]
+     * Record the request with its advance child, exhaustion and any pending,
+     * resume and close points before delivery. Preserve the actual access mode.
+     */
     step(frame: mut<Frame>, element: TypeId): SlotId {
         design();
     }
 
+    /** [lld] Install the delivered value in its own binding before entering the body. */
     item(frame: mut<Frame>, rows: TypedRows, action: Iteration): void {
         design();
     }
 
+    /** [lld]
+     * Attach the body, the two jump destinations and any actual close child.
+     * Keep normal exhaustion separate from failure, break and producer close.
+     */
     close(frame: mut<Frame>): void {
         design();
     }
 }
 
+/** [lld]
+ * Keep the delegated producer and the transfer of each offered value.
+ * Record the request and suspension before entering the next iteration.
+ */
 export function relay(frame: mut<Frame>, rows: TypedRows, node: NodeId, action: Relaying): void {
     design();
 }

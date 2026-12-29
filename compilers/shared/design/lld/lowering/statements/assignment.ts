@@ -10,6 +10,17 @@ import type { TypedRows } from "../../typing/rows/body.js";
 import { type Combine, Declaration, Extend, Settling, Store, Update } from "../../typing/rows/statements.js";
 import type { Frame } from "../frame/frame.js";
 
+/** [lld]
+ * Keep declaration and initialization distinct. Select a store destination
+ * before its value. Record replacement independently from installation so a
+ * failed end follows its actual continuation. A closed numeric Update owns
+ * the old observation, right child, checked or wrapping compute, replacement
+ * and install. For open arithmetic, text extension and an operator call bind
+ * the selected location once and store the OpenScalar, Interpolate or Call
+ * through it. A conditional store branches on the retained place and evaluates
+ * the value only in the writing arm. Never advance exclusive activation or
+ * repeat a selector, its check or the old read.
+ */
 export function assign(
     frame: mut<Frame>,
     rows: TypedRows,

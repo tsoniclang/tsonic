@@ -18,14 +18,20 @@ export function rootOf(frame: Frame, rows: TypedRows, leaf: ExpressionId): Expre
     design();
 }
 
+/** [lld]
+ * Record the base, single selector and bounds point of this projection.
+ * A second access to a typed projection is a distinct evaluation.
+ */
 export function indexed(frame: Frame, rows: TypedRows, leaf: ExpressionId): boolean {
     design();
 }
 
+/** [lld] Preserve the field position selected on the current base, in path order. */
 export function named(frame: Frame, rows: TypedRows, root: ExpressionId): SlotId | null {
     design();
 }
 
+/** [lld] Represent an indirect access as a projection through the retained loan. */
 export function through(frame: mut<Frame>, slot: SlotId): PlaceId {
     design();
 }

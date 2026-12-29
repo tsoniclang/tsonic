@@ -12,6 +12,10 @@ import type { TypedRows } from "../../typing/rows/body.js";
 import { RecordSource, type RecordValue, type TypedExpression } from "../../typing/rows/expressions.js";
 import type { Frame } from "../frame/frame.js";
 
+/** [lld]
+ * Create one FieldGroup per spread. Bind the source once, including when
+ * every field is replaced. Project its surviving fields in the chosen order.
+ */
 export function takeFields(
     frame: mut<Frame>,
     rows: TypedRows,
@@ -22,6 +26,10 @@ export function takeFields(
     design();
 }
 
+/** [lld]
+ * Name the receiver, record each individual installation at its actual
+ * point, and complete only after all parts. Preserve the installed prefix.
+ */
 export function buildRecord(
     frame: mut<Frame>,
     rows: TypedRows,

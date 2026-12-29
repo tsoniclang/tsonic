@@ -9,6 +9,10 @@ import type { TypedRows } from "../../typing/rows/body.js";
 import type { Splitting } from "../../typing/rows/statements.js";
 import type { Frame } from "../frame/frame.js";
 
+/** [lld]
+ * Evaluate the selected source and split position once. Record both rights,
+ * the two binding identities and the exact begin and end of their interval.
+ */
 export function split(frame: mut<Frame>, rows: TypedRows, node: NodeId, action: Splitting): void {
     design();
 }

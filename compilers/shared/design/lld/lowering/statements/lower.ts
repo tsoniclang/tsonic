@@ -7,6 +7,7 @@ import { design } from "../../design.js";
 import { Range } from "../../typing/context/requests.js";
 import { type Fragment } from "../frame/required.js";
 import type { Arena } from "../../base/identity/arena.js";
+import type { BodyStamps } from "../../core/bodies/structure.js";
 import type { Body } from "../../core/bodies/body.js";
 import type { Constant } from "../../core/storage/constant.js";
 import type { Reports } from "../../diagnostics/reports.js";
@@ -16,7 +17,13 @@ import { type TypedBody, type TypedRows } from "../../typing/rows/body.js";
 import { Arrows } from "../expressions/closures.js";
 import { type Targets } from "../frame/frame.js";
 
+/** [lld]
+ * Allocate a fresh identity for the fragment and each enclosed arrow.
+ * Open the root even for a constant result. A folded result retains the
+ * constant and the required earlier effects, never a discarded evaluation.
+ */
 export function operand(
+    stamps: mut<BodyStamps>,
     fragment: Fragment,
     arrows: Arrows,
     targets: Targets,
@@ -26,15 +33,38 @@ export function operand(
     design();
 }
 
+/** [lld]
+ * Collect arrow identities only. An occurrence is created by the visit
+ * that forms a function value, independently of the arrow body numbering.
+ */
 export function gather(rows: TypedRows, range: Range, found: mut<Arrows>): void {
     design();
 }
 
+/** [lld] Assign closure positions for the committed typing round. */
 export function arrowsOf(rows: TypedRows, first: uint32): Arrows {
     design();
 }
 
+/** [lld]
+ * Start an independent frame per body and nested arrow. Build the root
+ * sequence around prologue, written statements and any fallthrough. Keep
+ * nested scopes, absent alternatives and empty written blocks distinct.
+ * Open each branch before its test. Suspend its occurrence along with the
+ * iterative branch stack and close it only when both children are available.
+ * Keep each SwitchChoice as one Choose. Evaluate the subject once, passing
+ * the retained value into each checked key in label order. Only a miss
+ * continues to a later key. Each key owns its decision. Empty final keys
+ * mean default. For labels sharing a default, miss references that same
+ * arm body. Attach the body once. Required tests
+ * survive an exhaustive last label. A conditional chain stays a Branch.
+ * Keep initializer, test position, step and destinations on each loop.
+ * A protected region includes its handler binding, finalizer and after point.
+ * Each explicit departure owns its reason, even if it has no cleanup.
+ * Return no bodies on a failed group. Each successful builder seals once.
+ */
 export function lower(
+    stamps: mut<BodyStamps>,
     body: TypedBody,
     arrows: Arrows,
     targets: Targets,

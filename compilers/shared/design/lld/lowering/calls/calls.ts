@@ -14,6 +14,11 @@ import { type DirectCall, type TypedExpression, type ValueCall } from "../../typ
 import { type TypeId } from "../../types/rows/type-rows.js";
 import type { Frame } from "../frame/frame.js";
 
+/** [lld]
+ * Keep each argument child in source order, with its access, conversion and
+ * acquisition before the next input. A typed rest construction is one final
+ * input, including its conversion, or the existing direct spread view.
+ */
 export function argumentsOf(
     frame: mut<Frame>,
     count: uint32,
@@ -22,10 +27,15 @@ export function argumentsOf(
     design();
 }
 
+/** [lld]
+ * Record an evaluation request as an ordinary call until closure selects
+ * its result. Retain only the constant when no other evaluation survives.
+ */
 export function required(frame: mut<Frame>, row: TypedExpression, target: EvaluationTarget): SlotId | null {
     design();
 }
 
+/** [lld] Keep the receiver separate from ordered inputs of the selected direct call. */
 export function invoke(
     frame: mut<Frame>,
     row: TypedExpression,
@@ -35,6 +45,10 @@ export function invoke(
     design();
 }
 
+/** [lld]
+ * Give handoff and invocation distinct points on the same Call. The caller
+ * owns the prepared prefix until handoff, including on failed acquisition.
+ */
 export function directed(
     frame: mut<Frame>,
     row: TypedExpression,
@@ -44,6 +58,7 @@ export function directed(
     design();
 }
 
+/** [lld] Evaluate the callee child before any receiver and arguments. Link its actual target. */
 export function invokeValue(
     frame: mut<Frame>,
     row: TypedExpression,

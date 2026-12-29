@@ -14,14 +14,17 @@ export function building(frame: Frame): SlotId {
     design();
 }
 
+/** [lld] Introduce the constructor receiver before its first field installation. */
 export function begin(frame: mut<Frame>, node: NodeId): void {
     design();
 }
 
+/** [lld] Record a construction with a receiver and completion even with no fields. */
 export function emptyObject(frame: mut<Frame>, row: TypedExpression): SlotId {
     design();
 }
 
+/** [lld] Refer to the typed input binding of this activation by its own identity. */
 export function quotedInput(frame: mut<Frame>, row: TypedExpression, read: QuotedRead): SlotId {
     design();
 }

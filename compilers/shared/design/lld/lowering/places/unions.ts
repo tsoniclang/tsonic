@@ -14,6 +14,10 @@ export function converts(frame: Frame, from: TypeId, to: TypeId): boolean {
     design();
 }
 
+/** [lld]
+ * Give the conversion a separate phase from its operand and retain the
+ * selected delivery. A conversion must not manufacture a second read.
+ */
 export function widen(
     frame: mut<Frame>,
     row: TypedExpression,
@@ -24,6 +28,7 @@ export function widen(
     design();
 }
 
+/** [lld] Keep the selected type set and the observed subject of this type test. */
 export function test(frame: mut<Frame>, subject: TypedExpression, check: Tested, place: PlaceId): Taken {
     design();
 }

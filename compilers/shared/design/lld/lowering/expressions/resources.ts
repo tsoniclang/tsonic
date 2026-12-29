@@ -17,6 +17,11 @@ export function resourceTarget(call: ResourceCall, clone: InstanceId | null): Ma
     design();
 }
 
+/** [lld]
+ * Build a Call with the selected MachineTarget. Preserve permission, bounds,
+ * operand types and fault policy, including the old and new length at a
+ * shortening check before publication and any element ends.
+ */
 export function operate(
     frame: mut<Frame>,
     row: TypedExpression,

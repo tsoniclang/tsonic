@@ -31,6 +31,10 @@ export function lengthOf(frame: mut<Frame>, node: NodeId, place: PlaceId, bound:
     design();
 }
 
+/** [lld]
+ * Distinguish ordered element installations from a fill with count and
+ * value children. Keep the allocated receiver live through completion.
+ */
 export function buildArray(
     frame: mut<Frame>,
     row: TypedExpression,
@@ -50,6 +54,10 @@ export class Fill implements ImplicitlyCopyable {
         design();
     }
 
+    /** [lld]
+     * Append a variable spread once as AppendRange, retaining its remaining
+     * individual element count and the exact install point.
+     */
     apply(frame: mut<Frame>, rows: TypedRows, values: mut<List<Taken | null>>): Taken | null {
         design();
     }
@@ -63,6 +71,7 @@ export class Snapshot implements ImplicitlyCopyable {
         design();
     }
 
+    /** [lld] Retain the single checked selector for this access across later inputs. */
     save(frame: mut<Frame>, rows: TypedRows, value: Taken): void {
         design();
     }
