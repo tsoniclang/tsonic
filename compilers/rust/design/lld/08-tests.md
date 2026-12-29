@@ -500,3 +500,9 @@ Use the same native case API for output examples. Supply their source
 modules and roots before the driver so source identity stays stable.
 A public entry whose handler catches all failures returns a plain value.
 The native client asserts the value and the release trace directly.
+
+Use the shared corpus instance `app` for a single in-memory output example.
+The driver is a separate instance. A source project left open for custom
+module registration keeps the explicit instance chosen by that fixture.
+A synchronous sequence maker returns its owner directly. Failure while
+advancing or closing it remains observable by the consumer.
