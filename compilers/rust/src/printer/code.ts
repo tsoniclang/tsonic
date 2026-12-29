@@ -1,3 +1,4 @@
+import type { ArrowForm } from "../tree/type.js";
 import { Instruction } from "../tree/expression.js";
 import { MachinePrinter } from "./machine.js";
 import {
@@ -366,17 +367,26 @@ function invokeJob(out: mut<Writer>, infallible: boolean): void {
 
 // The native closure and the rejecting caller compete for one transfer.
 // Neither invocation nor release may run under the handoff lock.
-function handoff(out: mut<Writer>, tree: Tree, row: Foreign, infallible: boolean): void {
+function handoff(out: mut<Writer>, tree: Tree, row: Foreign, form: ArrowForm): void {
     out.text("{ let slot = std::sync::Arc::new(std::sync::Mutex::new(Some(");
     expression(out, tree, tree.expressions.item(row.inputs, 0));
+    if (form.mixed) {
+        out.text(".into_independent()");
+    }
     out.text("))); let worker = std::sync::Arc::clone(&slot); ");
     out.text("match tsonic_runtime::native(move || ");
     nativePath(out, tree, row);
-    out.text("(move || { let mut job = worker.lock().unwrap().take().unwrap(); ");
-    invokeJob(out, infallible);
+    out.text(form.mixed ? "(move || { let job = " : "(move || { let mut job = ");
+    out.text("worker.lock().unwrap().take().unwrap(); ");
+    if (form.mixed) {
+        out.text("job(true)");
+    } else {
+        invokeJob(out, form.plain);
+    }
     out.text("})) { Ok(value) => Ok(value), Err(error) => { ");
     out.text("let job = slot.lock().unwrap().take().unwrap(); ");
-    out.text("tsonic_runtime::TryRelease::try_release(job)?; Err(error) } } }");
+    out.text(form.mixed ? "job(false)?;" : "tsonic_runtime::TryRelease::try_release(job)?;");
+    out.text(" Err(error) } } }");
 }
 
 function invocation(out: mut<Writer>, tree: Tree, row: Builtin | Invoke | Foreign, propagate: boolean): void {
@@ -391,7 +401,7 @@ function invocation(out: mut<Writer>, tree: Tree, row: Builtin | Invoke | Foreig
     if (is<Foreign>(row)) {
         const worker = row.worker;
         if (worker !== null) {
-            return handoff(out, tree, row, worker.plain);
+            return handoff(out, tree, row, worker);
         }
         if (row.target.access !== "call") {
             return nativeMember(out, tree, row);
@@ -556,7 +566,7 @@ function remap(out: mut<Writer>, tree: Tree, row: Remap): void {
     out.text("}");
 }
 // The environment moves exactly once, into the invocation or into its checked end.
-function retirement(out: mut<Writer>, tree: Tree, row: FunctionValue, capture: Captured | null): void {
+function independent(out: mut<Writer>, tree: Tree, row: FunctionValue, capture: Captured | null): void {
     out.text(row.alias);
     out.text("::Independent({ ");
     if (capture !== null) {
@@ -578,7 +588,7 @@ function retirement(out: mut<Writer>, tree: Tree, row: FunctionValue, capture: C
 
 function functionValue(out: mut<Writer>, tree: Tree, row: FunctionValue, capture: Captured | null): void {
     if (row.form.independent) {
-        return retirement(out, tree, row, capture);
+        return independent(out, tree, row, capture);
     }
     if (row.form.pointer) {
         return functionItem(out, row);
@@ -730,7 +740,7 @@ function adapt(out: mut<Writer>, tree: Tree, row: Adapt): void {
     if (name === "retirement") {
         out.text("{ let job = ");
         expression(out, tree, row.value);
-        out.text(".into_retirement(); let owner = tsonic_runtime::Owned::new(core::cell::Cell::new(Some(job)), ");
+        out.text(".into_independent(); let owner = tsonic_runtime::Owned::new(core::cell::Cell::new(Some(job)), ");
         out.text("|slot| match slot.into_inner() { Some(job) => job(false), None => Ok(()) }); ");
         return out.text("Box::new(move || owner.get().take().unwrap()(true)) }");
     }
