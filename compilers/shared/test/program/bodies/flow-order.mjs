@@ -6,10 +6,11 @@ import { execution } from "./execution.mjs";
 
 class Script {
     log = [];
-    constructor(runtime, { inputs, requests, ready, xs }) {
+    constructor(runtime, { inputs, requests, ready, deferReady, xs }) {
         this.runtime = runtime;
         this.requests = requests;
         this.ready = ready;
+        this.deferReady = deferReady;
         this.inputs = xs ? [xs.slice()] : (inputs ?? []);
     }
     invoke(target, args) {
