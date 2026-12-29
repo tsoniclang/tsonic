@@ -88,7 +88,7 @@ The names that are exported are in `build/target.d.ts` and in the declarations o
 
 All four command launchers use the same checked selection of one zero-input Direct main. Check unique names, safe module paths, conventions and actual exports before loading a compiler. The package index reads the manifest, re-exports Direct functions unchanged, passes its own argument slot and key for a Location builder in first position, and rejects a Location result or any other unsupported convention.
 
-The native files are used in place. So `dist/compiler` refers to `../../command/reader.mjs` and to `./platform.mjs`, and `@tsonic/node-js` is a dependency of this package.
+The compiler imports the language defaults, classes, capabilities and the common prelude. The native files are used in place. So `dist/compiler` refers to `../../command/reader.mjs` and to `./platform.mjs`, and `@tsonic/node-js` is a dependency of this package.
 
 `build/project.mjs` builds an in-memory project, handles compiler questions and facts from programmatic readers, and writes output. Stop at the first finding. Supply the compiler functions as inputs so each generation works without npm dependencies ([rebuild.md](../../docs/rebuild.md)).
 
@@ -214,7 +214,7 @@ in the command root.
 
 ### 8.3. Build receipt and installed command checks
 
-Fingerprint the common sources and Node declarations read by the
+Fingerprint the common and JavaScript platform sources and Node declarations read by the
 bootstrap, beside the Node sources and wrapper metadata. Keep the
 same receipt for building and packing. Exercise a real installation
 with the wrapper and its exact common dependency. Keep a missing
@@ -230,7 +230,7 @@ archive lookup in the JavaScript writer.
 Follow part 21 §12 for the checkout. Pin the direct JavaScript Node
 provider and common. Link their sources from the sibling libs checkout
 in the lock, including the four platform packages reached through
-common. Keep the inventory closed over all declared dependencies.
+common. The first build uses the JavaScript platform package as a development dependency because npm does not install the dependencies of linked checkout directories. Resolve the installed supplier through common in a release. Keep the inventory closed over all declared dependencies.
 Pack the actual packages in the installation trial. Never supply a
 replacement runtime or omit a required transitive dependency.
 
