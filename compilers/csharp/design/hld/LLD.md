@@ -801,3 +801,12 @@ belongs to that plan. Only the first projected entry owns transfer
 changes, including at handoff and after a wait. Keep `before` at the
 enabled end itself. A plain start already has the prepared task.
 Only a background statement needs a native admission expression.
+
+### Ownership of a closure environment
+
+`environmentEnd` consumes the selected capture bindings and release
+policies. When it emits an end implementation, index that method in
+`Symbols.environmentEnds`. The binding uses the generated environment
+as its release policy. Otherwise it uses plain capture storage. Testing
+only whether a capture needs native backing misses user end hooks on
+inline records. A borrowed capture does not acquire its owner's duty.

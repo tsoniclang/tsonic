@@ -312,7 +312,6 @@ export class CaptureValue implements ImplicitlyCopyable {
 
 export class Environment {
     stack: boolean;
-    releases: boolean;
     readonly method: uint32;
     readonly local: uint32 | null;
     captures: CaptureValue[];

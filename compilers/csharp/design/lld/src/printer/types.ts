@@ -17,6 +17,8 @@ export class Symbols {
     readonly fields: Map<string, string[]>;
     readonly constructors: Map<uint32, string>;
     readonly members: Set<uint32>;
+    /** [lld] Index exactly the release implementations emitted for captured environments. */
+    readonly environmentEnds: Set<uint32>;
     readonly methods: Map<uint32, string>;
     /** [lld] Index a native routine by its selected method number for lexical printing. */
     rows: Map<uint32, uint32>;
