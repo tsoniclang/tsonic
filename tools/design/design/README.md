@@ -25,9 +25,7 @@ comma-separated child names. For example,
 checks the writer, command, host and reader together. Include every folder of shipped
 TypeScript. Leave out test, build, .temp and design. The source and the
 skeleton keep both prefixes so `command/target.ts` can import
-`../src/index.js`. Use distinct, nonempty child names. Every named folder must exist.
-Report a folder with no TypeScript files and continue if another selected
-folder contains TypeScript. Reject a component with none. Generation, checks
+`../src/index.js`. Use distinct, nonempty child names. Generation, checks
 and Git ranges use the same selection. A single path without a folder
 list keeps its existing paths relative to that directory.
 
