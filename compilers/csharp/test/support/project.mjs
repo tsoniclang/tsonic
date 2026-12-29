@@ -54,10 +54,12 @@ function stage(folder, name, common) {
     if (existsSync(join(common, "runtimes"))) {
         cpSync(join(common, "runtimes"), join(provider, "runtimes"), { recursive: true });
     }
-    for (const file of ["package.json", "tsonic.json", name + ".csproj"]) {
+    for (const file of ["package.json", "tsonic.json"]) {
         copyFileSync(join(common, file), join(provider, file));
     }
-    return "@tsonic/" + name;
+    const key = "@tsonic/" + name;
+    assert.equal(JSON.parse(readFileSync(join(provider, "package.json"), "utf8")).name, key);
+    return key;
 }
 
 export function providerProject(source, providers) {
@@ -71,14 +73,11 @@ export function providerProject(source, providers) {
 export function installProviders(folder, providers) {
     application(folder);
     const keys = providers.map(([name, common]) => stage(folder, name, common));
-    const dependencies = Object.fromEntries(keys.map(key => [key, "*"]));
-    writeFileSync(join(folder, "package.json"), JSON.stringify({ private: true, dependencies }));
+    const file = join(folder, "package.json");
+    const manifest = JSON.parse(readFileSync(file, "utf8"));
+    manifest.dependencies = { ...manifest.dependencies, ...Object.fromEntries(keys.map(key => [key, "*"])) };
+    writeFileSync(file, JSON.stringify(manifest));
     writeFileSync(join(folder, "tsonic.json"), JSON.stringify({ main: "src/main.ts", targets: ["csharp"] }));
-    const project = join(folder, "Example.csproj");
-    const reference = keys
-        .map(key => `<ProjectReference Include="node_modules/${key}/${key.split("/")[1]}.csproj" />`)
-        .join("\n");
-    writeFileSync(project, readFileSync(project, "utf8").replace("</ItemGroup>", reference + "</ItemGroup>"));
 }
 
 export function project(settings) {

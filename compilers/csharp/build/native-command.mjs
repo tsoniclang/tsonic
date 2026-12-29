@@ -1,4 +1,4 @@
-// Usage: node build/native-command.mjs JS_BOOTSTRAP_ENTRY NODE_CSHARP FRESH_DESTINATION
+// Usage: node build/native-command.mjs JS_BOOTSTRAP_ENTRY NODE_NATIVE FRESH_DESTINATION
 // Each invocation of a compiler runs separately from restore and publish.
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
@@ -75,6 +75,6 @@ async function build(bootstrap, provider, destination) {
 
 const [bootstrap, provider, destination] = process.argv.slice(2);
 if (!destination) {
-    throw new Error("Expected JS bootstrap entry, node-csharp and a fresh destination");
+    throw new Error("Expected JS bootstrap entry, node-native and a fresh destination");
 }
 await build(await realpath(bootstrap), await realpath(provider), resolve(destination));
