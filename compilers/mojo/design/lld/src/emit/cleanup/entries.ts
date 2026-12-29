@@ -34,7 +34,7 @@ export function enterCleanup(
     design();
 }
 
-/** [lld] Emit one entry join for its named start. Follow NoWork, the selected ordered suffix or a general step, then success or onFailure. */
+/** [lld] Push one snapshot per Entry.sample in order before changes. Pop exactly this entry’s snapshots before proceeding to success. Emit one entry join for its named start. Follow NoWork, the selected ordered suffix or a general step, then success or onFailure. */
 export function entryBlock(
     reading: Reading,
     frame: mut<Frame>,

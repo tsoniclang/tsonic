@@ -33,7 +33,7 @@ import type { Suspension, Use } from "@program/targets/control/events";
 import type { Frame } from "../frame/frame.js";
 import type { ExpressionId } from "../frame/expression.js";
 
-/** [lld] Visit this child at its source position. Apply observe, save, selectors, support, activation, decision and handoff as given. When a collection receiver is itself the selected save, the constructed home already exists. Pass that home to the consumer once. Carry an owned saved argument by move at handoff. A void or stopped child has no native value. A stored loan or loan-returning call supplies its exposed place. Preserve the address of a selected loan field for installation. Observe an optional arm through value() on a read. A moving use takes the initialized arm once through take(). The projection delivers the owned result and observe must not take it again. */
+/** [lld] Visit this child at its source position. A Lend with an owned Use.save fills that backing before observing the loan. Use the saved place directly and never move the backing into the borrower. Apply observe, save, selectors, support, activation, decision and handoff as given. When a collection receiver is itself the selected save, the constructed home already exists. Pass that home to the consumer once. Carry an owned saved argument by move at handoff. A void or stopped child has no native value. A stored loan or loan-returning call supplies its exposed place. Preserve the address of a selected loan field for installation. Observe an optional arm through value() on a read. A moving use takes the initialized arm once through take(). The projection delivers the owned result and observe must not take it again. */
 export function writeUse(reading: Reading, frame: mut<Frame>, use: Use): ExpressionId | null {
     design();
 }
@@ -134,7 +134,7 @@ function writeCoalesce(
     design();
 }
 
-/** [lld] Record demand for the fieldwise constructor on this visit. Emit parts in order and seal the receiver only at complete. */
+/** [lld] Stop at a never-valued initializer after its effects and failed edge, without installing a value or sealing the receiver. Record demand for the fieldwise constructor on this visit. Emit parts in order and seal the receiver only at complete. */
 function writeConstruct(
     reading: Reading,
     frame: mut<Frame>,

@@ -46,7 +46,7 @@ function writeEvaluate(reading: Reading, frame: mut<Frame>, id: StatementRef, no
     design();
 }
 
-/** [lld] Bind the delivered initializer once and start the duty at complete. Preserve an uninitialized declaration as a hole. */
+/** [lld] A never initializer has no binding or acquisition. Bind the delivered initializer once and start the duty at complete. Preserve an uninitialized declaration as a hole. */
 function writeDeclare(reading: Reading, frame: mut<Frame>, id: StatementRef, node: Declare<Use>): void {
     design();
 }
@@ -61,7 +61,7 @@ function writePatternCheck(reading: Reading, frame: mut<Frame>, id: StatementRef
     design();
 }
 
-/** [lld] Select the place once. If condition exists, observe old and decide presence or truth. Only the when arm visits value, replace and install. When previous is present select the destination once, store the copy or loan in previous.saved according to its mode and complete previous.old before evaluating the replacement. Use the same native place for final installation. */
+/** [lld] A never-valued right operand ends the taken evaluation without replacement or installation. Select the place once. If condition exists, observe old and decide presence or truth. Only the when arm visits value, replace and install. When previous is present select the destination once, store the copy or loan in previous.saved according to its mode and complete previous.old before evaluating the replacement. Use the same native place for final installation. */
 function writeStore(reading: Reading, frame: mut<Frame>, id: StatementRef, node: Store<Use>): void {
     design();
 }
@@ -106,7 +106,7 @@ function writeProtected(reading: Reading, frame: mut<Frame>, id: StatementRef, n
     design();
 }
 
-/** [lld] Observe and hand off the optional value. Retain the pending result until its delivered arrival or its residual end. */
+/** [lld] A never operand transfers at its own operation and produces no return. A void operand evaluates before a payload-free return. Observe and hand off the optional value. Retain the pending result until its delivered arrival or its residual end. */
 function writeReturnValue(reading: Reading, frame: mut<Frame>, id: StatementRef, node: ReturnValue<Use>): void {
     design();
 }

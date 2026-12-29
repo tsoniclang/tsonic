@@ -15,13 +15,13 @@ import type { Expression as SelectedExpression, Invocation } from "@program/targ
 import type { IdList } from "@base/identity/list";
 import type { Expression } from "../../tree/expression.js";
 
-/** [lld] One evaluated invocation. Retain its actual target, evaluated callee, original site and selected device diagnostic independently of child calls. */
+/** [lld] One evaluated invocation. Retain a native callee only for direct routines and callable values. Intrinsic, foreign, dispatch and device adapters own their invocation and take no synthetic callee. Retain the evaluated callee, original site and selected device diagnostic independently of child calls. */
 export class PreparedCall implements ImplicitlyCopyable {
-    readonly target: ExpressionId;
+    readonly target: ExpressionId | null;
     readonly callee: ExpressionId | null;
     readonly site: SourceSite;
     readonly diagnostic: string | null;
-    constructor(target: ExpressionId, callee: ExpressionId | null, site: SourceSite, diagnostic: string | null) {
+    constructor(target: ExpressionId | null, callee: ExpressionId | null, site: SourceSite, diagnostic: string | null) {
         this.target = target;
         this.callee = callee;
         this.site = site;
@@ -29,14 +29,14 @@ export class PreparedCall implements ImplicitlyCopyable {
     }
 }
 
-/** [lld] Bind the native destination and prepare the observed arguments. Take Forward.number or Submissions.launches from expression.kernel. Perform all fallible adapter preparation while the caller still owns the values. */
+/** [lld] Bind a direct native destination and prepare the observed arguments. Null delegates to the selected adapter without requesting a module function, a struct for an intrinsic operand or an unused receiver. Take Forward.number or Submissions.launches from expression.kernel. Perform all fallible adapter preparation while the caller still owns the values. */
 export function prepareCall(
     callee: ExpressionId | null,
     frame: mut<Frame>,
     expression: SelectedExpression,
     call: Call<Use, Invocation>,
     values: mut<IdList<Expression>>,
-): ExpressionId {
+): ExpressionId | null {
     design();
 }
 

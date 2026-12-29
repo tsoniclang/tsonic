@@ -3,6 +3,7 @@
  * Excludes: Shared semantics, matching proof steps or carrying a second executable representation.
  */
 
+import type { Guard } from "@program/targets/control/events";
 import type { ScopeRef, BindingRef, Point } from "@core/bodies/structure";
 import type { Uint32Vector } from "@base/identity/uint32-vector";
 import { design } from "../../../design.js";
@@ -73,8 +74,8 @@ export class Frame {
     /** [lld] Guard names keyed by scope and flag. */
     flags: PairIndex;
 
-    /** [lld] Saved native operands for selected observations. */
-    samples: PairIndex;
+    /** [lld] Stack of guard snapshots. Nested failure entries can sample the same flag independently. */
+    samples: List<Snapshot>;
 
     /** [lld] Native executor supplied by the selected signature. */
     loop: ExpressionId | null;
@@ -155,4 +156,14 @@ export function holding(link: mut<Link>, value: ExpressionId, held: Held): Expre
 /** [lld] The inverse of holding. Read a stored pointer at the native use site, retaining its identity and mutability in the projection. Whole loans are already the value. Native parameters that bind a place directly need no conversion. */
 export function exposed(link: mut<Link>, value: ExpressionId, held: Held): ExpressionId {
     design();
+}
+
+/** [lld] A flag read at a single entry. The innermost active entry shadows outer readings of the same guard. */
+export class Snapshot implements ImplicitlyCopyable {
+    readonly key: Guard;
+    readonly value: ExpressionId;
+    constructor(key: Guard, value: ExpressionId) {
+        this.key = key;
+        this.value = value;
+    }
 }
