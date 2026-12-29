@@ -1,4 +1,4 @@
-import { type Carrier } from "@types/rows/carrier";
+import { type Carrier, carrierBlock } from "@types/rows/carrier";
 import { Element, carrierType } from "./carrier.js";
 import { rolePointer } from "@source/facts";
 import { qualified } from "./platform.js";
@@ -225,13 +225,19 @@ function calculate(shapes: Shapes, type: TypeId, name: string): Type {
             continue;
         }
         const kind = program.types.kind(part);
+        const carrier = program.types.carrier(part);
+        if (carrier !== null && !carrierBlock.same(carrier.kind)) {
+            result.interior = true;
+            result.moveOnly = true;
+            continue;
+        }
         if (!result.retained && separate(shapes, part)) {
             result.retained = true;
         }
         if (platformOwner(program, part)) {
             result.retained = true;
             result.moveOnly = true;
-            break;
+            continue;
         }
         if (kind.same(kindArray)) {
             result.retained = true;
@@ -248,9 +254,6 @@ function calculate(shapes: Shapes, type: TypeId, name: string): Type {
                 kind.same(kindInterface)
             ) {
                 result.moveOnly = true;
-            }
-            if (result.moveOnly) {
-                break;
             }
         } else if (kind.same(kindUnion)) {
             for (let i: uint32 = 0; i < program.types.memberCount(part); i += 1) {
@@ -340,6 +343,7 @@ export function handleValue(shapes: Shapes, id: TypeId): Type | null {
     const storage = count === null ? "" : wide(shapes, id) ? `, ${item.keyword}[]` : `, V${count}<${item.keyword}>`;
     let result = new Type(`${owner}.${className(row.name)}<${item.keyword}${storage}>`);
     result.retained = wide(shapes, id);
+    result.interior = count !== null && !result.retained && item.interior;
     result.include(item);
     return result;
 }
@@ -379,6 +383,7 @@ export function carrierValue(shapes: Shapes, row: Carrier): Type | null {
     );
     let value = new Type(carrierType(row, element));
     value.moveOnly = true;
+    value.interior = !carrierBlock.same(row.kind);
     value.viewItem = name;
     value.include(part);
     return value;
@@ -522,6 +527,7 @@ export function sequenceStorage(shapes: Shapes, type: TypeId, backing: boolean):
           : `Fixed<${part.keyword}, ${storage}>`;
     let result = new Type(view ? `Slice<${part.keyword}>` : block);
     result.inlineStorage = storage;
+    result.interior = !storage.isEmpty() && part.interior;
     result.emptyArray = count !== null && count === 0;
     result.policy = part.policy;
     result.include(part);

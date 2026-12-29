@@ -40,7 +40,7 @@ export function call(
         return instruction(shapes, rows, operation, target, routine, test);
     }
     if (is<ValueTarget>(target)) {
-        return valueCall(shapes, rows, operation, target, choices);
+        return valueCall(shapes, rows, operation, target, choices, routine);
     }
     if (is<SlotTarget>(target)) {
         const receiver = rows.taken(rows.at(operation.inputs, 0));
@@ -58,18 +58,18 @@ export function call(
         let object = new Reference(receiver.position);
         object.take = program.input(program.at(signature.inputs, 0)).content.owned();
         invoke.callee = move(object);
-        return invokeCall(shapes, rows, operation, signature, move(invoke));
+        return invokeCall(shapes, rows, routine, operation, signature, move(invoke));
     }
     if (is<Id<ExternalKey>>(target)) {
         let adapter = new Invoke(target.position);
         adapter.native = true;
-        return invokeCall(shapes, rows, operation, program.external(target).signature, move(adapter));
+        return invokeCall(shapes, rows, routine, operation, program.external(target).signature, move(adapter));
     }
     if (!is<Id<InstanceKey>>(target)) {
         return null;
     }
     const signature = program.instance(target).signature;
-    return invokeCall(shapes, rows, operation, signature, new Invoke(target.position));
+    return invokeCall(shapes, rows, routine, operation, signature, new Invoke(target.position));
 }
 
 function instruction(
@@ -128,6 +128,7 @@ function instruction(
 function invokeCall(
     shapes: Shapes,
     rows: Body,
+    routine: Routine,
     operation: Call,
     signature: CallSignature,
     invoke: owned<Invoke>,
@@ -157,7 +158,7 @@ function invokeCall(
         }
         invoke.modes.push(
             !descriptor && is<Reference>(value) && !carried(program, input.type, input.content.read())
-                ? mode(input.content)
+                ? mode(input.content, !value.constant && routine.slots[value.slot].type.interior)
                 : "",
         );
         invoke.arguments.push(move(value));

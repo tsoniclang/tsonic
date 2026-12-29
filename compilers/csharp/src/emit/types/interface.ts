@@ -43,7 +43,7 @@ export function delivery(
         if (concrete === null) {
             return null;
         }
-        row.receivers.push(new Receiver(index, concrete, mode(first.content)));
+        row.receivers.push(new Receiver(index, concrete, mode(first.content, concrete.interior)));
         row.targets.push(id.position);
     }
     return move(row);

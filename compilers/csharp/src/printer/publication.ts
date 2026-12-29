@@ -43,6 +43,7 @@ class Arguments {
     add(this: mut<Arguments>, slot: Transport, waits: boolean, parameter: string): void {
         const i = this.inputs.len();
         const mutable = slot.mode === "ref ";
+        const passed = slot.mode === "in " && slot.type.interior ? "ref " : slot.mode;
         const mode = mutable ? "ref " : "";
         this.publicInputs.push(`${mode}${slot.native} @${parameter}`);
         this.forward.push(`${mode}@${parameter}`);
@@ -54,7 +55,7 @@ class Arguments {
             this.leases.push(`        using var lease${i} = a${i}.Encoded_Cell.Acquire(${slot.mode !== "in "});`);
             const place = slot.kept
                 ? `global::Tsonic.Runtime.Loan.Of(() => ref lease${i}.Value)`
-                : `${slot.mode}lease${i}.Value`;
+                : `${passed}lease${i}.Value`;
             this.args.push(slot.mode === "" ? `lease${i}.Take()` : place);
             if (mutable && slot.type.indirect) {
                 this.writes.push(`            a${i} = ${slot.native}.Encoded_Receive(lease${i}.Take());`);
@@ -95,7 +96,7 @@ class Arguments {
         }
         const type = slot.type.keyword;
         if (!slot.kept && slot.native === type && slot.armIndex === 0 && slot.conversion.isEmpty()) {
-            this.args.push(`${slot.mode}a${i}`);
+            this.args.push(`${passed}a${i}`);
             return;
         }
         if (waits && slot.mode !== "") {
@@ -123,7 +124,7 @@ class Arguments {
         } else if (slot.type.storage() && slot.mode === "" && slot.conversion !== "LentDelegate") {
             this.args.push(`${name}.Take()`);
         } else {
-            this.args.push(`${slot.mode}${name}`);
+            this.args.push(`${passed}${name}`);
         }
     }
 }

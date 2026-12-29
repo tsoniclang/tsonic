@@ -1,3 +1,4 @@
+import type { Routine } from "../../tree/routine.js";
 import type { Shapes } from "../../layout/size.js";
 import { loan, lend, carried } from "../../layout/loan.js";
 import { Id } from "@base/identity/id";
@@ -63,6 +64,7 @@ export function valueCall(
     operation: Call,
     target: ValueTarget,
     choices: Alternatives,
+    routine: Routine,
 ): Assign | null {
     const program: borrow<Program> = shapes.program;
     const callee = target.callee;
@@ -108,7 +110,7 @@ export function valueCall(
         }
         invoke.modes.push(
             !descriptor && is<Reference>(value) && !carried(program, parameterType, parameterAccess.read())
-                ? mode(parameterAccess)
+                ? mode(parameterAccess, !value.constant && routine.slots[value.slot].type.interior)
                 : "",
         );
         invoke.arguments.push(move(value));

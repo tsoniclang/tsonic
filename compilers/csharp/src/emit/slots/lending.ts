@@ -48,7 +48,7 @@ export function lendReads(plan: Plan, routine: mut<Routine>): void {
             if (place === null || place.descriptor || place.constant) {
                 continue;
             }
-            routine.slots[index] = new Variable(slot.type, "in ", slot.scope);
+            routine.slots[index] = new Variable(slot.type, slot.type.interior ? "ref " : "in ", slot.scope);
             routine.lent.insert(index);
         }
     }

@@ -11,11 +11,11 @@ import type { PassingMode } from "@types/rows/type-rows";
 import { Variable } from "../../tree/routine.js";
 import { Type } from "../../tree/type.js";
 
-export function mode(content: PassingMode): string {
+export function mode(content: PassingMode, interior: boolean): string {
     if (content.owned()) {
         return "";
     }
-    return content.mutable() ? "ref " : "in ";
+    return content.mutable() || interior ? "ref " : "in ";
 }
 
 export function variable(slot: Slot, type: Type, origins: ResultBinding, receiver: boolean): Variable {
@@ -33,7 +33,7 @@ export function parameter(type: Type, access: PassingMode, scope: uint32, bits: 
     slot.writableView = type.view && access.mutable();
     slot.borrowed = access.read() && type.keyword === "global::Tsonic.Runtime.Binding";
     const value = type.view || slot.borrowed || (access.read() && bits);
-    return new Variable(slot, value ? "" : mode(access), scope);
+    return new Variable(slot, value ? "" : mode(access, slot.interior), scope);
 }
 
 // The shared storage group has already joined the list owners and
