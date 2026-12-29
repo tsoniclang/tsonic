@@ -297,6 +297,8 @@ export class Facts {
      * reached whole. Both queries read this one settled fact.
      */
     receiverCompletions: PairIndex;
+    /** [lld] Whole slots whose presence differs across settled entries to the same finalizer. */
+    finalizerDifferences: PairIndex;
     live: Arena<LivePlace>;
     frames: Arena<Frame>;
     deliveries: Arena<FrameDelivery>;
@@ -504,6 +506,11 @@ export class Verified {
 
     /** [lld] True only for a completion with both split and already whole incoming paths. */
     conditionalReceiver(start: StartId): boolean {
+        design();
+    }
+
+    /** [lld] Compare all entries of each protected operation, including normal fallthrough. */
+    conditionalAtFinalizer(slot: SlotId): boolean {
         design();
     }
 
