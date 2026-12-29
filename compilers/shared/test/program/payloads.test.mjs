@@ -247,6 +247,34 @@ test("the first non-returning argument ends evaluation before handoff", () => {
     }
 });
 
+test("an absent subject runs once before its fallback without a positive arm", () => {
+    const source = `function left(): null { return null; }
+        function right(): int32 { return 2; }
+        export function run(): int32 { return left() ?? right(); }`;
+    const trace = read(source, api.interruptedInputs);
+    assert.equal(trace.split("call ").length - 1, 2);
+    assert.equal(trace.replaceAll("call ", ""), "effect stop ");
+});
+
+test("a read argument borrows the copy made by the last operand of nested prefixes", () => {
+    const source = `function pair(first: int32, second: mut<int32>): int32 {
+            second += first;
+            return first * 10 + second;
+        }
+        export function run(n: int32): int32 {
+            let value = n;
+            return pair(null ?? (null ?? value), value);
+        }`;
+    check({ library: true, ambient: { app: ["lang:all"] }, source });
+});
+
+test("a private coalescing operand always supplies its chosen function", () => {
+    const source = `function call(f: () => void): int32 { f(); return 2; }
+        function noop(): void {}
+        export function run(): int32 { return comptime(call([(null ?? noop) ?? noop][0])); }`;
+    check({ library: true, ambient: { app: ["lang:all"] }, source });
+});
+
 test("a specialized loop retains its false predicate when the body is unreachable", () => {
     read(
         `function f<T>(x: T): int32 { while (!has<{ v: int32 }>(x)) { return 4; } return x.v; }
