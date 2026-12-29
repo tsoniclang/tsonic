@@ -266,70 +266,68 @@ export class Runtime {
         }
     }
 
-    adapters(this: mut<Runtime>, rows: Adapter[]): void {
-        for (const row of rows) {
-            for (const item of row.outputs) {
-                this.type(item.transport.scalar);
-                if (item.transport.scalar.keyword === "global::Tsonic.Runtime.Text") {
-                    this.boundary = true;
-                }
-            }
-            if (!row.operation.isEmpty()) {
-                if (row.operation === "Suspend" || row.operation === "Background") {
-                    this.tasks = true;
-                }
-                if (row.operation === "HostFault" || row.operation === "ClaimFault") {
-                    this.message = true;
-                }
-            } else if (row.result.type.runner !== "" && row.result.type.item === "") {
-                this.imports = true;
+    adapter(this: mut<Runtime>, row: Adapter): void {
+        for (const item of row.outputs) {
+            this.type(item.transport.scalar);
+            if (item.transport.scalar.keyword === "global::Tsonic.Runtime.Text") {
                 this.boundary = true;
             }
-            if (row.result.conversion === "ManagedArrays") {
-                this.managedArrays = true;
-                this.managed = true;
+        }
+        if (!row.operation.isEmpty()) {
+            if (row.operation === "Suspend" || row.operation === "Background") {
+                this.tasks = true;
             }
-            if (row.result.conversion === "Arrays") {
+            if (row.operation === "HostFault" || row.operation === "ClaimFault") {
+                this.message = true;
+            }
+        } else if (row.result.type.runner !== "" && row.result.type.item === "") {
+            this.imports = true;
+            this.boundary = true;
+        }
+        if (row.result.conversion === "ManagedArrays") {
+            this.managedArrays = true;
+            this.managed = true;
+        }
+        if (row.result.conversion === "Arrays") {
+            this.arrays = true;
+        }
+        if (row.result.conversion === "TextArrays") {
+            this.textArrays = true;
+        }
+        this.type(row.result.type);
+        this.type(row.result.scalar);
+        const part = row.result.taskPart;
+        if (part !== null) {
+            this.type(part);
+        }
+        if (row.result.scalar.keyword === "global::Tsonic.Runtime.Text" || row.fails) {
+            this.boundary = true;
+        }
+        for (const input of row.inputs) {
+            if (input.conversion === "Fresh" || input.conversion === "Receiver") {
+                this.bounded = true;
+                this.foreign = true;
+                if (input.conversion === "Receiver") {
+                    this.tasks = true;
+                    this.workers = true;
+                }
+            }
+            if (input.conversion === "ManagedArrays") {
+                this.managedArrays = true;
+            }
+            if (input.conversion === "Exception") {
+                this.message = true;
+            }
+            if (input.conversion === "Arrays" || input.conversion === "ByteInput") {
                 this.arrays = true;
             }
-            if (row.result.conversion === "TextArrays") {
+            if (input.conversion === "TextArrays") {
                 this.textArrays = true;
             }
-            this.type(row.result.type);
-            this.type(row.result.scalar);
-            const part = row.result.taskPart;
-            if (part !== null) {
-                this.type(part);
-            }
-            if (row.result.scalar.keyword === "global::Tsonic.Runtime.Text" || row.fails) {
+            this.type(input.type);
+            this.type(input.scalar);
+            if (input.scalar.keyword === "global::Tsonic.Runtime.Text") {
                 this.boundary = true;
-            }
-            for (const input of row.inputs) {
-                if (input.conversion === "Fresh" || input.conversion === "Receiver") {
-                    this.bounded = true;
-                    this.foreign = true;
-                    if (input.conversion === "Receiver") {
-                        this.tasks = true;
-                        this.workers = true;
-                    }
-                }
-                if (input.conversion === "ManagedArrays") {
-                    this.managedArrays = true;
-                }
-                if (input.conversion === "Exception") {
-                    this.message = true;
-                }
-                if (input.conversion === "Arrays" || input.conversion === "ByteInput") {
-                    this.arrays = true;
-                }
-                if (input.conversion === "TextArrays") {
-                    this.textArrays = true;
-                }
-                this.type(input.type);
-                this.type(input.scalar);
-                if (input.scalar.keyword === "global::Tsonic.Runtime.Text") {
-                    this.boundary = true;
-                }
             }
         }
     }

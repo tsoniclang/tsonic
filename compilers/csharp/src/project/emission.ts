@@ -37,7 +37,8 @@ import { publications } from "../selection/public/publication.js";
 import type { Link } from "../selection/names.js";
 import { buildAdapters, selectLinks } from "../selection/links.js";
 import type { CSharpSelection } from "../selection/modules.js";
-import { emitModule, reserveModule, selectMembers } from "../emit/module.js";
+import { Alternatives } from "../layout/view.js";
+import { emitModule, reserveModule } from "../emit/module.js";
 import { programScope, type Part, printModule } from "../printer/module.js";
 import type { CSharpOptions } from "../selection/options.js";
 import { CSharpFile } from "./files.js";
@@ -126,15 +127,16 @@ export function emitProject(program: Program, options: CSharpOptions, selection:
         }
         executor = type;
     }
+    layout.executor = executor;
     const adapters = buildAdapters(program, selected, layout, options.names, links);
     if (is<Refusal>(adapters)) {
         return refused(adapters);
     }
-    let tree = reserveModule(program, selected, layout);
+    const choices = new Alternatives(program, selected);
+    let tree = reserveModule(program, choices, layout, options, selection.main);
     if (is<Refusal>(tree)) {
         return refused(tree);
     }
-    layout.requests.runtime.adapters(adapters);
     tree.adapters = move(adapters);
     const frameIssue = selectFrame(program, selected, layout, tree, executor);
     if (frameIssue !== null) {
@@ -144,11 +146,12 @@ export function emitProject(program: Program, options: CSharpOptions, selection:
     let support = replace(layout.requests.runtime, new Runtime());
     let types = emitTypes(program, layout, support);
     layout.requests.runtime = move(support);
-    const missing = emitModule(program, selected, layout, tree);
+    const missing = emitModule(program, choices, layout, tree);
     if (missing !== null) {
         return refused(missing);
     }
-    executorInputs(program, selected, executor, tree, exports);
+    const root = tree.root;
+    executorInputs(selected, executor, root !== null && !root.executor.isEmpty(), exports);
     if (types.len() !== layout.structs.len()) {
         return refused(internal("late aggregate layout", null));
     }
@@ -156,7 +159,6 @@ export function emitProject(program: Program, options: CSharpOptions, selection:
     if (issue !== null) {
         return refused(issue);
     }
-    selectMembers(selected, tree, selection.main);
     let used = replace(layout.requests.runtime, new Runtime());
     used.bounded = options.nativeSources || selected.facts.driver.host !== null;
     if (used.boundary) {
@@ -230,7 +232,7 @@ function storage(project: mut<CSharpProject>, layout: Layout, types: Struct[], t
     if (!layout.rawAddress) {
         return true;
     }
-    const rows = plainRows(layout, types, tree.adapters);
+    const rows = plainRows(layout, types);
     if (rows === null) {
         return false;
     }

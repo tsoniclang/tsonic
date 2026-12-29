@@ -86,10 +86,10 @@ export function statement(symbols: Symbols, row: Routine, value: Statement): str
         return "throw " + childCode(symbols, row, failure) + origin + ";";
     }
     if (is<Break>(value)) {
-        return value.label.isEmpty() ? "break;" : "goto " + value.label + ";";
+        return value.label.isEmpty() ? "break;" : "break " + value.label + ";";
     }
     if (is<Continue>(value)) {
-        return value.label.isEmpty() ? "continue;" : "goto " + value.label + ";";
+        return value.label.isEmpty() ? "continue;" : (value.step ? "goto " : "continue ") + value.label + ";";
     }
     if (is<Yield>(value)) {
         const result = value.value;
@@ -130,8 +130,10 @@ function release(symbols: Symbols, value: ReleaseValue): string {
     const hook = value.hook;
     let call = "";
     if (hook !== null) {
-        const args = withCaller(symbols.executor.methods.contains(hook), "ref " + place);
-        call = `M0.${symbols.method(hook)}(${args});`;
+        const member = symbols.members.contains(hook);
+        const args = withCaller(symbols.executor.methods.contains(hook), member ? "" : "ref " + place);
+        const owner = member ? place : "M0";
+        call = `${owner}.${symbols.method(hook)}(${args});`;
     }
     if (group !== null) {
         const action = value.binding ? symbols.support("Binding") : `S${group}`;

@@ -1,3 +1,6 @@
+import { replace } from "lang:storage";
+import { dispatchInput } from "../../selection/runtime/executor.js";
+import { DispatchRequest } from "../../layout/requirements.js";
 import { internal } from "../../selection/diagnostic.js";
 import { resultType, scalarInput } from "../../layout/loan.js";
 import { optionalText } from "../../layout/union.js";
@@ -8,7 +11,7 @@ import { Host } from "@program/targets/control/bodies";
 import { rowCount } from "@platform/list";
 import type { ClosureKey, InstanceKey } from "@core/storage/key";
 import type { Program } from "@program/rows/program";
-import { siteOf, type Refusal } from "@program/targets/refusal";
+import type { Refusal } from "@program/targets/refusal";
 import type { TypeRow } from "@types/rows/type-rows";
 import type { Layout } from "../../layout/layout.js";
 import { Dispatch, type Tree } from "../../tree/tree.js";
@@ -46,97 +49,51 @@ export function dispatch(
     choices: Alternatives,
     tree: mut<Tree>,
 ): Refusal | null {
+    let requests = replace(layout.requests.dispatches, []);
+    const root = tree.root;
+    if (root !== null) {
+        const origin = choices.selected.body(root.body, new Host()).definition.site;
+        requests.push(new DispatchRequest(root.rights.cancel, null, origin));
+        requests.push(new DispatchRequest(root.rights.notify, null, origin));
+    }
+    for (const provider of layout.requests.callbacks) {
+        requests.push(new DispatchRequest(provider.type, provider.slot, provider.site));
+    }
     let done = new Set<string>();
-    const count = layout.requests.dispatches.len();
-    for (let i: uint32 = 0; i < count; i += 1) {
-        const targetType = layout.requests.dispatches[i].type;
-        const slot = layout.requests.dispatches[i].slot;
-        const key = slot === null ? `D${targetType}` : `I${targetType}_${slot}`;
+    for (const request of requests) {
+        const slot = request.slot;
+        const key = slot === null ? `D${request.type}` : `I${request.type}_${slot}`;
         if (!done.insert(key)) {
             continue;
         }
-        let row = slot === null ? signature(program, layout, targetType) :
-            delivery(program, layout, choices, targetType, slot);
-        if (row === null) {
-            return internal(slot === null ? "function value alternatives" : "interface delivery",
-                layout.requests.dispatches[i].site);
+        const issue = publish(program, layout, choices, tree, request);
+        if (issue !== null) {
+            return issue;
         }
-        if (slot === null) {
-            alternatives(program, choices, row, targetType);
-        }
-        tree.dispatches.push(move(row));
     }
-    return providers(program, layout, choices, tree, done);
+    return null;
 }
 
-function providers(
+function publish(
     program: Program,
     layout: mut<Layout>,
     choices: Alternatives,
     tree: mut<Tree>,
-    done: mut<Set<string>>,
+    request: DispatchRequest,
 ): Refusal | null {
-    let ids = new Set<uint32>();
-    const root = tree.root;
-    if (root !== null) {
-        ids.insert(root.rights.cancel);
-        ids.insert(root.rights.notify);
+    const id = request.type;
+    const slot = request.slot;
+    let row = slot === null ? signature(program, layout, id) : delivery(program, layout, choices, id, slot);
+    if (row === null) {
+        return internal(slot === null ? "function value alternatives" : "interface delivery", request.site);
     }
-    let imported = new Set<uint32>();
-    for (const adapter of tree.adapters) {
-        if (adapter.impossible) {
-            continue;
-        }
-        const subscription = adapter.subscription;
-        if (subscription !== null) {
-            ids.insert(subscription.stop);
-        } else {
-            for (const input of adapter.inputs) {
-                const id = input.callback;
-                if (id === null) {
-                    continue;
-                }
-                if (input.conversion !== "Method") {
-                    ids.insert(id);
-                } else if (done.insert(`I${id}_0`)) {
-                    const method = delivery(program, layout, choices, id, 0);
-                    if (method === null) {
-                        return internal("callback delivery", null);
-                    }
-                    tree.dispatches.push(move(method));
-                }
-            }
-        }
-        for (const delegate of adapter.delegates) {
-            imported.insert(delegate.id);
-            for (const input of delegate.inputs) {
-                const id = input.callback;
-                if (id !== null) {
-                    ids.insert(id);
-                }
-            }
-        }
+    if (slot === null) {
+        alternatives(program, choices, row, id);
     }
-    for (const id of ids) {
-        if (!done.insert(`D${id}`)) {
-            continue;
-        }
-        let call = signature(program, layout, id);
-        if (call === null) {
-            return internal("callback signature", null);
-        }
-        alternatives(program, choices, call, id);
-        tree.dispatches.push(move(call));
-    }
-    for (let i: uint32 = 0; i < tree.dispatches.len(); i += 1) {
-        const id = tree.dispatches[i].id;
-        if (!choices.selected.facts.outside.gives(new Id<TypeRow>(id))) {
-            continue;
-        }
-        if (tree.hosts.containsKey(id) || (tree.dispatches[i].slot === null && imported.contains(id))) {
-            tree.dispatches[i].managed = true;
-        }
-    }
+    const imported = slot === null && layout.requests.imported.contains(id);
+    row.managed = choices.selected.facts.outside.gives(new Id<TypeRow>(id)) && (tree.hosts.containsKey(id) || imported);
+    dispatchInput(program, choices.selected, layout.executor, row);
+    tree.dispatches.push(move(row));
     return null;
 }
 

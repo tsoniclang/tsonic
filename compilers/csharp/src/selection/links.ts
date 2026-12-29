@@ -1,3 +1,4 @@
+import { adapterInputs } from "./runtime/executor.js";
 import type { Shapes } from "../layout/size.js";
 import { Id } from "@base/identity/id";
 import { kindArray } from "@types/domains/domains";
@@ -262,15 +263,17 @@ export function buildAdapters(
         const external = program.external(key);
         const supplier = binding.supplier;
         if (external.rules.effects.foreign !== null) {
-            const call = foreignAdapter(program, layout, external, key.position, names.images);
+            let call = foreignAdapter(program, layout, external, key.position, names.images);
             if (call === null) {
                 return new Refusal("CSHARP_LINK", "Cannot bind foreign operation " + external.name, binding.site);
             }
+            adapterInputs(program, selected, layout.executor, call);
+            layout.requests.adapter(call, binding.site);
             result.push(move(call));
             continue;
         }
         if (supplier === null) {
-            const runtime = runtimeAdapter(program, selected, layout, external, key.position);
+            let runtime = runtimeAdapter(program, selected, layout, external, key.position);
             if (runtime === null) {
                 const role = external.rules.effects.runtime;
                 return new Refusal(
@@ -279,11 +282,13 @@ export function buildAdapters(
                     binding.site,
                 );
             }
+            adapterInputs(program, selected, layout.executor, runtime);
+            layout.requests.adapter(runtime, binding.site);
             result.push(move(runtime));
             continue;
         }
         const link: borrow<Supplier> = names.suppliers[supplier];
-        const adapter = family(program, layout, external, key.position, link);
+        let adapter = family(program, layout, external, key.position, link);
         if (is<string>(adapter)) {
             return new Refusal("CSHARP_LINK", adapter, binding.site);
         }
@@ -311,6 +316,8 @@ export function buildAdapters(
                 );
             }
         }
+        adapterInputs(program, selected, layout.executor, adapter);
+        layout.requests.adapter(adapter, binding.site);
         result.push(move(adapter));
     }
     return move(result);

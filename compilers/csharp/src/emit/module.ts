@@ -2,9 +2,10 @@ import { Runtime } from "../tree/catalog.js";
 import { replace } from "lang:storage";
 import type { Facts } from "@program/targets/selection/facts";
 import { rowAt, rowCount } from "@platform/list";
-import { Host } from "@program/targets/control/bodies";
+import { Id } from "@base/identity/id";
+import type { DeliveryKey } from "@core/storage/key";
+import type { CSharpOptions } from "../selection/options.js";
 import { Alternatives } from "../layout/view.js";
-import type { Routine } from "../tree/routine.js";
 import { writeBody } from "./body.js";
 import { constants, lentConstants } from "./values/constant.js";
 import { dispatch } from "./types/dispatch.js";
@@ -15,7 +16,15 @@ import type { Selection } from "@program/targets/control/select";
 import type { Layout } from "../layout/layout.js";
 import { Tree } from "../tree/tree.js";
 
-export function reserveModule(program: Program, selected: Selection, layout: mut<Layout>): Tree | Refusal {
+export function reserveModule(
+    program: Program,
+    choices: Alternatives,
+    layout: mut<Layout>,
+    options: CSharpOptions,
+    main: uint32 | null,
+): Tree | Refusal {
+    entries(program, choices, layout, main);
+    const selected: borrow<Selection> = choices.selected;
     let tree = new Tree();
     const facts: borrow<Facts> = selected.facts;
     const count = facts.bodies.count + facts.kernels.additionalHosts();
@@ -23,12 +32,13 @@ export function reserveModule(program: Program, selected: Selection, layout: mut
         if (i < facts.bodies.count && !facts.index.body(i)) {
             continue;
         }
-        const row = writeBody(program, selected, layout, i, new Host());
+        const row = writeBody(program, choices, layout, i, options);
         if (is<Refusal>(row)) {
             return row;
         }
         tree.methods.push(move(row));
     }
+    tree.environments = replace(layout.environments, []);
     const badData = constants(program, selected, layout, tree);
     if (badData !== null) {
         return badData;
@@ -38,11 +48,11 @@ export function reserveModule(program: Program, selected: Selection, layout: mut
 
 export function emitModule(
     program: Program,
-    selected: Selection,
+    choices: Alternatives,
     layout: mut<Layout>,
     tree: mut<Tree>,
 ): Refusal | null {
-    let choices = new Alternatives(program, selected);
+
     const data = lentConstants(program, layout, tree);
     if (data !== null) {
         return data;
@@ -52,55 +62,30 @@ export function emitModule(
         return missing;
     }
     let used = replace(layout.requests.runtime, new Runtime());
-    stepped(program, layout, tree, choices.consuming, used);
+    stepped(program, layout, tree, used);
     layout.requests.runtime = move(used);
     return null;
 }
 
-export function selectMembers(selected: Selection, tree: mut<Tree>, main: uint32 | null): void {
-    const separate = entries(selected, tree);
-    let members = new Set<string>();
-    for (let i: uint32 = 0; i < tree.methods.len(); i += 1) {
-        const row: borrow<Routine> = tree.methods[i];
-        const receiver = row.receiver;
-        if (receiver === null) {
-            continue;
-        }
-        const type = row.variables[receiver].type;
-        const key = memberKey(row, receiver);
-        const explicit = separate.contains(row.method) || (main !== null && row.method === main) ||
-            type.scalar || type.storage() || type.view || type.union || !members.insert(key);
-        tree.methods[i].explicitReceiver = explicit;
+function entries(program: Program, choices: Alternatives, layout: mut<Layout>, main: uint32 | null): void {
+    const facts: borrow<Facts> = choices.selected.facts;
+    if (main !== null) {
+        layout.detached.insert(main);
     }
-}
-function entries(selected: Selection, tree: Tree): Set<uint32> {
-    let separate = new Set<uint32>();
-    for (let i: uint32 = 0; i < rowCount(selected.facts.entries); i += 1) {
-        separate.insert(selected.facts.bodies.instance(rowAt(selected.facts.entries, i).instance));
+    for (let i: uint32 = 0; i < rowCount(facts.entries); i += 1) {
+        layout.detached.insert(facts.bodies.instance(rowAt(facts.entries, i).instance));
     }
-    for (const table of tree.dispatches) {
-        for (const id of table.targets) {
-            separate.insert(id);
+    for (const family of choices.functions) {
+        for (const supplier of family.value) {
+            layout.detached.insert(supplier);
         }
     }
-    return move(separate);
-}
-
-// CLR signatures do not include the return type, readonly receiver or
-// erased type arguments. A ref and an in input also occupy the same slot.
-function memberKey(row: Routine, receiver: uint32): string {
-    let inputs: string[] = [];
-    if (!row.executor.isEmpty()) {
-        inputs.push(row.executor);
-    }
-    for (const slot of row.inputs) {
-        if (slot === receiver) {
-            continue;
+    for (const family of choices.deliveries) {
+        for (const index of family.value) {
+            const item = program.delivery(new Id<DeliveryKey>(index));
+            for (let i: uint32 = 0; i < item.functions.count; i += 1) {
+                layout.detached.insert(facts.bodies.instance(program.at(item.functions, i)));
+            }
         }
-        const variable = row.variables[slot];
-        const name = variable.type.keyword;
-        inputs.push(variable.mode.isEmpty() ? name : `&${name}`);
     }
-    const member = row.constructs ? ".ctor" : row.authored;
-    return `${row.variables[receiver].type.keyword}.${member}(${inputs.join(",")})`;
 }

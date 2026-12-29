@@ -17,7 +17,7 @@ import type { Expression } from "../../tree/expression.js";
 
 export class Frame {
     requests: Requirements;
-    readonly site: SourceSite;
+    site: SourceSite;
     readonly homes: Homes;
     routine: Routine;
     context: Context;

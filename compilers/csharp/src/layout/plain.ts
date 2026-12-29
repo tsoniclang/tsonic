@@ -18,7 +18,7 @@ import {
 import { fieldAt, fieldRun, ownStruct, identity } from "./class.js";
 import { armType } from "./shape.js";
 import type { Layout } from "./layout.js";
-import { type Adapter, PlainRow } from "../tree/binding.js";
+import { PlainRow } from "../tree/binding.js";
 import type { Placement, Struct } from "../tree/item.js";
 
 function width(kind: Kind): uint32 {
@@ -121,19 +121,10 @@ function demand(rows: mut<PlainRow[]>, at: Map<uint32, uint32>, root: uint32, re
     }
 }
 
-export function plainRows(layout: Layout, types: Struct[], adapters: Adapter[]): PlainRow[] | null {
+export function plainRows(layout: Layout, types: Struct[]): PlainRow[] | null {
     let pending: uint32[] = [];
-    for (const row of adapters) {
-        if (
-            (row.access === "raw" && row.values.len() !== 0) ||
-            row.operation === "Pin" ||
-            row.operation === "CopyPrefix" ||
-            row.operation === "Offset" ||
-            row.operation === "Load" ||
-            row.operation === "Store"
-        ) {
-            pending.push(row.values[0]);
-        }
+    for (const id of layout.requests.raw) {
+        pending.push(id);
     }
     let rows: PlainRow[] = [];
     if (pending.len() === 0) {
@@ -162,11 +153,11 @@ export function plainRows(layout: Layout, types: Struct[], adapters: Adapter[]):
         }
         rows.push(move(item));
     }
-    for (const row of adapters) {
-        if (row.operation !== "Load" && row.operation !== "Store") {
-            continue;
-        }
-        demand(rows, at, row.values[0], row.operation === "Load");
+    for (const id of layout.requests.loads) {
+        demand(rows, at, id, true);
+    }
+    for (const id of layout.requests.stores) {
+        demand(rows, at, id, false);
     }
     return move(rows);
 }

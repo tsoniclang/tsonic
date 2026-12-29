@@ -3,18 +3,17 @@ import type { ImplicitlyCopyable } from "@platform/core";
 import type { Attribute } from "./attribute.js";
 import type { Line, Statement } from "./statement.js";
 import type { Type } from "./type.js";
-import { NativeFields } from "./item.js";
 
 export class Block {
     readonly parent: uint32;
     nodes: uint32[];
-    exit: string;
+    label: string;
     advance: string;
     advanceAt: uint32 | null;
     constructor(parent: uint32) {
         this.parent = parent;
         this.nodes = [];
-        this.exit = "";
+        this.label = "";
         this.advance = "";
         this.advanceAt = null;
     }
@@ -57,7 +56,6 @@ export type Execution = Direct | ReadyTask | AsyncTask | IteratorBody | GatedBod
 
 export class Routine {
     readonly method: uint32;
-    required: NativeFields;
     executor: string;
     authored: string;
     flow: string;
@@ -123,7 +121,6 @@ export class Routine {
     constructor(method: uint32, result: Type) {
         this.method = method;
         this.taken = new Set<string>();
-        this.required = new NativeFields();
         this.executor = "";
         this.authored = "";
         this.flow = "";

@@ -61,6 +61,8 @@ import type { Use, ItemDelivery, Suspension } from "@program/targets/control/eve
 export function writeStatement(frame: mut<Frame>, source: Source, id: StatementRef): void {
     const entry = source.body.statement(id);
     const previous = frame.line;
+    const site = frame.site;
+    frame.site = entry.site;
     frame.line = mark(source.program, source.layout.sourceRoot, entry.site);
     const node: borrow<StatementKind<Use, Suspension, ItemDelivery>> = entry.kind;
     if (is<Sequence>(node)) {
@@ -105,6 +107,7 @@ export function writeStatement(frame: mut<Frame>, source: Source, id: StatementR
         throw new Error("Unknown selected statement");
     }
     frame.line = previous;
+    frame.site = site;
 }
 
 export function writeSequence(frame: mut<Frame>, source: Source, id: StatementRef, node: Sequence): void {
@@ -467,9 +470,10 @@ export function writeReturnValue(
     const value: borrow<Use | null> = node.value;
     const index = value === null ? null : writeUse(frame, source, value);
     const mode = source.body.signature.result.mode;
-    const access = mode.owned() ? "" : mode.read() ? "in " : "ref ";
+    const byRef = !frame.routine.result.refReturn.isEmpty();
+    const access = byRef ? mode.read() ? "in " : "ref " : "";
     const result = leaving(frame, source, id, index, access);
-    frame.emit(new Return(result, !mode.owned()));
+    frame.emit(new Return(result, byRef));
 }
 
 export function writeThrowValue(frame: mut<Frame>, source: Source, id: StatementRef, node: ThrowValue<Use>): void {
@@ -486,14 +490,14 @@ export function writeThrowValue(frame: mut<Frame>, source: Source, id: Statement
 
 export function writeBreakLoop(frame: mut<Frame>, source: Source, id: StatementRef, node: BreakLoop): void {
     leaving(frame, source, id, null, "");
-    const label = loopLabel(frame, node.loop, true);
-    frame.emit(new Break(label));
+    const exit = loopExit(frame, node.loop, true);
+    frame.emit(move(exit));
 }
 
 export function writeContinueLoop(frame: mut<Frame>, source: Source, id: StatementRef, node: ContinueLoop): void {
     leaving(frame, source, id, null, "");
-    const label = loopLabel(frame, node.loop, false);
-    frame.emit(new Continue(label));
+    const exit = loopExit(frame, node.loop, false);
+    frame.emit(move(exit));
 }
 
 export function writeCloseBody(frame: mut<Frame>, source: Source, id: StatementRef, node: CloseBody): void {
@@ -526,7 +530,7 @@ export function child(frame: mut<Frame>, source: Source, id: StatementRef): uint
     return block;
 }
 
-function loopLabel(frame: mut<Frame>, loop: StatementRef, breaking: boolean): string {
+function loopExit(frame: mut<Frame>, loop: StatementRef, breaking: boolean): Break | Continue {
     let i = frame.loops.len();
     while (i !== 0) {
         i -= 1;
@@ -537,21 +541,22 @@ function loopLabel(frame: mut<Frame>, loop: StatementRef, breaking: boolean): st
         const intercepted = breaking && count !== 0 && frame.switches[count - 1] > i;
         const block = frame.loopBlocks[i];
         const explicitStep = !breaking && frame.routine.blocks[block].advanceAt !== null;
-        if (!intercepted && !explicitStep && i + 1 === frame.loops.len()) {
-            return "";
-        }
-        if (breaking) {
-            if (frame.routine.blocks[block].exit.isEmpty()) {
-                const name = distinct("afterLoop", frame.routine.taken);
-                frame.routine.blocks[block].exit = name;
+        if (explicitStep) {
+            if (frame.routine.blocks[block].advance.isEmpty()) {
+                const name = distinct("nextIteration", frame.routine.taken);
+                frame.routine.blocks[block].advance = name;
             }
-            return frame.routine.blocks[block].exit;
+            return new Continue(frame.routine.blocks[block].advance, true);
         }
-        if (frame.routine.blocks[block].advance.isEmpty()) {
-            const name = distinct("nextIteration", frame.routine.taken);
-            frame.routine.blocks[block].advance = name;
+        let label = "";
+        if (intercepted || i + 1 !== frame.loops.len()) {
+            if (frame.routine.blocks[block].label.isEmpty()) {
+                const name = distinct("outer", frame.routine.taken);
+                frame.routine.blocks[block].label = name;
+            }
+            label = frame.routine.blocks[block].label;
         }
-        return frame.routine.blocks[block].advance;
+        return breaking ? new Break(label) : new Continue(label, false);
     }
     throw new Error("Loop exit outside its target");
 }

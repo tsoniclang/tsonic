@@ -46,9 +46,7 @@ export function suspend(frame: mut<Frame>, source: Source, wait: Suspension, val
         const active = rowAt(wait.cases, i);
         closePaused(frame, source, wait, active);
     }
-    const immediate = wait.immediate;
-    const inline = immediate !== null && immediate.requiresInlineResume && !wait.turnRequired;
-    const result = frame.add(new Await(value, job, wait.turnRequired, inline));
+    const result = frame.add(new Await(value, job));
     const ready = eventAt(source.body, wait.resume);
     if (rowCount(ready.changes) !== 0) {
         const kept = frame.keep(result);

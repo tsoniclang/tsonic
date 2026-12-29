@@ -56,6 +56,8 @@ import { Forward, type Invocation, type Submissions } from "@program/targets/con
 export function writeExpression(frame: mut<Frame>, source: Source, id: ExpressionRef): uint32 {
     const entry = source.body.expression(id);
     const previous = frame.line;
+    const site = frame.site;
+    frame.site = entry.site;
     const outer = frame.type;
     frame.line = mark(source.program, source.layout.sourceRoot, entry.site);
     frame.type = armType(source.layout.shapes, entry.type);
@@ -104,6 +106,7 @@ export function writeExpression(frame: mut<Frame>, source: Source, id: Expressio
         throw new Error("Unknown selected expression");
     }
     frame.line = previous;
+    frame.site = site;
     frame.type = outer;
     return value;
 }
@@ -152,7 +155,7 @@ export function writeProjection(
         const owner = source.body.expression(node.base.expression).type;
         const name = frame.routine.expressionTypes[receiver].keyword;
         if (!node.base.mode.owned()) {
-            frame.routine.required.requireField(owner.position, part.position);
+            frame.requests.required.requireField(owner.position, part.position);
         }
         return frame.add(new FieldAccess(receiver, name, part.position));
     }

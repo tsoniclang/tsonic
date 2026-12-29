@@ -1,7 +1,6 @@
 import type { Shapes } from "../../layout/size.js";
 import type { Program } from "@program/rows/program";
 import type { Signature } from "@program/targets/control/bodies";
-import { Executor } from "@program/targets/control/bodies";
 import { kindList, kindNever } from "@types/domains/domains";
 import { distinct } from "../../tree/item.js";
 import { className } from "../../layout/platform.js";
@@ -99,12 +98,6 @@ export class Homes {
         for (let i: uint32 = 0; i < rowCount(signature.captures); i += 1) {
             routine.captures.push(this.local(rowAt(signature.captures, i)));
         }
-        for (let i: uint32 = 0; i < rowCount(signature.implicit); i += 1) {
-            const hidden = rowAt(signature.implicit, i);
-            if (is<Executor>(hidden.purpose)) {
-                routine.executor = routine.variables[this.local(hidden.binding)].name;
-            }
-        }
     }
 
     local(id: BindingRef): uint32 {
@@ -133,4 +126,35 @@ export function mode(content: PassingMode, interior: boolean): string {
         return "";
     }
     return content.mutable() || interior ? "ref " : "in ";
+}
+
+export function reserveMember(layout: mut<Layout>, row: mut<Routine>): void {
+    row.executor = layout.shapes.selected.facts.needsExecutor(row.method) ? layout.executor : "";
+    const receiver = row.receiver;
+    if (receiver === null) {
+        return;
+    }
+    const type = row.variables[receiver].type;
+    const key = memberKey(row, receiver);
+    row.explicitReceiver = layout.detached.contains(row.method) || type.scalar || type.view ||
+        type.block || type.indirect || type.union || !layout.members.insert(key);
+}
+
+// CLR signatures do not include the return type, readonly receiver or
+// erased type arguments. A ref and an in input also occupy the same slot.
+function memberKey(row: Routine, receiver: uint32): string {
+    let inputs: string[] = [];
+    if (!row.executor.isEmpty()) {
+        inputs.push(row.executor);
+    }
+    for (const slot of row.inputs) {
+        if (slot === receiver) {
+            continue;
+        }
+        const variable = row.variables[slot];
+        const name = variable.type.keyword;
+        inputs.push(variable.mode.isEmpty() ? name : `&${name}`);
+    }
+    const member = row.constructs ? ".ctor" : row.authored;
+    return `${row.variables[receiver].type.keyword}.${member}(${inputs.join(",")})`;
 }

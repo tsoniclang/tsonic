@@ -1,5 +1,6 @@
 import { type List, rowAt, rowCount } from "@platform/list";
-import { Host } from "@program/targets/control/bodies";
+import type { Routine } from "../tree/routine.js";
+import type { Facts } from "@program/targets/selection/facts";
 import type { ClassLayout } from "@core/storage/layout";
 import { identifier, qualified } from "../layout/platform.js";
 import { needsAddress } from "./public/properties.js";
@@ -92,81 +93,80 @@ function scalarAbi(name: string): boolean {
 
 // Only a selected library entry survives a NativeAOT library publish.
 // A C caller has neither an exception channel nor a dispatcher.
-function symbol(program: Program, layout: Layout, row: Request, tree: mut<Tree>): boolean {
-    if (program.main !== null) {
+function symbol(program: Program, layout: mut<Layout>, row: Request, method: mut<Routine>): boolean {
+    if (program.main !== null || method.symbol !== null) {
         return false;
     }
-    const text = program.attributes.text(row);
-    for (const method of tree.methods) {
-        if (method.symbol !== null && method.symbol === text) {
+    const facts: borrow<Facts> = layout.shapes.selected.facts;
+    let entry = false;
+    for (let i: uint32 = 0; i < rowCount(facts.entries); i += 1) {
+        if (facts.bodies.instance(rowAt(facts.entries, i).instance) === method.method) {
+            entry = true;
+            break;
+        }
+    }
+    const instance = program.instance(new Id<InstanceKey>(method.method));
+    if (!entry || !method.executor.isEmpty() || facts.needsProgramThread(method.method) ||
+        method.fallible || instance.form.waits || instance.form.yields) {
+        return false;
+    }
+    if (method.result.keyword !== "void" && !scalarAbi(method.result.keyword)) {
+        return false;
+    }
+    for (const slot of method.inputs) {
+        const input = method.variables[slot];
+        if (input.mode === "ref " || !scalarAbi(input.type.keyword)) {
             return false;
         }
     }
-    for (let i: uint32 = 0; i < rowCount(layout.shapes.selected.facts.entries); i += 1) {
-        const entry = rowAt(layout.shapes.selected.facts.entries, i);
-        const instance = program.instance(entry.instance);
+    const text = program.attributes.text(row);
+    if (!layout.symbols.insert(text)) {
+        return false;
+    }
+    method.symbol = text;
+    return true;
+}
+
+export function methodAttributes(
+    program: Program,
+    options: CSharpOptions,
+    layout: mut<Layout>,
+    method: mut<Routine>,
+): Refusal | null {
+    if (method.method >= program.instances()) {
+        return null;
+    }
+    const instance = program.instance(new Id<InstanceKey>(method.method));
+    const count = rowCount(layout.shapes.selected.facts.attributes);
+    for (let i: uint32 = 0; i < count; i += 1) {
+        const id = rowAt(layout.shapes.selected.facts.attributes, i);
+        const row = program.attributes.at(id);
         if (!instance.origin.node.same(row.subject.node)) {
             continue;
         }
-        const body = layout.shapes.selected.facts.bodies.instance(entry.instance);
-        if (layout.shapes.selected.facts.needsExecutor(body) || layout.shapes.selected.facts.needsProgramThread(body)) {
-            return false;
-        }
-        if (layout.shapes.selected.body(body, new Host()).signature.fails || instance.form.waits || instance.form.yields) {
-            return false;
-        }
-        for (let n: uint32 = 0; n < tree.methods.len(); n += 1) {
-            if (tree.methods[n].method !== entry.instance.position) {
-                continue;
+        const core = row.core;
+        if (core !== null && core.same(attrCname)) {
+            if (!layout.named.contains(id) && symbol(program, layout, row, method)) {
+                layout.named.insert(id);
             }
-            const result = tree.methods[n].result;
-            if (result.keyword !== "void" && !scalarAbi(result.keyword)) {
-                return false;
-            }
-            for (const slot of tree.methods[n].inputs) {
-                const input = tree.methods[n].variables[slot];
-                if (input.mode === "ref " || !scalarAbi(input.type.keyword)) {
-                    return false;
-                }
-            }
-            tree.methods[n].symbol = text;
-            return true;
-        }
-    }
-    return false;
-}
-
-function methods(program: Program, options: CSharpOptions, row: Request, tree: mut<Tree>): boolean {
-    for (let i: uint32 = 0; i < tree.methods.len(); i += 1) {
-        const method = tree.methods[i].method;
-        if (method >= program.instances()) {
             continue;
         }
-        const source = program.instance(new Id<InstanceKey>(method));
-        if (!source.origin.node.same(row.subject.node)) {
+        if (row.place.same(attrClass) || row.place.same(attrRecord) || row.place.same(attrField) ||
+            (core !== null && core.same(attrDeprecated) && row.place.same(attrParameter))) {
             continue;
         }
         let index = row.parameter;
-        if (index !== null && source.signature.receiver) {
+        if (index !== null && instance.signature.receiver) {
             index += 1;
         }
         const result = build(program, options, row, index);
         if (result === null) {
-            return false;
+            return new Refusal("CSHARP_ATTRIBUTE", `${row.label} has no compatible CLR ${row.place.name} for ${row.marker}.`,
+                siteOf(program, row.site));
         }
-        tree.methods[i].attributes.push(move(result));
+        method.attributes.push(move(result));
     }
-    return true;
-}
-
-class Subjects {
-    readonly layout: borrow<Layout, layout>;
-    readonly tree: borrow<Tree, tree>;
-
-    constructor(layout: Layout, tree: Tree) {
-        this.layout = layout;
-        this.tree = tree;
-    }
+    return null;
 }
 
 // Sequential CLR fields force at least their own alignment on an
@@ -203,10 +203,9 @@ function declarations(
     program: Program,
     options: CSharpOptions,
     row: Request,
-    subjects: Subjects,
+    layout: Layout,
     types: mut<Struct[]>,
 ): boolean {
-    const layout: borrow<Layout> = subjects.layout;
     for (let i: uint32 = 0; i < layout.structs.len(); i += 1) {
         const type = layout.structs[i];
         const source: borrow<ClassLayout | null> = program.classLayout(type);
@@ -246,7 +245,7 @@ function declarations(
                     if (
                         physical.storage() ||
                         physical.address ||
-                        needsAddress(subjects.tree, type, index)
+                        needsAddress(layout, type, index)
                     ) {
                         return false;
                     }
@@ -297,7 +296,7 @@ export function applyAttributes(
         const row = program.attributes.at(rowAt(requests, i));
         const core = row.core;
         if (core !== null && core.same(attrCname)) {
-            if (symbol(program, layout, row, tree)) {
+            if (layout.named.contains(rowAt(requests, i))) {
                 continue;
             }
             return new Refusal(
@@ -338,8 +337,8 @@ export function applyAttributes(
         }
         const shape = row.place.same(attrClass) || row.place.same(attrField);
         const ok = shape
-            ? declarations(program, options, row, new Subjects(layout, tree), types)
-            : !row.place.same(attrRecord) && methods(program, options, row, tree);
+            ? declarations(program, options, row, layout, types)
+            : !row.place.same(attrRecord);
         if (!ok) {
             const why = row.place.same(attrRecord)
                 ? "has no distinct CLR type"

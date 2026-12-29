@@ -153,8 +153,10 @@ export class Break {
 
 export class Continue {
     readonly label: string;
-    constructor(label: string) {
+    readonly step: boolean;
+    constructor(label: string, step: boolean) {
         this.label = label;
+        this.step = step;
     }
 }
 

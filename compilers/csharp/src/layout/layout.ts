@@ -1,3 +1,4 @@
+import type { Routine } from "../tree/routine.js";
 import { Requirements } from "./requirements.js";
 import { rolePointer } from "@source/facts";
 import { type Shapes, separate, fits } from "./size.js";
@@ -36,6 +37,12 @@ export class Layout {
     private done: Set<uint32>;
     private active: Set<uint32>;
     requests: Requirements;
+    executor: string;
+    detached: Set<uint32>;
+    members: Set<string>;
+    symbols: Set<string>;
+    named: Set<uint32>;
+    environments: Routine[];
     containers: Set<uint32>;
     policies: Set<uint32>;
     structs: TypeId[];
@@ -63,6 +70,12 @@ export class Layout {
         this.done = new Set<uint32>();
         this.active = new Set<uint32>();
         this.requests = new Requirements();
+        this.executor = "";
+        this.detached = new Set<uint32>();
+        this.members = new Set<string>();
+        this.symbols = new Set<string>();
+        this.named = new Set<uint32>();
+        this.environments = [];
         this.containers = new Set<uint32>();
         this.policies = new Set<uint32>();
         this.structs = [];

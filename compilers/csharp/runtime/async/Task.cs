@@ -36,7 +36,7 @@ internal partial struct Job<T, Policy> where T : struct where Policy : struct, R
         if (execution != null) Detach().Close();
     }
 
-    internal Wait<T, Policy> Wait(Flow caller, bool turnRequired = false) => new(caller, Detach(), turnRequired);
+    internal Wait<T, Policy> Wait(Flow caller) => new(caller, Detach());
     internal Job<T, Policy> Retain(Action<Root, bool> admit)
     {
         var body = execution ?? throw new InvalidOperationException("Task already consumed");

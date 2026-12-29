@@ -88,12 +88,10 @@ internal sealed class Wait<T, Policy> : Gate
     internal override Flow Child => child;
     protected override Flow TakeOutstanding() => child;
 
-    internal Wait(Flow owner, Execution<T, Policy> child, bool turnRequired) : base(owner)
+    internal Wait(Flow owner, Execution<T, Policy> child) : base(owner)
     {
         this.child = child;
-        // Even a ready child may have to return control to the owner.
-        // Poll then delivers it through this gate, with close still possible.
-        pending = turnRequired || !child.Ready;
+        pending = !child.Ready;
     }
 
     public Wait<T, Policy> GetAwaiter() => this;

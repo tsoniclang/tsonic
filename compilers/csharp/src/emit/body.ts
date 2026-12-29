@@ -10,7 +10,7 @@ import { internal } from "../selection/diagnostic.js";
 import { className } from "../layout/platform.js";
 import { resultType } from "../layout/loan.js";
 import { Type } from "../tree/type.js";
-import { Homes } from "./frame/bindings.js";
+import { Homes, reserveMember } from "./frame/bindings.js";
 import { Frame } from "./frame/frame.js";
 import { selectedBody, Source } from "./frame/source.js";
 import { projectCleanup } from "./cleanup/entries.js";
@@ -18,7 +18,11 @@ import { writeStatement } from "./statements/statement.js";
 import { execution } from "./suspension/resume.js";
 import { closeUnopened } from "./suspension/close.js";
 import type { Program } from "@program/rows/program";
-import type { Domain } from "@program/targets/control/bodies";
+import { Host } from "@program/targets/control/bodies";
+import type { Alternatives } from "../layout/view.js";
+import { environmentEnd } from "./cleanup/stepped.js";
+import type { CSharpOptions } from "../selection/options.js";
+import { methodAttributes } from "../selection/attributes.js";
 import type { Layout } from "../layout/layout.js";
 import { distinct } from "../tree/item.js";
 import { AsyncTask, Routine } from "../tree/routine.js";
@@ -27,12 +31,13 @@ import type { Refusal } from "@program/targets/refusal";
 
 export function writeBody(
     program: Program,
-    selected: Selection,
+    choices: Alternatives,
     layout: mut<Layout>,
     number: uint32,
-    domain: Domain,
+    options: CSharpOptions,
 ): Routine | Refusal {
-    const body = selectedBody(selected, number, domain);
+    const selected: borrow<Selection> = choices.selected;
+    const body = selectedBody(selected, number, new Host());
     const signature: borrow<Signature> = body.signature;
     const result = layout.select(program, signature.result.type);
     if (result === null) {
@@ -71,9 +76,22 @@ export function writeBody(
     if (issue !== null) {
         return issue;
     }
+    reserveMember(layout, routine);
+    const attributeIssue = methodAttributes(program, options, layout, routine);
+    if (attributeIssue !== null) {
+        return attributeIssue;
+    }
     layout.requests.runtime.type(routine.result);
     if (routine.captures.len() !== 0) {
         layout.requests.runtime.addresses = true;
+        const end = environmentEnd(layout, number, choices.consuming.contains(number));
+        if (end !== null) {
+            routine.consumesEnvironment = end.consumesEnvironment;
+            for (const id of end.endPolicies) {
+                layout.policies.insert(id);
+            }
+            layout.environments.push(move(end));
+        }
     }
     if (routine.fallible) {
         layout.requests.runtime.faults = true;

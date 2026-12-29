@@ -39,9 +39,9 @@ function render(symbols: Symbols, lines: mut<string[]>, row: Routine, stack: mut
             continue;
         }
         if (is<While | For | ForEach>(value)) {
-            const label = row.blocks[value.body].exit;
+            const label = row.blocks[value.body].label;
             if (!label.isEmpty()) {
-                stack.push(new Piece(prefix, label + ": ;", null));
+                lines.push(prefix + label + ":");
             }
         }
         lines.push(prefix + statement(symbols, row, value));
