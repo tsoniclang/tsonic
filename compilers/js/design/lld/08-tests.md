@@ -58,6 +58,7 @@ Keep tests under their subject. Group generated code under `output/` and complet
 | test/self/self.test.mjs | The compiler builds its own command. Two further generations reproduce the same output. | ordinary command cases |
 | test/command/install.test.mjs | checkout packages from `npm pack`, installed without network outside of the repository, and started there | |
 | test/reader/describe.test.mjs | the steps for an answer and for the links, with a stand-in for the command | |
+| test/reader/native-bindings.test.mjs | formal slots, member form, inheritance, alias identity, stale implementations and non-callable exports without declarations | |
 | test/reader/node-types.test.mjs | every Node declaration of the provider, including members, through the reader and frontend | test/reader/node-types/ contains the extra declarations used only in reader fixtures |
 | test/reader/npm.test.mjs | programs that use functions of Node and of packages, compiled and run | |
 | test/reader/shapes.test.mjs | the ways in which packages write their exports, each one called by a program | |
