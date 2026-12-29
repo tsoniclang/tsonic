@@ -14,3 +14,8 @@ test("selected kernel instances retain distinct dense numbers across repeated re
 test("a device edge must name a selected instance", () => {
     assert.throws(() => client.devices(true), /Kernel instance was not selected/);
 });
+
+test("host helpers keep first body numbers and give distinct bindings fresh numbers", () => {
+    assert.equal(client.hosts(false), 8);
+    assert.throws(() => client.hosts(true), /Kernel host instance was not selected/);
+});
