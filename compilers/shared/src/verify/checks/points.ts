@@ -282,6 +282,44 @@ function start(code: Verified, points: PointUses, id: ExpressionRef, kind: Start
     return result !== null && result.same(handoff.value);
 }
 
+// The test belongs to the left operand. Its present block alone may
+// transfer the payload on behalf of the enclosing coalescence.
+function presentAcquisition(code: Verified, points: PointUses, id: ExpressionRef, value: Coalesce<Child>): boolean {
+    const tree = code.body.structure();
+    const test = value.left.decision;
+    if (test === null || !decision(tree, value.left)) {
+        return false;
+    }
+    const at = value.acquire;
+    if (at !== null && (!owns(tree, id, at) || !is<Acquire>(phase(tree, at)) || points.count(at) !== 1)) {
+        return false;
+    }
+    let matched = false;
+    for (let i: uint32 = 0; i < points.count(test); i += 1) {
+        const choice = code.body.row(points.operation(test, i)).operation;
+        if (!is<Choice>(choice)) {
+            continue;
+        }
+        for (let j: uint32 = 0; j < choice.yes.count; j += 1) {
+            const op = code.body.operation(choice.yes, j);
+            const point = tree.link(op).point;
+            if (!owns(tree, id, point) || !is<Acquire>(phase(tree, point))) {
+                continue;
+            }
+            if (
+                matched ||
+                at === null ||
+                point.phase !== at.phase ||
+                !is<Move | Borrow | Copy>(code.body.row(op).operation)
+            ) {
+                return false;
+            }
+            matched = true;
+        }
+    }
+    return matched === (at !== null);
+}
+
 function expressions(code: Verified, points: PointUses): boolean {
     const tree = code.body.structure();
     for (let i: uint32 = 0; i < rowCount(tree.expressions); i += 1) {
@@ -332,7 +370,7 @@ function expressions(code: Verified, points: PointUses): boolean {
                 return false;
             }
         } else if (is<Coalesce<Child>>(kind)) {
-            if (!decision(tree, kind.left)) {
+            if (!presentAcquisition(code, points, id, kind)) {
                 return false;
             }
         } else if (is<Construct<Child>>(kind)) {

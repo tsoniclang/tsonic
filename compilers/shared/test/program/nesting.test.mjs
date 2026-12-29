@@ -1088,3 +1088,22 @@ test("a nonfailure exit marks only the finalizers it leaves while they are runni
     assert.deepEqual(marks("nested"), [true, true]);
     assert.deepEqual(marks("innerBreak"), [false, true]);
 });
+
+test("an unchanged present payload names the acquisition on the coalescence", () => {
+    const body = compile(`
+        class Mark { constructor() {} @drop end(this: mut<Mark>): void {} }
+        function maybe(some: boolean): Mark | null { return some ? new Mark() : null; }
+        export function run(some: boolean): Mark {
+            const got: Mark = maybe(some) ?? new Mark();
+            return move(got);
+        }
+    `)();
+    const rows = body.expressions.filter(row => api.variantExpression(row.row.kind) === "Coalesce");
+    assert.equal(rows.length, 1);
+    const { position, value } = rows[0];
+    decision(body, value.left);
+    assert.ok(value.acquire);
+    assert.equal(value.acquire.node.value.position, position);
+    assert.equal(api.phaseName(body.event(value.acquire).phase), "Acquire");
+    assert.notDeepEqual(value.acquire, value.fallback.take);
+});

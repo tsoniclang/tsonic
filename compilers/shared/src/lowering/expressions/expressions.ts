@@ -695,7 +695,7 @@ class Expressions {
                 ? new Fork(new TestedOperand(test, decision), null, choice.yes, choice.no, mode)
                 : Fork.begin(frame, row, choice, new TestedOperand(test, decision), mode);
         const yes = selection === null ? presentArm(frame, rows, row, fork, this.values) : null;
-        this.arm(frame, rows, row, new Arm(visit, fork, yes, selection));
+        this.arm(frame, rows, row, new Arm(visit, fork, yes, selection, null));
     }
 
     private pair(this: mut<Expressions>, left: ExpressionId, right: ExpressionId, mode: PassingMode): void {
@@ -969,7 +969,8 @@ class Expressions {
         }
         const block = task.fork.arm(frame, row, value);
         if (yes === null) {
-            this.arm(frame, rows, row, new Arm(task.visit, task.fork, block, task.selection));
+            const acquire = child !== null && implicit(rows, child, row.type) ? frame.builder.acquisition(null) : null;
+            this.arm(frame, rows, row, new Arm(task.visit, task.fork, block, task.selection, acquire));
             return;
         }
         const result = task.fork.finish(frame, row, yes, block);
@@ -985,7 +986,7 @@ class Expressions {
             implicit(rows, choice.yes, row.type) &&
             (selection === null || selection.suffix === null)
         ) {
-            finishKind(frame, task.visit, new Coalesce<Child>(tested, first), result !== null);
+            finishKind(frame, task.visit, new Coalesce<Child>(tested, first, task.acquire), result !== null);
         } else {
             const second = frame.occurrences.child(take);
             finishKind(frame, task.visit, new Conditional<Child>(tested, first, second), result !== null);
