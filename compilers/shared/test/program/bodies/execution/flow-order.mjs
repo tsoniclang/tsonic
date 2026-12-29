@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
-import { build } from "../../cases/current.mjs";
-import { followCleanup } from "./selected-cleanup.mjs";
-import { projectOf, readFileOfCases } from "../../cases/read.mjs";
+import { build } from "../../../cases/current.mjs";
+import { followCleanup } from "./selected/cleanup.mjs";
+import { projectOf, readFileOfCases } from "../../../cases/read.mjs";
 import { flows, scenarios } from "./flow-cases.mjs";
 import { execution } from "./execution.mjs";
 
@@ -74,7 +74,7 @@ export function compareFlow(api, entry) {
 // Follow both returns through the same finalizer. They share a result slot,
 // but the argument left in the caller is different on each path.
 export async function compareWaitingReturns(api) {
-    const folder = new URL("../../cases/corpus/", import.meta.url);
+    const folder = new URL("../../../cases/corpus/", import.meta.url);
     const cases = await readFileOfCases(folder, "failure/results/waiting");
     const { content } = cases.find(row => row.content.name === "replace-during-return");
     const result = api.checkSource(build(api, projectOf(content)));

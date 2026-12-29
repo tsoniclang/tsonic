@@ -1,4 +1,4 @@
-import { indexedWait } from "./readings.mjs";
+import { indexedWait } from "../readings.mjs";
 
 export const loopSource = `
     function more(left: int32): boolean { return left !== 0; }

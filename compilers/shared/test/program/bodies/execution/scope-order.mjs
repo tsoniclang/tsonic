@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
-import { build } from "../../cases/current.mjs";
-import { projectOf } from "../../cases/read.mjs";
-import { fileClass } from "./damage.mjs";
+import { build } from "../../../cases/current.mjs";
+import { projectOf } from "../../../cases/read.mjs";
+import { fileClass } from "../damage.mjs";
 import { execution } from "./execution.mjs";
 
 const visit =

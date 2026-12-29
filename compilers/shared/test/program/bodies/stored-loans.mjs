@@ -279,3 +279,53 @@ export function constantLoans(api) {
     }
     assert.equal(api.constantLoanEscapes(chosen, greeting), true);
 }
+
+function instances(api, source, entry, name) {
+    const project = projectOf({ library: true, source, ambient: { app: ["lang:all"] } });
+    const { assembly, diagnostics } = api.checkSource(build(api, project));
+    assert.deepEqual(diagnostics, []);
+    const selected = api.textSelection(assembly, entry);
+    const result = [];
+    for (const { number, device, proof } of api.readings(assembly, selected)) {
+        const body = api.readingBody(selected, number, device);
+        if (body.definition.name === name) {
+            result.push({ body, expressions: proof.expressions.map(id => api.textExpression(body, id)) });
+        }
+    }
+    assert.ok(result.length, name);
+    return result;
+}
+
+export async function interfaceLoans(api) {
+    const source = await readFile("test/cases/corpus/generics/instances/claims/type-parameter.ts", "utf8");
+    const selected = example(api, source);
+    const input = fieldOf(api.textBody(selected, "outer", null), "source");
+    assert.equal(input.interfaceLoan, true);
+    assert.equal(input.addressRequired, false);
+    assert.equal(input.storedLoan, false);
+    assert.equal(input.captured, false);
+    assert.equal(input.escapes, false);
+    assert.equal(fieldOf(api.textBody(selected, "first", null), "source").interfaceLoan, false);
+
+    const forwarded =
+        source +
+        `
+        export function relay(x: A, y: A): string { return outer(x); }
+    `;
+    const relay = api.textBody(example(api, forwarded, "relay"), "relay", null);
+    assert.equal(fieldOf(relay, "x").interfaceLoan, true);
+    assert.equal(fieldOf(relay, "y").interfaceLoan, false);
+
+    const generic = await readFile(
+        "test/cases/corpus/interfaces/through-values/generic-class-through-interface.ts",
+        "utf8",
+    );
+    const seen = [];
+    for (const { body, expressions } of instances(api, generic, "bound", "through")) {
+        const cast = expressions.find(row => api.variantExpression(row.kind) === "Cast");
+        const delivered = cast.kind.value.delivery !== null;
+        assert.equal(fieldOf(body, "v").interfaceLoan, delivered);
+        seen.push(delivered);
+    }
+    assert.deepEqual(seen.sort(), [false, true]);
+}

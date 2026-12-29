@@ -68,6 +68,16 @@ import type { Observations } from "./observations.js";
  * and translate all of them to selected bindings, including a replaced
  * field with no initializer. A lent spread has no outputs. A surviving
  * projection uses its source layout position in this same list.
+ * For a suspending Task publish the last straight boundary that every
+ * continuing activation reaches before it can suspend. Follow evaluation
+ * order through scopes and operands. Stop before the first possible wait,
+ * statement control split, loop, protected region or expression decision.
+ * In f(g(p), await h(), k()) run g(p) and h() before the boundary. In
+ * const n = p.x followed by if (flag) await h(), stop after n, before
+ * the branch. Never take a boundary from one arm alone. Check remaining
+ * verified uses including through backing places. An independent copy
+ * does not extend the input loan. Leave the boundary absent if the
+ * continuation still requires any non-static input.
  * Substitute Use, Invocation, Suspension and ItemDelivery for their private inputs. Carry
  * each point and reference into the selected owner, including decisions,
  * Prefix effects inside their operand, spread installations, fallthrough,
