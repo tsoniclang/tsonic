@@ -251,19 +251,26 @@ impl<T> Task<T> {
         Ok(self)
     }
 
-    pub fn detach(
-        mut self, admit: impl FnOnce(PollRoot, EndRoot, bool) -> Result<Rights, Failure>,
-    ) -> Result<(), Failure> {
+    // A handoff replaces any retained root. Its old wake may still be queued.
+    // Return the package stop action itself, with no second registration or wrapper.
+    pub fn detach<S>(
+        mut self, admit: impl FnOnce(PollRoot, EndRoot, bool) -> Result<Rights<S>, Failure>,
+    ) -> Result<S, Failure> {
         let Some(State::Installed(task)) = &mut self.state else { panic!("expected an installed task"); };
-        task.slot.detached.set(true);
-        if !task.slot.live.get() { task.transfer()?; }
-        if let Err(reason) = task.admit(false, admit) {
-            task.slot.detached.set(false);
-            return Err(self.finish().err().unwrap_or(reason));
+        let handoff = task.transfer().and_then(|()| {
+            task.slot.detached.set(true);
+            task.register(false, admit)
+        });
+        match handoff {
+            Ok(stop) => {
+                self.state.take();
+                Ok(stop)
+            }
+            Err(reason) => {
+                task.slot.detached.set(false);
+                Err(self.finish().err().unwrap_or(reason))
+            }
         }
-        let stop = task.frame.take().expect("detached root");
-        self.state.take();
-        stop(false)
     }
 
     fn finish(&mut self) -> Result<(), Failure> {
@@ -523,15 +530,19 @@ pub type EndRoot = Box<dyn Fn() -> Result<(), Failure>>;
 pub type Stop = Box<dyn FnOnce(bool) -> Result<(), Failure>>;
 pub type Deliver = Box<dyn Fn(Option<Failure>) -> Result<(), Failure>>;
 
-pub struct Rights {
-    stop: Stop,
+pub struct Rights<S = Stop> {
+    stop: S,
     waker: Waker,
     revoke: Box<dyn FnOnce() -> Result<(), Failure>>,
 }
 
-impl Rights {
+impl<S> Rights<S> {
+    pub fn map_stop(self, convert: impl FnOnce(S) -> Stop) -> Rights {
+        Rights { stop: convert(self.stop), waker: self.waker, revoke: self.revoke }
+    }
+
     pub fn new<A: Send + 'static>(
-        stop: Stop, action: A, post: fn(&A), end: fn(A) -> Result<(), Failure>,
+        stop: S, action: A, post: fn(&A), end: fn(A) -> Result<(), Failure>,
     ) -> Self {
         let token = WakeRight::new(action, post);
         Self { stop, waker: token.waker(), revoke: Box::new(move || end(token.revoke())) }
@@ -640,15 +651,22 @@ impl<T: 'static> Installed<T> {
         independent: bool,
         admit: impl FnOnce(PollRoot, EndRoot, bool) -> Result<Rights, Failure>,
     ) -> Result<(), Failure> {
-        if self.frame.is_some() || (!self.slot.live.get() && !self.slot.detached.get()) {
-            return Ok(());
+        if self.frame.is_none() && self.slot.live.get() {
+            self.frame = Some(self.register(independent, admit)?);
         }
+        Ok(())
+    }
+
+    fn register<S>(
+        &self,
+        independent: bool,
+        admit: impl FnOnce(PollRoot, EndRoot, bool) -> Result<Rights<S>, Failure>,
+    ) -> Result<S, Failure> {
         let poll = self.slot.clone();
         let end = self.slot.clone();
         let rights = admit(Box::new(move || poll.resume()), Box::new(move || end.end()), independent)?;
         self.slot.notify.replace(Some((rights.waker, rights.revoke)));
-        self.frame = Some(rights.stop);
-        Ok(())
+        Ok(rights.stop)
     }
 
     fn transfer(&mut self) -> Result<(), Failure> {
@@ -692,6 +710,20 @@ pub fn started<T: 'static>(
     slot.pending.replace(Some(Box::pin(future)));
     slot.step(&mut Context::from_waker(Waker::noop()))?;
     Ok(Task { state: Some(State::Installed(Installed::new(slot))) })
+}
+
+pub fn started_with<T: 'static, U: 'static>(
+    future: impl Future<Output = Delivery<U>> + 'static,
+    convert: impl FnOnce(U) -> Delivery<T> + 'static,
+    release: fn(T) -> Result<(), Failure>,
+) -> Result<Task<T>, Failure> {
+    started(async move {
+        match future.await {
+            Delivered(value) => convert(value),
+            Failed(error) => Failed(error),
+            Closed(result) => Closed(result),
+        }
+    }, release)
 }
 
 struct Subscription {
@@ -808,7 +840,7 @@ mod installed {
             assert!(!independent);
             assert!(self.frame.replace(Some((poll, end))).is_none());
             let owner = self.clone();
-            let stop = Box::new(move |cancel| {
+            let stop: Stop = Box::new(move |cancel| {
                 if cancel {
                     owner.stops.set(owner.stops.get() + 1);
                     owner.finish()?;
@@ -847,7 +879,7 @@ mod installed {
         let value = count.clone();
         let task = started(async move { Delivered(value) }, release).unwrap();
         let task = task.retain(false, |_, _, _| panic!("ready")).unwrap();
-        task.detach(|p, e, i| queue.admit(p, e, i)).unwrap();
+        task.detach(|p, e, i| queue.admit(p, e, i)).unwrap()(false).unwrap();
         assert_eq!(count.get(), 0);
         assert!(queue.turn().unwrap());
         assert_eq!(count.get(), 1);
@@ -902,7 +934,7 @@ mod installed {
     }
 
     #[test]
-    fn detached_subscription_reuses_its_root_and_offers_failure_once() {
+    fn detached_subscription_retires_its_old_root_and_offers_failure_once() {
         let queue = Queue::default();
         let notification = Rc::new(RefCell::new(None));
         let count = Rc::new(Cell::new(0));
@@ -916,15 +948,61 @@ mod installed {
             }))
         }).unwrap();
         let task = task.retain(false, |p, e, i| queue.admit(p, e, i)).unwrap();
-        task.detach(|_, _, _| panic!("duplicate background root")).unwrap();
+        assert!(!queue.turn().unwrap());
+        let stop = task.detach(|p, e, i| queue.admit(p, e, i)).unwrap();
+        assert_eq!(queue.stops.get(), 1);
+        assert_eq!(queue.ends.load(SeqCst), 1);
+        stop(false).unwrap();
         assert!(!queue.turn().unwrap());
         let complete = notification.take().unwrap();
         complete(Some(Failure::new(crate::Text::literal("failed"), "test"))).unwrap();
         complete(None).unwrap();
         assert_eq!(queue.posts.load(SeqCst), 1);
         assert!(queue.turn().is_err());
-        assert_eq!(queue.ends.load(SeqCst), 1);
+        assert_eq!(queue.ends.load(SeqCst), 2);
         assert_eq!(count.get(), 1);
         assert!(queue.frame.borrow().is_none());
+    }
+
+    #[test]
+    fn stopping_a_background_wait_consumes_the_subscription_once() {
+        let queue = Queue::default();
+        let count = Rc::new(Cell::new(0));
+        let ended = count.clone();
+        let task = subscription(|_| Ok(Box::new(move |cancel| {
+            assert!(cancel);
+            ended.set(ended.get() + 1);
+            Ok(())
+        }))).unwrap();
+        let stop = task.detach(|p, e, i| queue.admit(p, e, i)).unwrap();
+        stop(true).unwrap();
+        assert_eq!(count.get(), 1);
+        assert_eq!(queue.stops.get(), 1);
+        assert!(queue.frame.borrow().is_none());
+    }
+
+    #[test]
+    fn failed_admission_closes_the_child_and_reports_its_cleanup_failure() {
+        let task = subscription(|_| Ok(Box::new(|cancel| {
+            assert!(cancel);
+            Err(Failure::new(crate::Text::literal("close"), "end"))
+        }))).unwrap();
+        let failure = task.detach::<()>(|_, _, _| {
+            Err(Failure::new(crate::Text::literal("admit"), "frame"))
+        }).unwrap_err();
+        assert!(failure.to_string().contains("close"));
+    }
+
+    #[test]
+    fn native_conversion_runs_only_for_a_value() {
+        let task = started_with(async { Delivered(4) }, |n| Delivered(n + 1), |_| Ok(())).unwrap();
+        let mut wait = std::pin::pin!(task.wait());
+        let mut cx = Context::from_waker(Waker::noop());
+        assert!(matches!(wait.as_mut().poll(&mut cx), Poll::Ready(Delivered(5))));
+        let task = started_with(async { Closed(Ok(())) }, |_: ()| -> Delivery<()> {
+            panic!("converted close")
+        }, |_| Ok(())).unwrap();
+        let mut wait = std::pin::pin!(task.wait());
+        assert!(matches!(wait.as_mut().poll(&mut cx), Poll::Ready(Closed(Ok(())))));
     }
 }
