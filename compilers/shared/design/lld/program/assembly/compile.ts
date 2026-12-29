@@ -4,7 +4,7 @@
  * Excludes: Admission
  */
 
-import type { InspectedHeaders } from "../../signatures/headers/headers.js";
+import type { InspectedHeaders } from "../../signatures/types/annotations.js";
 import type { Sources } from "../templates/sources.js";
 import type { Types } from "../../types/formation/formation.js";
 import { design } from "../../design.js";

@@ -1,3 +1,4 @@
+import type { ProjectLimits } from "../source/limits.js";
 import { Counter } from "../diagnostics/counter.js";
 import { Problems } from "../diagnostics/admission.js";
 import { budgetWork } from "../diagnostics/dimensions.js";
@@ -11,12 +12,14 @@ import { Wanted, type WantedModule } from "./wanted.js";
 
 // How far a project has been read. Without valid limits there are no reports, and the problem says why.
 export class Progress {
+    queryLimits: ProjectLimits | null;
     problems: Problems | null;
     reports: Reports | null;
     collection: Collection;
     inspecting: boolean;
 
     constructor() {
+        this.queryLimits = null;
         this.problems = new Problems();
         this.reports = null;
         this.collection = new Collection();
@@ -32,6 +35,7 @@ export class Progress {
             if (limits === null) {
                 return;
             }
+            this.queryLimits = limits;
             this.reports = new Reports(limits, new Counter(budgetWork, limits.analysis.work));
         }
         this.reports.inspecting = this.inspecting;

@@ -15,7 +15,8 @@ import { Check } from "./public/check.js";
 import { type EntryRow, type ModuleRow } from "./public/program.js";
 import { Wanted } from "./public/wanted.js";
 
-import { InspectionView, type FileRow, type TokenRow, type NodeRow } from "./public/inspect.js";
+import type { Inspection } from "./project/check.js";
+import { type Types, InspectionView, type FileRow, type TokenRow, type NodeRow } from "./public/inspect.js";
 import { type NameRow, type DeclarationRow } from "./public/references.js";
 import { type ContextRow, type TypeInfoRow } from "./public/meanings.js";
 
@@ -366,6 +367,11 @@ export function inspectionDeclarations(view: InspectionView): List<DeclarationRo
 }
 
 export function inspectionContexts(view: InspectionView, node: uint32): List<ContextRow> | null {
+    design();
+}
+
+// [lld] Finish the transfer of an accepted inspection while preserving writer program immutability.
+export function inspectionChecked(source: owned<Inspection>, types: owned<Types>): InspectionView {
     design();
 }
 

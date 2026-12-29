@@ -78,7 +78,7 @@ import { inferable, inferred, inferredSignature, outcome, ReturnSource } from ".
 import { expectDefaults, formDefaults } from "../contracts/defaults.js";
 import { Applications } from "../contracts/applications.js";
 import { ResourceMethod, checkCapabilities, declareCapabilities, type Claim } from "../types/capabilities.js";
-import { SignatureFormation } from "../types/annotations.js";
+import { type InspectedHeaders, SignatureFormation } from "../types/annotations.js";
 
 const wholeArray =
     "The type of an input with ... is Slice<T>, T[] or T[N], or owned<T[]> or owned<T[N]> to take the values.";
@@ -99,14 +99,6 @@ function checkRest(syntax: Syntax, definition: NodeId, types: Types, input: Inpu
     }
     const parameter = syntax.child(definition, list.first + list.count - 1);
     reports.report(Finding.hinted(issueSIG01, syntax.span(syntax.child(parameter, 1)), null, wholeArray));
-}
-
-export class InspectedHeaders {
-    rows: Declarations | null;
-
-    constructor() {
-        this.rows = null;
-    }
 }
 
 export class HeaderTasks {
@@ -799,7 +791,10 @@ export class HeaderTasks {
             const replacement = new Declarations(0);
             const declarations = move(this.rows);
             this.rows = move(replacement);
-            inspected.rows = move(declarations);
+            const emptyFormation = new SignatureFormation(0);
+            const formation = move(this.signatures);
+            this.signatures = move(emptyFormation);
+            inspected.retain(move(declarations), move(formation));
         }
         const empty = new Types();
         const table = move(this.table);

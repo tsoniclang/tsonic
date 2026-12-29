@@ -3,7 +3,9 @@ import { Id } from "../base/identity/id.js";
 import { typeParameters } from "../names/bindings/inputs.js";
 import { definitionName, spelling, type DeclarationId } from "../names/declarations/declaration.js";
 import type { Bindings } from "../names/resolution/scopes.js";
-import type { Program } from "../program/rows/program.js";
+import { Counter } from "../diagnostics/counter.js";
+import { budgetWork } from "../diagnostics/dimensions.js";
+import { Reports } from "../diagnostics/reports.js";
 import type { Sources, ObservedBody } from "../program/templates/sources.js";
 import type { Source } from "../program/applications/translation.js";
 import { Contract } from "../syntax/nodes/declaration.js";
@@ -28,7 +30,7 @@ import {
     Variable,
 } from "../types/rows/type-rows.js";
 import { DirectCall, ValueCall, type TypedExpression } from "../typing/rows/expressions.js";
-import type { Check } from "./check.js";
+import type { Substitutions } from "../types/relations/substitution.js";
 import type { InspectionView } from "./inspect.js";
 import { move, is, type borrow, type mut, type uint32, type owned } from "../platform/core.js";
 import { appendRow, createList, type List } from "../platform/list.js";
@@ -128,19 +130,6 @@ export class MemberRow {
         this.declaration = declaration;
         this.type = type;
     }
-}
-
-// The program owns the table after publication. On a rejected body check it
-// stays with the inspection at the point where the owner would discard it.
-function typeTable(view: InspectionView): borrow<Types | null, view> {
-    const check: borrow<Check | null> = view.check;
-    if (check !== null) {
-        const program: borrow<Program | null> = check.program;
-        if (program !== null) {
-            return program.types;
-        }
-    }
-    return view.source.evidence.types;
 }
 
 class Display implements TypeSource {
@@ -312,7 +301,7 @@ class ContextReader {
 export function inspectionContexts(view: InspectionView, node: uint32): List<ContextRow> | null {
     const sources: borrow<Sources | null> = view.source.evidence.sources;
     const bound: borrow<Bindings | null> = view.source.bound;
-    const types = typeTable(view);
+    const types: borrow<Types | null> = view.source.evidence.types;
     if (sources === null || bound === null || types === null || node >= bound.syntax().count()) {
         return null;
     }
@@ -416,9 +405,41 @@ function resultOrigins(row: mut<TypeInfoRow>, types: Types, id: TypeId): void {
     }
 }
 
+export function inspectionMemberType(view: mut<InspectionView>, receiver: uint32, template: uint32): uint32 | null {
+    let types: mut<Types | null> = view.source.evidence.types;
+    const bound: borrow<Bindings | null> = view.source.bound;
+    if (types === null || bound === null || receiver >= types.count() || template >= types.count()) {
+        return null;
+    }
+    const id = new Id<TypeRow>(receiver);
+    const member = new Id<TypeRow>(template);
+    const owner = nominal(types, id);
+    if (owner === null) {
+        return null;
+    }
+    if (!types.applied(id) || types.argumentCount(id) === 0 || !types.open(member)) {
+        return template;
+    }
+    let substitutions: mut<Substitutions | null> = view.source.evidence.headers.substitutions;
+    const limits = view.source.queryLimits;
+    if (substitutions === null || limits === null) {
+        return null;
+    }
+    let reports = new Reports(limits, new Counter(budgetWork, limits.analysis.work));
+    const site = bound.syntax().span(bound.definition(owner));
+    const mark = substitutions.mark();
+    const result = substitutions.member(types, id, member, reports, site);
+    if (result === null || reports.stopped() || reports.hasErrors()) {
+        substitutions.rewind(mark);
+        return null;
+    }
+    substitutions.requirements().keep(mark);
+    return result.position;
+}
+
 export function inspectionType(view: InspectionView, type: uint32): TypeInfoRow | null {
     const bound: borrow<Bindings | null> = view.source.bound;
-    const types = typeTable(view);
+    const types: borrow<Types | null> = view.source.evidence.types;
     if (types === null || bound === null || type >= types.count()) {
         return null;
     }
