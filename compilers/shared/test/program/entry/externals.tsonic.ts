@@ -60,6 +60,7 @@ import { kindCallable, kindString } from "../../../src/types/domains/domains.js"
 import {
     activeType,
     bindingType,
+    ArgumentPart,
     DeliveryPart,
     FieldPart,
     InputPart,
@@ -295,7 +296,13 @@ export function hiddenContent(program: Program, name: string): string {
             return "absent";
         }
         const edge = parts.edge(first);
-        if (parts.next(first) !== 0 || !edge.owned || edge.inline || !edge.exposure || edge.signature) {
+        if (parts.next(first) !== 0 || edge.inline || !edge.exposure || edge.signature || edge.support) {
+            return "bad storage";
+        }
+        if (edge.access === null && !edge.owned && is<ArgumentPart>(edge.path)) {
+            return "exposed";
+        }
+        if (!edge.owned) {
             return "bad storage";
         }
         return is<DeliveryPart>(edge.path) ? "pending" : "stored";

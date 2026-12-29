@@ -253,7 +253,7 @@ class Parts {
                     continue;
                 }
                 const hidden: PartPath = storage.pending() ? new DeliveryPart(i) : new ArgumentPart(i);
-                this.add(type, new TypeEdge(hidden, part, ownedPassing, false, false));
+                this.add(type, new TypeEdge(hidden, part, storage.holds() ? ownedPassing : null, false, false));
                 continue;
             }
             const inline = i === 0 && (kind.same(kindArray) || kind.same(kindUnsafeCell) || kind.same(kindWord));
