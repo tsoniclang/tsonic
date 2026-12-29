@@ -1,3 +1,4 @@
+import type { Signal } from "@program/targets/control/bodies";
 /** [lld]
  * Owns: Mojo transfers out of lexical constructs and through a saved finalizer.
  * Excludes: Replaying guard changes or pending work on arrival.
@@ -46,12 +47,12 @@ export function follow(reading: Reading, frame: mut<Frame>, edge: Outcome | null
     design();
 }
 
-/** [lld] Follow the selected normal edge in this context. Only the projected entry may change a guard. Apply this rule on returns, replacements and sequence fallthrough too. Record completed only, after following it. */
+/** [lld] Follow the selected normal edge in this context. Only the projected entry may change a guard. Apply this rule on returns, replacements and sequence fallthrough too. Record completed only, after following it. One native finalizer can have multiple completions of the same event. Use the supplied native groups with the current selector. Never count an unvisited group as handled. */
 export function complete(reading: Reading, frame: mut<Frame>, point: Point): void {
     design();
 }
 
-/** [lld] Materialize a pending return value before changing guards or entering any cleanup that can observe or release its operands. A direct return without intervening work needs no temporary. Fill an allocated pending home before leaving the source suite. Never shadow it with an alias to a local in that suite. A pending owned return crossing cleanup needs the declared result type. In particular, None awaiting return as Optional must never become an inferred NoneType moved with a transfer operator. Commit the selected result Install before Leave, after materializing its payload. This can arm a pending end even when the installation has no release work. Record the supplied left or completed edge at the actual departure. Read leave directly on the exiting statement. For ReturnValue use its install, if present, after preparing the pending result and before departure. Do not scan earlier phases. */
+/** [lld] Materialize a pending return value before changing guards or entering any cleanup that can observe or release its operands. A direct return without intervening work needs no temporary. Fill an allocated pending home before leaving the source suite. Never shadow it with an alias to a local in that suite. A pending owned return crossing cleanup needs the declared result type. In particular, None awaiting return as Optional must never become an inferred NoneType moved with a transfer operator. Commit the selected result Install before Leave, after materializing its payload. This can arm a pending end even when the installation has no release work. Record the supplied left or completed edge at the actual departure. Read leave directly on the exiting statement. For ReturnValue use its install, if present, after preparing the pending result and before departure. Do not scan earlier phases. When an abrupt exit displaces different pending results in a single lexical finalizer, prepare its new payload and installation once, then dispatch the supplied signal by native group. A direct expression cannot remain deferred past those displaced ends. */
 export function leaving(
     reading: Reading,
     frame: mut<Frame>,
@@ -72,7 +73,7 @@ export function onFailure(
     design();
 }
 
-/** [lld] Retain the success value across the handler for this call only. Use CallSignature.content on direct and slot calls, the callable result binding on indirect calls and the shared projection for a machine operation. The latter carries its carrier type, which is not a callable signature. Leave successful completion to writeCall or its saved use, where the target binding is available. After evaluating the direct call, enter every supplied replacement once even when the call cannot fail. Hold a result across this work. Clear the detachment after the selected entry. A failed end uses its own handler. Record failed at native propagation or explicit protection, and replacement independently at entryBlock. Clearing with no direct failure still owes replacement. When the machine call embodies an earlier bounds check, its check event owns the corresponding failure. Use the checked point, never the existence of a replacement, for this branch. For a typed indirect result consume the selected result access via the shared read, mutable or owned passing witness. Construct no passing facts in the target. Call.bounds names the check performed by the machine operation. Take that event directly for its failure and completion while retaining the distinct invocation event. Never search neighboring events. */
+/** [lld] Retain the success value across the handler for this call only. Use CallSignature.content on direct and slot calls, the callable result binding on indirect calls and the shared projection for a machine operation. The latter carries its carrier type, which is not a callable signature. Leave successful completion to writeCall or its saved use, where the target binding is available. After evaluating the direct call, enter every supplied replacement once even when the call cannot fail. Hold a result across this work. Clear the detachment after the selected entry. A failed end uses its own handler. Record failed at native propagation or explicit protection, and replacement independently at entryBlock. Clearing with no direct failure still owes replacement. When the machine call embodies an earlier bounds check, its check event owns the corresponding failure. Use the checked point, never the existence of a replacement, for this branch. For a typed indirect result consume the selected result access via the shared read, mutable or owned passing witness. Construct no passing facts in the target. Call.bounds names the check performed by the machine operation. Take that event directly for its failure and completion while retaining the distinct invocation event. Never search neighboring events. If the failed outcome has different groups, protect one call and dispatch the caught failure by its selected context. The first row alone cannot determine the fate of another waiting owner. */
 export function callResult(
     reading: Reading,
     frame: mut<Frame>,
@@ -121,5 +122,26 @@ export function checkedOperation(
     value: ExpressionId,
     type: TypeId | null,
 ): ExpressionId {
+    design();
+}
+
+/** [lld] A lexical finalizer with an active native selector can need several different transfers at an interior event. Read Cleanup.nativeGroups only on a multirow event. Use a single selected row in a separately written suspension context. */
+function grouped(reading: Reading, frame: Frame, event: Event): boolean {
+    design();
+}
+
+/** [lld] Emit the selected outcome of each supplied native group exactly once under the active selector. Apply the representative row only inside its own arm and restore the outer context afterwards. Read Signal.outcome from that row and give Emission.handle the exact group. Use inGroup and an exhaustive last arm. An empty path needs no instructions. A completed resuming fallthrough performs cleanup only. Handle failure using the same caught value and keep the call outside this selection. */
+export function groupTransfer(
+    reading: Reading,
+    frame: mut<Frame>,
+    event: Event,
+    signal: Signal,
+    failure: ExpressionId | null,
+): void {
+    design();
+}
+
+/** [lld] Protect one failing operation when its departure needs native instructions or has different native groups. The handler forwards the actual exception once to the active row. Apply equally to calls, bounds and checked scalar operations. */
+function failureHandler(reading: Reading, frame: mut<Frame>, event: Event, departure: Departure): Handler {
     design();
 }

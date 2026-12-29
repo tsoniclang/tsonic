@@ -92,7 +92,7 @@ function writeProjection(
     design();
 }
 
-/** [lld] Read the operand once and test the selected closed alternatives against its native tag. Test a saved operand through its home. The test cannot transfer the saved owner before the selected branch reads it. */
+/** [lld] Read the operand once and test the selected closed alternatives against its native tag. Test a saved operand through its home. The test cannot transfer the saved owner before the selected branch reads it. Complete the supplied operand handoff after testing the tag. If it has a completed cleanup path, materialize the truth value first so no expression uses an owner after that cleanup. The decision belongs to the consumer. */
 function writeTypeTest(
     reading: Reading,
     frame: mut<Frame>,
