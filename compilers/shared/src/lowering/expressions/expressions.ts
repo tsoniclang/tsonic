@@ -9,7 +9,7 @@ import {
     Observe,
     SelectPlace,
 } from "../../core/bodies/structure.js";
-import { Child, OpenScalar, type Pause } from "../../core/bodies/links.js";
+import { Child, OpenQuotation, OpenScalar, type Pause } from "../../core/bodies/links.js";
 import {
     AppendRange,
     ArmValue,
@@ -22,6 +22,7 @@ import {
     type ExpressionKind,
     Element as AtIndex,
     Field,
+    Fill as ZeroFill,
     FunctionValue,
     Initializer,
     Interpolate,
@@ -50,6 +51,7 @@ import {
     TypeKeyConstant,
     StaticConstant,
 } from "../../core/storage/constant.js";
+import type { Quotation } from "../../types/formation/quotations.js";
 import { Id } from "../../base/identity/id.js";
 import { ModuleConstantKey } from "../../core/storage/key.js";
 import { Place, type Step, type Taken } from "../../core/storage/place.js";
@@ -157,7 +159,7 @@ function open(frame: mut<Frame>, row: TypedExpression): void {
     frame.occurrences.expression(frame.builder, new Origin(row.node, roleWritten), row.type);
 }
 
-type Kind = ExpressionKind<Child, Target, Pause> | OpenScalar;
+type Kind = ExpressionKind<Child, Target, Pause> | OpenScalar | OpenQuotation;
 
 function end(frame: mut<Frame>, visit: Visit, kind: owned<Kind>): void {
     const decision = visit.tested ? frame.builder.decision() : null;
@@ -405,10 +407,10 @@ class Expressions {
         if (is<DefaultObject | QuotedRead>(op)) {
             const result = is<QuotedRead>(op) ? quotedInput(frame, row, op) : emptyObject(frame, row);
             this.put(deliver(frame, row.node, result, visit.mode));
-            const binding = frame.builder.binding(result);
             if (is<QuotedRead>(op)) {
-                end(frame, visit, new BindingRead(binding));
+                end(frame, visit, new OpenQuotation(new Id<Quotation>(op.position)));
             } else {
+                const binding = frame.builder.binding(result);
                 const complete = frame.builder.point(new Complete());
                 end(frame, visit, new Construct<Child>(binding, createList<ConstructionPart<Child>>(), complete));
             }
@@ -808,6 +810,8 @@ class Expressions {
             const count = partsOf(rows, visit.id).count();
             const parts = frame.occurrences.children(count, frame.builder.point(new HandoffPhase()));
             end(frame, visit, new Interpolate<Child>(move(parts)));
+        } else if (is<ArrayValue>(op) && op.fill) {
+            end(frame, visit, new ZeroFill());
         } else if (is<ArrayValue | ListValue | RecordValue>(op)) {
             const receiver = is<Id<Slot>>(value) ? value : frame.temporary(row.type);
             this.construct(frame, rows, visit, op, receiver);

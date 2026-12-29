@@ -11,3 +11,9 @@ test("sum keeps an index-free traversal, positive test, ordered update and retur
 test("longest keeps both decisions of the short circuit and the conditional store", () => {
     assert.equal(client.example(true), true);
 });
+test("grouped labels keep the shared default, zero fill and private quotation", () => {
+    assert.equal(client.grouped(false), true);
+});
+test("a written false constant in this group is reused for switch specialization", () => {
+    assert.equal(client.grouped(true), true);
+});
