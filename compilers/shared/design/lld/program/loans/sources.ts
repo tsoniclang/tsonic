@@ -19,9 +19,10 @@ import type { TypeContents } from "../types/type-contents.js";
 export class LoanSources {
     /** [lld]
      * For each reached use connect the direct subject and PointUses.supporting
-     * to the consumer. Keep the original observation alive through conversions
-     * and the final take. Count uses by cleanup and resumed owners as well.
-     * This graph needs no nesting decision or writer placement.
+     * to the consumer. Use the original verified Use id to include selector,
+     * prefix and intermediate support through conversions and the final take.
+     * Count cleanup and resumed owners too. Never recover a source or a
+     * delayed read from expression nesting, placement or an erased operation.
      */
     constructor(program: Program, contents: TypeContents, code: Verified) {
         design();
