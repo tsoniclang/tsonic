@@ -4,6 +4,7 @@
  */
 
 import { design } from "../../../design.js";
+import type { Uint32Vector } from "../../../base/identity/uint32-vector.js";
 import { type Fillers } from "../../../core/bodies/fillers.js";
 import type { Use, Verified } from "../../../core/bodies/verified.js";
 import type { OperationId } from "../../../core/operations/operation.js";
@@ -43,5 +44,17 @@ export function jointActivation(
     left: uint32,
     right: uint32,
 ): boolean {
+    design();
+}
+
+/** [lld]
+ * Mark only local closures initialized by a single construction. Require
+ * at least one reached invocation. A load into an unnamed callee slot
+ * is direct only if every use of that slot is as the callee. A passed,
+ * captured, returned, stored, aliased or otherwise observed value blocks
+ * the permission. Keep cleanup and capture duties intact. The result
+ * has one mark per slot and is private to publication.
+ */
+export function directCalls(code: Verified, makers: Fillers): Uint32Vector {
     design();
 }
