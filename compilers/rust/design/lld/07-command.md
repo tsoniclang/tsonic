@@ -254,8 +254,9 @@ Use the same Rust toolchain and command project as the native build.
 Run `node build/notices.mjs COMMAND/Cargo.lock INSTALL [CARGO_HOME ...]`.
 The script reads the standard library notices from the installed Rust
 documentation and the crate archives from the local Cargo caches. It
-verifies each archive against its lock checksum before reading license
-and attribution files with tar. The full lock includes dependencies for
+takes the inventory from locked offline Cargo metadata for all targets
+and features. Match each archive to its complete Cargo lock record as in
+[part 6](06-libraries.md#2-finding) before reading license and attribution files with tar. The full lock includes dependencies for
 other platforms. Set extra cache roots if needed. Missing source texts,
 unknown packages or unexpected lock entries stop collection for review.
 The script writes LICENSE and NOTICE-rust.txt into INSTALL.
