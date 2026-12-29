@@ -133,12 +133,14 @@ export function main(): void {
 });
 
 test("an explicit raw file is checked and compiled separately from ordinary source", () => {
-    const main = `import { Counter } from "./left/tools.cs";
-import { attr, native } from "lang:attributes";
-import { unsafe } from "lang:unsafe";
-attr(native({ binds: Counter.Next, thread: "program", requires: { text: "Supply a value below the maximum." } }),
+    const imports = `import { Counter } from "./left/tools.cs";
+import { attr, native } from "lang:attributes";`;
+    const declaration = condition => `attr(native({ binds: Counter.Next, thread: "program"${condition} }),
     { n: native({ escapes: "no" }) });
-declare function next(n: int32): int32;
+declare function next(n: int32): int32;`;
+    const main = `${imports}
+import { unsafe } from "lang:unsafe";
+${declaration(', requires: { text: "Supply a value below the maximum." }')}
 export function main(): void {
     if (unsafe(() => next(41)) !== 42) throw new Error("raw result");
 }`;
@@ -189,14 +191,15 @@ export function main(): void {
     assert.equal(changed.status, 1);
     assert.match(changed.stdout + changed.stderr, /Changed generated storage operations or raw file/);
     writeFileSync(native, source);
-    const premise = '{ text: "Supply a value below the maximum." }';
-    const safe = main
-        .replace("unsafe(() => next(41))", "next(41)")
-        .replace('import { unsafe } from "lang:unsafe";', "");
-    writeFileSync(join(cwd, "src/main.ts"), safe.replace(premise, '"nothing"'));
+    const safe = condition => `${imports}
+${declaration(condition)}
+export function main(): void {
+    if (next(41) !== 42) throw new Error("raw result");
+}`;
+    writeFileSync(join(cwd, "src/main.ts"), safe(', requires: "nothing"'));
     const stated = build(cwd);
     assert.equal(stated.status, 0, stated.output);
-    writeFileSync(join(cwd, "src/main.ts"), safe.replace(", requires: " + premise, ""));
+    writeFileSync(join(cwd, "src/main.ts"), safe(""));
     const unguarded = build(cwd);
     assert.equal(unguarded.status, 1);
     assert.match(unguarded.output, /CSHARP_LINK.*explicit caller condition/);

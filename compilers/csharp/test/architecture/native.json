@@ -1,8 +1,8 @@
 {
   "approved": [
     ["test/support/CaseProvider.cs", 169, "71292ad9d04c7f99d42577e5b252d2e6e0e6ac24937d74245a03c0a94b55da7a", "Claude, 29 December 2026, 589, next turn on the same queue."],
-    ["test/support/CaseFrames.cs", 135, "0ea8d1e918b777a1dfbc9a3fdf366a20ce53a356b5bbcdc463d001497aa6f7c7", "Claude, 29 December 2026, 589, frame registration with the caller executor."],
-    ["test/support/Caller.cs", 121, "3ac3afb0f20e06cbeb7dbea614854f469650cc9355f735815de7b24c56b20654", "Claude, 29 December 2026, 545 and 553, managed case client and driver."],
+    ["test/support/CaseFrames.cs", 142, "af4778b55599c4e277edafd8c4eed57f8d673d9adba76344ee7c707d90898e9b", "Claude, 29 December 2026, 648, run case frames on the caller executor."],
+    ["test/support/Caller.cs", 121, "52221bdc9823d63f59aa12e7e3df20c511b1209582a953e3bfafee289f53f9b5", "Claude, 29 December 2026, 648, pass the case executor to the managed client."],
     ["runtime/Fault.cs", 32, "00ae67d3832e51b819ef6026dccfb5133abc275d5fd9b3392ffdba8122754899", "Claude and Ada, 29 December 2026, 552 and A-2883, checked site on owned text."],
     ["runtime/async/Background.cs", 93, "605b67aa1a444098b8c94251995c9787c03276d7cfb8a02fb07d137746b54c03", "Claude and Ada, 29 December 2026, 557 and A-2889, retained jobs and background transfer."],
     ["runtime/async/Outcome.cs", 138, "93ad9e970e985ff56ec39f242cfd9ab7b5261ad6b717141063e11b054981f5ea", "Claude and Ada, 29 December 2026, 557 and A-2889, retained jobs and background transfer."],
