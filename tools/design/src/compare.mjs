@@ -1,6 +1,6 @@
 import ts from "typescript";
 import { fn, tree, target } from "./tree.mjs";
-import { describe, issue, lineAt, problem, shape } from "./contract.mjs";
+import { children, describe, issue, lineAt, problem, shape } from "./contract.mjs";
 import { stub } from "./generate.mjs";
 
 function placeholder(statement, checker) {
@@ -40,9 +40,10 @@ function missing(need, have) {
 
 // Interleave the direct comments and statements in one block. Nested blocks get their own cursors.
 function sequence(block, comments) {
-    const items = [...block.statements];
+    const steps = children(block);
+    const items = [...steps];
     for (const c of within(comments, block)) {
-        if (!block.statements.some(s => s.getStart() <= c.pos && s.end >= c.end)) {
+        if (!steps.some(s => s.getStart() <= c.pos && s.end >= c.end)) {
             items.push(c);
         }
     }
@@ -166,7 +167,7 @@ export function compareTrees(design, source) {
     for (const [file, unit] of design.parsed) {
         const other = source.parsed.get(file);
         if (file === "design.ts" && !other) {
-            if (unit.statements.length !== 1 || shape(unit) !== expectedStub) {
+            if (children(unit).length !== 1 || shape(unit) !== expectedStub) {
                 findings.push(issue(3, file, "design", "invalid design stub"));
             }
             continue;

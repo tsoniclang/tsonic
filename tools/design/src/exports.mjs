@@ -2,10 +2,10 @@ import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { dirname, join, relative, resolve } from "node:path";
 import ts from "typescript";
 import { fn, modulePath, target } from "./tree.mjs";
-import { enclosing, problem, records } from "./contract.mjs";
+import { children, enclosing, problem, records } from "./contract.mjs";
 
-function imports(unit, locate, mark) {
-    for (const row of unit.statements) {
+function imports(items, locate, mark) {
+    for (const row of items) {
         if (!(ts.isImportDeclaration(row) || ts.isExportDeclaration(row)) || !row.moduleSpecifier) {
             continue;
         }
@@ -62,7 +62,7 @@ function clients(component, mark) {
         }
         const unit = ts.createSourceFile(path, text, ts.ScriptTarget.Latest);
         imports(
-            unit,
+            unit.statements,
             request => {
                 if (request.startsWith("@") && component.name === "shared") {
                     return request.slice(1) + ".ts";
@@ -155,7 +155,7 @@ export function exportHints(component) {
         }
     }
     for (const [file, unit] of source.parsed) {
-        imports(unit, request => modulePath(file, request), mark);
+        imports(children(unit), request => modulePath(file, request), mark);
     }
     if (component.location) {
         clients(component, mark);
