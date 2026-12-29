@@ -71,7 +71,7 @@ export function writeSplit(frame: mut<Frame>, source: Source, id: StatementRef, 
     design();
 }
 
-/** [lld] When an arm is unreachable, evaluate and discard the original test once and emit only the reachable child. Otherwise emit if and optional else with separate native blocks, preserving the condition and both named exits. Complete the named predicate after the chosen arm rejoins normally. A guard or key has its own point. */
+/** [lld] When an arm is unreachable, evaluate and discard the original test once and emit only the reachable child. Otherwise emit if and optional else with separate native blocks, preserving the condition and both named exits. Complete the named predicate after the chosen arm rejoins normally. A guard or key has its own point. With a single reachable arm, evaluate and discard the original test once. Do not create a constant predicate statement for an omitted if. */
 export function writeBranch(frame: mut<Frame>, source: Source, id: StatementRef, node: Branch<Use>): void {
     design();
 }

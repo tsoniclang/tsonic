@@ -3,7 +3,7 @@ import { MachineUnit, type View, type OptionalElement } from "../tree/expression
 import { type Symbols } from "./types.js";
 import type { Routine } from "../tree/routine.js";
 import type { Type } from "../tree/type.js";
-import { type Expression, Invoke, type Operand, Reference } from "../tree/expression.js";
+import { type Expression, Invoke, type Operand, Reference, type Binary, type Cast } from "../tree/expression.js";
 
 /** [lld] Constants have no containing routine. A Child operand always has one. */
 export function operand(symbols: Symbols, row: Routine | null, value: Operand): string {
@@ -43,5 +43,20 @@ function viewBinding(symbols: Symbols, value: View): string {
 
 /** [lld] Pop or take the selected element once and encode presence with the supplied arm tag. Keep the empty list unchanged. For a single representation such as never[] popped as null, return the element directly when present and default on empty. Only a tagged result has a payload field. */
 function optionalElement(symbols: Symbols, value: OptionalElement): string {
+    design();
+}
+
+/** [lld] Pass the enclosing unchecked context to a nested arithmetic operand. Preserve its original parentheses, conversions and source site. Other operands use the normal printer. */
+function arithmeticOperand(symbols: Symbols, row: Routine, value: Operand, wrapped: boolean): string {
+    design();
+}
+
+/** [lld] Use one unchecked scope for adjacent integer calculations. In a nested binary keep the parentheses and any explicit narrowing cast. Small floating operations retain their individual rounding. */
+function binaryExpression(symbols: Symbols, row: Routine, value: Binary, wrapped: boolean): string {
+    design();
+}
+
+/** [lld] Cast at the original operand. Apply unchecked only if this conversion needs it and the surrounding computation has not supplied it. A trapping numeric conversion still uses its selected helper and site. */
+function castExpression(symbols: Symbols, row: Routine, value: Cast, site: string, wrapped: boolean): string {
     design();
 }
