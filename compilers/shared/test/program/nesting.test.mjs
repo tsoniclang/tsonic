@@ -368,6 +368,7 @@ export function sum(xs: int32[]): int32 {
     const update = body.named("update")[0].value;
     assert.equal(destination(body, update.place, "total").addressRequired, false);
     assert.deepEqual(update.place.place.path, []);
+    assert.equal(update.saved, null);
     const traversal = body.named("traversal")[0].value;
     assert.equal(traversal.deliver.sourceUnchanged, true);
     assert.equal(destination(body, traversal.source, "xs").addressRequired, false);
@@ -455,6 +456,34 @@ test("a final declaration leaves its fallible owner end on the enclosing sequenc
     for (const phase of declaration.events) {
         assert.notDeepEqual(phase.outcomes?.value.completed?.value.transfer.entry, exit.entry);
     }
+});
+
+test("a compound update carries its old numeric value through right-side suspension", () => {
+    const body = compile(
+        `
+        async function change(): Task<int32> { return 2; }
+        export async function run(): Task<int32> {
+            let x = 3;
+            x += await change();
+            return x;
+        }`,
+        (client, project) => {
+            addExecutor(client, project);
+            addFrame(client, project);
+        },
+    )();
+    const update = body.named("update")[0].value;
+    const wait = body.expression(update.right);
+    assert.equal(wait.name, "wait");
+    assert.ok(body.event(update.old).reachable);
+    assert.ok(update.saved);
+    assert.notDeepEqual(update.saved, update.place.place.root.value);
+    assert.equal(api.bindingAt(body.sample, update.saved).name, null);
+    assert.ok(wait.value.waiting.cases.length > 0);
+    for (const path of wait.value.waiting.cases) {
+        assert.ok(path.live.some(value => value.position === update.saved.position));
+    }
+    assert.deepEqual(update.right.handoff, update.compute);
 });
 
 function completedCleanup(body, point) {

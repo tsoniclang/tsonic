@@ -7,7 +7,13 @@ import {
     SelectPlace,
 } from "../../core/bodies/structure.js";
 import { type Child, OpenScalar } from "../../core/bodies/links.js";
-import { StoreCondition, Declare, Store as StoreValue, Update as UpdateValue } from "../../core/bodies/statements.js";
+import {
+    StoreCondition,
+    Declare,
+    Store as StoreValue,
+    Update as UpdateValue,
+    UpdatePoints,
+} from "../../core/bodies/statements.js";
 import { Interpolate, Read as BindingRead } from "../../core/bodies/expressions.js";
 
 import { IdList } from "../../base/identity/list.js";
@@ -202,7 +208,8 @@ function update(frame: mut<Frame>, rows: TypedRows, origin: Origin, action: Upda
         frame.emitAt(origin, new Write(held, result, null), install);
     }
     frame.endExpression(origin);
-    const update = new UpdateValue<Child>(selected, old, right, operation, compute, replace, install);
+    const points = new UpdatePoints(compute, replace, install, frame.builder.binding(previous));
+    const update = new UpdateValue<Child>(selected, old, right, operation, points);
     frame.occurrences.endStatement(frame.builder, move(update));
 }
 
