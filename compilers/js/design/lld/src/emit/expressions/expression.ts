@@ -52,7 +52,7 @@ export function writeRead(frame: mut<Frame>, source: Source, id: ExpressionRef, 
     design();
 }
 
-/** [lld] Write the base and the selected part. Evaluate an element selector once and perform its supplied bounds check. Use SharedField.members for different layouts. */
+/** [lld] Write the base and the selected part. Evaluate an element selector once and perform its supplied bounds check. Carry fixed and shared field addresses into observation. A terminal Deref of an address-valued field yields its stored pair instead. */
 export function writeProjection(frame: mut<Frame>, source: Source, id: ExpressionRef, node: Projection<Use>): Stored {
     design();
 }

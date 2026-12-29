@@ -32,8 +32,10 @@ export class Stored implements ImplicitlyCopyable {
     readonly value: ExpressionId;
     /** [lld] Location key when required by the ABI, otherwise absent. */
     readonly key: ExpressionId | null;
-    /** [lld] Preserve both words through a call or saved result. */
-    constructor(value: ExpressionId, key: ExpressionId | null) {
+    /** [lld] The fixed field that supplies this value, available until the operand chooses its access. */
+    readonly field: Address | null;
+    /** [lld] A dynamic key denotes a pair. A fixed address denotes the corresponding member expression. Null denotes an ordinary value. */
+    constructor(value: ExpressionId, location: ExpressionId | Address | null) {
         design();
     }
 }
