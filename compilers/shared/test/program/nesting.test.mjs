@@ -384,6 +384,42 @@ test("a text extension keeps its old read distinct from an ordinary store", () =
     assert.deepEqual(first.value.root.value, saved);
 });
 
+test("required list elements enter staging before either authored binding is acquired", () => {
+    const body = compile(`
+        class Item {
+            n: int32;
+            constructor(n: int32) { this.n = n; }
+            @drop end(this: mut<Item>): void { this.n = 0; }
+        }
+        export function run(xs: owned<Item[]>): int32 {
+            const [a, , c] = move(xs);
+            return a.n * 10 + c.n;
+        }`)();
+    const [pattern] = body.named("destructure");
+    const checks = body.named("bound").map(row => row.value);
+    assert.equal(pattern.value.parts.length, 3);
+    assert.equal(pattern.value.parts[1].binding, null);
+    assert.deepEqual(
+        checks.map(check => check.index),
+        [0, 2],
+    );
+    const stages = new Set();
+    for (const check of checks) {
+        const part = pattern.value.parts[check.index];
+        const { staged, binding, acquire } = check.delivery;
+        stages.add(staged.position);
+        assert.deepEqual(part.binding, staged);
+        assert.notDeepEqual(binding, staged);
+        assert.equal(api.bindingAt(body.sample, staged).name, null);
+        const target = api.bindingAt(body.sample, binding);
+        assert.equal(target.name, check.index === 0 ? "a" : "c");
+        assert.equal(target.declaration.position, pattern.position);
+        assert.equal(api.phaseName(body.event(acquire).phase), "Acquire");
+        assert.ok(check.check.phase < acquire.phase);
+    }
+    assert.equal(stages.size, 2);
+});
+
 test("lending a new value saves the owned backing at its construction, including an immediate mutable capture", () => {
     const closure = compile(`
         function change(k: mut<() => void>): void { k(); }

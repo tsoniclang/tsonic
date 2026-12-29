@@ -237,7 +237,7 @@ export function unpack(
         let at: uint32 = 0;
         for (let i: uint32 = 0; i < names.width; i += 1) {
             const exists = at < names.count && rows.positions.at(names.first + at) === i;
-            const binding = exists ? frame.builder.binding(frame.slot(new Id<Local>(next))) : null;
+            const binding = exists ? frame.builder.binding(bindings.storage(frame, new Id<Local>(next))) : null;
             const acquire = frame.builder.point(new AcquirePhase());
             appendRow(parts, new Part<Child>(i, null, binding, false, acquire));
             if (exists) {
