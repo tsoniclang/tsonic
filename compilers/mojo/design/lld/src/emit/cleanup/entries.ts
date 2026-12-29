@@ -6,9 +6,9 @@
 import { design } from "../../../design.js";
 import type { mut } from "@platform/core";
 import type { Frame } from "../frame/frame.js";
-import type { Departure } from "@program/targets/control/events";
+import type { Departure, EntryKey } from "@program/targets/control/events";
 import type { SelectedBody } from "@program/targets/control/bodies";
-import type { Cleanup, EntryKey } from "@program/targets/control/cleanup";
+import type { Cleanup } from "@program/targets/control/cleanup";
 import type { List } from "@platform/list";
 import type { Region } from "@program/targets/control/cleanup";
 import type { BindingRef } from "@core/bodies/structure";
