@@ -1,3 +1,4 @@
+import { isEmpty } from "common:text";
 import {
     CpuUsage, MemoryUsage, ProcessEnv, ReadStream, ResourceUsage, WarningOptions, WriteStream,
     abort, arch, argv, availableMemory, chdir, constrainedMemory, cpuUsage, cwd, emitWarning,
@@ -9,7 +10,7 @@ import {
 } from "node:process";
 
 export function main(): void {
-    if ((arch() !== "x64" && arch() !== "arm64") || pid() <= 0 || cwd().isEmpty) throw new Error("process");
+    if ((arch() !== "x64" && arch() !== "arm64") || pid() <= 0 || cwd().isEmpty()) throw new Error("process");
 }
 
 // The checker validates these calls without executing host operations.

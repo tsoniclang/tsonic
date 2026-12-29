@@ -1,3 +1,4 @@
+import { Map } from "common:collections";
 import {
     CpuInfo, EOL, NetworkAddress, NetworkInterface, OsConstants, UserInfo, availableParallelism,
     constants, cpus, devNull, endianness, freemem, getPriority, homedir, hostname, loadavg,

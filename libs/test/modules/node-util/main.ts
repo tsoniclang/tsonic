@@ -1,3 +1,5 @@
+import { Map } from "common:collections";
+import { isEmpty } from "common:text";
 import {
     FormatOptions, ParseArgsOption, ParseArgsOptionsConfig, ParseArgsResult, format,
     formatWithOptions, inspect, parseArgs, parseEnv, stripVTControlCharacters, styleText
@@ -5,7 +7,7 @@ import {
 
 export function main(): void {
     if (format("hi %s", "there") !== "hi there") throw new Error("format");
-    if (inspect("abc").isEmpty) throw new Error("inspect");
+    if (inspect("abc").isEmpty()) throw new Error("inspect");
 }
 
 // The checker validates these calls without executing host operations.

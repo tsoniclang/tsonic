@@ -1,3 +1,4 @@
+import { isEmpty } from "common:text";
 import {
     AnyARecord, AnyAaaaRecord, AnyCaaRecord, AnyCnameRecord, AnyMxRecord, AnyNaptrRecord,
     AnyNsRecord, AnyPtrRecord, AnyRecord, AnySoaRecord, AnySrvRecord, AnyTlsaRecord,
@@ -9,7 +10,7 @@ import {
 } from "node:dns";
 
 export async function main(): Task<void> {
-    if (getDefaultResultOrder().isEmpty) throw new Error("order");
+    if (getDefaultResultOrder().isEmpty()) throw new Error("order");
     const addr = await lookup("127.0.0.1");
     if (addr.address !== "127.0.0.1") throw new Error("address");
 }

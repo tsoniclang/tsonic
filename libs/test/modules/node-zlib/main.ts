@@ -12,7 +12,7 @@ export function main(): void {
     const data: uint8[] = [65, 66, 67];
     const packed = gzipSync(data.slice(0));
     const unpacked = gunzipSync(packed.slice(0));
-    if (unpacked.count !== 3 || unpacked[0] !== 65 || unpacked[2] !== 67) throw new Error("gzip");
+    if (unpacked.len() !== 3 || unpacked[0] !== 65 || unpacked[2] !== 67) throw new Error("gzip");
 }
 
 // The checker validates these calls without executing host operations.

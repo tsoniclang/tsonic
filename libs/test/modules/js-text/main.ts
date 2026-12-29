@@ -1,10 +1,11 @@
+import { toBytes } from "common:text";
 import {
     TextDecodeOptions, TextDecoder, TextDecoderOptions, TextEncodeIntoResult, TextEncoder
 } from "js:text";
 
 export function main(): void {
     const original = "text";
-    if (copy(original) !== "text") throw new Error("clone");
+    if (original.clone() !== "text") throw new Error("clone");
     const bytes = "café".toBytes();
     let decoder = new TextDecoder();
     if (decoder.decode(bytes.slice(0)) !== "café") throw new Error("text");

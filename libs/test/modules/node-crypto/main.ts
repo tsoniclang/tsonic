@@ -1,3 +1,4 @@
+import { byteCount } from "common:text";
 import {
     Hash, Hmac, createHash, createHmac, getHashes, hash, hkdfSync, pbkdf2Sync, randomBytes,
     randomFill, randomFillSync, randomInt, randomUUID, timingSafeEqual
@@ -6,7 +7,7 @@ import {
 export function main(): void {
     const id = randomUUID();
     const bytes = randomBytes(16);
-    if (id.byteCount !== 36 || bytes.count !== 16) throw new Error("random");
+    if (id.byteCount() !== 36 || bytes.len() !== 16) throw new Error("random");
 }
 
 // The checker validates these calls without executing host operations.

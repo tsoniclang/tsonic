@@ -7,7 +7,7 @@ import {
 export async function main(): Task<void> {
     await access("package.json");
     const bytes = await readFile("package.json");
-    if (bytes.count === 0) throw new Error("read");
+    if (bytes.len() === 0) throw new Error("read");
 }
 
 // The checker validates these calls without executing host operations.

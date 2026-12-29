@@ -7,7 +7,7 @@ import { Duplex } from "node:stream";
 
 export function main(): void {
     const methods = METHODS();
-    if (methods.count === 0) throw new Error("methods");
+    if (methods.len() === 0) throw new Error("methods");
     const codes = STATUS_CODES();
     if ((codes.get(uint32(200)) ?? "") !== "OK") throw new Error("status");
 }
