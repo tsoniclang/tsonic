@@ -73,13 +73,42 @@ export class Destructure<U> {
     }
 }
 
+export class PatternCheck<U> {
+    readonly limit: origins<U, limit>;
+    readonly index: uint32;
+    readonly check: Point;
+
+    constructor(limit: owned<U>, index: uint32, check: Point) {
+        this.limit = move(limit);
+        this.index = index;
+        this.check = check;
+    }
+}
+
+export class StoreCondition implements ImplicitlyCopyable {
+    readonly old: Point;
+    readonly presence: boolean;
+    readonly decision: Point;
+    readonly when: boolean;
+
+    constructor(old: Point, presence: boolean, decision: Point, when: boolean) {
+        this.old = old;
+        this.presence = presence;
+        this.decision = decision;
+        this.when = when;
+    }
+}
+
 export class Store<U> {
     readonly place: origins<U, place>;
     readonly value: origins<U, value>;
     readonly replace: Point;
     readonly install: Point;
 
-    constructor(place: owned<U>, value: owned<U>, replace: Point, install: Point) {
+    readonly condition: StoreCondition | null;
+
+    constructor(place: owned<U>, value: owned<U>, replace: Point, install: Point, condition: StoreCondition | null) {
+        this.condition = condition;
         this.place = move(place);
         this.value = move(value);
         this.replace = replace;
@@ -346,6 +375,7 @@ export type StatementKind<U, W, D> =
     | Evaluate<U>
     | Declare<U>
     | Destructure<U>
+    | PatternCheck<U>
     | Store<U>
     | Update<U>
     | Split<U>

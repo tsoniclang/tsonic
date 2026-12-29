@@ -17,3 +17,6 @@ test("grouped labels keep the shared default, zero fill and private quotation", 
 test("a written false constant in this group is reused for switch specialization", () => {
     assert.equal(client.grouped(true), true);
 });
+test("spreads preserve surviving fields and capacity, and decisions, checks, exits and waits share their proof points", () => {
+    assert.equal(client.producers(), true);
+});

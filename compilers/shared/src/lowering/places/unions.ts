@@ -1,4 +1,4 @@
-import { Convert as ConvertPhase, Observe as ObservePhase } from "../../core/bodies/structure.js";
+import { type Point, Convert as ConvertPhase, Observe as ObservePhase } from "../../core/bodies/structure.js";
 import { Id } from "../../base/identity/id.js";
 import { IdList } from "../../base/identity/list.js";
 import { Widen } from "../../core/operations/build.js";
@@ -40,7 +40,13 @@ export function widen(
     return result;
 }
 
-export function test(frame: mut<Frame>, subject: TypedExpression, check: Tested, place: PlaceId): Taken {
+export function test(
+    frame: mut<Frame>,
+    subject: TypedExpression,
+    check: Tested,
+    place: PlaceId,
+    observation: Point,
+): Taken {
     const logical = frame.targets.primitive(kindBoolean);
     const result = frame.temporary(logical);
     const source = frame.builder.rows.places.at(place).type;
@@ -61,10 +67,10 @@ export function test(frame: mut<Frame>, subject: TypedExpression, check: Tested,
     }
     const matchedArms = frame.builder.rows.pool.run(arms);
     const origin = new Origin(subject.node, roleCondition);
-    frame.emit(
+    frame.emitAt(
         origin,
         new Test(result, place, matchedArms, shape === null ? null : shape.type, subject.type),
-        new ObservePhase(),
+        observation,
     );
     if (!deferred || !check.question.retain) {
         return result;
@@ -86,10 +92,12 @@ export function tested(frame: mut<Frame>, subject: TypedExpression, check: Teste
     }
     if (is<Id<Slot>>(value)) {
         const source = through(frame, value);
-        return test(frame, subject, check, source);
+        const observation = frame.builder.point(new ObservePhase());
+        return test(frame, subject, check, source, observation);
     }
     const slot = frame.temporary(subject.type);
     install(frame, new Origin(subject.node, roleWritten), slot, value);
     const place = frame.builder.place(slot);
-    return test(frame, subject, check, place);
+    const observation = frame.builder.point(new ObservePhase());
+    return test(frame, subject, check, place, observation);
 }

@@ -1,3 +1,5 @@
+import type { Child } from "../../core/bodies/links.js";
+import { ThrowValue } from "../../core/bodies/statements.js";
 import { Leave as LeavePhase } from "../../core/bodies/structure.js";
 import { Leave, ThrowExit } from "../../core/operations/control.js";
 import { Origin, roleWritten } from "../../core/storage/origin.js";
@@ -17,10 +19,13 @@ export function thrown(frame: mut<Frame>, rows: TypedRows, node: NodeId, action:
     if (frame.stopped()) {
         return;
     }
+    const leave = frame.builder.point(new LeavePhase());
+    const error = frame.occurrences.child(leave);
     if (value !== null) {
-        frame.emit(origin, new Leave(new ThrowExit(value)), new LeavePhase());
+        frame.emitAt(origin, new Leave(new ThrowExit(value)), leave);
     }
     frame.endExpression(origin);
+    frame.occurrences.endStatement(frame.builder, new ThrowValue<Child>(error));
 }
 
 // The scope of the handler owns the error, also if it has no name.

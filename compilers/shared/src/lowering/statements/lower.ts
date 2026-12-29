@@ -29,11 +29,10 @@ import {
     ReturnValue,
     Scalars,
     Sequence as BlockSequence,
-    ThrowValue,
     Traversal,
 } from "../../core/bodies/statements.js";
 import type { ScopeId } from "../../core/storage/marks.js";
-import { pause } from "../frame/occurrences.js";
+
 import { Range } from "../../typing/context/requests.js";
 import { type Fragment, freePlaces } from "../frame/required.js";
 import type { Arena } from "../../base/identity/arena.js";
@@ -484,12 +483,11 @@ function abandoned(frame: mut<Frame>, rows: TypedRows, node: NodeId, action: Ret
             slot = frame.builder.result(type, mode);
             install(frame, origin, slot, value);
         } else if (!frame.targets.kind(type).same(kindVoid)) {
-            frame.endExpression(origin);
+            resultStatement(frame, origin, action, null);
             return;
         }
     }
-    frame.emit(origin, new Leave(new ReturnExit(slot)), new LeavePhase());
-    frame.endExpression(origin);
+    resultStatement(frame, origin, action, new ReturnExit(slot));
 }
 
 function returned(frame: mut<Frame>, rows: TypedRows, node: NodeId, action: Return): void {
@@ -508,21 +506,22 @@ function returned(frame: mut<Frame>, rows: TypedRows, node: NodeId, action: Retu
             return;
         }
         if (value === null && !frame.targets.kind(source.type).same(kindVoid)) {
-            frame.endExpression(origin);
+            resultStatement(frame, origin, action, null);
             return;
         }
         result = frame.returning();
         install(frame, origin, result, value);
     }
-    frame.emit(origin, new Leave(new ReturnExit(result)), new LeavePhase());
-    frame.endExpression(origin);
+    resultStatement(frame, origin, action, new ReturnExit(result));
 }
 
-function resultStatement(frame: mut<Frame>, action: Return): void {
-    if (frame.stopped()) {
-        return;
+function resultStatement(frame: mut<Frame>, origin: Origin, action: Return, result: ReturnExit | null): void {
+    const leave = frame.builder.point(new LeavePhase());
+    const value = action.value === null ? null : frame.occurrences.child(leave);
+    if (result !== null) {
+        frame.emitAt(origin, new Leave(result), leave);
     }
-    const value = action.value === null ? null : frame.occurrences.child(frame.builder.point(new LeavePhase()));
+    frame.endExpression(origin);
     frame.occurrences.endStatement(frame.builder, new ReturnValue<Child>(value));
 }
 
@@ -532,12 +531,10 @@ function statement(frame: mut<Frame>, rows: TypedRows, id: StatementId): void {
         return;
     }
     const action = row.action;
+    frame.occurrences.statement(frame.builder, new Origin(row.node, roleWritten));
     if (is<Expecting>(action)) {
         expect(frame, row.node, action);
-        return;
-    }
-    frame.occurrences.statement(frame.builder, new Origin(row.node, roleWritten));
-    if (is<Sequence>(action) && action.open) {
+    } else if (is<Sequence>(action) && action.open) {
         const enter = frame.builder.point(new Enter());
         frame.beginPattern();
         sequence(frame, rows, action);
@@ -580,7 +577,6 @@ function statement(frame: mut<Frame>, rows: TypedRows, id: StatementId): void {
         } else {
             returned(frame, rows, row.node, action);
         }
-        resultStatement(frame, action);
     } else if (is<SwitchChoice>(action)) {
         choice(frame, rows, row.node, action);
     } else if (is<Branch>(action)) {
@@ -593,21 +589,16 @@ function statement(frame: mut<Frame>, rows: TypedRows, id: StatementId): void {
         relay(frame, rows, row.node, action);
     } else if (is<Throw>(action)) {
         thrown(frame, rows, row.node, action);
-        if (!frame.stopped()) {
-            const error = frame.occurrences.child(frame.builder.point(new LeavePhase()));
-            frame.occurrences.endStatement(frame.builder, new ThrowValue<Child>(error));
-        }
     } else if (is<Yielding>(action)) {
         frame.beginExpression();
         const value = expression(frame, rows, action.value);
         if (frame.stopped()) {
             return;
         }
-        give(frame, rows, row.node, action, value);
-        frame.endExpression(new Origin(row.node, roleWritten));
         const transfer = frame.builder.point(new Acquire());
         const child = frame.occurrences.child(transfer);
-        const waiting = pause(frame.builder);
+        const waiting = give(frame, rows, row.node, action, value);
+        frame.endExpression(new Origin(row.node, roleWritten));
         frame.occurrences.endStatement(frame.builder, new Offer<Child, Pause>(child, false, transfer, waiting));
     } else if (is<Protect>(action)) {
         guarded(frame, rows, row.node, action);
@@ -648,7 +639,6 @@ export function operand(
     frame.occurrences.statement(frame.builder, origin);
     const action = new Return(fragment.input);
     returned(frame, rows, row.node, action);
-    resultStatement(frame, action);
     if (frame.stopped()) {
         return null;
     }

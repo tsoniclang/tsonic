@@ -2,9 +2,21 @@ import type { OperationRow } from "../../src/core/operations/operation.js";
 import { Arena } from "../../src/base/identity/arena.js";
 import { Id } from "../../src/base/identity/id.js";
 import { IdList } from "../../src/base/identity/list.js";
-import { Fill, Compare, ShortCircuit as Either, TypeTest } from "../../src/core/bodies/expressions.js";
+import {
+    AppendRange,
+    Construct,
+    FieldGroup,
+    Initializer,
+    Projection,
+    Wait,
+    Fill,
+    Compare,
+    ShortCircuit as Either,
+    TypeTest,
+} from "../../src/core/bodies/expressions.js";
 import { OpenQuotation, type Child, type Pause } from "../../src/core/bodies/links.js";
 import {
+    PatternCheck,
     Branch as If,
     Choose as Match,
     Declare,
@@ -15,9 +27,18 @@ import {
     Traversal,
     Update as Add,
 } from "../../src/core/bodies/statements.js";
-import { BodyStamps, Deliver, ExpressionRef, Observe, type Point, Request } from "../../src/core/bodies/structure.js";
+import {
+    BodyStamps,
+    Deliver,
+    ExpressionRef,
+    StatementRef,
+    Observe,
+    type Point,
+    Request,
+} from "../../src/core/bodies/structure.js";
 import type { CopyTarget, EvaluationTarget, Target } from "../../src/core/operations/call.js";
-import { Choose } from "../../src/core/operations/control.js";
+import { Bound } from "../../src/core/operations/compute.js";
+import { Await, Choose, Leave as Exit } from "../../src/core/operations/control.js";
 import { type Constant, type ConstantId, ScalarConstant } from "../../src/core/storage/constant.js";
 import type { DeliveryId, ExternalId, InstanceId, ModuleConstantId } from "../../src/core/storage/key.js";
 import { Counter } from "../../src/diagnostics/counter.js";
@@ -63,6 +84,11 @@ import {
 import { BodyEnd, BodyResult, TypedBody, TypedRows } from "../../src/typing/rows/body.js";
 import {
     ArrayValue,
+    Awaiting,
+    ListSource,
+    RecordPart,
+    RecordSource,
+    type TypedExpression,
     QuotedRead,
     Comparison,
     Question,
@@ -70,12 +96,15 @@ import {
     ShortCircuit,
     Tested,
 } from "../../src/typing/rows/expressions.js";
+import { SourceField } from "../../src/typing/rows/field-rows.js";
 import { Local } from "../../src/typing/rows/locals.js";
 import {
     Branch,
     CaseArm,
     CaseKey,
     Evaluation,
+    Settling,
+    Expecting,
     SwitchChoice,
     Declaration,
     Iteration,
@@ -369,10 +398,10 @@ export function grouped(written: boolean): boolean {
         return false;
     }
     for (let i: uint32 = 0; i < rowCount(tree.expressions); i += 1) {
-        const site = rowAt(tree.expressions, i).site;
+        const expression = rowAt(tree.expressions, i);
         let observed = false;
-        for (let j: uint32 = 0; j < rowCount(site.phases); j += 1) {
-            if (is<Observe>(rowAt(site.phases, j))) {
+        for (let j: uint32 = 0; j < rowCount(expression.site.phases); j += 1) {
+            if (is<Observe>(rowAt(expression.site.phases, j))) {
                 observed = true;
             }
         }
@@ -406,4 +435,151 @@ export function grouped(written: boolean): boolean {
         }
     }
     return decisions === 2 && rowCount(tree.links) === body.rows.operations.count();
+}
+
+function producerRows(): TypedBody {
+    const node = new Id<Node>(0);
+    let rows = new TypedRows();
+    const input = rows.locals.input(new Local(node, "items", list, ownedPassing, false));
+    const record = rows.locals.input(new Local(node, "source", text, readPassing, false));
+    const condition = rows.locals.input(new Local(node, "flag", logical, ownedPassing, true));
+    const count = rows.locals.input(new Local(node, "length", integer, readPassing, false));
+    const task = rows.locals.input(new Local(node, "task", optional, ownedPassing, false));
+    const flag = rows.expression(node, logical, new Read(condition));
+    const yes = rows.expression(node, logical, Scalar.logical(true));
+    const zero = rows.expression(node, integer, Scalar.number(domainInt32, new NumericBits(0, 0, 0, 0)));
+    const xs = rows.expression(node, list, new Read(input));
+    const spread = rows.expression(node, list, new ListSource(xs));
+    let items = new IdList<TypedExpression>();
+    items.append(zero);
+    items.append(spread);
+    items.append(zero);
+    const made = rows.list(integer, items);
+    const collection = rows.expression(node, list, made);
+    const source = rows.expression(node, text, new Read(record));
+    let fields = createList<SourceField>();
+    appendRow(fields, new SourceField(integer, 1, integer));
+    appendRow(fields, new SourceField(integer, null, integer));
+    const first = rows.sourceFields(fields);
+    const group = rows.expression(node, text, new RecordSource(source, true, first, 2, false));
+    const empty = rows.expression(node, text, new RecordSource(source, true, first + 1, 1, false));
+    let entries = createList<RecordPart>();
+    appendRow(entries, new RecordPart(group, null, text, ownedPassing));
+    appendRow(entries, new RecordPart(empty, null, text, ownedPassing));
+    appendRow(entries, new RecordPart(zero, 0, integer, ownedPassing));
+    const literal = rows.record(entries);
+    const madeRecord = rows.expression(node, text, literal);
+    const handle = rows.expression(node, optional, new Read(task));
+    const result = rows.expression(node, integer, new Awaiting(handle));
+    let children = new IdList<TypedStatement>();
+    children.append(rows.statement(node, new Evaluation(collection)));
+    children.append(rows.statement(node, new Evaluation(madeRecord)));
+    children.append(rows.statement(node, new Settling(flag, false, new Store(flag, yes, null))));
+    children.append(rows.statement(node, new Expecting(count, 2, node)));
+    children.append(rows.statement(node, new Return(result)));
+    const sequence = rows.sequence(children);
+    const root = rows.statement(node, sequence);
+    return new TypedBody(
+        move(rows),
+        root,
+        new BodyResult(integer, ownedPassing, false),
+        null,
+        new BodyEnd(false, null, null),
+    );
+}
+
+export function producers(): boolean {
+    const limits = new ProjectLimits(
+        new SourceLimits(1, 1000, 1000, 10),
+        new AnalysisLimits(128, 100000, 100),
+        new EvaluationLimits(1000, 100, 1000),
+    );
+    let reports = new Reports(limits, new Counter(budgetWork, 100000));
+    let constants = new Arena<Constant>();
+    let stamps = new BodyStamps();
+    const typed = producerRows();
+    const closures = arrowsOf(typed.rows, 0);
+    const group = lower(stamps, typed, closures, new Types(), constants, reports);
+    if (group === null || rowCount(group) !== 1) {
+        return false;
+    }
+    const body = rowAt(group, 0);
+    const tree = body.structure();
+    let listParts = false;
+    let recordParts = false;
+    for (let i: uint32 = 0; i < rowCount(tree.expressions); i += 1) {
+        const row = rowAt(tree.expressions, i);
+        if (!is<Construct<Child>>(row.kind)) {
+            continue;
+        }
+        if (rowCount(row.kind.parts) !== 3) {
+            return false;
+        }
+        const first = rowAt(row.kind.parts, 0);
+        const second = rowAt(row.kind.parts, 1);
+        const last = rowAt(row.kind.parts, 2);
+        if (!is<Initializer<Child>>(last)) {
+            return false;
+        }
+        if (is<AppendRange<Child>>(second) && is<Initializer<Child>>(first)) {
+            listParts =
+                second.remaining === 1 &&
+                first.install.phase < second.install.phase &&
+                second.install.phase < last.install.phase &&
+                last.position === 2;
+        } else if (is<FieldGroup<Child>>(first) && is<FieldGroup<Child>>(second)) {
+            if (rowCount(first.fields) !== 1 || rowCount(second.fields) !== 0) {
+                return false;
+            }
+            const field = rowAt(first.fields, 0);
+            const projected = rowAt(tree.expressions, field.value.expression.position);
+            recordParts =
+                field.position === 1 &&
+                last.position === 0 &&
+                is<Projection<Child>>(projected.kind) &&
+                field.install.phase === field.value.take.phase &&
+                field.install.phase < last.install.phase;
+        }
+    }
+    let linked: uint32 = 0;
+    for (let i: uint32 = 0; i < rowCount(tree.links); i += 1) {
+        const op = body.rows.operations.at(new Id<OperationRow>(i)).operation;
+        const point = rowAt(tree.links, i).point;
+        const node = point.node;
+        if (is<StatementRef>(node)) {
+            const row = rowAt(tree.statements, node.position);
+            if (is<Choose>(op) && is<StoreValue<Child>>(row.kind)) {
+                const condition = row.kind.condition;
+                if (
+                    condition === null ||
+                    condition.presence ||
+                    condition.when ||
+                    condition.decision.phase !== point.phase ||
+                    condition.old.phase >= point.phase ||
+                    row.kind.replace.phase <= point.phase
+                ) {
+                    return false;
+                }
+                linked += 1;
+            } else if (
+                is<Bound>(op) &&
+                is<PatternCheck<Child>>(row.kind) &&
+                row.kind.check.phase === point.phase &&
+                row.kind.index === 2
+            ) {
+                linked += 2;
+            } else if (is<Exit>(op) && is<ReturnValue<Child>>(row.kind)) {
+                const value = row.kind.value;
+                if (value !== null && value.take.phase === point.phase) {
+                    linked += 4;
+                }
+            }
+        } else if (is<Await>(op)) {
+            const row = rowAt(tree.expressions, node.position);
+            if (is<Wait<Child, Pause>>(row.kind) && row.kind.waiting.suspend.phase === point.phase) {
+                linked += 8;
+            }
+        }
+    }
+    return listParts && recordParts && linked === 15;
 }

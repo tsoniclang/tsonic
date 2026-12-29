@@ -1,7 +1,5 @@
 import {
-    Enter,
-    Leave,
-    type StatementRef,
+    Test as DecisionPhase,
     Activate,
     Complete as CompletePhase,
     Install as InstallPhase,
@@ -9,9 +7,9 @@ import {
     SelectPlace,
 } from "../../core/bodies/structure.js";
 import { type Child, OpenScalar } from "../../core/bodies/links.js";
-import { Sequence, Branch, Declare, Store as StoreValue, Update as UpdateValue } from "../../core/bodies/statements.js";
-import { Cast, Interpolate, Read as BindingRead, TypeTest } from "../../core/bodies/expressions.js";
-import { appendRow, createList } from "../../platform/list.js";
+import { StoreCondition, Declare, Store as StoreValue, Update as UpdateValue } from "../../core/bodies/statements.js";
+import { Interpolate, Read as BindingRead } from "../../core/bodies/expressions.js";
+
 import { IdList } from "../../base/identity/list.js";
 import { Id } from "../../base/identity/id.js";
 import { Join } from "../../core/operations/build.js";
@@ -64,7 +62,7 @@ function closeStore(
         frame.emitAt(origin, new Write(place, value, view), install);
     }
     frame.endExpression(origin);
-    frame.occurrences.endStatement(frame.builder, new StoreValue<Child>(selected, input, replace, install));
+    frame.occurrences.endStatement(frame.builder, new StoreValue<Child>(selected, input, replace, install, null));
 }
 
 function selectedPlace(frame: mut<Frame>): Child {
@@ -104,36 +102,26 @@ function store(frame: mut<Frame>, rows: TypedRows, origin: Origin, action: Store
 // The place that was tested is the place that gets the value.
 function settle(frame: mut<Frame>, rows: TypedRows, origin: Origin, action: Settling): void {
     const target = rows.expressions.at(action.store.target);
-    const type = rows.expressions.at(action.test).type;
-    frame.occurrences.expression(frame.builder, origin, type);
     const place = destination(frame, rows, action.store.target, false);
     if (place === null) {
         return;
     }
-    const asked = rows.expressions.at(action.test).meaning;
-    const answer = is<Tested>(asked)
-        ? test(frame, rows.expressions.at(asked.subject), asked, place)
-        : read(frame, target.node, place, ownedPassing);
-    const decided = predicate(frame, rows, action.test, answer);
-    const subject = frame.occurrences.child(frame.builder.point(new ObservePhase()));
-    const point = frame.builder.decision();
-    if (is<Tested>(asked)) {
-        let types = createList<TypeId>();
-        appendRow(types, asked.question.pattern);
-        frame.occurrences.endExpression(frame.builder, new TypeTest<Child>(subject, move(types)), ownedPassing, point);
-    } else {
-        frame.occurrences.endExpression(frame.builder, new Cast<Child>(subject, null, null), ownedPassing, point);
-    }
-    const check = frame.occurrences.child(point);
-    frame.arm();
-    frame.occurrences.statement(frame.builder, origin);
-    frame.beginExpression();
-    const root = frame.builder.rows.places.at(place).root;
-    if (!is<Id<Slot>>(root)) {
-        throw new Error("A conditional store needs writable storage");
-    }
-    retainedRead(frame, origin, root);
     const selected = selectedPlace(frame);
+    const asked = rows.expressions.at(action.test).meaning;
+    const old = frame.builder.point(new ObservePhase());
+    let answer: Taken;
+    if (is<Tested>(asked)) {
+        answer = test(frame, rows.expressions.at(asked.subject), asked, place, old);
+    } else {
+        const previous = frame.temporary(target.type);
+        frame.emitAt(new Origin(target.node, roleImplicitCopy), new Copy(previous, place), old);
+        answer = previous;
+    }
+    const decided = predicate(frame, rows, action.test, answer);
+    const point = frame.builder.point(new DecisionPhase());
+    const condition = new StoreCondition(old, is<Tested>(asked), point, action.when);
+    frame.arm();
+    frame.beginExpression();
     const hold = pinParent(frame, rows, target.node, place, action.store.value);
     const input = granted(frame, rows, action.store.value, ownedPassing);
     if (frame.stopped()) {
@@ -142,8 +130,13 @@ function settle(frame: mut<Frame>, rows: TypedRows, origin: Origin, action: Sett
     const source = rows.expressions.at(action.store.value);
     const value = widen(frame, source, source.type, target.type, input);
     unpin(frame, target.node, hold);
-    closeStore(frame, origin, selected, place, value, action.store.view);
-    const body = frame.occurrences.branch();
+    const replace = frame.builder.point(new Activate());
+    const child = frame.occurrences.child(replace);
+    const install = frame.builder.point(new InstallPhase());
+    if (value !== null) {
+        frame.emitAt(origin, new Write(place, value, action.store.view), install);
+    }
+    frame.endExpression(origin);
     const written = frame.end();
     frame.arm();
     const kept = frame.end();
@@ -155,17 +148,8 @@ function settle(frame: mut<Frame>, rows: TypedRows, origin: Origin, action: Sett
         );
     }
     frame.endExpression(origin);
-    if (action.when) {
-        frame.occurrences.endStatement(frame.builder, new Branch<Child>(check, body, null));
-    } else {
-        frame.occurrences.statement(frame.builder, origin);
-        const enter = frame.builder.point(new Enter());
-        const scope = frame.builder.scopeRef(frame.scope());
-        const leave = frame.builder.point(new Leave());
-        frame.occurrences.endStatement(frame.builder, new Sequence(scope, createList<StatementRef>(), enter, leave));
-        const empty = frame.occurrences.branch();
-        frame.occurrences.endStatement(frame.builder, new Branch<Child>(check, empty, body));
-    }
+    const store = new StoreValue<Child>(selected, child, replace, install, condition);
+    frame.occurrences.endStatement(frame.builder, move(store));
 }
 
 function update(frame: mut<Frame>, rows: TypedRows, origin: Origin, action: Update): void {
