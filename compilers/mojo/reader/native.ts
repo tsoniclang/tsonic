@@ -45,7 +45,8 @@ export class Declaration {
     readonly name: string;
     readonly method: boolean;
     readonly fails: boolean;
-    readonly inputs: Expected[];
+    readonly resultPosition: uint32;
+    inputs: Expected[];
     readonly result: Expected;
     providers: uint32[];
     rawSpan: boolean;
@@ -56,6 +57,7 @@ export class Declaration {
         this.name = member.name;
         this.method = method;
         this.fails = fails;
+        this.resultPosition = inputs.len();
         this.inputs = move(inputs);
         this.result = move(result);
         this.providers = [];
@@ -249,7 +251,7 @@ export function fieldProblem(struct: DocStruct, receiver: string, name: string, 
 }
 
 // The link if the function implements the declaration.
-function linked(row: DocFunction, declaration: Declaration, module: DocModule, home: string): NativeLink | null {
+function linked(row: DocFunction, declaration: Declaration, module: DocModule, binding: NativeLink): NativeLink | null {
     const parameters: borrow<DocParameter[]> = row.parameters;
     if (declaration.method && (row.inputs.len() === 0 || !takes(row.inputs[0], declaration.inputs[0]))) {
         return null;
@@ -267,7 +269,10 @@ function linked(row: DocFunction, declaration: Declaration, module: DocModule, h
     } else {
         match.chosen.set("Self", declaration.owner);
     }
+    const home = module.path;
     let link = new NativeLink(declaration.id, home, declaration.owner, row);
+    link.boundary = binding.boundary;
+    link.conversions = [...binding.conversions];
     for (let position: uint32 = declaration.method ? 1 : 0; position < declaration.inputs.len(); position += 1) {
         const input: borrow<DocInput> = row.inputs[position];
         const wanted: borrow<Expected> = declaration.inputs[position];
@@ -283,6 +288,12 @@ function linked(row: DocFunction, declaration: Declaration, module: DocModule, h
             if (!consumingInput(row, input, module, wanted.type)) {
                 return null;
             }
+        } else if (
+            wanted.callback &&
+            wanted.type === "DeferredCleanup" &&
+            consumingInput(row, input, module, "Transfer")
+        ) {
+            link.conversions[position] = "Transfer";
         } else if (wanted.callback) {
             const callback = callbackOf(row, input, home, position, wanted.type === "DeviceCallback");
             if (callback === null) {
@@ -298,7 +309,7 @@ function linked(row: DocFunction, declaration: Declaration, module: DocModule, h
         }
     }
     if (declaration.name !== "__init__") {
-        match.input = declaration.inputs.len();
+        match.input = declaration.resultPosition;
         const result =
             row.result === ""
                 ? "NoneType"
@@ -367,7 +378,7 @@ export function structOf(module: DocModule, name: string): borrow<DocStruct | nu
 }
 
 // The shared binding identifies exactly one row. Check it against each selected application.
-export function implement(declaration: Declaration, module: DocModule, position: uint32): NativeLink | string {
+export function implement(declaration: Declaration, module: DocModule, binding: NativeLink): NativeLink | string {
     for (const input of declaration.inputs) {
         if (input.type !== "") {
             continue;
@@ -389,7 +400,7 @@ export function implement(declaration: Declaration, module: DocModule, position:
         return `has no struct ${declaration.owner}`;
     }
     const rows: borrow<DocFunction[]> = struct === null ? module.functions : struct.functions;
-    const match = linked(rows[position], declaration, module, module.path);
+    const match = linked(rows[binding.position], declaration, module, binding);
     if (match === null) {
         return `has another ${declaration.name}. The declaration needs ${declaration.text()}`;
     }
