@@ -123,6 +123,7 @@ export class Results {
     }
     /** [lld]
      * Consume completed inputs in the order required by the checked operation.
+     * Record the expression form after delivery, retaining the prepared operand point.
      * For each call form use its own arity and receiver, deliver the result,
      * close the occurrence and only then consider a background launch.
      */
