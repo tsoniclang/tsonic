@@ -157,6 +157,7 @@ Forward every declared driver input by declaration id.
 | launch | `common:executor/driver` | `launch` |
 | executor | `common:executor/driver` | `Executor` |
 | install | `common:tasks/install` | `install` |
+| frame | `common:tasks/frame` | `frame` |
 | uncaught | `common:tasks` | `uncaught` |
 | host | `common:host-failure` | `raise` |
 | claim | `common:host-failure` | `claim` |
