@@ -14,7 +14,7 @@ import {
     ShortCircuit,
     Wait,
 } from "../../core/bodies/expressions.js";
-import { type Child, OpenScalar, type Pause, type Structure } from "../../core/bodies/links.js";
+import { type Child, OpenQuotation, OpenScalar, type Pause, type Structure } from "../../core/bodies/links.js";
 import {
     Branch,
     BreakLoop,
@@ -263,8 +263,11 @@ function expressions(code: Verified, points: PointUses): boolean {
     const tree = code.body.structure();
     for (let i: uint32 = 0; i < rowCount(tree.expressions); i += 1) {
         const id = new ExpressionRef(tree.owner, i);
-        const kind: borrow<ExpressionKind<Child, Target, Pause> | OpenScalar> = rowAt(tree.expressions, i).kind;
-        if (is<OpenScalar>(kind)) {
+        const kind: borrow<ExpressionKind<Child, Target, Pause> | OpenScalar | OpenQuotation> = rowAt(
+            tree.expressions,
+            i,
+        ).kind;
+        if (is<OpenScalar>(kind) || is<OpenQuotation>(kind)) {
             return false;
         }
         if (is<Read>(kind)) {

@@ -10,7 +10,7 @@ import {
     SharedField,
     TypeTest,
 } from "../../core/bodies/expressions.js";
-import type { Child, OpenScalar, Pause, Structure } from "../../core/bodies/links.js";
+import type { Child, OpenQuotation, OpenScalar, Pause, Structure } from "../../core/bodies/links.js";
 import { BindingRef } from "../../core/bodies/structure.js";
 import type { Target } from "../../core/operations/call.js";
 import { rowAt, rowCount } from "../../platform/list.js";
@@ -227,7 +227,7 @@ export function validOccurrences(program: Program, body: Body): boolean {
         if (!program.validOrigin(row.site.origin) || !closedType(program, type)) {
             return false;
         }
-        const kind: borrow<ExpressionKind<Child, Target, Pause> | OpenScalar> = row.kind;
+        const kind: borrow<ExpressionKind<Child, Target, Pause> | OpenScalar | OpenQuotation> = row.kind;
         if (is<Literal>(kind)) {
             if (!constantType(program, kind.constant, type)) {
                 return false;
