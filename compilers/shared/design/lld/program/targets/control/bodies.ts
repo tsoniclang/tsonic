@@ -402,12 +402,15 @@ export class Sharing implements ImplicitlyCopyable {
     readonly changedAfterCapture: boolean;
     /** [lld] Supply the selected mutable input's Storage.replacesInput. */
     readonly replacesInput: boolean;
+    /** [lld] Supply the selected input's Storage.storedLoan. */
+    readonly storedLoan: boolean;
     constructor(
         addressRequired: boolean,
         sharedCell: boolean,
         captured: boolean,
         changedAfterCapture: boolean,
         replacesInput: boolean,
+        storedLoan: boolean,
     ) {
         design();
     }
@@ -455,6 +458,16 @@ export class Storage {
      * other bindings. Binding.mutable describes permission, not this effect.
      */
     readonly replacesInput: boolean;
+    /** [lld]
+     * True when this receiver or parameter supplies a loan stored in a
+     * field or closure environment during this activation, directly or
+     * through a selected callee. The holder may die before this body
+     * returns. Preserve the loan's identity for its entire stored life.
+     * This neither requires whole replacement nor implies an escape
+     * from this activation or capture of the input binding itself.
+     * False for other bindings.
+     */
+    readonly storedLoan: boolean;
     /** [lld] Aliases must observe the same mutable cell. Capturing a value alone does not require one. */
     readonly sharedCell: boolean;
     /** [lld] A selected closure captures this binding. */
