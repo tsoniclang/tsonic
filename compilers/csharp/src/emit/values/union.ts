@@ -100,12 +100,8 @@ export function coalesce(frame: mut<Frame>, source: Source, left: Use, fallback:
     const empty = frame.routine.child();
     const present = frame.routine.child();
     const target = frame.type;
-    const slot = frame.temporary(target, "choice");
-    frame.emit(new Declare(slot, null, false));
-    const output = frame.add(new Reference(slot));
     frame.routine.enter(empty);
     const right = writeInto(frame, source, fallback, result);
-    frame.emit(new Assign(output, right, "="));
     frame.routine.leave();
     frame.routine.enter(present);
     const payload = optionalPayload(source.program, original);
@@ -117,6 +113,18 @@ export function coalesce(frame: mut<Frame>, source: Source, left: Use, fallback:
     } else {
         live = deliverValue(frame, source, original, result, held);
     }
+    frame.routine.leave();
+    frame.type = target;
+    if (frame.routine.blocks[empty].nodes.len() === 0 && frame.routine.blocks[present].nodes.len() === 0) {
+        return frame.add(new Conditional(condition, right, live));
+    }
+    const slot = frame.temporary(target, "choice");
+    frame.emit(new Declare(slot, null, false));
+    const output = frame.add(new Reference(slot));
+    frame.routine.enter(empty);
+    frame.emit(new Assign(output, right, "="));
+    frame.routine.leave();
+    frame.routine.enter(present);
     frame.emit(new Assign(output, live, "="));
     frame.routine.leave();
     frame.emit(new If(condition, empty, present));

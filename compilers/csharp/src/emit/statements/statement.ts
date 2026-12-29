@@ -1,3 +1,4 @@
+import { emitOffer } from "../suspension/close.js";
 import { declareGuards, completeAt, enterCleanup } from "../cleanup/entries.js";
 import { type Expression, Invoke, Await, TextCall, MachineUnit, CollectionCall } from "../../tree/expression.js";
 import { Cursor } from "@core/bodies/statements";
@@ -139,8 +140,7 @@ export function writeStatement(frame: mut<Frame>, source: Source, id: StatementR
 
 export function writeSequence(frame: mut<Frame>, source: Source, id: StatementRef, node: Sequence): void {
     const region = rowAt(source.cleanup.regions, node.scope.position);
-    if (region !== null && rowCount(region.initial) !== 0) {
-        frame.lexicalGuards.insert(node.scope.position);
+    if (region !== null && region.enter !== null && rowCount(region.initial) !== 0) {
         declareGuards(frame, region);
     }
     const unopened = frame.routine.unopened;
@@ -439,20 +439,22 @@ export function writeSplit(frame: mut<Frame>, source: Source, id: StatementRef, 
 }
 
 export function writeBranch(frame: mut<Frame>, source: Source, id: StatementRef, node: Branch<Use>): void {
-    const condition = writeTest(frame, source, node.test);
     const other = node.no;
     if (!source.body.statement(node.yes).reachable) {
-        discard(frame, condition);
+        const test = writeUse(frame, source, node.test);
+        discard(frame, test);
         if (other !== null) {
             writeStatement(frame, source, other);
         }
         return;
     }
     if (other !== null && !source.body.statement(other).reachable) {
-        discard(frame, condition);
+        const test = writeUse(frame, source, node.test);
+        discard(frame, test);
         writeStatement(frame, source, node.yes);
         return;
     }
+    const condition = writeTest(frame, source, node.test);
     const yes = child(frame, source, node.yes);
     const no = other === null ? null : child(frame, source, other);
     frame.emit(new If(condition, yes, no));
@@ -749,15 +751,18 @@ export function writeOffer(frame: mut<Frame>, source: Source, id: StatementRef, 
     const value = node.delegated ? writeUse(frame, source, node.value) : writeInto(frame, source, node.value, target);
     completeAt(frame, source, node.transfer);
     if (node.delegated) {
-        const item = frame.temporary(frame.routine.expressionTypes[value], "item");
+        const item = frame.temporary(armType(source.layout.shapes, target), "item");
         const body = frame.routine.child();
         frame.routine.enter(body);
+        const outer = frame.type;
+        frame.type = frame.routine.variables[item].type;
         const element = frame.add(new Reference(item));
-        frame.emit(new Yield(element));
+        frame.type = outer;
+        emitOffer(frame, source, node.waiting, element);
         frame.routine.leave();
         frame.emit(new ForEach(item, value, body, is<AsyncSequence>(source.body.form)));
     } else {
-        frame.emit(new Yield(value));
+        emitOffer(frame, source, node.waiting, value);
     }
     completeAt(frame, source, node.waiting.resume);
 }

@@ -508,7 +508,7 @@ export function writeCall(
         values.push(writeUse(frame, source, callee));
     }
     if (receiver !== null) {
-        values.push(writeUse(frame, source, receiver));
+        values.push(callReceiver(frame, source, node, receiver));
     }
     for (let i: uint32 = 0; i < rowCount(node.inputs); i += 1) {
         values.push(writeArgument(frame, source, node, i));
@@ -535,7 +535,8 @@ export function writeStart(frame: mut<Frame>, source: Source, id: ExpressionRef,
     const handler = frame.routine.child();
     frame.routine.enter(handler);
     const fault = frame.temporary(new Type("global::Tsonic.Runtime.Fault"), "failure");
-    let call = new Invoke(source.layout.shapes.selected.facts.bodies.instance(report));
+    const method = source.layout.shapes.selected.facts.bodies.instance(report);
+    let call = new Invoke(method, source.layout.shapes.selected.facts.needsExecutor(method));
     call.arguments.push(new Reference(fault));
     call.arguments.push(new Child(frame.add(new Syntax(["true"], []))));
     call.modes.push("");
@@ -706,4 +707,20 @@ export function finishNever(frame: mut<Frame>, value: uint32): void {
     discard(frame, value);
     const unreachable = frame.add(new Syntax(["new global::System.Diagnostics.UnreachableException()"], []));
     frame.emit(new Raise(unreachable));
+}
+
+function callReceiver(frame: mut<Frame>, source: Source, node: Call<Use, Invocation>, use: Use): uint32 {
+    const target: borrow<Target> = node.target.target;
+    if (is<Id<InstanceKey>>(target)) {
+        const selection: borrow<Selection> = source.layout.shapes.selected;
+        const body = selection.body(selection.facts.bodies.instance(target), new Host());
+        const receiver = body.signature.receiver;
+        if (receiver !== null) {
+            const input = body.binding(receiver);
+            if (storedInput(input, armType(source.layout.shapes, input.type))) {
+                return writeStoredLoan(frame, source, use);
+            }
+        }
+    }
+    return writeUse(frame, source, use);
 }

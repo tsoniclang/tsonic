@@ -37,7 +37,10 @@ export function writeEnd(frame: mut<Frame>, source: Source, end: End): void {
             const method = is<Id<ExternalKey>>(hook)
                 ? hook.position
                 : source.layout.shapes.selected.facts.bodies.instance(hook);
-            let call = new Invoke(method);
+            const executor = is<Id<ExternalKey>>(hook)
+                ? source.program.external(hook).rules.effects.needsExecutor
+                : source.layout.shapes.selected.facts.needsExecutor(method);
+            let call = new Invoke(method, executor);
             call.native = is<Id<ExternalKey>>(hook);
             call.arguments.push(new Child(value));
             call.modes.push("ref ");
@@ -71,6 +74,9 @@ export function writeEnd(frame: mut<Frame>, source: Source, end: End): void {
         frame.emit(new Evaluate(call));
         frame.routine.leave();
         frame.emit(new While(more, block, false));
+        return;
+    }
+    if (is<EndOffer>(end) && frame.claimed !== null && frame.claimed === end.value.position) {
         return;
     }
     const index = frame.homes.local(is<EndOffer>(end) ? end.value : end.binding);

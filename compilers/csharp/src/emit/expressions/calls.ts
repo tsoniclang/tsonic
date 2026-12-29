@@ -45,7 +45,7 @@ export function invoke(
     if (is<Submissions>(kernel)) {
         throw new Error("Device submission survived C# selection");
     }
-    let code = new Invoke(0);
+    let code = new Invoke(0, invocation.requiresExecutor);
     let first: uint32 = 0;
     if (is<Forward>(kernel)) {
         code.method = kernel.number;
@@ -90,7 +90,8 @@ export function invoke(
         const type = frame.routine.expressionTypes[value];
         code.arguments.push(new Child(value));
         code.modes.push(
-            type.view ||
+            type.address ||
+                type.view ||
                 is<DispatchSlot>(target) ||
                 (receiver.mode.read() &&
                     !type.interior &&

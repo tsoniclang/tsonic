@@ -28,8 +28,11 @@ export function enterCleanup(
     start: Departure | EntryKey,
     installation: uint32 | null,
 ): void {
-    const first = is<Departure>(start) ? start.entry : start;
-    let current = first;
+    const first = source.cleanup.first(is<Departure>(start) ? start.entry : start);
+    if (is<Arrive>(first)) {
+        return;
+    }
+    let current: EntryKey = first;
     while (true) {
         if (current.owner.serial !== source.cleanup.owner.serial) {
             throw new Error("Foreign cleanup entry");
@@ -100,7 +103,7 @@ export function freshGuards(frame: mut<Frame>, source: Source): void {
     let code = replace(frame.routine.blocks[0].nodes, []);
     for (let i: uint32 = 0; i < rowCount(source.cleanup.regions); i += 1) {
         const region = rowAt(source.cleanup.regions, i);
-        if (region !== null && !frame.lexicalGuards.contains(i)) {
+        if (region !== null && region.enter === null) {
             declareGuards(frame, region);
         }
     }

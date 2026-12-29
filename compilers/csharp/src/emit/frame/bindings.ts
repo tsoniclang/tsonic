@@ -154,7 +154,11 @@ export class Homes {
         if (receiver !== null) {
             const receiverSlot = this.local(receiver);
             routine.receiver = receiverSlot;
-            routine.variables[receiverSlot].localStorage = false;
+            if (is<ConstructorBody>(form)) {
+                routine.variables[receiverSlot].localStorage = false;
+            } else {
+                installInput(layout, routine, body.binding(receiver), receiverSlot);
+            }
             routine.explicitReceiver = true;
             const origins = layout.shapes.program.types.binding(signature.result.origins);
             for (let i: uint32 = 0; i < origins.count(); i += 1) {
@@ -167,17 +171,7 @@ export class Homes {
             const ref = rowAt(signature.parameters, i);
             const input = body.binding(ref);
             const slot = this.local(ref);
-            const current = routine.variables[slot];
-            if (storedInput(input, current.type)) {
-                let storage = current.type;
-                storage.address = true;
-                let formal = new Variable(storage, "", current.scope);
-                formal.name = current.name;
-                formal.captured = current.captured;
-                routine.variables[slot] = formal;
-                layout.requests.runtime.addresses = true;
-            }
-            routine.variables[slot].localStorage = false;
+            installInput(layout, routine, input, slot);
             routine.inputs.push(slot);
         }
         for (let i: uint32 = 0; i < rowCount(signature.captures); i += 1) {
@@ -223,6 +217,7 @@ export function reserveMember(layout: mut<Layout>, row: mut<Routine>): void {
     const type = row.variables[receiver].type;
     const key = memberKey(row, receiver);
     row.explicitReceiver =
+        type.address ||
         layout.detached.contains(row.method) ||
         (row.constructs && type.separate && key === type.keyword + ".ctor()") ||
         (row.returnsReceiver && !row.result.refReturn.isEmpty()) ||
@@ -338,4 +333,18 @@ export function bindingSlot(layout: Layout, row: Binding, type: Type): Variable 
     local.captured = row.storage.captured;
     local.localStorage = row.mode.owned();
     return local;
+}
+
+function installInput(layout: mut<Layout>, routine: mut<Routine>, input: Binding, slot: uint32): void {
+    const current = routine.variables[slot];
+    if (storedInput(input, current.type)) {
+        let storage = current.type;
+        storage.address = true;
+        let formal = new Variable(storage, "", current.scope);
+        formal.name = current.name;
+        formal.captured = current.captured;
+        routine.variables[slot] = formal;
+        layout.requests.runtime.addresses = true;
+    }
+    routine.variables[slot].localStorage = false;
 }

@@ -189,7 +189,7 @@ export function projection(symbols: Symbols, row: Routine | null, base: string, 
 
 export function invocation(symbols: Symbols, row: Routine, value: Invoke, entry: string): string {
     let args: string[] = [];
-    if (!value.lexical && symbols.executor.passes(value)) {
+    if (!value.lexical && value.requiresExecutor) {
         args.push("__executor");
     }
     const callee: borrow<Operand | null> = value.callee;

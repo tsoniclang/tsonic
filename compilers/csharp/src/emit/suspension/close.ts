@@ -1,9 +1,11 @@
+import { rowAt, rowCount } from "@platform/list";
+import { Type } from "../../tree/type.js";
 import type { Outcome } from "@program/targets/control/events";
 import { Path } from "@program/targets/control/events";
 import { eventAt, outcomesAt, resumeAt } from "../frame/events.js";
 import { enterCleanup } from "../cleanup/entries.js";
 import { Reference, Syntax } from "../../tree/expression.js";
-import { Evaluate, Yield } from "../../tree/statement.js";
+import { Evaluate, Yield, Assign, Declare, If, Try } from "../../tree/statement.js";
 import type { Frame } from "../frame/frame.js";
 import type { Source } from "../frame/source.js";
 import type { Suspension, Resumption } from "@program/targets/control/events";
@@ -52,4 +54,53 @@ export function closePaused(frame: mut<Frame>, source: Source, wait: Suspension,
     if (active.offer !== null || outstanding !== null) {
         frame.routine.gated = true;
     }
+}
+
+export function emitOffer(frame: mut<Frame>, source: Source, wait: Suspension, value: uint32): void {
+    const event = eventAt(source.body, wait.pending);
+    if (!event.reachable || rowCount(wait.cases) === 0) {
+        frame.emit(new Yield(value));
+        return;
+    }
+    const closed: borrow<Outcome | null> = outcomesAt(event, frame.context).closed;
+    if (!is<Path>(closed)) {
+        frame.emit(new Yield(value));
+        return;
+    }
+    const original = frame.claimed;
+    for (let i: uint32 = 0; i < rowCount(wait.cases); i += 1) {
+        const active = rowAt(wait.cases, i);
+        const path: borrow<Outcome | null> = resumeAt(event, active.context).closed;
+        const offer = active.offer;
+        if (offer !== null && is<Path>(path) && path.transfer.entry.position === closed.transfer.entry.position) {
+            frame.claimed = offer.position;
+            break;
+        }
+    }
+    const end = frame.routine.child();
+    frame.routine.enter(end);
+    enterCleanup(frame, source, closed.transfer, null);
+    frame.routine.leave();
+    frame.claimed = original;
+    if (frame.routine.blocks[end].nodes.len() === 0) {
+        frame.emit(new Yield(value));
+        return;
+    }
+    const held = frame.keep(value);
+    const resumed = frame.temporary(new Type("bool"), "resumed");
+    const before = frame.add(new Syntax(["false"], []));
+    frame.emit(new Declare(resumed, before, false));
+    const flag = frame.add(new Reference(resumed));
+    const body = frame.routine.child();
+    frame.routine.enter(body);
+    frame.emit(new Yield(held));
+    const after = frame.add(new Syntax(["true"], []));
+    frame.emit(new Assign(flag, after, "="));
+    frame.routine.leave();
+    const finalizer = frame.routine.child();
+    frame.routine.enter(finalizer);
+    const interrupted = frame.add(new Syntax(["!", ""], [flag]));
+    frame.emit(new If(interrupted, end, null));
+    frame.routine.leave();
+    frame.emit(new Try(body, null, null, finalizer));
 }
