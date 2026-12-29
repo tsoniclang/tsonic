@@ -82,8 +82,7 @@ export class Selection {
         design();
     }
 
-    // The selected number must be reached in this domain. A failed coverage
-    // check withholds the selection before any writer can request its body.
+    /** [lld] Lend the reached body only after validating coverage in the requested domain. */
     body(number: uint32, domain: Domain): borrow<SelectedBody, this> {
         design();
     }
