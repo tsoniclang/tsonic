@@ -33,10 +33,10 @@ export function parameter(j: Json, pair: uint32): uint32 {
     return j.next(pair, j.first(pair));
 }
 
-export function nameOf(j: Json, pair: uint32, position: uint32): string {
+export function nameOf(j: Json, pair: uint32, position: uint32, primitive: boolean): string {
     const name = j.text(j.first(pair));
     if (name === "self") {
-        return "this";
+        return primitive ? "arg0" : "this";
     }
     if (name.isEmpty() || name === "_" || name.split(" ").len() > 1 || name.split("(").len() > 1) {
         return `arg${position}`;
@@ -230,6 +230,7 @@ export class Form {
     dependencies: string[];
     text: string;
     conversion: string;
+    bindingOnly: string;
     error: string;
     immediate: string;
     failure: string;
@@ -250,6 +251,7 @@ export class Form {
         this.dependencies = [];
         this.text = text;
         this.conversion = conversion;
+        this.bindingOnly = "";
         this.error = "";
         this.immediate = "none";
         this.failure = "none";

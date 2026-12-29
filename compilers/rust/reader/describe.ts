@@ -173,8 +173,11 @@ function inspect(
     for (const name of reader.members) {
         homes.members.insert(name);
     }
-    if (root !== "core" && doc.usesCoreAliases() && !reader.folder.isEmpty()) {
-        const issue = reader.index(reader.folder, "core");
+    for (const crate of ["core", "std"]) {
+        if (root === crate || root === "core" || reader.folder.isEmpty() || !doc.usesAliases(crate)) {
+            continue;
+        }
+        const issue = reader.index(reader.folder, crate);
         if (!issue.isEmpty()) {
             for (let i: uint32 = 0; i < result.len(); i += 1) {
                 result[i].code = "RUST_LINK";
@@ -182,9 +185,12 @@ function inspect(
             }
             return;
         }
-        for (const entry of reader.aliases) {
-            homes.aliases.set(entry.key, entry.value);
-        }
+    }
+    if (standard(root)) {
+        reader.indexAliases(doc, root);
+    }
+    for (const entry of reader.aliases) {
+        homes.aliases.set(entry.key, entry.value);
     }
     for (let i: uint32 = 0; i < result.len(); i += 1) {
         inModule(result[i], doc, homes, requested);
@@ -325,11 +331,19 @@ export class Reader {
         }
         const homes = new Homes(doc, root);
         homes.definitions(doc, this.definitions);
-        if (root === "core") {
-            doc.coreAliases(this.aliases);
+        if (root !== "core" && doc.usesAliases("core")) {
+            const issue = this.index(folder, "core");
+            if (!issue.isEmpty()) {
+                return issue;
+            }
         }
-        this.inspected.insert(root);
+        this.indexAliases(doc, root);
         return "";
+    }
+
+    indexAliases(this: mut<Reader>, doc: Document, root: string): void {
+        doc.scalarAliases(this.aliases);
+        this.inspected.insert(root);
     }
 
     private forwards(this: mut<Reader>, folder: string, lib: mut<Library>): void {

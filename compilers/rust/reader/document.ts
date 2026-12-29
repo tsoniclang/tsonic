@@ -16,7 +16,7 @@ export class Document {
         this.json = move(json);
     }
 
-    coreAliases(result: mut<Map<string, string>>): void {
+    scalarAliases(result: mut<Map<string, string>>): void {
         const j: borrow<Json> = this.json;
         for (const row of j.children(j.get(j.root, "index"))) {
             const inner = this.inner(row);
@@ -26,20 +26,20 @@ export class Document {
             if (j.first(j.get(j.get(inner, "generics"), "params")) !== 0) {
                 continue;
             }
-            const primitive = j.field(j.get(inner, "type"), "primitive");
+            const primitive = this.primitive(j.field(row, "id"), result);
             if (!primitive.isEmpty()) {
                 result.set(this.canonical(j.field(row, "id")), primitive);
             }
         }
     }
 
-    usesCoreAliases(): boolean {
+    usesAliases(crate: string): boolean {
         const j: borrow<Json> = this.json;
         for (const row of j.children(j.get(j.root, "paths"))) {
             if (j.field(row, "kind") !== "type_alias") {
                 continue;
             }
-            if (j.text(j.first(j.get(row, "path"))) === "core") {
+            if (j.text(j.first(j.get(row, "path"))) === crate) {
                 return true;
             }
         }
