@@ -22,7 +22,7 @@ export function observe(reading: Reading, frame: mut<Frame>, use: Use, value: Ex
     design();
 }
 
-/** [lld] Install the observed result once in its preselected home before any following child that can invalidate it. Store with heldAs and holding using the destination mode. Return the exposed native place, including when a guarded slot supplies the pointer. A whole loan is never wrapped in lend or subscripted. Fill an enclosing Keep in place without another declaration. Declare a local conditional container outside branch guards. Keep every fill and replacement in the selected arm. */
+/** [lld] Install the observed result once in its preselected home before any following child that can invalidate it. Store with heldAs and holding using the destination mode. Return the exposed native place, including when a guarded slot supplies the pointer. A whole loan is never wrapped in lend or subscripted. Fill an enclosing Keep in place without another declaration. Declare a local conditional container outside branch guards. Keep every fill and replacement in the selected arm. For a local initialized loan pointer use an inferred variable so Mojo tracks the initializer origin through projections and last use. A cell, conditional home, field or function signature supplies its own checked carrier type at the store or return. */
 export function save(reading: Reading, frame: mut<Frame>, id: BindingRef, value: ExpressionId): ExpressionId {
     design();
 }

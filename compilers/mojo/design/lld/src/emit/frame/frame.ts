@@ -197,7 +197,7 @@ export function heldAs(link: Link, type: TypeId, content: PassingMode): Held {
     design();
 }
 
-/** [lld] Read NativeForm.projection. Reuse a projected pointer only with equal loan mode. Otherwise form the required carrier. */
+/** [lld] Read NativeForm.projection. Reuse a projected pointer only with equal loan mode. Otherwise form the required carrier. The helper result has the original origin. Reuse an existing matching projection without reborrowing it through a wildcard. */
 export function holding(link: mut<Link>, value: ExpressionId, held: Held): ExpressionId {
     design();
 }
