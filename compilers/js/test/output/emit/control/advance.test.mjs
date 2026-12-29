@@ -206,3 +206,32 @@ test("a grouped switch evaluates its subject and runs its chosen body and finali
         `,
     );
 });
+
+test("index faults precede construction and a failed bound ends the prepared element", () => {
+    traced(
+        `
+        class Token {
+            id: int32;
+            constructor(n: int32) { this.id = n; note(n); }
+            @drop end(this: mut<Token>): void { note(-this.id); }
+        }
+        function mark(n: int32, value: float64): float64 { note(n); return value; }
+        export function insert(n: float64, d: float64): void {
+            let rows: Token[] = [];
+            rows.insert(uint32(mark(1, n)) % uint32(mark(2, d)), new Token(3));
+            note(4);
+        }
+        `,
+        ["insert"],
+        `
+        assert.throws(() => api.insert(-1, 0), { category: "ConversionRange", operation: "Convert" });
+        events(1);
+        assert.throws(() => api.insert(5, 0), { category: "ZeroDivisor", operation: "Remainder" });
+        events(1, 2);
+        assert.throws(() => api.insert(5, 2), { category: "Bounds", operation: "Index" });
+        events(1, 2, 3, -3);
+        api.insert(4, 2);
+        events(1, 2, 3, 4, -3);
+        `,
+    );
+});
