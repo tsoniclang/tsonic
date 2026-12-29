@@ -66,7 +66,7 @@ import { Bound } from "../../../core/operations/compute.js";
 import { ListAction, MachineTarget, listInsert, listLen } from "../../../core/operations/machine.js";
 import { Advance, Element, Loop, Scalar } from "../../../core/operations/control.js";
 import type { OperationId, OperationRow } from "../../../core/operations/operation.js";
-import { Borrow, Copy, Write } from "../../../core/operations/transfer.js";
+import { Copy, Write } from "../../../core/operations/transfer.js";
 import type { ConstantId } from "../../../core/storage/constant.js";
 import {
     ArmStep,
