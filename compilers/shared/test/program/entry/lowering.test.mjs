@@ -709,7 +709,9 @@ function frameProgram(source, registration = frameSource, normal = false) {
         api.addDriver(project, "frame", "owner", "tasks/frame.ts", "frame");
     } else if (registration !== null) {
         addFrame(api, project, registration);
-        if (normal) api.mapModule(project, "app", "other:root", "driver", "public.ts");
+        if (normal) {
+            api.mapModule(project, "app", "other:root", "driver", "public.ts");
+        }
     }
     return api.checkSource(project);
 }
@@ -772,7 +774,9 @@ test("background transfer selects the root independently of the return type", ()
         addExecutor(api, project);
         api.addModule(project, "driver", "report.ts", Buffer.from(source));
         api.addDriver(project, "uncaught", "driver", "report.ts", "uncaught");
-        if (present) addFrame(api, project);
+        if (present) {
+            addFrame(api, project);
+        }
         const result = api.checkSource(project);
         assert.ok(result.program, JSON.stringify([result.issue, result.limit, result.diagnostics]));
         assert.equal(api.rootFrame(result.program, 0), present ? "accept" : "Missing driver frame");
