@@ -1,12 +1,18 @@
 /** [lld]
- * Owns: `Run<Row>` describes a range of identities in a pool
+ * Owns: `Run<Row, Family>` addresses one row type in one pool family
  * Excludes: storage of the list
  */
 
 import { design } from "../../design.js";
 import type { ImplicitlyCopyable, uint32 } from "../../platform/core.js";
 
-export class Run<Row> implements ImplicitlyCopyable {
+export class BodyPool {}
+export class VerifiedPool {}
+export class ProgramPool {}
+export class ReadPool {}
+export class DirectRows {}
+
+export class Run<Row, Family> implements ImplicitlyCopyable {
     readonly first: uint32;
     readonly count: uint32;
 

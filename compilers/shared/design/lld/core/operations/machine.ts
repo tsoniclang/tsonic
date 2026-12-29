@@ -12,17 +12,28 @@ import { type Carrier } from "../../types/rows/carrier.js";
 import { type TypeId, type PassingMode } from "../../types/rows/type-rows.js";
 import type { InstanceId } from "../storage/key.js";
 
-export class Allocate implements ImplicitlyCopyable {}
-export class Capacity implements ImplicitlyCopyable {}
-export class Put implements ImplicitlyCopyable {}
-export class Read implements ImplicitlyCopyable {}
-export class Edit implements ImplicitlyCopyable {}
-export class Take implements ImplicitlyCopyable {}
-export class End implements ImplicitlyCopyable {}
-export class Transfer implements ImplicitlyCopyable {}
-export class Slide implements ImplicitlyCopyable {}
-export class Free implements ImplicitlyCopyable {}
-export type StorageKind = Allocate | Capacity | Put | Read | Edit | Take | End | Transfer | Slide | Free;
+class StorageKind implements ImplicitlyCopyable {
+    private readonly label: string;
+    constructor(label: string) {
+        this.label = label;
+    }
+    same(other: StorageKind): boolean {
+        design();
+    }
+}
+
+export type { StorageKind };
+
+export const storageAllocate = new StorageKind("Allocate");
+export const storageCapacity = new StorageKind("Capacity");
+export const storagePut = new StorageKind("Put");
+export const storageRead = new StorageKind("Read");
+export const storageEdit = new StorageKind("Edit");
+export const storageTake = new StorageKind("Take");
+export const storageEnd = new StorageKind("End");
+export const storageTransfer = new StorageKind("Transfer");
+export const storageSlide = new StorageKind("Slide");
+export const storageFree = new StorageKind("Free");
 
 export class Storage implements ImplicitlyCopyable {
     readonly action: StorageKind;
@@ -32,12 +43,23 @@ export class Storage implements ImplicitlyCopyable {
     }
 }
 
-export class Enclose implements ImplicitlyCopyable {}
-export class Open implements ImplicitlyCopyable {}
-export class Exclusive implements ImplicitlyCopyable {}
-export class Access implements ImplicitlyCopyable {}
-export class Inspect implements ImplicitlyCopyable {}
-export type InteriorKind = Enclose | Open | Exclusive | Access | Inspect;
+class InteriorKind implements ImplicitlyCopyable {
+    private readonly label: string;
+    constructor(label: string) {
+        this.label = label;
+    }
+    same(other: InteriorKind): boolean {
+        design();
+    }
+}
+
+export type { InteriorKind };
+
+export const interiorEnclose = new InteriorKind("Enclose");
+export const interiorOpen = new InteriorKind("Open");
+export const interiorExclusive = new InteriorKind("Exclusive");
+export const interiorAccess = new InteriorKind("Access");
+export const interiorInspect = new InteriorKind("Inspect");
 
 export class Interior implements ImplicitlyCopyable {
     readonly action: InteriorKind;
@@ -48,49 +70,107 @@ export class Interior implements ImplicitlyCopyable {
 }
 
 export class Init implements ImplicitlyCopyable {}
-export class Load implements ImplicitlyCopyable {}
-export class Store implements ImplicitlyCopyable {}
-export class Exchange implements ImplicitlyCopyable {}
-export class CompareExchange implements ImplicitlyCopyable {}
-export class FetchAdd implements ImplicitlyCopyable {}
+export class Load implements ImplicitlyCopyable {
+    readonly order: OrderArgument;
+
+    constructor(order: OrderArgument) {
+        design();
+    }
+}
+export class Store implements ImplicitlyCopyable {
+    readonly order: OrderArgument;
+
+    constructor(order: OrderArgument) {
+        design();
+    }
+}
+export class Exchange implements ImplicitlyCopyable {
+    readonly order: OrderArgument;
+
+    constructor(order: OrderArgument) {
+        design();
+    }
+}
+export class CompareExchange implements ImplicitlyCopyable {
+    readonly order: OrderArgument;
+    readonly failure: OrderArgument;
+
+    constructor(order: OrderArgument, failure: OrderArgument) {
+        design();
+    }
+}
+export class FetchAdd implements ImplicitlyCopyable {
+    readonly order: OrderArgument;
+
+    constructor(order: OrderArgument) {
+        design();
+    }
+}
 export type AtomicKind = Init | Load | Store | Exchange | CompareExchange | FetchAdd;
 
 export class Atomic implements ImplicitlyCopyable {
     readonly action: AtomicKind;
-    readonly order: OrderArgument | null;
-    readonly failure: OrderArgument | null;
 
-    constructor(action: AtomicKind, order: OrderArgument | null, failure: OrderArgument | null) {
+    constructor(action: AtomicKind) {
         design();
     }
 }
 
-export class Len implements ImplicitlyCopyable {}
-export class Push implements ImplicitlyCopyable {}
-export class Insert implements ImplicitlyCopyable {}
-export class Append implements ImplicitlyCopyable {}
-export class AppendOwned implements ImplicitlyCopyable {}
-export class Pop implements ImplicitlyCopyable {}
-export class Remove implements ImplicitlyCopyable {}
-export class Swap implements ImplicitlyCopyable {}
-export class Clear implements ImplicitlyCopyable {}
-export class Reserve implements ImplicitlyCopyable {}
-export class Resize implements ImplicitlyCopyable {}
-export type ListActionKind =
-    Len | Push | Insert | Append | AppendOwned | Pop | Remove | Swap | Clear | Reserve | Resize;
+class ListMethod implements ImplicitlyCopyable {
+    private readonly label: string;
+    constructor(label: string) {
+        this.label = label;
+    }
+    same(other: ListActionKind): boolean {
+        design();
+    }
+}
+
+export type { ListMethod };
+
+export const listLen = new ListMethod("Len");
+export const listPush = new ListMethod("Push");
+export const listInsert = new ListMethod("Insert");
+export const listAppend = new ListMethod("Append");
+export const listAppendOwned = new ListMethod("AppendOwned");
+export const listPop = new ListMethod("Pop");
+export const listRemove = new ListMethod("Remove");
+export const listSwap = new ListMethod("Swap");
+export const listClear = new ListMethod("Clear");
+export const listReserve = new ListMethod("Reserve");
+
+export class Resize implements ImplicitlyCopyable {
+    readonly clone: InstanceId | null;
+
+    constructor(clone: InstanceId | null) {
+        design();
+    }
+}
+
+export type ListActionKind = ListMethod | Resize;
 
 export class ListAction implements ImplicitlyCopyable {
     readonly action: ListActionKind;
-    readonly clone: InstanceId | null;
 
-    constructor(action: ListActionKind, clone: InstanceId | null) {
+    constructor(action: ListActionKind) {
         design();
     }
 }
 
-export class Part implements ImplicitlyCopyable {}
-export class PartToChange implements ImplicitlyCopyable {}
-export type SliceActionKind = Part | PartToChange;
+class SliceActionKind implements ImplicitlyCopyable {
+    private readonly label: string;
+    constructor(label: string) {
+        this.label = label;
+    }
+    same(other: SliceActionKind): boolean {
+        design();
+    }
+}
+
+export type { SliceActionKind };
+
+export const slicePart = new SliceActionKind("Part");
+export const slicePartToChange = new SliceActionKind("PartToChange");
 
 export class SliceAction implements ImplicitlyCopyable {
     readonly action: SliceActionKind;
@@ -100,11 +180,22 @@ export class SliceAction implements ImplicitlyCopyable {
     }
 }
 
-export class CharCode implements ImplicitlyCopyable {}
-export class Code8 implements ImplicitlyCopyable {}
-export class Code16 implements ImplicitlyCopyable {}
-export class FromCode implements ImplicitlyCopyable {}
-export type ScalarUnitKind = CharCode | Code8 | Code16 | FromCode;
+class ScalarUnitKind implements ImplicitlyCopyable {
+    private readonly label: string;
+    constructor(label: string) {
+        this.label = label;
+    }
+    same(other: ScalarUnitKind): boolean {
+        design();
+    }
+}
+
+export type { ScalarUnitKind };
+
+export const scalarCharCode = new ScalarUnitKind("CharCode");
+export const scalarCode8 = new ScalarUnitKind("Code8");
+export const scalarCode16 = new ScalarUnitKind("Code16");
+export const scalarFromCode = new ScalarUnitKind("FromCode");
 
 export class ScalarUnit implements ImplicitlyCopyable {
     readonly action: ScalarUnitKind;
@@ -114,10 +205,21 @@ export class ScalarUnit implements ImplicitlyCopyable {
     }
 }
 
-export class Error implements ImplicitlyCopyable {}
-export class NativeError implements ImplicitlyCopyable {}
-export class Message implements ImplicitlyCopyable {}
-export type ErrorActionKind = Error | NativeError | Message;
+class ErrorActionKind implements ImplicitlyCopyable {
+    private readonly label: string;
+    constructor(label: string) {
+        this.label = label;
+    }
+    same(other: ErrorActionKind): boolean {
+        design();
+    }
+}
+
+export type { ErrorActionKind };
+
+export const errorError = new ErrorActionKind("Error");
+export const errorNativeError = new ErrorActionKind("NativeError");
+export const errorMessage = new ErrorActionKind("Message");
 
 export class ErrorAction implements ImplicitlyCopyable {
     readonly action: ErrorActionKind;
@@ -127,7 +229,13 @@ export class ErrorAction implements ImplicitlyCopyable {
     }
 }
 
-export class ReplaceValue implements ImplicitlyCopyable {}
+export class ReplaceValue implements ImplicitlyCopyable {
+    readonly view: TypeId | null;
+
+    constructor(view: TypeId | null) {
+        design();
+    }
+}
 export type MachineOp =
     Storage | Interior | Atomic | ListAction | SliceAction | ScalarUnit | ErrorAction | ReplaceValue;
 
@@ -142,9 +250,8 @@ export function cloneOf(operation: MachineOp): InstanceId | null {
 export class MachineTarget implements ImplicitlyCopyable {
     readonly operation: MachineOp;
     readonly type: TypeId;
-    readonly view: TypeId | null;
 
-    constructor(operation: MachineOp, type: TypeId, view: TypeId | null) {
+    constructor(operation: MachineOp, type: TypeId) {
         design();
     }
 }

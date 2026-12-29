@@ -10,7 +10,7 @@ import type { ImplicitlyCopyable } from "../../platform/core.js";
 import type { ClosureId, DeliveryId } from "../storage/key.js";
 import type { Origin } from "../storage/origin.js";
 import type { PlaceId, Taken } from "../storage/place.js";
-import type { Run } from "../storage/run.js";
+import type { Run, BodyPool } from "../storage/run.js";
 import type { SlotId } from "../storage/slot.js";
 
 export class Begin implements ImplicitlyCopyable {
@@ -33,9 +33,9 @@ export class Complete implements ImplicitlyCopyable {
 export class ArrayBuild implements ImplicitlyCopyable {
     readonly result: SlotId;
     readonly type: TypeId;
-    readonly elements: Run<Taken>;
+    readonly elements: Run<Taken, BodyPool>;
 
-    constructor(result: SlotId, type: TypeId, elements: Run<Taken>) {
+    constructor(result: SlotId, type: TypeId, elements: Run<Taken, BodyPool>) {
         design();
     }
 }
@@ -62,10 +62,10 @@ export class Capture implements ImplicitlyCopyable {
 export class ClosureBuild implements ImplicitlyCopyable {
     readonly result: SlotId;
     readonly body: ClosureId;
-    readonly captures: Run<Capture>;
+    readonly captures: Run<Capture, BodyPool>;
     readonly exclusive: boolean;
 
-    constructor(result: SlotId, body: ClosureId, captures: Run<Capture>, exclusive: boolean) {
+    constructor(result: SlotId, body: ClosureId, captures: Run<Capture, BodyPool>, exclusive: boolean) {
         design();
     }
 }
@@ -94,9 +94,9 @@ export class Widen implements ImplicitlyCopyable {
 
 export class Join implements ImplicitlyCopyable {
     readonly result: SlotId;
-    readonly parts: Run<Taken>;
+    readonly parts: Run<Taken, BodyPool>;
 
-    constructor(result: SlotId, parts: Run<Taken>) {
+    constructor(result: SlotId, parts: Run<Taken, BodyPool>) {
         design();
     }
 }

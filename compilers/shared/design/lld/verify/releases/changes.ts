@@ -7,7 +7,7 @@ import { design } from "../../design.js";
 import type { WorkAt } from "./sections.js";
 import { type ActionId, FlagChange, type FlagId, type Work } from "../../core/bodies/release.js";
 import type { Facts } from "../../core/bodies/verified.js";
-import type { Run } from "../../core/storage/run.js";
+import type { Run, VerifiedPool } from "../../core/storage/run.js";
 import { type borrow, type mut, type uint32 } from "../../platform/core.js";
 import type { Records } from "../places/records.js";
 import { type SubjectId } from "../state/subjects.js";
@@ -39,7 +39,7 @@ export class Changes {
         id: ActionId,
         work: Work,
         plan: WorkAt,
-    ): Run<FlagChange> {
+    ): Run<FlagChange, VerifiedPool> {
         design();
     }
 

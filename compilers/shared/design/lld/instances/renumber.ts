@@ -12,7 +12,7 @@ import { type Operation, type OperationId } from "../core/operations/operation.j
 import { NamedElement } from "../core/operations/parts.js";
 import { Place, type Step, type Taken } from "../core/storage/place.js";
 import type { Pool } from "../core/storage/pool.js";
-import type { Run } from "../core/storage/run.js";
+import type { Run, BodyPool } from "../core/storage/run.js";
 import { Slot } from "../core/storage/slot.js";
 import { type mut, type uint32 } from "../platform/core.js";
 import type { Kept } from "./kept.js";
@@ -27,7 +27,7 @@ export class Renumbering {
         design();
     }
 
-    slotsOf(pool: mut<Pool>, run: Run<Slot>): Run<Slot> {
+    slotsOf(pool: mut<Pool<BodyPool>>, run: Run<Slot, BodyPool>): Run<Slot, BodyPool> {
         design();
     }
 
@@ -35,11 +35,11 @@ export class Renumbering {
         design();
     }
 
-    step(pool: mut<Pool>, row: Step): Step {
+    step(pool: mut<Pool<BodyPool>>, row: Step): Step {
         design();
     }
 
-    placed(pool: mut<Pool>, row: Place): Place {
+    placed(pool: mut<Pool<BodyPool>>, row: Place): Place {
         design();
     }
 

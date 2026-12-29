@@ -1,5 +1,5 @@
 /** [lld]
- * Owns: `Pool` stores lists of identities of any row type
+ * Owns: `Pool<Family>` stores lists of identities of any row type
  * Excludes: meaning of a row
  */
 
@@ -9,24 +9,24 @@ import type { IdList } from "../../base/identity/list.js";
 import { type mut, type uint32 } from "../../platform/core.js";
 import { Run } from "./run.js";
 
-export class Pool {
+export class Pool<Family> {
     constructor() {
         design();
     }
 
-    copy(): Pool {
+    copy(): Pool<Family> {
         design();
     }
 
-    copyRun<Row>(this: mut<Pool>, other: Pool, run: Run<Row>): Run<Row> {
+    copyRun<Row, Source>(this: mut<Pool<Family>>, other: Pool<Source>, run: Run<Row, Source>): Run<Row, Family> {
         design();
     }
 
-    single<Row>(this: mut<Pool>, id: Id<Row>): Run<Row> {
+    single<Row>(this: mut<Pool<Family>>, id: Id<Row>): Run<Row, Family> {
         design();
     }
 
-    run<Row>(this: mut<Pool>, ids: IdList<Row>): Run<Row> {
+    run<Row>(this: mut<Pool<Family>>, ids: IdList<Row>): Run<Row, Family> {
         design();
     }
 
@@ -34,7 +34,7 @@ export class Pool {
         design();
     }
 
-    at<Row>(run: Run<Row>, position: uint32): Id<Row> {
+    at<Row>(run: Run<Row, Family>, position: uint32): Id<Row> {
         design();
     }
 }

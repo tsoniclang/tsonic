@@ -217,14 +217,10 @@ export class Takes implements ImplicitlyCopyable {
     }
 }
 
-class StoredArgument implements ImplicitlyCopyable {}
-class PendingArgument implements ImplicitlyCopyable {}
-class AbsentArgument implements ImplicitlyCopyable {}
-type Storage = StoredArgument | PendingArgument | AbsentArgument;
-
-export class HiddenStorage implements ImplicitlyCopyable {
-    constructor(kind: Storage) {
-        design();
+class HiddenStorage implements ImplicitlyCopyable {
+    private readonly label: string;
+    constructor(label: string) {
+        this.label = label;
     }
     present(): boolean {
         design();
@@ -236,6 +232,12 @@ export class HiddenStorage implements ImplicitlyCopyable {
         design();
     }
 }
+
+export type { HiddenStorage };
+
+const argumentStored = new HiddenStorage("Stored");
+const argumentPending = new HiddenStorage("Pending");
+const argumentAbsent = new HiddenStorage("Absent");
 
 export class NativeError implements ImplicitlyCopyable {
     constructor() {
@@ -272,11 +274,16 @@ export class AllowedTruth implements ImplicitlyCopyable {
 
 export type AllowedValue = AllowedText | AllowedNumber | AllowedTruth;
 
-export class RuntimeRole implements ImplicitlyCopyable {
+class RuntimeRole implements ImplicitlyCopyable {
     readonly key: string;
     readonly type: boolean;
 
-    private constructor(key: string, type: boolean) {
+    constructor(key: string, type: boolean) {
+        this.key = key;
+        this.type = type;
+    }
+
+    same(other: RuntimeRole | null): boolean {
         design();
     }
 
@@ -284,6 +291,31 @@ export class RuntimeRole implements ImplicitlyCopyable {
         design();
     }
 }
+
+export type { RuntimeRole };
+
+export const roleGpuAt = new RuntimeRole("gpu.at", true);
+export const rolePointer = new RuntimeRole("pointer.Pointer", true);
+export const roleSimdPacked = new RuntimeRole("simd.Packed", true);
+export const roleGpuLaunch = new RuntimeRole("gpu.launch", false);
+export const roleTargetLinux = new RuntimeRole("target.linux", false);
+export const roleTaskSuspend = new RuntimeRole("task.suspend", false);
+export const roleTaskUncaught = new RuntimeRole("task.uncaught", false);
+export const roleFailureHost = new RuntimeRole("failure.host", false);
+export const roleFailureClaim = new RuntimeRole("failure.claim", false);
+export const roleMemoryList = new RuntimeRole("memory.list", false);
+export const roleMemoryArray = new RuntimeRole("memory.array", false);
+export const rolePointerAddress = new RuntimeRole("pointer.address", false);
+export const rolePointerCopyPrefix = new RuntimeRole("pointer.copyPrefix", false);
+export const rolePointerCast = new RuntimeRole("pointer.cast", false);
+export const rolePointerRead = new RuntimeRole("pointer.read", false);
+export const rolePointerWrite = new RuntimeRole("pointer.write", false);
+export const rolePointerOffset = new RuntimeRole("pointer.offset", false);
+export const roleSimdPack = new RuntimeRole("simd.pack", false);
+export const roleSimdLanes = new RuntimeRole("simd.lanes", false);
+export const roleSimdLoad = new RuntimeRole("simd.load", false);
+export const roleSimdStore = new RuntimeRole("simd.store", false);
+export const roleSimdGather = new RuntimeRole("simd.gather", false);
 
 export class ForeignFact implements ImplicitlyCopyable {
     readonly name: string;

@@ -12,7 +12,7 @@ import type { DeclarationId } from "../../names/declarations/declaration.js";
 import type { NodeId } from "../../syntax/nodes/node.js";
 import type { BodyId, ExternalId, InstanceId } from "../storage/key.js";
 import type { Taken } from "../storage/place.js";
-import type { Run } from "../storage/run.js";
+import type { Run, BodyPool } from "../storage/run.js";
 import type { SlotId } from "../storage/slot.js";
 
 export class SlotTarget implements ImplicitlyCopyable {
@@ -80,9 +80,9 @@ export function externalOfTarget(target: Target): ExternalId | null {
 export class Call implements ImplicitlyCopyable {
     readonly result: SlotId | null;
     readonly target: Target;
-    readonly inputs: Run<Taken>;
+    readonly inputs: Run<Taken, BodyPool>;
 
-    constructor(result: SlotId | null, target: Target, inputs: Run<Taken>) {
+    constructor(result: SlotId | null, target: Target, inputs: Run<Taken, BodyPool>) {
         design();
     }
 }
