@@ -32,6 +32,12 @@
  * read of the proof temporary. Lower default array initialization to Fill
  * without child inputs. The same completion point owns its ArrayFill proof.
  * Written array elements are individual inputs of Construct.
+ * When a call used as a statement yields an owned task, finish the
+ * call once, then wrap it in a void Start with background set. Its
+ * Handoff consumes the exact result and owns the Background operation.
+ * Keep a possible transfer for an open result until specialization.
+ * A failed call cannot reach this point. Reading, moving or retaining
+ * an existing task on its own introduces no background execution.
  * A clone with a selected routine evaluates its operand once as a read
  * of the checked view and invokes that routine with the read argument.
  * Preserve the ordinary call handoff and invoke even for a symbolic

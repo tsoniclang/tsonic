@@ -188,6 +188,19 @@ export function interfaceName(program: Program, position: uint32): string {
 export function contents(program: Program): TypeContents {
     return new TypeContents(program);
 }
+export function fieldModes(rows: TypeContents, type: uint32): List<string> {
+    let result = createList<string>();
+    for (let i = rows.first(new Id<TypeRow>(type)); i !== 0; i = rows.next(i)) {
+        const edge = rows.edge(i);
+        const access = edge.access;
+        if (access === null || edge.owned !== edge.inline || edge.support === edge.owned) {
+            throw new Error("Inconsistent field edge");
+        }
+        appendRow(result, edge.owned ? "owned" : access.mutable() ? "mut" : "read");
+    }
+    return move(result);
+}
+
 export function reads(rows: TypeContents, type: uint32): boolean {
     return rows.reads(new Id<TypeRow>(type));
 }

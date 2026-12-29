@@ -20,6 +20,7 @@ import {
     Projection,
     Read,
     ShortCircuit,
+    Start,
     TypeTest,
     Wait,
 } from "../../core/bodies/expressions.js";
@@ -57,6 +58,7 @@ import {
     Close,
     Deliver,
     ExpressionRef,
+    Handoff,
     Invoke,
     type Occurrence,
     type Phase,
@@ -74,7 +76,7 @@ import { BlockWalk, Cursor } from "../../core/bodies/walk.js";
 import { ListAction, type ListMethod, MachineTarget, listInsert, listLen } from "../../core/operations/machine.js";
 import { Call, openTarget, type Target } from "../../core/operations/call.js";
 import { below, Bound, Not, Test as Presence, through } from "../../core/operations/compute.js";
-import { Advance, Await, Choose as Choice, Leave, Protect, Yield } from "../../core/operations/control.js";
+import { Advance, Await, Background, Choose as Choice, Leave, Protect, Yield } from "../../core/operations/control.js";
 import type { Operation } from "../../core/operations/operation.js";
 import { Borrow, Copy, Move, Write } from "../../core/operations/transfer.js";
 import { type borrow, is, type mut, type uint32 } from "../../platform/core.js";
@@ -248,6 +250,40 @@ function invocation(code: Verified, call: InvokeValue<Child, Target>, points: Po
     return points.count(call.invoke) !== 0;
 }
 
+function start(code: Verified, points: PointUses, id: ExpressionRef, kind: Start<Child>): boolean {
+    const tree = code.body.structure();
+    const at = kind.task.take;
+    if (!owns(tree, id, at) || !is<Handoff>(phase(tree, at))) {
+        return false;
+    }
+    if (!kind.background) {
+        return points.count(at) === 0;
+    }
+    const child = kind.task.expression;
+    if (
+        !kind.task.mode.owned() ||
+        points.count(at) !== 1 ||
+        child.owner.serial !== tree.owner.serial ||
+        child.position >= rowCount(tree.expressions)
+    ) {
+        return false;
+    }
+    const call: borrow<ExpressionKind<Child, Target, Pause> | OpenScalar | OpenQuotation> = rowAt(
+        tree.expressions,
+        child.position,
+    ).kind;
+    if (!is<InvokeValue<Child, Target>>(call) || !owns(tree, child, call.invoke) || points.count(call.invoke) !== 1) {
+        return false;
+    }
+    const invoke = code.body.row(points.operation(call.invoke, 0)).operation;
+    const handoff = code.body.row(points.operation(at, 0)).operation;
+    if (!is<Call>(invoke) || !is<Background>(handoff)) {
+        return false;
+    }
+    const result = invoke.result;
+    return result !== null && result.same(handoff.value);
+}
+
 function expressions(code: Verified, points: PointUses): boolean {
     const tree = code.body.structure();
     for (let i: uint32 = 0; i < rowCount(tree.expressions); i += 1) {
@@ -307,6 +343,10 @@ function expressions(code: Verified, points: PointUses): boolean {
             }
         } else if (is<InvokeValue<Child, Target>>(kind)) {
             if (!invocation(code, kind, points)) {
+                return false;
+            }
+        } else if (is<Start<Child>>(kind)) {
+            if (!start(code, points, id, kind)) {
                 return false;
             }
         } else if (is<Wait<Child, Pause>>(kind) && !pause(tree, id, kind.waiting)) {
@@ -1110,6 +1150,17 @@ function checkedPhase(code: Verified, points: PointUses, at: Point, op: Operatio
     const step = phase(tree, at);
     if (step === null) {
         return false;
+    }
+    if (is<Background>(op)) {
+        const owner = at.node;
+        if (!is<ExpressionRef>(owner)) {
+            return false;
+        }
+        const kind: borrow<ExpressionKind<Child, Target, Pause> | OpenScalar | OpenQuotation> = rowAt(
+            tree.expressions,
+            owner.position,
+        ).kind;
+        return is<Start<Child>>(kind) && kind.background && kind.task.take.phase === at.phase;
     }
     if (is<ProofOnly>(step)) {
         return !is<Call | Bound | Write | Choice | Advance | Await | Yield | Leave | Protect>(op);
