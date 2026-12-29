@@ -145,7 +145,17 @@ export class ReceiverInstall implements ImplicitlyCopyable {
     }
 }
 
-export type Entry = Misuse | Departure | Replacement | Fill | Drain | Pause | ReceiverInstall;
+export class FinalizerEntry implements ImplicitlyCopyable {
+    readonly protect: OperationId;
+    readonly log: uint32;
+
+    constructor(protect: OperationId, log: uint32) {
+        this.protect = protect;
+        this.log = log;
+    }
+}
+
+export type Entry = Misuse | Departure | Replacement | Fill | Drain | Pause | ReceiverInstall | FinalizerEntry;
 
 // A diagnostic can be produced outside the walk. Each piece of evidence
 // belongs to one concrete point, including its matched finalizer frame.

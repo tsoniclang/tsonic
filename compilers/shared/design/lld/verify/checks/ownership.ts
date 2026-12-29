@@ -84,6 +84,7 @@ export class Ownership implements Rule<Subject, State>, Merge<Subject, State> {
         design();
     }
 
+    /** [lld] Record the ownership log position at finalizer entry with any pending payload installed. */
     arrive(
         this: mut<Ownership>,
         held: mut<Holdings>,
