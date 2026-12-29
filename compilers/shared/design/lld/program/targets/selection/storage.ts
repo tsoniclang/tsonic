@@ -70,6 +70,11 @@ export class StorageUses {
         design();
     }
 
+    /** [lld] A selected field or closure store can retain the loan supplied by this node. */
+    storedLoan(node: uint32): boolean {
+        design();
+    }
+
     /** [lld] Whether a surviving projection requires this origin to keep its backing. */
     requiresBacking(node: uint32): boolean {
         design();
@@ -82,7 +87,7 @@ export class StorageUses {
  * without insertion need not change length. Mark read formals by body and
  * final group after joining owners. A read view does not join unrelated callers.
  *
- * Keep three independent requirements per node. Start from LoanFlow.replaced
+ * Keep four independent requirements per node. Start from LoanFlow.replaced
  * and each mutable external input's effective writes on success and failure,
  * including defaults. Follow the selected receiver, input and supplier
  * edges. Include later writes through a loan returned or retained by the
@@ -108,6 +113,16 @@ export class StorageUses {
  * Stop at proper projections and the common outside node. Identity,
  * retention, lexical capture and suspension alone impose no address.
  * A write through a projected loan does not replace its containing binding.
+ *
+ * Mark loans stored in fields or closure environments, even when the
+ * holder is local. Follow the selected loan flow back to supplying
+ * inputs through transfers, reborrows, constructors, receivers and
+ * direct or indirect calls. Include retention allowed by an external
+ * contract. Preserve the source of each loan across calls and results.
+ * Never connect unrelated inputs via a common outside node. Passing a
+ * loan, reading or changing its contents or copying the referent into
+ * a field does not by itself store the loan. Decide this independently
+ * of escape from the current body and whole replacement.
  *
  * Seed lasting projections from returned, captured, suspended and escaping
  * views and uses requiring a stable element address. Follow the selected
