@@ -121,12 +121,20 @@ function one(): int32 { return 1; }
 function apply(f: owned<F>): int32 { return f(); }
 function pair(f: owned<F>, other: owned<Lease>): int32 { return f(); }
 export function both(task: owned<Task<void>>): int32 { return pair(one, new Lease(move(task))); }
+function read(lease: Lease): int32 { return lease.n; }
 export function captured(task: owned<Task<void>>): int32 {
+    const lease = new Lease(move(task));
+    return apply(move((): int32 => read(lease)));
+}
+export function field(task: owned<Task<void>>): int32 {
     const lease = new Lease(move(task));
     return apply(move((): int32 => lease.n));
 }`);
         assert.deepEqual(inspect("pair", "both"), [true, false, true]);
         assert.deepEqual(inspect("apply", "captured"), [true, false, true]);
+        assert.deepEqual(inspect("apply", "field"), [true, false, false]);
+        assert.deepEqual(inspect("apply", "field", "captured"), [true, false, true]);
+        assert.deepEqual(inspect("apply", "captured", "field"), [true, false, true]);
     });
 
     test("a caught invocation, a failing handler, a finalizer and an independent end keep distinct causes", () => {

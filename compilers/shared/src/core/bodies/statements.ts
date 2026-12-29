@@ -85,12 +85,27 @@ export class Destructure<U> {
     }
 }
 
+export class PatternDelivery implements ImplicitlyCopyable {
+    readonly staged: BindingRef;
+    readonly binding: BindingRef;
+    readonly acquire: Point;
+
+    constructor(staged: BindingRef, binding: BindingRef, acquire: Point) {
+        this.staged = staged;
+        this.binding = binding;
+        this.acquire = acquire;
+    }
+}
+
 export class PatternCheck<U> {
     readonly limit: origins<U, limit>;
     readonly index: uint32;
     readonly check: Point;
 
-    constructor(limit: owned<U>, index: uint32, check: Point) {
+    readonly delivery: PatternDelivery | null;
+
+    constructor(limit: owned<U>, index: uint32, check: Point, delivery: PatternDelivery | null) {
+        this.delivery = delivery;
         this.limit = move(limit);
         this.index = index;
         this.check = check;

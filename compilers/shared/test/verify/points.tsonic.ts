@@ -301,7 +301,10 @@ export function pattern(inclusive: boolean): boolean {
     const check = builder.point(new Check());
     let ops = new IdList<OperationRow>();
     const id = builder.append(ops, site, new Bound(index, length, inclusive ? through : below, true, false), check);
-    builder.endStatement(statement, new PatternCheck<Child>(new Child(limit, ownedPassing, check, null), 0, check));
+    builder.endStatement(
+        statement,
+        new PatternCheck<Child>(new Child(limit, ownedPassing, check, null), 0, check, null),
+    );
     let children = createList<StatementRef>();
     appendRow(children, statement);
     const end = builder.point(new Complete());

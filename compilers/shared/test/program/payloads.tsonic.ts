@@ -1,3 +1,4 @@
+import { Destructure, PatternCheck, Declare } from "../../src/core/bodies/statements.js";
 import { Id } from "../../src/base/identity/id.js";
 import {
     AppendRange,
@@ -8,12 +9,14 @@ import {
     Literal,
     Prefix,
     Projection,
+    Read,
+    TypeTest,
 } from "../../src/core/bodies/expressions.js";
 import { TextConstant } from "../../src/core/storage/constant.js";
 import type { Invocation } from "../../src/program/targets/control/bodies.js";
 import type { Use } from "../../src/program/targets/control/events.js";
 import type { Child } from "../../src/core/bodies/links.js";
-import { type BodyStamp, ExpressionRef } from "../../src/core/bodies/structure.js";
+import { BindingRef, type BodyStamp, ExpressionRef } from "../../src/core/bodies/structure.js";
 import type { Target } from "../../src/core/operations/call.js";
 import { Await, Leave, ReturnExit, Yield } from "../../src/core/operations/control.js";
 import type { OperationRow } from "../../src/core/operations/operation.js";
@@ -374,6 +377,83 @@ export function interruptedList(program: Program, owner: BodyStamp): string {
             const terminal = rowAt(tree.expressions, row.kind.result.expression.position);
             if (is<Call<Child, Target>>(terminal.kind)) {
                 appendText(trace, "stop");
+            }
+        }
+    }
+    return finishText(trace);
+}
+
+export function projectedPresence(program: Program, owner: BodyStamp): boolean {
+    const facts = select(program);
+    const view = new Observations(program, facts, facts.bodies.instance(program.entry(0).instance), new Host(), owner);
+    const tree = view.code.body.structure();
+    for (let i: uint32 = 0; i < rowCount(tree.expressions); i += 1) {
+        const row = rowAt(tree.expressions, i);
+        if (!is<Conditional<Child>>(row.kind)) {
+            continue;
+        }
+        const test = rowAt(tree.expressions, row.kind.test.expression.position);
+        if (!is<TypeTest<Child>>(test.kind)) {
+            continue;
+        }
+        const input = view.use(test.kind.value);
+        const saved = input.save;
+        const yes = rowAt(tree.expressions, row.kind.yes.expression.position);
+        const no = rowAt(tree.expressions, row.kind.no.expression.position);
+        if (saved === null || !is<Projection<Child>>(yes.kind) || !is<Projection<Child>>(no.kind)) {
+            return false;
+        }
+        const payload = rowAt(tree.expressions, yes.kind.base.expression.position);
+        if (!is<Projection<Child>>(payload.kind)) {
+            return false;
+        }
+        const base = rowAt(tree.expressions, payload.kind.base.expression.position);
+        if (!is<Read>(base.kind) || !is<BindingRef>(base.kind.root)) {
+            return false;
+        }
+        const root = view.binding(rowAt(tree.bindings, base.kind.root.position).slot);
+        return root.position === saved.position && root.owner.serial === saved.owner.serial;
+    }
+    return false;
+}
+
+export function patternNames(program: Program, owner: BodyStamp): string {
+    const facts = select(program);
+    const view = new Observations(program, facts, facts.bodies.instance(program.entry(0).instance), new Host(), owner);
+    const tree = view.code.body.structure();
+    let trace = createText();
+    for (let i: uint32 = 0; i < rowCount(tree.statements); i += 1) {
+        const row = rowAt(tree.statements, i);
+        if (is<Declare<Child>>(row.kind)) {
+            const name = rowAt(tree.bindings, row.kind.binding.position).name;
+            appendText(trace, name ?? "_");
+            appendText(trace, " ");
+        } else if (is<Destructure<Child>>(row.kind)) {
+            for (let j: uint32 = 0; j < rowCount(row.kind.parts); j += 1) {
+                const binding = rowAt(row.kind.parts, j).binding;
+                if (binding === null) {
+                    appendText(trace, "hole ");
+                    continue;
+                }
+                const local = rowAt(tree.bindings, binding.position);
+                const at = local.declaration;
+                if (local.name !== null && (at === null || at.position !== i)) {
+                    return "wrong declaration";
+                }
+                appendText(trace, local.name ?? "_");
+                appendText(trace, " ");
+            }
+        } else if (is<PatternCheck<Child>>(row.kind)) {
+            const delivery = row.kind.delivery;
+            if (delivery !== null) {
+                const source = rowAt(tree.bindings, delivery.staged.position);
+                const target = rowAt(tree.bindings, delivery.binding.position);
+                if (source.name !== null || source.scope.position === target.scope.position) {
+                    return "wrong scope";
+                }
+                appendText(trace, "checked ");
+                appendText(trace, target.name ?? "_");
+                appendText(trace, " ");
             }
         }
     }

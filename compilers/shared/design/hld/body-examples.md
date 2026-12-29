@@ -35,7 +35,7 @@ For `f(xs[next()], await step())` the first child owns the receiver evaluation, 
 
 * For a copied integer, materialize the observed integer before starting `step`. Keep it across a pause. Never perform a second read after resumption. A successful check alone does not preserve an observed value.
 * For a loan admitted across this wait, preserve the selected owner, supporting loans, selectors and access interval. Keep a stable native loan when possible. If the selected backing is stable and the proof allows reconstruction, save the backing and checked selector and reborrow at use. Do not store an invalidatable address or rerun a bound check with a new fault site. Where the carrier cannot express that loan, solve the representation of the owner. This grants no new source restriction.
-* On a failed start, failed wait or close the parent still owns the acquired prefix. Take that exact departure and release the supports at their last use. On immediate delivery obey any required scheduling turn. On resumption continue with the result, then hand off once.
+* On a failed start, failed wait or close the parent still owns the acquired prefix. Take that exact departure and release the supports at their last use. An already completed task follows the target’s native await order. On resumption continue with the result, then hand off once.
 
 ## 2. A loop
 
