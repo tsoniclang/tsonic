@@ -109,14 +109,28 @@ export function requirements(program: Program, name: string): string {
             const node = facts.loans.nodes.slot(i, slot);
             const needs = uses.needs(i, node);
             let trace = createText();
-            if (uses.requiresBacking(node)) appendText(trace, "backing ");
-            if (facts.contents.hasRestrictedField(row.type)) appendText(trace, "private ");
-            if (facts.contents.hasExplicitHook(row.type)) appendText(trace, "hook ");
+            if (uses.requiresBacking(node)) {
+                appendText(trace, "backing ");
+            }
+            if (facts.contents.hasRestrictedField(row.type)) {
+                appendText(trace, "private ");
+            }
+            if (facts.contents.hasExplicitHook(row.type)) {
+                appendText(trace, "hook ");
+            }
             if (needs !== null) {
-                if (needs.readInput) appendText(trace, "input ");
-                if (needs.capacity) appendText(trace, "capacity ");
-                if (needs.lengthChange) appendText(trace, "length ");
-                if (needs.readProjection) appendText(trace, "read ");
+                if (needs.readInput) {
+                    appendText(trace, "input ");
+                }
+                if (needs.capacity) {
+                    appendText(trace, "capacity ");
+                }
+                if (needs.lengthChange) {
+                    appendText(trace, "length ");
+                }
+                if (needs.readProjection) {
+                    appendText(trace, "read ");
+                }
             }
             return finishText(trace);
         }
@@ -143,7 +157,9 @@ export function kernels(assembly: mut<Assembly>): string {
             const answer: borrow<Forward | Submissions | null> = body.expression(key).kernel;
             if (is<Forward>(answer)) {
                 const helper = selected.body(answer.number, new Host());
-                if (helper.owner.serial === body.owner.serial) return "wrong helper";
+                if (helper.owner.serial === body.owner.serial) {
+                    return "wrong helper";
+                }
                 appendText(trace, "forward ");
             } else if (is<Submissions>(answer)) {
                 for (let k: uint32 = 0; k < rowCount(answer.launches); k += 1) {
@@ -155,7 +171,9 @@ export function kernels(assembly: mut<Assembly>): string {
                             assembly.program.kernels.launches,
                             facts.kernels.launches.at(launch).position,
                         );
-                        if (row.host !== host || row.input !== k) return "wrong launch";
+                        if (row.host !== host || row.input !== k) {
+                            return "wrong launch";
+                        }
                         appendText(trace, "launch ");
                     }
                 }
@@ -168,8 +186,9 @@ export function kernels(assembly: mut<Assembly>): string {
             const supplier = body.binding(rowAt(body.signature.captures, j)).supplier;
             if (supplier !== null) {
                 const target = selected.body(supplier.invocation, new Device());
-                if (target.owner.serial === body.owner.serial || supplier.callExecutor || supplier.endExecutor)
+                if (target.owner.serial === body.owner.serial || supplier.callExecutor || supplier.endExecutor) {
                     return "wrong capture";
+                }
                 appendText(trace, "capture ");
             }
         }
@@ -186,14 +205,20 @@ export function uncalled(assembly: Assembly): boolean {
         for (let j: uint32 = 0; j < body.captures.count; j += 1) {
             const slot = body.at(body.captures, j);
             const fixed = program.kernels.fixed(instance.bindings, slot);
-            if (fixed === null) continue;
+            if (fixed === null) {
+                continue;
+            }
             const fn = rowAt(program.kernels.functions, fixed);
             let found = false;
             for (let k: uint32 = 0; k < facts.kernels.devices.count(); k += 1) {
                 const target = rowAt(program.kernels.devices, facts.kernels.devices.at(k).position);
-                if (target.body === fn.body && target.bindings === fn.bindings) found = true;
+                if (target.body === fn.body && target.bindings === fn.bindings) {
+                    found = true;
+                }
             }
-            if (!found) return true;
+            if (!found) {
+                return true;
+            }
         }
     }
     return false;
