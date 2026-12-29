@@ -51,7 +51,7 @@ export function knownDecision(frame: Frame, source: Source, point: Point | null)
     design();
 }
 
-/** [lld] For a tested use complete a distinct handoff installation before deciding. For a store use its point directly. Keep the test value across explicit changes and yes or no work, selecting by presence for coalescing. With silent paths keep the native conditional. */
+/** [lld] For a tested use complete a distinct handoff installation before deciding. For a store use its point directly. Keep the test value across explicit changes and yes or no work, selecting by presence for coalescing. With silent paths keep the native conditional. This operation consumes yes and no only. The caller consumes completed upon normal rejoining. */
 export function decision(
     frame: mut<Frame>,
     source: Source,

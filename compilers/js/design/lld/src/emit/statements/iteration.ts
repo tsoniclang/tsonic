@@ -47,7 +47,7 @@ export function close(frame: mut<Frame>, source: Source, loop: Walk): void {
     design();
 }
 
-/** [lld] Evaluate the supplied cursor advance once. Save its whole result and key, complete the named request, then test for null. Exhaust and break on null. Deliver the payload only on the other path. Never repeat exhaustion after the loop. */
+/** [lld] Evaluate the supplied cursor advance once. Save its whole result and key, complete the named request, then test for null. On yes, exhaust and break. On no, complete the decision before delivery. Never repeat exhaustion after the loop. */
 export function advanceCursor(frame: mut<Frame>, source: Source, loop: Walk, cursor: Cursor<Use>): void {
     design();
 }

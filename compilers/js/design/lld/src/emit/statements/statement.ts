@@ -79,7 +79,7 @@ export function writeSplit(frame: mut<Frame>, source: Source, id: StatementRef, 
     design();
 }
 
-/** [lld] Write the tested use and its yes and optional no children with their own decision paths. Preserve the conditional position of any prefix. */
+/** [lld] Write the tested use and its yes and optional no children with their own decision paths. Complete the supplied decision once at the normal join, including when one arm is empty. Preserve the conditional position of any prefix. */
 export function writeBranch(frame: mut<Frame>, source: Source, id: StatementRef, node: Branch<Use>): void {
     design();
 }
@@ -185,7 +185,7 @@ function exitingValue(
     design();
 }
 
-/** [lld] Emit a pretest or posttest at its selected phase. Use the native header expression for a quiet test with no prefix. Otherwise write a conditional break, taking the supplied Loop.exhausted leave only on false. */
+/** [lld] Emit a pretest or posttest at its selected phase. False takes the implicit exit. Only a true result rejoins the test before the next iteration. Use the native header expression for a quiet test with no prefix. Otherwise write a conditional break, taking the supplied Loop.exhausted leave only on false. */
 function loopTest(frame: mut<Frame>, source: Source, loop: Loop<Use>): ExpressionId | null {
     design();
 }
