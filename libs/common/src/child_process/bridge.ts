@@ -1,9 +1,10 @@
+import { Send, Sync } from "lang:capabilities";
 import { Mutex } from "../mutex";
 import { replace } from "../ownership";
 import { type File, intoDescriptor } from "platform:io";
 import { type Request } from "platform:child_process/plan";
 import { type Files, type Ports, endpoints } from "platform:child_process/system";
-import { Handle as Child, startFiles, signalChild as signal, reapChild as reap } from "./system";
+import { Child, startFiles } from "./files";
 
 export type { Request } from "platform:child_process/plan";
 export type { Ports } from "platform:child_process/system";
@@ -15,16 +16,17 @@ export type Numbers = {
     error: int32 | null;
 };
 
-export class Handle {
-    readonly child: Child;
+export class Handle implements Send, Sync {
+    readonly child: Mutex<Child>;
     private readonly pending: Mutex<Files | null>;
 
-    constructor(child: owned<Child>, files: owned<Files>) {
-        this.child = move(child);
+    constructor(plan: owned<Request>) {
+        const { child, files } = startFiles(plan);
+        this.child = new Mutex<Child>(move(child));
         this.pending = new Mutex<Files | null>(move(files));
     }
 
-    take(): Files {
+    private take(): Files {
         let guard = this.pending.lock();
         const files = replace(guard.value, null);
         if (files === null) {
@@ -32,15 +34,29 @@ export class Handle {
         }
         return move(files);
     }
+
+    ports(): Ports {
+        return endpoints(this.take());
+    }
+
+    numbers(): Numbers {
+        const { pid, exit, input, output, error } = this.take();
+        return {
+            pid,
+            exit: intoDescriptor(move(exit)),
+            input: transfer(move(input)),
+            output: transfer(move(output)),
+            error: transfer(move(error)),
+        };
+    }
 }
 
 export function begin(plan: owned<Request>): Handle {
-    const { handle, files } = startFiles(plan);
-    return new Handle(move(handle), move(files));
+    return new Handle(move(plan));
 }
 
 export function ports(handle: Handle): Ports {
-    return endpoints(handle.take());
+    return handle.ports();
 }
 
 function transfer(file: owned<File | null>): int32 | null {
@@ -51,22 +67,17 @@ function transfer(file: owned<File | null>): int32 | null {
 }
 
 export function numbers(handle: Handle): Numbers {
-    const { pid, exit, input, output, error } = handle.take();
-    return {
-        pid,
-        exit: intoDescriptor(move(exit)),
-        input: transfer(move(input)),
-        output: transfer(move(output)),
-        error: transfer(move(error)),
-    };
+    return handle.numbers();
 }
 
 export function signalChild(handle: Handle, number: int32): boolean {
-    return signal(handle.child, number);
+    let guard = handle.child.lock();
+    return guard.value.signal(number);
 }
 
 export function reapChild(handle: Handle): int32 {
-    return reap(handle.child);
+    let guard = handle.child.lock();
+    return guard.value.take();
 }
 
 export function retireChild(handle: owned<Handle>): void {

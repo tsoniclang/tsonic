@@ -29,14 +29,6 @@ attr(native({ binds: NativeLease, category: "owner", release: "platform" }), {
         requires: "nothing",
         receiver: { escapes: "no" },
     }),
-    socket: native({
-        fails: true,
-        reenters: false,
-        thread: "any",
-        requires: "nothing",
-        receiver: { escapes: "result" },
-    }),
-    file: native({ fails: true, reenters: false, thread: "any", requires: "nothing", receiver: { escapes: "result" } }),
     descriptor: native({
         fails: false,
         reenters: false,
@@ -47,10 +39,18 @@ attr(native({ binds: NativeLease, category: "owner", release: "platform" }), {
 });
 export declare class Lease implements Unsafe<Send>, Unsafe<Sync> {
     isSocket(): boolean;
-    socket(): borrow<Socket, this>;
-    file(): borrow<SafeFileHandle, this>;
     descriptor(): int32;
 }
+
+attr(native({ binds: NativeLease.socket, fails: true, reenters: false, thread: "any", requires: "nothing" }), {
+    lease: native({ escapes: "result" }),
+});
+declare function socketOf(lease: Lease): borrow<Socket, lease>;
+
+attr(native({ binds: NativeLease.file, fails: true, reenters: false, thread: "any", requires: "nothing" }), {
+    lease: native({ escapes: "result" }),
+});
+declare function fileOf(lease: Lease): borrow<SafeFileHandle, lease>;
 
 attr(native({ binds: Io.adoptSocket, fails: false, reenters: false, thread: "any", requires: "nothing" }), {
     resource: native({ keeps: true }),
@@ -70,9 +70,9 @@ export function adopt(resource: owned<File>): Endpoint {
 
 export function file(lease: Lease): borrow<File, lease> {
     if (lease.isSocket()) {
-        return lease.socket();
+        return socketOf(lease);
     }
-    return lease.file();
+    return fileOf(lease);
 }
 
 attr(native({ binds: Io.close, fails: true, reenters: false, thread: "any", requires: "nothing" }));
@@ -92,14 +92,14 @@ export function socket(lease: Lease): borrow<Socket, lease> {
     if (!lease.isSocket()) {
         throw new Error("ENOTSOCK: Expected socket");
     }
-    return lease.socket();
+    return socketOf(lease);
 }
 
 export function handle(lease: Lease): borrow<SafeFileHandle, lease> {
     if (lease.isSocket()) {
         throw new Error("ESPIPE: Endpoint has no file position");
     }
-    return lease.file();
+    return fileOf(lease);
 }
 
 export function read(port: Endpoint, data: mut<Slice<uint8>>, position: int64 | null): uint32 | null {

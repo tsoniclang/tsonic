@@ -122,8 +122,12 @@ and the pointer prevents sharing the arena across threads. One failed
 growth must leave the initialized prefix and current count unchanged. The comparison
 under `test/cost` uses an arena with direct Mojo, C# and Rust controls.
 
-The Rust probe in `test/native/probe.rs` checks live suffixes, aligned
-empty blocks, zero-sized elements and access through borrowed slices.
+The Rust command tests install the published files and build
+`test/cases/raw.ts`, `test/cases/owned.ts` and `test/native/layout.ts`.
+Check signed offsets within a live suffix, aligned empty storage,
+zero-sized elements, failed layout with an earlier block still live,
+prefix transfer on growth, editing a borrowed suffix and release
+using the original allocation count.
 The C# probe in `test/native/Probe.cs` checks alignment, borrowed offsets, empty
 storage, replacement, prefix transfer and release accounting. It compares
 copying 65,536 unsigned words with a direct NativeMemory.Copy.

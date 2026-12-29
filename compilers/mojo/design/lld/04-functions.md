@@ -23,7 +23,7 @@ How a verified body becomes a function of Mojo: `src/emit` without the bodies th
 | `emit/types/arrow`, `emit/types/environment` | the code of an arrow, and the struct of what it has captured | |
 | `emit/operations/closure`, `layout/environment` | environments and function values | the captures, which are in `Program` |
 | `emit/values/view`, `layout/view` | construction and calls of interface values | the selected methods |
-| `emit/types/dispatch`, `emit/types/callbacks` | dispatch structs, methods, native wrappers and their table | choosing legal targets |
+| `emit/types/dispatch`, `emit/types/callbacks` | dispatch structs, methods and native wrappers | choosing legal targets |
 | `emit/control/control`, `emit/control/jump` | branches, loops and jumps to enclosing loops | releases |
 | `emit/operations/parts` | `Unpack`, `UnpackList`, `Split` | |
 | `layout/raising` | Mojo signatures and `try` sites from the selected effects and routes | the language effect of a call or release |
@@ -116,17 +116,7 @@ For a proved original read through one Borrow use the place at the indicated rea
 
 For `Pair(owner, fail())`, if Move precedes fail the temporary now owns the value. Use its failed route. Only Call transfers the prepared inputs to Pair. For `two(a,bump(a))` bind `var first = a` before calling bump. Declare each home in the least block covering uses and actions. Put partially filled values in Space where required by part 3.
 
-**A temporary that is lent out of a block.** In `(when ? name.split("/")[0] : name).split(".")` the list of the first arm is lent, and the loan is used behind the branch. The list belongs to the full expression, but Mojo ends a variable with its block. So if a loan leaves a block, the lent temporaries of the block are declared further out, at most in the scope that they have in core. Only one way fills them, so each is a `Keep`.
-
-```mojo
-var t_5 = Keep[List[String]]()
-var t_3: Pointer[String, ImmUnsafeAnyOrigin]
-if when:
-    t_5.fill(splittext(name, "/", place))
-    t_3 = lend(t_5.at()[0])
-else:
-    t_3 = lend(name)
-```
+**A loan leaving a block.** In `(when ? name.split("/")[0] : name).split(".")` give the first list a typed optional home in the scope of the full expression. Evaluate the branch once. In the first arm fill that home and check the element once. Keep the selected place with its actual read origin through the second split. The other arm borrows `name` directly. End only an occupied list on success or failure. [Part 3 §12](03-loans-and-releases.md#12-typed-homes-and-remaining-operations) governs the home and its release.
 
 ## 5. Calls and results
 
@@ -134,10 +124,10 @@ else:
 | --- | --- | --- |
 | read | `x: T` | the place, or a value |
 | read of a union | the form selected by [part 3](03-loans-and-releases.md#4-loans-that-can-be-missing) | lend the stored arm or pass on its loan |
-| read, a native class or an owner that must keep its address | `ref[ImmUnsafeAnyOrigin] x: T` ([part 3](03-loans-and-releases.md#3-which-form-a-loan-gets)) | `lend(place)[]` |
+| read, a native class or an owner that must keep its address | `ref[r] x: T` with the actual read origin r ([part 3](03-loans-and-releases.md#3-which-form-a-loan-gets)) | the original place |
 | `mut<T>` | `mut x: T` | the place, `rows[i]` for an element with the base taken once, `p[]` for a stored loan for change |
 | `owned<T>` | `var x: T` | `x^`, `x` for a plain value, or a new value |
-| `Slice<T>`, `mut<Slice<T>>` | `x: Span[T, wildcard]` | a part, or the whole |
+| `Slice<T>`, `mut<Slice<T>>` | `x: Span[T, o]` with the actual read or change origin o | a part, or the whole |
 
 - Prefix substitutions follow part 2 §§6–7 at Replace only.
 - Source inputs keep the order of `Call.inputs`. The receiver is at position 0. Only an origin counts it separately.
@@ -243,10 +233,12 @@ alternative. Inspect the generated types and run the chosen calls.
 
 The same descriptor covers all suppliers of one closed signature. Use `Outside.crosses` for boundary representation. Only `gives` introduces a native supplier.
 
-**Function inputs of native files (P33).** A call to such a file constructs `Edge_3(f)` at the argument. Emit one struct per combination of the function type, native trait and ownership. Its only field holds the ordinary function representation. The module of function types imports the trait, which depends on the runtime and native declarations alone. The function type itself has no native traits and never changes when a use is added. A loan wraps the same two fields for reading for the duration of the call. The native function cannot consume the borrowed argument, including when the callback changes its captures.
+**Function inputs of native files (P33).** A call to such a file constructs `Edge_3(f)` at the argument. Emit one struct per combination of the function type, native trait and ownership. Its first field holds the ordinary function representation. The module of function types imports the trait, which depends on the runtime and native declarations alone. The function type itself has no native traits and never changes when a use is added. A loan wraps the same two fields for reading for the duration of the call. The native function cannot consume the borrowed argument, including when the callback changes its captures.
 
+- For a borrowed synchronous input, invoke takes only the declared arguments. When the closed function needs the caller's executor, keep its read loan in the argument wrapper through the call. End both loans on return or failure. No deferred operation may retain either loan. A borrowed wrapper has no consuming end.
+- For the fresh region, the native method receives its token as an ordinary immutable parameter. Forward that place to the closed function with the function's own loan convention. Keep the native parameter convention in the wrapper identity.
 - Invoke uses the declared receiver and parameters. A consuming end takes the function once, even if the native code never called it. Each method has its own selected executor and failure answers.
-- For recursive registration (P31) keep one typed thin entry per method where direct generic instantiation would recur. Use the method signature including its receiver. Initialize the closed entries before registration. Preserve native access, return and failure in both directions. No casting an address to bypass the signature.
+- Call the ordinary numbered dispatch method on the stored function. Pass the selected executor only to a method that needs it. A recursive registration makes a direct call, so no method address depends on its own instantiation. A consuming end takes the stored owner. Neither operation needs a slot on an executor.
 - P33 measures the trait call against a direct call, and checks the import, the move-only type and the bound in the document of the native module.
 
 ## 7. Interface values
@@ -405,9 +397,9 @@ complete unpack may call the consuming method.
 
 ## 11. Errors
 
-- `effect()` selects no escaping error for NeverFails and a failure channel for ReleaseFailureOnly or WrittenFailurePossible. Use `fails(operation)` at each direct step and the action's own failure answer at cleanup. A linked native entry can narrow the failure bound as in part 6 §8. Omit its impossible failed edge both at the call and when finding the sources of a handler. Emit an except for a checked Handler destination, including one reached only from a failed end or resumed transfer. A synchronous routine uses `raises Failure`, a waiting body delivers through its result.
+- Use `selection.failures.body` for a synchronous signature and `selection.failures.operation` for each direct step and the action's own failure answer at cleanup. Use the same selection’s value and requirement failure answers for callable and interface methods. Native callback traits keep their declared ABI. A linked native entry can narrow the failure bound as in part 6 §8. Omit its impossible failed edge both at the call and when finding the sources of a handler. Emit an except for a checked Handler destination, including one reached only from a failed end or resumed transfer. A synchronous routine uses `raises Failure`, a waiting body delivers through its result.
 - At a failed language check select the exact string by check kind from the language faults. For example zero division uses `Division by zero`. Store immutable text and the operation origin in Failure. No provider prefix. Forward the same error across callback, await, cleanup and rethrow.
-- ErrorAction constructs the typed Failure at the source site. Message reads it without consuming it or changing its offer state. NativeError preserves the signed host code, original payload and identity. Use the selected host and claim ids where required. Transfer the complete error through each handler. A new failure supersedes and ends the displaced one. Claim once through exclusive access before the first offer.
+- ErrorAction constructs the typed Failure at the source site. Message reads it without consuming it or changing its offer state. Keep native conversion at the boundary. Preserve the original payload and identity with an optional uint32 kind and an int32, string or absent code. The package checks the kind range and rejects a code without a kind. Project only the active code arm into the two native optional fields. Explicit host detail precedes native cause and errno. Keep zero, empty text and absence distinct. Use the selected host and claim ids where required. Transfer the complete error through each handler. A new failure supersedes and ends the displaced one. All copies share one atomic claim cell. Claim before the first offer, including a rejected one. Claim a listener’s replacement before propagation.
 - [P10](../measurements.md) compares the cost of raising `Failure` with Mojo’s `Error`.
 - For a provider error use part 6, Errors. Preserve the text even when a provider supplied no message.
 - **What nobody caught** is in [part 5](05-tasks-and-threads.md#11-an-entry-that-waits).
@@ -513,7 +505,7 @@ Ordinary source calls implement library functions. Preserve any selected native 
 
 has this shape, with generated names shortened
 
-    def total(rows: Span[Int32, ImmUnsafeAnyOrigin], limit: Int32) raises Failure -> Int32:
+    def total[r: ImmOrigin, //](rows: Span[Int32, r], limit: Int32) raises Failure -> Int32:
         var sum: Int32 = 0
         for row in rows:
             if row == limit:

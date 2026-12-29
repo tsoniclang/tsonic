@@ -5,29 +5,39 @@ namespace Tsonic.Runtime;
 
 internal partial struct Job<T, Policy> where T : struct where Policy : struct, ReleaseItem<T>
 {
-    // Only the owner loop accesses the native result. A host sees the converted value.
-    internal Task<TResult> Publish<TResult>(Func<T, TResult> convert, bool transfer = false)
+    // Conversion and release stay on the owner, including a ready result.
+    internal Task<TResult> Publish<TResult>(Action<Root, bool> admit, Func<T, TResult> convert, bool transfer = false)
     {
         var flow = Detach();
         var promise = new TaskCompletionSource<TResult>();
-        var pending = flow.Dispatcher.Publications;
-        void Complete()
+        bool consumed = false;
+
+        bool? Poll(Wake wake)
         {
-            if (!pending.Remove(flow)) return;
+            bool? ready = flow.Poll(wake);
+            if (ready != true) { return ready; }
+            consumed = true;
             try
             {
                 T value = flow.Read();
                 TResult result;
                 try { result = convert(value); }
-                catch { Policy.End(ref value); throw; }
-                if (!transfer) Policy.End(ref value);
+                catch { flow.Release(ref value); throw; }
+                if (!transfer) { flow.Release(ref value); }
                 promise.SetResult(result);
             }
             catch (Exception error) { promise.SetException(error); }
+            return true;
         }
-        pending.Add(flow, () => promise.TrySetCanceled());
-        if (flow.Ready) Complete();
-        else flow.Listen(Complete);
+
+        void Close()
+        {
+            if (consumed) { return; }
+            try { flow.Close(); }
+            finally { promise.TrySetCanceled(); }
+        }
+
+        new Root(Poll, Close).Start(admit, true);
         return promise.Task;
     }
 }

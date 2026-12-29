@@ -68,7 +68,7 @@ export function defaults(doc: Document, generics: uint32): Set<string> {
         const path = j.get(j.get(kind, "default"), "resolved_path");
         const name = nativePath(doc, path);
         if (name === "std::hash::random::RandomState" || name === "alloc::alloc::Global") {
-            names.add(j.field(param, "name"));
+            names.insert(j.field(param, "name"));
         } else {
             names = new Set<string>();
         }
@@ -101,9 +101,9 @@ function implementations(doc: Document, path: uint32, facts: mut<Set<string>>): 
         }
         const type = j.get(row, "for");
         const primitive = scalar(j.field(type, "primitive"));
-        const name = primitive.isEmpty ? runtime(nativePath(doc, j.get(type, "resolved_path"))) : primitive;
-        if (!name.isEmpty) {
-            facts.add(name + ":" + full);
+        const name = primitive.isEmpty() ? runtime(nativePath(doc, j.get(type, "resolved_path"))) : primitive;
+        if (!name.isEmpty()) {
+            facts.insert(name + ":" + full);
         }
     }
 }
@@ -138,7 +138,7 @@ export class Bounds {
         if (owner) {
             for (const param of j.children(j.get(generics, "params"))) {
                 if (j.get(j.get(param, "kind"), "lifetime") !== 0) {
-                    this.lifetimes.add(j.field(param, "name"));
+                    this.lifetimes.insert(j.field(param, "name"));
                 }
             }
         }
@@ -153,9 +153,9 @@ export class Bounds {
             }
             if (j.key(kind) === "const" && j.field(j.get(kind, "type"), "primitive") === "usize") {
                 const extent = spelling(j.field(param, "name"));
-                this.extents.add(extent);
-                this.names.add(extent);
-                parameters.add(extent + " extends comptime<uint32>");
+                this.extents.insert(extent);
+                this.names.push(extent);
+                parameters.push(extent + " extends comptime<uint32>");
                 continue;
             }
             if (j.key(kind) !== "type") {
@@ -166,7 +166,7 @@ export class Bounds {
                 continue;
             }
             const name = j.field(param, "name");
-            if (implicit.has(name)) {
+            if (implicit.contains(name)) {
                 continue;
             }
             let bounds = j.children(j.get(kind, "bounds"));
@@ -176,16 +176,16 @@ export class Bounds {
                     continue;
                 }
                 for (const bound of j.children(j.get(row, "bounds"))) {
-                    bounds.add(bound);
+                    bounds.push(bound);
                 }
             }
             const text = this.parameter(doc, homes, name, bounds);
-            if (!text.isEmpty) {
-                parameters.add(text);
-                this.names.add(spelling(name));
+            if (!text.isEmpty()) {
+                parameters.push(text);
+                this.names.push(spelling(name));
             }
         }
-        this.declaration = parameters.count === 0 ? "" : "<" + parameters.join(", ") + ">";
+        this.declaration = parameters.len() === 0 ? "" : "<" + parameters.join(", ") + ">";
     }
 
     private predicates(this: mut<Bounds>, doc: Document, predicates: uint32): void {
@@ -199,11 +199,11 @@ export class Bounds {
             for (const bound of j.children(j.get(row, "bounds"))) {
                 const path = traitOf(j, bound);
                 const args = argumentsOf(j, path);
-                if (args.count !== 1) {
+                if (args.len() !== 1) {
                     continue;
                 }
                 const right = j.field(args[0], "generic");
-                if (right.isEmpty || left.isEmpty) {
+                if (right.isEmpty() || left.isEmpty()) {
                     continue;
                 }
                 const full = nativePath(doc, path);
@@ -214,7 +214,7 @@ export class Bounds {
                         this.error = "conflicting key constraints";
                     }
                     this.keys.set(query, key);
-                    this.native.add(left + ":" + full + "<" + right + ">");
+                    this.native.push(left + ":" + full + "<" + right + ">");
                 }
             }
         }
@@ -225,8 +225,8 @@ export class Bounds {
         const j: borrow<Json> = doc.json;
         for (const bound of bounds) {
             const life = j.field(bound, "outlives");
-            if (life === "'static" || this.lifetimes.has(life)) {
-                this.native.add(name + ":" + life);
+            if (life === "'static" || this.lifetimes.contains(life)) {
+                this.native.push(name + ":" + life);
                 continue;
             }
             const row = j.get(bound, "trait_bound");
@@ -234,10 +234,10 @@ export class Bounds {
                 j.field(row, "modifier") === "maybe" &&
                 nativePath(doc, j.get(row, "trait")) === "core::marker::Sized"
             ) {
-                this.relaxed.add(name);
+                this.relaxed.insert(name);
                 continue;
             }
-            if (this.keys.has(name)) {
+            if (this.keys.containsKey(name)) {
                 const trait = j.get(bound, "trait_bound");
                 const constraint = nativePath(doc, j.get(trait, "trait"));
                 if (constraint === "equivalent::Equivalent") {
@@ -248,7 +248,7 @@ export class Bounds {
                     constraint === "core::cmp::Eq" ||
                     constraint === "core::cmp::Ord"
                 ) {
-                    this.native.add((this.keys.get(name) ?? name) + ":" + constraint);
+                    this.native.push((this.keys.get(name) ?? name) + ":" + constraint);
                     continue;
                 }
             }
@@ -258,34 +258,36 @@ export class Bounds {
                 this.error = "unsupported bound on " + name;
                 continue;
             }
-            this.native.add(name + ":" + full);
+            this.native.push(name + ":" + full);
             const kind = family(doc, path);
-            if (!kind.isEmpty && kind !== "Iterator" && kind !== "Future") {
-                if (this.paths.has(name)) {
+            if (!kind.isEmpty() && kind !== "Iterator" && kind !== "Future") {
+                if (this.paths.containsKey(name)) {
                     this.error = "multiple conversions for " + name;
                 }
                 this.paths.set(name, path);
+            } else if (full === "core::marker::Copy") {
+                types.push("Copy");
             } else if (full === "core::clone::Clone") {
-                types.add("Clone");
+                types.push("Clone");
             } else if (full === "core::marker::Send") {
-                types.add("Send");
+                types.push("Send");
             } else if (full === "core::marker::Sync") {
-                types.add("Sync");
+                types.push("Sync");
             } else if (full !== "core::marker::Sized") {
                 const item = doc.item(j.field(path, "id"));
                 const local = homes.names.get(item) ?? "";
-                if (local.isEmpty || argumentsOf(j, path).count !== 0) {
+                if (local.isEmpty() || argumentsOf(j, path).len() !== 0) {
                     this.error = "no form for " + full;
                 } else {
-                    this.dependencies.add(homes.paths.get(item) ?? "");
-                    types.add(spelling(local));
+                    this.dependencies.push(homes.paths.get(item) ?? "");
+                    types.push(spelling(local));
                     implementations(doc, path, this.proven);
                 }
             }
         }
-        if (this.paths.has(name) || this.keys.has(name)) {
+        if (this.paths.containsKey(name) || this.keys.containsKey(name)) {
             return "";
         }
-        return spelling(name) + (types.count === 0 ? "" : " extends " + types.join(" & "));
+        return spelling(name) + (types.len() === 0 ? "" : " extends " + types.join(" & "));
     }
 }

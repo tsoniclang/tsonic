@@ -127,6 +127,18 @@ Before the first stage, the sources are collected:
 
 Automatic imports belong to each package instance. Collect them like explicit imports. The compiler supplies the language modules itself.
 
+A slash factory belongs to one package instance. Admit its optional
+`useSlash` setting in the round that first supplies a module of that
+instance. The caller can supply the setting and the module in either
+order within that round. Other installations may already be in use.
+Check each new row once and give it to discovery before following imports.
+Request the factory when that instance is first reached. If an instance
+has no setting, report `LINK07` at the opening delimiter of a slash literal
+in that instance. A second setting in the same round or a setting for an
+absent instance gives `IN03`. A change after that instance's first round
+or after native descriptions begin gives `IN10`. Check settings paths
+against the complete catalog at the end.
+
 The compiler says what it needs, and the caller supplies it. The compiler reads no file, starts no program and calls nobody back. When the check begins, the set of modules is complete. ([Modules](../../../docs/language/LANGUAGE.md#project-and-names)) A text of `code` adds no module: it becomes a function in the module where the `code` stands.
 
 Within a body, read the tree, resolve the names and types, put the operations in order and check them. The driver requests declarations, proofs and concrete bodies as their inputs become known. It can request checked dependencies for evaluation before it has the rest of the program. For example, `comptime(id<int32>(3))` can require an application that no runtime entry calls. Establish the open promise and check what changes on substitution. Solve recursive effects together. A request cannot read an unfinished answer.
@@ -183,6 +195,10 @@ Beside `src`, in the same repository:
 
 `typing` and `evaluate` need each other's results (array sizes, `comptime`), not each other's code. `program` stands between them: it takes the requests from a checked body, has them evaluated, and gives closed values to the headers and to `lowering`.
 
+### Bootstrap client sources
+
+The development builder in `bootstrap/client.mjs` follows each relative or `@` import and re-export from the client and host roots once per package instance and module path. Its helper in `scripts/client-imports.mjs` uses the TypeScript parser to read top-level module specifiers in source order, including type-only declarations and side-effect imports. The bootstrap test checks that comments and ordinary strings add no dependencies, and the build inventory lists the helper with the development scripts.
+
 ## 3. Data
 
 Report `IN01` for missing required input, including a missing root argument.
@@ -190,6 +206,12 @@ A supplied root whose module is absent gives `IN06`. A repeated root gives `IN07
 Invalid limits and rows give `IN02–03`, duplicate module keys `IN04`, invalid UTF-8
 `IN05` and invalid mappings `IN08`. Use `IN10` for malformed descriptions, input
 outside its phase, repeated answers and submissions to a consumed project.
+When a finding in a description or a generated driver causes `IN10`,
+keep the registration and inner code. Include the original finding site
+and the related site, if present, each with its source value. Apply the
+same position and generated text rules as for ordinary findings. Identify
+the generated driver separately from the module that registered it.
+An admission error without an inner finding has neither site.
 Preserve the order of items, references and omissions. Keep unknown facts as null
 statements and diagnose them when admission reaches that row. This keeps the first
 reported error independent of the caller. Only [source facts](lld/source/facts.ts)
@@ -250,6 +272,7 @@ Input: a syntax body, signatures. Output: `TypedBody`, its own tree. A `TypedExp
 - **Order instead of pausing.** The driver sorts bodies and module constants by the references that `names` already knows, callees and constants first, recursive groups together. Most requests are answered before they are asked. The rest (closed instances) are nested calls. Each request has a state for inference and one for evaluation, so that CONST01 and CONST02 stay distinct. Their nesting is limited by the instance and depth limits. There is no resumable half-checked body.
 - **Inferred results**. The header of a function without a written result is formed without it, and the result is open. The driver asks for it like for the type of a constant: the body is checked once by the ordinary `typing`, the union of its returns completes the header, and only then the bodies that need it are checked. If a check meets an open result that the driver did not foresee, it is dropped and starts again after the result is there. A circle needs a written result. `signatures` never checks a body. ([Inferred results](#4-typing))
 - **Shapes**. A record type is a row with its fields in the order of their names. One function in `signatures` says whether a type has a public field with a name and a type, and where. `has`, bounds by shape, a field that all members of a union have, and the instances ask it. No program looks at names of fields while it runs.
+- **[Operator bounds](../../../docs/language/GENERICS.md#operator-bounds).** The operation and its two ordered input types determine one result. Share the operator choice with a direct expression. An explicit class claim checks this choice for the whole class domain. It contributes no overload. A bound is static evidence, so the checked program needs no interface value for it. Inference may project the result of a choice once its operands are known. The result never selects the operation. A template records the requirement. Closing the application supplies the verified call or the same calculation used by a direct expression.
 - **Generic requests.** In a template a request with open types stays in the core body as a call with an open target and is answered in each instance. A calculation needed by a type has an opaque identity in the template. Close it once in the application before forming dependent keys, testing bounds or choosing storage. Instances are keyed by declaration, owning type and all ordered arguments, including static values. A target receives only closed values. See [static values](../../../docs/language/GENERICS.md#static-values-and-shapes) and [mandatory evaluation](../../../docs/language/GENERICS.md#mandatory-evaluation).
 
 ### Precision of decimal literals
@@ -351,6 +374,9 @@ Calls are never selected again. An instance cannot excuse an error of its templa
 An interpreter over verified closed core bodies, with its own frame stack, not the stack of the host. Regions, moves and releases are the same operations a backend sees, so there is no second description of control, cleanup or order. Steps, frames and bytes are charged per operation. If an error escapes, the interpreter gives its message and origin to the caller. The finding identifies the request that failed, starting with the selecting call when the request belongs to one application.
 
 ## 8. The program that backends read
+
+The [read-only compiler interface](hld/interface.md) exposes source, syntax,
+findings, names, types and selected calls to clients of each compiler package.
 
 The [writer contract](hld/writers.md) defines selection, delivery, executor demands,
 machine instructions and the representation obligations of all four targets.

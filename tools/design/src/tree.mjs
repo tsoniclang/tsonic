@@ -21,6 +21,31 @@ export function checkDesignDirectory(root) {
     }
 }
 
+// Keep one module namespace. Only the input directories change, so
+// ordinary relative imports still resolve from the common root.
+export function sourceTree(source) {
+    const split = source.lastIndexOf(":");
+    if (split === -1 || (split === 1 && /^[a-z]:[\\/]/i.test(source))) {
+        return { root: source, folders: [""] };
+    }
+    const root = source.slice(0, split);
+    const folders = source.slice(split + 1).split(",");
+    if (!root || folders.some(name => !/^[\w-]+$/.test(name)) || new Set(folders).size !== folders.length) {
+        throw Error("Expected a root and distinct source folder names in " + source);
+    }
+    return { root, folders: folders.sort() };
+}
+
+export function sourceFiles({ root, folders }, read = files) {
+    const result = new Map();
+    for (const folder of folders) {
+        for (const [name, text] of read(join(root, folder))) {
+            result.set(posix.join(folder, name), text);
+        }
+    }
+    return result;
+}
+
 export function files(root) {
     const entries = readdirSync(root, { recursive: true, withFileTypes: true });
     const names = entries
@@ -42,7 +67,14 @@ export function modulePath(file, request) {
 }
 
 // No resolution against the checkout, the opposite tree or node_modules.
-export function tree(input, shared) {
+export function componentModule(request, command) {
+    if (command && request.startsWith("@command/")) {
+        return ["command", request.slice("@command/".length) + ".ts"];
+    }
+    return ["shared", request.slice(1) + ".ts"];
+}
+
+export function tree(input, shared, command) {
     const options = { target: ts.ScriptTarget.Latest, noLib: true, types: [], skipLibCheck: true };
     const parsed = new Map();
     for (const [name, text] of input) {
@@ -55,10 +87,14 @@ export function tree(input, shared) {
         parsed.set(name, unit);
     }
     const units = new Map(parsed);
-    for (const [path, text] of shared ?? []) {
-        const name = "@shared/" + path;
-        units.set(name, ts.createSourceFile(name, text, options.target, true));
+    function include(owner, modules) {
+        for (const [path, text] of modules ?? []) {
+            const name = "@" + owner + "/" + path;
+            units.set(name, ts.createSourceFile(name, text, options.target, true));
+        }
     }
+    include("shared", shared);
+    include("command", command);
     const host = {
         getSourceFile: name => units.get(name),
         getDefaultLibFileName: () => "",
@@ -71,7 +107,7 @@ export function tree(input, shared) {
         resolveModuleNames: (requests, file) =>
             requests.map(request => {
                 const name = request.startsWith("@")
-                    ? "@shared/" + request.slice(1) + ".ts"
+                    ? "@" + componentModule(request, command).join("/")
                     : modulePath(file, request);
                 return units.has(name) ? { resolvedFileName: name, extension: ts.Extension.Ts } : undefined;
             }),

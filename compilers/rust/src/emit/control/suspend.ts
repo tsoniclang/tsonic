@@ -6,6 +6,7 @@ import {
     Possible,
     type Start as Departure,
 } from "@core/bodies/release";
+import type { Selection } from "@program/targets/selection/selection";
 import { wayCompleted, wayEnded, wayFailed } from "@core/bodies/edge";
 import type { Block } from "../../tree/block.js";
 import { Id } from "@base/identity/id";
@@ -18,7 +19,6 @@ import type { InstanceKey } from "@core/storage/key";
 import type { Slot } from "@core/storage/slot";
 import { Error, is, move, type borrow, type mut, type uint32 } from "@platform/core";
 import type { Program } from "@program/rows/program";
-import { placeText } from "../frame/link.js";
 import { taken } from "../slots/operand.js";
 import { Launch } from "../../tree/expression.js";
 import {
@@ -47,10 +47,37 @@ export function launch(
 ): Statement {
     const row = ending.code.body.row(id);
     const op = row.operation;
-    if (!is<Call>(op) || !is<Id<InstanceKey>>(op.target)) {
+    if (!is<Call>(op)) {
         return statement;
     }
-    const instance = program.instance(op.target);
+    const selected: borrow<Selection> = ending.frame.layout.selection;
+    const body = ending.frame.uses.body;
+    const action = startCall(tree, ending, program, id, statement);
+    if (!selected.index.retainsTask(body, id) || !is<Assign>(action)) {
+        return action;
+    }
+    tree.usage.invoke("crate::tsonic_driver::retain");
+    const retained = new Launch(action.value, 0, "retain", null);
+    return new Assign(action.target, tree.expressions.add(retained));
+}
+
+function startCall(
+    tree: mut<Tree>,
+    ending: Ending,
+    program: Program,
+    id: OperationId,
+    statement: Statement,
+): Statement {
+    const row = ending.code.body.row(id);
+    const op = row.operation;
+    if (!is<Call>(op)) {
+        return statement;
+    }
+    const target = ending.frame.layout.selection.index.target(ending.frame.uses.body, id, op);
+    if (!is<Id<InstanceKey>>(target)) {
+        return statement;
+    }
+    const instance = program.instance(target);
     if (!instance.form.waits && !instance.form.yields) {
         return statement;
     }
@@ -65,9 +92,13 @@ export function launch(
     const type = program.types.argument(instance.signature.result, 0);
     const release = ending.frame.layout.releasePolicy(type);
     if (local > 1) {
+        // The immediate call and its only consumer occupy the same block.
+        if (local === immediateTask && !tree.bindings.at(statement.target).manual) {
+            tree.bindPattern(statement.target);
+        }
         return new PinnedFrame(statement.target, statement.value, release, local);
     }
-    const task = new Launch(statement.value, placeText(program, row.origin), release, false, null);
+    const task = new Launch(statement.value, release, "start", null);
     return new Assign(statement.target, tree.expressions.add(task));
 }
 
@@ -148,9 +179,6 @@ export function wait(tree: mut<Tree>, ending: Ending, program: Program, id: Oper
         const failed = ending.block(tree, paths.failed, false);
         const task = op.task;
         const direct = is<Id<Slot>>(task) && ending.frame.uses.localFrame(task.position) === immediateTask;
-        if (!direct) {
-            tree.usage.wait = true;
-        }
         const row = new Delivery(value, target === null ? null : ending.frame.name(target), failed, closed, direct);
         out.append(tree.addStatement(row));
     } else if (is<Yield>(op)) {
@@ -211,6 +239,5 @@ export function detach(tree: mut<Tree>, ending: Ending, program: Program, id: Op
     if (value === null) {
         return null;
     }
-    tree.usage.launch = true;
-    return new Evaluate(tree.expressions.add(new Launch(value, placeText(program, row.origin), 0, true, null)));
+    return new Evaluate(tree.expressions.add(new Launch(value, 0, "detach", null)));
 }

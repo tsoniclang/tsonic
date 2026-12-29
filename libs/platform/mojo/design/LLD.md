@@ -76,12 +76,14 @@ existing directories, hard and symbolic links, directories passed to
 unlink, nonempty directories passed to rmdir, denied operations, a
 failed directory change and both termination forms in child processes.
 
-### 3.1. Ordinary imports for paths and terminal detection
+### 3.1. Path operations and terminal detection
 
-Import the six functions directly from std.os in fs and process/native.
-Use unsafe for each selected call. Keep the reader's program thread,
-failure and possible reentry checks. Do not restate its signatures in
-the platform package.
+Keep direct imports from `std.os` on the program thread. The four
+`platform:fs` operations in the table bind to `src/native/fs.mojo`.
+They may run in a pool job. Borrow the paths for one synchronous call
+on the current thread. No input escapes. Pass through the typed
+`IOError` and never reenter the program. The caller owes no unsafe
+acknowledgement.
 
 In Mojo 1.3.0, `std/os/os.mojo` lines 384, 408, 448, 483 and 544
 accept path arguments through PathLike. Select the ordinary String
@@ -89,14 +91,15 @@ form. The call uses a local path string and its C string view only
 during the synchronous operation. Nothing retains a pointer, writes
 to the input or calls back. Keep the IOError result path, one
 attempt and the public order for link arguments. Supply the mode
-explicitly to mkdir. Its Int projection is int64 on supported CPUs.
+explicitly to mkdir by widening UInt32 to Int on supported CPUs.
 
-The terminal inquiry at line 598 takes an Int by value, raises
+Import `isatty` directly in `process/native` and keep the unsafe
+acknowledgement at that call. The inquiry at line 598 takes an Int by value, raises
 nothing, stores nothing and consumes no descriptor. The caller
 checks for a negative number before converting it to int64. A
-false answer needs no service request. These calls stay on the
-program thread. Check a directory, both sorts of links,
-removal of a missing file and terminal and nonterminal descriptors.
+false answer needs no service request. Check a directory, both sorts
+of links and removal of a missing file from pool jobs. Check terminal
+and nonterminal descriptors on the program thread.
 
 ### 3.2. Query the compilation target
 
@@ -377,8 +380,9 @@ The service owns the terminal settings and restoration. The token
 cannot be copied. Releasing the last owner ends it once. This is
 independent of the descriptor inquiry in §3.1.
 
-Re-export `fileMask` directly. A null argument observes the mask.
-A number installs a new mask and returns the old one. Preserve
+Re-export `fileMask()` for observation on any thread. Re-export
+`replaceMask(mask)` for replacement on the program thread. It returns
+the previous mask. Preserve
 §§9.2–9.3 for signal registration and release.
 
 Pass the entire owned child plan once to `startChild`. The service
@@ -409,8 +413,13 @@ The shared library owns mutex payloads, result posting and timers.
 The platform supplies one join right for a dedicated thread, acceptance
 of a void pool job and two synchronization primitives.
 
-The concurrency and external contracts keep the scoped callback and Group native.
-Only the invoking thread registers workers. Reserve their join rights
+The scope borrows its body through the last join. Its adapter supplies
+the caller executor internally when the body needs it. The native scope
+takes only the body and invokes it with Group. Only the caller ends the
+body, even on failure. Neither
+the body nor the caller's executor passes to a worker.
+Group keeps its join list at one stable address in an ArcPointer. Only
+the invoking thread registers workers. Reserve their join rights
 before launch. Join every accepted worker before releasing any loan
 or parent environment, even on body failure. The first failed worker
 in registration order supplies the single group cleanup failure. It
@@ -441,10 +450,14 @@ are optional once another worker can drain the queue.
 The empty file `src/native/__init__.mojo` marks the Mojo package.
 Check its exact location, zero length and signed digest. It supplies
 no value. Every native body needs a value import from a header.
+Keep device access, atomics and collectives with their allocation and
+coordinate types in `gpu_memory.mojo`. They share `Note`, `View` and `Room`.
 
 Use the section 8 companion modules at the ordinary native declaration.
 Source declarations own the closed types, permissions and calling thread.
-The target passes the selected caller executor. The native provider never
+The target passes the selected caller executor after all declared inputs.
+Executor reservation reads that trailing argument on the calling thread,
+including a worker with its own executor. The native provider never
 creates a second executor. The following replaces the corresponding
 special cases in sections 4, 6 and 11 as their users migrate.
 
@@ -500,3 +513,33 @@ Keep the last failure across the entire drain. After releasing the registry,
 end_thread raises that failure. A dedicated thread publishes its final
 outcome to join only after the drain. A foreign thread has no caller and
 reports an unhandled failure only after all ends have run.
+
+## 13. GPU device operations
+
+Implement the [GPU contract](../../../common/contracts/gpu.json) in
+`src/gpu.ts` over Mojo device primitives. Keep the queue, allocation,
+view, room, point, graph and pin on the program thread. Read properties
+once when opening the queue. Preserve allocation identity across subviews.
+Only form a device address for nonempty storage. Retain every referenced
+allocation and frozen upload through graph destruction or completion.
+
+Checkpoint records an event after all earlier copies and fault snapshots.
+Claim on the owner partitions snapshots at the point's sequence number.
+Keep Entries, including issued pins, clock buffers and retained device
+graphs, on the owner. Send only the event wait. Synchronize returns
+proof of completion for that event. Inspect checks the match on the
+owner and reads the first code, place and optional stamp. On any other
+exit drain the event before releasing entries. Publish snapshots only
+after successful fault copy and reset. A recording failure leaves all
+submitted owners with the stream for retry or shutdown. The caller in
+common owns the subscription, failure mapping, timing and materialization.
+Each Point owns a single wait cell. Serialize synchronization of that
+event across workers and abandonment. Entries retain the Point. Its last
+owner clears the event in the locked cell, so a retained worker right
+can only release an empty cell after that. Stream dependencies use the
+original event on the owner without a host wait.
+
+Graph capture borrows the callback for one synchronous build and restores
+the queue on either exit. The adapter supplies any required executor loan.
+No native capture input or retained graph stores the executor. Test the contract and compile the host operations
+without launching device work.

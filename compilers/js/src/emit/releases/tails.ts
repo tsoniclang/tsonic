@@ -1,3 +1,4 @@
+import { Closed } from "../frame/closed.js";
 import { IdList } from "@base/identity/list";
 import {
     type ActionId,
@@ -40,7 +41,7 @@ function remaining(frame: mut<Frame>, source: Source, parts: RemainingParts): vo
         return;
     }
     const value = slotValue(frame, source, parts.source);
-    const end = released(frame.link, source.program, source.layout, type, value);
+    const end = released(frame.link, new Closed(source.program, source.layout, frame.executor), type, value);
     frame.statement(new Evaluate(end));
 }
 
@@ -187,7 +188,12 @@ function statement(frame: mut<Frame>, flags: Flags, id: ActionId, context: Reaso
         const result = work.result;
         if (is<Value>(result) && source.ends(result.type, result.slot)) {
             const value = slotValue(frame, source, result.slot);
-            const end = released(frame.link, source.program, source.layout, result.type, value);
+            const end = released(
+                frame.link,
+                new Closed(source.program, source.layout, frame.executor),
+                result.type,
+                value,
+            );
             frame.statement(new Evaluate(end));
         }
     }

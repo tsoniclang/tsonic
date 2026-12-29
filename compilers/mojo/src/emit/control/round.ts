@@ -7,15 +7,12 @@ import type { OperationId } from "@core/operations/operation";
 import type { Slot, SlotId } from "@core/storage/slot";
 import { Error, is, move, type mut, type uint32 } from "@platform/core";
 import { appendRow, createList, editRow, type List, popRow, rowCount } from "@platform/list";
-import { Call } from "@core/operations/call";
 import { Borrow } from "@core/operations/transfer";
 import { ElementStep } from "@core/storage/place";
-import type { InstanceKey } from "@core/storage/key";
 import { encodePosition, forwardPosition } from "../values/position.js";
 import { returnedPosition } from "../../selection/paths.js";
 import { slotValue } from "../values/place.js";
 import { constantValue } from "../values/constant.js";
-import { raises } from "../../layout/raising.js";
 import { concat, decimal } from "../../platform/format.js";
 import { runtimeFailure, runtimeWalk } from "../../runtime/catalog.js";
 import { Binding } from "../../tree/binding.js";
@@ -61,7 +58,7 @@ import { infallible } from "../releases/handler.js";
 import { movedOut } from "../slots/moved.js";
 import { give, resultValue, taken, whole } from "../slots/operand.js";
 import type { Variables } from "../slots/variable.js";
-import { contentType, loopParameter, storeType, typeOf1 } from "../types/typing.js";
+import { contentType, frameArgument, frameParameter, storeType } from "../types/typing.js";
 import { negated } from "./control.js";
 import { roundOf } from "./finalizer.js";
 import type { Jumps } from "./jump.js";
@@ -152,7 +149,7 @@ function local(frame: mut<Frame>, text: string, type: Id<Type>, value: Expressio
 
 function pending(frame: mut<Frame>, name: string): ExpressionId {
     const failure = frame.link.runtimeType(runtimeFailure);
-    const type = typeOf1(frame.link, intrinsicOptional, failure);
+    const type = frame.link.typeOf1(intrinsicOptional, failure);
     const none = frame.link.tree.expressions.add(absent);
     return local(frame, name, type, none);
 }
@@ -207,7 +204,8 @@ function changed(frame: mut<Frame>, place: ExpressionId, value: ExpressionId): v
 // consumer failure here and return the same stop bit as an ordinary exit.
 function wrapper(frame: mut<Frame>, source: Source, walk: Walk, work: Id<Binding>, round: Round): ExpressionId {
     let inputs = new IdList<Parameter>();
-    const loop = loopParameter(frame.link, inputs);
+    const loan = frame.link.layout.releaseLooped(source.slot(walk.source).type);
+    const loop = frameParameter(frame.link, inputs, loan);
     const item = argument(frame, source, walk, inputs);
     const fn = reference(frame.link.tree, work);
     const call = invoke2(frame.link.tree, fn, loop, item);
@@ -259,10 +257,8 @@ class Boundary {
 // A relay already has the visitor of the caller. Do not wrap it again.
 function callRun(frame: mut<Frame>, source: Source, walk: Walk, round: Boundary, visit: ExpressionId): ExpressionId {
     const sequence = whole(frame, source, walk.source);
-    const loop = frame.loop;
-    if (loop === null) {
-        throw new Error("A sequence consumer needs its loop");
-    }
+    const loan = frame.link.layout.releaseLooped(source.slot(walk.source).type);
+    const loop = frameArgument(frame.link, frame.loop, loan);
     const maker = walk.maker;
     if (maker === null && walk.relay !== null) {
         const consume = member(frame.link.tree, sequence, "consume");
@@ -371,7 +367,11 @@ export class Round {
         const route = number(frame, "route");
         const exit = number(frame, "leaving");
         let inputs = new IdList<Parameter>();
-        frame.loop = loopParameter(frame.link, inputs);
+        const loan = frame.link.layout.releaseLooped(source.slot(walk.source).type);
+        const executor = frameParameter(frame.link, inputs, loan);
+        if (loan) {
+            frame.loop = executor;
+        }
         const item = argument(frame, source, walk, inputs);
         this.inputs = move(inputs);
         frame.delivery = new Delivery(loop.mark, walk.source, item, route, exit);
@@ -439,7 +439,7 @@ function propagate(frame: mut<Frame>, source: Source, scopes: Scopes, error: Exp
     const body = frame.link.tree.block(path);
     const check = new If(failed, body, null);
     if (
-        raises(source.code) ||
+        source.layout.selected.failures.body(source.body) ||
         scopes.protectedBody() ||
         frame.suspends() ||
         frame.delivery !== null ||
@@ -522,7 +522,7 @@ export function leaveBody(
     result: SlotId | null,
 ): void {
     if (source.returnsPosition && result !== null) {
-        const path = returnedPosition(source.code, id);
+        const path = returnedPosition(source.layout.selected, source.body, source.code, id);
         if (path === null) {
             throw new Error("A position return without its granting borrow");
         }
@@ -530,9 +530,10 @@ export function leaveBody(
             frame.pop();
         }
         const from = source.code.body.row(path.grant).operation;
-        if (path.forward !== null && is<Call>(from) && is<Id<InstanceKey>>(from.target)) {
+        const callee = path.callee;
+        if (path.forward !== null && callee !== null) {
             const value = slotValue(frame, source, path.forward);
-            const forwarded = forwardPosition(frame.link, source.body, id, from.target.position, value);
+            const forwarded = forwardPosition(frame.link, source.body, id, callee.position, value);
             return complete(frame, source, id, forwarded, result);
         }
         if (!is<Borrow>(from)) {

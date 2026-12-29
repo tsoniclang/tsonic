@@ -1,6 +1,6 @@
-import type { Plan } from "@command/project/plan";
+import type { Sources } from "./source";
 import { relative } from "node:path";
-import { type RawSources, rawTarget, projectPath } from "./raw";
+import { rawTarget, projectPath } from "./raw";
 import { isFile } from "@command/package/sources";
 import type { Output } from "@command/output/output";
 import type { ForeignLink } from "@source/external";
@@ -30,7 +30,7 @@ export function image(
     if (archive === null) {
         return null;
     }
-    if (seen.has(archive)) {
+    if (seen.containsKey(archive)) {
         return seen[archive];
     }
     const suffix = system === "linux" ? ".so" : ".dylib";
@@ -38,7 +38,7 @@ export function image(
     if (end === null || !archive.endsWith(".a")) {
         throw new Error("Expected an archive ending in .a");
     }
-    const file = archive.slice(archive.start, end) + suffix;
+    const file = archive.slice(archive.start(), end) + suffix;
     if (!isFile(file) || realpathSync(file) !== file) {
         throw new Error("Missing regular companion image " + file);
     }
@@ -51,36 +51,32 @@ export function image(
 export function imageTargets(
     images: Map<uint32, string>,
     digest: string | null,
-    raw: RawSources,
-    sources: string[],
-    plan: Plan,
-    output: mut<Output>,
-): void {
+    sources: Sources,
+    folder: string,
+    project: string,
+): string {
     let seen = new Set<string>();
-    let rows: string[] = ["<Project>", "  <ItemGroup>"];
+    const file = projectPath(relative(folder, project));
+    const owner = "$([MSBuild]::NormalizePath(\u0060$(MSBuildThisFileDirectory)" + file + "\u0060))";
+    const condition = `Condition="'$(MSBuildProjectFullPath)' == '${owner}'"`;
+    let rows: string[] = ["<Project>", `  <ItemGroup ${condition}>`];
     for (const row of images) {
         const name = row.value;
-        if (!seen.add(name)) {
+        if (!seen.insert(name)) {
             continue;
         }
-        rows.add(
+        rows.push(
             `    <Content Include="$(MSBuildThisFileDirectory)native/${name}" Link="${name}" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />`,
         );
     }
-    rows.add("  </ItemGroup>");
-    if (sources.count !== 0) {
-        const folder = projectPath(relative(plan.output, plan.folder));
-        const owner = "$([MSBuild]::NormalizePath(\u0060$(MSBuildThisFileDirectory)" + folder + "\u0060))";
-        rows.add(`  <ItemGroup Condition="'$(MSBuildProjectDirectory)' == '${owner}'">`);
-        for (const source of sources) {
-            const path = projectPath(relative(plan.output, source));
-            rows.add(`    <Compile Include="$(MSBuildThisFileDirectory)${path}" />`);
-        }
-        rows.add("  </ItemGroup>");
+    for (const source of sources.extra) {
+        const path = projectPath(relative(folder, source));
+        rows.push(`    <Compile Include="$(MSBuildThisFileDirectory)${path}" />`);
     }
-    if (digest !== null || raw.files.count !== 0) {
-        rawTarget(rows, digest, raw, plan.output);
+    rows.push("  </ItemGroup>");
+    if (digest !== null || sources.raw.files.len() !== 0) {
+        rawTarget(rows, digest, sources.raw, folder, condition);
     }
-    rows.add("</Project>");
-    output.text("Tsonic.targets", rows.join("\n") + "\n");
+    rows.push("</Project>");
+    return rows.join("\n") + "\n";
 }

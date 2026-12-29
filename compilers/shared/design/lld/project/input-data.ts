@@ -9,8 +9,8 @@ import type { InputBytes } from "../platform/input.js";
 import { type List } from "../platform/list.js";
 import { Route } from "../source/catalog.js";
 import type { AnalysisLimits, EvaluationLimits, SourceLimits } from "../source/limits.js";
-import type { ItemForm } from "../source/items.js";
-import type { Statement } from "../source/facts.js";
+import type { ItemForm, NativeBinding } from "../source/items.js";
+import type { NativeSlots, Statement } from "../source/facts.js";
 import { type DriverInput, type ModuleKey, SourcePaths } from "../source/project.js";
 
 export class ItemInput {
@@ -82,6 +82,7 @@ export class DescribedInput {
     readonly native: string;
     readonly content: string;
     items: List<ItemInput>;
+    bindings: List<NativeBinding>;
     references: List<ReferenceInput>;
     omissions: List<OmissionInput>;
 
@@ -150,6 +151,16 @@ export class InputLimits {
     }
 }
 
+// Null denotes a file's required target. Otherwise the key names a path or library address it can serve.
+export class TargetInput implements ImplicitlyCopyable {
+    readonly key: ModuleKey;
+    readonly library: boolean | null;
+    readonly target: string;
+    constructor(key: ModuleKey, library: boolean | null, target: string) {
+        design();
+    }
+}
+
 export class Refusal {
     readonly owner: string;
     readonly text: string;
@@ -163,14 +174,16 @@ export class Refusal {
 }
 
 export class ProjectInput {
+    slots: NativeSlots | null;
     ending: string | null;
     readonly application: boolean;
     limits: InputLimits;
     inputs: List<SourceInput>;
     roots: List<ModuleKey>;
+    includes: List<ModuleKey>;
     drivers: List<DriverInput>;
     mappings: List<Route>;
-    restrictions: List<ModuleKey>;
+    targets: List<TargetInput>;
     refusals: List<Refusal>;
     ambients: List<AmbientInput>;
     slashes: List<SlashInput>;
@@ -181,6 +194,10 @@ export class ProjectInput {
     late: string | null;
 
     constructor(application: boolean) {
+        design();
+    }
+
+    nativeSlots(this: mut<ProjectInput>, slots: NativeSlots | null): void {
         design();
     }
 
@@ -204,6 +221,10 @@ export class ProjectInput {
         design();
     }
 
+    include(this: mut<ProjectInput>, key: ModuleKey): void {
+        design();
+    }
+
     driver(this: mut<ProjectInput>, input: DriverInput): void {
         design();
     }
@@ -215,7 +236,7 @@ export class ProjectInput {
     mapping(this: mut<ProjectInput>, route: Route): void {
         design();
     }
-    restrict(this: mut<ProjectInput>, key: ModuleKey): void {
+    target(this: mut<ProjectInput>, row: TargetInput): void {
         design();
     }
 

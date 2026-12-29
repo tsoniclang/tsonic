@@ -4,7 +4,7 @@
         "result": "uint32",
         "fails": true,
         "reenters": false,
-        "thread": "program",
+        "thread": "any",
         "requires": "nothing",
         "reason": "A named IPv6 zone denotes a current OS interface index.",
         "demand": "common/src/network/address.ts#scopeIndex"

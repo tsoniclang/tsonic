@@ -4,10 +4,25 @@
 
 Follow shared part 21 section 12 and the [author tool](../../../tools/bridge/design/HLD.md).
 C# and Mojo pin one installation of `@tsonic/service` at 0.3.0. It supplies
-`service:`. Rust and JavaScript do not depend on it. This package never
-imports common. One checked Rust project supplies the public operations.
-Keep the generator independent of the platform. Its checked export and
-failure plans govern the readers, signatures, lifetimes and errors.
+`service:`. Rust and JavaScript do not depend on it. The generated
+reader package pins each consuming platform at the tool version for
+`platform:diagnostics`. Its private wire module encodes text and strictly
+decodes UTF-8. Neither readers nor their support modules import common.
+
+One checked Rust project supplies the public operations. Its producer
+uses the existing common implementations for child processes, file
+watches, signals, process settings and OS queries. The restriction on
+reader imports applies only to the generated package. Keep the
+generator independent of the platform. The checked exports, roles and
+shapes govern the readers, signatures, lifetimes and errors.
+
+The bridge lends one owner to concurrent readers through Rust `Arc<T>`.
+Keep its Send and Sync bounds. Handle and WatchState declare both
+capabilities and the compiler checks their fields, including the mutexes
+around the child, pending files and watch tree. Endpoint and Lease carry
+the native I/O promises. TerminalState supplies the same capabilities
+under [terminal ownership](../../platform/rust/design/process-service.md).
+A missing proof prevents the shared table from compiling.
 
 ## Selection
 
@@ -47,6 +62,18 @@ of a lease has the same thread rule as its acquisition. Preserve the checked thr
 through each private reader. Require a complete valid mapping even for
 an operation allowed on any thread. Check every projected symbol against
 the selection and compile a restricted worker call beside a permitted one.
+
+Only process exit, changing the working directory, credentials, group
+membership, terminal state and replacement of the file mask require the
+program thread. Check the complete restricted set in the service test.
+In particular, workers can create channels, use sockets, observe the
+file mask and manage subscriptions under the process signal lock.
+
+Use separate producer entries for fileMask() and replaceMask(mask).
+A thread rule belongs to a function and cannot vary with a nullable
+argument. The two public umask overloads keep their signatures and
+share the same mask lock. On Darwin the read restores the saved value
+before releasing the lock.
 
 ## Staging
 
@@ -88,7 +115,10 @@ accepting a release.
 ## Build procedure
 
 Call `createProducer` in `producer.mjs` with a fresh path. Install the
-pinned inputs from its manifest in that project.
+pinned inputs from its manifest in that project. In that fresh install
+resolve the platform's Cargo dependency to the sibling Rust runtime.
+Use this single runtime for both the platform and the producer, including
+the failure type. Keep the distributed platform manifest unchanged.
 Use the [author command](../../../tools/bridge/README.md) to emit the writer manifest,
 project graph and Rust sources together. In a clean checkout on each
 system import `prepareService` from `stage.mjs` and call it with the
@@ -156,7 +186,7 @@ operations after the synchronous walk passes. In the same package select
 programArguments, executablePath, changeDirectory, abortProgram,
 finishProgram, processNumber, identityNumber, signalProcess, setNumber,
 groupNumbers, setSupplementary, initializeGroups, addressLimit,
-resourceNumbers, taskSnapshot, fileMask and accountNumber in process.
+resourceNumbers, taskSnapshot, fileMask, replaceMask and accountNumber in process.
 Select date zone. Use the supplier declarations for Resources, TaskInfo
 and Zone. Do not import
 the platform in the consumer. Track each group once in selection.mjs.
@@ -198,8 +228,10 @@ compiler and writer. Put the author inputs outside the release list.
 The private producer depends on common. For process and bridge/signal
 bind platform signalSource to common:process/native-code.nativeCode.
 Both exported forms take only number of type int32. In process return
-the service Endpoint. In bridge/signal return the fresh int32 descriptor
-and re-export that reader from transfer. Only process exports
+the service Endpoint. Only bridge/signal imports signalDescriptor from
+common:process/subscriptions. It uses the same process registration as
+the local endpoint and returns the fresh int32 descriptor. Re-export
+that reader from transfer. Only process exports
 releaseSignal. Both sources and the release take their thread rules from
 the matching process contract. The classifier can run inside the
 subscription. No callback or additional dependency reaches the reader.
@@ -291,6 +323,14 @@ different checked project. Never infer the expected tag from the result
 under test. Keep this test input outside the installed consumer package.
 
 ## Child, watch and parent transfers
+
+In `common:child_process/bridge`, construct the child handle from
+the request. Keep the unclaimed files in its private slot. Claim
+the slot once under the mutex, then adopt the files into ports or
+transfer the descriptors as numbers. Retiring the handle closes
+unclaimed files. Only the selected platform operations expose the
+native file type. The public surface of `common:io` deals in
+endpoints and leases.
 
 The descriptor consumer imports these three operations from
 `service:transfer`. The public names Plan and Launch below belong to that

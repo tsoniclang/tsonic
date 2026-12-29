@@ -18,12 +18,12 @@ function name(args: string[], output: string): string {
     const action = output === "void";
     let fields: string[] = [];
     for (const arg of args) {
-        fields.add(arg);
+        fields.push(arg);
     }
     if (!action) {
-        fields.add(output);
+        fields.push(output);
     }
-    const suffix = fields.count === 0 ? "" : `<${fields.join(", ")}>`;
+    const suffix = fields.len() === 0 ? "" : `<${fields.join(", ")}>`;
     return "global::System." + (action ? "Action" : "Func") + suffix;
 }
 
@@ -43,14 +43,14 @@ export function delegateName(program: Program, id: TypeId): string | null {
         const parameterType = program.types.parameterType(id, i);
         const parameterAccess = program.types.parameterAccess(id, i);
         if (parameterAccess.read() && optionalText(program, parameterType) !== null) {
-            args.add("string?");
+            args.push("string?");
             continue;
         }
         const part = transport(program, parameterType);
         if (part === null || parameterAccess.mutable() || part.keyword === "void") {
             return null;
         }
-        args.add(spelling(part));
+        args.push(spelling(part));
     }
     return name(args, spelling(result));
 }
@@ -98,7 +98,7 @@ function singleMethod(program: Program, id: TypeId, consuming: boolean): Transpo
         if (part === null || part.keyword === "void") {
             return null;
         }
-        args.add(spelling(part));
+        args.push(spelling(part));
     }
     let type = new Type("global::Tsonic.Runtime.Binding");
     type.borrowed = true;
@@ -199,7 +199,7 @@ export function callback(
     return slot;
 }
 
-class Results {
+export class Results {
     active: Set<uint32>;
     position: uint32;
     calls: DelegateCall[];
@@ -215,7 +215,7 @@ class Results {
             const part = transport(program, id);
             return part === null ? null : new Transport(part, part, 0, spelling(part));
         }
-        if (!this.active.add(id.position) || !program.types.resultBinding(id).access.value()) {
+        if (!this.active.insert(id.position) || !program.types.resultBinding(id).access.value()) {
             return null;
         }
         let args: string[] = [];
@@ -237,8 +237,8 @@ class Results {
                 if (parameterAccess.read()) {
                     scalar.mode = "in ";
                 }
-                args.add(scalar.native);
-                inputs.add(scalar);
+                args.push(scalar.native);
+                inputs.push(scalar);
             } else {
                 if (!rule.stated || rule.refusal !== null) {
                     return null;
@@ -247,21 +247,21 @@ class Results {
                 if (slot === null) {
                     return null;
                 }
-                args.add(slot.native);
-                inputs.add(slot);
+                args.push(slot.native);
+                inputs.push(slot);
             }
         }
         const output = this.result(program, program.types.resultType(id), rules);
         if (output === null) {
             return null;
         }
-        if (args.count > 16) {
+        if (args.len() > 16) {
             return null;
         }
         const native = name(args, output.native);
         let call = new DelegateCall(id.position, native, output);
         call.inputs = move(inputs);
-        this.calls.add(move(call));
+        this.calls.push(move(call));
         const binding = new Type("global::Tsonic.Runtime.Binding");
         let value = new Transport(binding, binding, 0, native);
         value.conversion = "Delegate";
@@ -274,14 +274,12 @@ export function delegateResult(
     layout: mut<Layout>,
     id: TypeId,
     rules: InputRules,
-    calls: mut<DelegateCall[]>,
+    search: mut<Results>,
 ): Transport | null {
     const field = member(program, id);
     if (field === null && !program.types.kind(id).same(kindCallable)) {
         return null;
     }
-    let search = new Results();
     const value = search.result(program, field ?? id, rules);
-    calls = replace(search.calls, []);
     return field === null ? value : record(layout, program, id, value);
 }

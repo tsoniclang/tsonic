@@ -1,5 +1,8 @@
 /** [lld]
  * Owns: Read-only target queries during lowering for a reserved instance
+ * Only a stored argument returned by its receiver can supply a stored callback.
+ * The checked task.suspend driver constructs the resume function locally.
+ * No foreign supplier enters through its registration input.
  * Excludes: Discovery of new instances
  */
 
@@ -104,6 +107,8 @@ export class ResolvedTargets implements Targets {
     }
 }
 
+// A stored receiver parameter returned as itself is data from the program.
+// A concrete callback in the declaration still comes from the host, even at the same closed type.
 export function supplies(headers: Headers, demand: Demand, external: ExternalId): boolean {
     design();
 }

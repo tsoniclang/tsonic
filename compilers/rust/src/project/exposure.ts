@@ -8,7 +8,7 @@ import type { Program } from "@program/rows/program";
 import type { TypeNames } from "@program/types/public-names";
 import type { TypeId } from "@types/rows/type-rows";
 import { Forms, valueType } from "../emit/types/typing.js";
-import { kindSequence, kindAsyncSequence, kindCallable, kindMap } from "@types/domains/domains";
+import { kindSequence, kindAsyncSequence, kindCallable } from "@types/domains/domains";
 import type { ClassLayout, InterfaceLayout } from "@core/storage/layout";
 import { concat, decimal } from "../platform/format.js";
 import { nativeOwner } from "../layout/class.js";
@@ -49,9 +49,6 @@ function projection(program: Program, names: TypeNames, type: TypeId, layout: La
             const home = program.module(program.site(view.origin).module);
             return new Projection(type, home, concat(view.name, suffix), viewName(type), "interface");
         }
-    }
-    if (program.types.kind(type).same(kindMap)) {
-        return null;
     }
     const alias = names.alias(type);
     const home = alias === null ? null : program.module(program.site(alias.origin).module);

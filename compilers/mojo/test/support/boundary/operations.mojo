@@ -1,3 +1,63 @@
+# The joined harness runs a single boundary case at a time, including its repeated calls.
+from std.ffi import _Global
+from std.os import abort
+
+
+def _emptyCount() -> Optional[List[Int32]]:
+    return None
+
+
+comptime _Count = _Global["tsonic.test.boundary.count", _emptyCount]
+
+
+def record(n: Int32):
+    try:
+        ref count = _Count.get_or_create_ptr()[]
+        if not count:
+            count = List[Int32]()
+        count.value().append(n)
+    except error:
+        abort(String(error))
+
+
+def notes() -> List[Int32]:
+    try:
+        ref count = _Count.get_or_create_ptr()[]
+        if count:
+            return count.take()
+        return List[Int32]()
+    except error:
+        abort(String(error))
+
+
+def drain() -> Int32:
+    var n: Int32 = 0
+    for value in notes():
+        n += value
+    return n
+
+
+def failClose() raises:
+    record(1)
+    raise Error("close")
+
+
+def magnitude(n: Int32) -> Int32:
+    return abs(n)
+
+
+def truth(flag: Bool) -> Bool:
+    return flag
+
+
+@fieldwise_init
+struct B(ImplicitlyCopyable, Movable):
+    var n: Int32
+
+    def value(self) -> Int32:
+        return self.n
+
+
 def size(path: String) -> Int32:
     var length: Int32 = 0
     for byte in path.as_bytes():
@@ -110,11 +170,11 @@ struct Conn(Movable):
     def __init__(out self):
         self.active = True
 
-    def go(self, mut count: Count):
-        record(count, 1)
+    def go(self):
+        record(1)
 
-    def close(deinit self, mut count: Count):
-        record(count, 10)
+    def close(deinit self):
+        record(10)
 
 
 struct Deque[T: Movable & Deinitable](Movable):

@@ -5,7 +5,8 @@ import { emit } from "./source.mjs";
 
 for (const exposed of [false, true]) {
     test("recursive delegation runs without nested frames, public maker = " + exposed, () => {
-        const { project, diagnostic } = emit(`
+        const { project, diagnostic } = emit(`import { Sequence } from "lang:sequences";
+
             function* branch(n: owned<int32>): Sequence<int32> {
                 if (n > 0) { yield n; yield* branch(n - 1); }
             }
@@ -29,7 +30,7 @@ for (const exposed of [false, true]) {
             `
 ${heap}
 fn main() {
-    tsonic_runtime::start::enter(|| {
+    library::case_driver::finish(async {
         let before = heap::REQUESTED.load(Relaxed);
         assert_eq!(library::read(4, false)?, 4321);
         assert_eq!(library::read(4, true)?, 4);
@@ -38,7 +39,7 @@ fn main() {
             exposed
                 ? `
         use tsonic_runtime::sequence::Advance;
-        let mut xs = unsafe { library::outer(4)?.transfer() };
+        let mut xs = unsafe { library::outer(4).transfer() };
         for n in [4, 3, 2, 1] {
             let Advance::Item(rest, item) = xs.next() else { panic!() };
             assert_eq!(item, n);
@@ -55,7 +56,8 @@ fn main() {
 }
 
 test("recursive changed items keep a finite Rust consumer type", () => {
-    const { project, diagnostic } = emit(`
+    const { project, diagnostic } = emit(`import { Sequence } from "lang:sequences";
+
         function* levels(n: owned<int32>): Sequence<int32> {
             if (n === 0) yield 1;
             else for (const x of levels(n - 1)) yield x + 1;
@@ -69,7 +71,7 @@ test("recursive changed items keep a finite Rust consumer type", () => {
         project,
         `
 fn main() {
-    tsonic_runtime::start::enter(|| {
+    library::case_driver::finish(async {
         assert_eq!(library::read(7)?, 8);
         Ok(())
     }).unwrap();
@@ -78,7 +80,8 @@ fn main() {
 });
 
 test("an infallible async advance still routes close through finally", () => {
-    const { project, diagnostic } = emit(`
+    const { project, diagnostic } = emit(`import { AsyncSequence } from "lang:sequences";
+
         async function* rows(): AsyncSequence<int32> {
             try { yield 1; } finally { let done: boolean = true; }
         }
@@ -101,8 +104,8 @@ test("an infallible async advance still routes close through finally", () => {
         project,
         `
 fn main() {
-    tsonic_runtime::start::finish(async {
-        let value = library::sum()?.wait().await;
+    library::case_driver::finish(async {
+        let value = library::sum(&library::case_driver::Executor)?.wait().await;
         assert!(matches!(value, tsonic_runtime::task::Delivery::Delivered(2)));
         Ok(())
     }).unwrap();
@@ -111,7 +114,8 @@ fn main() {
 });
 
 test("an early return routes release failure to the catch enclosing the released scope", () => {
-    const { project, diagnostic } = emit(`
+    const { project, diagnostic } = emit(`import { AsyncSequence } from "lang:sequences";
+
         export async function pump(source: owned<AsyncSequence<int32>>, stop: boolean): Task<void> {
             try {
                 if (stop) return;
@@ -125,7 +129,7 @@ test("an early return routes release failure to the catch enclosing the released
         `
 use tsonic_runtime::{fault, Owned, TryRelease, task::Delivery::*, sequence::async_sequence};
 fn main() {
-    tsonic_runtime::start::finish(async {
+    library::case_driver::finish(async {
         for stop in [true, false] {
             let stream = async_sequence(|items| async move {
                 if let Closed(_) = items.start().await {
@@ -137,7 +141,7 @@ fn main() {
                 Closed(Err(fault::bounds("iterator")))
             });
             let source = Owned::new(stream, TryRelease::try_release);
-            let answer = library::pump(source, stop)?.wait().await;
+            let answer = library::pump(source, stop, &library::case_driver::Executor)?.wait().await;
             if stop { assert!(matches!(answer, Failed(error) if error.place() == "argument")); }
             else { assert!(matches!(answer, Delivered(()))); }
         }
@@ -148,7 +152,9 @@ fn main() {
 });
 
 test("a comptime choice assigns its result on every reachable Rust branch", () => {
-    const { project, diagnostic } = emit(`
+    const { project, diagnostic } = emit(`import { Plain } from "lang:capabilities";
+import { comptime } from "lang:comptime";
+
         function kind<T extends Plain>(): uint8 {
             return comptime(is<T>(uint8(0))) ? 1 : 0;
         }
@@ -156,11 +162,13 @@ test("a comptime choice assigns its result on every reachable Rust branch", () =
     `);
     assert.equal(diagnostic, null);
     const code = project.files.map(row => row.text).join("\n");
-    assert.match(code, /else \{\s*unreachable!\(\)/);
+    assert.doesNotMatch(code, /unreachable!\(\)/);
+    runClient(project, "fn main() { assert_eq!(library::read(), 1u8); }");
 });
 
 test("a failed continue releases the outer sequence only outside the retry handler", () => {
-    const { project, diagnostic } = emit(`
+    const { project, diagnostic } = emit(`import { Sequence } from "lang:sequences";
+
 function* items(n: owned<int32>): Sequence<int32> {
     try { yield n; } finally { if (n < 0) throw new Error("close"); }
 }
@@ -192,14 +200,14 @@ export function retry(n: int32): int32 {
     const retry = code.slice(code.indexOf("if let Err(ts0_error) = tsonic_runtime::TryRelease"));
     const end = "tsonic_runtime::TryRelease::try_release";
     const response = retry.slice(0, retry.indexOf(end, retry.indexOf(end) + 1));
-    assert.match(response, /break 'catch\d+ error/);
+    assert.match(response, /break 'catch\d+ ts0_error;/);
     const request = retry.slice(response.length, retry.indexOf("break 'step"));
     assert.match(request, /try_release[^]*try_release[^]*return Err\(ts0_error\)/);
     runClient(
         project,
         `
 fn main() {
-    tsonic_runtime::start::enter(|| {
+    library::case_driver::finish(async {
         assert_eq!(library::retry(0)?, 0);
         assert_eq!(library::retry(7)?, 7);
         assert_eq!(library::retry(-1).unwrap_err().message().as_str(), "close");
@@ -210,7 +218,8 @@ fn main() {
 });
 
 test("a conditional yield uses the same producer from inside and outside the module", () => {
-    const { project, diagnostic } = emit(`
+    const { project, diagnostic } = emit(`import { Sequence } from "lang:sequences";
+
         export function* values(n: owned<int32>): Sequence<int32> {
             for (let i: int32 = 0; i < n; i += 1) if (i % 3 !== 0) yield i;
         }
@@ -232,7 +241,7 @@ test("a conditional yield uses the same producer from inside and outside the mod
         `
 ${heap}
 fn main() {
-    tsonic_runtime::start::enter(|| {
+    library::case_driver::finish(async {
         let before = heap::REQUESTED.load(Relaxed);
         assert_eq!(library::sum(1000)?, 332667);
         assert_eq!(heap::REQUESTED.load(Relaxed), before);
@@ -257,7 +266,8 @@ fn main() {
 });
 
 test("a yield followed by work or protected by finally retains its close path", () => {
-    const { project, diagnostic } = emit(`
+    const { project, diagnostic } = emit(`import { Sequence } from "lang:sequences";
+
         export function* values(n: owned<int32>): Sequence<int32> {
             for (let i: int32 = 0; i < n; i += 1) { yield i; yield n; }
         }
@@ -291,9 +301,9 @@ export async function run(bad: boolean): Task<int32> {
         project,
         `
 fn main() {
-    tsonic_runtime::start::finish(async {
+    library::case_driver::finish(async {
         for (bad, expected) in [(false, 4), (true, 5)] {
-            let value = library::run(bad)?.wait().await;
+            let value = library::run(bad, &library::case_driver::Executor)?.wait().await;
             assert!(matches!(value, tsonic_runtime::task::Delivery::Delivered(n) if n == expected));
         }
         Ok(())
@@ -303,7 +313,8 @@ fn main() {
 });
 
 test("direct traversal keeps both yields and a failing finalizer at early close", () => {
-    const { project, diagnostic } = emit(`
+    const { project, diagnostic } = emit(`import { Sequence } from "lang:sequences";
+
         function* pair(fail: owned<boolean>): Sequence<int32> {
             try { yield 7; yield 11; }
             finally { if (fail) throw new Error("closing"); }
@@ -326,11 +337,11 @@ test("direct traversal keeps both yields and a failing finalizer at early close"
         project,
         `
 fn main() {
-    tsonic_runtime::start::enter(|| {
+    library::case_driver::finish(async {
         for stop in [true, false] {
             for fail in [true, false] {
                 let n = if stop { 7 } else { 18 };
-                assert_eq!(library::sum(stop, fail)?, if fail { -n } else { n });
+                assert_eq!(library::sum(stop, fail), if fail { -n } else { n });
             }
         }
         Ok(())
@@ -340,38 +351,42 @@ fn main() {
 });
 
 test("direct rounds resume return, error and labelled continue after the matching close", () => {
-    const { project, diagnostic } = emit(`
+    const { project, diagnostic } = emit(`import { Arc } from "common:arc";
+import { Atomic } from "common:atomic";
+import { Sequence } from "lang:sequences";
+import { drop } from "lang:classes";
+
         class Log { n: Atomic<int32>; constructor() { this.n = new Atomic<int32>(0); } }
-        function record(log: Shared<Log>, n: int32): void {
+        function record(log: Arc<Log>, n: int32): void {
             log.value.n.store(log.value.n.load() * 10 + n);
         }
         class ResultOwner {
-            log: Shared<Log>;
-            constructor(log: Shared<Log>) { this.log = copy(log); }
+            log: Arc<Log>;
+            constructor(log: Arc<Log>) { this.log = log.clone(); }
             @drop end(this: mut<ResultOwner>): void { record(this.log, 3); }
         }
-        function* rows(log: owned<Shared<Log>>, n: owned<int32>, fail: owned<boolean>): Sequence<int32> {
+        function* rows(log: owned<Arc<Log>>, n: owned<int32>, fail: owned<boolean>): Sequence<int32> {
             try { yield 1; yield 2; }
             catch (e) { record(log, 9); }
             finally { record(log, n); if (fail) throw new Error("close"); }
         }
-        function first(log: Shared<Log>, fail: boolean): ResultOwner {
-            for (const item of rows(copy(log), 2, fail)) {
+        function first(log: Arc<Log>, fail: boolean): ResultOwner {
+            for (const item of rows(log.clone(), 2, fail)) {
                 try { return new ResultOwner(log); }
                 finally { record(log, 1); }
             }
             throw new Error("empty");
         }
         export function run(mode: int32, fail: boolean): int32 {
-            const log = new Shared<Log>(new Log());
+            const log = new Arc<Log>(new Log());
             try {
                 if (mode === 0) { const result = first(log, fail); }
                 if (mode === 1) {
-                    for (const item of rows(copy(log), 2, fail)) throw new Error("body");
+                    for (const item of rows(log.clone(), 2, fail)) throw new Error("body");
                 }
                 if (mode === 2) {
-                    outer: for (const item of rows(copy(log), 4, false)) {
-                        for (const inner of rows(copy(log), 2, fail)) {
+                    outer: for (const item of rows(log.clone(), 4, false)) {
+                        for (const inner of rows(log.clone(), 2, fail)) {
                             record(log, item);
                             continue outer;
                         }
@@ -389,7 +404,7 @@ test("direct rounds resume return, error and labelled continue after the matchin
         project,
         `
 fn main() {
-    tsonic_runtime::start::enter(|| {
+    library::case_driver::finish(async {
         assert_eq!(library::run(0, false)?, 123);
         assert_eq!(library::run(0, true)?, 1235);
         assert_eq!(library::run(1, false)?, 26);
@@ -403,7 +418,8 @@ fn main() {
 });
 
 test("a consuming round relays only an unchanged item and continues at the first unclaimed one", () => {
-    const { project, diagnostic } = emit(`
+    const { project, diagnostic } = emit(`import { Sequence } from "lang:sequences";
+
         export function* relay(xs: owned<Sequence<int32>>): Sequence<int32> {
             yield* move(xs);
         }
@@ -428,7 +444,7 @@ test("a consuming round relays only an unchanged item and continues at the first
 use std::cell::Cell;
 use tsonic_runtime::{Owned, TryRelease, sequence::{sequence, Advance}, task::Delivery::*};
 fn main() {
-    tsonic_runtime::start::enter(|| {
+    library::case_driver::finish(async {
         for changed in [false, true] {
             for (stop, fail) in [(false, false), (true, false), (true, true)] {
                 let events = std::rc::Rc::new(Cell::new(0));
@@ -450,7 +466,7 @@ fn main() {
                 let input = Owned::new(rest, TryRelease::try_release);
                 let stream = if changed { library::plus(input) } else { library::relay(input) };
                 assert_eq!(events.get(), 1);
-                let result = library::read(stream?, stop);
+                let result = library::read(stream, stop);
                 if fail { assert_eq!(result.unwrap_err().place(), "inner"); }
                 else { assert_eq!(result?, if stop { 2 + changed as i32 } else { 23 + 11 * changed as i32 }); }
                 assert_eq!(events.get(), if stop { 124 } else { 1235 });
@@ -480,9 +496,9 @@ test("a nested immediate task delivers once at each await including failure", ()
         project,
         `
 fn main() {
-    tsonic_runtime::start::finish(async {
+    library::case_driver::finish(async {
         for (bad, expected) in [(false, 4), (true, 5)] {
-            let result = library::run(bad)?.wait().await;
+            let result = library::run(bad, &library::case_driver::Executor)?.wait().await;
             assert!(matches!(result, tsonic_runtime::task::Delivery::Delivered(n) if n == expected));
         }
         Ok(())

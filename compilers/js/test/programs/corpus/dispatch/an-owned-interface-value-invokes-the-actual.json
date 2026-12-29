@@ -4,10 +4,10 @@
     "build"
   ],
   "files": {
-    "events.mjs": "\n        export function tile() { console.log(\"tile\"); }\n        export function unit() { console.log(\"unit\"); }\n    ",
-    "events.ts": "import { attr, native } from \"lang:attributes\";\nattr(native({ fails: false, reenters: false, thread: \"any\", requires: \"nothing\" }));\nexport declare function tile(): void;\nattr(native({ fails: false, reenters: false, thread: \"any\", requires: \"nothing\" }));\nexport declare function unit(): void;\n",
+    "record.js": "\n        export function tile() { console.log(\"tile\"); }\n        export function unit() { console.log(\"unit\"); }\n    ",
+    "events.ts": "import { tile as host_tile, unit as host_unit } from \"./record.js\";\nimport { attr, native } from \"lang:attributes\";\nattr(native({ binds: host_tile, fails: false, reenters: false, thread: \"any\", requires: \"nothing\" }));\nexport declare function tile(): void;\nattr(native({ binds: host_unit, fails: false, reenters: false, thread: \"any\", requires: \"nothing\" }));\nexport declare function unit(): void;\n",
     "main.ts": "\n            import { tile, unit } from \"./events.js\";\n            interface Shape { area(): int32; }\n            class Tile implements Shape {\n                area(): int32 { return 4; }\n                @drop release(this: mut<Tile>): void { tile(); }\n            }\n            class Unit implements Shape {\n                area(): int32 { return 1; }\n                @drop release(this: mut<Unit>): void { unit(); }\n            }\n            function finish(s: owned<Shape>): void { s.area(); }\n            export function main(): void { finish(new Tile()); finish(new Unit()); }\n",
-    "tsonic.json": "{\"main\":\"main.ts\",\"targets\":{\"js\":{}},\"source\":\".\",\"output\":\"out\"}"
+    "tsonic.json": "{\"main\":\"main.ts\",\"targets\":{\"js\":{}},\"source\":\".\",\"output\":\"out\",\"autoImport\":[\"lang:all\"]}"
   },
   "runs": [
     {
@@ -35,14 +35,14 @@
       ],
       "bindings": [
         {
-          "id": "project/events.ts#tile",
+          "id": "acee434fa0dd13161e7be2effc140110",
           "name": "tile",
-          "specifier": "../events.mjs"
+          "specifier": "../record.js"
         },
         {
-          "id": "project/events.ts#unit",
+          "id": "f661232169d72014132fff117e3ab58b",
           "name": "unit",
-          "specifier": "../events.mjs"
+          "specifier": "../record.js"
         }
       ]
     },

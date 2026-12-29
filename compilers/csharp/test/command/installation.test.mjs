@@ -1,20 +1,11 @@
 import { createHash } from "node:crypto";
 import assert from "node:assert/strict";
 import { execFileSync, spawnSync } from "node:child_process";
-import {
-    accessSync,
-    constants,
-    mkdirSync,
-    readFileSync,
-    realpathSync,
-    mkdtempSync,
-    symlinkSync,
-    writeFileSync,
-} from "node:fs";
-import { tmpdir } from "node:os";
+import { accessSync, constants, mkdirSync, readFileSync, realpathSync, symlinkSync, writeFileSync } from "node:fs";
+import { temporaryDirectory } from "../support/temporary.mjs";
 import { delimiter, join, relative, resolve } from "node:path";
 import test from "node:test";
-import { application } from "../support/project.mjs";
+import { application, sdkTargets } from "../support/project.mjs";
 
 const installation = process.env.TSONIC_CSHARP_INSTALL;
 test(
@@ -23,11 +14,11 @@ test(
         skip: !installation && "requires a staged native installation",
     },
     () => {
-        const cwd = mkdtempSync(join(tmpdir(), "installed csharp "));
+        const cwd = temporaryDirectory("installed csharp ");
         const home = resolve(installation);
         const command = join(home, "bin/tsonic-csharp");
         // MSBuild evaluates the SDK even for an application with no imports.
-        const tools = mkdtempSync(join(tmpdir(), "sdk only "));
+        const tools = temporaryDirectory("sdk only ");
         const sdk = process.env.PATH.split(delimiter)
             .map(dir => join(dir, "dotnet"))
             .find(file => {
@@ -61,12 +52,12 @@ test(
 
 test("the prepared SDK inspector works without invoking csc in check or build", async () => {
     const { runtimeSources } = await import("../../build/target.mjs");
-    const cwd = mkdtempSync(join(tmpdir(), "inspection "));
-    const runtime = mkdtempSync(join(tmpdir(), "runtime "));
+    const cwd = temporaryDirectory("inspection ");
+    const runtime = temporaryDirectory("runtime ");
     const command = resolve(process.env.TSONIC_CSHARP_COMMAND);
     const invoke = (action, env) =>
         spawnSync(process.execPath, [command, action], { cwd, env, encoding: "utf8", timeout: 60000 });
-    const tools = mkdtempSync(join(tmpdir(), "traced sdk "));
+    const tools = temporaryDirectory("traced sdk ");
     writeFileSync(
         join(tools, "dotnet"),
         '#!/bin/sh\nprintf "%s\\n" "$1" >> "$CALLS"\nPATH="$ORIGINAL" exec dotnet "$@"\n',
@@ -84,7 +75,8 @@ test("the prepared SDK inspector works without invoking csc in check or build", 
     writeFileSync(
         join(cwd, "src/main.ts"),
         `import { attr, native } from "lang:attributes";
-attr(native({thread:"any",requires:"nothing",fails:false,reenters:false}));
+import { main as ProviderApi } from "./main.cs";
+attr(native({binds:ProviderApi.read,thread:"any",requires:"nothing",fails:false,reenters:false}));
 declare function read(): int32;
 export function main(): void { const n = read(); }`,
     );
@@ -111,7 +103,7 @@ export function main(): void { const n = read(); }`,
 });
 
 test("the manifest records the portable compile image and the runtime image deployed by the SDK", () => {
-    const cwd = mkdtempSync(join(tmpdir(), "csharp runtime graph "));
+    const cwd = temporaryDirectory("csharp runtime graph ");
     const feed = join(cwd, "node_modules");
     const env = { ...process.env, NUGET_PACKAGES: join(cwd, "cache") };
     const run = (command, args) => execFileSync(command, args, { cwd, env, timeout: 60000, encoding: "utf8" });
@@ -147,7 +139,7 @@ ${pack ? `<ItemGroup><None Include="../../${runtime}" Pack="true" PackagePath="r
             ...(pack ? ["-o", feed] : []),
         ]);
     }
-    application(cwd);
+    application(cwd, { restore: false });
     const file = join(cwd, "Example.csproj");
     writeFileSync(
         file,
@@ -167,7 +159,7 @@ export function main(): void { if (Tools.Read() !== 2) throw new Error("portable
     );
     run("dotnet", ["restore", file, "--source", feed]);
     run(process.execPath, [resolve(process.env.TSONIC_CSHARP_COMMAND), "build"]);
-    run("dotnet", ["build", file, "-c", "Release", "--no-restore"]);
+    run("dotnet", ["build", file, "-c", "Release", "--no-restore", ...sdkTargets(cwd)]);
     const { references, runtimeId } = JSON.parse(readFileSync(join(cwd, "out/csharp/manifest.json"), "utf8"));
     const compile = hash("node_modules/portable/bin/Release/net11.0/Probe.dll");
     const deployed = hash(`bin/Release/net11.0/${rid}/Probe.dll`);
@@ -184,7 +176,7 @@ export function main(): void { if (Tools.Read() !== 2) throw new Error("portable
 });
 
 test("closed task links distinguish creation, validation on delivery and owner disposal", () => {
-    const cwd = mkdtempSync(join(tmpdir(), "csharp phases "));
+    const cwd = temporaryDirectory("csharp phases ");
     application(cwd);
     mkdirSync(join(cwd, "src"));
     writeFileSync(join(cwd, "tsonic.json"), JSON.stringify({ main: "src/main.ts", targets: ["csharp"] }));
@@ -198,10 +190,11 @@ export async function main(): Task<void> { const result = await read(); }`,
         put(
             "probe.ts",
             `import { attr, native } from "lang:attributes";
-attr(native({category:"owner", release:"platform"}),
+import { probe as Api, probe_Item as NativeItem } from "./probe.cs";
+attr(native({binds:NativeItem,category:"owner", release:"platform"}),
     {constructor:native({thread:"program",requires:"nothing",fails:false})});
 export declare class Item { private constructor(); }
-attr(native({thread:"program",requires:"nothing",fails:false,failslater:${later},failsclose:${close}}));
+attr(native({binds:Api.read,thread:"program",requires:"nothing",fails:false,failslater:${later},failsclose:${close}}));
 export declare function read(): Task<${type}>;`,
         );
         put(
@@ -240,11 +233,14 @@ public static class probe {
         .map(file => readFileSync(join(out, file), "utf8"))
         .join("\n");
     assert.match(code, /\.Import\(.*read\(\), static x => x, false\)/);
-    execFileSync("dotnet", ["run", "--project", "Example.csproj", "-c", "Release"], { cwd, timeout: 60000 });
+    execFileSync("dotnet", ["run", "--project", "Example.csproj", "-c", "Release", ...sdkTargets(cwd)], {
+        cwd,
+        timeout: 60000,
+    });
 });
 
-test("ending a completed native task catches the already adopted owner's disposal failure", () => {
-    const cwd = mkdtempSync(join(tmpdir(), "csharp adopted owner "));
+test("a native task with no delivery for a late disposal failure is refused at its external use", () => {
+    const cwd = temporaryDirectory("csharp adopted owner ");
     application(cwd);
     mkdirSync(join(cwd, "src"));
     writeFileSync(join(cwd, "tsonic.json"), JSON.stringify({ main: "src/main.ts", targets: ["csharp"] }));
@@ -260,10 +256,11 @@ export function main(): void {
     writeFileSync(
         join(cwd, "src/probe.ts"),
         `import { attr, native } from "lang:attributes";
-attr(native({category:"owner", release:"platform"}),
+import { probe as Api, probe_Item as NativeItem } from "./probe.cs";
+attr(native({binds:NativeItem,category:"owner", release:"platform"}),
     {constructor:native({thread:"program",requires:"nothing",fails:false})});
 export declare class Item { private constructor(); }
-attr(native({thread:"program",requires:"nothing",fails:false,failslater:false,failsclose:true}));
+attr(native({binds:Api.read,thread:"program",requires:"nothing",fails:false,failslater:false,failsclose:true}));
 export declare function read(): Task<Item>;`,
     );
     writeFileSync(
@@ -276,13 +273,18 @@ public static class probe {
     public static Task<Item> read() => Task.FromResult(new Item());
 }`,
     );
-    execFileSync(process.execPath, [resolve(process.env.TSONIC_CSHARP_COMMAND), "build"], { cwd, timeout: 60000 });
-    execFileSync("dotnet", ["run", "--project", "Example.csproj", "-c", "Release"], { cwd, timeout: 60000 });
+    const built = spawnSync(process.execPath, [resolve(process.env.TSONIC_CSHARP_COMMAND), "build"], {
+        cwd,
+        timeout: 60000,
+        encoding: "utf8",
+    });
+    assert.equal(built.status, 1, built.stderr);
+    assert.match(built.stdout + built.stderr, /main.ts.*CSHARP_LINK.*read.*late release.*delivery/);
 });
 
 function loopProject(source, exports) {
-    const cwd = mkdtempSync(join(tmpdir(), "csharp loop "));
-    application(cwd);
+    const cwd = temporaryDirectory("csharp loop ");
+    application(cwd, { restore: false });
     const put = (file, text) => writeFileSync(join(cwd, file), text);
     mkdirSync(join(cwd, "src"));
     put("src/main.ts", source);
@@ -291,8 +293,10 @@ function loopProject(source, exports) {
         : { main: "src/main.ts", targets: ["csharp"] };
     put("tsonic.json", JSON.stringify(config));
     if (exports) {
-        put("package.json", JSON.stringify({ name: "probe", version: "1.0.0" }));
+        const manifest = JSON.parse(readFileSync(join(cwd, "package.json"), "utf8"));
+        put("package.json", JSON.stringify({ ...manifest, name: "probe", version: "1.0.0" }));
     }
+    execFileSync("dotnet", ["restore", "Example.csproj", "--disable-build-servers"], { cwd, timeout: 60000 });
     function build(status = 0) {
         const result = spawnSync(process.execPath, [resolve(process.env.TSONIC_CSHARP_COMMAND), "build"], {
             cwd,
@@ -310,7 +314,10 @@ function loopProject(source, exports) {
         return JSON.parse(readFileSync(join(cwd, "out/csharp/manifest.json"), "utf8"));
     }
     function run(status = 0) {
-        execFileSync("dotnet", ["build", "Example.csproj", "-c", "Release"], { cwd, timeout: 90000 });
+        execFileSync("dotnet", ["build", "Example.csproj", "-c", "Release", ...sdkTargets(cwd)], {
+            cwd,
+            timeout: 90000,
+        });
         const result = spawnSync("dotnet", ["bin/Release/net11.0/Example.dll"], {
             cwd,
             encoding: "utf8",
@@ -325,32 +332,16 @@ function loopProject(source, exports) {
     return { put, build, run };
 }
 
-function postSource(project, space = "") {
-    project.put(
-        "src/Observer.ts",
-        `import { attr, native } from "lang:attributes";
-attr(native({thread:"program",requires:"nothing",fails:false}));
-export declare function observe(): void;`,
-    );
-    project.put(
-        "src/Observer.cs",
-        `using System;
-using System.Threading;
-${space}
-public static class Observer {
-    public static void observe() {
-        Console.WriteLine("entered");
-        SynchronizationContext.Current!.Post(_ => Console.WriteLine("posted"), null);
-    }
-}`,
-    );
-}
-
-test("a synchronous application drains a post without a task", () => {
-    const app = loopProject('import { observe } from "./Observer"; export function main(): void { observe(); }');
-    postSource(app);
-    app.build();
-    assert.equal(app.run().stdout, "entered\nposted\n");
+test("a synchronous application enters main directly without a driver", () => {
+    const app = loopProject(`function twice(n: int32): int32 { return n+n; }
+export function main(): void {
+    if (twice(21) !== 42) { throw new Error("answer"); }
+}`);
+    const manifest = app.build();
+    assert.ok(!Object.hasOwn(manifest, "host"));
+    const result = app.run();
+    assert.equal(result.stdout, "");
+    assert.equal(result.stderr, "");
 });
 
 test("a synchronous uncaught error exits with the program status and message", () => {
@@ -359,56 +350,54 @@ test("a synchronous uncaught error exits with the program status and message", (
     assert.equal(app.run(1).stderr, "Error: synchronous failure\n");
 });
 
-test("a synchronous source link requires the library loop before entry, even under another context", () => {
+test("only a demanding library export takes the caller's executor and shares its slots", () => {
     const project = loopProject(
-        `import { observe } from "./Observer";
-function indirect(): void { observe(); }
-export function run(): void { indirect(); }
+        `import { executor, slot } from "common:threads";
+function indirect(seed: int32): int32 {
+    const value = seed;
+    const owner = slot<int32>(executor, move((): int32 => value));
+    return owner.value;
+}
+export function run(seed: int32): int32 { return indirect(seed); }
 export function pure(): int32 { return 17; }`,
         ["run", "pure"],
     );
-    postSource(project, "namespace probe;");
-    const { host, exports } = project.build();
-    assert.ok(host);
-    const owner = exports.find(row => row.name === "run").type;
+    const manifest = project.build();
+    assert.ok(!Object.hasOwn(manifest, "host"));
+    const demand = manifest.exports.find(row => row.name === "run");
+    const pure = manifest.exports.find(row => row.name === "pure");
+    assert.equal(pure.executor, null);
+    assert.equal(demand.executor, "global::@Tsonic.@Platform.@Executor");
     project.put(
         "Client.cs",
         `using System;
-using System.Threading;
-using System.Threading.Tasks;
-using Api = ${owner};
-class Queue : SynchronizationContext {
-    readonly System.Collections.Generic.Queue<Action> pending = new();
-    public override void Post(SendOrPostCallback callback, object? state) => pending.Enqueue(() => callback(state));
-    static void Reject() {
-        try { Api.run(); }
-        catch (InvalidOperationException e) when (e.Message.Contains("Host.Run")) { return; }
-        throw new Exception("unguarded export");
-    }
+using Executor = ${demand.executor};
+class Client {
     static void Main() {
-        if (Api.pure() != 17) throw new Exception("pure");
-        Reject();
-        var queue = new Queue();
-        SetSynchronizationContext(queue);
-        Reject();
-        ${host}.Run(() => {
-            var owner = Current;
-            SetSynchronizationContext(queue);
-            try { Reject(); }
-            finally { SetSynchronizationContext(owner); }
-            Api.run();
-            return Task.CompletedTask;
-        });
-        if (Current != queue || queue.pending.Count != 0) throw new Exception("foreign loop");
+        if (${pure.type}.${pure.method}() != 17) { throw new Exception("pure"); }
+        using (var first = new Executor()) {
+            first.enter(caller => {
+                if (${demand.type}.${demand.method}(caller, 31) != 31) { throw new Exception("create"); }
+                if (${demand.type}.${demand.method}(caller, 32) != 31) { throw new Exception("share"); }
+            });
+        }
+        using (var second = new Executor()) {
+            second.enter(caller => {
+                if (${demand.type}.${demand.method}(caller, 33) != 33) { throw new Exception("isolate"); }
+            });
+        }
     }
 }`,
     );
-    assert.equal(project.run().stdout, "entered\nposted\n");
+    const result = project.run();
+    assert.equal(result.stdout, "");
+    assert.equal(result.stderr, "");
 });
 
 test("a C export may reach an any-thread source operation but cannot require the program thread", () => {
     const project = loopProject(
-        `import { get } from "./Provider";
+        `import { attr, cname } from "lang:attributes";
+import { get } from "./Provider";
 attr(cname("read_number"));
 export function read(): int32 { return get(); }`,
         ["read"],
@@ -418,11 +407,12 @@ export function read(): int32 { return get(); }`,
         project.put(
             "src/Provider.ts",
             `import { attr, native } from "lang:attributes";
-attr(native({thread:"${thread}",requires:"nothing",fails:false}));
+import { Provider as ProviderApi } from "./Provider.cs";
+attr(native({binds:ProviderApi.get,thread:"${thread}",requires:"nothing",fails:false}));
 export declare function get(): int32;`,
         );
     declare("program");
     assert.match(project.build(1), /CSHARP_ATTRIBUTE.*cname/);
     declare("any");
-    assert.equal(project.build().host, null);
+    assert.ok(!Object.hasOwn(project.build(), "host"));
 });

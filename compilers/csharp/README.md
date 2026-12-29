@@ -50,8 +50,10 @@ To disable the optional SDK analyzers in a starter project, set
 `EnableTrimAnalyzer`, `EnableAotAnalyzer` and `EnableSingleFileAnalyzer`
 to `false` in the property group.
 
-Install Tsonic libraries through npm. Reference their provider projects
-from the SDK project and restore NuGet dependencies before checking.
+Install Tsonic libraries through npm. Use `@tsonic/node-native` for
+`node:` and `@tsonic/globals-native` for `js:`. Both supply Tsonic source.
+Add an SDK reference only for a provider that supplies its own .NET
+project. Restore NuGet dependencies before checking.
 Keep provider native assets with the application on the target host.
 
 ```sh
@@ -64,17 +66,17 @@ dotnet run -c Release
 The default output includes `out/csharp/generated/Start.cs` with
 `Tsonic.Generated.Start.Main`, the manifest and selected runtime sources.
 A library emits `Exports.cs` instead. For native publication install the
-host compiler and linker and follow the [host instructions](design/lld/07-command.md).
+host compiler and linker and follow the [host instructions](design/hld/07-command.md).
 Use Linux x64 or Apple silicon for the initial host packages.
 
 ## Reference
 
 - [High-level design](design/HLD.md) and [low-level design by subject](design/HLD.md#2-direction-and-owners)
-- [Command, settings and installation](design/lld/07-command.md)
-- [Native C# files](design/lld/06-libraries.md) and [SDK output](design/lld/01-output.md)
-- [Library plan](docs/libraries.md) and [C# target scope](design/lld/09-kernels.md)
+- [Command, settings and installation](design/hld/07-command.md)
+- [Native C# files](design/hld/06-libraries.md) and [SDK output](design/hld/01-output.md)
+- [Library plan](docs/libraries.md) and [C# target scope](design/hld/09-kernels.md)
 - [Shared specification coverage](design/coverage.md) and [decisions](docs/decisions.md)
-- [Remaining checks](docs/work.md) and [tests and self-build](design/lld/08-tests.md)
+- [Remaining checks](docs/work.md) and [tests and self-build](design/hld/08-tests.md)
 - [Trial measurements and limits](design/measurements.md)
 
 Tsonic owns native storage for lists, text and objects.

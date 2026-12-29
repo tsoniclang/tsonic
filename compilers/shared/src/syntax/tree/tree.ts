@@ -160,17 +160,18 @@ export class Syntax {
             const owner = this.definitions.count();
             this.definitions.append(start + local);
             this.parents.append(0);
-            const end = start + local + file.rows.width(local);
             if (is<Contract>(data)) {
-                const root = new Id<Node>(start + local);
+                const header = file.rows.child(local, data.members.first - 1);
+                this.ends.append(start + header + file.rows.width(header));
                 for (let slot: uint32 = 0; slot < data.members.count; slot += 1) {
-                    const member = this.child(root, data.members.first + slot);
-                    this.ends.append(member.position);
-                    this.definitions.append(member.position);
+                    const member = file.rows.child(local, data.members.first + slot);
+                    this.definitions.append(start + member);
+                    this.ends.append(start + member + file.rows.width(member));
                     this.parents.append(owner + 1);
                 }
+            } else {
+                this.ends.append(start + local + file.rows.width(local));
             }
-            this.ends.append(end);
             if (!is<ModuleConstant>(data)) {
                 continue;
             }
@@ -300,6 +301,8 @@ export class Syntax {
         return parent === 0 ? null : parent - 1;
     }
 
+    // The class header ends after its last header child. Each member ends at its own subtree,
+    // including when omitted private members leave gaps between definitions.
     definitionEnd(position: uint32): uint32 {
         return this.ends.at(position);
     }

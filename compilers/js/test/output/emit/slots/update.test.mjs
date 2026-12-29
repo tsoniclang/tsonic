@@ -188,7 +188,7 @@ test("a nullable projection of a tagged field reads its containing value once", 
         class Boxed { value: int32 | float64 | null; constructor(n: int32 | null) { this.value = n; } }
         export function make(n: int32 | null): Boxed { return new Boxed(n); }
         export function read(it: Boxed): int32 | null {
-            const v = copy(it.value);
+            const v = it.value;
             if (is<float64>(v)) return null;
             return v;
         }`);

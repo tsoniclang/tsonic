@@ -1,7 +1,6 @@
 from .block import Address, placeat
 from .fault import Failure
 from .frame import Base, Keep, Step, Stepped, endsequence, makeframe, nextitem, stepends, stepitem, takeitem
-from .loop import Loop
 from .place import Read
 
 
@@ -79,18 +78,19 @@ def endnative[T: Movable](at: Address) raises Failure:
 # A handle that reaches a consuming loop without a unique maker.
 trait Walking(Movable):
     comptime T: Movable
+    comptime Executor: AnyType
 
     def __init__(out self, at: Address):
         ...
 
-    def next(deinit self, mut loop: Loop) raises Failure -> Optional[Address]:
+    def next(deinit self, loop: Self.Executor) raises Failure -> Optional[Address]:
         ...
 
-    def release(deinit self, mut loop: Loop) raises Failure:
+    def release(deinit self, loop: Self.Executor) raises Failure:
         ...
 
-    def consume[Visit: def(mut Loop, var Self.T) -> Bool](
-        deinit self, mut loop: Loop, visit: Visit, mut stopped: Bool,
+    def consume[Visit: def(Self.Executor, var Self.T) -> Bool](
+        deinit self, loop: Self.Executor, visit: Visit, mut stopped: Bool,
     ) raises Failure:
         ...
 
@@ -98,8 +98,8 @@ trait Walking(Movable):
 comptime VisitorContext = Pointer[NoneType, Read]
 
 
-def deliver[T: Movable, F: def(mut Loop, var T) -> Bool](
-    at: VisitorContext, mut loop: Loop, var item: T,
+def deliver[E: AnyType, T: Movable, F: def(E, var T) -> Bool](
+    at: VisitorContext, loop: E, var item: T,
 ) -> Bool:
     # Only walk takes this address. Its immutable input outlives consume.
     ref visit = at.unsafe_bitcast[F]()[]
@@ -107,25 +107,25 @@ def deliver[T: Movable, F: def(mut Loop, var T) -> Bool](
 
 
 def dispatch[S: Walking, origin: ImmOrigin](
-    var source: S, mut loop: Loop, at: Pointer[NoneType, origin],
-    send: def(VisitorContext, mut Loop, var S.T) thin -> Bool, mut stopped: Bool,
+    var source: S, loop: S.Executor, at: Pointer[NoneType, origin],
+    send: def(VisitorContext, S.Executor, var S.T) thin -> Bool, mut stopped: Bool,
 ) raises Failure:
-    def visit(mut current: Loop, var item: S.T) {imm at, imm send} -> Bool:
+    def visit(current: S.Executor, var item: S.T) {imm at, imm send} -> Bool:
         return send(at, current, item^)
 
     source^.consume(loop, visit, stopped)
 
 
 @always_inline
-def walk[S: Walking, F: def(mut Loop, var S.T) -> Bool](
-    var source: S, mut loop: Loop, visit: F, mut stopped: Bool,
+def walk[S: Walking, F: def(S.Executor, var S.T) -> Bool](
+    var source: S, loop: S.Executor, visit: F, mut stopped: Bool,
 ) raises Failure:
     var at = Pointer(to=visit).unsafe_bitcast[NoneType]()
-    dispatch(source^, loop, at, deliver[S.T, F], stopped)
+    dispatch(source^, loop, at, deliver[S.Executor, S.T, F], stopped)
 
 
-def requests[S: Walking, F: def(mut Loop, var S.T) -> Bool](
-    var source: S, mut loop: Loop, visit: F, mut stopped: Bool,
+def requests[S: Walking, F: def(S.Executor, var S.T) -> Bool](
+    var source: S, loop: S.Executor, visit: F, mut stopped: Bool,
 ) raises Failure:
     # A native or already started handle has only the request protocol.
     while True:

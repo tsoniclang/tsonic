@@ -6,11 +6,13 @@ import { Mutex } from "../mutex";
 import { Queue } from "../collections/queue";
 import { damaged } from "../host-failure";
 import { Inbox } from "./inbox";
-import { Notice, Gate } from "./notice";
+import type { Port } from "../executor/posts";
+import { open, Gate } from "./notice";
 
 export type Channel<T> = { sender: Sender<T>; receiver: Receiver<T> };
 export type Received<T> = { value: T };
 
+type Notice = { port: Port; ticket: uint64 };
 type Notices = Map<uint64, Notice>;
 
 class Waiting {
@@ -54,7 +56,7 @@ function notify(entries: owned<Notices | null>): void {
         return;
     }
     for (const entry of entries) {
-        entry.value.wake();
+        entry.value.port.post(entry.value.ticket);
     }
 }
 
@@ -216,27 +218,35 @@ export class Receiver<T> {
 // Install the executor callback first. A change during that work is
 // observed on the second check. Closing the task always unlinks its id.
 async function change<T>(link: owned<Arc<Link<T>>>, sending: boolean): Task<void> {
-    const { notice, task } = Notice.open();
+    const { port, ticket, task } = open();
+    const notice: Notice = { port: move(port), ticket };
     let id: uint64 = 0;
+    let ready: Notice | null = null;
     {
         let g = link.value.state.lock();
         if (!g.value.blocked(sending)) {
-            return;
-        }
-        if (sending) {
+            ready = move(notice);
+        } else if (sending) {
             id = g.value.writers.add(move(notice));
         } else {
             id = g.value.readers.add(move(notice));
         }
     }
+    // The recheck can make the wait unnecessary after open created its task.
+    // Post only after unlocking. Registration ids start at one.
+    if (ready !== null) {
+        ready.port.post(ready.ticket);
+    }
     try {
         await move(task);
     } finally {
-        let g = link.value.state.lock();
-        if (sending) {
-            g.value.writers.remove(id);
-        } else {
-            g.value.readers.remove(id);
+        if (id !== 0) {
+            let g = link.value.state.lock();
+            if (sending) {
+                g.value.writers.remove(id);
+            } else {
+                g.value.readers.remove(id);
+            }
         }
     }
 }

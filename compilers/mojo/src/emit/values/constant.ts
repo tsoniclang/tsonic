@@ -11,7 +11,7 @@ import {
     ScalarConstant,
     TextConstant,
 } from "@core/storage/constant";
-import type { Run } from "@core/storage/run";
+import type { Run, ProgramPool } from "@core/storage/run";
 import {
     domainBFloat16,
     domainFloat16,
@@ -21,19 +21,33 @@ import {
     NumericDomain,
 } from "@names/declarations/standard";
 import { Error, is, move, type mut, type uint32 } from "@platform/core";
+import { appendScalar, createText, finishText, type TextPieces } from "@platform/unicode";
 import type { Program } from "@program/rows/program";
-import { floating, kindArray, kindBoolean, kindChar, kindList, kindString, kindUnion } from "@types/domains/domains";
+import {
+    floating,
+    kindArray,
+    kindBoolean,
+    kindChar,
+    kindList,
+    kindString,
+    kindUnion,
+    numeric,
+} from "@types/domains/domains";
 import { signedInteger, widthOf } from "@types/domains/numbers";
 import type { TypeId } from "@types/rows/type-rows";
 import type { Scalar } from "@types/domains/value";
 import { packedInput } from "./packed.js";
 import { fieldAt, fieldName } from "../../layout/class.js";
-import { homeKept, homeStatic } from "../../layout/constant.js";
+import { numberKind } from "../../layout/shape.js";
+import { decimal } from "../../platform/format.js";
+import { homeKept, homeStatic, identityModule, identityName } from "../../layout/constant.js";
 import { loanForm } from "../../layout/loan.js";
 import {
     runtimeBfloatBits,
+    runtimeConstantplace,
     runtimeHalfBits,
     runtimeChanged,
+    runtimeNumericTable,
     runtimeInfinity32,
     runtimeInfinity64,
     runtimeNan32,
@@ -47,10 +61,10 @@ import { intrinsicInt128, intrinsicUInt128 } from "../../tree/intrinsic.js";
 import { operatorBitOr, operatorNegate, operatorShiftLeft } from "../../tree/operator.js";
 import { Routine } from "../../tree/routine.js";
 import { Return, type Statement } from "../../tree/statement.js";
-import { type Parameter, Outcome, type Type } from "../../tree/type.js";
-import { newObject, requireLoanType, runtimeCall, runtimeCalls, whichConstructor } from "../adapters/apply.js";
+import { type Parameter, Outcome, TextName, type Type } from "../../tree/type.js";
+import { applied, newObject, requireLoanType, runtimeCall, runtimeCalls, whichConstructor } from "../adapters/apply.js";
 import { widenValue } from "./arm.js";
-import { plainFunction } from "../types/dispatch.js";
+import { plainFunction } from "../types/receiver.js";
 import {
     binary,
     type ExpressionId,
@@ -60,7 +74,6 @@ import {
     list,
     load,
     method0,
-    method2,
     named,
     reference,
     text,
@@ -190,20 +203,21 @@ export function constantValue(link: mut<Link>, program: Program, id: ConstantId)
     throw new Error("A body of an instance has a constant of a template");
 }
 
-// `loop.keep(3, names)[]`, where the function `names` makes the constant. The backend gives each such constant a number.
-export function kept(frame: mut<Frame>, maker: Id<Binding>, id: ConstantId): ExpressionId {
-    const loop = frame.loop;
-    if (loop === null) {
-        throw new Error("A function without the loop reads a constant that the loop keeps");
-    }
-    const number = integer(frame.link.tree, frame.link.layout.bits.position(id));
-    const make = reference(frame.link.tree, maker);
-    const pointer = method2(frame.link.tree, loop, "keep", number, make);
-    // Loop.keep gives a mutable pointer. A stored read loan must reborrow its referent.
-    return load(frame.link.tree, pointer, true);
+// The same constant has one address across modules, even when their makers differ.
+export function kept(frame: mut<Frame>, maker: Id<Binding>, id: ConstantId, type: TypeId): ExpressionId {
+    const binding = frame.link.runtime(runtimeConstantplace);
+    const prefix = frame.link.library(identityModule, identityName);
+    let types = new IdList<Type>();
+    types.append(valueType(frame.link, type));
+    types.append(frame.link.plain(new TextName(decimal(id.position), prefix)));
+    types.append(frame.link.plain(maker));
+    const args = frame.link.tree.types.run(types);
+    const callee = frame.link.tree.expressions.add(new Specialize(binding, args));
+    const pointer = invoke0(frame.link.tree, callee);
+    return load(frame.link.tree, pointer, false);
 }
 
-// The function that makes a constant which the loop keeps. It has the name of the constant.
+// The initializer owns its result until publication.
 export function writeMaker(link: mut<Link>, binding: Id<Binding>, type: TypeId, value: ExpressionId): void {
     const result = valueType(link, type);
     const last = link.tree.addStatement(new Return(value));
@@ -220,11 +234,17 @@ export function textPlace(frame: mut<Frame>, id: ConstantId, type: TypeId, value
         throw new Error("A text loan requires a String");
     }
     const form = valueType(frame.link, type);
-    return frame.textPlace(id, form, value);
+    return frame.constantPlace(id, form, value);
 }
 
 // A constant as a place. The caller takes its address only for a loan that is stored as a pointer.
-export function constantLoan(frame: mut<Frame>, program: Program, id: ConstantId, type: TypeId): ExpressionId {
+export function constantLoan(
+    frame: mut<Frame>,
+    program: Program,
+    id: ConstantId,
+    type: TypeId,
+    confined: boolean,
+): ExpressionId {
     if (loanForm(program, type, false).whole) {
         return constantOperand(frame.link, program, id);
     }
@@ -236,13 +256,18 @@ export function constantLoan(frame: mut<Frame>, program: Program, id: ConstantId
     }
     const home = frame.link.layout.bits.home(program, id);
     if (home.same(homeKept)) {
+        if (confined) {
+            const form = valueType(frame.link, type);
+            const value = constantValue(frame.link, program, id);
+            return frame.constantPlace(id, form, value);
+        }
         const known = frame.link.knownValue(id);
         const maker = known === null ? frame.link.value(id) : known;
         if (known === null) {
             const made = constantValue(frame.link, program, id);
             writeMaker(frame.link, maker, type, made);
         }
-        return kept(frame, maker, id);
+        return kept(frame, maker, id, type);
     }
     if (home.same(homeStatic)) {
         return shared(frame.link, program, id, type);
@@ -275,7 +300,7 @@ function shared(link: mut<Link>, program: Program, id: ConstantId, type: TypeId)
     return inMemory(link, name);
 }
 
-function inputs(link: mut<Link>, program: Program, components: Run<Constant>): IdList<Expression> {
+function inputs(link: mut<Link>, program: Program, components: Run<Constant, ProgramPool>): IdList<Expression> {
     let parts = new IdList<Expression>();
     for (let position: uint32 = 0; position < components.count; position += 1) {
         const part = program.at(components, position);
@@ -283,6 +308,45 @@ function inputs(link: mut<Link>, program: Program, components: Run<Constant>): I
         parts.append(value);
     }
     return move(parts);
+}
+
+// Mojo 1.3 spends most of the build checking a long variadic list literal.
+const tableThreshold: uint32 = 512;
+
+function hexWord(output: mut<TextPieces>, word: uint32, width: uint32): void {
+    for (let shift = width; shift > 0; shift -= 4) {
+        const digit = (word >> (shift - 4)) & 15;
+        appendScalar(output, digit < 10 ? 48 + digit : 87 + digit);
+    }
+}
+
+function numericTable(
+    link: mut<Link>,
+    program: Program,
+    constant: AggregateConstant,
+    domain: NumericDomain,
+): ExpressionId {
+    let digits = createText();
+    const width = widthOf(domain);
+    const parts = constant.components;
+    for (let position: uint32 = 0; position < parts.count; position += 1) {
+        const part = program.value(program.at(parts, position));
+        if (!is<ScalarConstant>(part)) {
+            throw new Error("A number in a constant list must be a scalar");
+        }
+        const bits = part.value.bits;
+        if (width === 128) {
+            hexWord(digits, bits.word0, 32);
+            hexWord(digits, bits.word1, 32);
+        }
+        if (width >= 64) {
+            hexWord(digits, bits.word2, 32);
+        }
+        hexWord(digits, bits.word3, width < 32 ? width : 32);
+    }
+    const type = link.plain(numberKind(domain));
+    const data = text(link.tree, finishText(digits));
+    return applied(link, runtimeNumericTable, type, data);
 }
 
 function aggregate(link: mut<Link>, program: Program, constant: AggregateConstant): ExpressionId {
@@ -296,26 +360,38 @@ function aggregate(link: mut<Link>, program: Program, constant: AggregateConstan
         }
         return widenValue(link, arm, constant.type, value);
     }
+    if (kind.same(kindList) && constant.components.count >= tableThreshold) {
+        const element = program.types.argument(constant.type, 0);
+        const domain = numeric(program.types.kind(element));
+        if (domain !== null) {
+            return numericTable(link, program, constant, domain);
+        }
+    }
     if (kind.same(kindArray) || kind.same(kindList)) {
         const items = inputs(link, program, constant.components);
         return list(link.tree, items);
     }
+    const parts = inputs(link, program, constant.components);
+    return objectValue(link, constant.type, parts);
+}
+
+// Fieldwise construction bypasses every source initializer, including on device.
+export function objectValue(link: mut<Link>, type: TypeId, parts: IdList<Expression>): ExpressionId {
     let fields = new IdList<Expression>();
-    const whole = link.names.constructors.whole(constant.type);
+    const whole = link.names.constructors.whole(type);
     if (whole !== null) {
         fields.append(whichConstructor(link, whole));
     }
-    for (let position: uint32 = 0; position < constant.components.count; position += 1) {
-        const field = fieldAt(program, constant.type, position);
-        const part = program.at(constant.components, position);
+    for (let position: uint32 = 0; position < parts.count(); position += 1) {
+        const field = fieldAt(link.program, type, position);
         if (!field.content.owned()) {
-            throw new Error("Expected a constant without a loan");
+            throw new Error("Expected a fieldwise value without a loan");
         }
-        const given = constantValue(link, program, part);
-        const value = whole === null ? packedInput(link, constant.type, position, given) : given;
-        fields.append(whole === null ? named(link.tree, fieldName(program, constant.type, field.name), value) : value);
+        const given = parts.at(position);
+        const value = whole === null ? packedInput(link, type, position, given) : given;
+        fields.append(whole === null ? named(link.tree, fieldName(link.program, type, field.name), value) : value);
     }
-    return newObject(link, constant.type, move(fields));
+    return newObject(link, type, move(fields));
 }
 
 // changed(Array[Int32, 5](), [1, 3], [7, 8])

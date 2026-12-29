@@ -19,14 +19,14 @@ export function binding(tree: Tree, id: Id<Binding>): string {
     if (capture !== null) {
         const receiver = binding(tree, capture.receiver);
         const field = concat(concat("(*", receiver), concat(").field", decimal(capture.position)));
-        if (tree.bindings.at(id).manual) {
-            return concat("(&raw mut ", concat(field, ")"));
-        }
         return field;
     }
     const source = tree.localName(id);
     if (source !== null) {
         return source.word;
+    }
+    if (tree.liveFlag(id) && !tree.observedName(id)) {
+        return concat("_live", decimal(id.position));
     }
     const wanted = tree.bindings.at(id).wanted;
     return concat(wanted === null ? "_v" : wanted, decimal(id.position));
@@ -44,12 +44,6 @@ export function keyPattern(out: mut<Writer>, tree: Tree, key: Id<Expression> | V
         return out.text(numberText(literal, false));
     }
     throw new Error("Expected a literal pattern");
-}
-
-export function patternValue(out: mut<Writer>, index: uint32): void {
-    out.text("crate::PATTERN_");
-    out.text(decimal(index));
-    out.text(".clone()");
 }
 
 export function pattern(out: mut<Writer>, tag: VariantPath, bind: boolean): void {
@@ -79,13 +73,13 @@ export function bindingAttributes(out: mut<Writer>, tree: Tree, id: Id<Binding>)
 }
 
 export function globalName(out: mut<Writer>, row: Global): void {
-    if (row.lazy || row.fixed) {
+    if (row.lazy) {
         out.text("(*");
     }
     out.text(row.local ? "self::VALUE_" : "crate::tsonic_types::VALUE_");
     out.text(decimal(row.index));
-    if (row.lazy || row.fixed) {
-        out.text(row.fixed ? ".get())" : ")");
+    if (row.lazy) {
+        out.text(")");
     }
 }
 

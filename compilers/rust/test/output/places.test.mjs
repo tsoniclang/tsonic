@@ -115,10 +115,10 @@ test("plain list observations and mutations use Vec methods and preserve absence
         export function result(): uint32 {
             let xs: int32[] = [1, 2];
             const first = xs.pop();
-            const left = xs.count;
+            const left = xs.len();
             xs.clear();
             if (first === null || first !== 2 || xs.pop() !== null) return 7;
-            return left + xs.count;
+            return left + xs.len();
         }`);
     assert.match(body, /\.pop\(\)[\s\S]*\.len\(\)[\s\S]*\.clear\(\)/);
     assert.doesNotMatch(body, /list::(?:pop|length|clear)\(/);
@@ -259,7 +259,8 @@ test("record stores keep source order through failure of the second argument", (
 });
 
 test("an empty reference retains its identity beside a plain unit value", () => {
-    const { project } = example(`
+    const { project } = example(`import { reference } from "lang:classes";
+
         @reference class Cell { constructor() {} }
         class Unit { constructor() {} }
         export function run(): boolean {
@@ -336,7 +337,8 @@ test("checked fixed and empty arrays preserve ordinary subscript places through 
 
 test("acknowledged writes to lists, arrays and slices keep their address and restore checks under --test", () => {
     for (const type of ["int32[]", "int32[4]", "Slice<int32>"]) {
-        const source = `export function set(a: mut<${type}>, i: uint32): void {
+        const source = `import { unsafe } from "lang:unsafe";
+export function set(a: mut<${type}>, i: uint32): void {
             unsafe(() => (a[i] = 3));
         }`;
         for (const mode of [false, true]) {
@@ -359,7 +361,8 @@ test("acknowledged writes to lists, arrays and slices keep their address and res
 });
 
 test("a fixed C name isolates the attribute and keeps Rust calls on the implementation", () => {
-    const { body } = example(`
+    const { body } = example(`import { attr, cname } from "lang:attributes";
+
         attr(cname("score")); export function score(x: int32, y: uint32): int32 {
             if (y === 0) return 0;
             return x;
@@ -403,7 +406,8 @@ test("a scoped loop tail falls through to its step and an outer continue keeps i
 });
 
 test("atomic exchange returns the observed value on either outcome and prepares both operands before the write", () => {
-    const { project, body } = example(`
+    const { project, body } = example(`import { Atomic } from "common:atomic";
+
         function digit(log: Atomic<int32>, n: int32): int32 {
             log.store(log.load() * 10 + n);
             return n;
@@ -427,7 +431,8 @@ test("atomic cells use std booleans and the exact signed and unsigned widths", (
     const { project, body } = example(
         types
             .map(
-                (type, i) => `
+                (type, i) => `import { Atomic } from "common:atomic";
+
         export function change${i}(before: ${type}, after: ${type}): ${type} {
             const cell = new Atomic<${type}>(before);
             cell.compareExchange(before, after);
@@ -610,7 +615,8 @@ test("a checked local loan retains its chosen element when the index changes", (
 });
 
 test("a failed constructor ends either the installed field or the assembled receiver", () => {
-    const { body } = example(`
+    const { body } = example(`import { drop } from "lang:classes";
+
         class Part {
             value: int32;
             constructor(n: int32) { this.value = n; }
@@ -633,4 +639,23 @@ test("a failed constructor ends either the installed field or the assembled rece
     assert.doesNotMatch(body, /tsonic_runtime::Space|&raw (?:mut|const) \(\*/);
     assert.match(body, /Release::release\(part\d+\)/);
     assert.match(body, /Release::release\(crate::tsonic_types::Pair \{/);
+});
+
+test("nested fixed mutable arguments split a repeated outer index only once", () => {
+    const { project, body } = example(`
+        function change(a: mut<int32>, b: mut<int32>, c: mut<int32>): void {
+            a += 1;
+            b += 2;
+            c += 3;
+        }
+        export function run(): int32 {
+            let m: int32[2][2] = [[1,2],[3,4]];
+            change(m[1][0], m[0][1], m[1][1]);
+            return m[1][0] * 100 + m[0][1] * 10 + m[1][1];
+        }
+    `);
+    assert.match(body, /get_disjoint_mut\(\[1usize, 0usize\]\)/);
+    assert.match(body, /get_disjoint_mut\(\[0usize, 1usize\]\)/);
+    assert.doesNotMatch(body, /&raw|\.get_unchecked/);
+    checkClient(project, "assert_eq!(library::run(), 447);");
 });

@@ -4,7 +4,7 @@
  */
 
 import { design } from "../../design.js";
-import type { HiddenStorage } from "../../source/facts.js";
+import type { HiddenStorage, NativeSlots } from "../../source/facts.js";
 import type { Reports } from "../../diagnostics/reports.js";
 import type { DeclarationId } from "../../names/declarations/declaration.js";
 import type { NumericDomain, ThreadCapability, TransferCapability } from "../../names/declarations/standard.js";
@@ -16,7 +16,7 @@ import { type Kind } from "../domains/domains.js";
 import { Carrier } from "../rows/carrier.js";
 import { Calculations, type Environment } from "../rows/environments.js";
 import { ScalarSet } from "../builtins/open-numbers.js";
-import { OriginLayouts, type ResultBinding, type ResultBindingId } from "../rows/origins.js";
+import { OriginLayouts, type ResultBinding, type ResultBindingId, type ResultMode } from "../rows/origins.js";
 import { type FieldNames, type RecordFields } from "../rows/records.js";
 import { type RecordNames, type StepId } from "../domains/steps.js";
 import {
@@ -71,6 +71,7 @@ export class Types {
     openNumbers(type: TypeId): ScalarSet | null {
         design();
     }
+    // Use the same loanless parameters as the declared layouts when projecting open types.
     arbitrary(type: TypeId): boolean {
         design();
     }
@@ -251,6 +252,10 @@ export class Types {
     }
 
     library(this: mut<Types>, kind: Kind, actuals: TypeList): TypeId {
+        design();
+    }
+
+    nativeKey(type: TypeId, mode: ResultMode, slots: NativeSlots): boolean {
         design();
     }
 

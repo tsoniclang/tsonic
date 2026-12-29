@@ -8,14 +8,23 @@ const program = [
     "@names/declarations/standard",
     "@source/project",
     "@source/external",
+    "@source/facts",
     "@syntax/tokens/operators",
 ];
+const machine = new Map([
+    ["tree/expression.ts", ["@core/operations/machine"]],
+    ["tree/instruction.ts", ["@types/rows/carrier", "@types/domains/domains", "@names/declarations/standard"]],
+    ["printer/machine.ts", ["@core/operations/machine", "@types/domains/domains", "@types/builtins/orders"]],
+]);
 const general = ["@base/", "@platform/", "platform/format.ts"];
 
 // The rules of design/lld/01-output.md, sections 1 and 2.
 export const rules: Rules = {
     folders: ["tree", "printer", "layout", "selection", "emit", "project"],
     outside(source, target) {
+        if (machine.get(source)?.includes(target)) {
+            return true;
+        }
         const printing = /^(tree|printer)\//.test(source);
         return (printing ? general : general.concat(program)).some(start => target.startsWith(start));
     },

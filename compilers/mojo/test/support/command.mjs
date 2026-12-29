@@ -45,7 +45,7 @@ export const run = (at, ...words) => limited(process.execPath, [start, ...words]
 export function placed(name, source, packages, path = null, change = text => text) {
     const at = join(folder, name);
     cpSync(source, at, { recursive: true });
-    environment(at, packages);
+    environment(at, packages, { common: true });
     if (path !== null) {
         writeChanged(join(at, path), change);
     }
@@ -98,7 +98,11 @@ export function exporting(name, selection) {
 }
 
 export function echo(keyword = "") {
-    return ['attr(inline, cname("tsonic_echo"));', keyword + "function echo(x:int32):int32 { return x; }"].join("\n");
+    return [
+        'import { attr, inline, cname } from "lang:attributes";',
+        'attr(inline, cname("tsonic_echo"));',
+        keyword + "function echo(x:int32):int32 { return x; }",
+    ].join("\n");
 }
 
 export function echoApplication() {

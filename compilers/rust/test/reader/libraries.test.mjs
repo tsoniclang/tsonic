@@ -1,9 +1,9 @@
+import { temporaryDirectory } from "../support/temporary.mjs";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, readFileSync, realpathSync, symlinkSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { mkdirSync, readFileSync, realpathSync, symlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { commandSources } from "../../build/command-package.mjs";
+import { commandSources, compilerImports } from "../../build/command-package.mjs";
 import { bootstrap } from "../../build/bootstrap.mjs";
 import test from "node:test";
 import { boundedClient, boundedFixture } from "./bounded.mjs";
@@ -79,7 +79,7 @@ pub unsafe fn checked(_x: i32) {}
 #[cfg(feature = "extra")] #[path = "extra.rs"] pub mod extra;
 `;
 function fixture(enabled = false) {
-    const folder = mkdtempSync(join(tmpdir(), "reader test "));
+    const folder = temporaryDirectory("reader test ");
     mkdirSync(join(folder, "src"));
     mkdirSync(join(folder, "math/src"), { recursive: true });
     writeFileSync(join(folder, "src/main.rs"), "fn main() {}");
@@ -133,7 +133,7 @@ test("select a renamed dependency by package path and preserve the selected feat
 });
 
 test("the invoking workspace member supplies Cargo configuration to each signature read", () => {
-    const root = mkdtempSync(join(tmpdir(), "reader workspace "));
+    const root = temporaryDirectory("reader workspace ");
     const app = join(root, "app");
     writeFileSync(join(root, "Cargo.toml"), '[workspace]\nmembers=["app","dep"]\nresolver="3"\n');
     for (const name of ["app", "dep"]) {
@@ -199,26 +199,27 @@ test("application probe reads only selected native files and leaves the manifest
 
 // Run the reader as a Tsonic client. The installed JS command reads only these modules.
 const client = `
+import { Set } from "common:collections";
 import { Reader } from "./describe";
 import { Declaration, compare, closeLink, closeMember } from "./native";
 import { Link, Item, Library, InputShape } from "./links";
 function compareStandard(reader: mut<Reader>): string {
     const requested: string[] = ["read_to_string", "rename"];
     const fs = reader.select(".", "std::fs", requested);
-    if (!fs.error.isEmpty) { throw new Error(fs.error); }
-    if (fs.items.count !== 2 || fs.references.count !== 0 || fs.forwards.count !== 0) throw new Error("unneeded rustdoc dependencies");
+    if (!fs.error.isEmpty()) { throw new Error(fs.error); }
+    if (fs.items.len() !== 2 || fs.references.len() !== 0 || fs.forwards.len() !== 0) throw new Error("unneeded rustdoc dependencies");
     let error = "";
     let checked = false;
     for (const item of fs.items) {
         if (item.text === "export declare function read_to_string(path: string): string;") error = item.link.error;
         if (item.name !== "rename") continue;
-        if (item.link.parameters.count !== 0 || item.link.inputs.join(",") !== "string,string"
+        if (item.link.parameters.len() !== 0 || item.link.inputs.join(",") !== "string,string"
             || item.link.conversions.join(",") !== "str,str,direct" || item.link.result !== "void"
             || item.link.immediate !== "io") throw new Error("rename signature");
         let facts = new Set<string>();
-        for (const fact of item.facts) facts.add(fact.name + "=" + fact.value);
-        if (!facts.has("fails=yes") || !facts.has("reenters=no") || !facts.has("thread=any")
-            || !facts.has("requires=nothing")) throw new Error("rename effects");
+        for (const fact of item.facts) facts.insert(fact.name + "=" + fact.value);
+        if (!facts.contains("fails=yes") || !facts.contains("reenters=no") || !facts.contains("thread=any")
+            || !facts.contains("requires=nothing")) throw new Error("rename effects");
         checked = true;
     }
     if (!checked) throw new Error("missing rename");
@@ -239,11 +240,11 @@ function compareStandard(reader: mut<Reader>): string {
             for (const fact of item.facts) if (fact.name === "failslater" && fact.value === "yes") entries = true;
         }
         if (item.name !== "dev" && item.name !== "is_char_device" && item.name !== "custom_flags") continue;
-        if (!item.link.path.contains("std::os::unix::fs::") || !selected.add(item.name)) throw new Error(item.link.path);
+        if (!item.link.path.contains("std::os::unix::fs::") || !selected.insert(item.name)) throw new Error(item.link.path);
     }
     if (!fromFd) throw new Error("missing File conversion");
     if (!entries) throw new Error("missing directory steps");
-    if (selected.count !== 3) throw new Error("missing target trait");
+    if (selected.len() !== 3) throw new Error("missing target trait");
     return error;
 }
 
@@ -257,15 +258,15 @@ function checkConversion(item: Item, input: string, output: string): void {
 
 function checkGeneric(lib: Library, item: Item): void {
     let none: string[] = [];
-    if (closeLink(item.link, none).error.isEmpty) { throw new Error("missing T"); }
+    if (closeLink(item.link, none).error.isEmpty()) { throw new Error("missing T"); }
     for (const type of ["int32", "string"]) {
         const conversion = type === "string" ? "string" : "direct";
         const input = type === "string" ? "owned<string>" : "int32";
         let wanted = new Declaration(item.path, 0, type, false, false);
         wanted.substitute("T", type);
         wanted.input("value", input);
-        if (compare(lib, wanted).error.isEmpty) { throw new Error("missing Clone"); }
-        wanted.bounds.add(type + ":core::clone::Clone");
+        if (compare(lib, wanted).error.isEmpty()) { throw new Error("missing Clone"); }
+        wanted.bounds.push(type + ":core::clone::Clone");
         const matched = compare(lib, wanted);
         const closed: borrow<Link | null> = matched.link;
         if (closed === null) { throw new Error(matched.error); }
@@ -273,7 +274,7 @@ function checkGeneric(lib: Library, item: Item): void {
             closed.conversions[0] !== conversion || closed.conversions[1] !== conversion ||
             closed.bounds[0] !== wanted.bounds[0]) { throw new Error("closed " + type); }
     }
-    if (item.link.result !== "T" || item.link.arguments.count !== 0) { throw new Error("changed template"); }
+    if (item.link.result !== "T" || item.link.arguments.len() !== 0) { throw new Error("changed template"); }
 }
 
 function checkDeclarations(declarations: Set<string>): void {
@@ -316,7 +317,7 @@ function checkDeclarations(declarations: Set<string>): void {
         "export const SIZE: int32 = 4;",
         "export type Value = Value_Empty | Value_Count | Value_Point;"
     ]) {
-        if (!declarations.has(text)) { throw new Error(text); }
+        if (!declarations.contains(text)) { throw new Error(text); }
     }
 }
 
@@ -331,7 +332,7 @@ function checkClass(reader: Reader, item: Item): void {
     }
     if (!copy || !clone) throw new Error("missing native traits");
     if (!item.text.contains("Copy, Plain")) throw new Error("missing complete native record evidence " + item.text);
-    if (row.fields.count !== 1 || row.fields[0].source !== "type" || row.fields[0].native !== "type") {
+    if (row.fields.len() !== 1 || row.fields[0].source !== "type" || row.fields[0].native !== "type") {
         throw new Error("lost raw field spelling");
     }
 }
@@ -342,13 +343,13 @@ function checkNativeCallback(reader: mut<Reader>): void {
     let spawn = new Set<string>();
     for (const item of thread.items) {
         if (item.name !== "spawn" || !item.link.conversions[1].startsWith("once(param(")) continue;
-        for (const fact of item.facts) if (fact.subject === "input") spawn.add(fact.name + "=" + fact.value);
+        for (const fact of item.facts) if (fact.subject === "input") spawn.insert(fact.name + "=" + fact.value);
     }
-    if (!spawn.has("accepts=native") || !spawn.has("keeps=yes") || !spawn.has("calls=foreign") ||
-        !spawn.has("calls=later") || spawn.has("calls=repeated") || spawn.has("calls=overlapping")) throw new Error("thread transfer");
+    if (!spawn.contains("accepts=native") || !spawn.contains("keeps=yes") || !spawn.contains("calls=foreign") ||
+        !spawn.contains("calls=later") || spawn.contains("calls=repeated") || spawn.contains("calls=overlapping")) throw new Error("thread transfer");
     const owners: string[] = ["Command"];
     const library = reader.select(".", "std::process", owners);
-    if (!library.error.isEmpty) throw new Error(library.error);
+    if (!library.error.isEmpty()) throw new Error(library.error);
     for (const item of library.items) if (item.name === "pre_exec") throw new Error(item.text);
     for (const omission of library.omissions) {
         if (omission.name !== "pre_exec") continue;
@@ -371,7 +372,7 @@ function checkOwner(reader: Reader, item: Item): void {
     if (a === null || b === null) throw new Error(one.error + two.error);
     if (a.conversions[1] !== "string" || a.conversions[3] !== "direct") throw new Error(a.conversions.join(" "));
     if (b.conversions[2] !== "string" || b.conversions[3] !== "option(string)") throw new Error(b.conversions.join(" "));
-    if (item.link.parameters.count !== 0 || closeMember(item.link, none, owner, none).error.isEmpty) {
+    if (item.link.parameters.len() !== 0 || closeMember(item.link, none, owner, none).error.isEmpty()) {
         throw new Error("member arity");
     }
 }
@@ -379,7 +380,7 @@ function checkOwner(reader: Reader, item: Item): void {
 function checkCarried(reader: mut<Reader>): void {
     const owners: string[] = ["HashMap"];
     const lib = reader.select(".", "std::collections", owners);
-    if (!lib.error.isEmpty) throw new Error(lib.error);
+    if (!lib.error.isEmpty()) throw new Error(lib.error);
     for (const item of lib.items) {
         if (item.name !== "insert" || !item.owner.endsWith("::HashMap")) continue;
         if (item.link.result !== "origins<V | null, this | v>" || !item.text.endsWith(item.link.result + ";")) {
@@ -389,7 +390,7 @@ function checkCarried(reader: mut<Reader>): void {
         let sources: string[] = [];
         for (const fact of item.facts) {
             if (fact.name !== "escapes" || fact.value !== "result") continue;
-            sources.add(fact.subject === "receiver" ? "this" : item.link.names[fact.position + 1]);
+            sources.push(fact.subject === "receiver" ? "this" : item.link.names[fact.position + 1]);
         }
         if (sources.join(" | ") !== "this | v") throw new Error("wrong generic origins");
         return;
@@ -400,7 +401,7 @@ function checkCarried(reader: mut<Reader>): void {
 function checkPrimitives(reader: mut<Reader>): void {
     const types: string[] = ["f32", "f64"];
     const lib = reader.select(".", "std::primitive", types);
-    if (!lib.error.isEmpty) throw new Error(lib.error);
+    if (!lib.error.isEmpty()) throw new Error(lib.error);
     let signatures = new Set<string>();
     for (const item of lib.items) {
         if (item.name !== "sqrt" && item.name !== "atan2") continue;
@@ -408,15 +409,15 @@ function checkPrimitives(reader: mut<Reader>): void {
         const width = item.owner.endsWith("::f32") ? "float32" : "float64";
         if (item.link.result !== width || item.link.inputs[0] !== width) throw new Error(item.text);
         if (item.name === "atan2" && item.link.inputs[1] !== width) throw new Error("binary scalar");
-        signatures.add(item.link.path);
+        signatures.insert(item.link.path);
     }
-    if (signatures.count !== 4 || !signatures.has("std::primitive::f64::sqrt")) throw new Error("primitive methods");
+    if (signatures.len() !== 4 || !signatures.contains("std::primitive::f64::sqrt")) throw new Error("primitive methods");
 }
 
 function checkConversions(reader: mut<Reader>): void {
     const names: string[] = ["Ipv4Addr", "Ipv6Addr"];
     const net = reader.select(".", "core::net", names);
-    if (!net.error.isEmpty) throw new Error(net.error);
+    if (!net.error.isEmpty()) throw new Error(net.error);
     let count = 0;
     let octets = false;
     let wide = false;
@@ -431,7 +432,7 @@ function checkConversions(reader: mut<Reader>): void {
     for (const omission of net.omissions) {
         if (!omission.owner.endsWith("::Ipv6Addr") || omission.name !== "from") continue;
         const signature: borrow<InputShape[] | null> = omission.signature;
-        if (signature !== null && signature.count === 1 && (signature[0].kind ?? "") === "number") wide = true;
+        if (signature !== null && signature.len() === 1 && (signature[0].kind ?? "") === "number") wide = true;
     }
     if (count !== 1 || !octets || !wide) throw new Error("missing address conversions");
 }
@@ -443,21 +444,21 @@ function checkMarkers(reader: mut<Reader>): void {
     checkNativeCallback(reader);
     const attributes: string[] = ["cold", "must_use"];
     const core = reader.select(".", "core", attributes);
-    if (!core.error.isEmpty) { throw new Error(core.error); }
+    if (!core.error.isEmpty()) { throw new Error(core.error); }
     let names = new Set<string>();
     for (const entry of core.items) {
-        names.add(entry.name);
+        names.insert(entry.name);
         const marker = reader.marker(entry.id);
         if (marker === null || marker.path !== entry.name) { throw new Error("attribute identity"); }
     }
     for (const name of attributes) {
-        if (!names.has(name)) { throw new Error("missing core attribute " + name); }
+        if (!names.contains(name)) { throw new Error("missing core attribute " + name); }
     }
-    if (core.items.count !== attributes.count) { throw new Error("unexpected core attributes"); }
+    if (core.items.len() !== attributes.len()) { throw new Error("unexpected core attributes"); }
     const derived: string[] = ["Debug"];
     const format = reader.select(".", "core::fmt", derived);
-    if (!format.error.isEmpty) { throw new Error(format.error); }
-    if (format.items.count !== 1) { throw new Error("derive export"); }
+    if (!format.error.isEmpty()) { throw new Error(format.error); }
+    if (format.items.len() !== 1) { throw new Error("derive export"); }
     const debug = reader.marker(format.items[0].id);
     if (debug === null || !debug.derive || debug.path !== "core::fmt::Debug") { throw new Error("derive path"); }
     if (compareStandard(reader) !== "io") { throw new Error("standard file result"); }
@@ -466,31 +467,31 @@ function checkMarkers(reader: mut<Reader>): void {
 export function main(): void {
     let reader = new Reader();
     const lib = reader.read(".", "calc");
-    if (!lib.error.isEmpty) { throw new Error(lib.error); }
-    const fileCount = reader.files.count;
+    if (!lib.error.isEmpty()) { throw new Error(lib.error); }
+    const fileCount = reader.files.len();
     const requested: string[] = ["pick"];
     const child = reader.select(".", "calc::child", requested);
-    if (fileCount === 0 || reader.files.count !== fileCount) throw new Error("repeated crate inputs");
-    if (child.references.count !== 1 || child.references[0].module !== "calc" || child.references[0].name !== "Pair") {
+    if (fileCount === 0 || reader.files.len() !== fileCount) throw new Error("repeated crate inputs");
+    if (child.references.len() !== 1 || child.references[0].module !== "calc" || child.references[0].name !== "Pair") {
         throw new Error("cross-module type");
     }
-    if (lib.references.count !== 1 || !lib.references[0].exported || lib.references[0].name !== "Also" || lib.references[0].id !== child.references[0].id) {
+    if (lib.references.len() !== 1 || !lib.references[0].exported || lib.references[0].name !== "Also" || lib.references[0].id !== child.references[0].id) {
         throw new Error("type alias changed identity");
     }
     let declarations = new Set<string>();
     let omitted = new Set<string>();
     for (const item of lib.items) {
-        declarations.add(item.text);
+        declarations.insert(item.text);
         if (item.name === "read" && item.link.error !== "io") { throw new Error("io error"); }
         let facts = new Set<string>();
-        for (const fact of item.facts) facts.add(fact.name + "=" + fact.value);
+        for (const fact of item.facts) facts.insert(fact.name + "=" + fact.value);
         if (item.name === "missing" || item.name === "checked" || item.name === "wrong")
-            if (!item.link.unsafe || !facts.has("requires=text") || !facts.has("thread=any")) throw new Error("unsafe obligation");
+            if (!item.link.unsafe || !facts.contains("requires=text") || !facts.contains("thread=any")) throw new Error("unsafe obligation");
         if (item.name === "wrong") {
-            if (!facts.has("escapes=no")) throw new Error("raw premise");
+            if (!facts.contains("escapes=no")) throw new Error("raw premise");
             const optional = item.link.inputs[0].endsWith(" | null");
             const expected = optional ? "raw-constant" : item.pointer ? "raw-const" : "raw-read";
-            if (item.link.conversions[0] !== expected || facts.has("writes=replace")) throw new Error("raw read");
+            if (item.link.conversions[0] !== expected || facts.contains("writes=replace")) throw new Error("raw read");
             if (item.pointer && !item.id.endsWith(optional ? "#nullable.0" : "#address.0")) throw new Error("address overload identity");
         }
         if (item.name === "numbers") {
@@ -505,31 +506,31 @@ export function main(): void {
         if (item.name === "Measure_" && item.link.path !== "calc::Measure") throw new Error("value namespace link");
         if (item.name === "twice") {
             const link = reader.find(item.id);
-            if (link === null || link.path !== "calc::twice" || link.conversions.count !== 2) { throw new Error("link"); }
+            if (link === null || link.path !== "calc::twice" || link.conversions.len() !== 2) { throw new Error("link"); }
         }
     }
-    for (const row of lib.omissions) { omitted.add(row.name); }
+    for (const row of lib.omissions) { omitted.insert(row.name); }
     for (const name of ["repeated", "keep", "nested", "tied", "refs", "fixed", "writable", "retained", "captures"]) {
-        if (!omitted.has(name)) { throw new Error(name); }
+        if (!omitted.contains(name)) { throw new Error(name); }
     }
     checkDeclarations(declarations);
     checkMarkers(reader);
     let wanted = new Declaration("calc::twice", 0, "int32", false, false);
     wanted.input("n", "int32");
     const found = compare(lib, wanted);
-    if (!found.error.isEmpty) { throw new Error(found.error); }
+    if (!found.error.isEmpty()) { throw new Error(found.error); }
     wanted.input("extra", "int32");
-    if (compare(lib, wanted).error.isEmpty) { throw new Error("extra input accepted"); }
+    if (compare(lib, wanted).error.isEmpty()) { throw new Error("extra input accepted"); }
     let bad = new Declaration("calc::read", 0, "string", false, false);
     bad.input("p", "string");
-    if (compare(lib, bad).error.isEmpty) { throw new Error("missing failure edge"); }
+    if (compare(lib, bad).error.isEmpty()) { throw new Error("missing failure edge"); }
 }
 `;
 
 async function runReader(folder, program) {
     const sources = await commandSources();
     sources.set("backend/libraries/main.ts", { text: program, native: null });
-    const settings = { main: "src/backend/libraries/main.ts", autoImport: ["lang:all"] };
+    const settings = { main: "src/backend/libraries/main.ts", autoImport: compilerImports };
     const command = await bootstrap({ sources, output: realpathSync(folder), settings });
     execFileSync(process.execPath, [command], { cwd: folder });
 }
@@ -558,7 +559,7 @@ test("one Cargo command covers the missing features of the reached modules", () 
 
 test("a linked project keeps the same Cargo identity and repair paths", () => {
     const folder = fixture();
-    const link = join(mkdtempSync(join(tmpdir(), "linked project ")), "app");
+    const link = join(temporaryDirectory("linked project "), "app");
     symlinkSync(folder, link, "dir");
     const direct = documentation(folder, "calc");
     assert.equal(direct[0], "");
@@ -578,7 +579,7 @@ test("a linked project keeps the same Cargo identity and repair paths", () => {
 });
 
 test("standard imports require matching sources and target libraries", () => {
-    const folder = mkdtempSync(join(tmpdir(), "rust toolchains "));
+    const folder = temporaryDirectory("rust toolchains ");
     const bare = join(folder, "bare");
     const installed = join(folder, "toolchains/stable-test-host");
     const bin = join(bare, "bin");

@@ -73,15 +73,19 @@ Append these tables to Cargo.toml.
 
 Cargo’s default panic profile works. The optional release setting `panic = "abort"` can reduce binary size. The runtime guards calls into native code under either profile.
 
-Add the runtime with `cargo add --path node_modules/@tsonic/rust/runtime`.
+Add the runtime, the platform crate and the crate used directly by generated platform calls.
+
+    cargo add --path node_modules/@tsonic/rust/runtime
+    cargo add --path node_modules/@tsonic/platform-rust
+    cargo add libc@0.2
 
 For a Rust library output use `cargo init --lib` and [lib] with
 `path = "out/rust/lib.rs"` in place of [[bin]]. Substitute the configured
 output folder where applicable. Pure source libraries need no Cargo files
 for distribution. See [part 1](01-output.md#9-files-of-a-build).
 
-Check and build identify version and dependency problems with RUST_VERSION,
-and missing output paths with RUST_LINK. Give the exact
+Check and build identify tool and runtime version problems with RUST_VERSION,
+and missing crate edges or output paths with RUST_LINK. Give the exact
 command or manifest lines. Neither command changes the Cargo project.
 Build writes target files, prints the next command and stops. Users run
 Cargo separately for setup, fetching, compiling, running and publishing.
@@ -104,7 +108,7 @@ the wildcard for types and source remains. The first module suffix stays
 | `setup`, `handbook` | instructions and the folder `rust`. The shared command appends the handbook URL once. |
 | `emit` | inspect required native files, bind provider paths to the published rows and write the project of part 1 |
 
-- **Versions.** Check edition 2024 and the exact `tsonic_runtime` dependency against the project manifest. Reject an incompatible declared `rust-version`. When the target needs the Rust tools, check their availability, `rustc -V` against the pinned minimum and Rustdoc's answer against the known formats. A program without Rust imports or native files starts no tool. Cargo checks the installed compiler when it builds the output. No version probe is needed for launcher help or version. A global failure in `describe` uses `answer.refuse` once at `tsonic.json`, including with no imports. A later failure of a native link uses `output.refuseAt` at the declaration. Report the required and observed versions and the remedy.
+- **Versions.** Check edition 2024 and the exact `tsonic_runtime` dependency against the project manifest. Reject an incompatible declared `rust-version`. When the target needs the Rust tools, check their availability, `rustc -V` against the pinned minimum and Rustdoc's answer against the known formats. Apply [the Cargo availability rule](06-libraries.md#3-reading) even for a plain program. Cargo checks the installed compiler when it builds the output. No version probe is needed for launcher help or version. A global failure in `describe` uses `answer.refuse` once at `tsonic.json`, including with no imports. A later failure of a native link uses `output.refuseAt` at the declaration. Report the required and observed versions and the remedy.
 - **Inspection failures.** Use [part 6](06-libraries.md#3-reading) for the tools. A missing executable, a rustc below the pin or an unknown document format gives RUST_VERSION. Report it at the settings file for imports and at the first affected declaration for a native file. An unavailable tool never suggests fetching a crate.
 - **`check`** performs the same work as `build` through emission and checks the output location. The writer confines its inspection output to `target/tsonic/read`. This restriction does not constrain code run by Cargo. On a cache miss, Rustdoc can execute build scripts and procedural macros of imported crates and dependencies, even during `check`. Give the advance warning of [part 6](06-libraries.md#3-reading) in `new`, `help` and the handbook. The shared command owns all printing. No separate preparation step is needed.
 - **`build`** writes the folder of [part 1](01-output.md#9-files-of-a-build) and never starts `cargo build` (rule B1). Only the shared writer replaces the marked output folder. It checks `output.uses` and the old and new paths, and recovers an interrupted replacement as in shared part 21 §7. A failed check leaves the old output intact.
@@ -145,7 +149,7 @@ including aliases, and compare the JSON to the public binding.
 
 Publish the same export facts in memory and on disk. `fails` describes the outer Rust Result. `waits` marks the async entry that starts a task. `task` marks a synchronous entry returning a task as its value. These last two flags exclude each other. For example, `async function work(): Task<int32>` has `waits`. An ordinary function returning `work()` has `task`. A failure delivered by the task belongs to its wait.
 
-Write these fields in order using shared JSON. The bootstrap uses `smol-toml`, the native command Rust TOML. Both pass Cargo fields to `reader/cargo`.
+Write these fields in order using shared JSON. Both commands pass the effective fields reported by Cargo to `reader/cargo`.
 
 ## 6. How the command is built
 
@@ -221,7 +225,6 @@ the [native compiler build](../../../../docs/guide/rebuild.md) for that host.
 
 After the setup in section 3 run
 
-    cargo add --path node_modules/@tsonic/rust/runtime
     cargo fetch
     npx tsonic check
     npx tsonic build
@@ -251,8 +254,9 @@ Use the same Rust toolchain and command project as the native build.
 Run `node build/notices.mjs COMMAND/Cargo.lock INSTALL [CARGO_HOME ...]`.
 The script reads the standard library notices from the installed Rust
 documentation and the crate archives from the local Cargo caches. It
-verifies each archive against its lock checksum before reading license
-and attribution files with tar. The full lock includes dependencies for
+takes the inventory from locked offline Cargo metadata for all targets
+and features. Match each archive to its complete Cargo lock record as in
+[part 6](06-libraries.md#2-finding) before reading license and attribution files with tar. The full lock includes dependencies for
 other platforms. Set extra cache roots if needed. Missing source texts,
 unknown packages or unexpected lock entries stop collection for review.
 The script writes LICENSE and NOTICE-rust.txt into INSTALL.
@@ -297,12 +301,12 @@ the packed npm backend and native libraries into a clean client.
 | --- | --- |
 | packages that `check` and `build` accept and refuse; the files, the messages, the exit code; the printed line builds the program | command |
 | `new` in an empty folder, in one after `cargo init`, and for a library. Keep Cargo files unchanged. Check the setup text and the single handbook link for both `new` and `help`. | command |
-| Check a source library without Cargo files, then import a Rust crate in it. Only the second needs Cargo. With the same empty imports an application and a library with exports must both diagnose absent Cargo files. | command |
+| Check a source library without Cargo files, then import a Rust crate in it. Both need the tools. Only the second needs a Cargo project. With the same empty imports an application and a library with exports must both diagnose absent Cargo files. | command |
 | each check of versions. Run `--version` and help without platform tools or a Cargo project. | command |
 | Remove the tools from PATH for a Rust import and for a reached native file. Substitute an older compiler. Require RUST_VERSION and a location in each case. | command |
 | no `Cargo.lock`, a crate that is not fetched, a crate that does not build | command |
 | every finding of `build` comes from `check` too, such as a function that is missing in a native file | command |
-| a second `check` reuses a current answer. A feature change triggers a fresh inspection. Check file changes are confined to the inspection cache. A program without Rust imports or native files runs without tools | command |
+| a second `check` reuses a current answer. A feature change triggers a fresh inspection. Check file changes are confined to the inspection cache. When cargo or rustc is absent, both check and build give one setup message naming the missing tool and the install command. A broken cargo or malformed manifest always fails | command |
 | a source nested 128 deep is accepted by the finished command on the stack of an ordinary process, and 129 is refused at its place, in the dev profile too. If the stack is too small, the command does its work in a thread with a larger one. | self |
 | the finished command checks and builds a package in a folder in which `node` and `npm` cannot be found | self |
 | the compiler that Rust built gives the same output as the one on Node, and the compiler built from that result gives the same output again | self |
@@ -363,7 +367,16 @@ In each shape write the boolean `implicit` from Shape.implicit beside
 `open`. This is the checked implicit-copy permission. A foreign
 storage choice such as `nativeOwner` cannot supply that permission.
 Write `aliases` from checkedAliases with module, instance, name and
-type id. Include each selected alias and externally exposed failure type as an ordinary shape root. Preserve the checked native type and the platform error identity. Use the shared JSON encoder without reconstructing types from names.
+type id. Include each selected alias and externally exposed failure type
+as an ordinary shape root. Preserve the checked native type and the
+platform error identity. The projection has no separate `failurePlan`
+field. Follow the same ids as for any other alias or operation.
+Write the bridge reader's checked `roles` with key, ordered input
+type ids and result type id. Seed the same shape traversal with the
+role inputs and result. The checked host external supplies the
+failure boundary. An empty role list is valid for an infallible
+standalone service.
+Use the shared JSON encoder without reconstructing types from names.
 
 `test/command/host-graph.test.mjs` checks separate staging and projection
 including repeated shapes and failures. Check a real native import
@@ -405,12 +418,30 @@ In `command/target.ts` read the installation's driver bindings. Register the wra
 
 `command/describe.ts` reads `Question.libraries` in discovery order. Each row gives the instance and folder of an installed package that supplied a module. Resolve its native manifest under that folder. Key paths and dependencies by that instance, preserving two installations with the same name. Use `Question.uses` for requested names and exact native paths, `members` for the member spellings and `library` for the output kind. An installation alone demands no emitted call.
 
+The compiler packages for both builds take the compiler auto imports
+from the JavaScript bootstrap project. Keep this input beside the
+ordinary entry and service projection. Use one copy for the Rust
+native build as well. Application auto imports belong to that project.
+
+The installed wrapper registers frame from common:tasks/frame with
+export frame beside install. Its selected id, its caller requirements
+and the result fields come from the same checked driver as launch.
+The common frame offers failures from poll and end to its executor.
+Register `reportUncaught` from `common:executor/loop` as `report`
+for a background statement whose admission fails before polling.
+
+For the native reader request the exported `Pointer` from
+`common:pointers` using `plan.sourceType` on this wrapper. Publish
+the resolved instance, module and export through `answer.referSource`
+only in descriptions with a pointer. A second installation in the
+application never supplies the wrapper's type.
+
 Check one synchronous application, a plain job without launch, a job whose end needs an executor, both suspend overloads, one application with a driving wrapper and a library that requires a caller. Inspect the manifest and source. Only a reached wrapper or helper is emitted. Check two installations with distinct native sources and a missing registered export.
 
 ## 11. Platform functions are ordinary imports
 
 Use a Rust import with its native name or a source alias. Shared
-the module and external contracts own discovery, overload selection and the operation
+module and external contracts own discovery, overload selection and the operation
 contract. In command/describe.ts publish the same reader item as for
 any Rust import. In command/links.ts close that identity with the
 selected actuals. A rule for a foreign archive continues to name its
@@ -455,7 +486,7 @@ ordinary Rust imports in the same fixture must still resolve.
 
 Use the language imports of the selected package. Omission supplies
 lang:defaults. A written list replaces it, including the empty list.
-The compiler assembly requests lang:all. A language module has no Rust
+The compiler assembly uses the shared compiler package list of automatic imports, including common:prelude. A language module has no Rust
 path. Preserve the parameter subject of a method or constructor marker
 on the written input, excluding the receiver. Apply the reader's subject
 check there. An unsupported subject remains a diagnostic.
@@ -486,3 +517,8 @@ Exercise the input boundaries with explicit file and language imports,
 a unit member, scalar limits and cleanup, native Send and refused bounds,
 whole and widened variants, consecutive field writes and a disjoint call.
 Build and run the affected installed clients with the same writer.
+
+For an external declared with the caller executor, Rustdoc includes one additional final `&` input before the result.
+Validate that physical slot in the command. Supply conversions only for declared inputs and the result. The native
+adapter already appends the selected executor reference once. For example, the reservation call has two source
+inputs and three Rust inputs. A missing or mutable final executor does not match that binding.

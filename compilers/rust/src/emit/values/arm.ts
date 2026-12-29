@@ -28,8 +28,9 @@ import {
 } from "../../tree/expression.js";
 import type { Tree } from "../../tree/tree.js";
 
-export function armPath(forms: Forms, union: TypeId, arm: TypeId, loan: boolean): string {
+export function armPath(tree: mut<Tree>, forms: Forms, union: TypeId, arm: TypeId, loan: boolean): string {
     const path = loan ? loanPath(union) : unionPath(union);
+    tree.usage.name(path);
     return concat(concat(path, "::"), partName(forms.program, forms.layout.selection.names, arm));
 }
 
@@ -48,7 +49,8 @@ export function pack(tree: mut<Tree>, forms: Forms, union: TypeId, arm: TypeId, 
     let values = new IdList<Expression>();
     values.append(inner);
     const args = tree.expressions.run(values);
-    const payload = tree.expressions.add(new Builtin(armPath(forms, union, arm, false), args, false));
+    const constructor = armPath(tree, forms, union, arm, false);
+    const payload = tree.expressions.add(new Builtin(constructor, args, false));
     if (!nullable(program, union)) {
         return payload;
     }
@@ -89,7 +91,7 @@ export function common(
         if (at === null || forms.program.fieldsOf(field.member) === null) {
             return null;
         }
-        const tag = new VariantPath(armPath(forms, type, field.member, owner.loan), optional);
+        const tag = new VariantPath(armPath(tree, forms, type, field.member, owner.loan), optional);
         fields.append(
             tree.projections.add(
                 new Projection(
@@ -139,19 +141,21 @@ export function selectArm(tree: mut<Tree>, forms: Forms, owner: ArmSource, arm: 
         if (only !== null) {
             item = tree.expressions.add(new Method(owner.value, "unwrap"));
         } else {
-            const tag = new VariantPath(armPath(forms, owner.type, arm, true), nullable(forms.program, owner.type));
+            const tag = new VariantPath(
+                armPath(tree, forms, owner.type, arm, true),
+                nullable(forms.program, owner.type),
+            );
             item = tree.expressions.add(new Extract(owner.value, tag, false, true, false));
         }
         if (!pointer(forms.program, arm, readPassing, forms.layout)) {
             return item;
         }
-        const address = tree.expressions.add(new Method(item, "as_ptr"));
-        return tree.expressions.add(new Load(address, false));
+        return tree.expressions.add(new Load(item, false));
     }
     const boxed = forms.layout.boxes.has(arm);
     if (only !== null) {
         return tree.expressions.add(new Payload(owner.value, write, boxed));
     }
-    const tag = new VariantPath(armPath(forms, owner.type, arm, false), nullable(forms.program, owner.type));
+    const tag = new VariantPath(armPath(tree, forms, owner.type, arm, false), nullable(forms.program, owner.type));
     return tree.expressions.add(new Extract(owner.value, tag, write, false, boxed));
 }

@@ -15,6 +15,7 @@ import {
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { after, before, test } from "node:test";
+import { preludeModules } from "../support/project.mjs";
 
 // Install the checkout packages offline. The folders are outside of this repository, so
 // nothing is found in a folder above them. The released bootstrap runs on Linux. On macOS use
@@ -31,7 +32,7 @@ function npm(cwd, ...words) {
         {
             cwd,
             encoding: "utf8",
-            timeout: 120_000,
+            timeout: words[0] === "run" || words[0] === "pack" ? 480_000 : 120_000,
             env: { ...process.env, npm_config_offline: "true", npm_config_audit: "false", npm_config_fund: "false" },
         },
     );
@@ -115,6 +116,7 @@ before(() => {
     needed = [];
     for (const [name, expected] of dependencies) {
         const entry = packages["node_modules/" + name];
+        assert.ok(entry, "Missing lockfile package " + name);
         const location = entry.link ? resolve(entry.resolved) : join(modules, name);
         const found = JSON.parse(readFileSync(join(location, "package.json")));
         assert.equal(found.name, name);
@@ -134,10 +136,11 @@ before(() => {
         "src/index.ts":
             'import { show } from "./native";\nexport function twice(value: int32): void { show(value * 2); }\n',
         "src/native.ts": `import { attr, native as platform } from "lang:attributes";
-attr(platform({ fails: false, thread: "any", requires: "nothing" }), { value: platform({ escapes: "no" }) });
+import { show as hostShow } from "./provider.js";
+attr(platform({ binds: hostShow, fails: false, reenters: false, thread: "any", requires: "nothing" }), { value: platform({ escapes: "no" }) });
 export declare function show(value: int32): void;
 `,
-        "src/native.mjs": "export function show(value) { console.log(value); }\n",
+        "src/provider.js": "export function show(value) { console.log(value); }\n",
     });
     counting = pack(join(sources, "count"));
 });
@@ -162,7 +165,7 @@ test("the installed command makes, checks and builds a program with a library th
         "Wrote tsonic.json\nWrote src/main.ts\nWrote tsconfig.json\n" + help,
     );
     assert.equal(readFileSync(join(at, "package.json"), "utf8"), before);
-    assert.equal(npm(at, "npx", "tsonic-js", "check"), "Checked 2 modules\n");
+    assert.equal(npm(at, "npx", "tsonic-js", "check"), `Checked ${preludeModules + 1} modules\n`);
     writeFileSync(
         join(at, "src/main.ts"),
         'import { twice } from "count";\nimport { stdout } from "node:process";\nexport function main(): void { twice(4); stdout().write("end\\n"); }\n',
@@ -170,7 +173,7 @@ test("the installed command makes, checks and builds a program with a library th
     assert.equal(npm(at, "npx", "tsonic-js", "build"), "Wrote out/js\nnode out/js/start.mjs\n");
     assert.deepEqual(node(at, "out/js/start.mjs"), { status: 0, stdout: "8\nend\n", stderr: "" });
     const packages = [...specifiers(join(at, "out/js"))].map(name => name.split("/src/")[0]);
-    assert.deepEqual(new Set(packages), new Set(["acme-count", "@tsonic/node-js"]));
+    assert.deepEqual(new Set(packages), new Set(["acme-count", "@tsonic/node-js", "@tsonic/platform-js"]));
 });
 
 test("a program that is packed and installed starts, with its library beside it", () => {

@@ -1,9 +1,9 @@
 import { Id } from "@base/identity/id";
 import { IdList } from "@base/identity/list";
 import type { Call } from "@core/operations/call";
-import type { ExternalKey } from "@core/storage/key";
+import type { ExternalId, ExternalKey } from "@core/storage/key";
 import type { OperationId } from "@core/operations/operation";
-import { Error, is, type mut, type uint32 } from "@platform/core";
+import { is, type mut, type uint32 } from "@platform/core";
 import type { Expression } from "../../tree/expression.js";
 import { Evaluate } from "../../tree/statement.js";
 import { rowAt } from "@platform/list";
@@ -17,6 +17,7 @@ import { environment } from "../types/fixed.js";
 import { caught, foreignCall } from "./foreign.js";
 import { type Frame, Result } from "../frame/frame.js";
 import type { Link } from "../frame/link.js";
+import { retained } from "./roots.js";
 import { give, input } from "../slots/operand.js";
 import type { Source } from "../frame/source.js";
 import type { Variables } from "../slots/variable.js";
@@ -41,8 +42,8 @@ function kernelValue(link: mut<Link>, program: Program, index: uint32, value: Ex
 }
 
 // The inputs have errors of the program. They must be computed before they leave the open expressions.
-export function nativeHandler(link: Link, operation: Call): boolean {
-    const target = operation.target;
+export function nativeHandler(link: Link, source: Source, id: OperationId, operation: Call): boolean {
+    const target = source.layout.demand.target(source.body, id, operation);
     return link.gpu.device === null && is<Id<ExternalKey>>(target) && link.names.functions.translates(target);
 }
 
@@ -51,13 +52,10 @@ export function libraryCall(
     frame: mut<Frame>,
     source: Source,
     variables: Variables,
-    id: OperationId,
     operation: Call,
+    target: ExternalId,
 ): void {
-    const target = operation.target;
-    if (!is<Id<ExternalKey>>(target)) {
-        throw new Error("Expected a function of a library");
-    }
+    const id = frame.current;
     const translates = frame.link.names.functions.translates(target);
     if (translates) {
         frame.beginHandler();
@@ -69,13 +67,15 @@ export function libraryCall(
         given.append(launch === null ? value : kernelValue(frame.link, source.program, launch, value));
     }
     const at = frame.link.place(source.code.body.row(id).origin);
-    const value = foreignCall(frame.link, frame.loop, target, given, at);
+    const value = foreignCall(frame.link, frame.loop, target, given);
     // A loan returned by a library is the place itself.
     const result = operation.result;
     if (result === null || !source.completes(id)) {
         frame.statement(new Evaluate(value, true));
     } else {
-        give(frame, source, variables, result, new Result(value, false));
+        const type = source.slot(result).type;
+        const answer = retained(frame, source, id, type, value);
+        give(frame, source, variables, result, new Result(answer, false));
     }
     if (!translates) {
         return;

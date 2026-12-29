@@ -1,7 +1,8 @@
+import { rolePointerAddress, rolePointer } from "@source/facts";
 import { Id } from "@base/identity/id";
 import type { ExternalKey } from "@core/storage/key";
 import type { TypeId, TypeRow } from "@types/rows/type-rows";
-import { kindArray } from "@types/domains/domains";
+import { kindArray, kindSlice } from "@types/domains/domains";
 import type { Program } from "@program/rows/program";
 import type { Selection } from "@program/targets/selection/selection";
 import { rowAt, rowCount } from "@platform/list";
@@ -15,39 +16,51 @@ export class Addressed {
     readonly inline: Set<uint32>;
 
     constructor(program: Program, selected: Selection) {
-        let ranges = false;
         let elements = new Set<uint32>();
+        let ranges = false;
         let pending: TypeId[] = [];
         for (let i: uint32 = 0; i < rowCount(selected.demand); i += 1) {
             const item = rowAt(selected.demand, i);
             const key = item.subject;
             if (item.reason === "Type" && is<Id<TypeRow>>(key) && program.packed(key) !== null) {
-                pending.add(key);
+                pending.push(key);
                 continue;
             }
             if (item.reason !== "External" || !is<Id<ExternalKey>>(key)) {
                 continue;
             }
             const row = program.external(key);
-            const role = row.rules.effects.runtime ?? "";
-            if (role === "pointer.address") {
-                const element = program.types.argument(row.signature.result, 0);
-                if (elements.add(element.position)) {
-                    pending.add(element);
+            if (row.rules.effects.runtime === null && row.application.actuals.count === 1) {
+                const signature = row.signature;
+                for (let j: uint32 = 0; j <= signature.inputs.count; j += 1) {
+                    const type =
+                        j === signature.inputs.count
+                            ? signature.result
+                            : program.input(program.at(signature.inputs, j)).type;
+                    const owner = program.classLayout(type);
+                    if (owner !== null && rolePointer.same(owner.form.runtime)) {
+                        pending.push(program.types.argument(type, 0));
+                        if (program.types.kind(signature.result).same(kindSlice)) {
+                            ranges = true;
+                        }
+                    }
                 }
-            } else if (role === "pointer.view" || role === "pointer.edit") {
-                ranges = true;
-                pending.add(program.types.argument(row.signature.result, 0));
+            }
+            if (rolePointerAddress.same(row.rules.effects.runtime)) {
+                const element = program.types.argument(row.signature.result, 0);
+                if (elements.insert(element.position)) {
+                    pending.push(element);
+                }
             }
         }
         let inline = new Set<uint32>();
-        for (let i: uint32 = 0; i < pending.count; i += 1) {
+        for (let i: uint32 = 0; i < pending.len(); i += 1) {
             const type = pending[i];
-            if (!inline.add(type.position)) {
+            if (!inline.insert(type.position)) {
                 continue;
             }
             if (program.types.kind(type).same(kindArray)) {
-                pending.add(program.types.argument(type, 0));
+                pending.push(program.types.argument(type, 0));
             }
             if (!ownStruct(program, type)) {
                 continue;
@@ -57,10 +70,10 @@ export class Addressed {
                 continue;
             }
             for (let j: uint32 = 0; j < fields.count; j += 1) {
-                pending.add(fieldAt(program, type, j).type);
+                pending.push(fieldAt(program, type, j).type);
             }
         }
-        this.origin = elements.count === 0 ? "" : ranges ? "Memory" : "Pin";
+        this.origin = elements.len() === 0 ? "" : ranges ? "Range" : "Pin";
         this.elements = move(elements);
         this.inline = move(inline);
     }

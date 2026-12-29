@@ -28,7 +28,7 @@ export class Project implements ImplicitlyCopyable {
         this.asynchronous = enabled;
         const prefix = values[6].replaceAll("\\", "/") + "/";
         let dependency = "";
-        for (let i: uint32 = 9; i < values.count && !values[i].isEmpty; i += 1) {
+        for (let i: uint32 = 9; i < values.len() && !values[i].isEmpty(); i += 1) {
             if (values[i].replaceAll("\\", "/").startsWith(prefix)) {
                 dependency = values[i];
                 break;
@@ -57,9 +57,9 @@ export function selectedPack(
     nearest: string | null,
     inputs: mut<Set<string>>,
 ): Project {
-    inputs.add(project);
+    inputs.insert(project);
     const values = evaluated(project, nearest ?? "");
-    if (values[0].isEmpty) {
+    if (values[0].isEmpty()) {
         throw new Error("Missing TargetFramework");
     }
     if (
@@ -71,18 +71,18 @@ export function selectedPack(
         );
     }
     let index: uint32 = 9;
-    while (index < values.count && !values[index].isEmpty) {
-        sources.add(values[index]);
+    while (index < values.len() && !values[index].isEmpty()) {
+        sources.push(values[index]);
         index += 1;
     }
     index += 1;
-    while (index < values.count && !values[index].isEmpty) {
-        inputs.add(values[index]);
-        references.add(new ProjectReference(values[index], values[index + 1]));
+    while (index < values.len() && !values[index].isEmpty()) {
+        inputs.insert(values[index]);
+        references.push(new ProjectReference(values[index], values[index + 1]));
         index += 2;
     }
-    for (let i: uint32 = index + 1; i < values.count; i += 1) {
-        inputs.add(values[i]);
+    for (let i: uint32 = index + 1; i < values.len(); i += 1) {
+        inputs.insert(values[i]);
     }
     return new Project(values);
 }

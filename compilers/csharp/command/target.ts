@@ -1,10 +1,7 @@
-import type { FailurePlan } from "@program/targets/selection/failure";
-import { Reports } from "../src/selection/runtime/reports";
-import type { BrokerPlan } from "@program/targets/selection/wait";
-import { BrokerEntries } from "../src/selection/runtime/executor";
 import { internalCode } from "../src/selection/diagnostic";
 import { rawDigest, type RawSources } from "./raw";
 import { manifestText } from "./manifest";
+import type { NativeSlots } from "@index";
 import type { InputBytes } from "@platform/input";
 import type { Program } from "@program/rows/program";
 import { selectName } from "../src/selection/exports";
@@ -51,13 +48,16 @@ export class CSharp implements Target {
     sourceEnding(): string {
         return ".cs";
     }
+    slots(): NativeSlots | null {
+        return null;
+    }
     input(content: owned<uint8[]>): InputBytes {
         return input(move(content));
     }
     configure(this: mut<CSharp>, own: mut<Fields>, plan: mut<Plan>): void {
         configure(own, plan);
         this.references.sources.generated = plan.output;
-        this.classLibrary = plan.entries.count !== 0;
+        this.classLibrary = plan.entries.len() !== 0;
     }
     installed(folder: string, application: boolean): Installed[] {
         return installed(folder, application);
@@ -67,20 +67,12 @@ export class CSharp implements Target {
     }
 
     emit(this: mut<CSharp>, program: Program, plan: Plan, output: mut<Output>): void {
-        if (!projectReady(plan.folder, this.classLibrary, this.references.providers, output)) {
+        const owner = projectReady(plan.folder, this.classLibrary, this.references.providers, output);
+        if (owner === null) {
             return;
         }
         let options = createOptions();
-        const failure: borrow<FailurePlan | null> = plan.failure;
-        if (failure !== null) {
-            options.reports = new Reports(program, failure);
-        }
-        const broker: borrow<BrokerPlan | null> = plan.broker;
-        if (broker !== null) {
-            options.broker = new BrokerEntries(broker);
-        }
-        options.events = plan.events;
-        options.nativeSources = this.references.sources.active;
+        options.nativeSources = this.references.sources.inspector !== null;
         options.test = plan.test;
         options.sourceRoot = relative(join(plan.output, "generated"), plan.folder).replaceAll("\\", "/") + "/";
         for (const entry of plan.entries) {
@@ -90,12 +82,12 @@ export class CSharp implements Target {
                 return;
             }
         }
-        if (plan.entries.count !== 0) {
+        if (plan.entries.len() !== 0) {
             const path = join(plan.folder, "package.json");
             if (isFile(path)) {
                 const packageInfo = jsonOf(readFileSync(path, "utf8"));
                 const name = packageInfo.text("name");
-                if (!name.isEmpty) {
+                if (!name.isEmpty()) {
                     options.identity = name;
                 }
                 output.uses(path);
@@ -135,10 +127,16 @@ export class CSharp implements Target {
         const digest = rawDigest(project);
         const extra: borrow<string[]> = this.references.sources.extra;
         const raw: borrow<RawSources> = this.references.sources.raw;
+        if (!raw.usings.isEmpty()) {
+            output.text("generated/RawUsings.cs", raw.usings);
+        }
         const targets =
-            raw.files.count !== 0 || extra.count !== 0 || options.names.images.count !== 0 || digest !== null;
+            raw.files.len() !== 0 || extra.len() !== 0 || options.names.images.len() !== 0 || digest !== null;
         if (targets) {
-            imageTargets(options.names.images, digest, raw, extra, plan, output);
+            output.text(
+                "Tsonic.targets",
+                imageTargets(options.names.images, digest, this.references.sources, plan.output, owner),
+            );
         }
         write(project, this.references, output, targets ? join(plan.output, "Tsonic.targets") : null);
     }

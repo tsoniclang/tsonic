@@ -133,7 +133,7 @@ allow("core/operations/transfer", `Move Copy Borrow Write Pin Unpin Transfer`);
 allow("core/operations/compute", `Arithmetic Unary Compare Not Convert Bound Test Compute`);
 allow(
     "core/operations/machine",
-    `MachineTarget MachineOp ReplaceValue
+    `MachineTarget MachineOp ReplaceValue cloneOf validMachineShape validWord
     Storage StorageMethod storageAllocate storageCapacity storagePut storageRead storageEdit storageTake storageEnd storageTransfer storageSlide storageFree
     Interior InteriorMethod interiorEnclose interiorOpen interiorExclusive interiorAccess interiorInspect
     Atomic AtomicKind successOrder Init Load Store Exchange CompareExchange FetchAdd
@@ -205,7 +205,7 @@ allow("command/package/npm", "installed");
 allow("command/package/sources", "isFile shown");
 allow("command/project/answer", "Answer OmittedInput OmittedType");
 allow("command/project/plan", "Entry Plan");
-allow("command/project/question", "Question Use");
+allow("command/project/question", "Question Use SourceType Library");
 allow("command/run", "run");
 allow("command/settings/exports", "readExports");
 allow("command/settings/fields", "Fields");
@@ -221,10 +221,10 @@ allow(
 );
 allow(
     "source/facts",
-    `RuntimeRole roleGpuAt rolePointer roleSimdPacked roleGpuLaunch roleTargetLinux roleTaskSuspend roleTaskUncaught roleFailureHost roleFailureClaim roleMemoryList roleMemoryArray rolePointerAddress rolePointerCopyPrefix rolePointerCast rolePointerRead rolePointerWrite rolePointerOffset roleSimdPack roleSimdLanes roleSimdLoad roleSimdStore roleSimdGather
+    `NativeSlots RuntimeRole roleGpuAt rolePointer roleSimdPacked roleGpuLaunch roleTargetLinux roleTaskBackground roleTaskSuspend roleFailureHost roleFailureClaim roleMemoryList roleMemoryArray rolePointerAddress rolePointerCopyPrefix rolePointerCast rolePointerRead rolePointerWrite rolePointerOffset roleSimdPack roleSimdLanes roleSimdLoad roleSimdStore roleSimdGather
     Write writesNothing writesContents writesWhole Subject subjectWhole subjectReceiver subjectInput subjectType
     subjectResult Fails Ends Reenters Keeps Escapes Accepts Writes CallTime calledNever calledDuring calledLater calledRepeated
-    calledForeign calledOverlapping Requires AnyThread ProgramThread InputThread ThreadFact Category
+    calledForeign calledOverlapping CallbackExecutor Requires AnyThread ProgramThread InputThread ThreadFact Category
     categoryValue categoryOwner categoryHandle Identity Equality Crossing Released Takes ClassFact AllowedText AllowedNumber AllowedTruth
     AllowedValue DeviceFact AttributePlace attrFunction attrClass attrRecord attrMethod attrField attrConstructor attrParameter MarkerFact Fact`,
 );
@@ -260,7 +260,7 @@ allow(
 allow("program/rows/program", "Program");
 allow("program/rows/body-list", "BodyList SlotSpace");
 allow("program/rows/function-source", "argument buildAt functionSource FunctionSource");
-allow("program/targets/suppliers", "Supplier Suppliers");
+allow("program/targets/suppliers", "Supplier Suppliers InputSupplier");
 allow("program/rows/kernel-checks", "KernelPlan FeatureUse FeatureGuard KernelAccess FeatureTest CaptureField");
 allow("program/rows/order", "written allOperations");
 allow("program/rows/outline", "Outline Spot");
@@ -274,7 +274,7 @@ allow("program/reads/pattern", "pattern Pattern Interval");
 allow("program/reads/nesting", "late ordered Site At Original Nesting Reads nesting");
 allow(
     "program/types/type-contents",
-    `TypeContents TypeEdge PartPath activeType optionalPayload bindingType releasedElement
+    `TypeContents TypeEdge PartPath activeType optionalPayload bindingType releasedElement copiedHandle
     FieldPart ArmPart ArgumentPart DeliveryPart InputPart ResultPart ImplementationPart CapturePart`,
 );
 allow("program/loans/flow", "LoanFlow");
@@ -290,8 +290,8 @@ allow("program/targets/selection/storage", "storage StorageUses StorageNeeds");
 allow("program/rows/demand", "DemandIndex");
 allow("program/targets/callers", "startsTask uses Reached Callers");
 allow("program/types/outside", "Outside");
-allow("program/targets/control/frames", "Frames makerOf frameBody");
-allow("program/targets/control/ready", "ready ReadyTasks Immediate");
+allow("program/targets/control/frames", "Frames");
+allow("program/targets/selection/ready", "ready ReadyTasks Immediate makerOf frameBody");
 allow("program/targets/control/stays", "Stays");
 allow("program/targets/control/storage", "wholeBacking stableArm jointActivation");
 allow("program/targets/control/regions", "Region");
@@ -308,13 +308,19 @@ export function targetSources() {
 }
 
 const constructible = words(
-    "Suppliers PackedProjection ById ByName BodyList Supply Refusal SourceSite SlotAccess Releasing LoanSources Callers Stays Frames Operands Fillers Outline Cursor SlotNumbers",
+    "Suppliers PackedProjection ById ByName BodyList Supply Refusal SourceSite NativeSlots SlotAccess Releasing LoanSources Callers Stays Frames Operands Fillers Outline Cursor SlotNumbers",
 );
 // Part 24 also grants read-only field types. Use the declaring path here.
 // This gives no additional imports from the modules behind a selection.
 const fieldTypes = new Map([
     ["source/facts.BoundedInput", words("same")],
-    ["source/facts.CallbackExecutor", words("fresh")],
+    ["source/facts.HiddenStorage", words("present stored pending")],
+    ["program/targets/selection/invocations.Reached", words("any body release value requirement")],
+    ["program/targets/selection/suppliers.Suppliers", words("carriesJob resolve input")],
+    ["program/targets/selection/suppliers.InputSupplier", words("supplier invocation callExecutor endExecutor")],
+    ["program/targets/selection/jobs.Supplier", words("source value operation body position")],
+    ["program/rows/program.Refusal", words("code message site related")],
+    ["program/rows/program.SourceSite", words("source instance start")],
     ["program/rows/demand.UseSite", words("origin home source body operation")],
     ["program/targets/selection/demand.SelectedKernels", words("hosts launches devices")],
     [
@@ -324,6 +330,8 @@ const fieldTypes = new Map([
 ]);
 
 const fields = new Map([
+    ["NativeSlots", words("explicitReceiver")],
+    ["Driver", words("start install frame report executor host claim")],
     ["Failures", words("body value requirement operation")],
     ["Chain", words("count at otherwise")],
     ["Nesting", words("at via spares")],
@@ -334,13 +342,15 @@ const fields = new Map([
             `first next edge reads changes containsLoan functions interfaces finish visible hookThrows throws group owned named exposure`,
         ),
     ],
-    ["DemandIndex", words("body entry external constant delivery release target")],
+    ["CallbackExecutor", words("fresh")],
+    ["SourceType", words("instance module exported")],
+    ["DemandIndex", words("body entry external constant delivery release target call retainsTask")],
     ["ThreadPromise", words("count parameter capability")],
     [
         "Program",
         words(`main driverRoots packed addressCount address at entry alias attributes kernels aliases site position name types modules module instances instance closure closures entries
         constant constants component value values delivery deliveries externals external input field fieldsOf classForm classLayout recordLayout
-        interfaceLayout requirement requirementAt part cleanup copies threadPromise sendable shareable callableOnce threadQualified threadBound`),
+        interfaceLayout requirement requirementAt part cleanup copies implicit threadPromise sendable shareable callableOnce threadQualified threadBound`),
     ],
     [
         "Verified",
@@ -357,12 +367,11 @@ const fields = new Map([
     ],
     ["Outline", words("count size spot operation inside owner scope last scopeOf inBlock contains within")],
     ["Supply", words("at repeated")],
-    ["Suppliers", words("carriesJob resolve")],
     ["PackedPlacement", words("type cap count at field alignment size stride")],
     [
         "Types",
-        words(`binding staticValue at count open carrier applied argument arguments typeKind kind element extent parameterCount parameterAccess parameterType resultType
-        resultBinding resultBindingId name fixed length alternative alternativeCount argumentCount fieldName member memberCount size`),
+        words(`binding nativeKey staticValue at count open carrier applied argument arguments typeKind kind element extent parameterCount parameterAccess parameterType resultType
+        resultBinding resultBindingId name fixed length alternative alternativeCount argumentCount hiddenArgument fieldName fieldPosition member memberCount size`),
     ],
 ]);
 
@@ -458,6 +467,11 @@ function commandPath(file) {
 }
 
 function moduleName(checker, specifier) {
+    // The installed build entry resolves outside src. Keep its boundary when
+    // the checkout dependency is installed as well as when it is absent.
+    if (specifier.text === "@tsonic/host/build") {
+        return "tsonic/host/build";
+    }
     const declaration = checker.getSymbolAtLocation(specifier)?.valueDeclaration;
     if (declaration) {
         const file = canonical(declaration.getSourceFile().fileName);
@@ -513,6 +527,7 @@ function specifierOf(node) {
 // Command inputs are used to read native declarations and to name output files.
 // They do not grant a writer any additional access to the checked program.
 const commandInputs = new Map([
+    ["index", words("NativeSlots")],
     ["command/project/answer", words("Constant")],
     ["command/package/metadata", words("ListValue TextValue WordValue")],
     ["command/package/sources", words("realFolder")],
@@ -540,6 +555,12 @@ function nativeSource(node, specifier, root) {
     return extname(file) === suffix && !isAbsolute(rel) && rel !== ".." && !rel.startsWith(".." + sep);
 }
 
+// Only static imports in Node build scripts can read the build interface.
+// No such names are part of a target's program or command inputs.
+const buildHelpers = words(
+    "build compilerEntries formats frontendEntries importPlatform loadCompiler portable state targetInputs targetSources verify",
+);
+
 function checkImport(node, checker, fail, file, root) {
     const specifier = specifierOf(node);
     if (!specifier) {
@@ -565,6 +586,15 @@ function checkImport(node, checker, fail, file, root) {
     }
     for (const name of names) {
         if (modules.get(path)?.has(name)) {
+            continue;
+        }
+        if (
+            ts.isImportDeclaration(node) &&
+            file.startsWith("build/") &&
+            file.endsWith(".mjs") &&
+            specifier.text === "@tsonic/host/build" &&
+            buildHelpers.has(name)
+        ) {
             continue;
         }
         if (ts.isImportDeclaration(node) && file.startsWith("command/")) {

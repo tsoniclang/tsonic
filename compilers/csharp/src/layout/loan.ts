@@ -40,7 +40,7 @@ export function carried(program: Program, type: TypeId, read: boolean): boolean 
     );
 }
 
-export function resultType(type: Type, read: boolean, ownedResult: boolean): Type {
+export function resultType(type: Type, read: boolean, ownedResult: boolean, native: boolean): Type {
     if (read && type.union) {
         return new Type("global::Tsonic.Runtime.UnionLoan");
     }
@@ -48,6 +48,9 @@ export function resultType(type: Type, read: boolean, ownedResult: boolean): Typ
     result.writableView = type.view && !read;
     result.borrowed = read && type.keyword === "global::Tsonic.Runtime.Binding";
     result.address = !(read && type.scalar) && !result.borrowed && !type.view && !ownedResult;
+    if (result.address && !native) {
+        result.refReturn = read && !type.interior ? "ref readonly " : "ref ";
+    }
     return result;
 }
 
@@ -56,7 +59,7 @@ export function lend(rows: Body, value: Reference): boolean {
     if (value.descriptor) {
         return false;
     }
-    if (value.constant || value.fields.count !== 0) {
+    if (value.constant || value.fields.len() !== 0) {
         return true;
     }
     return !rows.slot(new Id<Slot>(value.slot)).content.read();

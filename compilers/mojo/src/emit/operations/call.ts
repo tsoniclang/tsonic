@@ -4,11 +4,10 @@ import { positionType } from "../values/position.js";
 import { Id } from "@base/identity/id";
 import { IdList } from "@base/identity/list";
 import { Uint32Vector } from "@base/identity/uint32-vector";
-import { BuiltInTarget, type Call, SlotTarget, ValueTarget } from "@core/operations/call";
+import { type Call, SlotTarget, ValueTarget } from "@core/operations/call";
 import type { ExternalKey, InstanceId, InstanceKey } from "@core/storage/key";
 import type { OperationId } from "@core/operations/operation";
 import { Error, is, move, type mut, type uint32 } from "@platform/core";
-import { builtErrorText } from "@types/builtins/operations";
 import { runtimeLendmut } from "../../runtime/catalog.js";
 import { intrinsicOptional } from "../../tree/intrinsic.js";
 import { Assign } from "../../tree/statement.js";
@@ -21,7 +20,7 @@ import { giveFrame } from "../frame/placement.js";
 import type { Frame } from "../frame/frame.js";
 import { libraryCall } from "../adapters/library.js";
 import type { Link } from "../frame/link.js";
-import { finish, input, passed, variableOf } from "../slots/operand.js";
+import { Argument, finish, passed, variableOf } from "../slots/operand.js";
 import type { Source } from "../frame/source.js";
 import { valueType } from "../types/typing.js";
 import type { Variables } from "../slots/variable.js";
@@ -94,11 +93,13 @@ function direct(frame: mut<Frame>, source: Source, operation: Call, id: Id<Insta
     for (let hidden: uint32 = 0; hidden < inputs.count(); hidden += 1) {
         changes.append(0);
     }
-    const rows = source.program.instance(id).signature.inputs;
+    const signature = source.program.instance(id).signature;
+    const confined = source.program.types.binding(signature.origins).count() === 0;
+    const rows = signature.inputs;
     for (let position: uint32 = 0; position < operation.inputs.count; position += 1) {
         const value = source.code.body.taken(source.code.body.at(operation.inputs, position));
         const row = source.program.input(source.program.at(rows, position));
-        const given = passed(frame, source, value, row.type, row.content);
+        const given = passed(frame, source, new Argument(value, row.type, row.content), confined);
         if (form !== null && form.projects(position)) {
             const part = frame.link.tree.expressions.at(given);
             if (!is<Subscript>(part)) {
@@ -138,27 +139,19 @@ function direct(frame: mut<Frame>, source: Source, operation: Call, id: Id<Insta
 }
 
 export function call(frame: mut<Frame>, source: Source, variables: Variables, id: OperationId, operation: Call): void {
-    const target = operation.target;
+    const target = source.layout.demand.target(source.body, id, operation);
     if (is<MachineTarget>(target)) {
         const value = machineCall(frame, source, id, operation, target);
         return finish(frame, source, variables, id, value);
     }
-    if (is<BuiltInTarget>(target)) {
-        if (!target.operation.same(builtErrorText)) {
-            throw new Error("Expected an error message");
-        }
-        const error = input(frame, source, operation, 0);
-        const value = member(frame.link.tree, error, "text");
-        return finish(frame, source, variables, id, value);
-    }
     if (frame.link.gpu.device !== null) {
-        return deviceCall(frame, source, variables, id, operation);
+        return deviceCall(frame, source, variables, operation, target);
     }
     if (is<SlotTarget>(target)) {
-        return viewCall(frame, source, variables, id, operation);
+        return viewCall(frame, source, variables, operation, target);
     }
     if (is<ValueTarget>(target)) {
-        return valueCall(frame, source, variables, id, operation);
+        return valueCall(frame, source, variables, operation, target);
     }
     if (is<Id<InstanceKey>>(target)) {
         const value = direct(frame, source, operation, target);
@@ -184,5 +177,5 @@ export function call(frame: mut<Frame>, source: Source, variables: Variables, id
     if (!is<Id<ExternalKey>>(target)) {
         throw new Error("Expected a closed call target");
     }
-    libraryCall(frame, source, variables, id, operation);
+    libraryCall(frame, source, variables, operation, target);
 }

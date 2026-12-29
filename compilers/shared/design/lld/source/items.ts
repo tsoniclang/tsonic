@@ -1,13 +1,16 @@
 /** [lld]
  * Owns: the ids of a project with their names and statements, what was left out, and where the text of each id begins,
  *   for the `item` of an IN10
+ * Callable forms with the same module or owner, side and name must differ
+ * in native arity. The name selects the group. The arity selects one id.
+ * For a described type distinguish the exported spelling from its local identifier.
  * Excludes: the meaning of a statement
  */
 
 import { design } from "../design.js";
 import { type ConditionEvidence } from "./conditions.js";
 import { type borrow, type ImplicitlyCopyable, type mut, type owned, type uint32 } from "../platform/core.js";
-import { type AllowedValue, type Subject, type Statement } from "./facts.js";
+import { type AllowedValue, type Subject, type Statement, type NativeSlots } from "./facts.js";
 import type { ModuleKey } from "./project.js";
 
 export class ItemForm implements ImplicitlyCopyable {
@@ -166,7 +169,35 @@ export class Omission {
     }
 }
 
+export class BindingForm implements ImplicitlyCopyable {
+    private readonly label: string;
+    constructor(label: string) {
+        this.label = label;
+    }
+    same(other: BindingForm): boolean {
+        design();
+    }
+}
+
+export const bindingFunction = new BindingForm("function");
+export const bindingClass = new BindingForm("class");
+export const bindingConstructor = new BindingForm("constructor");
+export const bindingMethod = new BindingForm("method");
+export const bindingStatic = new BindingForm("static");
+
+export class NativeBinding implements ImplicitlyCopyable {
+    readonly id: string;
+    readonly owner: string | null;
+    readonly name: string;
+    readonly kind: BindingForm;
+    readonly arity: uint32;
+    constructor(id: string, owner: string | null, name: string, form: string, arity: uint32) {
+        design();
+    }
+}
+
 export class Items {
+    slots: NativeSlots | null;
     constructor() {
         design();
     }
@@ -181,6 +212,34 @@ export class Items {
         design();
     }
     omission(position: owned<uint32>): borrow<Omission> {
+        design();
+    }
+
+    bind(this: mut<Items>, file: uint32, entry: NativeBinding): boolean {
+        design();
+    }
+
+    nativeExport(file: uint32, name: string): uint32 | null {
+        design();
+    }
+
+    nativeMember(owner: uint32, name: string, shared: boolean): uint32 | null {
+        design();
+    }
+
+    nativeForm(group: uint32, arity: uint32): uint32 | null {
+        design();
+    }
+
+    nameType(this: mut<Items>, file: uint32, published: string, local: string): boolean {
+        design();
+    }
+
+    importedName(file: uint32, published: string): string | null {
+        design();
+    }
+
+    binding(position: uint32): NativeBinding {
         design();
     }
 

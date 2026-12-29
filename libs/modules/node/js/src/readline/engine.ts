@@ -82,7 +82,8 @@ export class Reader {
             } else {
                 const start = guard.value.first;
                 const end = guard.value.items.len();
-                guard.value.items = [...guard.value.items.slice(start, end), ...lines];
+                const pending = [...guard.value.items.slice(start, end), ...lines];
+                guard.value.items = move(pending);
                 guard.value.first = 0;
             }
         }
@@ -149,8 +150,11 @@ export class Reader {
         if (count === HIGH_WATER) {
             this.drained.wake();
         }
-        if (count === 0 && guard.value.error !== null) {
-            throw new Error(guard.value.error);
+        if (count === 0) {
+            const error = guard.value.error;
+            if (error !== null) {
+                throw new Error(error);
+            }
         }
         return guard.value.take();
     }

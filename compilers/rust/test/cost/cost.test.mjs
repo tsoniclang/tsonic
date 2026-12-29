@@ -1,9 +1,11 @@
+import { temporaryDirectory } from "../support/temporary.mjs";
 import assert from "node:assert/strict";
-import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
+import { collect, stagePlatform } from "../programs/applications/packages.mjs";
+import { emitClient, frameModule } from "../support/boundary/frame.mjs";
 import { sourceProject } from "../support/adapter.mjs";
 import * as api from "@tsonic/rust";
 import { execute, target } from "../support/build.mjs";
@@ -100,21 +102,20 @@ const sharedCost = name =>
 
 function clock(source) {
     const declaration = sharedCost("clock.ts");
-    api.addModule(source, "project", "clock.ts", Buffer.from(declaration));
+    api.addModule(source, "app", "clock.ts", Buffer.from(declaration));
 }
 
 function compile(group, selected) {
-    const source = sourceProject(false);
     const controls = group === "waits" ? readFileSync(file("waits/main.ts"), "utf8") : "";
     const input = sharedCost(group + ".ts") + "\n" + controls;
-    api.addModule(source, "project", "main.ts", Buffer.from(input));
+    const source = sourceProject(false, input);
     if (group === "waits") {
         clock(source);
     }
-    api.addRoot(source, "project", "main.ts");
-    const result = api.checkSource(source);
-    assert.ok(result.program, JSON.stringify(result.diagnostics));
     const options = api.createOptions();
+    const platform = collect(source, options);
+    const result = api.checkSource(source);
+    assert.ok(result.program, JSON.stringify(result.issue ?? result.limit ?? result.diagnostics));
     const names = [];
     api.programEntries(result.program).forEach((entry, index) => {
         names.push(entry.name);
@@ -124,33 +125,48 @@ function compile(group, selected) {
     });
     assert.deepEqual(names.sort(), Object.keys(pairs[group]).sort());
     if (group === "waits" && selected.some(name => turns[name] > 0)) {
-        api.linkFunction(options, "clock#tick", "crate::clock::tick");
+        const tick = api
+            .externals(result.program)
+            .findIndex(site => site.instance === "app" && site.source === "clock.ts" && site.name === "tick");
+        assert.notEqual(tick, -1);
+        api.linkApplication(options, result.program, tick, "crate::clock::tick");
         api.linkValue(options, "direct");
         api.linkNeeds(options, "none", "failure", null, "safe");
     }
-    const emitted = api.emitRust(result.program, options);
+    const emitted = emitClient(result.program, options);
     assert.equal(emitted.diagnostic, null, JSON.stringify(emitted.diagnostic));
     if (group === "waits") {
         const root = emitted.project.files.find(file => file.path === "lib.rs");
+        if (!emitted.project.frame) {
+            root.text += frameModule;
+        }
         root.text += `\n#[path = ${JSON.stringify(file("waits/clock.rs"))}] pub mod clock;\n`;
     }
-    return emitted.project;
+    return { ...emitted.project, platform };
 }
 
 function line(group, entry) {
     const { name, symbol, fails, waits } = entry;
-    const args = pairs[group][name].map(arg => "black_box(" + arg + ")").join(", ");
+    const values = pairs[group][name].map(arg => "black_box(" + arg + ")");
+    const args = values.join(", ");
+    // The driver supplies the last input of an executor-dependent entry.
+    // Rust checks the type through the generated crate's own re-export.
+    if (group === "waits" && entry.types.length === values.length + 1) {
+        values.push("&generated::case_driver::Executor");
+    }
+    assert.equal(values.length, entry.types.length, name + " " + entry.types.join(" "));
+    const parameters = values.join(", ");
     const functionName = name.replace(/[A-Z]/g, c => "_" + c.toLowerCase());
     if (turns[name] !== undefined) {
         const expected = turns[name];
         const drive = call => `|| {
-            let sum = tsonic_runtime::start::finish(async { Ok(${call}) }).unwrap();
+            let sum = generated::case_driver::finish(async { Ok(${call}) }).unwrap();
             assert_eq!(generated::clock::take_turns(), ${expected});
             assert_eq!(sum, 3333266667i64);
             sum
         }`;
         const hand = drive(`hand::${functionName}(${args}).await`);
-        const actual = drive(`match generated::${symbol}(${args})?.wait().await {
+        const actual = drive(`match generated::${symbol}(${parameters})?.wait().await {
             tsonic_runtime::task::Delivery::Delivered(sum) => sum,
             _ => panic!("unexpected termination of generator client"),
         }`);
@@ -159,13 +175,13 @@ function line(group, entry) {
     const hand = waits
         ? "measure::delivered(hand::start_" + functionName + "(" + args + "))"
         : "hand::" + functionName + "(" + args + ")" + (checked.has(name) ? ".unwrap()" : "");
-    const invoked = "generated::" + symbol + "(" + args + ")" + (fails ? ".unwrap()" : "");
+    const invoked = "generated::" + symbol + "(" + parameters + ")" + (fails ? ".unwrap()" : "");
     const generated = waits ? "measure::delivered(" + invoked + ")" : invoked;
     return '    measure::pair("' + name + '", ' + (repeats[name] ?? 1) + ", || " + hand + ", || " + generated + ");";
 }
 
 function client(group, project, emit = line) {
-    const dir = mkdtempSync(join(tmpdir(), "rust-cost-"));
+    const dir = temporaryDirectory("rust-cost-");
     for (const row of project.files) {
         const path = join(dir, row.path);
         mkdirSync(dirname(path), { recursive: true });
@@ -203,7 +219,7 @@ lto = "off"
 use std::hint::black_box;
 use tsonic_runtime::Text;
 fn main() {
-    tsonic_runtime::start::enter(|| { compare(); Ok(()) }).unwrap();
+    compare();
 ${project.manifest.exports
     .filter(e => turns[e.name] !== undefined)
     .map(e => emit(group, e))
@@ -221,6 +237,9 @@ ${project.manifest.exports
 }
 `,
     );
+    if (project.platform) {
+        stagePlatform(dir, runtime);
+    }
     return dir;
 }
 
@@ -299,11 +318,11 @@ for (const group of Object.keys(pairs)) {
 test("the nested async frame stays within 1.5 times the handwritten frame", context => {
     const project = compile("waits", ["nested"]);
     // The public Result<Task<_>, _> contains a handle. Inspect the future
-    // passed to begin before the runtime pins and polls it.
+    // passed to started before the runtime pins and polls it.
     const root = project.files.find(file => file.path === "lib.rs");
-    const maker = root.text.match(/task::begin\((crate::\w+::\w+)\(a0\),/);
+    const maker = root.text.match(/task::started\((crate::\w+::\w+)\(a0, a1\.clone\(\)\),/);
     assert.ok(maker, root.text);
-    root.text += `\npub fn frame_size(n: i32) -> usize { std::mem::size_of_val(&${maker[1]}(n)) }\n`;
+    root.text += `\npub fn frame_size(n: i32) -> usize { std::mem::size_of_val(&${maker[1]}(n, case_driver::Executor)) }\n`;
     const folder = client("waits", project, (_, entry) => {
         assert.equal(entry.name, "nested");
         assert.equal(entry.waits, true);

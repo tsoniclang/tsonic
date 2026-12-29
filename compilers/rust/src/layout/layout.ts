@@ -1,7 +1,7 @@
-import { ready, type ReadyTasks } from "@program/targets/control/ready";
+import { ready, type ReadyTasks } from "@program/targets/selection/ready";
 import { Cleanup, type Requirement } from "@core/storage/layout";
 import type { Selection } from "@program/targets/selection/selection";
-import type { DeliveryKey, InstanceId } from "@core/storage/key";
+import type { ClosureId, DeliveryKey, InstanceId } from "@core/storage/key";
 import { TypeContents } from "@program/types/type-contents";
 import { Boxes, needsClone, placesOf } from "./box.js";
 import type { Mark } from "../tree/attribute.js";
@@ -17,8 +17,8 @@ import { Environments, functionStorage } from "./environment.js";
 import { ArrowForm } from "../tree/type.js";
 import { Rounds } from "./rounds.js";
 import { Frames } from "@program/targets/control/frames";
-import { SharedOwners } from "@program/targets/shared-owners";
-import { kindSlice, kindTask, steps, kindInterface, kindCallable, kindShared, kindGuard } from "@types/domains/domains";
+
+import { kindSlice, kindTask, steps, kindInterface, kindCallable } from "@types/domains/domains";
 import type { TypeId, TypeRow } from "@types/rows/type-rows";
 import { type Uint32Vector, zeros } from "@base/identity/uint32-vector";
 import { BodyList } from "@program/rows/body-list";
@@ -30,9 +30,19 @@ import type { RoutineName } from "../tree/routine.js";
 export class RoutineNames {
     private positions: Uint32Vector;
     private entries: Rows<RoutineName>;
-    constructor(count: uint32) {
+    private homes: Uint32Vector;
+    private closures: Rows<string>;
+    constructor(count: uint32, closures: uint32) {
+        this.homes = zeros(closures);
+        this.closures = new Rows<string>();
         this.positions = zeros(count);
         this.entries = new Rows<RoutineName>();
+    }
+    place(this: mut<RoutineNames>, id: ClosureId, path: string): void {
+        this.homes.replace(id.position, this.closures.add(path).position + 1);
+    }
+    closure(id: ClosureId): string {
+        return this.closures.row(this.homes.at(id.position) - 1);
     }
     add(this: mut<RoutineNames>, id: InstanceId, name: RoutineName): void {
         this.positions.replace(id.position, this.entries.add(name).position + 1);
@@ -54,24 +64,12 @@ export class ItemNames {
 
 export class EntryContext {
     readonly test: boolean;
-    readonly timers: Uint32Vector;
     readonly iterators: List<uint32>;
     readonly names: ItemNames;
-    constructor(
-        program: Program,
-        test: boolean,
-        sites: List<uint32>,
-        iterators: owned<List<uint32>>,
-        names: owned<ItemNames>,
-    ) {
+    constructor(test: boolean, iterators: owned<List<uint32>>, names: owned<ItemNames>) {
         this.names = move(names);
         this.iterators = move(iterators);
         this.test = test;
-        let timers = zeros(rowCount(sites) === 0 ? 0 : program.externals());
-        for (let i: uint32 = 0; i < rowCount(sites); i += 1) {
-            timers.replace(rowAt(sites, i), 1);
-        }
-        this.timers = move(timers);
     }
 }
 
@@ -79,7 +77,6 @@ export class EntryContext {
 // hooks, their owning aggregates, hidden owners and recursive groups.
 export class Layout {
     readonly whole: PairIndex;
-    application: boolean;
     private readonly clones: Uint32Vector;
     bitwise(type: TypeId): boolean {
         return this.clones.at(type.position) === 0;
@@ -127,7 +124,7 @@ export class Layout {
         if (!this.ends(type) || this.releasing.throws(type) || this.releasing.group(type) !== null) {
             return false;
         }
-        if (program.copies(type) || this.carriesLoan(type) || this.selection.contents.finish(type)) {
+        if (program.implicit(type) || this.carriesLoan(type) || this.selection.contents.finish(type)) {
             return false;
         }
         const cleanup = program.cleanup(type);
@@ -142,7 +139,7 @@ export class Layout {
             const field = program.field(program.at(fields, i));
             if (
                 !field.content.owned() ||
-                !program.copies(field.type) ||
+                !program.implicit(field.type) ||
                 !this.bitwise(field.type) ||
                 this.releasing.has(field.type)
             ) {
@@ -153,21 +150,10 @@ export class Layout {
     }
 
     private functionPointer(type: TypeId): boolean {
-        return this.environments.typed(type) && !this.releasing.has(type);
+        return !this.releasing.has(type);
     }
 
-    fixed(type: TypeId): boolean {
-        if (this.functionPointer(type)) {
-            return false;
-        }
-        return (
-            this.selection.contents.functions(type) ||
-            this.selection.contents.interfaces(type) ||
-            this.carriesLoan(type)
-        );
-    }
     private readonly starts: Reached;
-    private readonly registers: Reached | null;
 
     // An adapter creating a Task must return the runtime startup Result.
     plainArrow(program: Program, type: TypeId): boolean {
@@ -187,34 +173,28 @@ export class Layout {
         );
     }
 
-    needsLoop(position: uint32): boolean {
-        const registrations: borrow<Reached | null> = this.registers;
-        return this.starts.body(position) || (registrations !== null && registrations.body(position));
-    }
     readonly selection: borrow<Selection, selection>;
     readonly structs: borrow<StructNames, context>;
     readonly routines: borrow<RoutineNames, context>;
     readonly rounds: Rounds;
     readonly frames: Frames;
     readonly immediate: ReadyTasks;
-    readonly owners: SharedOwners;
     environments: Environments;
     arrow(program: Program, type: TypeId): ArrowForm {
-        const form = program.callableOnce(type)
-            ? "consuming"
-            : this.functionPointer(type)
-              ? "pointer"
-              : this.environments.typed(type)
-                ? "stored"
-                : "handle";
+        const form = program.callableOnce(type) ? "consuming" : this.functionPointer(type) ? "pointer" : "stored";
         let row = new ArrowForm(
             this.plainArrow(program, type),
             form,
-            this.environments.bound(type),
+            this.selection.outside.crosses(type),
             program.threadQualified(type, sendable),
             program.threadQualified(type, shareable),
         );
+        row.exclusive = this.environments.changes(type);
+        row.borrowed = this.environments.borrows(type);
         row.executor = this.releaseExecutor(type);
+        row.mixed = this.environments.mixed(type);
+        row.group = this.releasing.group(type);
+        row.recursive = row.group !== null;
         return row;
     }
     readonly releasing: origins<Releasing, selection>;
@@ -226,7 +206,6 @@ export class Layout {
         selection: Selection,
         fields: owned<List<FieldName>>,
     ) {
-        this.application = false;
         this.structs = context.names.structs;
         this.routines = context.names.routines;
         this.fields = new FieldNames(program.types.count(), move(fields));
@@ -252,12 +231,10 @@ export class Layout {
         const bodies: borrow<BodyList> = selection.bodies;
         const callers = new Callers(program, selection);
         this.starts = callers.startsTask();
-        this.registers = context.timers.count() === 0 ? null : callers.uses(zeros(0), context.timers);
         this.immediate = ready(program, bodies);
         const frames = new Frames(program, bodies);
         this.rounds = new Rounds(program, selection, frames, context.iterators);
         this.frames = move(frames);
-        this.owners = new SharedOwners(program, selection);
         const contents: borrow<TypeContents> = selection.contents;
         let local = zeros(program.types.count());
         let native = zeros(program.types.count());
@@ -284,13 +261,11 @@ export class Layout {
             const callable = kind.same(kindCallable) && functionStorage(program, selection, type);
             if (
                 resource ||
-                contents.group(type) !== null ||
+                (contents.group(type) !== null && !selection.environmentFree(type)) ||
                 kind.same(kindTask) ||
                 steps(kind) ||
                 kind.same(kindInterface) ||
-                callable ||
-                kind.same(kindShared) ||
-                kind.same(kindGuard)
+                callable
             ) {
                 native.replace(i, 1);
             }
@@ -298,7 +273,7 @@ export class Layout {
         contents.named().spread(local);
         this.local = move(local);
         this.releasing = new Releasing(program, selection, native);
-        this.environments = new Environments(program, selection, this.releasing);
+        this.environments = new Environments(program, selection);
         this.selection = selection;
         this.whole = wholeLoans(program, selection);
     }

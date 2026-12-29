@@ -4,18 +4,18 @@ export const pinned = "1.98.1";
 export const edition = "2024";
 
 function compatible(text: string): boolean {
-    if (text.isEmpty) {
+    if (text.isEmpty()) {
         return true;
     }
     const parts = text.split(".");
-    if (parts.count !== 2 && parts.count !== 3) {
+    if (parts.len() !== 2 && parts.len() !== 3) {
         return false;
     }
     const minimum = pinned.split(".");
     let different = false;
-    for (let i: uint32 = 0; i < parts.count; i += 1) {
-        const value = uint32.parse(parts[i]);
-        const floor = uint32.parse(minimum[i]);
+    for (let i: uint32 = 0; i < parts.len(); i += 1) {
+        const value = parseUint32(parts[i]);
+        const floor = parseUint32(minimum[i]);
         if (value === null || floor === null) {
             return false;
         }
@@ -26,17 +26,17 @@ function compatible(text: string): boolean {
             different = true;
         }
     }
-    return parts.count === 3 || different;
+    return parts.len() === 3 || different;
 }
 
-// Pure programs require no cargo or rustc invocation.
+// Cargo has applied workspace inheritance before these checks.
 export function mismatch(folder: string, files: mut<Set<string>>): string | null {
     const fields = manifest(folder);
-    if (!fields[0].isEmpty) {
+    if (!fields[0].isEmpty()) {
         return "For a new application run cargo init --bin --name app. Cannot read Cargo.toml. " + fields[0];
     }
-    if (fields.count > 5) {
-        files.add(fields[5]);
+    if (fields.len() > 5) {
+        files.insert(fields[5]);
     }
     if (fields[1] !== edition) {
         return `Cargo.toml declares edition "${fields[1]}". Set edition = "${edition}".`;
@@ -57,8 +57,7 @@ export function mismatch(folder: string, files: mut<Set<string>>): string | null
     return null;
 }
 
-// Toolchains can differ by working directory. A standard library document
-// can be read without Cargo. A later crate still needs the other tools.
+// Toolchains can differ by working directory. Crate inspection also needs Rustdoc.
 export class Tools {
     private compilers: Set<string>;
     private projects: Set<string>;
@@ -69,23 +68,23 @@ export class Tools {
     }
 
     missing(this: mut<Tools>, folder: string, project: boolean): string | null {
-        if (!this.compilers.has(folder)) {
+        if (!this.compilers.contains(folder)) {
             const report = toolVersion(folder, "rustc");
             const words = report.split(" ");
-            if (words.count < 2 || words[0] !== "rustc" || words[1].isEmpty || !compatible(words[1].split("-")[0])) {
-                const found = report.isEmpty ? "unavailable" : report;
-                return `rustc is ${found}. Install Rust ${pinned} or later and check RUSTC and PATH.`;
+            if (words.len() < 2 || words[0] !== "rustc" || words[1].isEmpty() || !compatible(words[1].split("-")[0])) {
+                const found = report.isEmpty() ? "unavailable" : report;
+                return `rustc is ${found}. Run rustup toolchain install ${pinned} and check RUSTC and PATH.`;
             }
-            this.compilers.add(folder);
+            if (toolVersion(folder, "cargo").isEmpty()) {
+                return `Cannot run cargo. Run rustup toolchain install ${pinned} and check PATH.`;
+            }
+            this.compilers.insert(folder);
         }
-        if (project && !this.projects.has(folder)) {
-            if (toolVersion(folder, "rustdoc").isEmpty) {
-                return "Cannot run rustdoc. Install Rust with rustdoc on PATH.";
+        if (project && !this.projects.contains(folder)) {
+            if (toolVersion(folder, "rustdoc").isEmpty()) {
+                return `Cannot run rustdoc. Run rustup toolchain install ${pinned} and check PATH.`;
             }
-            if (toolVersion(folder, "cargo").isEmpty) {
-                return "Cannot run cargo. Install Cargo and check PATH.";
-            }
-            this.projects.add(folder);
+            this.projects.insert(folder);
         }
         return null;
     }

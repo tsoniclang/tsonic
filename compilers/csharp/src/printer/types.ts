@@ -1,12 +1,15 @@
+import { ExecutorInputs } from "./runtime/executor.js";
 import { BeginScan, Guard, If, IfReleaseFailed, Loop, RequestItem, Scan, Try } from "../tree/statement.js";
 import { type Struct, distinct } from "../tree/item.js";
 import type { Type } from "../tree/type.js";
-import type { Tree } from "../tree/tree.js";
+import type { Tree, RootCalls } from "../tree/tree.js";
 import type { Routine, Variable } from "../tree/routine.js";
 
 // Slot numbers restart at zero in every routine. Share their spellings
 // across this output without keeping any names alive between projects.
 export class Symbols {
+    readonly executor: ExecutorInputs;
+    readonly root: RootCalls | null;
     readonly runtime: boolean;
     readonly hidden: Set<string>;
     readonly immediate: Set<uint32>;
@@ -23,12 +26,15 @@ export class Symbols {
     taskFailure: string;
     received: string;
     lists: Map<uint32, string>;
+    policies: Map<uint32, string>;
     slots: string[];
     defaults: string[];
     constants: Map<uint32, string>;
     private offsets: Map<uint32, uint32>;
 
     constructor(tree: Tree, types: Struct[], runtime: boolean) {
+        this.executor = new ExecutorInputs(tree);
+        this.root = tree.root;
         this.runtime = runtime;
         this.hidden = conflicts(tree, types);
         this.immediate = immediateBodies(tree);
@@ -39,12 +45,12 @@ export class Symbols {
         let fields = new Map<string, string[]>();
         for (const type of types) {
             if (type.stack) {
-                this.stackProducts.add(type.id);
+                this.stackProducts.insert(type.id);
             }
             products.set(type.id, type.type.keyword);
             let members: string[] = [];
             for (const name of type.names) {
-                members.add(name);
+                members.push(name);
             }
             fields.set(type.type.keyword, move(members));
         }
@@ -54,9 +60,12 @@ export class Symbols {
         let members = new Set<uint32>();
         let names = new Map<uint32, string>();
         let taken = new Set<string>();
-        taken.add("M0");
+        taken.insert("M0");
+        if (tree.root !== null) {
+            taken.insert("AdmitRoot");
+        }
         for (const row of tree.methods) {
-            if (row.authored.isEmpty) {
+            if (row.authored.isEmpty()) {
                 continue;
             }
             const receiver = row.receiver;
@@ -65,7 +74,7 @@ export class Symbols {
                 if (row.constructs) {
                     constructors.set(row.method, owner);
                 } else {
-                    members.add(row.method);
+                    members.insert(row.method);
                 }
                 names.set(row.method, row.authored);
             } else {
@@ -73,7 +82,7 @@ export class Symbols {
             }
         }
         for (const row of tree.methods) {
-            if (!row.authored.isEmpty) {
+            if (!row.authored.isEmpty()) {
                 continue;
             }
             names.set(row.method, distinct(`F${row.method}`, taken));
@@ -86,6 +95,7 @@ export class Symbols {
         this.taskFailure = "error";
         this.received = "received";
         this.lists = new Map<uint32, string>();
+        this.policies = new Map<uint32, string>();
         this.offsets = new Map<uint32, uint32>();
         this.slots = ["v0"];
         this.defaults = ["v0 = default!"];
@@ -99,20 +109,20 @@ export class Symbols {
     private positions(this: mut<Symbols>, tree: Tree): void {
         let next: uint32 = 0;
         for (const row of tree.methods) {
-            if (row.sites.count !== 0) {
+            if (row.sites.len() !== 0) {
                 this.offsets.set(row.method, next);
             }
-            next += row.sites.count;
-            while (this.slots.count < row.slots.count) {
-                const name = `v${this.slots.count}`;
-                this.slots.add(name);
-                this.defaults.add(name + " = default!");
+            next += row.sites.len();
+            while (this.slots.len() < row.slots.len()) {
+                const name = `v${this.slots.len()}`;
+                this.slots.push(name);
+                this.defaults.push(name + " = default!");
             }
         }
     }
 
     support(name: string): string {
-        return this.runtime && !this.hidden.has(name) && !this.scope.has(name)
+        return this.runtime && !this.hidden.contains(name) && !this.scope.contains(name)
             ? name
             : "global::Tsonic.Runtime." + name;
     }
@@ -124,7 +134,7 @@ export class Symbols {
         }
         const parts = name.split(prefix);
         let result = parts[0];
-        for (let i: uint32 = 1; i < parts.count; i += 1) {
+        for (let i: uint32 = 1; i < parts.len(); i += 1) {
             const part = parts[i];
             let id = "";
             for (const character of part) {
@@ -132,9 +142,9 @@ export class Symbols {
                 if (code === 60 || code === 62 || code === 44 || code === 91 || code === 63) {
                     break;
                 }
-                id += string.fromCode(code) ?? "";
+                id += fromCode(code) ?? "";
             }
-            if (id.contains(".") || this.hidden.has(id) || this.scope.has(id)) {
+            if (id.contains(".") || this.hidden.contains(id) || this.scope.contains(id)) {
                 result += prefix;
             }
             result += part;
@@ -152,7 +162,7 @@ export class Symbols {
 
     field(name: string, index: uint32): string {
         const fields: borrow<string[] | null> = this.fields.get(name);
-        if (fields === null || index >= fields.count) {
+        if (fields === null || index >= fields.len()) {
             throw new Error("Missing C# field");
         }
         return fields[index];
@@ -160,6 +170,16 @@ export class Symbols {
 
     member(id: uint32 | null, index: uint32): string {
         return id === null ? `f${index}` : this.field(this.product(id), index);
+    }
+
+    admission(): string {
+        const root = this.root;
+        if (root === null) {
+            throw new Error("Missing selected pending frame");
+        }
+        return root.executor.isEmpty()
+            ? "M0.AdmitRoot"
+            : "(root, independent) => M0.AdmitRoot(__executor, root, independent)";
     }
 
     method(id: uint32): string {
@@ -172,49 +192,57 @@ export class Symbols {
 
     enter(this: mut<Symbols>, row: Routine): void {
         this.lists = new Map<uint32, string>();
+        this.policies = new Map<uint32, string>();
         let taken = new Set<string>();
         reserve(row, taken);
         this.nullable = new Set<uint32>();
-        if (row.captures.count !== 0) {
-            taken.add("context");
+        if (row.captures.len() !== 0) {
+            taken.insert("context");
         }
         if (row.outcome !== null) {
-            taken.add("flow");
-            taken.add("Execute");
-            taken.add("Interrupted");
-            taken.add("wasInterrupted");
+            taken.insert("flow");
+            taken.insert("Execute");
+            taken.insert("Interrupted");
+            taken.insert("wasInterrupted");
         }
         if (row.savesFailure) {
-            taken.add("lastRelease");
+            taken.insert("lastRelease");
         }
         if (row.collecting || row.fallible) {
-            taken.add("releaseError");
+            taken.insert("releaseError");
         }
         for (const flag of row.flags) {
-            taken.add(`flag${flag}`);
+            taken.insert(`flag${flag}`);
         }
         for (const scope of row.selectors) {
-            taken.add(`case${scope}`);
+            taken.insert(`case${scope}`);
         }
         for (const id of row.kept) {
-            taken.add(`loan${id}`);
+            taken.insert(`loan${id}`);
         }
         for (const name of row.sourceNames) {
             this.slots[name.key] = distinct(name.value, taken);
         }
-        for (let i: uint32 = 0; i < row.slots.count; i += 1) {
-            if (!row.sourceNames.has(i)) {
+        for (let i: uint32 = 0; i < row.slots.len(); i += 1) {
+            if (!row.sourceNames.containsKey(i)) {
                 this.slots[i] = distinct(`v${i}`, taken);
             }
             if (row.receiver !== null && row.receiver === i) {
                 this.slots[i] = "this";
             }
             this.defaults[i] = this.slots[i] + " = default!";
-            if (!row.slots[i].optional.isEmpty) {
-                this.nullable.add(i);
+            if (!row.slots[i].optional.isEmpty()) {
+                this.nullable.insert(i);
             }
-            const form = row.slots[i].type.listForm;
-            if (!form.isEmpty && form !== "slice") {
+            const item = row.slots[i].type;
+            if (item.block) {
+                const policy = this.executor.policy(item.policy);
+                if (!policy.isEmpty()) {
+                    this.policies.set(i, policy);
+                }
+            }
+            const form = item.listForm;
+            if (!form.isEmpty() && form !== "slice") {
                 this.lists.set(i, form);
             }
         }
@@ -242,6 +270,9 @@ export class Symbols {
 
 export function typeName(type: Type): string {
     const name = type.indirect ? "global::Tsonic.Runtime.Owner" : type.keyword;
+    if (!type.refReturn.isEmpty()) {
+        return type.refReturn + name;
+    }
     return type.address ? `Loan<${name}>` : name;
 }
 
@@ -250,25 +281,25 @@ export function typeName(type: Type): string {
 export function localsByType(symbols: Symbols, lines: mut<string[]>, row: Routine, inputs: Set<uint32>): void {
     let declarations: string[][] = [];
     let positions = new Map<string, uint32>();
-    for (let slot: uint32 = 0; slot < row.slots.count; slot += 1) {
+    for (let slot: uint32 = 0; slot < row.slots.len(); slot += 1) {
         const variable: borrow<Variable> = row.slots[slot];
         if (row.receiver !== null && slot === row.receiver) {
             continue;
         }
-        if (row.omitted.has(slot) || row.atBinding.has(slot) || variable.captured || inputs.has(slot)) {
+        if (row.omitted.contains(slot) || row.atBinding.contains(slot) || variable.captured || inputs.contains(slot)) {
             continue;
         }
         const type = symbols.spelling(typeName(variable.type));
         if (variable.mode !== "") {
             const mode = variable.mode === "in " ? "ref readonly" : "ref";
-            if (row.kept.has(slot)) {
-                lines.add(`        Loan<${type}> loan${slot} = default;`);
+            if (row.kept.contains(slot)) {
+                lines.push(`        Loan<${type}> loan${slot} = default;`);
             }
-            lines.add(`        ${type} vacant${slot} = default!;`);
-            lines.add(`        scoped ${mode} ${type} ${symbols.slots[slot]} = ref vacant${slot};`);
+            lines.push(`        ${type} vacant${slot} = default!;`);
+            lines.push(`        scoped ${mode} ${type} ${symbols.slots[slot]} = ref vacant${slot};`);
             continue;
         }
-        if (row.kept.has(slot)) {
+        if (row.kept.contains(slot)) {
             cell(symbols, lines, slot, type, "default!");
             continue;
         }
@@ -277,33 +308,35 @@ export function localsByType(symbols: Symbols, lines: mut<string[]>, row: Routin
         const index = positions.get(binding);
         const name: borrow<string> = symbols.defaults[slot];
         if (index === null) {
-            positions.set(binding, declarations.count);
-            declarations.add([name]);
+            positions.set(binding, declarations.len());
+            declarations.push([name]);
         } else {
-            declarations[index].add(name);
+            declarations[index].push(name);
         }
     }
     for (const entry of positions) {
-        lines.add(`        ${entry.key} ${declarations[entry.value].join(", ")};`);
+        lines.push(`        ${entry.key} ${declarations[entry.value].join(", ")};`);
     }
 }
 
 export function cell(symbols: Symbols, lines: mut<string[]>, slot: uint32, type: string, initial: string): void {
-    lines.add(`        var loan${slot} = new Loan<${type}>(new Cell<${type}>(${initial}));`);
-    lines.add(`        ref ${type} ${symbols.slots[slot]} = ref loan${slot}.Value;`);
+    lines.push(
+        `        var loan${slot} = new ${symbols.support("Loan")}<${type}>(new ${symbols.support("Cell")}<${type}>(${initial}));`,
+    );
+    lines.push(`        ref ${type} ${symbols.slots[slot]} = ref loan${slot}.Value;`);
 }
 
 function conflicts(tree: Tree, types: Struct[]): Set<string> {
     let hidden = new Set<string>();
     for (const type of types) {
-        hidden.add(type.type.keyword);
+        hidden.insert(type.type.keyword);
         for (const name of type.names) {
-            hidden.add(name);
+            hidden.insert(name);
         }
     }
     for (const row of tree.methods) {
-        if (!row.authored.isEmpty) {
-            hidden.add(row.authored);
+        if (!row.authored.isEmpty()) {
+            hidden.insert(row.authored);
         }
     }
     return move(hidden);
@@ -313,63 +346,66 @@ function immediateBodies(tree: Tree): Set<uint32> {
     let ids = new Set<uint32>();
     for (const row of tree.methods) {
         if (row.onlyReady) {
-            ids.add(row.method);
+            ids.insert(row.method);
         }
     }
     return move(ids);
 }
 
 function reserve(row: Routine, taken: mut<Set<string>>): void {
-    taken.add("M0");
+    if (!row.executor.isEmpty()) {
+        taken.insert("__executor");
+    }
+    taken.insert("M0");
     for (const input of row.inputs) {
-        if (row.kept.has(input)) {
-            taken.add(`input${input}`);
+        if (row.kept.contains(input)) {
+            taken.insert(`input${input}`);
         }
     }
     for (const cell of row.cells) {
-        taken.add(`storage${cell.key}`);
+        taken.insert(`storage${cell.key}`);
     }
-    for (let id: uint32 = 0; id < row.slots.count; id += 1) {
-        if (!row.slots[id].mode.isEmpty && !row.atBinding.has(id)) {
-            taken.add(`vacant${id}`);
+    for (let id: uint32 = 0; id < row.slots.len(); id += 1) {
+        if (!row.slots[id].mode.isEmpty() && !row.atBinding.contains(id)) {
+            taken.insert(`vacant${id}`);
         }
     }
     for (const item of row.nodes) {
         if (is<Guard>(item)) {
-            taken.add(`way${item.id}`);
-            taken.add(`pending${item.id}`);
-            taken.add(`e${item.id}`);
+            taken.insert(`way${item.id}`);
+            taken.insert(`pending${item.id}`);
+            taken.insert(`e${item.id}`);
         } else if (is<Try>(item)) {
             if (item.handler !== null) {
-                taken.add(`caught${item.handler}`);
-                taken.add(`closing${item.handler}`);
+                taken.insert(`caught${item.handler}`);
+                taken.insert(`closing${item.handler}`);
             }
             if (item.operation !== null) {
-                taken.add(`done${item.operation}`);
-                taken.add(`interrupted${item.operation}`);
+                taken.insert(`done${item.operation}`);
+                taken.insert(`interrupted${item.operation}`);
             }
         } else if (is<Loop>(item) && row.outcome !== null) {
-            taken.add(`closingLoop${item.mark}`);
+            taken.insert(`closingLoop${item.mark}`);
         } else if (is<If>(item) && is<IfReleaseFailed>(item.test)) {
-            taken.add(`fault${item.test.start}`);
+            taken.insert(`fault${item.test.start}`);
         } else if (is<BeginScan>(item)) {
-            taken.add(`scan${item.source}`);
+            taken.insert(`scan${item.source}`);
             if (item.bounded) {
-                taken.add(`extent${item.source}`);
+                taken.insert(`extent${item.source}`);
             }
         } else if (is<Scan>(item)) {
-            taken.add(`more${item.result}`);
+            taken.insert(`more${item.result}`);
         } else if (is<RequestItem>(item)) {
             const id = item.result;
-            taken.add(`more${id}`);
-            taken.add(`turn${id}`);
-            taken.add(`reader${id}`);
-            taken.add(`moves${id}`);
-            taken.add(`pendingMove${id}`);
-            taken.add(`pending${id}`);
-            taken.add(`item${id}`);
-            taken.add(`live${id}`);
-            taken.add(`Take${id}`);
+            taken.insert(`more${id}`);
+            taken.insert(`turn${id}`);
+            taken.insert(`reader${id}`);
+            taken.insert(`moves${id}`);
+            taken.insert(`pendingMove${id}`);
+            taken.insert(`pending${id}`);
+            taken.insert(`item${id}`);
+            taken.insert(`live${id}`);
+            taken.insert(`Take${id}`);
         }
     }
 }

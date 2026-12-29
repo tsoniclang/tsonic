@@ -168,6 +168,40 @@ class G {
     [operators.indexMut](this: mut<G>, k: string): mut<uint32, this> { this.calls += 1; return this.n; }
 }`;
 
+test("replace prepares one mutable projection and preserves its receiver restrictions", () => {
+    const inputs = 'import { replace } from "lang:storage";\n' + projections;
+    check(
+        inputs +
+            `
+        function run(): uint32 {
+            let g = new G();
+            const a = replace(g.value, 7);
+            const b = replace(g["x"], 9);
+            if (a !== 3 || b !== 7 || g.value !== 9 || g.calls !== 2) throw new Error("replace");
+            return b;
+        }
+        export const result = run();`,
+    );
+    check(inputs + "export function read(g:G):uint32 { return replace(g.value, 1); }", "ACCESS01");
+});
+
+test("replace selects the changing receiver through a projected field", () =>
+    check(`
+    import { operators } from "lang:arithmetic";
+    import { replace } from "lang:storage";
+    class Cell {
+        value: uint32 | null;
+        constructor() { this.value = 3; }
+    }
+    class Guard {
+        cell: Cell;
+        constructor() { this.cell = new Cell(); }
+        [operators.deref](this: Guard): borrow<Cell, this> { return this.cell; }
+        [operators.derefMut](this: mut<Guard>): mut<Cell, this> { return this.cell; }
+    }
+    export function take(g: mut<Guard>): uint32 | null { return replace(g.value.value, null); }
+`));
+
 test("a projection calls one method for a compound update and one for a read", () =>
     check(
         projections +
@@ -202,13 +236,19 @@ test("a projection cannot supply a writable receiver from a read loan", () =>
         "ACCESS01",
     ));
 
-test("a temporary cannot back a projected place", () =>
-    check(
-        projections +
-            `
-    export function run(): uint32 { return new G().value; }`,
-        "LOAN01",
-    ));
+test("a temporary can supply a projected value until the end of the expression", () => {
+    for (const selection of [".value", '["x"]']) {
+        const read = `new G()${selection}`;
+        check(projections + `export function run(): uint32 { return ${read}; }`);
+        check(
+            projections +
+                `function use(n: uint32): uint32 {return n;}
+            export function run(): uint32 {return use(${read});}`,
+        );
+        check(projections + `export function run(): uint32 {const n: borrow<uint32> = ${read}; return n;}`, "LOAN01");
+        check(projections + `export function run(g: G): borrow<uint32, g> {return ${read};}`, "ORIGIN02");
+    }
+});
 
 test("a missing ordinary field is not sought through the referent", () =>
     check(
@@ -514,3 +554,63 @@ test("a projected method evaluates one key and only its selected receiver form",
     }
     export const result = run();
 `));
+
+const storedHandle = `
+    import { Copy } from "lang:capabilities";
+    import { attr, native } from "lang:attributes";
+    attr(native({category:"handle", identity:true, types:[{takes:"any",storage:"stored"}]}));
+    export declare class Handle<T> implements Copy {}
+    class Ticket<T> implements Copy {
+        readonly value: Handle<T>;
+        constructor(value: Handle<T>) { this.value = value; }
+    }
+`;
+
+test("a failing drop behind a copied handle gets DROP03 at the hook, never a template mismatch", () => {
+    for (const hook of ["", "@drop end(this: mut<Owner<T>>): void {}"]) {
+        const source = `import { drop } from "lang:classes";
+            ${storedHandle}
+            class Payload { @drop end(this: mut<Payload>): void { throw new Error("payload"); } }
+            class Owner<T> {
+                readonly ticket: Ticket<T>;
+                constructor(ticket: Ticket<T>) { this.ticket = ticket; }
+                copy(): Owner<T> { return new Owner<T>(this.ticket); }
+                ${hook}
+            }
+            export function copy(owner: Owner<Payload>): Owner<Payload> { return owner.copy(); }
+        `;
+        check(source, "DROP03");
+        check(source.replace('throw new Error("payload");', ""));
+    }
+});
+
+test("suspension still sees the stored payload of a copied handle", () => {
+    check(
+        `import { MustNotSuspend } from "lang:capabilities";
+        ${storedHandle}
+        class Guard implements MustNotSuspend {}
+        async function tick(): Task<void> {}
+        export async function run(ticket: Ticket<Guard>): Task<Ticket<Guard>> {
+            await tick();
+            return ticket;
+        }`,
+        "SUSPEND03",
+    );
+});
+
+test("replacing an empty generic block does not close any element", () => {
+    const source = `
+        import { Block, allocate } from "lang:storage";
+        import { drop } from "lang:classes";
+        class Element { @drop end(this: mut<Element>): void { throw new Error("element"); } }
+        class Empty<T> {
+            private block: Block<T>;
+            constructor() { this.block = allocate<T>(0); }
+            change(this: mut<Empty<T>>): void { this.block = allocate<T>(2); }
+            run(this: mut<Empty<T>>): void { this.change(); }
+        }
+        export function run(): void { let empty = new Empty<Element>(); empty.run(); }
+    `;
+    check(source, "DROP03");
+    check(source.replace('throw new Error("element");', ""));
+});

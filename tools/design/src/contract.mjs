@@ -1,4 +1,5 @@
 import ts from "typescript";
+import { syntax } from "./compiler.mjs";
 import { attribute, exposed, fn, nameOf, target, visible } from "./tree.mjs";
 
 export function issue(rule, file, declaration, problem, line = 1) {
@@ -9,47 +10,15 @@ export function lineAt(unit, pos) {
     return unit.getLineAndCharacterOfPosition(pos).line + 1;
 }
 
-// Scan trivia only between syntax tokens. Slashes in literals, templates and regular expressions are data.
 export function comments(unit) {
-    if (!/\/\/|\/\*/.test(unit.text)) {
-        return [];
-    }
-    const list = [];
-    let end = 0;
-    function visit(node) {
-        if (ts.isJSDoc(node)) {
-            return;
-        }
-        if (!ts.isToken(node)) {
-            for (const child of node.getChildren(unit)) {
-                visit(child);
-            }
-            return;
-        }
-        const start = node.getStart(unit);
-        if (start > end + 1) {
-            const gap = unit.text.slice(end, start);
-            for (const match of gap.matchAll(/\/\/[^\r\n]*|\/\*[\s\S]*?\*\//g)) {
-                const raw = match[0],
-                    pos = end + match.index;
-                const body = (raw.startsWith("//") ? raw.slice(2) : raw.slice(2, -2))
-                    .split(/\r?\n/)
-                    .map(s => s.trim().replace(/^\*\s?/, ""))
-                    .join("\n")
-                    .trim();
-                list.push({
-                    pos,
-                    end: pos + raw.length,
-                    raw,
-                    marked: body.startsWith("[lld]"),
-                    text: body.replace(/^\[lld\]\s*/, ""),
-                });
-            }
-        }
-        end = node.end;
-    }
-    visit(unit);
-    return list;
+    return syntax(unit).comments.map(({ pos, end, raw }) => {
+        const body = (raw.startsWith("//") ? raw.slice(2) : raw.slice(2, -2))
+            .split(/\r?\n/)
+            .map(s => s.trim().replace(/^\*\s?/, ""))
+            .join("\n")
+            .trim();
+        return { pos, end, raw, marked: body.startsWith("[lld]"), text: body.replace(/^\[lld\]\s*/, "") };
+    });
 }
 
 function origin(checker, node) {
@@ -109,6 +78,38 @@ export function shape(root, checker, blocks) {
     return JSON.stringify(parts);
 }
 
+// TypeScript supplies the nodes used for printing, shape and symbol
+// identity. Every node must correspond to the compiler's ordered spans.
+export function children(parent) {
+    const unit = parent.getSourceFile();
+    const grammar = syntax(unit);
+    const start = parent.getStart(unit);
+    const spans =
+        parent === unit ? grammar.items : ts.isBlock(parent) ? grammar.blocks.get(start) : grammar.members.get(start);
+    const nodes = parent.statements ?? parent.members;
+    function mismatch(at) {
+        throw Error(unit.fileName + ":" + lineAt(unit, at) + " <file> rule 1 unmatched compiler span at " + at);
+    }
+    if (!spans) {
+        mismatch(start);
+    }
+    const result = spans.map(({ start, end }, i) => {
+        const node = nodes[i];
+        if (
+            !node ||
+            node.getStart(unit) !== start ||
+            (end !== node.end && (end > node.end || unit.text.slice(end, node.end).trim() !== ";"))
+        ) {
+            mismatch(start);
+        }
+        return node;
+    });
+    if (nodes.length > spans.length) {
+        mismatch(nodes[spans.length].getStart(unit));
+    }
+    return result;
+}
+
 export function records(unit) {
     const entries = new Map();
     function group(nodes, owner) {
@@ -133,11 +134,11 @@ export function records(unit) {
             attrs = [];
             entries.set(id, entry);
             if (ts.isClassDeclaration(node)) {
-                group(node.members, entry);
+                group(children(node), entry);
             }
         }
     }
-    group(unit.statements);
+    group(children(unit));
     return entries;
 }
 

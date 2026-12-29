@@ -1,19 +1,19 @@
 import assert from "node:assert/strict";
-import { application, moduleSource } from "../support/project.mjs";
+import { application, moduleSource, sdkTargets } from "../support/project.mjs";
 import { execFileSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { mkdirSync, writeFileSync } from "node:fs";
+import { temporaryDirectory } from "../support/temporary.mjs";
 import { join, resolve } from "node:path";
 import test from "node:test";
 
 function run(source) {
-    const cwd = mkdtempSync(join(tmpdir(), "csharp owners "));
+    const cwd = temporaryDirectory("csharp owners ");
     mkdirSync(join(cwd, "src"));
     application(cwd);
     writeFileSync(join(cwd, "tsonic.json"), JSON.stringify({ main: "src/main.ts", targets: ["csharp"] }));
     writeFileSync(join(cwd, "src/main.ts"), source);
     execFileSync(process.execPath, [resolve(process.env.TSONIC_CSHARP_COMMAND), "build"], { cwd });
-    execFileSync("dotnet", ["run", "--project", "Example.csproj"], {
+    execFileSync("dotnet", ["run", "--project", "Example.csproj", ...sdkTargets(cwd)], {
         cwd,
         timeout: 30000,
         maxBuffer: 16 * 1024 * 1024,
@@ -22,7 +22,8 @@ function run(source) {
 }
 
 test("release a nullable chain of native owners without recursive calls", () => {
-    run(`@reference class Node {
+    run(`import { reference } from "lang:classes";
+@reference class Node {
     next: Node | null;
     n: int32;
     constructor(next: owned<Node | null>, n: int32) { this.next = move(next); this.n = n; }
@@ -36,7 +37,8 @@ export function main(): void {
 });
 
 test("a hook runs before a child and a sibling remains live after descending", () => {
-    run(`class Mark {
+    run(`import { reference, drop } from "lang:classes";
+class Mark {
     n: int32;
     constructor(n: int32) { this.n = n; }
     @drop end(this: mut<Mark>): void { while (this.n < 0) {} }
@@ -59,7 +61,10 @@ export function main(): void {
 });
 
 test("shared payload, list clear and map replacement run the element hook once", () => {
-    run(`class Ticket {
+    run(`import { Arc } from "common:arc";
+import { Map } from "common:collections";
+import { drop } from "lang:classes";
+class Ticket {
     id: int32;
     constructor(id: int32) { this.id = id; }
     @drop end(this: mut<Ticket>): void {
@@ -74,8 +79,8 @@ export function main(): void {
     let map = new Map<int32, Ticket>();
     map.set(7, tickets.remove(0));
     map.set(7, new Ticket(3));
-    const a = new Shared<Ticket>(new Ticket(4));
-    const b = copy(a);
+    const a = new Arc<Ticket>(new Ticket(4));
+    const b = a.clone();
     tickets.clear();
     map.clear();
 }
@@ -83,7 +88,8 @@ export function main(): void {
 });
 
 test("a list of native owners transfers exactly one selected object", () => {
-    run(`@reference class Box {
+    run(`import { reference } from "lang:classes";
+@reference class Box {
     id: int32;
     constructor(id: int32) { this.id = id; }
 }
@@ -96,7 +102,8 @@ export function main(): void {
 });
 
 test("recursive lists and maps drain from their last live element", () => {
-    run(`class Many { rows: Many[]; constructor() { this.rows = []; } }
+    run(`import { Map } from "common:collections";
+class Many { rows: Many[]; constructor() { this.rows = []; } }
 class Named {
     rows: Map<int32, Named>;
     constructor() { this.rows = new Map<int32, Named>(); }
@@ -106,19 +113,20 @@ export function main(): void {
     let named = new Named();
     for (let i: int32 = 0; i < 150000; i += 1) {
         let outer = new Many();
-        outer.rows.add(move(many));
+        outer.rows.push(move(many));
         many = move(outer);
         let other = new Named();
         other.rows.set(i, move(named));
         named = move(other);
     }
-    while (many.rows.count !== 1 || named.rows.count !== 1) {}
+    while (many.rows.len() !== 1 || named.rows.len() !== 1) {}
 }
 `);
 });
 
 test("nested closures and boxed interface owners share a bounded work stack", () => {
-    run(`interface Sized { size(): int32; }
+    run(`import { drop } from "lang:classes";
+interface Sized { size(): int32; }
 class Zero implements Sized {
     n: int32;
     constructor() { this.n = 0; }
@@ -146,22 +154,25 @@ export function main(): void {
 });
 
 test("the last shared claim releases a chain through nullable payloads", () => {
-    run(`class Owned {
+    run(`import { Arc } from "common:arc";
+import { drop } from "lang:classes";
+class Owned {
     n: int32;
-    next: Shared<Owned> | null;
-    constructor(n: int32, next: owned<Shared<Owned> | null>) { this.n = n; this.next = move(next); }
+    next: Arc<Owned> | null;
+    constructor(n: int32, next: owned<Arc<Owned> | null>) { this.n = n; this.next = move(next); }
     @drop end(this: mut<Owned>): void { while (this.n < 0) {} }
 }
 export function main(): void {
-    let head = new Shared<Owned>(new Owned(0, null));
-    for (let i: int32 = 1; i < 150000; i += 1) head = new Shared<Owned>(new Owned(i, move(head)));
-    const second = copy(head);
+    let head = new Arc<Owned>(new Owned(0, null));
+    for (let i: int32 = 1; i < 150000; i += 1) head = new Arc<Owned>(new Owned(i, move(head)));
+    const second = head.clone();
 }
 `);
 });
 
 test("a record may keep a loan and independently own a text", () => {
-    run(`class View {
+    run(`import { drop } from "lang:classes";
+class View {
     value: borrow<int32, input>;
     label: string;
     constructor(input: int32) { this.value = input; this.label = "ab" + "cd"; }
@@ -195,7 +206,8 @@ export function main(): void {
 });
 
 test("skipped pattern elements have a single owner even after removing the source list", () => {
-    run(`class Ticket {
+    run(`import { drop } from "lang:classes";
+class Ticket {
     id: int32;
     constructor(id: int32) { this.id = id; }
     @drop end(this: mut<Ticket>): void { while (this.id === 0) {} this.id = 0; }
@@ -203,13 +215,14 @@ test("skipped pattern elements have a single owner even after removing the sourc
 export function main(): void {
     let tickets = [new Ticket(1), new Ticket(2), new Ticket(3), new Ticket(4)];
     const [first, , third, ...tail] = move(tickets);
-    while (first === null || first.id !== 1 || third === null || third.id !== 3 || tail.count !== 1) {}
+    while (first === null || first.id !== 1 || third === null || third.id !== 3 || tail.len() !== 1) {}
 }
 `);
 });
 
 test("pattern, pop and map conversion keep the active arm of a union", () => {
-    run(`export function main(): void {
+    run(`import { Map } from "common:collections";
+export function main(): void {
     let list: (int32 | string | null)[] = ["hello"];
     const [first, missing = null] = move(list);
     let table = new Map<int32, int32 | string>();
@@ -245,7 +258,8 @@ export function main(): void {
 });
 
 test("widen a record that owns a hook, an indirect object and native storage", () => {
-    run(`class Title {
+    run(`import { reference, drop } from "lang:classes";
+class Title {
     text: string;
     constructor(text: string) { this.text = text + "!"; }
     @drop end(this: mut<Title>): void { while (this.text !== "ok!") {} }
@@ -260,7 +274,7 @@ class Bag {
     label: string;
     constructor() { this.item = new Payload("ok"); this.values = [7]; this.label = "pair"; }
     @drop end(this: mut<Bag>): void {
-        while (this.item.title.text !== "ok!" || this.values.count === 0 || this.label !== "pair") {}
+        while (this.item.title.text !== "ok!" || this.values.len() === 0 || this.label !== "pair") {}
         for (const value of this.values) { while (value !== 7) {} break; }
     }
 }
@@ -275,7 +289,8 @@ export function main(): void {
 });
 
 test("a copy lookup keeps the text inside a nested value after clear", () => {
-    run(`type Label = { name: string };
+    run(`import { Map } from "common:collections";
+type Label = { name: string };
 type Box = { inner: Label };
 export function main(): void {
     let values = new Map<int32, Box>();
@@ -325,7 +340,8 @@ export async function main(): Task<void> {
 });
 
 test("direct and protected synchronous generators share one consumer", () => {
-    const cwd = run(`function* direct(): Sequence<int32> {
+    const cwd = run(`import { Sequence } from "lang:sequences";
+function* direct(): Sequence<int32> {
     yield 1;
     yield 2;
 }
@@ -357,7 +373,8 @@ export function main(): void {
 });
 
 test("an async sequence produces each owned task only on request", () => {
-    run(`async function answer(): Task<int32> { return 6; }
+    run(`import { AsyncSequence } from "lang:sequences";
+async function answer(): Task<int32> { return 6; }
 async function* items(): AsyncSequence<Task<int32>> {
     yield answer();
     yield answer();
@@ -375,10 +392,12 @@ export async function main(): Task<void> {
 });
 
 test("unicode pattern search keeps the prefix, restores captures and advances over whole scalars", () => {
-    run(String.raw`function mark(hit: Match): string { return hit.group(0) ?? "bad"; }
+    run(String.raw`import { Match, RegExp } from "common:pattern";
+import { start, replaceAll, split, join } from "common:text";
+function mark(hit: Match): string { return hit.group(0) ?? "bad"; }
 export function main(): void {
     const text = "😀AbAb";
-    const first = text.start.next();
+    const first = text.start().next();
     if (first === null) throw new Error("position");
     const hit = /(?<=(😀))(?<w>\p{Lowercase_Letter}b)\k<w>$/i.find(text, first);
     if (hit === null) throw new Error("match");
@@ -390,10 +409,10 @@ export function main(): void {
     if ("😀".replaceAll(/(?:)/, "-") !== "-😀-") throw new Error("advance");
     if ("aa".replaceAll(/a/, "$1") !== "$1$1") throw new Error("literal");
     if ("abc".replaceAll(/\w/, mark) !== "abc") throw new Error("rewrite");
-    if ("😀".split(/(?:)/).count !== 1 || "a,b".split(/(,)/).join("|") !== "a|b") throw new Error("split");
+    if ("😀".split(/(?:)/).len() !== 1 || "a,b".split(/(,)/).join("|") !== "a|b") throw new Error("split");
     let count: uint32 = 0;
     for (const part of /(?:)/.findAll("😀")) {
-        if (part.text !== "") throw new Error("empty");
+        if (part.text() !== "") throw new Error("empty");
         count += 1;
     }
     if (count !== 2) throw new Error("last");
@@ -402,7 +421,8 @@ export function main(): void {
 });
 
 test("dynamic patterns use shared grammar and flag errors", () => {
-    run(`function problem(source: string, flags: string): string {
+    run(`import { RegExp } from "common:pattern";
+function problem(source: string, flags: string): string {
     try {
         const pattern = new RegExp(source, flags);
         return pattern.test("Ab") ? "yes" : "no";
@@ -428,7 +448,7 @@ function take(input: owned<Large | null>): int32 {
 }
 export function main(): void {
     let a: Large = { ${values} };
-    let b = copy(a);
+    let b = a.clone();
     b.field256 = 9;
     if (take(move(b)) !== 9 || a.field256 !== 256 || a.field0 !== 0) throw new Error("backing");
 }`);
@@ -480,18 +500,30 @@ export async function main(): Task<void> {
 }`);
 });
 
-test("Indexed dispatches the implicit loop to the right array, list or slice", () => {
-    run(`function sum(values: Indexed<int32>): int32 {
+test("loops over fixed arrays, growing lists and slices keep their respective owners", () => {
+    run(`import { comptime } from "lang:comptime";
+function fixedSum<N extends comptime<uint32>>(values: int32[N]): int32 {
     let result: int32 = 0;
-    for (const value of values) result += value;
+    for (const value of values) { result += value; }
     return result;
 }
-function consume(values: owned<Indexed<int32>>): uint32 { return values.count(); }
+function listSum(values: int32[]): int32 {
+    let result: int32 = 0;
+    for (const value of values) { result += value; }
+    return result;
+}
+function sliceSum(values: Slice<int32>): int32 {
+    let result: int32 = 0;
+    for (const value of values) { result += value; }
+    return result;
+}
+function consume(values: owned<int32[]>): uint32 { return values.len(); }
+function count<N extends comptime<uint32>>(values: owned<int32[N]>): uint32 { return values.len(); }
 export function main(): void {
     const fixed: int32[2] = [2, 5];
     let rows: int32[] = [2, 3, 4];
-    if (sum(fixed) !== 7 || sum(rows) !== 9 || sum(rows.slice(1)) !== 7) throw new Error("sum");
-    if (consume(move(rows)) !== 3 || consume(move(fixed)) !== 2) throw new Error("owner");
+    if (fixedSum<2>(fixed) !== 7 || listSum(rows) !== 9 || sliceSum(rows.slice(1)) !== 7) { throw new Error("sum"); }
+    if (consume(move(rows)) !== 3 || count<2>(move(fixed)) !== 2) { throw new Error("owner"); }
 }`);
 });
 
@@ -505,7 +537,7 @@ async function fetch(): Task<Error> { return new Error("original"); }
 export async function main(): Task<void> {
     const error = await fetch();
     let rows: Row[] = [];
-    rows.add({ message: move(error), id: 1 });
+    rows.push({ message: move(error), id: 1 });
     if (get(rows[0].message) !== "original" || get("other") !== "other") throw new Error("wrong tag");
     try { throw new Error(rows[0].message.message); }
     catch (e) {
@@ -516,7 +548,7 @@ export async function main(): Task<void> {
 });
 
 test("replace evaluates the incoming value before moving out the old place", () =>
-    run(`
+    run(`import { replace } from "common:ownership";
 export function main(): void {
     let x: int32 = 3;
     const before = replace(x, x + 4);
@@ -527,7 +559,7 @@ export function main(): void {
 }`));
 
 test("Unknown keeps absence distinct and answers only exact questions", () =>
-    run(`
+    run(`import { Unknown } from "common:interop";
 export function main(): void {
     const text = Unknown.from("a");
     const decoded = text.asString();
@@ -543,7 +575,8 @@ export function main(): void {
 test("a large reference retains its last field and identity through a transfer", () => {
     const fields = Array.from({ length: 257 }, (_, i) => `f${i}: int32;`).join("\n");
     const writes = Array.from({ length: 257 }, (_, i) => `this.f${i} = ${i};`).join("\n");
-    run(`@reference class Large {
+    run(`import { reference } from "lang:classes";
+@reference class Large {
     ${fields}
     text: string;
     constructor() { ${writes} this.text = "last"; }
@@ -556,20 +589,24 @@ export function main(): void {
 });
 
 test("failed sequence close abandons the pending result once after cleanup", () => {
-    run(`class Log { n: Atomic<int32>; constructor() { this.n = new Atomic<int32>(0); } }
-function mark(log: Shared<Log>, d: int32): void {
+    run(`import { Arc } from "common:arc";
+import { Atomic } from "common:atomic";
+import { Sequence } from "lang:sequences";
+import { drop } from "lang:classes";
+class Log { n: Atomic<int32>; constructor() { this.n = new Atomic<int32>(0); } }
+function mark(log: Arc<Log>, d: int32): void {
     log.value.n.store(log.value.n.load() * 10 + d);
 }
 class Item {
-    log: Shared<Log>;
+    log: Arc<Log>;
     n: int32;
-    constructor(log: Shared<Log>, n: int32) { this.log = copy(log); this.n = n; }
+    constructor(log: Arc<Log>, n: int32) { this.log = log.clone(); this.n = n; }
     @drop end(this: mut<Item>): void { mark(this.log, this.n); }
 }
 function* steps(): Sequence<int32> {
     try { yield 1; } finally { throw new Error("close"); }
 }
-function choose(log: Shared<Log>): Item {
+function choose(log: Arc<Log>): Item {
     try {
         for (const value of steps()) {
             try { return new Item(log, value); } finally { mark(log, 2); }
@@ -578,27 +615,30 @@ function choose(log: Shared<Log>): Item {
     return new Item(log, 3);
 }
 export function main(): void {
-    const log = new Shared<Log>(new Log());
+    const log = new Arc<Log>(new Log());
     { const result = choose(log); }
     if (log.value.n.load() !== 213) throw new Error("release order");
 }`);
 });
 
 test("replacement after suspension releases the original result once", () => {
-    run(`async function tick(): Task<void> {}
+    run(`import { Arc } from "common:arc";
+import { Atomic } from "common:atomic";
+import { drop } from "lang:classes";
+async function tick(): Task<void> {}
 class Item {
-    log: Shared<Atomic<int32>>;
-    constructor(log: Shared<Atomic<int32>>) { this.log = copy(log); }
+    log: Arc<Atomic<int32>>;
+    constructor(log: Arc<Atomic<int32>>) { this.log = log.clone(); }
     @drop end(this: mut<Item>): void { this.log.value.store(this.log.value.load() + 1); }
 }
-async function choose(log: owned<Shared<Atomic<int32>>>): Task<Item> {
+async function choose(log: owned<Arc<Atomic<int32>>>): Task<Item> {
     try { return new Item(log); }
     finally { await tick(); return new Item(log); }
 }
 export async function main(): Task<void> {
-    const log = new Shared<Atomic<int32>>(new Atomic<int32>(0));
+    const log = new Arc<Atomic<int32>>(new Atomic<int32>(0));
     {
-        const result = await choose(copy(log));
+        const result = await choose(log.clone());
         if (log.value.load() !== 1) throw new Error("replacement");
     }
     if (log.value.load() !== 2) throw new Error("returned");

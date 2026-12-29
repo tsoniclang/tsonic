@@ -1,25 +1,17 @@
+import { temporaryDirectory } from "../support/temporary.mjs";
 import assert from "node:assert/strict";
-import {
-    copyFileSync,
-    existsSync,
-    mkdirSync,
-    mkdtempSync,
-    readFileSync,
-    readdirSync,
-    realpathSync,
-    writeFileSync,
-} from "node:fs";
-import { tmpdir } from "node:os";
+import { copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, realpathSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import test from "node:test";
 import { commandResult, commandsForInputs, supplyRuntime } from "./cli.mjs";
 import { execFileSync, spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { symlink } from "node:fs/promises";
-import { manifest, roots, version } from "../../reader/tool.mjs";
+import { createHash } from "node:crypto";
+import { archive, manifest, roots, version } from "../../reader/tool.mjs";
 
 test("staging without the backend API reports the build step before creating any output", async () => {
-    const root = mkdtempSync(join(tmpdir(), "rust unbuilt "));
+    const root = temporaryDirectory("rust unbuilt ");
     const scripts = join(root, "build");
     mkdirSync(scripts);
     await symlink(fileURLToPath(new URL("../../node_modules", import.meta.url)), join(root, "node_modules"), "dir");
@@ -36,7 +28,7 @@ test("staging without the backend API reports the build step before creating any
 });
 
 test("the command package finds its native files through linked script and output folders", async () => {
-    const folder = mkdtempSync(join(tmpdir(), "tsonic-rust-command-"));
+    const folder = temporaryDirectory("tsonic-rust-command-");
     const scripts = join(folder, "scripts"),
         parent = join(folder, "deep", "inside"),
         link = join(folder, "link");
@@ -53,17 +45,21 @@ test("the command package finds its native files through linked script and outpu
 });
 
 function fields(toml) {
-    const folder = mkdtempSync(join(tmpdir(), "tsonic-rust-manifest-"));
+    const folder = temporaryDirectory("tsonic-rust-manifest-");
     writeFileSync(join(folder, "Cargo.toml"), toml);
     return manifest(folder);
 }
 
 test("the runtime is the crate in the installed backend", () => {
-    const head = '[package]\nedition = "2024"\nrust-version = "1.98.1"\n[dependencies]\n';
-    const folder = mkdtempSync(join(tmpdir(), "tsonic-rust-path-"));
+    const head =
+        '[package]\nname="app"\nedition = "2024"\nrust-version = "1.98.1"\n[lib]\npath="lib.rs"\n[dependencies]\n';
+    const folder = temporaryDirectory("tsonic-rust-path-");
     const runtime = "node_modules/@tsonic/rust/runtime";
     mkdirSync(join(folder, runtime), { recursive: true });
-    writeFileSync(join(folder, runtime, "Cargo.toml"), `[package]\nname = "tsonic_runtime"\nversion = "${version()}"`);
+    writeFileSync(
+        join(folder, runtime, "Cargo.toml"),
+        `[package]\nname = "tsonic_runtime"\nversion = "${version()}"\n[lib]\npath="lib.rs"`,
+    );
     const path = `tsonic_runtime = { path = "./${runtime}" }`;
     writeFileSync(join(folder, "Cargo.toml"), head + path);
     assert.deepEqual(manifest(folder), ["", "2024", "1.98.1", "tsonic_runtime", version()]);
@@ -74,7 +70,7 @@ test("the runtime is the crate in the installed backend", () => {
 });
 
 test("Cargo roots distinguish every binary from the library and ignore panic profiles", () => {
-    const folder = mkdtempSync(join(tmpdir(), "tsonic-rust-roots-"));
+    const folder = temporaryDirectory("tsonic-rust-roots-");
     writeFileSync(
         join(folder, "Cargo.toml"),
         `
@@ -95,11 +91,14 @@ panic = "abort"`,
 });
 
 test("workspace fields and runtime paths resolve from the declaring root", () => {
-    const root = mkdtempSync(join(tmpdir(), "rust-workspace-"));
+    const root = temporaryDirectory("rust-workspace-");
     const folder = join(root, "members/app");
     const runtime = "members/app/node_modules/@tsonic/rust/runtime";
     mkdirSync(join(root, runtime), { recursive: true });
-    writeFileSync(join(root, runtime, "Cargo.toml"), `[package]\nname="tsonic_runtime"\nversion="${version()}"`);
+    writeFileSync(
+        join(root, runtime, "Cargo.toml"),
+        `[package]\nname="tsonic_runtime"\nversion="${version()}"\n[lib]\npath="lib.rs"`,
+    );
     const file = join(root, "Cargo.toml");
     const parent = `[workspace]
 members=["members/app"]
@@ -110,8 +109,11 @@ rust-version="1.98.1"
 tsonic_runtime={path="${runtime}"}`;
     writeFileSync(file, parent);
     const child = `[package]
+name="app"
 edition.workspace=true
 rust-version.workspace=true
+[lib]
+path="lib.rs"
 [dependencies]
 tsonic_runtime.workspace=true`;
     const local = join(folder, "Cargo.toml");
@@ -131,6 +133,8 @@ const withoutTools = { ...process.env, PATH: "" };
 function setupText(lines) {
     assert.match(lines, /cargo init --bin --name app/);
     assert.match(lines, /cargo add --path node_modules\/@tsonic\/rust\/runtime/);
+    assert.match(lines, /cargo add --path node_modules\/@tsonic\/platform-rust/);
+    assert.match(lines, /cargo add libc@0\.2/);
     assert.match(lines, /cargo build --release/);
     assert.match(lines, /build scripts/);
     assert.match(lines, /procedural macros/);
@@ -139,7 +143,7 @@ function setupText(lines) {
 
 test("version, help and package creation need neither a Cargo project nor tools", async () => {
     for (const cmd of await commandsForInputs()) {
-        const root = mkdtempSync(join(tmpdir(), "rust fresh "));
+        const root = temporaryDirectory("rust fresh ");
         const info = commandResult(cmd, root, "--version", 0, withoutTools);
         assert.equal(info.trim(), "tsonic-rust " + version());
         assert.match(commandResult(cmd, root, "--help", 0, withoutTools), /tsonic-rust check/);
@@ -163,7 +167,7 @@ test("version, help and package creation need neither a Cargo project nor tools"
 
 test("new preserves the Cargo project and its sample", async () => {
     for (const cmd of await commandsForInputs()) {
-        const root = mkdtempSync(join(tmpdir(), "rust application "));
+        const root = temporaryDirectory("rust application ");
         execFileSync("cargo", ["init", "--vcs", "none", "--bin", "--name", "app"], { cwd: root, stdio: "pipe" });
         const read = name => readFileSync(join(root, name), "utf8");
         const cargo = read("Cargo.toml"),
@@ -177,15 +181,14 @@ test("new preserves the Cargo project and its sample", async () => {
 });
 
 function inspectionProject(kind) {
-    const root = mkdtempSync(join(tmpdir(), "rust inspect "));
+    const root = temporaryDirectory("rust inspect ");
     const write = (name, text) => writeFileSync(join(root, name), text);
     const runtime = "node_modules/@tsonic/rust/runtime";
     for (const dir of ["src", "math/src", runtime + "/src"]) {
         mkdirSync(join(root, dir), { recursive: true });
     }
     write("tsonic.json", JSON.stringify({ main: "src/main.ts", targets: ["rust"] }));
-    write(runtime + "/Cargo.toml", '[package]\nname="tsonic_runtime"\nedition="2024"\nversion="' + version() + '"');
-    write(runtime + "/src/lib.rs", "");
+    supplyRuntime(root);
     const manifest = `[package]
 name="app"
 edition="2024"
@@ -196,6 +199,8 @@ path="out/rust/main.rs"
 [dependencies]
 tsonic_runtime={path="${runtime}"}
 calc={path="math"}
+platform_rust={path="node_modules/@tsonic/platform-rust"}
+libc="0.2"
 `;
     write("Cargo.toml", manifest);
     write("math/Cargo.toml", '[package]\nname="calc"\nversion="1.0.0"\nedition="2024"\n[features]\nchanged=[]');
@@ -218,12 +223,16 @@ calc={path="math"}
     return { root, manifest, write };
 }
 
-test("a project without native imports checks and emits with no tools or lock", async () => {
+test("a plain application needs the Rust tools for both check and build before inspecting the lock", async () => {
     for (const cmd of await commandsForInputs()) {
         const { root, manifest } = inspectionProject("plain");
-        commandResult(cmd, root, "check", 0, withoutTools);
+        for (const action of ["check", "build"]) {
+            const message = commandResult(cmd, root, action, 1, { ...withoutTools, RUSTC: "" });
+            assert.equal(message.match(/RUST_VERSION/g)?.length, 1);
+            assert.match(message, /rustc .*rustup toolchain install 1\.98\.1/);
+            assert.doesNotMatch(message, /cargo fetch/);
+        }
         assert.equal(existsSync(join(root, "out")), false);
-        assert.match(commandResult(cmd, root, "build", 0, withoutTools), /cargo build --release/);
         assert.equal(readFileSync(join(root, "Cargo.toml"), "utf8"), manifest);
         assert.equal(existsSync(join(root, "Cargo.lock")), false);
         assert.equal(existsSync(join(root, "target")), false);
@@ -276,7 +285,6 @@ test("a feature change invalidates the crate answer for check and build", async 
 test("an unsafe Rust import keeps its thread premise and a written declaration keeps its thread fact", async () => {
     for (const cmd of await commandsForInputs()) {
         const { root, write } = inspectionProject("thread");
-        supplyRuntime(root);
         const source = "/// # Safety\n/// Call on the main thread.\npub unsafe fn restricted() {}";
         write("math/src/lib.rs", "pub fn twice(n:i32)->i32 { n*2 }\n" + source);
         commandResult(cmd, root, "check", 0);
@@ -386,7 +394,7 @@ test("inspection checks the active compiler and locates a missing tool before re
             ]) {
                 for (const action of ["check", "build"]) {
                     const text = commandResult(cmd, root, action, 1, env);
-                    assert.match(text, native ? /src\/two\.ts:1:\d+ RUST_VERSION/ : /tsonic\.json RUST_VERSION/);
+                    assert.match(text, /tsonic\.json RUST_VERSION/);
                     assert.match(text, reason);
                     assert.equal(text.match(/RUST_VERSION/g)?.length, 1);
                     assert.doesNotMatch(text, /cargo fetch|RUST_LINK/);
@@ -400,21 +408,29 @@ test("inspection checks the active compiler and locates a missing tool before re
 test("a missing documentation tool or Cargo names that tool", async () => {
     for (const cmd of await commandsForInputs()) {
         const root = importForInspection(false);
-        writeFileSync(join(root, "rustc"), '#!/bin/sh\necho "rustc 1.98.1 (test)"\n', { mode: 0o755 });
+        const rustc = execFileSync("sh", ["-c", "command -v rustc"], { encoding: "utf8" }).trim();
+        await symlink(rustc, join(root, "rustc"));
         const env = { ...process.env, PATH: root, RUSTC: "" };
-        for (const tool of ["rustdoc", "cargo"]) {
-            const result = commandResult(cmd, root, "check", 1, env);
-            assert.match(result, /tsonic\.json RUST_VERSION/);
-            assert.ok(result.includes(tool), result);
-            assert.doesNotMatch(result, /cargo fetch/);
-            writeFileSync(join(root, tool), '#!/bin/sh\necho "' + tool + ' 1.98.1 (test)"\n', { mode: 0o755 });
+        for (const tool of ["cargo", "rustdoc"]) {
+            for (const action of ["check", "build"]) {
+                const result = commandResult(cmd, root, action, 1, env);
+                assert.match(result, /tsonic\.json RUST_VERSION/);
+                assert.equal(result.match(/RUST_VERSION/g)?.length, 1);
+                assert.ok(result.includes(tool), result);
+                assert.match(result, /rustup toolchain install 1\.98\.1/);
+                assert.doesNotMatch(result, /cargo fetch/);
+            }
+            if (tool === "cargo") {
+                const cargo = execFileSync("sh", ["-c", "command -v cargo"], { encoding: "utf8" }).trim();
+                await symlink(cargo, join(root, "cargo"));
+            }
         }
     }
 });
 
-test("a source library needs Cargo only for a crate request", async () => {
+test("a source library needs the Rust tools but only needs a manifest for a crate request", async () => {
     for (const cmd of await commandsForInputs()) {
-        const root = mkdtempSync(join(tmpdir(), "rust library "));
+        const root = temporaryDirectory("rust library ");
         setupText(commandResult(cmd, root, ["new", "--library", "tools"], 0, withoutTools));
         assert.deepEqual(JSON.parse(readFileSync(join(root, "tsonic.json"), "utf8")), {
             name: "tools",
@@ -423,8 +439,8 @@ test("a source library needs Cargo only for a crate request", async () => {
         const source = join(root, "src/index.ts");
         assert.equal(readFileSync(source, "utf8"), "");
         writeFileSync(source, "export function two(): int32 { return 2; }");
-        commandResult(cmd, root, "check", 0, withoutTools);
-        assert.match(commandResult(cmd, root, "build", 2, withoutTools), /nothing to build/);
+        commandResult(cmd, root, "check", 0);
+        assert.match(commandResult(cmd, root, "build", 2), /nothing to build/);
         writeFileSync(source, 'import { twice } from "calc"; export function four(): int32 { return twice(2); }');
         missingCargo(cmd, root);
         assert.equal(existsSync(join(root, "out")), false);
@@ -433,7 +449,7 @@ test("a source library needs Cargo only for a crate request", async () => {
 });
 
 function missingCargo(cmd, root) {
-    const message = commandResult(cmd, root, "check", 1, withoutTools);
+    const message = commandResult(cmd, root, "check", 1);
     assert.match(message, /tsonic\.json RUST_VERSION .*Cargo\.toml/);
     assert.equal(message.match(/RUST_VERSION/g)?.length, 1);
     assert.match(message, /cargo init --bin --name app/);
@@ -442,8 +458,9 @@ function missingCargo(cmd, root) {
 
 test("both kinds of output validate Cargo even with no native imports", async () => {
     for (const cmd of await commandsForInputs()) {
-        const root = mkdtempSync(join(tmpdir(), "rust output "));
+        const root = temporaryDirectory("rust output ");
         commandResult(cmd, root, "new", 0, withoutTools);
+        supplyRuntime(root);
         missingCargo(cmd, root);
         const exports = { "src/main.ts": ["main"] };
         writeFileSync(join(root, "tsonic.json"), JSON.stringify({ targets: { rust: { exports } } }));
@@ -453,10 +470,9 @@ test("both kinds of output validate Cargo even with no native imports", async ()
 
 test("standard rename resolves two path inputs, replacement and a missing source", async () => {
     for (const command of await commandsForInputs()) {
-        const root = mkdtempSync(join(tmpdir(), "rust rename "));
+        const root = temporaryDirectory("rust rename ");
         const runtime = "node_modules/@tsonic/rust/runtime";
-        mkdirSync(join(root, "node_modules/@tsonic/rust"), { recursive: true });
-        await symlink(fileURLToPath(new URL("../../dist/runtime", import.meta.url)), join(root, runtime), "dir");
+        supplyRuntime(root);
         mkdirSync(join(root, "src"));
         writeFileSync(join(root, "tsonic.json"), JSON.stringify({ main: "src/main.ts", targets: ["rust"] }));
         writeFileSync(
@@ -470,6 +486,8 @@ name="rename_case"
 path="out/rust/main.rs"
 [dependencies]
 tsonic_runtime={path="${runtime}"}
+platform_rust={path="node_modules/@tsonic/platform-rust"}
+libc="0.2"
 `,
         );
         writeFileSync(
@@ -479,7 +497,7 @@ import { rename } from "std::fs";
 export function main(): void {
     rename("from-ü", "to-猫");
     try { rename("from-ü", "to-猫"); } catch (e) {
-        if (e.message === "") throw new Error("missing error text");
+        if (e.message === "") { throw new Error("missing error text"); }
         return;
     }
     throw new Error("missing source accepted");
@@ -495,4 +513,30 @@ export function main(): void {
         assert.equal(existsSync(join(root, "from-ü")), false);
         assert.equal(readFileSync(join(root, "to-猫"), "utf8"), "before");
     }
+});
+
+test("a cached registry archive must match the whole Cargo record with either line ending", () => {
+    const home = temporaryDirectory("rust registry ");
+    const dir = join(home, "registry/cache/index");
+    mkdirSync(dir, { recursive: true });
+    const file = join(dir, "sample-1.0.0.crate");
+    writeFileSync(file, "contents");
+    const checksum = createHash("sha256").update("contents").digest("hex");
+    const pkg = { name: "sample", version: "1.0.0", source: "registry+https://example.org/index" };
+    const record = `version = 4
+
+[[package]]
+name = "sample"
+version = "1.0.0"
+source = "${pkg.source}"
+checksum = "${checksum}"
+`;
+    for (const lock of [record, record.replaceAll("\n", "\r\n")]) {
+        assert.equal(archive(pkg, lock, [home]).checksum, checksum);
+        assert.throws(() => archive(pkg, lock.replace("sample", "different"), [home]), /No cached archive/);
+        assert.throws(() => archive(pkg, lock.replace("1.0.0", "1.0.1"), [home]), /No cached archive/);
+        assert.throws(() => archive(pkg, lock.replace("example.org", "elsewhere.org"), [home]), /No cached archive/);
+    }
+    writeFileSync(file, "different bytes");
+    assert.throws(() => archive(pkg, record, [home]), /No cached archive/);
 });

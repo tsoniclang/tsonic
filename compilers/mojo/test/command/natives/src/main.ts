@@ -1,4 +1,5 @@
-import { Meter, change, count, counted, last, later, mark, parse, reset, sleep, twice } from "./clock";
+import { timeoutWait } from "common:timers";
+import { Counts, Meter, change, count, counted, last, later, mark, parse, reset, delay, twice } from "./clock";
 import { kind } from "./files";
 import { depth } from "./files/deep";
 import { greeting } from "greeter";
@@ -44,12 +45,13 @@ function ends(names: string[]): void {
 }
 
 function meters(): void {
+    let counts = new Counts();
     let meter = new Meter(3);
     meter.add(4);
     same("total", `${meter.total()}`, "7");
     reset(meter);
-    counted(meter, "own");
-    counted(meter, "own");
+    counted(counts, meter, "own");
+    counted(counts, meter, "own");
     same("counted", `${meter.total()}`, "3");
     meter.add(4);
     let meters: Meter[] = [move(meter), new Meter(1)];
@@ -65,7 +67,8 @@ function meters(): void {
 }
 
 export async function main(): Task<void> {
-    await sleep(1);
+    let counts = new Counts();
+    await timeoutWait(delay(1), true);
     ends(["name"]);
     same("later", await later("a", false), "<a>");
     let failed = "";
@@ -76,12 +79,12 @@ export async function main(): Task<void> {
     }
     same("later", failed, "no b");
     try {
-        await twice("");
+        twice(counts, "");
     } catch (error) {
         failed = error.message;
     }
     same("twice", failed, "no label");
-    same("count", `${count("x")} ${count("y")} ${await twice("x")} ${count("x")}`, "1 1 3 4");
+    same("count", `${count(counts, "x")} ${count(counts, "y")} ${twice(counts, "x")} ${count(counts, "x")}`, "1 1 3 4");
     same("checked input", `${parse(checked("31"))}`, "31");
     same(
         "argument failure",

@@ -3,6 +3,9 @@
  * Excludes: Building declaration records
  */
 
+import type { OperatorBound } from "../../types/formation/bounds.js";
+import type { NumericOperator } from "../../syntax/tokens/operators.js";
+import type { OperatorUse, OperatorEvidence } from "./contracts.js";
 import { design } from "../../design.js";
 import { ScalarCalls } from "./scalar-calls.js";
 import { PairIndex } from "../../base/identity/pair-index.js";
@@ -341,7 +344,34 @@ export class Headers {
         design();
     }
 
-    missing(this: mut<Headers>, filled: Filled, site: Span, reports: mut<Reports>): NodeId | null {
+    operatorClaim(index: uint32): OperatorBound | null {
+        design();
+    }
+
+    operatorMatches(
+        this: mut<Headers>,
+        bindings: Bindings,
+        use: OperatorUse,
+        reports: mut<Reports>,
+    ): List<OperatorEvidence> {
+        design();
+    }
+
+    applyBound(
+        this: mut<Headers>,
+        bound: OperatorBound,
+        filled: Filled,
+        site: Span,
+        reports: mut<Reports>,
+    ): OperatorBound | null {
+        design();
+    }
+
+    missingInterface(this: mut<Headers>, filled: Filled, site: Span, reports: mut<Reports>): NodeId | null {
+        design();
+    }
+
+    operatorFor(left: TypeId, operator: NumericOperator, right: TypeId): OperatorBound | null {
         design();
     }
 
@@ -396,6 +426,14 @@ export class Headers {
     }
 
     canInstall(bindings: Bindings, id: DeclarationId): boolean {
+        design();
+    }
+
+    canReport(bindings: Bindings, id: DeclarationId): boolean {
+        design();
+    }
+
+    canFrame(bindings: Bindings, id: DeclarationId): boolean {
         design();
     }
 

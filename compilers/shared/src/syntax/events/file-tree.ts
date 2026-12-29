@@ -1,3 +1,5 @@
+import type { Lexeme } from "../tokens/scan.js";
+import type { List } from "../../platform/list.js";
 import { Id } from "../../base/identity/id.js";
 import { Table } from "../../base/identity/table.js";
 import { TextIndex } from "../../base/text/text-index.js";
@@ -5,6 +7,7 @@ import { Uint32Vector } from "../../base/identity/uint32-vector.js";
 import { is, invalidRange, move, Error, type mut, type owned, type uint32 } from "../../platform/core.js";
 import type { UnitSource } from "../../source/project.js";
 import { Span } from "../../source/span.js";
+import { Contract } from "../nodes/declaration.js";
 import { Block } from "../nodes/statement.js";
 import { Siblings } from "../nodes/children.js";
 import type { Node } from "../nodes/node.js";
@@ -12,6 +15,7 @@ import { Module, ModulePath, TextLiteral, type Production } from "../nodes/produ
 
 // All positions here are local to this file. Only the project assigns global node ids.
 export class FileTree {
+    lexemes: List<Lexeme> | null;
     readonly source: UnitSource;
     readonly complete: boolean;
     // One row for each node: its text, the size of its subtree, and its children in `offsets`.
@@ -28,6 +32,7 @@ export class FileTree {
     constructor(source: owned<UnitSource>, complete: boolean, width: uint32, items: uint32) {
         const extent = new Span(source.key(), 0, source.text().length);
         this.source = move(source);
+        this.lexemes = null;
         this.complete = complete;
         this.starts = new Uint32Vector(0xffff_ffff);
         this.ends = new Uint32Vector(0xffff_ffff);
@@ -97,6 +102,33 @@ export class FileTree {
             this.productions.exchange(new Id<Node>(at), new Block(new Siblings(0, 0)));
             this.childCounts.replace(at, 0);
             this.widths.replace(at, 1);
+        }
+    }
+
+    // Remove the marked fields from the contract and from linear visits. Preserve node numbers and spans.
+    omitFields(this: mut<FileTree>, index: uint32, omitted: Uint32Vector): void {
+        const data = this.production(index);
+        if (!is<Contract>(data)) {
+            throw new Error("Expected a class");
+        }
+        const first = this.firsts.at(index) + data.members.first;
+        let count: uint32 = 0;
+        for (let slot: uint32 = 0; slot < data.members.count; slot += 1) {
+            const offset = this.offsets.at(first + slot);
+            if (omitted.at(index + offset) !== 0) {
+                this.select(index + offset, null, new Block(new Siblings(0, 0)));
+            } else {
+                this.offsets.replace(first + count, offset);
+                count += 1;
+            }
+        }
+        if (count !== data.members.count) {
+            const members = new Siblings(data.members.first, count);
+            this.childCounts.replace(index, members.first + count);
+            this.productions.exchange(
+                new Id<Node>(index),
+                new Contract(data.role, data.header, members, data.exported, true),
+            );
         }
     }
 

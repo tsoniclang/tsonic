@@ -8,7 +8,7 @@ export function declare(plan: Plan, scope: ScopeId, routine: mut<Routine>): void
     const flags = plan.projection.flags(scope);
     for (let i: uint32 = 0; i < flags.count(); i += 1) {
         const id = flags.at(i);
-        routine.flags.add(id.position);
+        routine.flags.push(id.position);
         routine.add(new SetFlag(id.position, plan.code.flag(id).start, null));
     }
 }

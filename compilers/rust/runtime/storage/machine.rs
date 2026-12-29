@@ -62,9 +62,9 @@ pub unsafe fn transfer<T>(
     to: &mut [MaybeUninit<T>], j: u32, from: &mut [MaybeUninit<T>], i: u32, count: u32,
 ) {
     let count = count as usize;
-    if count == 0 { return; }
     let i = range(from.len(), i, count);
     let j = range(to.len(), j, count);
+    if count == 0 { return; }
     // SAFETY: both ranges fit, and the two mutable grants are disjoint.
     unsafe { ptr::copy_nonoverlapping(from.as_ptr().add(i), to.as_mut_ptr().add(j), count) }
 }
@@ -74,10 +74,10 @@ pub unsafe fn transfer<T>(
 /// The source outside the destination becomes holes.
 #[inline]
 pub unsafe fn slide<T>(block: &mut [MaybeUninit<T>], j: u32, i: u32, count: u32) {
-    if i == j || count == 0 { return; }
     let count = count as usize;
     let i = range(block.len(), i, count);
     let j = range(block.len(), j, count);
+    if i == j || count == 0 { return; }
     let base = block.as_mut_ptr();
     // SAFETY: one exclusive allocation, both ranges fit and copy permits overlap.
     unsafe { ptr::copy(base.add(i), base.add(j), count) }
@@ -86,9 +86,15 @@ pub unsafe fn slide<T>(block: &mut [MaybeUninit<T>], j: u32, i: u32, count: u32)
 /// # Safety
 /// The raw author excludes any simultaneous access for the whole loan.
 #[inline]
-pub unsafe fn access<T>(cell: &UnsafeCell<T>) -> *mut T { cell.get() }
+pub unsafe fn access<T>(cell: &UnsafeCell<T>) -> &mut T {
+    // SAFETY: the raw author provides exclusive access for this loan.
+    unsafe { &mut *cell.get() }
+}
 
 /// # Safety
 /// The raw author excludes writers for the whole loan.
 #[inline]
-pub unsafe fn inspect<T>(cell: &UnsafeCell<T>) -> *const T { cell.get().cast_const() }
+pub unsafe fn inspect<T>(cell: &UnsafeCell<T>) -> &T {
+    // SAFETY: the raw author excludes writers for this loan.
+    unsafe { &*cell.get() }
+}

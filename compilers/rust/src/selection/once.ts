@@ -1,3 +1,5 @@
+import type { External } from "@program/rows/boundary";
+import { valueExecutor } from "../layout/driver.js";
 import { Suppliers, type Supplier } from "@program/targets/suppliers";
 import { pointer } from "../layout/loan.js";
 import { Id } from "@base/identity/id";
@@ -7,7 +9,7 @@ import type { Body } from "@core/bodies/body";
 import type { Verified } from "@core/bodies/verified";
 import { ClosureBuild } from "@core/operations/build";
 import { Call } from "@core/operations/call";
-import { boundReceiver, boundExclusiveGuard, boundFresh } from "@source/external";
+import { boundReceiver, boundFresh } from "@source/external";
 import { argument, buildAt } from "@program/rows/function-source";
 import type { OperationRow } from "@core/operations/operation";
 import type { ExternalKey } from "@core/storage/key";
@@ -22,19 +24,37 @@ import type { Layout } from "../layout/layout.js";
 
 export const once = "once(direct)";
 
+// Send and a static lifetime describe a representation. Only this
+// particular input's contract can authorize a worker invocation.
+export function workerContract(row: External, index: uint32): boolean {
+    if (index >= row.signature.inputs.count) {
+        return false;
+    }
+    const rule = row.rules.input(index);
+    const executor = rule.executor;
+    return (
+        executor !== null &&
+        executor.fresh &&
+        rule.retained &&
+        rule.calls.later &&
+        rule.calls.foreign &&
+        !rule.calls.overlapping
+    );
+}
+
 // Only this selected call consumes the temporary. The function type
 // itself may also have other inhabitants that need a stored handle.
 export function callbacks(
     program: Program,
     layout: mut<Layout>,
     providers: Providers,
-    rows: List<Link | string>,
+    rows: List<Link | null>,
     links: Links,
 ): Refusal | null {
     let inputs = new PairIndex();
     for (let i: uint32 = 0; i < rowCount(rows); i += 1) {
         const link = rowAt(rows, i);
-        if (is<string>(link)) {
+        if (link === null) {
             continue;
         }
         const key = providers.externals.at(i);
@@ -54,13 +74,6 @@ export function callbacks(
             if (fresh) {
                 layout.environments.token(program.types.parameterType(input.type, 0));
             }
-            if (bound !== null && bound.same(boundExclusiveGuard) && conversion !== "&mut") {
-                return new Refusal(
-                    "RUST_LINK",
-                    "An exclusive guard needs a mutable native reference",
-                    siteOf(program, row.origin),
-                );
-            }
             const job = bound !== null && bound.same(boundReceiver);
             if (job !== (conversion === "job")) {
                 return new Refusal(
@@ -75,18 +88,57 @@ export function callbacks(
                 inputs.insert(key.position, j, 2);
                 continue;
             }
-            if (conversion !== once) {
+            if (conversion !== once && conversion !== "worker" && conversion !== "boxed-once") {
                 continue;
             }
             const calls = row.rules.input(j).calls;
             if (
                 !input.content.owned() ||
                 !program.types.kind(input.type).same(kindCallable) ||
-                !calls.foreign ||
+                calls.foreign !== (conversion !== "boxed-once") ||
                 calls.overlapping ||
                 program.types.parameterCount(input.type) !== 0
             ) {
-                return new Refusal("RUST_LINK", "Expected one owned foreign call", siteOf(program, row.origin));
+                return new Refusal(
+                    "RUST_LINK",
+                    "Expected one owned call with matching thread evidence",
+                    siteOf(program, row.origin),
+                );
+            }
+            if (conversion !== once) {
+                const form = layout.arrow(program, input.type);
+                if (!form.consumes || !program.types.kind(program.types.resultType(input.type)).same(kindVoid)) {
+                    return new Refusal(
+                        "RUST_LINK",
+                        "Expected a consuming action returning void",
+                        siteOf(program, row.origin),
+                    );
+                }
+                // The fresh entry and a local retirement both transfer the
+                // actual supplier. An unrelated inhabitant of the same type
+                // can need a caller at invocation or at release.
+                if (form.executor !== null || valueExecutor(layout.selection, input.type)) {
+                    inputs.insert(key.position, j, 3);
+                }
+                if (conversion === "boxed-once") {
+                    continue;
+                }
+                if (
+                    !form.sent ||
+                    !workerContract(row, j) ||
+                    link.count !== 2 ||
+                    link.unsafe() ||
+                    link.error !== "failure" ||
+                    link.waits ||
+                    row.rules.effects.needsExecutor
+                ) {
+                    return new Refusal(
+                        "RUST_LINK",
+                        "Expected a single consuming Send job with its own execution and failure result",
+                        siteOf(program, row.origin),
+                    );
+                }
+                continue;
             }
             inputs.insert(key.position, j, 1);
         }
@@ -135,13 +187,37 @@ function inspect(
         if (!is<Call>(op)) {
             continue;
         }
-        const target = op.target;
+        const target = layout.selection.index.target(body, id, op);
         if (!is<Id<ExternalKey>>(target)) {
             continue;
         }
         for (let i: uint32 = 0; i < op.inputs.count; i += 1) {
             const mode = inputs.lookup(target.position, i);
             if (mode === null) {
+                continue;
+            }
+            if (mode === 3) {
+                const supplies = suppliers.input(program, layout.selection, body, id, i);
+                if (supplies === null) {
+                    return new Refusal(
+                        "RUST_LINK",
+                        "Missing supplier for a retained action",
+                        siteOf(program, row.origin),
+                    );
+                }
+                const signature = program.external(target).signature;
+                const type = program.input(program.at(signature.inputs, i)).type;
+                for (let n: uint32 = 0; n < rowCount(supplies); n += 1) {
+                    const source = rowAt(supplies, n);
+                    if (source.callExecutor || source.endExecutor) {
+                        return new Refusal(
+                            "RUST_LINK",
+                            "A retained action needs its caller",
+                            siteOf(program, row.origin),
+                        );
+                    }
+                    layout.environments.retainIndependent(type, source.invocation);
+                }
                 continue;
             }
             const value = argument(code.body.rows, op, i);

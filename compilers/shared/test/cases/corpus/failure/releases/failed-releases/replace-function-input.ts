@@ -5,6 +5,7 @@ class Item {
     @drop end(this: mut<Item>): void { record(this.id); }
 }
 
+// The captured place x.id is copied. Each Item ends here, before the caller uses the closure.
 function make(x: owned<Item>): () => int32 { return move((): int32 => x.id); }
 function replaceInput(f: owned<() => int32>): void {
     f = make(new Item(7));

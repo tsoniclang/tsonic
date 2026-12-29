@@ -7,14 +7,14 @@ import type { Program } from "@program/rows/program";
 import { identity, fieldAt, fieldRun } from "../../layout/class.js";
 import type { Layout } from "../../layout/layout.js";
 import { aggregateType, armType } from "../../layout/shape.js";
-import { Struct, distinct } from "../../tree/item.js";
+import { Struct, distinct, reserveStorage } from "../../tree/item.js";
 import { Type } from "../../tree/type.js";
 
 export function emitTypes(program: Program, layout: Layout): Struct[] {
     let declarations: Struct[] = [];
     for (const id of layout.structs) {
         if (tagged(program, id)) {
-            declarations.add(variant(program, layout, id));
+            declarations.push(variant(program, layout, id));
             continue;
         }
         let payload = identity(program, id)
@@ -27,16 +27,13 @@ export function emitTypes(program: Program, layout: Layout): Struct[] {
         let declaration = new Struct(payload);
         declaration.id = id.position;
         let names = new Set<string>();
-        names.add(payload.keyword);
+        names.insert(payload.keyword);
         if (payload.separate) {
-            names.add("Fields");
-            names.add("data");
+            names.insert("Fields");
+            names.insert("data");
         }
         if (payload.storage()) {
-            names.add("Copy");
-            names.add("Take");
-            names.add("End");
-            names.add("Set");
+            reserveStorage(names);
         }
         const fields = fieldRun(program, id);
         for (let i: uint32 = 0; i < fields.count; i += 1) {
@@ -54,10 +51,10 @@ export function emitTypes(program: Program, layout: Layout): Struct[] {
                 !descriptor &&
                 !value.view &&
                 !field.content.owned();
-            declaration.names.add(distinct(field.name.isEmpty ? `f${i}` : className(field.name), names));
-            declaration.fields.add(value);
+            declaration.names.push(distinct(field.name.isEmpty() ? `f${i}` : className(field.name), names));
+            declaration.fields.push(value);
         }
-        declarations.add(move(declaration));
+        declarations.push(move(declaration));
     }
     return move(declarations);
 }

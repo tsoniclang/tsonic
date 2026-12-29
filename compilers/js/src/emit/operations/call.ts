@@ -1,4 +1,5 @@
-import { MachineTarget, ReplaceValue, validMachineShape } from "@core/operations/machine";
+import type { Selection } from "@program/targets/selection/selection";
+import { MachineTarget, ReplaceValue } from "@core/operations/machine";
 import { emitMachine } from "./machine-call.js";
 import { Await, Background } from "@core/operations/control";
 import { wholeSlot } from "@core/bodies/fillers";
@@ -6,14 +7,15 @@ import { Write } from "@core/operations/transfer";
 import { isResult, type Slot, type SlotId } from "@core/storage/slot";
 import { directNext } from "../frame/next.js";
 import { kindTask } from "@types/domains/domains";
-import { runtimeObserved } from "../../runtime/catalog.js";
+import { roleTaskSuspend } from "@source/facts";
+import { releaser } from "../releases/release.js";
+import { runtimeObserved, runtimeRetainTask } from "../../runtime/catalog.js";
 import type { Id } from "@base/identity/id";
 import { IdList } from "@base/identity/list";
-import { BuiltInTarget, type Call, SlotTarget, type Target, ValueTarget } from "@core/operations/call";
+import { type Call, SlotTarget, type Target, ValueTarget } from "@core/operations/call";
 import type { ExternalKey, InstanceKey } from "@core/storage/key";
 import type { OperationId } from "@core/operations/operation";
 import type { Taken } from "@core/storage/place";
-import { builtErrorText } from "@types/builtins/operations";
 import type { Types } from "@types/formation/formation";
 import { type borrow, Error, is, move, type mut, type uint32 } from "@platform/core";
 import { rowCount } from "@platform/list";
@@ -33,8 +35,8 @@ import { memberName } from "../../layout/model/view.js";
 import { receiver } from "../values/view.js";
 
 // Whether the operation uses a value that it takes more than once. Then all open expressions get names first.
-export function reusesInput(source: Source, operation: Call): boolean {
-    const target = operation.target;
+export function reusesInput(source: Source, id: OperationId, operation: Call): boolean {
+    const target = source.layout.selection.index.target(source.body, id, operation);
     if (is<MachineTarget>(target)) {
         return true;
     }
@@ -50,8 +52,7 @@ function inputAt(source: Source, operation: Call, position: uint32): Taken {
 }
 
 // Requirements carry the receiver and result even when no concrete class is selected.
-function signature(source: Source, operation: Call): CallSignature {
-    const target = operation.target;
+function signature(source: Source, operation: Call, target: Target): CallSignature {
     if (is<Id<InstanceKey>>(target)) {
         return source.program.instance(target).signature;
     }
@@ -65,26 +66,21 @@ function signature(source: Source, operation: Call): CallSignature {
     return source.program.requirement(source.program.requirementAt(type, target.position)).signature;
 }
 
-function locationInput(source: Source, operation: Call, position: uint32): boolean {
-    const target = operation.target;
+function locationInput(source: Source, operation: Call, target: Target, position: uint32): boolean {
     if (is<Id<InstanceKey>>(target) && source.layout.inputs.at(source.program, target, position)) {
         return false;
     }
     if (!is<ValueTarget>(target)) {
-        return takesPlace(source.program, signature(source, operation), position);
+        return takesPlace(source.program, signature(source, operation, target), position);
     }
     const type = takenType(source.program, source.code.body, target.callee);
     const types: borrow<Types> = source.program.types;
     return replaceable(types, types.parameterType(type, position), types.parameterAccess(type, position).local());
 }
 
-function locationResult(source: Source, operation: Call): boolean {
-    const target = operation.target;
-    if (is<BuiltInTarget>(target)) {
-        return false;
-    }
+function locationResult(source: Source, operation: Call, target: Target): boolean {
     if (!is<ValueTarget>(target)) {
-        return returnsPlace(source.program, signature(source, operation));
+        return returnsPlace(source.program, signature(source, operation, target));
     }
     const type = takenType(source.program, source.code.body, target.callee);
     const types: borrow<Types> = source.program.types;
@@ -136,7 +132,7 @@ function method(
         const binding = frame.link.instance(source.program, instance);
         return reference(frame.link.tree, binding);
     }
-    const first = receiver(frame.link.tree, value, locationInput(source, operation, 0));
+    const first = receiver(frame.link.tree, value, locationInput(source, operation, target, 0));
     add(inputs, first);
     return member(frame.link.tree, value, memberName(target.position));
 }
@@ -149,8 +145,26 @@ function kernel(source: Source, target: Target, position: uint32): boolean {
     return source.program.external(target).rules.input(position).calls.kernel;
 }
 
-function invocation(frame: mut<Frame>, source: Source, operation: Call): ExpressionId {
-    const target = operation.target;
+function caller(source: Source, operation: Call, target: Target): boolean {
+    const selection: borrow<Selection> = source.layout.selection;
+    if (is<Id<InstanceKey>>(target)) {
+        return selection.needsExecutor(selection.bodies.instance(target));
+    }
+    if (is<SlotTarget>(target)) {
+        const view = inputAt(source, operation, 0);
+        const type = takenType(source.program, source.code.body, view);
+        return selection.needsExecutorRequirement(source.program.requirementAt(type, target.position));
+    }
+    if (is<ValueTarget>(target)) {
+        return selection.needsExecutorValue(takenType(source.program, source.code.body, target.callee));
+    }
+    if (is<Id<ExternalKey>>(target)) {
+        return source.program.external(target).rules.effects.needsExecutor;
+    }
+    return false;
+}
+
+function invocation(frame: mut<Frame>, source: Source, operation: Call, target: Target): ExpressionId {
     let inputs = new IdList<Expression>();
     let start: uint32 = 0;
     let called: ExpressionId;
@@ -169,7 +183,7 @@ function invocation(frame: mut<Frame>, source: Source, operation: Call): Express
             frame,
             source,
             inputAt(source, operation, position),
-            locationInput(source, operation, position),
+            locationInput(source, operation, target, position),
         );
         if (kernel(source, target, position)) {
             let parts = new IdList<Expression>();
@@ -181,8 +195,25 @@ function invocation(frame: mut<Frame>, source: Source, operation: Call): Express
             add(inputs, value);
         }
     }
-    if (locationResult(source, operation)) {
+    if (locationResult(source, operation, target)) {
         inputs.append(frame.keys());
+    }
+    if (is<Id<ExternalKey>>(target)) {
+        const role = source.program.external(target).rules.effects.runtime;
+        if (role !== null && roleTaskSuspend.same(role)) {
+            const install = source.layout.selection.driver.install;
+            if (install === null) {
+                throw new Error("Missing selected subscription installer");
+            }
+            if (operation.inputs.count === 2) {
+                inputs.append(nothing(frame.link.tree));
+            }
+            const installer = frame.link.instance(source.program, install);
+            inputs.append(reference(frame.link.tree, installer));
+        }
+    }
+    if (caller(source, operation, target)) {
+        inputs.append(frame.executorValue());
     }
     if (is<Id<InstanceKey>>(target) && source.layout.classes.constructs(source.program, target)) {
         return create(frame.link.tree, called, inputs);
@@ -191,9 +222,9 @@ function invocation(frame: mut<Frame>, source: Source, operation: Call): Express
 }
 
 // The result as its slot takes it.
-function returned(frame: mut<Frame>, source: Source, operation: Call, value: ExpressionId): Stored {
+function returned(frame: mut<Frame>, source: Source, operation: Call, target: Target, value: ExpressionId): Stored {
     const slot = operation.result;
-    if (slot === null || !locationResult(source, operation)) {
+    if (slot === null || !locationResult(source, operation, target)) {
         return new Stored(value, null);
     }
     const key = frame.returnedKey();
@@ -213,14 +244,6 @@ function operands(frame: mut<Frame>, source: Source, operation: Call): IdList<Ex
     return move(inputs);
 }
 
-function errorMessage(frame: mut<Frame>, source: Source, operation: Call, target: BuiltInTarget): ExpressionId {
-    if (!target.operation.same(builtErrorText)) {
-        throw new Error("Expected an error message");
-    }
-    const error = behind(frame, source, inputAt(source, operation, 0));
-    return member(frame.link.tree, error, "message");
-}
-
 // const old = this.count; this.count = 0;
 function replace(frame: mut<Frame>, source: Source, homes: Homes, operation: Call): void {
     const place = behind(frame, source, inputAt(source, operation, 0));
@@ -233,8 +256,9 @@ function replace(frame: mut<Frame>, source: Source, homes: Homes, operation: Cal
     assign(frame, place, value);
 }
 
-// The producer can omit an observer only for a direct transfer in this block.
-function storedTask(source: Source, id: OperationId, slot: SlotId): boolean {
+// Even a proved inline completion can reject before its eventual await.
+// This observation of a bare promise never admits a frame.
+function needsRejectionObserver(source: Source, id: OperationId, slot: SlotId): boolean {
     const row = source.slot(slot);
     if (!row.content.owned() || !source.program.types.kind(row.type).same(kindTask)) {
         return false;
@@ -267,7 +291,7 @@ export function call(frame: mut<Frame>, source: Source, homes: Homes, id: Operat
     if (!is<Call>(operation)) {
         throw new Error("Expected a call");
     }
-    const target = operation.target;
+    const target = source.layout.selection.index.target(source.body, id, operation);
     const spread = growth.spread(id);
     if (spread !== null) {
         const from = behind(frame, source, inputAt(source, operation, 0));
@@ -288,9 +312,6 @@ export function call(frame: mut<Frame>, source: Source, homes: Homes, id: Operat
     if (is<MachineTarget>(target)) {
         const index = homes.arrays.index(id);
         if (is<ReplaceValue>(target.operation)) {
-            if (!validMachineShape(target, source.program.types.carrier(target.type), operation.inputs.count)) {
-                throw new Error("Invalid replacement");
-            }
             replace(frame, source, homes, operation);
         } else if (index !== null) {
             const inputs = operands(frame, source, operation);
@@ -306,17 +327,23 @@ export function call(frame: mut<Frame>, source: Source, homes: Homes, id: Operat
     }
     const result = operation.result;
     const used = result !== null && homes.read(result);
-    const value = is<BuiltInTarget>(target)
-        ? errorMessage(frame, source, operation, target)
-        : invocation(frame, source, operation);
-    if (value === null) {
-        return;
-    }
+    const value = invocation(frame, source, operation, target);
     if (result === null || !used) {
         frame.effect(value);
         return;
     }
-    const kept = storedTask(source, id, result) ? frame.link.invoke1(runtimeObserved, value) : value;
-    const stored = returned(frame, source, operation, kept);
+    let kept = value;
+    if (source.layout.selection.index.retainsTask(source.body, id)) {
+        const type = source.program.types.argument(source.slot(result).type, 0);
+        let inputs = new IdList<Expression>();
+        inputs.append(value);
+        inputs.append(releaser(frame.link, source.program, source.layout, type));
+        inputs.append(frame.link.taskFrame(source.program, source.layout.selection.driver.frame));
+        inputs.append(frame.executorValue());
+        kept = frame.link.invoke(runtimeRetainTask, inputs);
+    } else if (needsRejectionObserver(source, id, result)) {
+        kept = frame.link.invoke1(runtimeObserved, value);
+    }
+    const stored = returned(frame, source, operation, target, kept);
     give(frame, source, homes, result, stored);
 }

@@ -1,13 +1,13 @@
 // LLD 10 §§6–7. This pins both the isolated build action and the complete
-// primitive and range projection. No program or provider can add a template.
+// primitive and pin projection. No program or provider can add a template.
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 
 const printer = "src/printer/pointer.ts";
 const digests = new Map([
-    ["reader/inspection/Fields.cs", "41340f2c844e23d3a20c913ebdc1ea6848fb98899e7934cc1eab4ae6c431783e"],
-    [printer, "ddefb890c67bf5bf1190fa061697fb6848f01c531ecdc2fe827c0ded807c89ba"],
-    ["command/raw.ts", "3245d8fa79b25c1d72b21c3af91f65647fe4ded38f71e8e60e786790a264e814"],
+    ["reader/inspection/Fields.cs", "a7499b2e9ec104cec2935a68af7951561bc3c6ecba2f850d750cb96c51cdc375"],
+    [printer, "1ae4e1765db880b5ab511e98c9db2510bbc52ffdc593898903fad188e02eaf0b"],
+    ["command/raw.ts", "5c66c33e9fc1af882ab5ab7b990a1e8d7563cfd365fb66f2eba5f920b5c53af1"],
 ]);
 
 export function rawTemplate(path, source) {
@@ -23,8 +23,8 @@ export function rawUnit(source) {
     if (!rawTemplate(printer, template)) {
         return false;
     }
-    const choices = [...template.matchAll(/methods\.add\("([^"]+)"\);/g)].map(match => match[1]);
-    if (choices.length !== 6) {
+    const choices = [...template.matchAll(/methods\.push\(\s*"([^"]+)"\s*,?\s*\);/g)].map(match => match[1]);
+    if (choices.length !== 4) {
         return false;
     }
     const envelope = template.match(/return (".*") \+ methods\.join\("\\n"\) \+ (".*");/);
@@ -37,33 +37,37 @@ export function rawUnit(source) {
     if (!source.startsWith(prefix) || !source.endsWith(suffix)) {
         return false;
     }
-    const groups = [
-        ...template.matchAll(/function raw(?:Region|Origin|Window)\(\): string \{\s+return `([^`]+)`;/g),
-    ].map(match => match[1]);
-    if (groups.length !== 3) {
+    const methods = source.slice(prefix.length, -suffix.length).split("\n");
+    // A fixed class must appear whole, in pinned order and before all bridges.
+    const blocks = [
+        ...template.matchAll(
+            /function \w+Template\(\): string \{\s+const rows: string\[\] = \[([\s\S]*?)\];\s+return rows\.join\("\\n"\);\s+\}/g,
+        ),
+    ].map(match => Array.from(match[1].matchAll(/"([^"\\]*)"/g), row => row[1]));
+    if (blocks.some(rows => !rows.length)) {
         return false;
     }
-    const body = source.slice(prefix.length, -suffix.length);
-    const at = body.indexOf(groups[0]);
-    if (at >= 0) {
-        const range = body.slice(at);
-        if (range !== groups[0] && range !== groups.join("\n")) {
-            return false;
-        }
-        if (at === 0) {
-            return true;
-        }
-        if (body[at - 1] !== "\n") {
-            return false;
-        }
-    }
-    const methods = (at < 0 ? body : body.slice(0, at - 1)).split("\n");
     const bridges = new Set();
     let previous = -1;
-    for (const line of methods) {
+    for (let at = 0; at < methods.length; at += 1) {
+        const line = methods[at];
+        const block = blocks.findIndex(rows => rows[0] === line);
+        if (block !== -1) {
+            const rows = blocks[block];
+            if (
+                bridges.size ||
+                previous >= choices.length + block ||
+                !rows.every((row, j) => methods[at + j] === row)
+            ) {
+                return false;
+            }
+            previous = choices.length + block;
+            at += rows.length - 1;
+            continue;
+        }
         const index = choices.indexOf(line);
         if (index === -1) {
-            if (!bridge(line, bridges)) {
+            if (!genericBridge(line, bridges) && !bridge(line, bridges)) {
                 return false;
             }
             continue;
@@ -74,6 +78,31 @@ export function rawUnit(source) {
         previous = index;
     }
     return previous >= 0 || bridges.size !== 0;
+}
+
+// Match both sides, including the method parameter and exact argument order.
+function genericBridge(line, seen) {
+    const row =
+        /^    public static (\S+) Call(\d+)<T>\(([^()]*)\) where T : unmanaged => (\(nint\))?global::(?:@[\p{ID_Start}_][\p{ID_Continue}]*\.)+@[\p{ID_Start}_][\p{ID_Continue}]*<T>\((.*)\);$/u.exec(
+            line,
+        );
+    if (!row || seen.has(row[2])) {
+        return false;
+    }
+    const [, result, id, parameters, cast, values] = row;
+    if (cast) {
+        if (result !== "nint" || parameters !== "uint a0" || values !== "a0") {
+            return false;
+        }
+    } else if (
+        !["void", "global::System.ReadOnlySpan<T>", "global::System.Span<T>"].includes(result) ||
+        parameters !== "nint a0, uint a1" ||
+        values !== "(T*)a0, a1"
+    ) {
+        return false;
+    }
+    seen.add(id);
+    return true;
 }
 
 // A bridge contains exactly one call. Only an address can be cast and

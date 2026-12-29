@@ -3,6 +3,11 @@ import { Id } from "../../base/identity/id.js";
 import { Uint32Vector } from "../../base/identity/uint32-vector.js";
 import { PairIndex } from "../../base/identity/pair-index.js";
 import { IdList } from "../../base/identity/list.js";
+import { Call, bodyOfTarget } from "../../core/operations/call.js";
+import { InstanceKey } from "../../core/storage/key.js";
+import { roleWritten } from "../../core/storage/origin.js";
+import type { GroupCode } from "../../instances/template.js";
+import type { TypeId } from "../../types/rows/type-rows.js";
 import type { Body } from "../../core/bodies/body.js";
 import type { Constant } from "../../core/storage/constant.js";
 import type { Reports } from "../../diagnostics/reports.js";
@@ -15,8 +20,54 @@ import { Unresolved } from "../../typing/rows/returned.js";
 import type { Demand } from "../applications/demand.js";
 import { check, generic, type Source } from "../applications/translation.js";
 
+// Keep the selections made during the actual publication of a body and its arrows.
+export class ObservedBody {
+    readonly instance: uint32;
+    readonly key: InstanceKey;
+    readonly signature: TypeId;
+    readonly relocation: PairIndex | null;
+    readonly calls: PairIndex;
+
+    constructor(
+        instance: uint32,
+        key: InstanceKey,
+        signature: TypeId,
+        relocation: owned<PairIndex | null>,
+        code: GroupCode,
+    ) {
+        this.instance = instance;
+        this.key = key;
+        this.signature = signature;
+        this.relocation = move(relocation);
+        let calls = new PairIndex();
+        for (let i: uint32 = 0; i < code.count(); i += 1) {
+            const verified = code.at(i);
+            for (let id = verified.nextReached(0); id !== null; id = verified.nextReached(id.position + 1)) {
+                const row = verified.body.row(id);
+                const call = row.operation;
+                if (!is<Call>(call) || !row.origin.role.same(roleWritten)) {
+                    continue;
+                }
+                const target = bodyOfTarget(call.target);
+                if (is<Id<InstanceKey>>(target)) {
+                    const node = row.origin.node.position;
+                    // Two different targets at one origin do not identify a unique instance.
+                    const seen = calls.insert(node, 0, target.position);
+                    if (seen !== null && seen !== target.position) {
+                        calls.insert(node, 1, 0);
+                    }
+                }
+            }
+        }
+        this.calls = move(calls);
+    }
+}
+
 // A helper can enter a template, one or more private requests, and the executable.
 export class Sources {
+    applications: Arena<ObservedBody> | null;
+    // Only final translations outside the working cache. Never a new source for compilation.
+    retired: Arena<Source> | null;
     private positions: PairIndex;
     private checked: Arena<Source>;
     // Completed translations that no longer need their typed rows.
@@ -32,6 +83,8 @@ export class Sources {
     constructor() {
         this.positions = new PairIndex();
         this.checked = new Arena<Source>();
+        this.applications = null;
+        this.retired = null;
         this.translated = new Uint32Vector(0xffff_ffff);
         this.marked = new IdList<Declaration>();
         this.refused = new IdList<Declaration>();
@@ -65,6 +118,27 @@ export class Sources {
     // One that came later, from a text of `code`.
     mark(this: mut<Sources>, id: DeclarationId): void {
         this.marked.append(id);
+    }
+
+    retainedCount(): uint32 {
+        const retired: borrow<Arena<Source> | null> = this.retired;
+        if (retired === null) {
+            return this.positions.count();
+        }
+        return this.positions.count() + retired.count();
+    }
+
+    retained(index: uint32): borrow<Source, this> {
+        // The cache can also contain superseded rows. Only the live index refers to a committed answer.
+        const count = this.positions.count();
+        if (index < count) {
+            return this.at(new Id<Declaration>(this.positions.leftAt(index)));
+        }
+        const retired: borrow<Arena<Source> | null> = this.retired;
+        if (retired === null) {
+            throw new Error("No retired source at this position");
+        }
+        return retired.at(new Id<Source>(index - count));
     }
 
     has(id: DeclarationId): boolean {
@@ -173,6 +247,9 @@ export class Sources {
         } else if (result !== null && this.settled && !reports.trying() && !source.rows().awaiting) {
             this.translated.extend(id.position + 1);
             this.translated.replace(id.position, 1);
+            if (this.retired !== null) {
+                this.retired.add(move(source));
+            }
         }
         return move(result);
     }

@@ -34,7 +34,6 @@ import {
     type AmbientMatch,
     type AmbientModule,
     AmbientOmission,
-    AmbientRestriction,
     Ambients,
     SlashBinding,
     type SlashModule,
@@ -49,6 +48,7 @@ import {
     firstSource,
     NamedLink,
     NamespaceValue,
+    NativeValue,
     sameType,
     sameValue,
     Targets,
@@ -93,6 +93,12 @@ class Asked implements ImplicitlyCopyable {
     }
 }
 
+function exportedKey(syntax: Syntax, file: uint32, name: string): NameId | null {
+    const source = syntax.file(file);
+    const local = source.parsed.unit().described() ? syntax.items.importedName(file, name) : name;
+    return local === null ? null : source.findName(local);
+}
+
 class Edge implements ImplicitlyCopyable {
     readonly asked: Asked;
     readonly source: ModuleTarget;
@@ -103,7 +109,12 @@ class Edge implements ImplicitlyCopyable {
         this.asked = asked;
         this.source = source;
         this.external = external;
-        this.key = asked.whole || source === null ? null : syntax.file(source.position).findName(asked.name);
+        this.key =
+            asked.whole || source === null
+                ? null
+                : external
+                  ? exportedKey(syntax, source.position, asked.name)
+                  : syntax.file(source.position).findName(asked.name);
     }
 }
 
@@ -573,6 +584,10 @@ export class Links {
         let available = target === null && edge.key !== null ? heads.direct(syntax, edge.key, edge.external) : null;
         if (target === null && (available === null || (available.type === null && available.value === null))) {
             if (edge.external) {
+                const binding = syntax.items.nativeExport(source.position, asked.name);
+                if (binding !== null) {
+                    return select(syntax, asked, new Targets(null, new NativeValue(binding)), reports);
+                }
                 if (this.unsure.lookup(source.position, 0) !== null) {
                     return null;
                 }
@@ -629,7 +644,7 @@ export class Links {
     // The export behind `n.`. The answer is null if another place has the finding.
     member(syntax: Syntax, heads: Heads, source: Id<SyntaxFile>, name: string): Targets | MissingMember | null {
         const file = syntax.file(source.position);
-        const key = file.findName(name);
+        const key = exportedKey(syntax, source.position, name);
         const position = key === null ? null : this.group(key, true);
         if (position !== null && rowAt(this.groups, position).failed()) {
             return null;
@@ -655,7 +670,7 @@ export class Links {
         const key = syntax.file(source.position).parsed.unit().key();
         for (let position: uint32 = 0; position < this.ambients.count(); position += 1) {
             const row = this.ambients.among(position, source.position, key);
-            const word = row === null ? null : syntax.file(row.module.position).findName(name);
+            const word = row === null ? null : exportedKey(syntax, row.module.position, name);
             const group = word === null ? null : this.group(word, true);
             if (group === null) {
                 continue;
@@ -671,8 +686,8 @@ export class Links {
     // What the ambient modules of its package offer to a file under this name. Null if none has it.
     ambient(syntax: Syntax, heads: Heads, file: uint32, name: string, typeOnly: boolean): AmbientMatch | null {
         let match: Targets | AmbientOmission | null = null;
-        let typeRoute: AmbientModule | null = null;
-        let valueRoute: AmbientModule | null = null;
+        let typeRoute: uint32 | null = null;
+        let valueRoute: uint32 | null = null;
         const key = syntax.file(file).parsed.unit().key();
         for (let position: uint32 = 0; position < this.ambients.count(); position += 1) {
             const row = this.ambients.among(position, file, key);
@@ -696,17 +711,18 @@ export class Links {
             if (!is<Targets>(found)) {
                 continue;
             }
-            const allowed = this.ambients.allowed(row, file);
+            const allowed = this.ambients.restriction(position, file) === null;
             if (found.type !== null && (typeRoute === null || allowed)) {
-                typeRoute = row;
+                typeRoute = position;
             }
             if (found.value !== null && (valueRoute === null || allowed)) {
-                valueRoute = row;
+                valueRoute = position;
             }
         }
         const route = typeOnly ? (typeRoute ?? valueRoute) : (valueRoute ?? typeRoute);
-        if (route !== null && !this.ambients.allowed(route, file)) {
-            return new AmbientRestriction(route);
+        const restriction = route === null ? null : this.ambients.restriction(route, file);
+        if (restriction !== null) {
+            return restriction;
         }
         return match === null && this.ambients.lacks(key.instance) ? new AmbientFailure() : match;
     }
@@ -752,7 +768,9 @@ export class Links {
 
     value(heads: Heads, name: NameId, external: boolean): ValueBinding | null {
         const position = this.group(name, external);
-        return position === null ? heads.value(name, external) : rowAt(this.groups, position).answer.value;
+        const value = position === null ? heads.value(name, external) : rowAt(this.groups, position).answer.value;
+        // A native identity is visible through importedValue for binds only.
+        return is<NativeValue>(value) ? null : value;
     }
 
     exportedType(syntax: Syntax, heads: Heads, name: NameId): TypeTarget | null {

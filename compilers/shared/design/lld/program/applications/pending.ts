@@ -29,6 +29,8 @@ export class Facts {
 }
 
 export class Projected {
+    // Only a requested inspection keeps this completed substitution until publication.
+    relocation: PairIndex | null;
     bodies: List<Body>;
     readonly ways: List<Ways> | null;
 

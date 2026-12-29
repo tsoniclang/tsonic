@@ -5,23 +5,7 @@ import test from "node:test";
 import { application, build, runtime } from "../support/build.mjs";
 
 // LLD 8 §4. Only these exact tests run natively in each model invocation.
-const native = [
-    "events::tests::immediate_exit_runs_once_even_when_the_hook_exits",
-    "events::tests::unhandled_background_error_sets_status_and_prints_its_own_line",
-    "turns::tests::a_stalled_entry_stays_pending_until_an_inbox_notification",
-    "wait::signal_tests::idle_time_belongs_to_the_installed_loop",
-    "number_text::tests::narrow_round_trips",
-    "poller::tests::dropped_future_removes_interest_and_handler_error_reaches_loop",
-    "poller::tests::interrupt_before_close_and_immediate_descriptor_reuse",
-    "poller::tests::interrupt_frees_both_keys_before_dispatch",
-    "poller::tests::interrupted_registration_cannot_fire_its_replacement",
-    "poller::tests::one_wait_per_direction",
-    "poller::tests::peer_close_and_worker_wakeup",
-    "poller::tests::persistent_handler_rearms_until_it_reports_an_error",
-    "poller::tests::ready_both_directions_survive_either_registration_order",
-    "poller::tests::unannounced_close_is_a_watch_failure_even_on_future_drop",
-];
-const forgotten = "start::tests::forgotten_future_cannot_resume_a_read_or_its_child";
+const native = ["number_text::tests::narrow_round_trips"];
 
 // Cargo launches the interpreter. Terminating only Cargo leaves the interpreter
 // holding the output pipes open, sometimes long after the deadline.
@@ -94,8 +78,8 @@ async function interpret(model, env, context) {
     const limit = 240_000;
     await cargo(model + " build", [...command, "--no-run"], settings, limit);
     const names = listed(await cargo(model + " list", [...command, "--", "--list"], settings, limit));
-    const groups = parts(names.filter(name => !native.includes(name) && name !== forgotten));
-    const assignments = [native, [forgotten], ...groups].flat();
+    const groups = parts(names.filter(name => !native.includes(name)));
+    const assignments = [native, ...groups].flat();
     assert.deepEqual(assignments.sort(), names.toSorted(), "runtime test assignments");
 
     async function run(label, args, options, tests) {
@@ -108,12 +92,6 @@ async function interpret(model, env, context) {
     }
 
     const host = await run("native " + native.join(", "), base, env, native);
-    const leak = await run(
-        model + " " + forgotten,
-        command,
-        { ...env, MIRIFLAGS: (flags + " -Zmiri-ignore-leaks").trim() },
-        [forgotten],
-    );
     const results = await Promise.allSettled(
         groups.map((tests, i) => run(model + " part " + (i + 1), command, settings, tests)),
     );
@@ -122,8 +100,8 @@ async function interpret(model, env, context) {
         throw new Error(errors.map(e => e.stack).join("\n"));
     }
     const passed = results.flatMap(r => r.value);
-    assert.deepEqual([...host, ...leak, ...passed].sort(), names.toSorted(), "runtime test results");
-    context.diagnostic(model + " " + (passed.length + leak.length) + " interpreted, " + host.length + " native");
+    assert.deepEqual([...host, ...passed].sort(), names.toSorted(), "runtime test results");
+    context.diagnostic(model + " " + passed.length + " interpreted, " + host.length + " native");
 }
 
 test("runtime unit tests", async context => {
@@ -184,4 +162,33 @@ fn main() {
     const result = spawnSync(executable, [], { input, encoding: "utf8", timeout: 120_000 });
     assert.ifError(result.error);
     assert.equal(result.status, 0, result.stderr);
+});
+
+test("explicit release returns a failure and abandoned native Drop reports it once and aborts", () => {
+    const text = `
+use tsonic_runtime::{Failure, Owned, Text};
+fn fail(_: ()) -> Result<(), Failure> {
+    Err(Failure::new(Text::literal("release sentinel"), "native.rs"))
+}
+fn main() {
+    let owner = Owned::new((), fail);
+    if std::env::args().nth(1).as_deref() == Some("release") {
+        let error = owner.release().unwrap_err();
+        assert_eq!(error.message().as_str(), "release sentinel");
+    } else {
+        drop(owner);
+    }
+}
+`;
+    const folder = application({ manifest: { start: true }, files: [{ path: "main.rs", text }] });
+    const binary = build(folder, false);
+    const options = { cwd: folder, encoding: "utf8", timeout: 15_000 };
+    const returned = spawnSync(binary, ["release"], options);
+    assert.ifError(returned.error);
+    assert.equal(returned.status, 0, returned.stderr);
+    assert.equal(returned.stderr, "");
+    const abandoned = spawnSync(binary, ["drop"], options);
+    assert.ifError(abandoned.error);
+    assert.equal(abandoned.signal, "SIGABRT", abandoned.stderr);
+    assert.equal(abandoned.stderr.match(/release sentinel/g)?.length, 1, abandoned.stderr);
 });

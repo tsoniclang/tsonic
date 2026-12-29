@@ -1,22 +1,21 @@
 // The functions of the native files in `test/programs`, as the reader of descriptions gives them.
 const facts = { fails: false, reenters: false, thread: "any", requires: "nothing" };
-const row = (module, name, inputs, link = name) => ({
+const row = (module, name, parameters, link = name) => ({
     module,
-    id: module + "#" + name,
+    parameters: parameters.map(name => ({ name })),
     name,
     link: [module, "", link],
-    looped: name !== "print",
-    facts: { ...facts, inputs: Array(inputs).fill({ escapes: "no", keeps: false }) },
+    facts: { ...facts, inputs: Array(parameters.length).fill({ escapes: "no", keeps: false }) },
 });
 
 export const functions = [
-    row("later", "choose", 1),
-    row("console", "print", 1, "line"),
-    row("later", "print", 1, "line"),
-    row("later", "sleep", 1),
-    row("later", "twice", 1),
-    row("later", "lost", 0),
-    row("later", "refused", 0),
-    row("later", "never", 0),
-    row("later", "fail", 1),
+    row("later", "choose", ["code"]),
+    row("console", "print", ["text"], "line"),
+    row("later", "print", ["text"], "line"),
+    row("later", "sleep", ["milliseconds"]),
+    row("later", "twice", ["value"]),
+    row("later", "lost", []),
+    row("later", "refused", []),
+    row("later", "never", []),
+    row("later", "fail", ["milliseconds"]),
 ];

@@ -37,6 +37,7 @@ import {
     FunctionReference,
     type KnownBody,
     type ValueCall,
+    BoundCalculation,
     Calculation,
     Choice,
     Comparison,
@@ -100,6 +101,7 @@ function calculate(operation: NumericOperation, left: Scalar, right: Scalar | nu
 function unknown(
     _operation:
         | OpenNumber
+        | BoundCalculation
         | OpenCalculation
         | IdentityRead
         | StaticRead

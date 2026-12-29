@@ -102,6 +102,8 @@ function invalid(
         path,
         item: null,
         native: null,
+        site: null,
+        related: null,
     });
 }
 
@@ -324,6 +326,8 @@ function wrongItem(
         path: null,
         item,
         native: null,
+        site: null,
+        related: null,
     });
 }
 
@@ -983,17 +987,20 @@ test("a root is found at the first, a middle and the last place, and one that is
     invalid(projectOf([first, second, first], rows), "IN07", "root", first);
 });
 
-test("all six private driver slots can be registered and none can be repeated", () => {
+test("only the seven private driver slots can be registered and none can be repeated", () => {
     const key = root();
     for (const names of [
-        ["install", "host", "claim", "executor", "launch", "uncaught"],
+        ["install", "host", "claim", "executor", "launch", "frame", "report"],
+        ["uncaught"],
+        ["frame", "frame"],
+        ["report", "report"],
         ["install", "install"],
     ]) {
         const project = projectOf(key, [main]);
         for (const name of names) {
             addDriver(project, name, key.instance, key.module, name);
         }
-        if (names.length === 2) {
+        if (names.length !== 7) {
             invalid(project, "IN03", "driver");
         } else {
             assert.equal(accept(project).count(), 2);

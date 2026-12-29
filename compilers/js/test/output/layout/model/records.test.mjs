@@ -8,7 +8,7 @@ test("a record type is an object with its own field names, and a copy is another
     const { api } = await run(
         cat +
             `
-        export function copied(p: mut<Cat>): Cat { return copy(p); }
+        export function copied(p: mut<Cat>): Cat { return p.clone(); }
         export function change(p: mut<Cat>): void { p.age = 9; }`,
     );
     const object = { age: 3, name: "a" },

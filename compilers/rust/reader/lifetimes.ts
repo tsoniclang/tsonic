@@ -7,12 +7,12 @@ import { nameOf, parameter } from "./signatures";
 export function freshToken(doc: Document, type: uint32): uint32 {
     const j: borrow<Json> = doc.json;
     const bounds = j.children(j.get(type, "impl_trait"));
-    if (bounds.count !== 1) {
+    if (bounds.len() !== 1) {
         return 0;
     }
     const bound = j.get(bounds[0], "trait_bound");
     const parameters = j.children(j.get(bound, "generic_params"));
-    if (j.field(bound, "modifier") !== "none" || parameters.count !== 1) {
+    if (j.field(bound, "modifier") !== "none" || parameters.len() !== 1) {
         return 0;
     }
     const parameter = parameters[0];
@@ -26,7 +26,7 @@ export function freshToken(doc: Document, type: uint32): uint32 {
     }
     const signature = j.get(j.get(trait, "args"), "parenthesized");
     const inputs = j.children(j.get(signature, "inputs"));
-    if (inputs.count !== 1) {
+    if (inputs.len() !== 1) {
         return 0;
     }
     const reference = j.get(inputs[0], "borrowed_ref");
@@ -39,27 +39,61 @@ export function freshToken(doc: Document, type: uint32): uint32 {
     }
     const argumentsList = j.get(j.get(token, "args"), "angle_bracketed");
     const args = j.children(j.get(argumentsList, "args"));
-    if (args.count !== 2 || j.field(args[0], "lifetime") !== j.field(parameter, "name")) {
+    if (args.len() !== 2 || j.field(args[0], "lifetime") !== j.field(parameter, "name")) {
         return 0;
     }
     if (j.field(args[1], "lifetime") === "'static") {
         return 0;
     }
+    return unitResult(doc, signature) ? token : 0;
+}
+
+function unitResult(doc: Document, signature: uint32): boolean {
+    const j: borrow<Json> = doc.json;
     const output = j.get(j.get(signature, "output"), "resolved_path");
     if (doc.canonical(j.field(output, "id")) !== "core::result::Result") {
-        return 0;
+        return false;
     }
     const result = j.children(j.get(j.get(j.get(output, "args"), "angle_bracketed"), "args"));
-    if (result.count !== 2) {
-        return 0;
+    if (result.len() !== 2) {
+        return false;
     }
     const unit = j.get(j.get(result[0], "type"), "tuple");
     if (unit === 0 || j.first(unit) !== 0) {
-        return 0;
+        return false;
     }
     const error = j.get(j.get(result[1], "type"), "resolved_path");
     const path = doc.canonical(j.field(error, "id"));
-    return path === "tsonic_runtime::fault::Failure" || path === "tsonic_runtime::Failure" ? token : 0;
+    return path === "tsonic_runtime::fault::Failure" || path === "tsonic_runtime::Failure";
+}
+
+// Only this owned trait object supplies a static default. A lifetime
+// key with a null value is not evidence about any other nested input.
+export function boxedAction(doc: Document, path: uint32): boolean {
+    const j: borrow<Json> = doc.json;
+    if (doc.canonical(j.field(path, "id")) !== "alloc::boxed::Box") {
+        return false;
+    }
+    const args = j.get(j.get(path, "args"), "angle_bracketed");
+    const items = j.children(j.get(args, "args"));
+    if (items.len() !== 1 || j.first(j.get(args, "constraints")) !== 0) {
+        return false;
+    }
+    const object = j.get(j.get(items[0], "type"), "dyn_trait");
+    const lifetime = j.get(object, "lifetime");
+    if (lifetime === 0 || (j.kind(lifetime) !== "null" && j.text(lifetime) !== "'static")) {
+        return false;
+    }
+    const traits = j.children(j.get(object, "traits"));
+    if (traits.len() !== 1 || j.first(j.get(traits[0], "generic_params")) !== 0) {
+        return false;
+    }
+    const trait = j.get(traits[0], "trait");
+    if (doc.canonical(j.field(trait, "id")) !== "core::ops::function::FnOnce") {
+        return false;
+    }
+    const signature = j.get(j.get(trait, "args"), "parenthesized");
+    return signature !== 0 && j.first(j.get(signature, "inputs")) === 0 && unitResult(doc, signature);
 }
 
 export class Loans {
@@ -76,7 +110,7 @@ export class Loans {
         this.error = "";
         let position: uint32 = 0;
         for (const pair of j.children(inputs)) {
-            const name = nameOf(j, pair, position);
+            const name = nameOf(j, pair, position, j.key(parent) === "primitive");
             position += 1;
             const type = parameter(j, pair);
             const ref = j.get(type, "borrowed_ref");
@@ -84,7 +118,7 @@ export class Loans {
                 if (doc.canonical(j.field(j.get(type, "resolved_path"), "id")) === "tsonic_runtime::scope::Job") {
                     continue;
                 }
-                if (freshToken(doc, type) !== 0) {
+                if (freshToken(doc, type) !== 0 || boxedAction(doc, j.get(type, "resolved_path"))) {
                     continue;
                 }
                 if (containsLoan(j, type)) {
@@ -103,24 +137,24 @@ export class Loans {
             if (lifetime === "'static") {
                 this.error = "a static input loan can escape";
             }
-            if (!lifetime.isEmpty && lifetime !== "'_") {
-                if (this.sources.has(lifetime)) {
+            if (!lifetime.isEmpty() && lifetime !== "'_") {
+                if (this.sources.containsKey(lifetime)) {
                     this.error = "an input lifetime also occurs in another input";
                 }
                 this.sources.set(lifetime, name);
             }
-            this.only = this.only.isEmpty ? name : "?";
+            this.only = this.only.isEmpty() ? name : "?";
             if (name === "this") {
                 this.receiver = name;
             }
         }
-        if (!this.receiver.isEmpty) {
+        if (!this.receiver.isEmpty()) {
             for (const param of j.children(j.get(j.get(parent, "generics"), "params"))) {
                 if (j.get(j.get(param, "kind"), "lifetime") === 0) {
                     continue;
                 }
                 const name = j.field(param, "name");
-                if (!this.sources.has(name)) {
+                if (!this.sources.containsKey(name)) {
                     this.sources.set(name, this.receiver);
                 }
             }
@@ -128,17 +162,17 @@ export class Loans {
     }
 
     hasInputs(): boolean {
-        return !this.only.isEmpty;
+        return !this.only.isEmpty();
     }
 
     origin(lifetime: string): string {
         if (lifetime === "'static") {
             return "";
         }
-        if (!lifetime.isEmpty && lifetime !== "'_") {
+        if (!lifetime.isEmpty() && lifetime !== "'_") {
             return this.sources.get(lifetime) ?? (this.only === "this" ? this.receiver : "");
         }
-        if (!this.receiver.isEmpty) {
+        if (!this.receiver.isEmpty()) {
             return this.receiver;
         }
         return this.only === "?" ? "" : this.only;

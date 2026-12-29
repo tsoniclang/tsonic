@@ -152,14 +152,14 @@ test("an interface with a loan in a field replaces the right element or local", 
         class PixelRef implements Holder {
             at: mut<Pixel>;
             constructor(p: mut<Pixel>) { this.at = p; }
-            replace(this: mut<PixelRef>, p: Pixel): void { this.at = copy(p); }
+            replace(this: mut<PixelRef>, p: Pixel): void { this.at = p.clone(); }
         }
         function update(it: mut<Pixel>, next: Pixel): void {
             let h: Holder = new PixelRef(it);
             h.replace(next);
         }
         export function change(row: mut<Pixel[2]>, i: uint32, next: Pixel): Pixel {
-            let own = copy(row[i]);
+            let own = row[i].clone();
             update(row[i], next);
             update(own, next);
             return move(own);
@@ -187,7 +187,7 @@ test("a new mutable interface from a class loan is invalid even without a replac
         function change(s: mut<Shape>): void {}
         export function invalid(x: mut<Circle>): void { change(x); }`,
         ),
-        /main\.ts:\d+:\d+ ACCESS02/,
+        /src\/entry\.ts:\d+:\d+ ACCESS02/,
     );
 });
 
@@ -226,7 +226,7 @@ test("an interface that owns its value sees the value that replaces it", async (
 test("a write into the arm of a union without tags changes the variable", async () => {
     const { api } = await run(`
         export function run(n: int32 | string): int32 {
-            let value = copy(n);
+            let value = n.clone();
             if (is<int32>(value)) { value = 7; return value; }
             return 0;
         }`);

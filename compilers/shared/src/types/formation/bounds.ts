@@ -1,3 +1,5 @@
+import type { OperatorRequirement } from "../../names/declarations/core.js";
+import type { ImplicitlyCopyable } from "../../platform/core.js";
 import type { HiddenStorage } from "../../source/facts.js";
 import { Id } from "../../base/identity/id.js";
 import { appendRow, createList, rowAt, rowCount, type List } from "../../platform/list.js";
@@ -10,8 +12,8 @@ import {
 } from "../../names/declarations/standard.js";
 import { type DeclarationId } from "../../names/declarations/declaration.js";
 import { ScalarSet } from "../builtins/open-numbers.js";
-import { type TypeId, type TypeRow, Variable } from "../rows/type-rows.js";
-import { type borrow, Error, is, move, type mut, type owned, type uint32 } from "../../platform/core.js";
+import { type TypeId, type TypeRow } from "../rows/type-rows.js";
+import { type borrow, Error, move, type mut, type owned, type uint32 } from "../../platform/core.js";
 import { PairIndex } from "../../base/identity/pair-index.js";
 
 // The position of the hidden parameter for every argument of `typefn<N>`. It has no bounds.
@@ -36,7 +38,23 @@ export class ThreadPromise {
     }
 }
 
+export class OperatorBound implements ImplicitlyCopyable {
+    readonly requirement: OperatorRequirement;
+    readonly left: TypeId;
+    readonly right: TypeId;
+    readonly result: TypeId;
+
+    constructor(requirement: OperatorRequirement, left: TypeId, right: TypeId, result: TypeId) {
+        this.requirement = requirement;
+        this.left = left;
+        this.right = right;
+        this.result = result;
+    }
+}
+
 export class TypeBounds {
+    private operations: List<OperatorBound>;
+    private operatorIndex: PairIndex;
     private readonly absent: null;
     private storageSlots: PairIndex;
     private storageFacts: List<HiddenStorage>;
@@ -50,6 +68,7 @@ export class TypeBounds {
     private exclusions: PairIndex;
     private nonNull: PairIndex;
     private confined: PairIndex;
+    private stated: PairIndex;
     private trusted: PairIndex;
     private promises: List<ThreadPromise>;
     private copyRights: PairIndex;
@@ -64,6 +83,8 @@ export class TypeBounds {
     private defaults: PairIndex;
 
     constructor() {
+        this.operations = createList<OperatorBound>();
+        this.operatorIndex = new PairIndex();
         this.absent = null;
         this.storageSlots = new PairIndex();
         this.storageFacts = createList<HiddenStorage>();
@@ -76,6 +97,7 @@ export class TypeBounds {
         this.exclusions = new PairIndex();
         this.nonNull = new PairIndex();
         this.confined = new PairIndex();
+        this.stated = new PairIndex();
         this.trusted = new PairIndex();
         this.promises = createList<ThreadPromise>();
         this.copyRights = new PairIndex();
@@ -85,6 +107,25 @@ export class TypeBounds {
         this.sets = new PairIndex();
         this.defaulted = new PairIndex();
         this.defaults = new PairIndex();
+    }
+
+    declareOperator(this: mut<TypeBounds>, bound: OperatorBound): OperatorBound | null {
+        for (let index: uint32 = 0; ; index += 1) {
+            const prior = this.operatorAt(bound.left, index);
+            if (prior === null) {
+                this.operatorIndex.insert(bound.left.position, index, rowCount(this.operations));
+                appendRow(this.operations, bound);
+                return null;
+            }
+            if (prior.requirement.operator.same(bound.requirement.operator) && prior.right.same(bound.right)) {
+                return prior;
+            }
+        }
+    }
+
+    operatorAt(left: TypeId, index: uint32): OperatorBound | null {
+        const at = this.operatorIndex.lookup(left.position, index);
+        return at === null ? null : rowAt(this.operations, at);
     }
 
     declareStorage(this: mut<TypeBounds>, owner: DeclarationId, slot: uint32, storage: HiddenStorage): boolean {
@@ -163,22 +204,6 @@ export class TypeBounds {
             return set.numeric();
         }
         return this.plain.lookup(owner.position, slot === null ? 0 : slot + 1) !== null;
-    }
-
-    // A type parameter or its application, if a value of any type can be there.
-    arbitrary(type: TypeRow): boolean {
-        if (!type.kind().open()) {
-            return false;
-        }
-        const shape = type.shape;
-        if (!is<Variable>(shape) || shape.asked) {
-            return true;
-        }
-        // A finite scalar set cannot contain a loan, even when it includes non-Plain text.
-        return (
-            this.numbers(shape.declaration, shape.position) === null &&
-            !this.plainBound(shape.declaration, shape.position)
-        );
     }
 
     private transfer(owner: DeclarationId, key: uint32): TransferCapability | null {
@@ -262,6 +287,18 @@ export class TypeBounds {
 
     threadBoundClass(owner: DeclarationId): boolean {
         return this.confined.lookup(owner.position, 0) !== null;
+    }
+
+    stateThread(this: mut<TypeBounds>, owner: DeclarationId, capability: ThreadCapability): void {
+        this.stated.insert(owner.position, capability.send ? 1 : 0, 0);
+    }
+
+    statesThread(owner: DeclarationId, capability: ThreadCapability): boolean {
+        const promise: borrow<ThreadPromise | null> = this.promise(owner, capability);
+        if (promise !== null) {
+            return promise.count() === 0;
+        }
+        return this.stated.lookup(owner.position, capability.send ? 1 : 0) !== null;
     }
 
     trust(

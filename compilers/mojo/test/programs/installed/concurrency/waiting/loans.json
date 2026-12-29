@@ -1,0 +1,37 @@
+{
+  "rules": [
+    {
+      "rule": "no suspension while a sequence is closed",
+      "cases": [
+        {
+          "name": "closing-the-generator-finishes-synchronously",
+          "source": [
+            "import { Arc } from \"common:arc\";",
+            "import { Atomic } from \"common:atomic\";",
+            "import { AsyncSequence } from \"lang:sequences\";",
+            "import { later } from \"./turn\";",
+            "class Cell { n: Atomic<int32>; constructor() { this.n = new Atomic<int32>(0); } }",
+            "async function* rows(cell: owned<Arc<Cell>>): AsyncSequence<int32> {",
+            "    try { await later(); yield 3; yield 4; }",
+            "    finally { cell.value.n.store(5); }",
+            "}",
+            "export async function run(): Task<int32> {",
+            "    const cell = new Arc<Cell>(new Cell());",
+            "    let total: int32 = 0;",
+            "    for await (const value of rows(cell.clone())) { total = value * 10; break; }",
+            "    return total + cell.value.n.load();",
+            "}"
+          ],
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {"call": "run", "gives": 35}
+          ],
+          "turn": true
+        }
+      ]
+    }
+  ]
+}

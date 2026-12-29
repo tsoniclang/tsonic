@@ -4,7 +4,7 @@ import type { Id } from "@base/identity/id";
 import type { Slot } from "@core/storage/slot";
 import { IdList } from "@base/identity/list";
 import { kindTask } from "@types/domains/domains";
-import { runtimeBackground, runtimeGuardInputs, runtimeObserved } from "../../runtime/catalog.js";
+import { runtimeBackground, runtimeGuardInputs, runtimeObserved, runtimeTakeTask } from "../../runtime/catalog.js";
 import { Await, Background, type Control, Start, Yield } from "@core/operations/control";
 import type { OperationId } from "@core/operations/operation";
 import { asyncSequenceForm, type BodyForm, sequenceForm, taskForm } from "@core/bodies/function";
@@ -21,7 +21,8 @@ import {
     Routine,
     type RoutineForm,
 } from "../../tree/routine.js";
-import { Constant, Evaluate, Return, type Statement } from "../../tree/statement.js";
+import { TruthLiteral } from "../../tree/literal.js";
+import { Caught, Constant, Evaluate, Protect, Return, type Statement } from "../../tree/statement.js";
 import { initialClose } from "./closing.js";
 import type { Projection } from "@program/targets/control/releases";
 import { type ExpressionId, invoke, member, nothing, reference, returning } from "../frame/expression.js";
@@ -122,7 +123,9 @@ export function suspend(frame: mut<Frame>, source: Source, homes: Homes, id: Ope
     } else if (is<Await>(operation)) {
         const input = operation.task;
         const task = incoming(frame, source, input, false).value;
-        const value = frame.link.tree.expressions.add(new Unary(operatorAwait, task));
+        const promise =
+            source.layout.selection.driver.frame === null ? task : frame.link.invoke1(runtimeTakeTask, task);
+        const value = frame.link.tree.expressions.add(new Unary(operatorAwait, promise));
         const result = operation.result;
         const read = result !== null && homes.read(result);
         const foreign = is<Id<Slot>>(input) && source.layout.outside.gives(source.slot(input).type);
@@ -158,11 +161,34 @@ export function background(frame: mut<Frame>, source: Source, operation: Backgro
     const type = source.program.types.argument(source.slot(operation.value).type, 0);
     let inputs = new IdList<Expression>();
     inputs.append(task);
-    if (source.layout.releasing.has(type)) {
-        inputs.append(releaser(frame.link, source.program, source.layout, type));
-    }
+    inputs.append(releaser(frame.link, source.program, source.layout, type));
+    inputs.append(frame.link.taskFrame(source.program, source.layout.selection.driver.frame));
+    inputs.append(frame.executorValue());
     const delivery = frame.link.invoke(runtimeBackground, inputs);
-    frame.effect(delivery);
+
+    // Only a statement lacks a caller to receive a refused admission.
+    const report = source.layout.selection.driver.report;
+    if (report === null) {
+        throw new Error("Missing selected task failure reporter");
+    }
+    let statements = new IdList<Statement>();
+    statements.append(frame.link.tree.addStatement(new Evaluate(delivery)));
+    const body = frame.link.tree.block(statements);
+    const caught = frame.link.tree.bindings.add(new Binding("error"));
+    const thrown = reference(frame.link.tree, caught);
+    let args = new IdList<Expression>();
+    args.append(frame.link.nativeError(thrown));
+    args.append(frame.link.tree.expressions.add(new TruthLiteral(true)));
+    if (source.layout.selection.needsExecutor(source.layout.selection.bodies.instance(report))) {
+        args.append(frame.executorValue());
+    }
+    const binding = frame.link.instance(source.program, report);
+    const callee = reference(frame.link.tree, binding);
+    const call = invoke(frame.link.tree, callee, args);
+    let handler = new IdList<Statement>();
+    handler.append(frame.link.tree.addStatement(new Evaluate(call)));
+    const block = frame.link.tree.block(handler);
+    frame.statement(new Protect(body, new Caught(caught, block, null)));
 }
 
 export function request(frame: mut<Frame>, sequence: ExpressionId, waits: boolean): ExpressionId {

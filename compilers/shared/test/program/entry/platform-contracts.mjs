@@ -47,10 +47,8 @@ export function platformContracts(client, compile, whole, range, use) {
         compile(entry, { native, named, refused: ["EXTERNAL02"] });
     });
 
-    test("an uncaught failure transfers its owned report to the listener path", () => {
+    test("a native declaration cannot take the common frame's error reporting role", () => {
         const native = "export declare function uncaught(error: owned<Error>): void;";
-        const entry =
-            'import { uncaught } from "./native.ts"; export function run(e: owned<Error>): void { uncaught(move(e)); }';
         const facts = {
             ...whole,
             runtime: "task.uncaught",
@@ -59,25 +57,8 @@ export function platformContracts(client, compile, whole, range, use) {
             inputs: [{ keeps: true }],
         };
         const named = [{ name: "uncaught", id: "offer", facts }];
-        assert.equal(client().runtimeRole(compile(entry, { native, named }), 0), "task.uncaught");
-        const unused = 'import { uncaught } from "./native.ts"; export function run(): void {}';
-        compile(unused, {
-            native: native.replace("owned<Error>", "Error"),
-            named: [{ ...named[0], facts: { ...facts, inputs: [{ escapes: "no" }] } }],
-            refused: ["EXTERNAL02"],
-        });
-        for (const change of [
-            { fails: true },
-            { thread: "any" },
-            { reenters: false },
-            { inputs: [{ keeps: false }] },
-        ]) {
-            compile(unused, {
-                native,
-                named: [{ ...named[0], facts: { ...facts, ...change } }],
-                refused: ["EXTERNAL02"],
-            });
-        }
+        const entry = 'import { uncaught } from "./native.ts"; export function run(): void {}';
+        compile(entry, { native, named, refused: ["ATTR03"] });
     });
 
     test("only exclusive contents access can mark the original report offered", () => {

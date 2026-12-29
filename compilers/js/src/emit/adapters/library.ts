@@ -1,3 +1,4 @@
+import { type RuntimeRole, roleTaskBackground, roleSimdLoad, roleSimdGather } from "@source/facts";
 import { IdList } from "@base/identity/list";
 import type { ExternalId } from "@core/storage/key";
 import type { TypeId } from "@types/rows/type-rows";
@@ -37,7 +38,8 @@ import {
 } from "../frame/expression.js";
 import type { Link } from "../frame/link.js";
 import { emptyArray, emptyList } from "../values/array.js";
-import { runtimeGatherLanes, runtimeLoadLanes } from "../../runtime/catalog.js";
+import { TruthLiteral } from "../../tree/literal.js";
+import { runtimeBackground, runtimeGatherLanes, runtimeLoadLanes } from "../../runtime/catalog.js";
 
 function stored(link: mut<Link>, target: ExpressionId, value: ExpressionId): Block {
     const write = link.tree.expressions.add(new Assign(target, value));
@@ -91,6 +93,9 @@ function passed(link: mut<Link>, types: Closed, id: ExternalId, row: FunctionLin
     }
     const located = replaceable(types.program.types, signature.result, signature.content.local());
     if (located) {
+        inputs.append(parameter(link, parameters));
+    }
+    if (external.rules.effects.needsExecutor) {
         inputs.append(parameter(link, parameters));
     }
     let given = new IdList<Expression>();
@@ -306,9 +311,24 @@ export function writeRecord(link: mut<Link>, types: Closed, type: TypeId, taking
     link.item(new FunctionItem(binding, plainRoutine, new Routine(run, body)));
 }
 
+// The callable form hands its stop right to the caller, including indirect calls.
+function startBackground(link: mut<Link>, types: Closed): Routine {
+    let parameters = new IdList<Binding>();
+    let inputs = new IdList<Expression>();
+    inputs.append(parameter(link, parameters));
+    inputs.append(nothing(link.tree));
+    inputs.append(link.taskFrame(types.program, types.layout.selection.driver.frame));
+    inputs.append(parameter(link, parameters));
+    inputs.append(link.tree.expressions.add(new TruthLiteral(true)));
+    const result = link.invoke(runtimeBackground, inputs);
+    const body = returning(link.tree, result);
+    const run = link.tree.bindings.run(parameters);
+    return new Routine(run, body);
+}
+
 // Supply the result shape here so a function value and a direct call
 // have the same arity and allocate fresh storage on every use.
-function allocate(link: mut<Link>, types: Closed, id: ExternalId, key: string): Routine {
+function allocate(link: mut<Link>, types: Closed, id: ExternalId, key: RuntimeRole): Routine {
     const external = types.program.external(id);
     const shape = types.layout.shapes.at(external.signature.result);
     let parameters = new IdList<Binding>();
@@ -321,12 +341,12 @@ function allocate(link: mut<Link>, types: Closed, id: ExternalId, key: string): 
             throw new Error("Expected a fixed array result");
         }
         value = emptyArray(link.tree, shape);
-        if (key === "simd.load" || key === "simd.gather") {
+        if (roleSimdLoad.same(key) || roleSimdGather.same(key)) {
             let inputs = new IdList<Expression>();
             inputs.append(value);
             inputs.append(parameter(link, parameters));
             inputs.append(parameter(link, parameters));
-            value = link.invoke(key === "simd.load" ? runtimeLoadLanes : runtimeGatherLanes, inputs);
+            value = link.invoke(roleSimdLoad.same(key) ? runtimeLoadLanes : runtimeGatherLanes, inputs);
         }
     }
     const body = returning(link.tree, value);
@@ -339,7 +359,7 @@ export function writeLibrary(link: mut<Link>, types: Closed, id: ExternalId): vo
     const key = types.program.external(id).rules.effects.runtime;
     let routine: Routine;
     if (key !== null) {
-        routine = allocate(link, types, id, key);
+        routine = roleTaskBackground.same(key) ? startBackground(link, types) : allocate(link, types, id, key);
     } else {
         const row = link.links.functions.at(id);
         if (row.form.native) {

@@ -57,18 +57,18 @@ function build(program: Program, options: CSharpOptions, row: Request, index: ui
     let result = new Attribute(index, name);
     for (let i: uint32 = 0; i < row.count; i += 1) {
         const argument = program.attributes.argument(row, i);
-        if (!argument.name.isEmpty && !identifier(argument.name)) {
+        if (!argument.name.isEmpty() && !identifier(argument.name)) {
             return null;
         }
         const value = argument.value;
         if (is<string>(value)) {
-            result.arguments.add(new Argument(argument.name, value));
+            result.arguments.push(new Argument(argument.name, value));
         } else {
             const literal = scalarLiteral(value);
             if (literal === null || literal.type.small()) {
                 return null;
             }
-            result.arguments.add(new Argument(argument.name, literal));
+            result.arguments.push(new Argument(argument.name, literal));
         }
     }
     return move(result);
@@ -108,13 +108,14 @@ function symbol(program: Program, layout: Layout, row: Request, tree: mut<Tree>)
         if (!instance.origin.node.same(row.subject.node)) {
             continue;
         }
-        if (layout.hosted.has(entry.instance.position)) {
+        const body = layout.shapes.selected.bodies.instance(entry.instance);
+        if (layout.shapes.selected.needsExecutor(body) || layout.shapes.selected.needsProgramThread(body)) {
             return false;
         }
         if (!instance.code.effect().same(neverFails) || instance.form.waits || instance.form.yields) {
             return false;
         }
-        for (let n: uint32 = 0; n < tree.methods.count; n += 1) {
+        for (let n: uint32 = 0; n < tree.methods.len(); n += 1) {
             if (tree.methods[n].method !== entry.instance.position) {
                 continue;
             }
@@ -136,7 +137,7 @@ function symbol(program: Program, layout: Layout, row: Request, tree: mut<Tree>)
 }
 
 function methods(program: Program, options: CSharpOptions, row: Request, tree: mut<Tree>): boolean {
-    for (let i: uint32 = 0; i < tree.methods.count; i += 1) {
+    for (let i: uint32 = 0; i < tree.methods.len(); i += 1) {
         const method = tree.methods[i].method;
         if (method >= program.instances()) {
             continue;
@@ -153,7 +154,7 @@ function methods(program: Program, options: CSharpOptions, row: Request, tree: m
         if (result === null) {
             return false;
         }
-        tree.methods[i].attributes.add(move(result));
+        tree.methods[i].attributes.push(move(result));
     }
     return true;
 }
@@ -206,7 +207,7 @@ function declarations(
     types: mut<Struct[]>,
 ): boolean {
     const layout: borrow<Layout> = subjects.layout;
-    for (let i: uint32 = 0; i < layout.structs.count; i += 1) {
+    for (let i: uint32 = 0; i < layout.structs.len(); i += 1) {
         const type = layout.structs[i];
         const source: borrow<ClassLayout | null> = program.classLayout(type);
         if (source === null) {
@@ -224,17 +225,17 @@ function declarations(
             if (index === null) {
                 continue;
             }
-            if (row.library && !options.sites.has(row.marker)) {
+            if (row.library && !options.sites.containsKey(row.marker)) {
                 return false;
             }
             if (row.library && (options.sites[row.marker] & 128) === 0) {
-                if (types[i].properties.has(index)) {
+                if (types[i].properties.contains(index)) {
                     return false;
                 }
-                types[i].fieldsOnly.add(index);
+                types[i].fieldsOnly.insert(index);
             }
             if (row.library && (options.sites[row.marker] & 256) === 0) {
-                if (types[i].fieldsOnly.has(index)) {
+                if (types[i].fieldsOnly.contains(index)) {
                     return false;
                 }
                 if (types[i].type.separate) {
@@ -250,7 +251,7 @@ function declarations(
                         return false;
                     }
                 }
-                types[i].properties.add(index);
+                types[i].properties.insert(index);
             }
         } else if (!source.origin.node.same(row.subject.node)) {
             continue;
@@ -279,7 +280,7 @@ function declarations(
         if (result === null) {
             return false;
         }
-        types[i].attributes.add(move(result));
+        types[i].attributes.push(move(result));
     }
     return true;
 }
@@ -318,14 +319,14 @@ export function applyAttributes(
                 );
             }
         }
-        const member = row.place.same(attrField) && !row.member.isEmpty;
+        const member = row.place.same(attrField) && !row.member.isEmpty();
         if (
             core !== null &&
             core.same(attrDeprecated) &&
             (member || row.place.same(attrRecord) || row.place.same(attrParameter))
         ) {
-            const label = row.member.isEmpty ? row.label : row.label + "." + row.member;
-            tree.notes.add(new Deprecation(label, program.attributes.text(row)));
+            const label = row.member.isEmpty() ? row.label : row.label + "." + row.member;
+            tree.notes.push(new Deprecation(label, program.attributes.text(row)));
             continue;
         }
         if (member) {

@@ -37,9 +37,9 @@ export class Box { constructor(value) { this.value = value; } read() { return th
     run(cwd, ["nested/js/start.mjs"]);
 });
 
-test("explicit JavaScript sources report missing or malformed files at the import", () => {
+test("a source without declarations exposes native bindings only and malformed files fail at the import", () => {
     for (const [code, declaration, problem] of [
-        ["export const n = 1;", null, /tool\.d\.ts/],
+        ["export const n = 1;", null, /LINK03 "n"/],
         ["export const n = ;", "export const n: number;", /tool\.js/],
         ["export const n = 1;", "export const n: ;", /tool\.d\.ts/],
     ]) {
@@ -103,4 +103,25 @@ test("explicit JavaScript sources in the first command distinguish a relative al
     assert.equal(row.source, join(pkg, "src/codec.js"));
     write(pkg, "src/math.js", "export const n = 1;");
     assert.throws(() => library("widget", "./math.js"), /Ambiguous/);
+});
+
+test("the first command takes one installed implementation and preserves its portability", async () => {
+    const { installedSources } = await import("../../build/first-command.mjs");
+    const pkg = sandbox();
+    mkdirSync(join(pkg, "src"));
+    write(pkg, "tsonic.json", JSON.stringify({ name: "widget:", targets: ["js", "rust"], internal: ["hidden"] }));
+    const body = "export function one(): int32 { return 1; }";
+    write(pkg, "src/pair.ts", 'import { other } from "./not-on-js"; export function one(): int32 { return other(); }');
+    for (const path of ["pair.js.ts", "only.js.ts", "portable.ts", "hidden.ts"]) {
+        write(pkg, "src/" + path, body);
+    }
+    const { source, library } = installedSources(new Map([["widget", pkg]]));
+    const pair = library("project", "widget:pair");
+    assert.equal(pair, source("widget", "pair.ts"));
+    assert.equal(pair.bytes.toString(), body);
+    assert.deepEqual(pair.targets, ["js", "rust"]);
+    assert.equal(pair.shared, false);
+    assert.deepEqual(library("project", "widget:only").targets, ["js"]);
+    assert.equal(library("project", "widget:portable").shared, true);
+    assert.equal(source("widget", "hidden.ts").shared, false);
 });

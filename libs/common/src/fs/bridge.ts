@@ -1,10 +1,11 @@
+import { Send, Sync } from "lang:capabilities";
 import type { Endpoint } from "platform:io";
 import { duplicateDescriptor } from "platform:bridge/transfer";
 import { Watch, type WatchRecord, watchOpen as register, watchNext as poll } from "./source";
 
 export type { WatchRecord } from "./source";
 
-export class WatchState {
+export class WatchState implements Send, Sync {
     readonly source: Watch;
 
     constructor(source: owned<Watch>) {

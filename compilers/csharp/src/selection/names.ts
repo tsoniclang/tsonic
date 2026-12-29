@@ -8,6 +8,7 @@ import { className, identifier } from "../layout/platform.js";
 // Carry complete member names across the command boundary. Keep the physical
 // source identity separate from the identifier spelled in a generated call.
 export class Supplier {
+    alternatives: Supplier[];
     fixed: TypeId[];
     tuple: string[];
     outputs: string[];
@@ -24,10 +25,12 @@ export class Supplier {
     instance: boolean;
     exclusive: boolean;
     raw: boolean;
+    requiresUnsafe: boolean;
     serialCallbacks: boolean;
     owner: string;
     omitted: uint32;
     constructor(id: string, name: string, source: string, signature: string | null, supported: boolean) {
+        this.alternatives = [];
         this.fixed = [];
         this.tuple = [];
         this.outputs = [];
@@ -44,6 +47,7 @@ export class Supplier {
         this.instance = false;
         this.exclusive = false;
         this.raw = false;
+        this.requiresUnsafe = false;
         this.serialCallbacks = false;
         this.owner = "";
         this.omitted = 0;
@@ -53,11 +57,15 @@ export class Supplier {
 export class OutputNames {
     images: Map<uint32, string>;
     declarations: Map<string, string>;
+    sourceStorage: Map<string, string>;
+    sourceFields: Map<string, string>;
     owners: Map<uint32, string>;
     suppliers: Supplier[];
     constructor() {
         this.images = new Map<uint32, string>();
         this.declarations = new Map<string, string>();
+        this.sourceStorage = new Map<string, string>();
+        this.sourceFields = new Map<string, string>();
         this.owners = new Map<uint32, string>();
         this.suppliers = [];
     }
@@ -81,7 +89,7 @@ export function supply(names: mut<OutputNames>, row: External, owner: string, pa
         }
         target += "." + className(part);
     }
-    names.suppliers.add(new Supplier(row.rules.id, target, path, null, valid));
+    names.suppliers.push(new Supplier(row.rules.id, target, path, null, valid));
 }
 
 export class Link {

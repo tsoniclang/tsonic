@@ -5,7 +5,7 @@ import type { Constant } from "@core/storage/constant";
 import type { OperationId } from "@core/operations/operation";
 import { type NamedElement, type Parts, Unpack, UnpackList } from "@core/operations/parts";
 import type { Taken } from "@core/storage/place";
-import type { Run } from "@core/storage/run";
+import type { Run, BodyPool } from "@core/storage/run";
 import type { Split } from "@core/operations/split";
 import { Error, type ImplicitlyCopyable, is, type mut, type uint32 } from "@platform/core";
 import { kindArray } from "@types/domains/domains";
@@ -36,7 +36,7 @@ import { binary, type ExpressionId, integer, list, method0, reference } from "..
 import { type Frame, literal, Result } from "../frame/frame.js";
 import { counted, viewed } from "../adapters/view.js";
 import { deviceSplit } from "../adapters/slice.js";
-import { movedOut, still } from "../slots/moved.js";
+import { emptiedRecord, movedOut, still } from "../slots/moved.js";
 import { give, operand, taken } from "../slots/operand.js";
 import { field, Spot } from "../values/place.js";
 import type { Source } from "../frame/source.js";
@@ -57,10 +57,8 @@ function transfer(
     source: Source,
     variables: Variables,
     operation: Unpack,
-    object: ExpressionId,
-    name: string,
+    call: ExpressionId,
 ): void {
-    const call = method0(frame.link.tree, object, name);
     let outputs = new IdList<Binding>();
     for (let i: uint32 = 0; i < operation.parts.count; i += 1) {
         outputs.append(frame.link.tree.bindings.add(new Binding(null)));
@@ -87,7 +85,8 @@ function fields(frame: mut<Frame>, source: Source, variables: Variables, operati
     const value = taken(frame, source, operation.value);
     const name = frame.link.gpu.device === null ? frame.link.names.methods.transfer(type) : null;
     if (name !== null) {
-        return transfer(frame, source, variables, operation, value, name);
+        const call = method0(frame.link.tree, value, name);
+        return transfer(frame, source, variables, operation, call);
     }
     const object = frame.keep(value, form);
     // A register-passable callable is read by value. Its enclosing planned
@@ -106,9 +105,8 @@ function fields(frame: mut<Frame>, source: Source, variables: Variables, operati
     if (!empties) {
         return;
     }
-    const gone = movedOut(frame.link, type, object);
-    const end = runtimeCall(frame.link, runtimeForget, gone);
-    frame.statement(new Evaluate(end, true));
+    const end = emptiedRecord(frame.link, type, object);
+    frame.statement(end);
 }
 
 // An array or a list under a name, while its elements are given away.
@@ -162,7 +160,7 @@ class Elements implements ImplicitlyCopyable {
     }
 }
 
-function namedAt(source: Source, named: Run<NamedElement>, position: uint32): NamedElement {
+function namedAt(source: Source, named: Run<NamedElement, BodyPool>, position: uint32): NamedElement {
     return source.code.body.element(source.code.body.at(named, position));
 }
 

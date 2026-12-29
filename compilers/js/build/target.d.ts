@@ -1,6 +1,11 @@
 export type JavaScriptChoices = Handle<"JavaScriptChoices">;
 export type JavaScriptRequest = Handle<"JavaScriptRequest">;
-export type SelectionIssue = { readonly position: number | null; readonly reason: string };
+export interface SelectionIssue {
+    readonly position: number | null;
+    readonly reason: string;
+    readonly site: Refusal["site"];
+    readonly related: Refusal["site"];
+}
 export type JavaScriptOptions = Handle<"JavaScriptOptions"> & { test: boolean };
 
 export type TargetProfile = "Node" | "NodeWorker";
@@ -66,6 +71,7 @@ export type JavaScriptEmission =
     | { readonly project: JavaScriptProject; readonly diagnostic: null; readonly internal: null }
     | { readonly project: null; readonly diagnostic: Refusal; readonly internal: InternalError | null };
 
+export function javaScriptSlots(): NativeSlots;
 export function createOptions(worker: boolean): JavaScriptOptions;
 export function createChoices(): JavaScriptChoices;
 export function selectName(choices: JavaScriptChoices, root: number, name: string): void;

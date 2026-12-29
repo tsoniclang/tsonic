@@ -10,15 +10,27 @@ import { type List } from "./platform/list.js";
 import { Program } from "./program/rows/program.js";
 import { SettingsSpan } from "./project/input-data.js";
 import { SourceProject } from "./project/project.js";
+import type { NativeSlots } from "./source/facts.js";
 import { Check } from "./public/check.js";
 import { type EntryRow, type ModuleRow } from "./public/program.js";
 import { Wanted } from "./public/wanted.js";
+
+import type { Inspection } from "./project/check.js";
+import { type Types, InspectionView, type FileRow, type TokenRow, type NodeRow } from "./public/inspect.js";
+import { type NameRow, type DeclarationRow } from "./public/references.js";
+import { type ContextRow, type TypeInfoRow } from "./public/meanings.js";
+
+export type { NativeSlots };
 
 export function createProject(application: boolean): SourceProject {
     design();
 }
 
 export function nativeEnding(project: mut<SourceProject>, extension: string): void {
+    design();
+}
+
+export function nativeSlots(project: mut<SourceProject>, slots: NativeSlots | null): void {
     design();
 }
 
@@ -62,6 +74,10 @@ export function shareModule(project: mut<SourceProject>): void {
 }
 
 export function addRoot(project: mut<SourceProject>, instance: string, module: string): void {
+    design();
+}
+
+export function includeModule(project: mut<SourceProject>, instance: string, module: string): void {
     design();
 }
 
@@ -126,7 +142,27 @@ export function useAmbient(
     design();
 }
 
-export function restrictModule(project: mut<SourceProject>, instance: string, module: string): void {
+export function useTarget(project: mut<SourceProject>, instance: string, module: string, target: string): void {
+    design();
+}
+
+export function offerTarget(
+    project: mut<SourceProject>,
+    instance: string,
+    text: string,
+    library: boolean,
+    target: string,
+): void {
+    design();
+}
+
+export function answerUnavailable(
+    project: mut<SourceProject>,
+    instance: string,
+    text: string,
+    library: boolean,
+    reason: string,
+): void {
     design();
 }
 
@@ -160,6 +196,17 @@ export function describeModule(
     module: string,
     native: string,
     content: string,
+): void {
+    design();
+}
+
+export function declareBinding(
+    project: mut<SourceProject>,
+    id: string,
+    owner: string | null,
+    name: string,
+    form: string,
+    arity: uint32,
 ): void {
     design();
 }
@@ -280,5 +327,63 @@ export function programModules(program: Program): List<ModuleRow> {
     design();
 }
 export function programEntries(program: Program): List<EntryRow> {
+    design();
+}
+
+export function createInspectionProject(application: boolean): SourceProject {
+    design();
+}
+
+export function parseFile(path: string, bytes: owned<InputBytes>): InspectionView {
+    design();
+}
+
+export function inspectProject(project: mut<SourceProject>): InspectionView {
+    design();
+}
+
+export function inspectionFiles(view: InspectionView): List<FileRow> {
+    design();
+}
+
+export function inspectionText(view: InspectionView, file: uint32): string | null {
+    design();
+}
+
+export function inspectionTokens(view: InspectionView, file: uint32): List<TokenRow> | null {
+    design();
+}
+
+export function inspectionNode(view: InspectionView, node: uint32): NodeRow | null {
+    design();
+}
+
+export function inspectionNames(view: InspectionView): List<NameRow> | null {
+    design();
+}
+
+export function inspectionDeclarations(view: InspectionView): List<DeclarationRow> | null {
+    design();
+}
+
+export function inspectionContexts(view: InspectionView, node: uint32): List<ContextRow> | null {
+    design();
+}
+
+// [lld] Finish the transfer of an accepted inspection while preserving writer program immutability.
+export function inspectionChecked(source: owned<Inspection>, types: owned<Types>): InspectionView {
+    design();
+}
+
+// [lld] Apply the receiver arguments to a declared member using the signature owner's cache.
+export function inspectionMemberType(view: mut<InspectionView>, receiver: uint32, template: uint32): uint32 | null {
+    design();
+}
+
+export function inspectionType(view: InspectionView, type: uint32): TypeInfoRow | null {
+    design();
+}
+
+export function inspectionMessage(code: string): string {
     design();
 }

@@ -1,17 +1,29 @@
+import type { ClosureCase } from "./expression.js";
+import { Queues } from "./work.js";
+import type { DriverCalls } from "./driver.js";
 import { Uint32Vector } from "@base/identity/uint32-vector";
 import { Usage } from "./usage.js";
 import { PairIndex } from "@base/identity/pair-index";
-import type { StoredField, Supplier, ThreadBound, Driver, DriverCall } from "./item.js";
-import type { Fault } from "./report.js";
+import type { StoredField, Supplier, PublicName, Item, TraitMethod, Variant } from "./item.js";
+
 import type { Mark } from "./attribute.js";
 import { Id } from "@base/identity/id";
 import { IdList } from "@base/identity/list";
 import { Error, is, type mut, type uint32 } from "@platform/core";
 import { Binding, type LocalName } from "./binding.js";
 import { Block } from "./block.js";
-import { Address, Variable, Load, VerifiedAccess } from "./expression.js";
-import type { Expression, Mapping, Initializer, Projection, VariantPath } from "./expression.js";
-import type { PublicName, Item, TraitMethod, Variant } from "./item.js";
+import {
+    Address,
+    Variable,
+    Load,
+    type Expression,
+    type Mapping,
+    type TemplatePart,
+    type Initializer,
+    type Projection,
+    type VariantPath,
+} from "./expression.js";
+
 import { Rows } from "./rows.js";
 import { Run } from "./run.js";
 import {
@@ -50,12 +62,10 @@ import type { Parameter, Type } from "./type.js";
 
 // One output module. Its items are printed in the order in which they were added.
 export class Tree {
-    fault: Fault | null;
-    idle: DriverCall | null;
-    driver: Driver | null;
-    application: boolean;
+    driver: DriverCalls | null;
     unicodeModule: boolean;
-    endpoints: boolean;
+    childBoundary: boolean;
+    usesAlloc: boolean;
     usage: Usage;
     activeArm: Id<Expression> | null;
     joint: PairIndex;
@@ -68,19 +78,20 @@ export class Tree {
     bindings: Rows<Binding>;
     expressions: Rows<Expression>;
     initializers: Rows<Initializer>;
+    queues: Queues;
     types: Rows<Type>;
     typeIndex: PairIndex;
-    ownerSlots: PairIndex;
     parameters: Rows<Parameter>;
     private statements: Rows<Statement>;
     items: Rows<Item>;
-    predicates: Rows<ThreadBound>;
     suppliers: Rows<Supplier>;
+    closures: Rows<ClosureCase>;
     destinations: Rows<Destination>;
     methods: Rows<TraitMethod>;
     variants: Rows<Variant>;
     projections: Rows<Projection>;
     mappings: Rows<Mapping>;
+    templateParts: Rows<TemplatePart>;
     arms: Rows<MatchArm>;
     tags: Rows<VariantPath>;
 
@@ -215,7 +226,7 @@ export class Tree {
         if (this.inlined(slot)) {
             return new Id<Expression>(this.nested.at(slot.position) - 1);
         }
-        if (this.bindings.at(slot).local !== null) {
+        if (this.bindings.at(slot).local !== null || this.liveFlag(slot)) {
             this.observed.insert(slot.position, 0, 1);
         }
         return this.expressions.add(new Variable(slot));
@@ -267,19 +278,25 @@ export class Tree {
     // Repeated copies of the same leading store in finalizer routes are a
     // single initialization when they are the only writes to the binding.
     private routes(this: mut<Tree>, row: Cases): void {
+        let places = new PairIndex();
         let target: Id<Binding> | null = null;
         for (let i: uint32 = 0; i < row.arms.count; i += 1) {
             const arm = this.statement(row.arms, i);
             if (!is<Resume>(arm) || arm.body.count === 0) {
                 return;
             }
-            const name = this.storeName(this.statement(arm.body, 0));
+            const first = this.statement(arm.body, 0);
+            if (!is<Store>(first)) {
+                return;
+            }
+            places.insert(first.place.position, 0, 1);
+            const name = this.storeName(first);
             if (name === null || (target !== null && name.position !== target.position)) {
                 return;
             }
             target = name;
         }
-        if (target !== null && this.placeWrites.at(target.position) === row.arms.count) {
+        if (target !== null && this.placeWrites.at(target.position) === places.count()) {
             this.placeWrites.replace(target.position, 1);
         }
     }
@@ -496,7 +513,7 @@ export class Tree {
     private elements: Uint32Vector;
 
     bindElement(this: mut<Tree>, at: Id<Binding>): void {
-        const item = this.bindings.add(new Binding(0, null, false, null));
+        const item = this.bindings.add(new Binding(null, null, false, null));
         this.markReference(item);
         this.elements.extend(at.position + 1);
         this.elements.replace(at.position, item.position + 1);
@@ -528,12 +545,10 @@ export class Tree {
     }
 
     constructor() {
-        this.fault = null;
-        this.idle = null;
         this.driver = null;
-        this.application = false;
         this.unicodeModule = false;
-        this.endpoints = false;
+        this.childBoundary = false;
+        this.usesAlloc = false;
         this.usage = new Usage();
         this.activeArm = null;
         this.joint = new PairIndex();
@@ -569,26 +584,22 @@ export class Tree {
         this.bindings = new Rows<Binding>();
         this.initializers = new Rows<Initializer>();
         this.expressions = new Rows<Expression>();
+        this.queues = new Queues();
         this.types = new Rows<Type>();
         this.typeIndex = new PairIndex();
-        this.ownerSlots = new PairIndex();
         this.parameters = new Rows<Parameter>();
         this.statements = new Rows<Statement>();
         this.items = new Rows<Item>();
-        this.predicates = new Rows<ThreadBound>();
         this.suppliers = new Rows<Supplier>();
+        this.closures = new Rows<ClosureCase>();
         this.destinations = new Rows<Destination>();
         this.methods = new Rows<TraitMethod>();
         this.variants = new Rows<Variant>();
         this.projections = new Rows<Projection>();
         this.mappings = new Rows<Mapping>();
+        this.templateParts = new Rows<TemplatePart>();
         this.arms = new Rows<MatchArm>();
         this.tags = new Rows<VariantPath>();
-    }
-
-    verified(this: mut<Tree>, expression: Expression): Id<Expression> {
-        const id = this.expressions.add(expression);
-        return this.expressions.add(new VerifiedAccess(id));
     }
 
     // Catch bindings are unique in this module. Waiting numbers are local to a body.

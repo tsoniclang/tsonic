@@ -6,7 +6,7 @@
   "files": {
     "main.ts": "class Token {\n    n: int32;\n    constructor(n: int32) { this.n = n; }\n    @drop end(this: mut<Token>): void {}\n}\nclass Other {\n    n: int32;\n    constructor(n: int32) { this.n = n; }\n    @drop end(this: mut<Other>): void {}\n}\nexport function read(first: boolean): int32 {\n    let value: Token | Other = new Other(7);\n    if (first) value = new Token(5);\n    if (is<Token>(value)) {\n        const token = move(value);\n        return token.n;\n    }\n    return 1;\n}\n",
     "run1.mjs": "import { read } from \"./out/@entry\";\nconsole.log(read(true), read(false));\n",
-    "tsonic.json": "{\"targets\":{\"js\":{\"exports\":{\"main.ts\":[\"read\"]}}},\"source\":\".\",\"output\":\"out\"}"
+    "tsonic.json": "{\"targets\":{\"js\":{\"exports\":{\"main.ts\":[\"read\"]}}},\"source\":\".\",\"output\":\"out\",\"autoImport\":[\"lang:all\"]}"
   },
   "runs": [
     {

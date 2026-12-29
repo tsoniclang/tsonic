@@ -45,7 +45,7 @@ for (const worker of [false, true]) {
             output.cwd,
             `
             import assert from "node:assert/strict";
-            import { failure, events } from "./events.mjs";
+            import { failure, events } from "./record.js";
             await assert.rejects(import("./out/start.mjs"), error => error.cause === failure && error.message === failure.message);
             assert.deepEqual(events, ${JSON.stringify(trace)});
         `,
@@ -66,12 +66,13 @@ for (const worker of [false, true]) {
 }
 
 // Only a program that the frontend has accepted is linked.
-test("the source is accepted without the native file", () => {
+test("an unbound observation fails at its first demand", () => {
     for (const worker of [false, true]) {
-        application(sources(), {
+        const files = sources();
+        files["events.ts"] = files["events.ts"].replace("binds: onObserve, ", "");
+        application(files, {
             worker,
-            missing: true,
-            reject: /^events\.ts:7:1 JS_PROVIDER There is no native file events\.mjs for observe\.\n/,
+            reject: /^main\.ts:16:5 JS_PROVIDER observe has no JavaScript provider\n/,
         });
     }
 });
@@ -146,6 +147,7 @@ test("reached effects of a native file cannot be evaluated or replaced with runt
         const files = {
             "events.ts": sources()["events.ts"],
             "main.ts": `
+                import { comptime } from "lang:comptime";
                 import { observe } from "./events.js";
                 function invoke(): int32 { observe(1, 0, 0, 0); return 42; }
                 function forward(): int32 { return invoke(); }

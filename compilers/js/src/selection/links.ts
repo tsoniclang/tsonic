@@ -3,7 +3,6 @@ import type { InstanceId, InstanceKey, ModuleConstantId, ModuleConstantKey } fro
 import { appendRow, createList, editRow, type List, replaceRow, rowAt, rowCount } from "@platform/list";
 import type { Entry } from "@program/rows/boundary";
 import type { Program } from "@program/rows/program";
-import type { Report } from "./failure.js";
 import type { JavaScriptRequest } from "./request.js";
 import type { ModuleId } from "@source/project";
 import { type borrow, Error, type ImplicitlyCopyable, move, type mut, type owned, type uint32 } from "@platform/core";
@@ -65,7 +64,6 @@ function constantAt(position: uint32): ModuleConstantId {
 export class Links {
     readonly modules: OutputModules;
     readonly functions: FunctionLinks;
-    readonly report: borrow<Report, request>;
     private instances: List<Home>;
     private constants: List<Home>;
     // By output module.
@@ -80,7 +78,6 @@ export class Links {
         functions: owned<FunctionLinks>,
     ) {
         this.modules = move(modules);
-        this.report = request.report;
         this.functions = move(functions);
         this.instances = createList<Home>();
         this.constants = createList<Home>();
@@ -114,11 +111,18 @@ export class Links {
     }
 
     private linkInstances(this: mut<Links>, program: Program, request: JavaScriptRequest): void {
-        const start = request.selection.driver.start;
+        const driver = request.selection.driver;
+        const start = driver.start;
+        const install = driver.install;
+        const frame = driver.frame;
         for (let position: uint32 = 0; position < request.linkedInstances.count(); position += 1) {
             const home = rowAt(this.instances, position);
             const launched = program.main !== null && start !== null && start.position === position;
-            if ((!launched && request.linkedInstances.at(position) === 0) || home.name !== null) {
+            const selected =
+                launched ||
+                (install !== null && install.position === position) ||
+                (frame !== null && frame.position === position);
+            if ((!selected && request.linkedInstances.at(position) === 0) || home.name !== null) {
                 continue;
             }
             const module = home.module;

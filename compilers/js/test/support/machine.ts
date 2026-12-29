@@ -16,7 +16,6 @@ import {
 } from "@types/domains/domains";
 import {
     machineFixture,
-    fixtureCarrier,
     validFixture,
     validPair,
     refuseMalformed,
@@ -62,14 +61,7 @@ function select(index: uint32, specialized: boolean, width: uint32): RuntimeFunc
     if (fixture === null || !fixture.valid()) {
         throw new Error("Invalid shared fixture");
     }
-    const target = fixture.target;
-    return instruction(
-        target,
-        fixtureCarrier(target.type),
-        element(width),
-        fixture.inputs.types().count(),
-        specialized,
-    );
+    return instruction(fixture.target, element(width), specialized);
 }
 
 export function symbolFor(index: uint32, specialized: boolean, width: uint32): string {

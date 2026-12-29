@@ -281,7 +281,7 @@ function bodyOf(program: Program, layout: Layout, body: uint32, fields: Uint32Ve
         if (
             is<Call>(operation) &&
             operation.result !== null &&
-            externalOfTarget(operation.target) !== null &&
+            externalOfTarget(layout.selection.index.target(body, id, operation)) !== null &&
             code.completes(id)
         ) {
             const given = code.body.slot(operation.result).type;

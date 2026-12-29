@@ -20,6 +20,7 @@ export class Link {
     path: string;
     fields: { source: string; native: string; type: string; storage: string }[];
     conversions: string[];
+    addressForms: string[];
     proven: Set<string>;
     cloneOn: uint32[];
     requiresDuring: uint32[];
@@ -33,7 +34,6 @@ export class Link {
     immediate: string;
     error: string;
     plain: boolean;
-    requiresLoop: boolean;
     waits: boolean;
     receiver: boolean;
     unsafe: boolean;
@@ -42,6 +42,7 @@ export class Link {
         this.path = path;
         this.fields = [];
         this.conversions = [];
+        this.addressForms = [];
         this.proven = new Set<string>();
         this.cloneOn = [];
         this.requiresDuring = [];
@@ -55,7 +56,6 @@ export class Link {
         this.immediate = "none";
         this.error = "none";
         this.plain = false;
-        this.requiresLoop = false;
         this.waits = false;
         this.receiver = false;
         this.unsafe = false;
@@ -64,43 +64,45 @@ export class Link {
     copy(): Link {
         let link = new Link(this.path);
         for (const field of this.fields) {
-            link.fields.add({ source: field.source, native: field.native, type: field.type, storage: field.storage });
+            link.fields.push({ source: field.source, native: field.native, type: field.type, storage: field.storage });
         }
         for (const value of this.conversions) {
-            link.conversions.add(value);
+            link.conversions.push(value);
+        }
+        for (const id of this.addressForms) {
+            link.addressForms.push(id);
         }
         for (const fact of this.proven) {
-            link.proven.add(fact);
+            link.proven.insert(fact);
         }
         for (const index of this.cloneOn) {
-            link.cloneOn.add(index);
+            link.cloneOn.push(index);
         }
         for (const index of this.requiresDuring) {
-            link.requiresDuring.add(index);
+            link.requiresDuring.push(index);
         }
         for (const trait of this.traits) {
-            link.traits.add(trait);
+            link.traits.push(trait);
         }
         for (const value of this.bounds) {
-            link.bounds.add(value);
+            link.bounds.push(value);
         }
         for (const value of this.inputs) {
-            link.inputs.add(value);
+            link.inputs.push(value);
         }
         for (const value of this.names) {
-            link.names.add(value);
+            link.names.push(value);
         }
         for (const value of this.parameters) {
-            link.parameters.add(value);
+            link.parameters.push(value);
         }
         for (const value of this.arguments) {
-            link.arguments.add(value);
+            link.arguments.push(value);
         }
         link.result = this.result;
         link.immediate = this.immediate;
         link.error = this.error;
         link.plain = this.plain;
-        link.requiresLoop = this.requiresLoop;
         link.waits = this.waits;
         link.receiver = this.receiver;
         link.unsafe = this.unsafe;
@@ -118,6 +120,23 @@ export class InputShape implements Copy {
     }
 }
 
+// The authored contract and an ordinary import can select the same Rust link.
+export class Binding implements Copy {
+    readonly id: string;
+    readonly owner: string | null;
+    readonly name: string;
+    readonly form: string;
+    readonly arity: uint32;
+
+    constructor(id: string, owner: string | null, name: string, form: string, arity: uint32) {
+        this.id = id + "#binding";
+        this.owner = owner;
+        this.name = name;
+        this.form = form;
+        this.arity = arity;
+    }
+}
+
 export class Item {
     readonly id: string;
     readonly name: string;
@@ -132,7 +151,10 @@ export class Item {
     dependencies: string[];
     facts: Fact[];
     nativeFile: boolean;
+    binding: Binding | null;
+    constructs: boolean;
     link: Link;
+    bindingOnly: string;
     reason: string;
     signature: InputShape[] | null;
 
@@ -150,7 +172,10 @@ export class Item {
         this.dependencies = [];
         this.facts = [];
         this.nativeFile = false;
+        this.binding = null;
+        this.constructs = false;
         this.link = new Link(path);
+        this.bindingOnly = "";
         this.reason = "";
         this.signature = null;
     }
@@ -164,12 +189,12 @@ export class Item {
 
     requiresTypes(this: mut<Item>, paths: string[]): void {
         for (const path of paths) {
-            this.dependencies.add(path);
+            this.dependencies.push(path);
         }
     }
 
     whole(this: mut<Item>, name: string, value: string): void {
-        this.facts.add(new Fact("whole", 0, name, value, ""));
+        this.facts.push(new Fact("whole", 0, name, value, ""));
     }
 
     // Only concrete std file operations over borrowed data. In particular
@@ -178,13 +203,13 @@ export class Item {
         if (!this.id.startsWith("std#") || !this.path.startsWith("std::fs::")) {
             return false;
         }
-        if (this.link.unsafe || this.link.waits || this.link.receiver || this.link.parameters.count !== 0) {
+        if (this.link.unsafe || this.link.waits || this.link.receiver || this.link.parameters.len() !== 0) {
             return false;
         }
-        if (this.link.inputs.count === 0 || this.link.conversions.count !== this.link.inputs.count + 1) {
+        if (this.link.inputs.len() === 0 || this.link.conversions.len() !== this.link.inputs.len() + 1) {
             return false;
         }
-        for (let i: uint32 = 0; i < this.link.inputs.count; i += 1) {
+        for (let i: uint32 = 0; i < this.link.inputs.len(); i += 1) {
             const text = this.link.inputs[i];
             const conversion = this.link.conversions[i];
             if (text === "string" && conversion === "str") {
@@ -203,16 +228,16 @@ export class Item {
         if (this.nativeFile) {
             return;
         }
+        if (!this.link.unsafe) {
+            this.whole("requires", "nothing");
+        }
         for (const fact of this.facts) {
-            if (fact.name === "guard" || fact.name === "region") {
+            if (fact.name === "region") {
                 return;
             }
         }
         this.whole("reenters", this.closedFileOperation() ? "no" : "yes");
         this.whole("thread", "any");
-        if (!this.link.unsafe) {
-            this.whole("requires", "nothing");
-        }
     }
 }
 
@@ -229,7 +254,7 @@ export class Omission {
         } else {
             let inputs: InputShape[] = [];
             for (const input of shape) {
-                inputs.add(input);
+                inputs.push(input);
             }
             this.signature = move(inputs);
         }
@@ -286,6 +311,7 @@ export class Crate implements Copy {
 }
 
 export class Library {
+    nativeFile: boolean;
     standards: Map<string, string>;
     crate: Crate | null;
     references: Reference[];
@@ -300,6 +326,7 @@ export class Library {
     omissions: Omission[];
 
     constructor(module: string) {
+        this.nativeFile = false;
         this.standards = new Map<string, string>();
         this.module = module;
         this.crate = null;
@@ -315,10 +342,10 @@ export class Library {
     }
 
     add(this: mut<Library>, item: owned<Item>): void {
-        if (item.reason.isEmpty) {
-            this.items.add(move(item));
+        if (item.reason.isEmpty() || (this.nativeFile && item.binding !== null)) {
+            this.items.push(move(item));
         } else {
-            this.omissions.add(new Omission(item));
+            this.omissions.push(new Omission(item));
         }
     }
 }

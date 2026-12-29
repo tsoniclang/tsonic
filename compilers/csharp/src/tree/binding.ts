@@ -19,7 +19,9 @@ export class Transport implements ImplicitlyCopyable {
     conversion: string;
     extent: uint32 | null;
     callback: uint32 | null;
+    entry: string;
     exportOnly: boolean;
+    needsFrame: boolean;
     retained: boolean;
 
     constructor(type: Type, scalar: Type, armIndex: uint32, native: string) {
@@ -38,7 +40,9 @@ export class Transport implements ImplicitlyCopyable {
         this.conversion = "";
         this.extent = null;
         this.callback = null;
+        this.entry = "";
         this.exportOnly = false;
+        this.needsFrame = false;
         this.retained = false;
     }
 }
@@ -71,7 +75,26 @@ export class DelegateCall {
     }
 }
 
+// Part 5 §13. The closed install body determines the optional question
+// and the type of the stop action that it transfers back to the awaiter.
+export class Subscription implements ImplicitlyCopyable {
+    readonly install: uint32;
+    readonly stop: uint32;
+    readonly question: Type;
+    readonly present: uint32;
+    constructor(install: uint32, stop: uint32, question: Type, present: uint32) {
+        this.install = install;
+        this.stop = stop;
+        this.question = question;
+        this.present = present;
+    }
+}
+
 export class Adapter {
+    subscription: Subscription | null;
+    operation: string;
+    executor: string;
+    nativeCaller: boolean;
     impossible: boolean;
     products: Transport[][];
     delegates: DelegateCall[];
@@ -84,6 +107,7 @@ export class Adapter {
     image: string;
     access: string;
     pointerOrigin: string;
+    retainedRange: boolean;
     exclusive: boolean;
     elementPolicy: string;
     packType: string;
@@ -99,12 +123,17 @@ export class Adapter {
         this.image = "";
         this.access = "method";
         this.pointerOrigin = "";
+        this.retainedRange = false;
         this.exclusive = false;
         this.elementPolicy = "";
         this.packType = "";
         this.packCount = 0;
         this.outputs = [];
         this.impossible = false;
+        this.operation = "";
+        this.subscription = null;
+        this.executor = "";
+        this.nativeCaller = false;
         this.products = [];
         this.delegates = [];
         this.inputs = [];
@@ -136,54 +165,5 @@ export class PlainRow {
         this.children = [];
         this.read = false;
         this.write = false;
-    }
-}
-
-// Only closed method and type positions reach the runtime printers.
-export class BrokerCalls implements ImplicitlyCopyable {
-    readonly handle: uint32;
-    readonly wake: uint32;
-    readonly wait: uint32;
-    readonly cancel: uint32;
-    readonly shutdown: uint32;
-    constructor(handle: uint32, wake: uint32, wait: uint32, cancel: uint32, shutdown: uint32) {
-        this.handle = handle;
-        this.wake = wake;
-        this.wait = wait;
-        this.cancel = cancel;
-        this.shutdown = shutdown;
-    }
-}
-
-export class NativeArm implements ImplicitlyCopyable {
-    readonly number: boolean;
-    readonly position: uint32;
-    constructor(number: boolean, position: uint32) {
-        this.number = number;
-        this.position = position;
-    }
-}
-
-export class ReportBinding {
-    readonly factory: uint32;
-    readonly report: uint32;
-    readonly detail: uint32;
-    readonly payload: uint32;
-    readonly payloadArm: uint32;
-    category: uint32;
-    native: uint32;
-    kinds: uint32[];
-    arms: NativeArm[];
-
-    constructor(factory: uint32, report: uint32, detail: uint32, payload: uint32, payloadArm: uint32) {
-        this.factory = factory;
-        this.report = report;
-        this.detail = detail;
-        this.payload = payload;
-        this.payloadArm = payloadArm;
-        this.category = 0;
-        this.native = 0;
-        this.kinds = [];
-        this.arms = [];
     }
 }

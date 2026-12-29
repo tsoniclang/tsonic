@@ -89,7 +89,12 @@ export function main(): void { a(); }
 -- src/x/a.ts
 export function a(): void {}
 $ check
-! src/main.ts:1:19 LINK09 "./a" This module exists for one target only, and a module for all targets imports it.
+> Checked 2 modules
+= 0
+-- tsonic.json
+{ "main": "src/main.ts", "targets": ["x","y"], "files": "{target}/{path}" }
+$ check
+! src/main.ts:1:19 LINK09 "./a" This module is unavailable on a required target. Available targets: x
 = 1
 
 == a path that names the file of a target
@@ -245,9 +250,9 @@ $ check
 ! src/main.ts:1:21 LINK02 "acme/db" More than one source matches this module path. Several installed libraries have this name: a@1, b@1.
 = 1
 
-== an installed library for several targets follows the same selection and export checks
+== an installed pair is portable and only the selected file contributes imports
 -- tsonic.json
-{ "main": "src/main.ts", "targets": ["x"] }
+{ "main": "src/main.ts", "targets": ["x", "y"] }
 -- installed
 words@1 packages/words
 -- src/main.ts
@@ -258,18 +263,30 @@ export function main(): void { one(); }
 -- packages/words/src/index.x.ts
 export function one(): int32 { return 1; }
 $ check
-! src/main.ts:1:21 LINK09 "acme" This module exists for one target only, and a module for all targets imports it.
+! src/main.ts:1:21 LINK09 "acme" This module is unavailable on a required target. Available targets: x
 = 1
 -- packages/words/src/index.ts
 export function one(): int32 { return 2; }
 $ check
 > Checked 2 modules
 = 0
--- packages/words/src/index.x.ts
+-- packages/words/src/index.ts
+import { other } from "./other";
+export function one(): int32 { return other(); }
+$ check
+> Checked 2 modules
+= 0
+
+== a library checks the two signatures when it is itself the project
+-- tsonic.json
+{ "name": "acme", "targets": ["x", "y"] }
+-- src/index.ts
+export function one(): int32 { return 2; }
+-- src/index.x.ts
 export function one(): string { return "1"; }
 $ check
-! packages/words/src/index.x.ts:1:17 LINK08 "one" The file for this target has to offer what the file for all targets says, with the same types and values.
-!   related packages/words/src/index.ts:1:17
+! src/index.x.ts:1:17 LINK08 "one" The file for this target has to offer what the file for all targets says, with the same types and values.
+!   related src/index.ts:1:17
 = 1
 
 == a local library may have a target-only module and an application may override the common one
@@ -455,4 +472,204 @@ export declare function linux(): boolean;
 $ build
 > Wrote out/x
 > Start it with x.
+= 0
+
+== only a selected public module brings in its private helper
+-- tsonic.json
+{ "name": "acme", "targets": ["x", "y"], "internal": ["deep/helper"] }
+-- src/index.ts
+export function one(): int32 { return 1; }
+-- src/extra.y.ts
+import { two } from "./deep/helper";
+export function extra(): int32 { return two(); }
+-- src/deep/helper.ts
+export function two(): int32 { return "2"; }
+$ check
+> Checked 1 modules
+= 0
+-- src/extra.x.ts
+import { two } from "./deep/helper";
+export function extra(): int32 { return two(); }
+$ check
+! src/deep/helper.ts:1:39 BODY02 expected int32 found string The value does not have the type that this place asks for.
+!   related src/deep/helper.ts:1:24
+= 1
+-- src/deep/helper.ts
+export function two(): int32 { return 2; }
+$ check
+> Checked 3 modules
+= 0
+-- src/unused.ts
+export function two(): int32 { return "2"; }
+$ check
+! src/unused.ts:1:39 BODY02 expected int32 found string The value does not have the type that this place asks for.
+!   related src/unused.ts:1:24
+= 1
+
+== target directories and re-exports follow the same root rule
+-- tsonic.json
+{ "name": "acme", "targets": ["x", "y"], "files": "{target}/{path}", "internal": ["helper", "other"] }
+-- src/index.ts
+export function one(): int32 { return 1; }
+-- src/y/extra.ts
+export { two } from "../helper";
+-- src/y/other.ts
+this file is private and only exists on y
+-- src/helper.ts
+export function two(): int32 { return "2"; }
+$ check
+> Checked 1 modules
+= 0
+-- src/x/extra.ts
+export { two } from "../helper";
+$ check
+! src/helper.ts:1:39 BODY02 expected int32 found string The value does not have the type that this place asks for.
+!   related src/helper.ts:1:24
+= 1
+
+== a private module cannot supply a missing library root
+-- tsonic.json
+{ "name": "acme", "targets": ["x"], "internal": ["helper"] }
+-- src/helper.ts
+export function one(): int32 { return 1; }
+$ check
+! tsonic.json SET03 There is no source in the folder of the sources.
+= 1
+
+== separate files together cover an application import
+-- tsonic.json
+{ "main": "src/main.ts", "targets": ["x", "y"] }
+-- src/main.ts
+import { a } from "./a";
+export function main(): void { a(); }
+-- src/a.x.ts
+export function a(): void {}
+-- src/a.y.ts
+this implementation must not be read
+$ check
+> Checked 2 modules
+= 0
+-- tsonic.json
+{ "main": "src/main.ts", "targets": ["x", "y", "z"] }
+$ check
+! src/main.ts:1:19 LINK09 "./a" This module is unavailable on a required target. Available targets: x, y
+= 1
+
+== public roots excluded through an import are grouped and an unknown name remains an error
+-- tsonic.json
+{ "name": "lib:", "targets": ["x", "y"], "internal": ["helper"] }
+-- src/main.ts
+export function main(): void {}
+-- src/a.ts
+export { value } from "./helper";
+-- src/b.ts
+export { value } from "./a";
+-- src/helper.y.ts
+export const value = 2;
+$ check
+> Unavailable on x through ./helper
+>   lib:a needs ./helper
+>   lib:b needs lib:a needs ./helper
+> Checked 1 modules
+= 0
+-- src/a.ts
+export { value } from "./unknown";
+$ check
+! src/a.ts:1:23 LINK01 "./unknown" The module path does not resolve to an available source.
+= 1
+
+== a cycle needs a real missing edge to lose a target
+-- tsonic.json
+{ "name": "lib:", "targets": ["x", "y"] }
+-- src/a.ts
+import { b } from "./b";
+export function a(): void { b(); }
+-- src/b.ts
+import { a } from "./a";
+export function b(): void { a(); }
+$ check
+> Checked 2 modules
+= 0
+-- src/b.ts
+import { a } from "./a";
+export { tick } from "./clock";
+export function b(): void { a(); }
+-- src/clock.y.ts
+export function tick(): void {}
+$ check
+> Unavailable on x through ./clock
+>   lib:a needs lib:b needs ./clock
+>   lib:b needs ./clock
+> Checked 0 modules
+= 0
+
+== a library module with no target remaining is an error
+-- tsonic.json
+{ "name": "lib:", "targets": ["x", "y"], "internal": ["a", "b"] }
+-- src/index.ts
+export { a } from "./a";
+export { b } from "./b";
+-- src/a.x.ts
+export function a(): void {}
+-- src/b.y.ts
+export function b(): void {}
+$ check
+! tsonic.json LINK09 lib:index needs ./b. No target remains.
+= 1
+
+== imports of an unavailable library module show the dependency chain
+-- tsonic.json
+{ "main": "src/main.ts", "targets": ["x"] }
+-- src/main.ts
+import { one } from "acme";
+export function main(): void { one(); }
+-- installed
+words@1 packages/words
+-- packages/words/tsonic.json
+{ "name": "acme", "targets": ["x", "y"] }
+-- packages/words/src/index.ts
+export { one } from "./port";
+-- packages/words/src/port.ts
+export { one } from "./edge";
+-- packages/words/src/edge.y.ts
+export function one(): void {}
+$ check
+! src/main.ts:1:21 LINK09 "acme" This module is unavailable on a required target. Available targets: y. acme needs acme/port needs ./edge.
+= 1
+
+== a library form and its importers lose the targets of a missing public dependency
+-- tsonic.json
+{ "name": "lib:", "targets": ["x", "y"], "internal": ["service"] }
+-- src/index.ts
+export { tick } from "./clock";
+-- src/clock.ts
+export { tick } from "./service";
+-- src/clock.x.ts
+export { tick } from "./service";
+-- src/service.x.ts
+export function tick(): void {}
+$ check
+> Checked 3 modules
+= 0
+-- tsonic.json
+{ "main": "src/main.ts", "targets": ["x", "y"] }
+-- src/main.ts
+import { tick } from "./clock";
+export function main(): void { tick(); }
+$ check
+! src/clock.ts:1:22 LINK09 "./service" This module is unavailable on a required target. Available targets: x
+= 1
+
+== only the selected body and the public dependencies of the form determine library coverage
+-- tsonic.json
+{ "name": "lib:", "targets": ["x", "y"] }
+-- src/index.ts
+import { tick } from "./unused";
+export function now(): int32 { return tick(); }
+-- src/index.x.ts
+export function now(): int32 { return 42; }
+-- src/unused.y.ts
+export function tick(): int32 { return 9; }
+$ check
+> Checked 1 modules
 = 0

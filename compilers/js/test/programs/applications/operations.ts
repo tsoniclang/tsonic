@@ -12,7 +12,7 @@ import type { InstanceKey } from "@core/storage/key";
 import { ScopeMark } from "@core/storage/marks";
 import { Origin, roleWritten } from "@core/storage/origin";
 import { Place, type PlaceId, type Step } from "@core/storage/place";
-import { Run } from "@core/storage/run";
+import { type BodyPool, type ProgramPool, Run } from "@core/storage/run";
 import { CallSignature, Definition, Input } from "@core/storage/signature";
 import { InputSlot, Slot, type SlotId, temporarySlot } from "@core/storage/slot";
 import { domainInt8, domainInt32, domainUInt32 } from "@names/declarations/standard";
@@ -20,6 +20,7 @@ import { Error, move, type owned, type uint32 } from "@platform/core";
 import { appendRow, createList } from "@platform/list";
 import { validateProgram } from "@program/assembly/validation";
 import { Entry, Module, Site } from "@program/rows/boundary";
+import { EntryPoints, noDriver } from "@program/rows/driver";
 import { Program, ProgramRows } from "@program/rows/program";
 import { Lines } from "@source/position";
 import type { ModuleKey } from "@source/project";
@@ -79,7 +80,7 @@ function calculation(op: string, result: SlotId, input: PlaceId): Operation {
         return new Copy(result, input);
     }
     if (op === "negate") {
-        return new Unary(result, new NumericOperation(opNegate, domainInt32, modeWrapping), input, false);
+        return new Unary(result, new NumericOperation(opNegate, domainInt32, modeWrapping), input);
     }
     if (op === "narrow") {
         return new Convert(result, new NumericConversion(domainInt32, domainInt8, modeWrapping), input, false);
@@ -101,7 +102,7 @@ export function bodyFor(input: Inputs, op: string): Body {
     for (let i: uint32 = 0; i < input.arity; i += 1) {
         const slot = body.slots.add(new Slot(new InputSlot(i), input.parameter, ownedPassing, null, scope));
         inputs.append(slot);
-        body.places.add(new Place(slot, new Run<Step>(0, 0), input.parameter));
+        body.places.add(new Place(slot, new Run<Step, BodyPool>(0, 0), input.parameter));
     }
     const result = body.slots.add(new Slot(temporarySlot, input.result, ownedPassing, null, scope));
     let steps = new IdList<OperationRow>();
@@ -114,13 +115,13 @@ export function bodyFor(input: Inputs, op: string): Body {
     steps.append(body.operations.add(new OperationRow(site(2), new Leave(new ReturnExit(result)))));
     const root = body.block(steps);
     const args = body.pool.run(inputs);
-    return new Body(move(body), args, new Run<Slot>(0, 0), new Result(input.result, ownedPassing), root);
+    return new Body(move(body), args, new Run<Slot, BodyPool>(0, 0), new Result(input.result, ownedPassing), root);
 }
 
 export function programFor(input: owned<Inputs>, code: owned<Verified>): Program {
     const module = new Id<ModuleKey>(0);
     const definition = new Definition(site(0), module, "run");
-    const application = new Application(null, new Run<TypeRow>(0, 0));
+    const application = new Application(null, new Run<TypeRow, ProgramPool>(0, 0));
     let args = new IdList<Input>();
     for (let i: uint32 = 0; i < input.arity; i += 1) {
         args.append(input.rows.inputs.add(new Input(input.parameter, ownedPassing)));
@@ -147,7 +148,7 @@ export function programFor(input: owned<Inputs>, code: owned<Verified>): Program
     const noRows = new ProgramRows();
     const rows = move(input.rows);
     input.rows = move(noRows);
-    const program = new Program(move(types), move(rows), move(sites), move(lines), null);
+    const program = new Program(move(types), move(rows), move(sites), move(lines), new EntryPoints(null, noDriver));
     if (!validateProgram(program)) {
         throw new Error("Invalid arithmetic fixture");
     }

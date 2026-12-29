@@ -1,10 +1,11 @@
+import { replace as takeNames } from "common:ownership";
 import { Answer, OmittedInput, OmittedType } from "@command/project/answer";
 import { Question, Use } from "@command/project/question";
 import { mismatch } from "../reader/cargo";
 import { dependency } from "../reader/tool";
 import { Reader, applicationModules, installedSource, standard } from "../reader/describe";
-import { Fact, InputShape, Item, Library, Omission } from "../reader/links";
-import { handbook } from "./project";
+import { Binding, Fact, Forward, InputShape, Item, Library, Omission } from "../reader/links";
+import { CargoEdges, handbook } from "./project";
 
 function state(answer: mut<Answer>, id: string, fact: Fact): void {
     const subject = fact.subject;
@@ -25,7 +26,7 @@ function state(answer: mut<Answer>, id: string, fact: Fact): void {
 function declare(answer: mut<Answer>, item: Item): void {
     if (item.type) {
         answer.type(item.id, item.name, item.path, item.text);
-    } else if (!item.owner.isEmpty) {
+    } else if (!item.owner.isEmpty()) {
         answer.member(item.id, item.path, item.text);
     } else {
         answer.item(item.id, item.name, item.path, item.text);
@@ -36,7 +37,7 @@ function declare(answer: mut<Answer>, item: Item): void {
 }
 
 function omit(answer: mut<Answer>, row: Item | Omission, reason: string): void {
-    const owner = row.owner.isEmpty ? null : row.owner;
+    const owner = row.owner.isEmpty() ? null : row.owner;
     const signature: borrow<InputShape[] | null> = row.signature;
     if (signature === null) {
         return answer.omit(row.id, owner, row.name, reason);
@@ -46,10 +47,10 @@ function omit(answer: mut<Answer>, row: Item | Omission, reason: string): void {
         let kinds: string[] = [];
         const kind = input.kind;
         if (kind !== null) {
-            kinds.add(kind);
+            kinds.push(kind);
         }
         const types: OmittedType[] = [new OmittedType(input.text, [], move(kinds))];
-        inputs.add(new OmittedInput(move(types)));
+        inputs.push(new OmittedInput(move(types)));
     }
     answer.omitCall(row.id, owner, row.name, inputs, reason);
 }
@@ -82,6 +83,7 @@ class Request {
 
 class Sources {
     private readonly application: string;
+    private edges: CargoEdges;
     private pending: uint32[];
     private lookup: Map<string, uint32>;
     private queue: Request[];
@@ -89,6 +91,7 @@ class Sources {
 
     constructor(application: string) {
         this.application = application;
+        this.edges = new CargoEdges(application);
         this.pending = [];
         this.lookup = new Map<string, uint32>();
         this.queue = [];
@@ -106,12 +109,13 @@ class Sources {
     ask(this: mut<Sources>, folder: string, module: string, name: string): void {
         const origin = this.origin(folder, module);
         const key = origin + "\u0000" + module;
-        let index = this.lookup.get(key);
-        if (index === null) {
-            index = this.queue.count;
-            this.lookup.set(key, index);
-            this.queue.add(new Request(origin, module));
+        const known = this.lookup.get(key);
+        if (known !== null) {
+            return this.include(known, name);
         }
+        const index = this.queue.len();
+        this.lookup.set(key, index);
+        this.queue.push(new Request(origin, module));
         this.include(index, name);
     }
 
@@ -119,7 +123,7 @@ class Sources {
         if (this.queue[index].all) {
             return;
         }
-        if (name.isEmpty) {
+        if (name.isEmpty()) {
             this.queue[index].all = true;
         } else {
             for (const previous of this.queue[index].names) {
@@ -127,10 +131,10 @@ class Sources {
                     return;
                 }
             }
-            this.queue[index].names.add(name);
+            this.queue[index].names.push(name);
         }
         if (!this.queue[index].queued) {
-            this.pending.add(index);
+            this.pending.push(index);
             this.queue[index].queued = true;
         }
     }
@@ -142,25 +146,25 @@ class Sources {
         lib: owned<Library>,
         answer: mut<Answer>,
     ): boolean {
-        if (lib.error.isEmpty) {
+        if (lib.error.isEmpty()) {
             reader.remember(lib);
             reader.register(folder, lib);
         }
-        if (!lib.error.isEmpty) {
+        if (!lib.error.isEmpty()) {
             answer.refuse(lib.code, lib.error);
             return false;
         }
-        this.lookup.set(folder + "\u0000" + lib.module, this.queue.count);
+        this.lookup.set(folder + "\u0000" + lib.module, this.queue.len());
         let request = new Request(folder, lib.module);
         request.all = true;
         request.library = move(lib);
-        this.queue.add(move(request));
+        this.queue.push(move(request));
         return true;
     }
 
     private references(this: mut<Sources>, folder: string, first: uint32): void {
         let dependencies: { module: string; name: string }[] = [];
-        for (let i = first; i < this.queue.count; i += 1) {
+        for (let i = first; i < this.queue.len(); i += 1) {
             const lib: borrow<Library | null> = this.queue[i].library;
             if (lib === null) {
                 continue;
@@ -168,11 +172,11 @@ class Sources {
             for (const row of lib.references) {
                 const path = row.module;
                 if (path !== null) {
-                    dependencies.add({ module: path, name: row.name });
+                    dependencies.push({ module: path, name: row.name });
                 }
             }
             for (const row of lib.forwards) {
-                dependencies.add({ module: row.module, name: row.target });
+                dependencies.push({ module: row.module, name: row.target });
             }
         }
         for (const row of dependencies) {
@@ -181,12 +185,12 @@ class Sources {
     }
 
     files(this: mut<Sources>, reader: mut<Reader>, question: Question, answer: mut<Answer>): boolean {
-        const first = this.queue.count;
+        const first = this.queue.len();
         let modules: string[] = [];
         let selected = new Map<string, string>();
         for (const use of question.uses) {
             const file = use.source;
-            if (file === null || selected.has(file)) {
+            if (file === null || selected.containsKey(file)) {
                 continue;
             }
             const reason = reader.tools.missing(question.folder, true);
@@ -194,15 +198,15 @@ class Sources {
                 answer.refuse("RUST_VERSION", reason);
                 return false;
             }
-            reader.files.add(file);
+            reader.files.insert(file);
             if (use.instance === "project") {
-                const name = `ts0_native${modules.count}`;
+                const name = `ts0_native${modules.len()}`;
                 selected.set(file, "crate::" + name);
-                modules.add(name);
-                modules.add(file);
+                modules.push(name);
+                modules.push(file);
             } else {
                 const result = dependency(question.folder, use.folder);
-                if (!result[0].isEmpty) {
+                if (!result[0].isEmpty()) {
                     answer.refuse("RUST_LINK", result[0]);
                     return false;
                 }
@@ -213,10 +217,10 @@ class Sources {
                 }
             }
         }
-        if (modules.count !== 0) {
+        if (modules.len() !== 0) {
             let libs = applicationModules(question.folder, modules, reader);
-            while (libs.count !== 0) {
-                if (!this.file(reader, question.folder, libs.remove(libs.count - 1), answer)) {
+            while (libs.len() !== 0) {
+                if (!this.file(reader, question.folder, libs.remove(libs.len() - 1), answer)) {
                     return false;
                 }
             }
@@ -235,32 +239,57 @@ class Sources {
         return true;
     }
 
+    // The request now belongs to the canonical module. Finish borrowing
+    // the lookup table before widening its selection.
+    private redirect(this: mut<Sources>, from: uint32, to: uint32): void {
+        const key = this.queue[from].folder + "\u0000" + this.queue[from].module;
+        this.lookup.set(key, to);
+        if (this.queue[from].all) {
+            return this.include(to, "");
+        }
+        const names = takeNames(this.queue[from].names, []);
+        for (const name of names) {
+            this.include(to, name);
+        }
+    }
+
+    private load(this: mut<Sources>, reader: mut<Reader>, index: uint32): Library {
+        const folder = this.queue[index].folder;
+        const module = this.queue[index].module;
+        const all = this.queue[index].all;
+        if (folder === this.application || standard(module.split("::")[0])) {
+            return all ? reader.read(folder, module) : reader.select(folder, module, this.queue[index].names);
+        }
+        const request = this.edges.resolve(folder, module);
+        if (!request.error.isEmpty()) {
+            let lib = new Library(module);
+            lib.code = "RUST_LINK";
+            lib.error = request.error;
+            return move(lib);
+        }
+        const empty: string[] = [];
+        const names: borrow<string[]> = all ? empty : this.queue[index].names;
+        let lib = reader.selectFrom(request.folder, request.module, names, request.producer);
+        if (!request.missing.isEmpty()) {
+            reader.requireEdge(lib, request.missing);
+        }
+        return move(lib);
+    }
+
     read(this: mut<Sources>, reader: mut<Reader>, answer: mut<Answer>): boolean {
-        for (let step: uint32 = 0; step < this.pending.count; step += 1) {
+        for (let step: uint32 = 0; step < this.pending.len(); step += 1) {
             const i = this.pending[step];
             this.queue[i].queued = false;
             const folder = this.queue[i].folder;
-            const module = this.queue[i].module;
-            let lib = this.queue[i].all
-                ? reader.read(folder, module)
-                : reader.select(folder, module, this.queue[i].names);
-            if (!lib.error.isEmpty) {
+            let lib = this.load(reader, i);
+            if (!lib.error.isEmpty()) {
                 answer.refuse(lib.code, lib.error);
                 return false;
             }
             const key = lib.instance + "\u0000" + lib.module;
             const known = this.known.get(key);
             if (known !== null && known !== i) {
-                // Every later dependency from this spelling widens the same selection.
-                this.lookup.set(folder + "\u0000" + module, known);
-                if (this.queue[i].all) {
-                    this.include(known, "");
-                } else {
-                    for (let j: uint32 = 0; j < this.queue[i].names.count; j += 1) {
-                        const name = this.queue[i].names[j];
-                        this.include(known, name);
-                    }
-                }
+                this.redirect(i, known);
                 continue;
             }
             if (known === null) {
@@ -284,14 +313,14 @@ class Sources {
     forwarded(folder: string, module: string, name: string): string | null {
         let at = this.index(folder, module);
         let wanted = name;
-        for (let i: uint32 = 0; i < this.queue.count && at !== null; i += 1) {
+        for (let i: uint32 = 0; i < this.queue.len() && at !== null; i += 1) {
             const request: borrow<Request> = this.queue[at];
             const lib: borrow<Library | null> = request.library;
             if (lib === null) {
                 return null;
             }
             for (const item of lib.items) {
-                if (item.owner.isEmpty && item.name === wanted) {
+                if (item.owner.isEmpty() && item.name === wanted) {
                     return item.id;
                 }
             }
@@ -326,35 +355,76 @@ class Sources {
             }
             for (const gap of lib.omissions) {
                 unavailable.set(gap.id, gap.reason);
-                work.add(gap.id);
+                work.push(gap.id);
             }
             for (const item of lib.items) {
+                if (!item.reason.isEmpty()) {
+                    unavailable.set(item.id, item.reason);
+                    work.push(item.id);
+                }
                 for (const path of item.dependencies) {
                     const id = lib.standards.get(path) ?? lib.instance + "::" + path;
-                    if (!users.has(id)) {
+                    if (!users.containsKey(id)) {
                         users.set(id, []);
                     }
-                    users[id].add(item.id);
+                    users[id].push(item.id);
                 }
             }
         }
-        for (let i: uint32 = 0; i < work.count; i += 1) {
+        for (let i: uint32 = 0; i < work.len(); i += 1) {
             const key = work[i];
-            if (!users.has(key)) {
+            if (!users.containsKey(key)) {
                 continue;
             }
             for (const id of users[key]) {
-                if (unavailable.has(id)) {
+                if (unavailable.containsKey(id)) {
                     continue;
                 }
                 unavailable.set(id, unavailable[key]);
-                work.add(id);
+                work.push(id);
             }
         }
         return move(unavailable);
     }
 
-    write(question: Question, answer: mut<Answer>): void {
+    private bindForward(request: Request, row: Forward, id: string, reader: mut<Reader>, answer: mut<Answer>): boolean {
+        const source: borrow<Library | null> = request.library;
+        const at = this.index(request.folder, row.module);
+        if (source === null || !source.nativeFile || at === null) {
+            return false;
+        }
+        const home: borrow<Library | null> = this.queue[at].library;
+        if (home === null) {
+            return false;
+        }
+        const alias = source.instance + "::" + row.exposed;
+        for (const item of home.items) {
+            const shape = item.binding;
+            if (item.id !== id || shape === null || shape.form !== "class") {
+                continue;
+            }
+            const owner = new Binding(alias, null, row.name, "class", 0);
+            if (!reader.forwardBinding(owner.id, item.id)) {
+                return false;
+            }
+            answer.binding(owner.id, null, owner.name, owner.form, owner.arity);
+            for (const method of home.items) {
+                const candidate = method.binding;
+                if (method.owner !== id || candidate === null || !method.reason.isEmpty()) {
+                    continue;
+                }
+                const key = alias + "::" + method.path;
+                const member = new Binding(key, row.name, candidate.name, candidate.form, candidate.arity);
+                if (reader.forwardBinding(member.id, method.id)) {
+                    answer.binding(member.id, member.owner, member.name, member.form, member.arity);
+                }
+            }
+            return true;
+        }
+        return false;
+    }
+
+    write(question: Question, reader: mut<Reader>, answer: mut<Answer>): void {
         const omissions = this.omitted();
         for (const request of this.queue) {
             const lib: borrow<Library | null> = request.library;
@@ -363,14 +433,19 @@ class Sources {
             }
             answer.module(lib.instance, lib.module, lib.module, lib.content);
             for (const item of lib.items) {
-                if (!item.pointer || omissions.has(item.id) || omissions.has(item.owner)) {
+                if (!item.pointer || omissions.containsKey(item.id) || omissions.containsKey(item.owner)) {
                     continue;
                 }
-                answer.referRole("Pointer", "pointer.Pointer");
+                const pointer = question.sourceType("address");
+                answer.referSource("Pointer", pointer.instance, pointer.module, pointer.exported);
                 break;
             }
             for (const item of lib.items) {
-                if (!item.owner.isEmpty && omissions.has(item.owner)) {
+                const shape = item.binding;
+                if (lib.nativeFile && shape !== null) {
+                    answer.binding(shape.id, shape.owner, shape.name, shape.form, shape.arity);
+                }
+                if (!item.owner.isEmpty() && omissions.containsKey(item.owner)) {
                     continue;
                 }
                 const issue = omissions.get(item.id);
@@ -381,13 +456,13 @@ class Sources {
                 }
             }
             for (const omitted of lib.omissions) {
-                if (!omitted.owner.isEmpty && omissions.has(omitted.owner)) {
+                if (!omitted.owner.isEmpty() && omissions.containsKey(omitted.owner)) {
                     continue;
                 }
                 omit(answer, omitted, omitted.reason);
             }
             for (const row of lib.references) {
-                if (!omissions.has(row.id)) {
+                if (!omissions.containsKey(row.id)) {
                     reference(answer, row.name, row.id, row.exported);
                 }
             }
@@ -396,10 +471,11 @@ class Sources {
                 if (id === null) {
                     return answer.refuse("RUST_LINK", "Unresolved crate export " + row.module + "::" + row.target);
                 }
-                if (omissions.has(id)) {
+                if (omissions.containsKey(id)) {
                     continue;
                 }
-                if (row.exported) {
+                // An ordinary export shadows a file binding during name resolution.
+                if (row.exported && !this.bindForward(request, row, id, reader, answer)) {
                     answer.pass(row.name, id);
                 }
                 if (row.local) {
@@ -407,7 +483,7 @@ class Sources {
                 }
             }
         }
-        for (let i: uint32 = 0; i < question.uses.count; i += 1) {
+        for (let i: uint32 = 0; i < question.uses.len(); i += 1) {
             const use: borrow<Use> = question.uses[i];
             const index = this.index(use.folder, use.specifier);
             if (index !== null) {
@@ -431,7 +507,7 @@ function ask(sources: mut<Sources>, question: Question, standards: boolean): voi
         if (use.specifier.replaceAll("::", "").contains(":")) {
             continue;
         }
-        if (use.names.count === 0) {
+        if (use.names.len() === 0) {
             sources.ask(use.folder, use.specifier, "");
         }
         for (const name of use.names) {
@@ -441,7 +517,7 @@ function ask(sources: mut<Sources>, question: Question, standards: boolean): voi
 }
 
 export function describe(reader: mut<Reader>, question: Question, answer: mut<Answer>): void {
-    if (question.library && question.uses.count === 0) {
+    if (question.library && question.uses.len() === 0) {
         return;
     }
     const reason = mismatch(question.folder, reader.files);
@@ -450,7 +526,7 @@ export function describe(reader: mut<Reader>, question: Question, answer: mut<An
     }
     reader.partial = true;
     for (const name of question.members) {
-        reader.members.add(name);
+        reader.members.insert(name);
     }
     let sources = new Sources(question.folder);
     // Signatures in other crates can use private imports of the selected
@@ -464,6 +540,6 @@ export function describe(reader: mut<Reader>, question: Question, answer: mut<An
         return;
     }
     if (sources.read(reader, answer)) {
-        sources.write(question, answer);
+        sources.write(question, reader, answer);
     }
 }

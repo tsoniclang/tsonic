@@ -126,9 +126,12 @@ export function textOf(items) {
 export function describe(
     api,
     project,
-    { instance, module, native, content, items = [], refers = [], passes = [], omitted = [] },
+    { instance, module, native, content, items = [], bindings = [], refers = [], passes = [], omitted = [] },
 ) {
     api.describeModule(project, instance, module, native, content);
+    for (const { id, owner = null, name, kind, arity } of bindings) {
+        api.declareBinding(project, id, owner, name, kind, arity);
+    }
     for (const { id, name, native: known = name, text, members } of items) {
         if (members === undefined) {
             api.declareItem(project, id, name, known, text);

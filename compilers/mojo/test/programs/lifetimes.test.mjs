@@ -1,49 +1,50 @@
 import assert from "node:assert/strict";
-import { cpSync } from "node:fs";
 import test from "node:test";
 import * as api from "@tsonic/mojo";
 import { linkBoundary } from "../support/boundary.mjs";
 import { engine, runAll } from "../support/adapter.mjs";
 import { buildMojo, join, limited, scratch, memoryCheck, threadCheck } from "../support/build.mjs";
-import { functions } from "../support/natives.mjs";
+import { runInstalledCases } from "./installed/programs.mjs";
+import { buildInstalled, emitInstalled, fixture, generated, installed } from "../command/installed.mjs";
 import { compileFolder, write } from "../support/program.mjs";
 
 const fromHost = path => import(new URL("../test/" + path + ".mjs", import.meta.resolve("@tsonic/host/build")));
 const { combinations, compareCombinations, compareImmediateClear, compareStoredTasks } =
     await fromHost("cases/generated/combinations");
 const { runSet } = await fromHost("cases/generated/run");
-const { printing } = await import("../../../../tests/programs/applications/run.mjs");
 
 const { limits } = await fromHost("cases/read");
 
 function dequeProgram(text) {
     const facts = { fails: false, thread: "any", requires: "nothing", inputs: [] };
     const receiver = { escapes: "no", writes: ["contents", "none"] };
-    const named = Object.entries({
-        Deque: { category: "owner", release: "platform", types: [{ takes: "any" }] },
-        "Deque.constructor": facts,
-        "Deque.push": { ...facts, inputs: [{ keeps: true }], receiver },
-        "Deque.pop": { ...facts, receiver: { ...receiver, escapes: "result" } },
-    }).map(([name, facts]) => ({ name, facts, id: "boundary#" + name }));
-    const boundary = `export declare class Deque<T> {
-    private items: T[];
-    constructor();
-    push(this: mut<Deque<T>>, item: owned<T>): void;
-    pop(this: mut<Deque<T>>): T | null;
-}`;
-    const file = (module, text) => ({
-        instance: "app",
-        module,
-        logical: module + ".ts",
-        path: module + ".ts",
-        text,
-        bytes: Buffer.from(text),
-    });
-    const modules = [file("entry", text), { ...file("boundary", boundary), named }];
+    const item = {
+        id: "boundary#Deque",
+        name: "Deque",
+        text: "export declare class Deque<T>",
+        facts: { category: "owner", release: "platform", types: [{ takes: "any", storage: "stored" }] },
+        members: [
+            { id: "boundary#Deque.items", text: "private items: T[];", facts: {} },
+            { id: "boundary#Deque.constructor", text: "constructor();", facts },
+            {
+                id: "boundary#Deque.push",
+                text: "push(this: mut<Deque<T>>, item: owned<T>): void;",
+                facts: { ...facts, inputs: [{ keeps: true }], receiver },
+            },
+            {
+                id: "boundary#Deque.pop",
+                text: "pop(this: mut<Deque<T>>): T | null;",
+                facts: { ...facts, receiver: { ...receiver, escapes: "result" } },
+            },
+        ],
+    };
     const { outcome, program } = engine().prepare({
-        modules,
+        modules: [
+            { instance: "app", module: "entry", logical: "entry.ts", path: "entry.ts", text, bytes: Buffer.from(text) },
+        ],
         roots: [["app", "entry"]],
         library: true,
+        libraries: [{ instance: "app", module: "boundary", native: "Deque", content: "1", items: [item] }],
         maps: [],
         limits,
     });
@@ -60,27 +61,24 @@ function dequeProgram(text) {
 for (const [name, source] of [
     [
         "a retained hook after pop",
-        `class Item {
+        `import { drop } from "lang:classes";
+class Item {
     id: int32;
-    trace: Shared<Atomic<int32>>;
-    constructor(id: int32, trace: owned<Shared<Atomic<int32>>>) { this.id = id; this.trace = move(trace); }
-    @drop end(this: mut<Item>): void { this.trace.value.store(10 * this.trace.value.load() + this.id); }
+    constructor(id: int32) { this.id = id; }
+    @drop end(this: mut<Item>): void { this.id = 0; }
 }
 export function run(): int32 {
-    const trace = new Shared<Atomic<int32>>(new Atomic<int32>(0));
-    {
-        let d = new Deque<Item>();
-        d.push(new Item(1, copy(trace)));
-        d.push(new Item(2, copy(trace)));
-        d.push(new Item(3, copy(trace)));
-        { const item = d.pop(); }
-    }
-    return trace.value.load();
+    let d = new Deque<Item>();
+    d.push(new Item(1));
+    d.push(new Item(2));
+    const item = d.pop();
+    return item === null ? 0 : item.id;
 }`,
     ],
     [
         "a sequence whose owned input can fail on close",
-        `function* keep(task: owned<Task<void>>): Sequence<int32> {
+        `import { Sequence } from "lang:sequences";
+function* keep(task: owned<Task<void>>): Sequence<int32> {
     try { yield 1; } finally { throw new Error("closed"); }
 }
 export function run(task: owned<Task<void>>): void {
@@ -140,12 +138,14 @@ test("a retained field end consumes the previous entry before installing its rep
     const cases = [
         {
             name: "replace storage with a counted field",
-            source: `class Entry {
+            source: `import { Arc } from "common:arc";
+import { Atomic } from "common:atomic";
+class Entry {
     items: string[];
-    flag: Shared<Atomic<boolean>>;
+    flag: Arc<Atomic<boolean>>;
     constructor(text: string) {
         this.items = [text];
-        this.flag = new Shared<Atomic<boolean>>(new Atomic<boolean>(false));
+        this.flag = new Arc<Atomic<boolean>>(new Atomic<boolean>(false));
     }
 }
 class Holder {
@@ -161,8 +161,7 @@ export function run(): string {
             calls: [{ call: "run", gives: "new" }],
         },
     ];
-    const { counts } = await runSet(engine(), cases, { runAll });
-    assert.deepEqual(counts, { programs: 1, refused: 0, calls: 1 });
+    await runInstalledCases(cases[0].name, cases);
 });
 
 test("a direct call reads the function only when it needs an environment", () => {
@@ -236,6 +235,20 @@ for (const thread of [false, true]) {
     });
 }
 
+test("a moved fixed array keeps element order between the other list elements", async () => {
+    const text = "a".repeat(256);
+    const sample = {
+        name: "fixed array spread in source order",
+        source: `export function run(s: string): string[] {
+    let xs: string[3] = [s + "3", s + "1", s + "2"];
+    return ["before", ...move(xs), "after"];
+}`,
+        calls: [{ call: "run", with: [text], gives: ["before", text + "3", text + "1", text + "2", "after"] }],
+    };
+    const { counts } = await runSet(engine(), [sample], { runAll });
+    assert.deepEqual(counts, { programs: 1, refused: 0, calls: 1 });
+});
+
 test("unpacking ends long strings in an unclaimed tail and fixed array gaps", async () => {
     const text = "a".repeat(256);
     const cases = ["string[]", "string[4]"].map(type => ({
@@ -275,22 +288,6 @@ test("leaving the scope closes a pending task before it creates the holder", asy
     context.diagnostic(JSON.stringify(counts));
 });
 
-// The ordinary shared thread cases check transfer at the type boundary. Run the
-// admitted forms on a worker as well, with the same loop and job types as a package.
-function workerSource(name) {
-    const folder = scratch("holder");
-    cpSync("test/programs/" + name, folder, { recursive: true });
-    if (name === "holders") {
-        for (const file of ["later.ts", "later.mojo"]) {
-            cpSync("test/programs/loops/" + file, join(folder, file));
-        }
-    } else {
-        write(folder, "console.ts", printing);
-        cpSync("test/programs/console.mojo", join(folder, "console.mojo"));
-    }
-    return compileFolder(folder, { functions, library: true }).folder;
-}
-
 const output = {
     // The units digit counts the releases of the worker's token.
     holders: "41\n51\n61\n71\n81\n91\n",
@@ -301,12 +298,11 @@ const output = {
 const thread = threadCheck();
 for (const [name, expected] of Object.entries(output)) {
     test(name + " on another thread", async context => {
-        const root = workerSource(name),
-            blocks = join(root, "blocks.o");
+        const blocks = join(scratch(name + "-worker"), "blocks.o");
         assert.equal(limited("cc", ["-O2", "-c", "test/support/blocks.c", "-o", blocks]).code, 0);
         for (const options of [["-O0"], ["-O3", "-Xlinker", blocks], memoryCheck(), thread]) {
-            await context.test(options[0] === "-O3" ? "-O3" : (options.name ?? options.join(" ")), () => {
-                const app = buildMojo(join(root, "use.mojo"), ["-I", root, ...(options.flags ?? options)]);
+            await context.test(options[0] === "-O3" ? "-O3" : (options.name ?? options.join(" ")), async () => {
+                const app = await installed(name, fixture(name), options);
                 const counted = options[0] === "-O3";
                 const { code, out, errors } = limited(
                     app,
@@ -322,12 +318,10 @@ for (const [name, expected] of Object.entries(output)) {
     });
 }
 
-test("loans of cells keep one address in fields and indirect calls", () => {
-    const folder = scratch("cell-inputs");
-    write(
-        folder,
-        "main.ts",
-        `class Counter {
+test("loans of cells keep one address in fields and indirect calls", async () => {
+    const source = `import { Atomic } from "common:atomic";
+import { Mutex } from "common:mutex";
+class Counter {
     n: Atomic<int32>;
     constructor() { this.n = new Atomic<int32>(4); }
 }
@@ -343,9 +337,9 @@ function call(f: (a: Counter, b: Counter) => int32, v: View, b: Counter): int32 
     return f(v.value, b);
 }
 function pair(a: Mutex<int32>, b: Mutex<int32>): void {
-    using first = a.lock();
+    let first = a.lock();
     first.value += 1;
-    using second = b.lock();
+    let second = b.lock();
     second.value += 2;
 }
 export function main(): void {
@@ -354,18 +348,17 @@ export function main(): void {
     if (add(c, c) !== 5 || call(add, v, c) !== 6 || c.n.load() !== 6) throw new Error("cell");
     const m = new Mutex<int32>(3);
     try { pair(m, m); } catch {
-        using after = m.lock();
+        let after = m.lock();
         if (after.value === 4) return;
     }
     throw new Error("gate");
 }
-`,
-    );
-    const output = compileFolder(folder);
-    const text = output.files.find(file => file.path.endsWith("/main.mojo")).text;
+`;
+    const output = await emitInstalled("cell-inputs", { "main.ts": source });
+    const text = generated(output);
     assert.match(text, /def add\(a: Pointer\[Counter, ImmUnsafeAnyOrigin\]/);
     for (const opt of ["-O0", "-O3"]) {
-        const program = buildMojo(join(output.folder, "start.mojo"), [opt, "-I", output.folder]);
+        const program = await buildInstalled(output, [opt]);
         const { code, errors } = limited(program, []);
         assert.equal(code, 0, errors);
     }
@@ -400,23 +393,32 @@ test("only the loop that calls an outer function input needs requests", async ()
     const cases = [
         {
             name: "function input before and inside a visit",
-            source: `function* items(n: owned<int32>): Sequence<int32> { yield n; }
+            source: `import { Sequence } from "lang:sequences";
+function* items(n: owned<int32>): Sequence<int32> { yield n; }
 function fold(make: () => int32): int32 {
     let sum: int32 = 0;
     for (const item of items(make())) sum += item;
     for (const item of items(1)) sum += item + make();
     return sum;
 }
-export function run(): int32 { return fold((): int32 => 3); }`,
-            calls: [{ call: "run", gives: 7 }],
+export function run(value: int32): int32 { return fold((): int32 => value); }`,
+            calls: [{ call: "run", with: [3], gives: 7 }],
         },
     ];
+    // A function with no captured state carries no wildcard origin. Both loops can use visitors.
+    cases.push({
+        name: "function input without an environment",
+        source: cases[0].source.replace("run(value: int32)", "run()").replace("=> value", "=> 3"),
+        calls: [{ call: "run", gives: 7 }],
+    });
     await runSet(engine(), cases, {
         runAll(rows) {
-            const entry = rows[0].output.files.find(file => file.path.endsWith("/entry.mojo"));
-            const visitors = entry.text.match(/def body_\d+\(.*\) raises Failure \{.*\} -> Bool:/g) ?? [];
-            assert.equal(visitors.length, 1);
-            assert.doesNotMatch(visitors[0], /imm make\b/);
+            for (const row of rows) {
+                const entry = row.output.files.find(file => file.path.endsWith("/entry.mojo"));
+                const visitors = entry.text.match(/def body_\d+\(.*\) raises Failure \{.*\} -> Bool:/g) ?? [];
+                assert.equal(visitors.length, row.name === cases[0].name ? 1 : 2, row.name);
+                assert.doesNotMatch(visitors[0], /imm make\b/);
+            }
             return runAll(rows);
         },
     });
@@ -426,17 +428,21 @@ test("a passed sequence dispatches once and transfers each owned item through a 
     const cases = [
         {
             name: "selected producer with a delivered owner",
-            source: `class Item {
+            source: `import { Arc } from "common:arc";
+import { Atomic } from "common:atomic";
+import { Sequence } from "lang:sequences";
+import { drop } from "lang:classes";
+class Item {
     n: int32;
-    ends: Shared<Atomic<int32>>;
-    constructor(n: int32, ends: owned<Shared<Atomic<int32>>>) { this.n = n; this.ends = move(ends); }
+    ends: Arc<Atomic<int32>>;
+    constructor(n: int32, ends: owned<Arc<Atomic<int32>>>) { this.n = n; this.ends = move(ends); }
     @drop end(this: mut<Item>): void { this.ends.value.store(this.ends.value.load() + 1); }
 }
-function* first(ends: owned<Shared<Atomic<int32>>>): Sequence<Item> {
-    yield new Item(1, copy(ends));
+function* first(ends: owned<Arc<Atomic<int32>>>): Sequence<Item> {
+    yield new Item(1, ends.clone());
     yield new Item(2, move(ends));
 }
-function* second(ends: owned<Shared<Atomic<int32>>>): Sequence<Item> {
+function* second(ends: owned<Arc<Atomic<int32>>>): Sequence<Item> {
     try { yield new Item(3, move(ends)); } finally { throw new Error("closed"); }
 }
 function* relay(xs: owned<Sequence<Item>>): Sequence<Item> { yield* move(xs); }
@@ -451,8 +457,8 @@ function read(xs: owned<Sequence<Item>>, stop: boolean): int32 {
     return sum;
 }
 export function run(other: boolean, stop: boolean): int32 {
-    const ends = new Shared<Atomic<int32>>(new Atomic<int32>(0));
-    const xs = other ? second(copy(ends)) : first(copy(ends));
+    const ends = new Arc<Atomic<int32>>(new Atomic<int32>(0));
+    const xs = other ? second(ends.clone()) : first(ends.clone());
     const value = read(relay(move(xs)), stop);
     return value * 10 + ends.value.load();
 }`,
@@ -464,24 +470,26 @@ export function run(other: boolean, stop: boolean): int32 {
             ].map(([other, stop, gives]) => ({ call: "run", with: [other, stop], gives })),
         },
     ];
-    const { counts } = await runSet(engine(), cases, { runAll });
-    assert.deepEqual(counts, { programs: 1, refused: 0, calls: 4 });
+    await runInstalledCases(cases[0].name, cases);
 });
 
 test("a recursive relay keeps the same consumer and closes every entered level", async () => {
     const cases = [
         {
             name: "recursive yield star",
-            source: `function* down(from: owned<int32>, ends: owned<Shared<Atomic<int32>>>): Sequence<int32> {
+            source: `import { Arc } from "common:arc";
+import { Atomic } from "common:atomic";
+import { Sequence } from "lang:sequences";
+function* down(from: owned<int32>, ends: owned<Arc<Atomic<int32>>>): Sequence<int32> {
     try {
-        if (from > 1) yield* down(from - 1, copy(ends));
+        if (from > 1) yield* down(from - 1, ends.clone());
         yield from;
     } finally { ends.value.store(ends.value.load() + 1); }
 }
 export function run(stop: int32): int32 {
-    const ends = new Shared<Atomic<int32>>(new Atomic<int32>(0));
+    const ends = new Arc<Atomic<int32>>(new Atomic<int32>(0));
     let sum: int32 = 0;
-    for (const item of down(1000, copy(ends))) {
+    for (const item of down(1000, ends.clone())) {
         sum += item;
         if (item === stop) break;
     }
@@ -493,15 +501,15 @@ export function run(stop: int32): int32 {
             ],
         },
     ];
-    const { counts } = await runSet(engine(), cases, { runAll });
-    assert.deepEqual(counts, { programs: 1, refused: 0, calls: 2 });
+    await runInstalledCases(cases[0].name, cases);
 });
 
 test("a consumer separates a failed visit from close and resumes the checked exit", async () => {
     const cases = [
         {
             name: "producer end before a pending return or throw",
-            source: `function* items(fail: owned<boolean>): Sequence<int32> {
+            source: `import { Sequence } from "lang:sequences";
+function* items(fail: owned<boolean>): Sequence<int32> {
     try { yield 1; yield 2; } finally { if (fail) throw new Error("end"); }
 }
 export function run(fail: boolean, mode: int32): int32 {
@@ -534,7 +542,8 @@ test("a consuming entry forwards the stop bit and follows Yield.closed through f
     write(
         folder,
         "main.ts",
-        `function* down(from: owned<int32>): Sequence<int32> {
+        `import { Sequence } from "lang:sequences";
+function* down(from: owned<int32>): Sequence<int32> {
     try {
         if (from === 0) return;
         yield from;
@@ -551,26 +560,21 @@ export function run(from: int32): int32 {
     const output = compileFolder(folder, { library: true });
     const file = output.files.find(file => file.path.endsWith("/main.mojo"));
     const module = file.path.replace(/\.mojo$/, "").replaceAll("/", ".");
-    assert.match(file.text, /def down_run\[Visit: def\(mut Loop, var Int32\) -> Bool\]/);
+    assert.match(file.text, /def down_run\[Visit: def\(NoneType, var Int32\) -> Bool\]/);
     write(
         output.folder,
         "use.mojo",
         `from ${module} import down, down_run
-from tsonic_runtime.loop import Loop
 from tsonic_runtime.fault import Failure
 
 def gather(start: Int32, stop: Int32) raises Failure -> Int32:
     var sum = Int32(0)
-    def visit(mut current: Loop, var item: Int32) {imm stop, mut} -> Bool:
+    def visit(current: NoneType, var item: Int32) {imm stop, mut} -> Bool:
         sum = sum * 10 + item
         return item != stop
-    var loop = Loop()
     var stopped = False
-    try:
-        down_run(down(start).leave(), loop, visit, stopped)
-        return -sum if stopped else sum
-    finally:
-        loop^.end()
+    down_run(down(start).leave(), NoneType(), visit, stopped)
+    return -sum if stopped else sum
 
 def main():
     try:

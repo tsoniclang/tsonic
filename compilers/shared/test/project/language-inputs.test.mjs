@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import * as api from "@tsonic/host";
-import { describe } from "../../bootstrap/statements.mjs";
+import { describe, stateFacts } from "../../bootstrap/statements.mjs";
 
 function begin(source, list, extra = {}) {
     const project = api.createProject(false);
@@ -496,6 +496,21 @@ test("transferable callables prove captures and cannot regain erased guarantees"
     contract(shape + job + `export function f():Job {const b=new Local();return () => b.area();}`, "SEND01");
 });
 
+test("a written signature selects the operator declaration without lending its facts to a namesake", () => {
+    const facts =
+        'native({ thread: "any", requires: "nothing", fails: false, reenters: false, receiver: { escapes: "no" } })';
+    const source = `attr(native({ category: "owner", release: "platform" }), { "clone()": ${facts} });
+        export declare class Counter implements Clone { [operators.clone](this: Counter): Counter; }`;
+    contract(source);
+    contract(source.replace('"clone()"', "clone"), "ATTR02");
+    contract(source.replace('"clone()"', '"clone(int32)"'), "ATTR02");
+    const both = source.replace("[operators.clone]", "clone(this: Counter): Counter; [operators.clone]");
+    contract(both, "ATTR02");
+    contract(both.replace('"clone()"', "clone"), "EXTERNAL01");
+    const distinct = source.replace("[operators.clone]", "clone(this: Counter, x: int32): Counter; [operators.clone]");
+    contract(distinct.replace('"clone()":', `clone: ${facts}, "clone()":`));
+});
+
 test("native evidence uses the directive, marker, member and parameter identities", () => {
     const select = `import { attr as mark, native as rules } from "lang:attributes";
         mark(rules({ category: "owner", release: "platform" }), {
@@ -550,6 +565,16 @@ test("a binding keeps the reader identity and checks the provider before use", (
         return project;
     }
     check(input(count));
+    function paired(source, arity, facts = {}) {
+        const project = input(source, facts, "string");
+        api.declareBinding(project, "size.shape", null, "size", "function", arity);
+        return project;
+    }
+    const mixed = count + "export function direct():string { return provider(); }";
+    check(paired(mixed, 0));
+    check(paired(mixed, 1), "EXTERNAL02");
+    check(paired(mixed.replace("direct():string", "direct():uint32"), 0), "refused");
+    check(paired(mixed, 0, { requires: undefined }), "UNSAFE01");
     const unknown = { thread: undefined, requires: undefined };
     check(input(count, unknown), "EXTERNAL02");
     check(input(count.replace("binds:", "fails:false, binds:"), unknown), "EXTERNAL02");
@@ -558,7 +583,10 @@ test("a binding keeps the reader identity and checks the provider before use", (
         export function read():uint32 { return provider(); }`;
     check(input(direct, unknown), "LINK10");
     check(input(direct, { thread: undefined }), "LINK10");
-    check(input(direct, { requires: undefined }), "LINK10");
+    check(input(direct, { requires: undefined }), "UNSAFE01");
+    const acknowledged = direct.replace("return provider()", "return unsafe(() => provider())");
+    check(input(acknowledged, { requires: undefined }));
+    check(input(acknowledged, unknown), "LINK10");
     check(input(count, { thread: "program", requires: undefined }), "EXTERNAL02");
     check(input(count, { thread: undefined, requires: { text: "Hold the lock" } }), "EXTERNAL02");
     check(input(count.replace("binds:", "reenters:false, binds:"), { ...unknown, reenters: true }), "EXTERNAL02");
@@ -575,6 +603,48 @@ test("a binding keeps the reader identity and checks the provider before use", (
         'function local():void {} attr(native({binds:local, thread:"any",requires:"nothing"})); declare function other():void;',
         "EXTERNAL02",
     );
+});
+
+test("a direct SDK member with no stated premise needs unsafe and still checks its slice", () => {
+    function receive(call, facts, mode = "mut<Slice<uint8>>") {
+        const project = begin(
+            `import { Socket } from "./net.cs";
+             export function read(s: Socket, data: ${mode}): int32 { return ${call}; }`,
+            ["lang:all"],
+        );
+        api.nativeEnding(project, ".cs");
+        api.mapModule(project, "app", "./net.cs", "native", "sockets");
+        describe(api, project, {
+            instance: "native",
+            module: "sockets",
+            native: "net.cs",
+            content: "1",
+            items: [
+                {
+                    id: "socket",
+                    name: "Socket",
+                    text: "export declare class Socket implements Copy",
+                    facts: { category: "handle" },
+                    members: [
+                        {
+                            id: "socket.receive",
+                            text: "Receive(data: mut<Slice<uint8>>, flags: int32): int32;",
+                            facts: { thread: "any", inputs: [{ escapes: "no" }, {}], ...facts },
+                        },
+                    ],
+                },
+            ],
+        });
+        return project;
+    }
+    const call = "s.Receive(data, 0)";
+    const checked = `unsafe(() => ${call})`;
+    check(receive(call), "UNSAFE01");
+    check(receive(checked));
+    check(receive(call, { requires: "nothing" }));
+    check(receive(checked, { thread: undefined }), "LINK10");
+    check(receive(checked, { inputs: [] }), "invalid");
+    check(receive(checked, {}, "Slice<uint8>"), "ACCESS01");
 });
 
 test("raw reader evidence is distinct from absence, unknown facts and an exact condition", () => {
@@ -697,7 +767,7 @@ test("a free declaration may select a public static native provider", () => {
 test("storage describes hidden class arguments only", () => {
     const source = `attr(native({category:"owner",release:"platform",types:[{takes:"any",storage:"pending"}]}));
         export declare class Box<T> {}`;
-    for (const mode of ["stored", "pending", "absent"]) {
+    for (const mode of ["stored", "pending", "exposed", "absent"]) {
         contract(source.replace("pending", mode));
     }
     contract(source.replace("pending", "unknown"), "ATTR03");
@@ -710,8 +780,41 @@ test("storage describes hidden class arguments only", () => {
     );
 });
 
+test("a generated worker refusal names the registration, transfer and thread-bound call", () => {
+    for (const thread of ["program", "any"]) {
+        const driver = `import { attr, native } from "lang:attributes";
+attr(native({ thread: "${thread}", requires: "nothing", fails: false, reenters: false }));
+declare function tied(): void;
+export function drive(job: owned<once<() => void>>): void {
+    /* 🦀 */ tied();
+    job();
+}
+export function drive(job: owned<once<() => Task<void>>>): void {}`;
+        const p = begin("export function main(): void {}", ["lang:all"], { "launch.ts": driver });
+        api.addDriver(p, "launch", "app", "launch.ts", "drive");
+        const result = api.checkSource(p);
+        const issue = result.issue;
+        const details = JSON.stringify([issue, result.diagnostics, result.limit]);
+        if (thread === "any") {
+            assert.ok(result.program, details);
+            continue;
+        }
+        assert.equal(result.program, null);
+        assert.deepEqual(result.diagnostics, []);
+        assert.deepEqual([issue?.code, issue?.field, issue?.module], ["IN10", "SEND01", "launch.ts"], details);
+        assert.equal(issue.site.site.path, "<generated driver>");
+        assert.match(issue.site.value, /drive\(move\(job\)\)/);
+        const related = issue.related;
+        assert.equal(related.site.path, "src/launch.ts");
+        assert.equal(related.site.line, 4);
+        assert.equal(related.site.column, "    /* 🦀 */ ".length);
+        assert.equal(related.value, "tied()");
+        assert.equal(driver.slice(related.site.start, related.site.end), related.value);
+    }
+});
+
 test("a reader cannot assign conflicting storage to one type position", () => {
-    for (const repeated of ["pending", "absent"]) {
+    for (const repeated of ["pending", "exposed", "absent"]) {
         const project = begin('import { Box } from "n"; export function f(b:Box<int32>):void {}', ["lang:all"]);
         api.mapModule(project, "app", "n", "lib", "n");
         api.describeModule(project, "lib", "n", "n", "1");
@@ -722,6 +825,10 @@ test("a reader cannot assign conflicting storage to one type position", () => {
         api.stateFact(project, "box", "type", 0, "storage", repeated);
         const issue = api.checkSource(project).issue;
         assert.deepEqual([issue?.code, issue?.field, issue?.item], ["IN10", "EXTERNAL02", "box"]);
+        assert.equal(issue.site.site.instance, "lib");
+        assert.equal(issue.site.site.module, "n");
+        assert.ok(issue.site.site.line !== null);
+        assert.ok(issue.site.value.length > 0);
     }
 });
 
@@ -780,4 +887,122 @@ test("a failed thread proof points to the type of the matching overload", () => 
         begin("function take<T extends Plain>():void {} export function run():void {take<string>();}", ["lang:all"]),
         "BOUND01",
     );
+});
+
+test("binds follows a public class through an alias even when its reader uses a private spelling", () => {
+    function input(arity) {
+        const project = begin(
+            `import { Box as provider } from "./box.cs";
+            attr(native({binds:provider, category:"handle", identity:true}), {
+                constructor:native({thread:"any", requires:"nothing"})
+            });
+            export declare class Holder implements Copy { constructor(value:owned<string>); }`,
+            ["lang:all"],
+        );
+        api.nativeEnding(project, ".cs");
+        api.mapModule(project, "app", "./box.cs", "native", "m");
+        api.describeModule(project, "native", "m", "box.cs", "1");
+        api.declareType(project, "box", "Box", "Box", "export declare class LocalBox implements Copy");
+        api.stateFact(project, "box", "whole", 0, "category", "handle");
+        api.stateFact(project, "box", "whole", 0, "identity", "yes");
+        api.declareMember(project, "init", "constructor", "constructor(value:string);");
+        stateFacts(api, project, "init", { thread: "any", requires: "nothing" });
+        api.declareBinding(project, "box.shape", null, "Box", "class", 0);
+        api.declareBinding(project, "init.shape", "Box", "constructor", "constructor", arity);
+        return project;
+    }
+    check(input(1));
+    check(input(2), "EXTERNAL02");
+});
+
+test("a native shape belongs solely to an authored binding", () => {
+    const facts = 'thread:"any", requires:"nothing", fails:false, reenters:false';
+    const callable = `attr(native({binds:host, ${facts}}));
+        export declare function count(n:uint32):uint32;
+        export function read():uint32 {return count(2);}`;
+    const owner = `attr(native({binds:host, category:"handle", identity:true}), {
+        constructor:native({${facts}}), read:native({${facts}}), make:native({${facts}})
+    }); export declare class Port implements Copy { constructor(i:uint32); read():uint32; static make(i:uint32):uint32; }`;
+    const fn = ["fn", null, "provider", "function", 1];
+    const cls = ["port", null, "provider", "class", 0];
+    const ctor = ["init", "provider", "constructor", "constructor", 1];
+    const method = ["read", "provider", "read", "method", 0];
+    const factory = ["make", "provider", "make", "static", 1];
+    function input(text, ...bindings) {
+        const project = begin(`import { provider as host } from "./x.js"; ${text}`, ["lang:all"]);
+        api.nativeEnding(project, ".js");
+        api.mapModule(project, "app", "./x.js", "native", "m");
+        api.describeModule(project, "native", "m", "x.js", "1");
+        for (const binding of bindings) {
+            api.declareBinding(project, ...binding);
+        }
+        return project;
+    }
+    const buffer = `attr(native({binds:host, category:"handle", device:true, encoded:true,
+        types:[{takes:"any",storage:"stored"}]}));
+        export declare class NativeBuffer<T extends Plain> implements Copy, ThreadBound {}`;
+    check(input(buffer, cls));
+    check(input(buffer.replace("device:true,", ""), cls), "EXTERNAL02");
+    check(input(buffer, fn), "EXTERNAL02");
+    check(input(callable.replace("binds:host", "binds:host, device:true"), fn));
+    check(input(callable.replace("binds:host", "binds:host, encoded:true"), fn), "EXTERNAL02");
+    check(input(callable, fn));
+    const empty = fn.with(0, "zero").with(4, 0);
+    check(input(callable, empty, fn));
+    check(input(callable, fn, empty));
+    check(input(callable, empty, fn.with(4, 2)), "EXTERNAL02");
+    const caller = callable.replace("binds:host", 'binds:host, executor:"caller"');
+    check(input(caller, fn), "EXTERNAL02");
+    check(input(caller, fn.with(4, 2)));
+    check(input(callable, cls), "EXTERNAL02");
+    check(input(callable, fn.with(4, 2)), "EXTERNAL02");
+    check(input("export function f():uint32 {return host(2);}", fn), "refused");
+    check(input("export function f(x:host):void {}", cls), "refused");
+    check(input(owner, cls, ctor, method, factory));
+    check(input(owner, cls, ctor.with(0, "default").with(4, 0), ctor, method, factory));
+    check(input(owner, cls, ctor, method.with(0, "more").with(4, 1), method, factory));
+    check(input(owner, cls, ctor, method, factory.with(0, "other").with(4, 2), factory));
+    check(input(owner, fn), "EXTERNAL02");
+    check(input(owner, cls, ctor, factory), "EXTERNAL02");
+    check(input(owner, cls, ctor.with(4, 0), method, factory), "EXTERNAL02");
+    check(input(owner, cls, ctor, method, factory.with(3, "method")), "EXTERNAL02");
+    check(input(callable.replace("binds:host", "binds:host.make"), cls, factory));
+    for (const bad of [fn.with(2, "different"), fn.with(0, "different"), method, fn.with(3, "unknown")]) {
+        const result = api.checkSource(input(callable, fn, bad));
+        assert.equal(result.program, null);
+        assert.equal(result.issue?.code, "IN10");
+        assert.equal(result.issue.field, "native binding");
+    }
+});
+
+test("a described type uses its public spelling for imports and its own identifier in the head", () => {
+    function input(name, local, request) {
+        const project = begin(
+            `import { ${request} as ProviderApi } from "foreign";
+            export function keep(x: ProviderApi): void {}`,
+            ["lang:all"],
+        );
+        api.mapModule(project, "app", "foreign", "sys", "foreign");
+        describe(api, project, {
+            instance: "sys",
+            module: "foreign",
+            native: "provider",
+            content: "1",
+            items: [
+                {
+                    id: "T",
+                    name,
+                    native: "Native.Type",
+                    text: "export declare class " + local,
+                    members: [],
+                    facts: { category: "owner", release: "platform" },
+                },
+            ],
+        });
+        return project;
+    }
+    for (const name of ["class", "type", "meter"]) {
+        check(input(name, "LocalType", name));
+        check(input(name, "LocalType", "LocalType"), "refused");
+    }
 });

@@ -1,3 +1,18 @@
+import {
+    type RuntimeRole,
+    roleTaskBackground,
+    roleTaskSuspend,
+    roleFailureHost,
+    roleFailureClaim,
+    roleMemoryList,
+    roleMemoryArray,
+    roleSimdPack,
+    roleSimdLanes,
+    roleSimdLoad,
+    roleSimdStore,
+    roleSimdGather,
+} from "@source/facts";
+
 import { TextIndex } from "@base/text/text-index";
 import { Uint32Vector, zeros } from "@base/identity/uint32-vector";
 import type { IdList } from "@base/identity/list";
@@ -5,7 +20,7 @@ import type { ExternalId, ExternalKey } from "@core/storage/key";
 import type { JavaScriptRequest } from "./request.js";
 import { appendRow, createList, type List, replaceRow, rowAt, rowCount } from "@platform/list";
 import type { External } from "@program/rows/boundary";
-import { Refusal, siteOf } from "@program/targets/refusal";
+import { Refusal } from "@program/targets/refusal";
 import type { Program } from "@program/rows/program";
 import { Supply } from "@program/targets/supply";
 import { type borrow, Error, type ImplicitlyCopyable, is, move, type mut, type uint32 } from "@platform/core";
@@ -15,7 +30,14 @@ import { ObjectShape, replaceable, type Shapes } from "../layout/model/shape.js"
 import type { FloatLiteral, Keyword, TextLiteral, TruthLiteral } from "../tree/literal.js";
 import { type Conversion, ConversionCheck, Conversions, convertSpread, present, unknown } from "./conversion.js";
 import { codeProvider, inBody } from "./diagnostic.js";
-import { allocatesResult, provided } from "../runtime/catalog.js";
+import {
+    type RuntimeFunction,
+    runtimeHost,
+    runtimeClaim,
+    runtimeSuspend,
+    runtimeCopyLanes,
+    runtimeStoreLanes,
+} from "../runtime/catalog.js";
 import { NativeValues } from "./native.js";
 
 // How a function without a body is called.
@@ -250,7 +272,7 @@ export function places(program: Program, external: External): uint32 {
 
 // The links of the functions that the output uses, in the order of their first use, and all classes of plain data.
 export class FunctionLinks {
-    rows: List<FunctionLink>;
+    private rows: List<FunctionLink>;
     private fields: List<FieldLink>;
     conversions: Conversions;
     // By function or field: the position of its first conversion.
@@ -499,14 +521,46 @@ function lendsTask(program: Program, external: External, native: NativeValues): 
     return false;
 }
 
-export function runtimeProblem(foreign: boolean, key: string | null): string | null {
-    if (foreign) {
+// The adapter supplies a selected frame or storage of the closed result shape.
+export function needsAdapter(key: RuntimeRole): boolean {
+    return (
+        roleTaskBackground.same(key) ||
+        roleMemoryList.same(key) ||
+        roleMemoryArray.same(key) ||
+        roleSimdLoad.same(key) ||
+        roleSimdGather.same(key)
+    );
+}
+
+// The command and the emitter both use the checked operation key.
+export function provided(key: RuntimeRole): RuntimeFunction | null {
+    if (roleSimdPack.same(key) || roleSimdLanes.same(key)) {
+        return runtimeCopyLanes;
+    }
+    if (roleSimdStore.same(key)) {
+        return runtimeStoreLanes;
+    }
+    if (roleFailureHost.same(key)) {
+        return runtimeHost;
+    }
+    if (roleFailureClaim.same(key)) {
+        return runtimeClaim;
+    }
+    if (roleTaskSuspend.same(key)) {
+        return runtimeSuspend;
+    }
+    return null;
+}
+
+export function runtimeProblem(external: External): string | null {
+    const key = external.rules.effects.runtime;
+    if (external.rules.effects.foreign !== null) {
         return "JavaScript cannot call a foreign archive";
     }
-    if (key === null || allocatesResult(key) || provided(key) !== null) {
+    if (key === null || needsAdapter(key) || provided(key) !== null) {
         return null;
     }
-    return concat("No JavaScript runtime operation for ", key);
+    return concat("No JavaScript runtime operation for ", key.key);
 }
 
 // The link of every function without a body that is used. The demand names the first use.
@@ -528,7 +582,7 @@ export function selectLinks(
         const id = used.at(position);
         const external = program.external(id);
         const effects = external.rules.effects;
-        const unsupported = runtimeProblem(effects.foreign !== null, effects.runtime);
+        const unsupported = runtimeProblem(external);
         if (unsupported !== null) {
             return providerRefusal(request, position, unsupported);
         }
@@ -539,6 +593,14 @@ export function selectLinks(
         let problem: string | null = null;
         if (found === null) {
             problem = " has no JavaScript provider";
+            for (let i: uint32 = 0; i < external.rules.parameterCount(); i += 1) {
+                const rule = external.rules.parameter(i);
+                const executor = rule.executor;
+                if (rule.calls.foreign && executor !== null && executor.fresh) {
+                    problem = " has no JavaScript provider to run a job on another thread";
+                    break;
+                }
+            }
         } else if (supply.repeated(position)) {
             problem = " has two links";
         } else {
@@ -565,6 +627,8 @@ export function selectLinks(
 // Reader and backend refusals use the same requesting operation.
 export function providerRefusal(request: JavaScriptRequest, position: uint32, message: string): Refusal {
     const demand = rowAt(request.selection.demand, request.providerUses.at(position));
-    const refusal = new Refusal(codeProvider, message, siteOf(request.program, demand.origin));
+    const issue = request.selection.providerIssue(request.program, demand, message);
+    let refusal = new Refusal(codeProvider, issue.reason, issue.site);
+    refusal.related = issue.related;
     return demand.body === null ? refusal : inBody(request.program, demand.body, refusal);
 }

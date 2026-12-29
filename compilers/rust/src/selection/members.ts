@@ -17,7 +17,7 @@ import { ItemNames, RoutineNames } from "../layout/layout.js";
 import { concat } from "../platform/format.js";
 import { RoutineName } from "../tree/routine.js";
 import type { OutputModules } from "./modules.js";
-import type { Report } from "./report.js";
+
 import { arrowName, closureName, functionName, RustNames } from "./names.js";
 
 // Nominal paths also occur in the pre-selection external-site contract.
@@ -82,12 +82,9 @@ export function structNames(program: Program, selected: Selected | null): Struct
     return move(names);
 }
 
-function owner(program: Program, instance: Instance, report: Report | null, structs: StructNames): string | null {
+function owner(program: Program, instance: Instance, structs: StructNames): string | null {
     const type = instance.application.owner;
     if (type === null) {
-        return null;
-    }
-    if (report !== null && report.supplies(program, type)) {
         return null;
     }
     const layout = program.classLayout(type);
@@ -123,10 +120,9 @@ function reserve(words: mut<RustNames>, instance: Instance, home: string | null,
 
 export function itemNames(program: Program, output: Selected, modules: OutputModules): ItemNames {
     const selection: borrow<Selection> = output.selection;
-    const report = output.report;
     const structs = structNames(program, output);
     let words = new RustNames();
-    let names = new RoutineNames(selection.bodies.instances);
+    let names = new RoutineNames(selection.bodies.instances, program.closures());
     for (let i: uint32 = 0; i < rowCount(selection.demand); i += 1) {
         const row = rowAt(selection.demand, i);
         const id = row.subject;
@@ -134,13 +130,15 @@ export function itemNames(program: Program, output: Selected, modules: OutputMod
             continue;
         }
         if (is<Id<ClosureKey>>(id)) {
-            words.occupy(modules.name(row.home), closureName(id));
+            const module = modules.name(row.home);
+            words.occupy(module, closureName(id));
+            names.place(id, concat("crate::", concat(module, concat("::", closureName(id)))));
         }
         if (!is<Id<InstanceKey>>(id)) {
             continue;
         }
         const instance: borrow<Instance> = program.instance(id);
-        reserve(words, instance, owner(program, instance, report, structs), functionName(id), modules.name(row.home));
+        reserve(words, instance, owner(program, instance, structs), functionName(id), modules.name(row.home));
     }
     for (let i: uint32 = 0; i < rowCount(selection.demand); i += 1) {
         const row = rowAt(selection.demand, i);
@@ -149,7 +147,7 @@ export function itemNames(program: Program, output: Selected, modules: OutputMod
             continue;
         }
         const instance: borrow<Instance> = program.instance(id);
-        const home = owner(program, instance, report, structs);
+        const home = owner(program, instance, structs);
         const module = modules.name(row.home);
         const name = words.claim(home === null ? module : home, spelling(instance));
         names.add(id, new RoutineName(module, functionName(id), home, name));

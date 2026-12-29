@@ -40,15 +40,15 @@ function dependencies(
         const file = jsonOf(readFileSync(join(real, "package.json"), "utf8"));
         const place = relative(application, real).replaceAll("\\", "/");
         const key = file.text("name") + "@" + file.text("version");
-        const instance = place.isEmpty ? key : key + ":" + place;
+        const instance = place.isEmpty() ? key : key + ":" + place;
         const known = found.get(instance);
-        const position = known === null ? rows.count : known;
+        const position = known === null ? rows.len() : known;
         if (known === null) {
             found.set(instance, position);
-            rows.add(new Installed(instance, real));
+            rows.push(new Installed(instance, real));
         }
         if (path !== real) {
-            rows[position].paths.add(path);
+            rows[position].paths.push(path);
         }
     }
 }

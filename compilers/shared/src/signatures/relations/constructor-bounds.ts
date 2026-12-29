@@ -1,6 +1,6 @@
+import { unmet, missingBound } from "./operator-bounds.js";
 // Whether a type constructor accepts what `typefn<[A, B]>` permits, and whether the arguments of `F<X>` fulfil its entries.
-import type { DiagnosticCode } from "../../diagnostics/detail.js";
-import { issueBOUND01, issueKIND02, issueSEND01 } from "../../diagnostics/codes.js";
+import { issueKIND02 } from "../../diagnostics/codes.js";
 import { chargeConformance } from "../../diagnostics/dimensions.js";
 import { Finding } from "../../diagnostics/finding.js";
 import type { Reports } from "../../diagnostics/reports.js";
@@ -14,33 +14,11 @@ import type { NodeId } from "../../syntax/nodes/node.js";
 import { IdList } from "../../base/identity/list.js";
 import { kindVariable, kindVoid, kindWildcard } from "../../types/domains/domains.js";
 import { type TypeId, type TypeRow, Variable } from "../../types/rows/type-rows.js";
-import { Filled, permitsValue, ThreadInput } from "../contracts/applications.js";
+import { Filled } from "../contracts/applications.js";
 import type { Headers } from "../contracts/completed.js";
 import { Application, ConstructorUse } from "../inputs/kinds.js";
-import { meetsShape } from "./shape-bounds.js";
 
 const asksMore = "It does not take every type that can be given to it here. Its bound asks for more.";
-
-// The first missing capability, also checked for arguments to a type constructor.
-function unmet(
-    bindings: Bindings,
-    headers: mut<Headers>,
-    filled: Filled,
-    site: Span,
-    reports: mut<Reports>,
-): DiagnosticCode | null {
-    if (!permitsValue(headers.types(), filled.parameter, filled.actual, reports, site)) {
-        return issueBOUND01;
-    }
-    const input = new ThreadInput(filled.actual, site);
-    if (!headers.permitsThreads(bindings.syntax(), filled.parameter, input, reports)) {
-        return issueSEND01;
-    }
-    if (headers.missing(filled, site, reports) !== null || reports.stopped()) {
-        return issueBOUND01;
-    }
-    return meetsShape(bindings, headers, filled, site, reports) ? null : issueBOUND01;
-}
 
 // A type constructor that is given for a type parameter.
 export class GivenConstructor implements ImplicitlyCopyable {
@@ -96,7 +74,7 @@ function misfit(
         if (reports.stopped()) {
             return null;
         }
-        const bound = headers.missing(filled, site, reports);
+        const bound = missingBound(bindings, headers, filled, site, reports);
         return bound ?? bindings.syntax().child(list, parameter === null ? slot : parameter.position);
     }
     return null;

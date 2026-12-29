@@ -11,19 +11,19 @@ class Cursor {
 
     constructor(text: string) {
         this.text = text;
-        this.at = text.start;
+        this.at = text.start();
         this.units = 0;
     }
 
     code(): uint32 | null {
-        return this.at.code;
+        return this.at.code();
     }
     offset(): uint32 {
         return this.units;
     }
 
     stands(wanted: uint32): boolean {
-        const code = this.at.code;
+        const code = this.at.code();
         return code !== null && code === wanted;
     }
 
@@ -35,7 +35,7 @@ class Cursor {
     }
 
     next(this: mut<Cursor>): void {
-        const code = this.at.code;
+        const code = this.at.code();
         const after = this.at.next();
         if (code === null || after === null) {
             return;
@@ -45,7 +45,7 @@ class Cursor {
     }
 
     take(this: mut<Cursor>, wanted: uint32): boolean {
-        const code = this.at.code;
+        const code = this.at.code();
         if (code === null || code !== wanted) {
             return false;
         }
@@ -55,7 +55,7 @@ class Cursor {
 
     skipSpace(this: mut<Cursor>): void {
         while (true) {
-            const code = this.at.code;
+            const code = this.at.code();
             if (code === null || (code !== 32 && code !== 9 && code !== 10 && code !== 13)) {
                 return;
             }
@@ -253,7 +253,7 @@ class Reader {
             if (item === null) {
                 return null;
             }
-            items.add(move(item));
+            items.push(move(item));
             more = this.follows(char("]").code);
         }
         if (this.wrong !== null) {
@@ -293,8 +293,8 @@ class Reader {
         if (name === null) {
             return false;
         }
-        if (fields.has(name.text)) {
-            this.wrong = new Wrong("SET02", name.at, `The field ${name.text} is there twice.`, copy(names[name.text]));
+        if (fields.containsKey(name.text)) {
+            this.wrong = new Wrong("SET02", name.at, `The field ${name.text} is there twice.`, names[name.text]);
             return false;
         }
         this.cursor.skipSpace();
@@ -325,7 +325,7 @@ class Reader {
                 this.cursor.next();
                 continue;
             }
-            parts.add(this.cursor.since(from));
+            parts.push(this.cursor.since(from));
             this.cursor.next();
             if (code === char('"').code) {
                 return new TextValue(parts.join(""), new Span(start, this.cursor.offset()));
@@ -334,7 +334,7 @@ class Reader {
             if (escaped === null) {
                 return null;
             }
-            parts.add(escaped);
+            parts.push(escaped);
             from = this.cursor.position();
         }
     }
@@ -364,7 +364,7 @@ class Reader {
                     ? null
                     : 0x10000 + ((first - 0xd800) << 10) + (second - 0xdc00);
         }
-        const text = code === null ? null : string.fromCode(code);
+        const text = code === null ? null : fromCode(code);
         if (text === null) {
             return this.refuseFrom(start, "This is the number of no character.");
         }
@@ -392,9 +392,9 @@ export function read(text: string): ObjectValue | Wrong {
     if (value !== null) {
         return move(value);
     }
-    const wrong = replace(reader.wrong, null);
+    const wrong = reader.wrong;
     if (wrong === null) {
         throw new Error("A failed read has no finding");
     }
-    return move(wrong);
+    return wrong;
 }

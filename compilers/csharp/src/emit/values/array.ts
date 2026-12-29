@@ -15,14 +15,14 @@ export function array(shapes: Shapes, rows: Body, row: ArrayBuild | ArrayFill, r
         return false;
     }
     const target = routine.slots[row.result.position].type;
-    if (!target.listForm.isEmpty && !is<ArrayFill>(row)) {
+    if (!target.listForm.isEmpty() && !is<ArrayFill>(row)) {
         let build = new CollectionCall(null, target.keyword, "Items");
         for (let i: uint32 = 0; i < row.elements.count; i += 1) {
             const item = whole(shapes, rows.taken(rows.at(row.elements, i)));
             if (item === null) {
                 return false;
             }
-            build.arguments.add(move(item));
+            build.arguments.push(move(item));
         }
         routine.add(new Assign(row.result.position, move(build)));
         return true;
@@ -45,7 +45,7 @@ export function array(shapes: Shapes, rows: Body, row: ArrayBuild | ArrayFill, r
         return true;
     }
     let create = new CollectionCall(null, type.keyword, "Create");
-    create.arguments.add(localLiteral(new Type("uint"), 0, count));
+    create.arguments.push(localLiteral(new Type("uint"), 0, count));
     let init = new Assign(row.result.position, move(create));
     init.install = true;
     routine.add(move(init));
@@ -60,8 +60,8 @@ export function array(shapes: Shapes, rows: Body, row: ArrayBuild | ArrayFill, r
         let place = new Reference(row.result.position);
         let index = new Member("literal", null);
         index.index = i;
-        index.inline = !type.inlineStorage.isEmpty;
-        place.fields.add(index);
+        index.inline = !type.inlineStorage.isEmpty();
+        place.fields.push(index);
         routine.add(new Assign(move(place), move(value)));
     }
     return true;

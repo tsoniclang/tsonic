@@ -79,7 +79,7 @@ export function dropBytes(list, count) {
     list.count = Math.max(0, list.count - count);
 }
 
-export function reserveBytes(list, count) {
+function reserveBytes(list, count) {
     if (count > list.data.length) {
         allocate(list, count);
     }
@@ -126,10 +126,6 @@ export function copyNumbers(data, start, end) {
 }
 export function bytesOfNumbers(list) {
     return makeBytes(Uint8Array.from(list));
-}
-
-export function liveCount(sequence) {
-    return sequence.count;
 }
 
 export function reserveAdditional(list, additional) {

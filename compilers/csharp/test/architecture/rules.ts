@@ -12,7 +12,7 @@ const program = [
 ];
 const general = ["@base/", "@platform/", "platform/format.ts"];
 
-// The rules of design/lld/01-output.md, sections 1 and 2.
+// The rules of design/hld/01-output.md, sections 1 and 2.
 export const rules: Rules = {
     folders: ["tree", "runtime", "printer", "layout", "selection", "emit", "project"],
     outside(source, target) {
@@ -26,36 +26,36 @@ export const rules: Rules = {
             return false;
         }
         const local = /^(tree|runtime)\//.test(source);
+        if (!local && (target === "@source/facts" || target === "lang:storage")) {
+            return true;
+        }
         return (local ? general : general.concat(program)).some(start => target.startsWith(start));
     },
     levels: [],
     choices: new Map([["Jump", "tree/statement.ts"]]),
 };
 
-export interface Listing {
-    readonly written: string[];
-    readonly planned: string[];
-    readonly open: string[];
-}
-
-// The files of the list in section 1. A folder without files there is open: it can contain any.
-export function listing(design: string): Listing {
-    const text = design.slice(design.indexOf("    src/\n")).split("\n\n")[0] ?? "";
-    const written: string[] = [],
-        planned: string[] = [],
-        folders: string[] = [],
-        path: string[] = [];
+// The hand-maintained inventory in part 1 covers files outside the paired compiler sources.
+export function listing(design: string): string[] {
+    const start = design.indexOf("\n    runtime/\n");
+    if (start === -1) {
+        throw new Error("Missing C# inventory in part 1");
+    }
+    const text = design.slice(start + 1).split("\n\n")[0] ?? "";
+    const files: string[] = [];
+    const path: string[] = [];
     for (const line of text.split("\n")) {
-        const [, space = "", name = ""] = line.match(/^( +)(\S+)/) ?? [];
-        path.length = (space.length - 4) / 2;
-        const full = [...path, name].join("");
+        const match = /^(    (?:  )*)(\S+)$/.exec(line);
+        if (!match || (match[1].length - 4) / 2 > path.length) {
+            throw new Error("Invalid inventory line " + line);
+        }
+        path.length = (match[1].length - 4) / 2;
+        const name = match[2];
         if (name.endsWith("/")) {
             path.push(name);
-            folders.push(full);
         } else {
-            (line.endsWith("(not written yet)") ? planned : written).push(full);
+            files.push(path.join("") + name);
         }
     }
-    const all = [...written, ...planned];
-    return { written, planned, open: folders.filter(folder => !all.some(file => file.startsWith(folder))) };
+    return files;
 }

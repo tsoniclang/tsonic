@@ -1,3 +1,4 @@
+import { retained } from "../adapters/roots.js";
 import { useTake } from "@core/bodies/verified";
 import { readSlot } from "./access.js";
 import { Id } from "@base/identity/id";
@@ -7,7 +8,7 @@ import { CallableConstant, type Constant } from "@core/storage/constant";
 import type { OperationId } from "@core/operations/operation";
 import type { Operand, Taken } from "@core/storage/place";
 import { constantSlot, isLoop, isTemporary, type SlotId, SlotUse } from "@core/storage/slot";
-import { Error, is, type mut, type uint32 } from "@platform/core";
+import { Error, type ImplicitlyCopyable, is, type mut, type uint32 } from "@platform/core";
 import type { PassingMode, TypeId } from "@types/rows/type-rows";
 import { runtimeForget, runtimeLend, type RuntimeName } from "../../runtime/catalog.js";
 import { scalar } from "../../layout/union.js";
@@ -81,19 +82,38 @@ export function taken(frame: mut<Frame>, source: Source, value: Taken): Expressi
     return is<Id<Constant>>(value) ? constantOperand(frame.link, source.program, value) : whole(frame, source, value);
 }
 
+// A verified operand together with the way its destination receives it.
+// A callable type, a signature and a projected place supply these facts independently.
+export class Argument implements ImplicitlyCopyable {
+    readonly value: Taken;
+    readonly type: TypeId;
+    readonly content: PassingMode;
+
+    constructor(value: Taken, type: TypeId, content: PassingMode) {
+        this.value = value;
+        this.type = type;
+        this.content = content;
+    }
+}
+
 // The value or place to store, before the destination takes its address.
 export function forStorage(
     frame: mut<Frame>,
     source: Source,
-    value: Taken,
-    type: TypeId,
-    content: PassingMode,
+    target: Argument,
+    destination: SlotId | null,
 ): ExpressionId {
+    const value = target.value;
+    const type = target.type;
+    const content = target.content;
     if (content.owned()) {
         return taken(frame, source, value);
     }
     if (is<Id<Constant>>(value)) {
-        return constantLoan(frame, source.program, value, type);
+        const confined =
+            destination !== null &&
+            source.layout.bits.confined(source.layout.selected.loans.nodes.slot(source.body, destination));
+        return constantLoan(frame, source.program, value, type, confined);
     }
     if (!heldAs(frame.link, type, content).same(heldValue)) {
         requireLoanType(frame.link, source.slot(value).type, type);
@@ -109,23 +129,20 @@ export function stored(
     type: TypeId,
     content: PassingMode,
 ): ExpressionId {
-    const given = forStorage(frame, source, value, type, content);
+    const given = forStorage(frame, source, new Argument(value, type, content), null);
     const held = heldAs(frame.link, type, content);
     return holding(frame.link, given, held);
 }
 
 // The input of a call: the place itself for a loan that is a pointer everywhere else.
-export function passed(
-    frame: mut<Frame>,
-    source: Source,
-    value: Taken,
-    type: TypeId,
-    content: PassingMode,
-): ExpressionId {
+export function passed(frame: mut<Frame>, source: Source, target: Argument, confined: boolean): ExpressionId {
+    const value = target.value;
+    const type = target.type;
+    const content = target.content;
     if (is<Id<Constant>>(value)) {
         return content.owned()
             ? constantOperand(frame.link, source.program, value)
-            : constantLoan(frame, source.program, value, type);
+            : constantLoan(frame, source.program, value, type, confined);
     }
     const given = content.owned() ? whole(frame, source, value) : slotValue(frame, source, value);
     if (heldAs(frame.link, type, content).same(heldValue)) {
@@ -367,7 +384,8 @@ export function finish(
     // A function gives the pointer of a loan, and everything else uses the place behind it.
     const row = source.slot(result);
     const held = heldAs(frame.link, row.type, row.content);
-    const place = behind(frame.link.tree, value, held);
+    const answer = retained(frame, source, id, row.type, value);
+    const place = behind(frame.link.tree, answer, held);
     give(frame, source, variables, result, new Result(place, false));
 }
 

@@ -89,13 +89,11 @@ pub fn counted_words(count: u32, name: &str) -> Option<i32> {
 }
 
 pub fn removals(count: i32) -> i32 {
-    // Removing an entry must preserve insertion order in the other buffer.
-    use tsonic_runtime::map;
-    let mut rows = map::new();
-    for i in 0..count { map::put(&mut rows, i, i & 127); }
+    let mut rows = HashMap::new();
+    for i in 0..count { rows.insert(i, i & 127); }
     let mut sum = 0;
-    for i in (0..count).step_by(2) { sum += map::take(&mut rows, i).unwrap_or(0); }
-    sum + i32::try_from(map::length(&rows)).unwrap()
+    for i in (0..count).step_by(2) { sum += rows.remove(&i).unwrap_or(0); }
+    sum + i32::try_from(rows.len()).unwrap()
 }
 
 enum Arm { Integer(i32), Truth(bool) }

@@ -1,5 +1,3 @@
-import { writeSubscriptions } from "./adapters/subscription.js";
-import type { FailurePlan } from "@program/targets/selection/failure";
 import type { Parameter } from "../tree/type.js";
 import { IdList } from "@base/identity/list";
 import { TextConstant } from "@core/storage/constant";
@@ -21,20 +19,16 @@ import { rowAt, rowCount } from "@platform/list";
 import { AliasItem, ConstantItem, FunctionItem } from "../tree/item.js";
 import { Deprecation } from "../tree/routine.js";
 import { concat } from "../platform/format.js";
-import { faultFile } from "../runtime/files.js";
-import { writeFault } from "./adapters/fault.js";
 import { Tree } from "../tree/tree.js";
 import { activation, frameOrigins } from "./types/activation.js";
 import { writeSubmissions } from "./adapters/kernel.js";
 import { writeClosure } from "./types/arrow.js";
 import { constantValue, writeMaker } from "./values/constant.js";
-import { CallbackTable } from "./types/callbacks.js";
 import { writeDispatch } from "./types/dispatch.js";
-import { writeFrames } from "./types/frames.js";
 import { Link, placeText } from "./frame/link.js";
 import { instanceBody } from "./routine.js";
+import { writeFrames } from "./types/frames.js";
 import { writeSequence } from "./types/sequence.js";
-import { writeStart } from "./types/driver.js";
 import { writeSteps } from "./releases/step.js";
 import { writeStruct } from "./types/struct.js";
 import { valueType } from "./types/typing.js";
@@ -66,13 +60,7 @@ function writeFunction(link: mut<Link>, program: Program, layout: Layout, id: In
         const code = waits
             ? activation(link, program, layout, body)
             : instanceBody(link, program, layout, id, new IdList<Parameter>());
-        const driver = link.names.driver;
-        if (driver === null || !driver.waiting || !id.same(driver.main)) {
-            link.item(new FunctionItem(name, code));
-        }
-        if (driver !== null && driver.synchronous && id.same(driver.main)) {
-            writeStart(link, driver);
-        }
+        link.item(new FunctionItem(name, code));
         if (host === null) {
             break;
         }
@@ -122,7 +110,6 @@ function writeStructs(
     names: OutputNames,
     module: ModuleId | null,
 ): void {
-    let callbacks = new CallbackTable();
     for (let position: uint32 = 0; position < names.structs.count(); position += 1) {
         const row = names.structs.row(position);
         const own = row.module;
@@ -137,7 +124,7 @@ function writeStructs(
                 link.struct(row.type);
             }
         } else if (dispatched(kind)) {
-            writeDispatch(link, row.type, callbacks);
+            writeDispatch(link, row.type);
         } else if (kind.same(kindSequence)) {
             writeSequence(link, row.type);
         } else if (kind.same(kindUnion)) {
@@ -157,10 +144,9 @@ function writeStructs(
         // Registering a signature can reach another descriptor. Link.struct interns every type once.
         for (let i: uint32 = 0; i < link.descriptors.count(); i += 1) {
             const type = link.descriptors.at(i);
-            writeDispatch(link, type, callbacks);
+            writeDispatch(link, type);
         }
     }
-    callbacks.write(link);
 }
 
 function finished(link: owned<Link>): Tree {
@@ -169,12 +155,6 @@ function finished(link: owned<Link>): Tree {
     const tree = move(link.tree);
     link.tree = move(empty);
     return move(tree);
-}
-
-export function emitFault(program: Program, layout: Layout, names: OutputNames, report: FailurePlan): Tree {
-    let link = new Link(program, layout, names, faultFile, false);
-    writeFault(link, report);
-    return finished(move(link));
 }
 
 export function prepareFrames(program: Program, layout: Layout, names: mut<OutputNames>, test: boolean): void {
@@ -238,18 +218,12 @@ export function emitTypes(
             link.struct(type);
         }
     }
-    writeSubscriptions(link);
+    if (names.frames.stepped(program, layout)) {
+        writeFrames(link);
+    }
     if (layout.steps.any()) {
         writeSteps(link);
     }
     writeStructs(link, program, layout, names, null);
-    return finished(move(link));
-}
-
-// Writes the module with a branch for each frame of the program.
-export function emitFrames(program: Program, layout: Layout, names: OutputNames, descriptors: mut<Descriptors>): Tree {
-    let link = new Link(program, layout, names, framesModule, descriptors.test);
-    writeFrames(link);
-    descriptors.collect(link);
     return finished(move(link));
 }

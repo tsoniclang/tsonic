@@ -1,3 +1,4 @@
+import type { ImplicitlyCopyable } from "@platform/core";
 import type { Adapter, Transport } from "./binding.js";
 import type { Deprecation } from "./attribute.js";
 import type { Operand } from "./expression.js";
@@ -16,6 +17,7 @@ export class Receiver {
 }
 
 export class Dispatch {
+    executor: string;
     slot: uint32 | null;
     receivers: Receiver[];
     kept: Set<uint32>;
@@ -30,6 +32,7 @@ export class Dispatch {
     managed: boolean;
 
     constructor(id: uint32, result: Type) {
+        this.executor = "";
         this.slot = null;
         this.receivers = [];
         this.kept = new Set<uint32>();
@@ -56,7 +59,42 @@ export class Data {
     }
 }
 
+export class RootRights implements ImplicitlyCopyable {
+    readonly name: string;
+    readonly stop: uint32;
+    readonly cancel: uint32;
+    readonly wake: uint32;
+    readonly notify: uint32;
+
+    constructor(name: string, stop: uint32, cancel: uint32, wake: uint32, notify: uint32) {
+        this.name = name;
+        this.stop = stop;
+        this.cancel = cancel;
+        this.wake = wake;
+        this.notify = notify;
+    }
+}
+
+export class RootCalls implements ImplicitlyCopyable {
+    report: uint32 | null;
+    readonly body: uint32;
+    readonly executor: string;
+    readonly answer: Type;
+    readonly present: uint32;
+    readonly rights: RootRights;
+
+    constructor(body: uint32, executor: string, answer: Type, present: uint32, rights: RootRights) {
+        this.body = body;
+        this.executor = executor;
+        this.answer = answer;
+        this.present = present;
+        this.rights = rights;
+        this.report = null;
+    }
+}
+
 export class Tree {
+    root: RootCalls | null;
     hosts: Map<uint32, Transport>;
     adapters: Adapter[];
     notes: Deprecation[];
@@ -67,6 +105,7 @@ export class Tree {
     methods: Routine[];
     dispatches: Dispatch[];
     constructor() {
+        this.root = null;
         this.hosts = new Map<uint32, Transport>();
         this.adapters = [];
         this.notes = [];

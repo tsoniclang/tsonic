@@ -1,3 +1,5 @@
+import { Sequence, AsyncSequence } from "lang:sequences";
+import { drop } from "lang:classes";
 import { print, sleep } from "./later.js";
 
 class Mark {

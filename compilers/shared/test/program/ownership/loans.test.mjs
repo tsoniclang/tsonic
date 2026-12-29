@@ -187,6 +187,24 @@ export function run(): void { let pair = new Pair(); part(pair); whole(pair); le
     assert.deepEqual(["part.p", "whole.p", "element.v"].map(flow.facts), [["changed"], ["replaced"], ["changed"]]);
 });
 
+test("taking a record apart preserves the source of each borrowed field, including an unnamed one", () => {
+    const flow = flowOf(
+        point +
+            `
+type Entry = { key: borrow<Point>; value: borrow<Point> };
+function read(p: Point): int32 { return p.x; }
+export function run(left: Point, right: Point): int32 {
+    const entry: Entry = { value: right, key: left };
+    const { value } = move(entry);
+    return read(value);
+}
+`,
+    );
+    const sources = flow.origins("read.p");
+    assert.ok(sources.includes("run.right"));
+    assert.ok(!sources.includes("run.left"));
+});
+
 test("the way into another object is marked", () => {
     const flow = flowOf(
         point +

@@ -13,6 +13,7 @@ import {
     writeFileSync,
 } from "node:fs";
 import { delimiter, dirname, join, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
 
 function compiler(env) {
     if (env.TSONIC_MOJO) {
@@ -84,55 +85,29 @@ function fixture(root, library) {
 }
 
 // Model the private dependency of an installed wrapper without adding it to the user's package.
-function privateRuntime(folder) {
+const librariesRoot = fileURLToPath(new URL("../../../libs/", import.meta.resolve("@tsonic/host/build")));
+
+// The application and the installed wrapper see one instance of the common driver.
+// The platform resolves the generated service from the common run through node_modules.
+function installDriver(folder, manifest, direct, service) {
     const wrapper = join(folder, "node_modules/@tsonic/mojo");
-    if (existsSync(join(wrapper, "package.json"))) {
-        return;
+    const common = install(folder, { tsonic: join(librariesRoot, "common") });
+    install(folder, { tsonic: join(librariesRoot, "platform/mojo") });
+    if (service) {
+        cpSync(resolve(service), join(folder, "node_modules/@tsonic/service"), { recursive: true });
     }
-    const runtime = join(wrapper, "node_modules/diagnostics");
-    mkdirSync(join(runtime, "src"), { recursive: true });
-    const failure = { module: "private:report", factory: "problem" };
-    const broker = {
-        module: "private:driver",
-        readyWhile: "interested",
-        handle: "handle",
-        wake: "signal",
-        wait: "poll",
-        cancel: "forget",
-        shutdown: "close",
-        idle: "elapsed",
-    };
-    const executor = {
-        module: "private:driver",
-        enter: "submit",
-        stop: "halt",
-        port: "inbox",
-        post: "publish",
-        run: "drain",
-        current: "running",
-        worker: "worker",
-        subscribe: "listen",
-        cancel: "retire",
-        microtask: "enqueue",
-        uncaught: "report",
-    };
-    writeFileSync(
-        join(wrapper, "package.json"),
-        JSON.stringify({
-            name: "@tsonic/mojo",
-            dependencies: { diagnostics: "1.0.0" },
-            tsonic: { target: "mojo", runtime: { package: "diagnostics", failure, broker, executor } },
-        }),
-    );
-    writeFileSync(join(runtime, "package.json"), JSON.stringify({ name: "diagnostics", version: "1.0.0" }));
-    writeFileSync(join(runtime, "tsonic.json"), JSON.stringify({ name: "private:", targets: ["mojo"] }));
-    cpSync(join(import.meta.dirname, "../command/driver.ts"), join(runtime, "src/driver.ts"));
-    cpSync(join(import.meta.dirname, "../command/report.ts"), join(runtime, "src/report.ts"));
+    if (!existsSync(join(wrapper, "package.json"))) {
+        mkdirSync(wrapper, { recursive: true });
+        const dependencies = { [common.name]: common.version };
+        writeFileSync(join(wrapper, "package.json"), JSON.stringify({ name: "@tsonic/mojo", dependencies }));
+    }
+    if (direct) {
+        (manifest.dependencies ??= {})[common.name] = common.version;
+    }
 }
 
-export function environment(folder, packages = [], { manifest = true, env = process.env } = {}) {
+export function environment(folder, packages = [], { manifest = true, env = process.env, common = false } = {}) {
     const tool = compiler(env);
-    privateRuntime(folder);
     const root = join(folder, ".pixi/envs/default"),
         libraries = join(root, "lib/mojo");
     for (const path of [join(root, "bin"), libraries, join(root, "conda-meta")]) {
@@ -148,6 +123,7 @@ export function environment(folder, packages = [], { manifest = true, env = proc
     }
     const file = join(folder, "package.json"),
         project = metadata(file);
+    installDriver(folder, project, common, env.TSONIC_SERVICE);
     let wanted = "";
     for (const row of packages) {
         if (row.tsonic !== undefined) {

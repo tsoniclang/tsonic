@@ -1,14 +1,22 @@
 /** [lld]
  * Data and work: Binder constraints and implication
+ * Index each operator requirement by the constrained binder and operation. Keep the ordered
+ * right type and result as type identities. The binder supplies the left type. Compare after
+ * substitution. Equal requirements share one proof. Distinct right types can coexist.
+ * Do not derive a scalar set, a copy right, a storage fact or a thread guarantee from this row.
+ * Record unconditional class declarations separately from trust. A checked declaration
+ * still needs the structural proof. A conditional promise still needs its premises.
  * Excludes: collecting source claims
  */
 
+import type { OperatorRequirement } from "../../names/declarations/core.js";
+import type { ImplicitlyCopyable } from "../../platform/core.js";
 import { design } from "../../design.js";
 import type { HiddenStorage } from "../../source/facts.js";
 import { type ThreadCapability, type TransferCapability } from "../../names/declarations/standard.js";
 import { type DeclarationId } from "../../names/declarations/declaration.js";
 import { ScalarSet } from "../builtins/open-numbers.js";
-import { type TypeId, type TypeRow } from "../rows/type-rows.js";
+import { type TypeId } from "../rows/type-rows.js";
 import { type borrow, type mut, type owned, type uint32 } from "../../platform/core.js";
 import { PairIndex } from "../../base/identity/pair-index.js";
 
@@ -28,8 +36,27 @@ export class ThreadPromise {
     }
 }
 
+export class OperatorBound implements ImplicitlyCopyable {
+    readonly requirement: OperatorRequirement;
+    readonly left: TypeId;
+    readonly right: TypeId;
+    readonly result: TypeId;
+
+    constructor(requirement: OperatorRequirement, left: TypeId, right: TypeId, result: TypeId) {
+        design();
+    }
+}
+
 export class TypeBounds {
     constructor() {
+        design();
+    }
+
+    declareOperator(this: mut<TypeBounds>, bound: OperatorBound): OperatorBound | null {
+        design();
+    }
+
+    operatorAt(left: TypeId, index: uint32): OperatorBound | null {
         design();
     }
 
@@ -86,10 +113,6 @@ export class TypeBounds {
     }
 
     plainBound(owner: DeclarationId, slot: uint32 | null): boolean {
-        design();
-    }
-
-    arbitrary(type: TypeRow): boolean {
         design();
     }
 
@@ -154,6 +177,14 @@ export class TypeBounds {
     }
 
     threadBoundClass(owner: DeclarationId): boolean {
+        design();
+    }
+
+    stateThread(this: mut<TypeBounds>, owner: DeclarationId, capability: ThreadCapability): void {
+        design();
+    }
+
+    statesThread(owner: DeclarationId, capability: ThreadCapability): boolean {
         design();
     }
 

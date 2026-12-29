@@ -34,30 +34,48 @@ See [native identities and omitted methods](06c-rustdoc.md) for publication of c
 
 - A name such as `std::fs` or `regex` is what Rust writes after `use`. Its first part is a dependency in the `Cargo.toml` of the package, under the name that it has there, or `std`, `core`, `alloc`. A `-` in the name of a crate is `_`, as in Rust.
 - `cargo metadata --format-version 1 --locked --offline` gives the crates with their versions, features and folders. It needs no output, because `Cargo.toml` stands in the root (R20). If `Cargo.lock` is missing when needed or a crate is absent, RUST_LINK names the dependency and says to run `cargo fetch`. Never fetch from the compiler.
-- **Identity:** the name, the version and the checksum of `Cargo.lock`. A crate from a folder has the content of its files.
+- **Identity:** the name, the version and the checksum of `Cargo.lock`. For a registry crate hash the cached `.crate` archive. Require the record Cargo wrote in `Cargo.lock` with that name, version, source and checksum together. The locked metadata supplies the package identities. Never infer a package from a checksum alone. For a folder or Git checkout hash its source files.
 - **Several versions.** Cargo can build two versions of one crate. A package gets the one that its own `Cargo.toml` names, and their types are different types, as for Rust.
 - The shared npm reader resolves Tsonic libraries through the importing package's `package.json` and `node_modules`. The import name comes from the selected package's `tsonic.json`. Preserve the npm instance even if a Cargo package has the same name. Pure Tsonic code needs no Cargo dependency.
-- A package with native Rust code ships its own `Cargo.toml` and Rust sources inside that npm package. For each such library used by the application, the user supplies a direct Cargo path dependency on the selected folder. Match the resolved path to that npm instance, including nested installs and workspace links. Use the dependency alias Cargo resolves in emitted paths. Cargo brings along the crate's native dependencies.
+- A package with native Rust code ships its own `Cargo.toml` and Rust sources inside that npm package. For each such library used by the application, the user supplies a direct Cargo path dependency on the selected folder. Match the resolved path to that npm instance, including nested installs and workspace links. Use the dependency alias Cargo resolves in emitted paths. Dependencies used only inside that crate stay transitive.
+- When a package imports a crate whose function, type or marker appears in the generated application, the application needs a direct edge to that crate. Match the producer's normal dependency by resolved Cargo package ID to an active, normal application dependency. Emit its local crate name, including a rename. A different version under the right name does not match.
+- If that edge is missing, report RUST_LINK at the provider declaration with `cargo add` using the producer's requirement, path or rename. For example, an application using the platform's `libc` calls needs `cargo add libc@0.2` even when it already depends on `platform_rust`.
 - For a missing or mismatched path, give RUST_LINK at the declaration with the exact command for the selected package. For example, `cargo add --path node_modules/@tsonic/platform-rust`. Use the shared command quoting for the actual relative path. Include an explicit alias when two instances need different names. Preserve the project manifest. A clean checkout supports metadata after `npm install` with a prepared Cargo lock and cache, before emission.
 
 ## 3. Reading
 
-**When a tool runs.** A program without Rust imports and native files starts
-no tool. Read the local project settings directly. An import resolved through Cargo counts
-as a Rust package import. Finding a Tsonic package through npm starts no Cargo tool.
-Use its locked offline graph on demand. Local source paths need no
-Cargo query. Reading a Tsonic source module
-alone needs no Rustdoc. For an imported Rust declaration `describe` reads
-the library, and for a reached native link `emit` reads that module.
-Both `check` and `build` obtain the signatures themselves, on demand.
-Neither compiles the generated program.
+**When a tool runs.** Cargo owns the local manifest, workspace inheritance,
+target paths and resolved dependency edges. Ask Cargo for manifest metadata
+offline and without resolving the graph for a plain program. This also applies
+to `check`. A source-only library needs no project manifest. Finding a Tsonic
+package through npm and reading local source files require no Cargo queries.
+
+Both `check` and `build` require Cargo and rustc. A program reaches the
+platform even without explicit imports. When either tool is missing, give one
+RUST_VERSION setup diagnostic naming the tool and the installation command
+`rustup toolchain install 1.98.1`. No manifest check can be skipped.
+A malformed manifest, a failed invocation and a missing required lock or crate
+are errors. None of them means the executable is absent.
+
+Resolve the locked offline graph on demand. For an imported Rust declaration
+`describe` reads the library. For a reached native link `emit` reads that module.
+Both `check` and `build` obtain signatures on demand. Neither compiles the
+generated program. Inspect an installed provider independently of the enclosing
+application workspace with an isolated manifest and lock under the inspection
+cache. Keep the resolved dependency identities. Do not edit either package
+or ask the user to exclude the provider.
+
+The two host bindings run argument vectors and return status and the original
+output streams. The Tsonic reader interprets Cargo and Rustdoc JSON once with
+`@tsonic/json`. It uses `common:fs` for temporary folders and `common:hash` for
+digests. Retain the locked graph, feature and cache checks below on both hosts.
 
 Before inspection, the reader checks the toolchain once per working
 folder. `toolVersion(folder, name)` in both hosts returns the output of
 `-V` for rustc, rustdoc or cargo, empty on failure. Honor RUSTC for
 rustc. Keep the minimum and version comparison in `reader/cargo`.
 Reading standard library metadata needs the compiler identity. For a
-crate or native file also require Cargo and Rustdoc. The actual signature
+crate or native file also require Rustdoc. The actual signature
 format remains a separate check on the document. Do not cache failures
 or let a probe for a different folder satisfy the check.
 
@@ -246,7 +264,15 @@ For example, a file reader with a direct error exit can use this form.
 - **Lifetimes.** Bind each native reference to the origins in the checked contract. Reborrow at the call, keep any borrowed result within those origins and materialize a pointer only for storage as in part 3. Keep native types such as `Iter<'a, i32>` parameterized over the actual loan. Never manufacture a `'static` reference from a local. If the relation cannot be expressed, leave it out with the reason, or give RUST_LINK for an incompatible declared link.
 - Hold the provider error until delivery to program code, even after an earlier observation. Use the message adapter once per the foreign results. Pass an existing Failure unchanged. Refuse a missing adapter at the use.
 - **Releases.** A Rust alias cannot implement a foreign trait for a foreign type. Keep the alias for the provider type. Only an owned native resource uses the runtime's transparent `Native<T>` in generated storage. Its Release runs `native(|| drop(value))` at the checked end. Native calls borrow its field or move it. Wrap a returned owner once. Map owned vectors in place with Rust's consuming iterator and collect, including a vector of NetworkRow. Require the same allocation and no element copy. Never cast a vector. For external classes use the shared copy answer. Values with an independent copy and handles keep their native form. Rust drops each copied claim once. An external link alone creates no language release duty, including under Option or in a list.
-- **Retained items.** Rust `Drop` cannot run a checked release schedule or return a close error. At selection refuse a native class with an owned part that needs planned release. Use the writer interface’s owned edges on the closed class, including private fields. Check the part, never the native owner’s own guard. A borrowed part imposes no such duty. Report RUST_LINK at the first selected native call on that class, otherwise at its Type demand. No output. Test a `Deque<T>` retaining three numbered owners with a tracing hook and popping one, and a sequence whose close can fail both as `T` and in a fixed field. Allow plain numbers.
+- **Type bounds and transfer.** In selection/arguments, a native bound checks
+  the closed Rust trait. It cannot establish that a value crosses the call.
+  Check a generic argument needing a planned end only when the signature
+  actually transfers such a value in an owned input. Follow owned edges,
+  stop at copied handles and retain the independent native class storage
+  check below. A key-only reserve<H,T>(scope, key) receives neither H nor T.
+  Test that a Send bound alone accepts T with a hook, a borrowed input
+  still accepts it and a by-value input with that obligation is refused.
+- **Retained items.** Rust `Drop` cannot run a checked release schedule or return a close error. At selection refuse a native class with an owned part that needs planned release. Use the writer interface’s owned edges on the closed class, including private fields. Check the part, never the native owner’s own guard. A borrowed part imposes no such duty. A copied handle retains its storage edges for escape and thread checks, but transfers no release duty to Rust Drop. Use the shared copied-handle fact. Report RUST_LINK at the first selected native call on that class, otherwise at its Type demand. No output. Test a `Deque<T>` retaining three numbered owners with a tracing hook and popping one, and a sequence whose close can fail both as `T` and in a fixed field. Allow plain numbers.
 - **Bounds.** Read selection.contents for the terminal type of each binding path and validate the actual instantiation, associated items and receiver. A generated wrapper needs its own evidence. For `f<string[]>(xs)` a consumed Vec of Text can be converted element by element. A borrowed Vec of String cannot point into a Vec of Text. Use a call-local conversion only under a checked read contract that neither retains nor returns any part of it.
 - **Threads.** Require both the source crossing proof and the native Send or Sync obligation. No blanket unsafe implementation for a source category. Transfer an owned message instead only if the provider contract admits that representation.
 
@@ -268,6 +294,7 @@ For example, a file reader with a direct error exit can use this form.
   The callback carries a Tsonic failure through `Result<T, tsonic_runtime::Failure>`.
   For an incompatible native error see part 6A §8.
 - Pass a callback failure unchanged where required. Use the exact call rule for the allowed lifetime and overlap.
+- For a callback with a selected caller executor input, use the executor declared by the native call. A callback retained beyond that call captures its own clone and lends it on each invocation. During-only callbacks borrow directly. Receiver and fresh job inputs keep their own executor conventions.
 - Move an owned callback into `Held` once. The native closure may call it repeatedly as allowed. Its last owner ends it on drop and reports a failed end to the loop. For `accepts: native` the native caller receives the failure.
 - A panic in the crate while a function of the program is running ends at the `native` around the outer call. A function of the program itself never panics.
 
@@ -381,6 +408,7 @@ The Rust reader describes provider signatures before checking. Keep its internal
 | a Task link omitting delivery or close failure permission in turn, with native Drop and plain completion as controls | selection |
 | a native file with a wrong input, result or error, and one that is missing | command |
 | native files: a failure, a result that comes later, a class with a constructor and methods, two functions with one name | command |
+| a package supplies a crate call to the application, a renamed edge, a mismatched version and a private transitive native dependency | command |
 | npm source-only dependency without Cargo files, nested npm instances, workspace path links, native dependency with a Cargo alias | command |
 | missing or wrong native dependency path gives RUST_LINK with the selected npm folder and quoted cargo add command, even with spaces | command |
 | a library with an optional feature that is off: a program that does not reach its file builds, one that does gets the sentence of section 8 | command |
@@ -398,6 +426,49 @@ The reader publishes declarations and link recipes in one traversal. The command
 
 ### Resolution and native comparisons
 
+For a native file, project each supported function, struct and inherent
+method twice when both descriptions are available. Retain one Rust link.
+Give its typed declaration and its binding shape distinct ids that
+resolve to this link. Shared selects the id at the import. Never infer
+authored facts from use.
+
+Read the binding shape from the native syntax before translating
+parameter and result types. A missing direct type, an unsupported
+bound or an omitted dependency cannot erase the shape. A direct
+import still receives the cause of the omission. Keep the same
+link and check its conversions at application. Never consume a
+partial conversion list as a complete call.
+
+Use a single storage fact for each hidden generic argument, pending
+for a future and stored for an owning container. A visible field
+already records the argument it holds. A constant parameter has no
+stored value. Do not invent a second field for a hidden argument.
+This applies to the standard wrappers as well. Only a declared
+handle can lend hidden storage from a copied receiver. With only
+Rust Copy evidence, omit the direct method that would lend it and
+retain its binding shape for the authored contract.
+
+Translate the receiver of a primitive method to the first argument
+of a static call. Use that same name for every origin in its result.
+For a scalar alias, follow the selected target's rustdoc definition
+through its defining standard crate. A private spelling of the same
+name supplies no evidence.
+
+A bare `impl Sized` argument of an authored binding accepts the
+caller's already sized representation directly. It does not determine
+a type for an ordinary import. A `Copy` bound requires both the source
+capability and the selected Rust implementation. For a callback,
+require the independent `Send` and lifetime evidence of its call form.
+
+Use the original signature for the shape. Count the formal inputs without
+the receiver. Publish a struct as a class of arity zero before its members.
+Use the same constructor decision as for its direct declaration. Preserve
+the distinction between a method and a static function. Trait methods,
+field projections, variadic promotions and alternate pointer conversions
+do not introduce another binding. Leave an unsupported or ambiguous
+signature unavailable. The writer must still check its conversion, safety
+and instantiated bounds before emitting the call.
+
 Keep native member names, including `File.from`, `value.delete` and `item.type`.
 Escape only reserved bindings, types and parameters with a trailing underscore.
 Contextual words stay unchanged, as do native paths. Project the constructor
@@ -405,6 +476,13 @@ from new with constructor syntax. Omit both sides of a collision. A trait method
 the qualified path of its implementation. A trait name used in a path
 must itself be public. A private type behind a public alias can use the
 alias. Keep the id of the aliased item when looking up the type.
+
+Publish a supported Rust trait as an interface head followed by one
+member per requirement in declaration order. Keep the Rust identity
+of each method and its dependencies. The requirement describes a
+signature. Only the concrete operation carries the native call facts.
+Omit the whole trait if one requirement lacks a form. A partial
+interface would erase an obligation.
 
 An input with a scalar type and default access has no retention fact.
 State retention on owned inputs. An owned generic input can transfer a

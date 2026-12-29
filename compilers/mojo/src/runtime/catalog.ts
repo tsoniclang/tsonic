@@ -13,7 +13,6 @@ import {
     listFile,
     sliceFile,
     objectFile,
-    loopFile,
     frameFile,
     poolFile,
     taskFile,
@@ -175,6 +174,7 @@ export const runtimeSkippedof = new RuntimeName(listFile, "skippedof", false);
 export const runtimeSkippedfrom = new RuntimeName(listFile, "skippedfrom", false);
 export const runtimeTailof = new RuntimeName(listFile, "tailof", false);
 export const runtimeSpentlist = new RuntimeName(listFile, "spentlist", false);
+export const runtimeNumericTable = new RuntimeName(listFile, "numerictable", false);
 export const runtimeChanged = new RuntimeName(listFile, "changed", false);
 
 export const runtimeViewlist = new RuntimeName(sliceFile, "viewlist", false);
@@ -205,11 +205,6 @@ export const runtimeAtomicCompare = new RuntimeName(placeFile, "atomiccompare", 
 export const runtimeAtomicExchange = new RuntimeName(placeFile, "atomicexchange", false);
 export const runtimeAtomicAdd = new RuntimeName(placeFile, "atomicadd", false);
 
-export const runtimeEndprogram = new RuntimeName(loopFile, "endprogram", false);
-export const runtimeLoop = new RuntimeName(loopFile, "Loop", false);
-export const runtimeCallbacks = new RuntimeName(loopFile, "callbacks", false);
-export const runtimeState = new RuntimeName(loopFile, "state", false);
-
 export const runtimeKeep = new RuntimeName(frameFile, "Keep", false);
 export const runtimeBase = new RuntimeName(frameFile, "Base", false);
 export const runtimeStep = new RuntimeName(frameFile, "Step", false);
@@ -234,7 +229,13 @@ export const runtimeRunframe = new RuntimeName(frameFile, "runframe", false);
 export const runtimeCloseframe = new RuntimeName(frameFile, "closeframe", false);
 export const runtimeWaits = new RuntimeName(frameFile, "waits", false);
 export const runtimeAsks = new RuntimeName(frameFile, "asks", false);
-export const runtimeBackground = new RuntimeName(frameFile, "background", false);
+export const runtimeRoot = new RuntimeName(frameFile, "Root", false);
+export const runtimeRootrights = new RuntimeName(frameFile, "rootrights", false);
+export const runtimeRetainroot = new RuntimeName(frameFile, "retainroot", false);
+export const runtimeBackgroundroot = new RuntimeName(frameFile, "backgroundroot", false);
+export const runtimePollroot = new RuntimeName(frameFile, "pollroot", false);
+export const runtimeEndroot = new RuntimeName(frameFile, "endroot", false);
+export const runtimeEndframe = new RuntimeName(frameFile, "endframe", false);
 export const runtimeReceived = new RuntimeName(frameFile, "received", false);
 export const runtimeArrived = new RuntimeName(frameFile, "arrived", false);
 export const runtimeTakeitem = new RuntimeName(frameFile, "takeitem", false);
@@ -249,16 +250,15 @@ export const runtimeNextitem = new RuntimeName(frameFile, "nextitem", false);
 export const runtimeNextitemlooped = new RuntimeName(frameFile, "nextitemlooped", false);
 export const runtimeEndsequence = new RuntimeName(frameFile, "endsequence", false);
 export const runtimeEndsequencelooped = new RuntimeName(frameFile, "endsequencelooped", false);
-export const runtimeAnswer = new RuntimeName(frameFile, "Answer", false);
-export const runtimePublication = new RuntimeName(poolFile, "Publication", false);
+export const runtimeDelivery = new RuntimeName(frameFile, "Delivery", false);
+export const runtimeSubscription = new RuntimeName(frameFile, "Subscription", false);
 export const runtimeFinishedJob = new RuntimeName(poolFile, "FinishedJob", false);
 export const runtimeOutcome = new RuntimeName(taskFile, "Outcome", false);
 export const runtimeTransfer = new RuntimeName(taskFile, "Transfer", false);
 export const runtimeReturned = new RuntimeName(taskFile, "Returned", false);
 export const runtimeThread = new RuntimeName(poolFile, "Thread", false);
 export const runtimeStartthread = new RuntimeName(poolFile, "startthread", true);
-export const runtimeAnswers = new RuntimeName(frameFile, "answers", true);
-export const runtimeFinish = new RuntimeName(frameFile, "finish", true);
+export const runtimeSubscribed = new RuntimeName(frameFile, "subscribed", false);
 
 export const runtimeSlots = new RuntimeName(slotsFile, "Slots", false);
 export const runtimeInterior = new RuntimeName(slotsFile, "Interior", false);
@@ -270,6 +270,7 @@ export const runtimeTakeslot = new RuntimeName(slotsFile, "takeslot", false);
 export const runtimeTransferslots = new RuntimeName(slotsFile, "transferslots", false);
 export const runtimeSlideslots = new RuntimeName(slotsFile, "slideslots", false);
 export const runtimeExclusivecell = new RuntimeName(slotsFile, "exclusivecell", false);
+export const runtimeConstantplace = new RuntimeName(placeFile, "constantplace", false);
 export const runtimeAccesscell = new RuntimeName(slotsFile, "accesscell", false);
 export const runtimeInspectcell = new RuntimeName(slotsFile, "inspectcell", false);
 

@@ -1,15 +1,19 @@
+import { emitText } from "./source.mjs";
+import { caseApi, shared } from "../support/adapter.mjs";
+import { emitClient, frameModule } from "../support/boundary/frame.mjs";
+import { temporaryDirectory } from "../support/temporary.mjs";
 import * as api from "@tsonic/rust";
 import { sourceProject } from "../support/adapter.mjs";
-import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
+import { mkdirSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
-import { tmpdir } from "node:os";
 import { runtime, execute, runClient } from "../support/build.mjs";
 import assert from "node:assert/strict";
 import test from "node:test";
 import { emit } from "./source.mjs";
 
 test("map updates check the actual key and evaluate the fallback only on a miss", () => {
-    const { project, diagnostic } = emit(`
+    const { project, diagnostic } = emit(`import { Map } from "common:collections";
+
 function read(fail: boolean): int32 { if (fail) throw new Error("fallback"); return 7; }
 export function run(k: int32, other: int32, fail: boolean): int32 {
     let m = new Map<int32, int32>();
@@ -77,7 +81,7 @@ impl Sink for Value {
     fn end(self: Box<Self>) -> Result<(), Failure> { Ok(()) }
 }
 fn main() -> std::process::ExitCode {
-    tsonic_runtime::start::run(|| {
+    tsonic_runtime::start::plain(|| {
         let input = Row::new(41);
         let output: Label = library::weigh(&input);
         assert_eq!(*output.get_grams(), 41);
@@ -100,7 +104,7 @@ export function width(value: {width:int32}): int32 {return value.width;}
 export function small(value: Parcel<int32>): int32 {return value.value;}
 export function large(value: Parcel<int64>): int64 {return value.value;}
 export function match(): int32 {return 1;}`;
-    const projects = [base, "export function extra(r:{zone:string}): string {return copy(r.zone);}\n" + base].map(
+    const projects = [base, "export function extra(r:{zone:string}): string {return r.zone.clone();}\n" + base].map(
         source => {
             const { project, diagnostic } = emit(source);
             assert.equal(diagnostic, null);
@@ -164,7 +168,7 @@ test("a repeated selection reports the second position and emits nothing", () =>
     const options = api.createOptions();
     api.selectEntry(options, 0);
     api.selectEntry(options, 0);
-    const { project, diagnostic } = api.emitRust(program, options);
+    const { project, diagnostic } = emitClient(program, options);
     assert.equal(project, null);
     assert.equal(diagnostic.code, "RUST_EXPORT");
     assert.match(diagnostic.message, /repeat|duplicate/i);
@@ -197,7 +201,7 @@ export function read(value:Box):int32 {return value.n;}`),
     assert.ok(program, JSON.stringify(diagnostics));
     const options = api.createOptions();
     api.programEntries(program).forEach((_, i) => api.selectEntry(options, i));
-    const { project, diagnostic } = api.emitRust(program, options);
+    const { project, diagnostic } = emitClient(program, options);
     assert.equal(diagnostic, null);
     const exports = Object.fromEntries(project.manifest.exports.map(e => [e.symbol, e.types[0]]));
     assert.match(exports.count, /::types::Label$/);
@@ -216,7 +220,8 @@ fn main() {
 });
 
 test("public sequences use aliases of the runtime type", () => {
-    const { project, diagnostic } = emit(`
+    const { project, diagnostic } = emit(`import { Sequence, AsyncSequence } from "lang:sequences";
+
 export type Steps = Sequence<int32>;
 export function* values(): Steps {yield 1;}
 export async function* later(): AsyncSequence<int32> {yield 2;}`);
@@ -235,18 +240,15 @@ test("selected public cases refuse kernels and preserve Rust wrapper types and c
         "modules/kernels/barriers:captured-choice",
         "concurrency/sequences/results-without-values:generator-of-an-interface-gives-nothing",
         "concurrency/sequences/results-without-values:async-generator-of-an-interface-gives-an-error",
-        "concurrency/threads/weak-after-release:generic-upgrade",
-        "loops/indexed:an-absent-value-is-tested-first",
     ];
     for (const { name, content } of await readCases(cases)) {
-        const { program, diagnostics } = api.checkSource(build(api, { ...projectOf(content), library: true }));
+        const { program, diagnostics } = api.checkSource(build(caseApi, { ...projectOf(content), library: true }));
         assert.ok(program, JSON.stringify(diagnostics));
         const options = api.createOptions();
-        const selected = name.includes("weak-after-release") ? "weak" : "run";
-        const index = api.programEntries(program).findIndex(e => e.name === selected);
+        const index = api.programEntries(program).findIndex(e => e.name === "run");
         assert.ok(index >= 0, name);
         api.selectEntry(options, index);
-        const { project, diagnostic } = api.emitRust(program, options);
+        const { project, diagnostic } = emitClient(program, options);
         if (name.startsWith("modules/")) {
             assert.equal(diagnostic.code, "RUST_LINK");
             assert.match(diagnostic.message, /GPU/);
@@ -255,14 +257,31 @@ test("selected public cases refuse kernels and preserve Rust wrapper types and c
         }
         assert.equal(diagnostic, null, name);
         const file = path => project.files.find(f => f.path === path).text;
-        if (selected === "weak") {
-            assert.doesNotMatch(file("tsonic_types.rs"), /impl tsonic_runtime::Release/);
-        } else if (name.startsWith("loops/")) {
-            assert.match(file("lib.rs"), /Option<&\(dyn .* \+ 'static\)>/);
-        } else {
-            assert.match(file("lib.rs"), /pub type Sequence_.*Sequence<::std::boxed::Box<dyn /);
-        }
+        assert.match(file("lib.rs"), /pub type Sequence_.*Sequence<::std::boxed::Box<dyn /);
     }
+});
+
+test("a nullable interface receiver uses the typed Rust trait reference", () => {
+    const { project, diagnostic } = emit(`
+interface Reader { read(): int32; }
+export function run(value: Reader | null): int32 {
+    if (value === null) return 0;
+    return value.read();
+}`);
+    assert.equal(diagnostic, null);
+    const file = project.files.find(f => f.path === "lib.rs");
+    assert.match(file.text, /Option<&\(dyn .* \+ 'static\)>/);
+});
+
+test("an upgrade of a generic weak reference produces no release for the borrowed input", () => {
+    const { project, diagnostic } = emit(`
+import { Weak } from "common:rc";
+function alive<T>(source: Weak<T>): boolean { return source.upgrade() !== null; }
+export function weak(source: Weak<int32>): boolean { return alive<int32>(source); }`);
+    assert.equal(diagnostic, null);
+    const file = project.files.find(f => f.path === "lib.rs");
+    assert.match(file.text, /pub fn weak\([^)]*: &/);
+    assert.doesNotMatch(file.text, /(?:TryRelease::try_release|Release::release)\(a0\)/);
 });
 
 test("loan union inputs and their variant table use the same public path", () => {
@@ -293,7 +312,8 @@ export function 𐐀():int32 { return 5; }`);
 });
 
 test("an explicit receiver inline mark suppresses the automatic hint", () => {
-    const { project, diagnostic } = emit(`
+    const { project, diagnostic } = emit(`import { attr, inline } from "lang:attributes";
+
 attr({ get: inline });
 class Count { get():int32 {return 1;} }
 export function run():int32 {return new Count().get();}`);
@@ -308,16 +328,16 @@ export function run():int32 {return new Count().get();}`);
 });
 
 test("an exported task finishes its initial read at call and stays on its loop thread", () => {
-    const { project, diagnostic } = emit(`
-        export async function bytes(s: string): Task<uint32> { return s.byteCount; }
+    const { project, diagnostic } = emitText(`
+        export async function bytes(s: string): Task<uint32> { return s.byteCount(); }
         export async function identity(n: int32): Task<int32> { return n; }
     `);
     assert.equal(diagnostic, null);
-    const dir = mkdtempSync(join(tmpdir(), "rust-future-"));
+    const dir = temporaryDirectory("rust-future-");
     for (const file of project.files) {
         const path = join(dir, file.path);
         mkdirSync(dirname(path), { recursive: true });
-        writeFileSync(path, file.text);
+        writeFileSync(path, file.text + (file.path === "lib.rs" && !project.frame ? frameModule : ""));
     }
     writeFileSync(
         join(dir, "Cargo.toml"),
@@ -342,8 +362,7 @@ tsonic_runtime = { path = ${JSON.stringify(runtime)} }
         `
 fn main() {
     let s = tsonic_runtime::Text::from("a😀");
-    assert!(exports::bytes(&s).is_err());
-    tsonic_runtime::start::finish(async {
+    exports::case_driver::finish(async {
         use tsonic_runtime::task::Delivery;
         assert!(matches!(exports::bytes(&s)?.wait().await, Delivery::Delivered(5)));
         Ok(())
@@ -355,7 +374,7 @@ fn main() {
     const released = client(
         `
 fn main() {
-    tsonic_runtime::start::finish(async {
+    exports::case_driver::finish(async {
         use tsonic_runtime::task::Delivery;
         let handle = { let s = tsonic_runtime::Text::from("local"); exports::bytes(&s)? };
         assert!(matches!(handle.wait().await, Delivery::Delivered(5)));
@@ -386,7 +405,7 @@ test("kernel demand names the first selected launch before Rust provider lookup"
     const first = modules.find(row => row.module === "entry.ts").text.indexOf("each(i");
     assert.ok(first >= 0);
     const { program, diagnostics } = api.checkSource(
-        build(api, { ...projectOf({ ...content, modules }), library: true }),
+        build(caseApi, { ...projectOf({ ...content, modules }), library: true }),
     );
     assert.ok(program, JSON.stringify(diagnostics));
     const names = api.programEntries(program).map(entry => entry.name);
@@ -395,7 +414,7 @@ test("kernel demand names the first selected launch before Rust provider lookup"
             const options = api.createOptions();
             options.test = testBuild;
             api.selectEntry(options, names.indexOf(name));
-            return api.emitRust(program, options);
+            return emitClient(program, options);
         };
         const cpu = select("cpu");
         assert.equal(cpu.diagnostic, null);
@@ -518,7 +537,8 @@ fn main() {
 });
 
 test("changing a planned public view twice leaves its one end with the caller", () => {
-    const { project, diagnostic } = emit(`
+    const { project, diagnostic } = emit(`import { drop } from "lang:classes";
+
 class View {
     ends: mut<int32, ends>;
     n: int32;
@@ -543,7 +563,8 @@ fn main() {
 });
 
 test("a finish duty warns through the public re-export and a consuming call satisfies it", () => {
-    const { project, diagnostic } = emit(`
+    const { project, diagnostic } = emitText(`import { finish } from "lang:classes";
+
 class Work {
     n: int32;
     constructor() { this.n = 1; }
@@ -565,8 +586,18 @@ fn main() {
     );
 });
 
-test("equal module paths in different packages qualify only the repeated public items", () => {
-    const source = sourceProject(false);
+test("equal module paths in different packages qualify only the repeated public items", async () => {
+    const { build } = await shared("current.mjs");
+    const { projectOf } = await shared("read.mjs");
+    const source = build(
+        caseApi,
+        projectOf({
+            modules: [],
+            roots: [],
+            library: true,
+            ambient: { alpha: ["lang:all"], beta: ["lang:all"] },
+        }),
+    );
     for (const [instance, path, value] of [
         ["alpha", "common", 10],
         ["beta", "common", 20],
@@ -593,7 +624,7 @@ ${extra}`),
         for (const i of order) {
             api.selectEntry(options, i);
         }
-        const { project, diagnostic } = api.emitRust(program, options);
+        const { project, diagnostic } = emitClient(program, options);
         assert.equal(diagnostic, null);
         assert.deepEqual(project.manifest.exports.map(e => e.symbol).sort(), [
             "other::main",
@@ -619,7 +650,8 @@ fn main() {
 });
 
 test("an interface read stays a trait reference when an implementation stores a loan", () => {
-    const { project, diagnostic } = emit(`
+    const { project, diagnostic } = emit(`import { drop } from "lang:classes";
+
 export interface Part { value(): int32; }
 class View implements Part {
     n: mut<int32>;
@@ -645,7 +677,7 @@ impl Part for Value {
     fn end(self: Box<Self>) -> Result<(), Failure> { Ok(()) }
 }
 fn main() {
-    tsonic_runtime::start::enter(|| {
+    library::case_driver::finish(async {
         assert_eq!(library::read(&Value)?, 41);
         assert_eq!(library::run()?, 2);
         Ok(())

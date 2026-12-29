@@ -17,6 +17,7 @@ export {
     executablePath,
     signalProcess,
     fileMask,
+    replaceMask,
     accountNumber,
     setNumber,
     setSupplementary,

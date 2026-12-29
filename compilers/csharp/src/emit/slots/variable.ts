@@ -11,11 +11,11 @@ import type { PassingMode } from "@types/rows/type-rows";
 import { Variable } from "../../tree/routine.js";
 import { Type } from "../../tree/type.js";
 
-export function mode(content: PassingMode): string {
+export function mode(content: PassingMode, interior: boolean): string {
     if (content.owned()) {
         return "";
     }
-    return content.mutable() ? "ref " : "in ";
+    return content.mutable() || interior ? "ref " : "in ";
 }
 
 export function variable(slot: Slot, type: Type, origins: ResultBinding, receiver: boolean): Variable {
@@ -33,7 +33,7 @@ export function parameter(type: Type, access: PassingMode, scope: uint32, bits: 
     slot.writableView = type.view && access.mutable();
     slot.borrowed = access.read() && type.keyword === "global::Tsonic.Runtime.Binding";
     const value = type.view || slot.borrowed || (access.read() && bits);
-    return new Variable(slot, value ? "" : mode(access), scope);
+    return new Variable(slot, value ? "" : mode(access, slot.interior), scope);
 }
 
 // The shared storage group has already joined the list owners and
@@ -49,7 +49,7 @@ export class ListInputs {
             const id = body.at<Slot>(body.inputs, i);
             const slot = body.slot(id);
             if (slot.content.read() && shapes.program.types.kind(slot.type).same(kindList)) {
-                reads.add(shapes.table.uses.group(shapes.selected.loans.nodes.slot(method, id)));
+                reads.insert(shapes.table.uses.group(shapes.selected.loans.nodes.slot(method, id)));
             }
         }
         this.reads = move(reads);
@@ -74,11 +74,12 @@ export class ListInputs {
             return type;
         }
         const item = type.viewItem;
-        const read = this.reads.has(group);
-        const range = read && needs.readProjection;
+        const read = this.reads.contains(group);
+        // The final body, including its frame and callers, decides whether
+        // the slice can become a call-bounded span in ordinary().
         const name = grows ? `global::System.Collections.Generic.List<${item}>` : `${item}[]`;
-        let result = new Type(range ? `Slice<${item}>` : read ? `global::System.ReadOnlySpan<${item}>` : name);
-        result.listForm = range ? "slice" : read ? "read" : grows ? "list" : "array";
+        let result = new Type(read ? `Slice<${item}>` : name);
+        result.listForm = read ? "slice" : grows ? "list" : "array";
         result.viewItem = item;
         result.view = read && is<InputSlot>(slot.role);
         result.block = !read;

@@ -1,26 +1,9 @@
+import { emitInstalled, generated, buildInstalled } from "../command/installed.mjs";
+import { limited } from "../support/build.mjs";
 import assert from "node:assert/strict";
-import { mkdirSync, writeFileSync } from "node:fs";
-import { dirname, join, resolve } from "node:path";
 import test from "node:test";
-import { runMojo, scratch } from "../support/build.mjs";
-import { turnSupport } from "../support/join.mjs";
 import { projectsOf } from "../support/emission.mjs";
-
-function runOutput(files, label, program) {
-    const dir = scratch(label);
-    for (const file of files) {
-        const path = join(dir, file.path);
-        mkdirSync(dirname(path), { recursive: true });
-        writeFileSync(path, file.text);
-    }
-    const main = join(dir, program === undefined ? "start.mojo" : "main.mojo");
-    if (program !== undefined) {
-        writeFileSync(main, program);
-    }
-    const result = runMojo(main, ["-I", resolve("dist/mojo")]);
-    assert.equal(result.code, 0, result.errors);
-    return result.out;
-}
+import { runOutput } from "../support/output.mjs";
 
 const source = `
 export function add(a: int32, b: int32, c: int32): int32 { return a + b * c; }
@@ -82,7 +65,8 @@ def main():
 });
 
 test("only stored fields supply origins to the running frame and the unopened inputs", () => {
-    const source = `
+    const source = `import { Sequence } from "lang:sequences";
+
 async function seed(n: int32): Task<int32> { return n; }
 export async function score(n: int32): Task<int32> {
     const first = await seed(n);
@@ -108,27 +92,27 @@ export function collect(n: int32): int32 {
     assert.match(entry, /var child: Space\[seed_frame\]/);
     assert.match(entry, /return score_step\(self, loop\)/);
     assert.match(entry, /struct generate_inputs\(Unopened\):/);
-    assert.match(entry, /struct generate_frame\[origin_r: ImmOrigin\]\(Stepped\):/);
-    assert.match(entry, /Keep\[Pointer\[List\[Int32\], Self.origin_r\]\]/);
+    assert.match(entry, /struct generate_frame\(Stepped\):/);
+    assert.match(entry, /var values: Keep\[List\[Int32\]\]/);
+    assert.doesNotMatch(entry, /Keep\[Pointer\[List\[Int32\]/);
     const out = runOutput(
         files,
         "frame-fields",
         `from tsonic_program.app.entry import score, collect
-from tsonic_runtime.frame import finish
-from tsonic_frames import newloop
+from tsonic_runtime.frame import pollframe, taketask
+from tsonic_types import stepframes, closeframes
 
 def main():
-    var loop = newloop()
+    var empty: NoneType = None
     try:
-        var pending = score(loop, 17)
-        print(finish(pending^, loop, "score"))
-        print(collect(loop, 17))
+        var pending = score(17)
+        var root = pending^.takeover(empty, closeframes)
+        if not pollframe(root, empty, stepframes):
+            print("unexpected suspension")
+        print(taketask[Int32](root, empty, closeframes))
+        print(collect(17))
     except failure:
         print("failed")
-    try:
-        loop^.end()
-    except failure:
-        print("failed to end")
 `,
     );
     assert.equal(out, "38\n19\n");
@@ -308,7 +292,8 @@ export function main(): void {
 });
 
 test("the native call result spans both handlers and each path ends both owners once", () => {
-    const source = `
+    const source = `import { drop } from "lang:classes";
+
 import { record as note, notes, apply } from "./boundary";
 class Ticket {
     n: int32;
@@ -330,7 +315,7 @@ function calculate(f: () => int32, x: int32): int32 {
 }
 function check(): void {
     const log = notes();
-    if (log.count !== 2 || log[0] !== 2 || log[1] !== 1) throw new Error("order");
+    if (log.len() !== 2 || log[0] !== 2 || log[1] !== 1) throw new Error("order");
 }
 export function main(): void {
     if (calculate(answer, 3) !== 8) throw new Error("value");
@@ -399,8 +384,9 @@ export function main(): void {
     assert.equal(runOutput(files, "ordered-cases"), "");
 });
 
-test("an index alternative keeps its extent beside another index and its native number", () => {
-    const source = `
+test("an index alternative keeps its extent beside another index and its native number", async () => {
+    const source = `import { Index } from "common:index";
+
 export type Index_2 = boolean | int32;
 type Both = Index<2> | Index<4> | uint32 | null;
 export function read(x: Both): int32 {
@@ -432,15 +418,18 @@ export function main(): void {
     if (!is<Index<2>>(back(widen(a))) || !flag(true)) throw new Error("back");
 }
 `;
-    const { files } = projectsOf({ source }).projects[0];
-    const code = files.map(f => f.text).join("\n");
+    const input = { "main.ts": source };
+    const app = await emitInstalled("index-alternatives", input);
+    const code = generated(app) + generated(app, "tsonic_types");
     assert.match(code, /\.payload\.isa\[Index_2\]\(\)/);
     assert.match(code, /\.payload\[Index_4\]\.value/);
     assert.equal(code.match(/struct Index_2\(/g)?.length, 1);
     assert.doesNotMatch(code, /tsonic_runtime\.arm|\.words|\.tag|Pointer\[|Unsafe/);
-    assert.equal(runOutput(files, "index-alternatives"), "");
-    const library = projectsOf({ source, library: true }).projects[0];
-    const types = library.files.find(f => f.path === "tsonic_types.mojo").text;
+    const result = limited(await buildInstalled(app, ["-O3"]), []);
+    assert.equal(result.code, 0, result.errors);
+    assert.equal(result.out, "");
+    const library = await emitInstalled("index-library", input, ["read", "flag", "Index_2"]);
+    const types = generated(library, "tsonic_types");
     assert.match(types, /struct Index_2\(.*\):\s+var payload: Variant\[/);
     assert.match(types, /struct Index_2_1\(.*\):\s+var value: UInt32/);
 });
@@ -480,6 +469,7 @@ test("ordered text parts retain widths, spelling, aliasing and failure order", (
 
 test("empty classes keep constructor effects and distinct nominal arms", () => {
     const source = `
+import { Copy } from "lang:capabilities";
 class First implements Copy {}
 class Second implements Copy {}
 class Counted {
@@ -490,9 +480,9 @@ export function main(): void {
     let count: uint32 = 0;
     const value = new Counted(count);
     let rows: First[] = [];
-    rows.add(new First());
-    rows.add(new First());
-    if (count !== 1 || rows.count !== 2 || !first(rows[1]) || first(new Second())) throw new Error("empty");
+    rows.push(new First());
+    rows.push(new First());
+    if (count !== 1 || rows.len() !== 2 || !first(rows[1]) || first(new Second())) throw new Error("empty");
 }
 `;
     const { files } = projectsOf({ source }).projects[0];
@@ -502,28 +492,29 @@ export function main(): void {
     assert.equal(runOutput(files, "empty-classes"), "");
 });
 
-test("byte ranges check the owning text before order, and UTF-8 decodes own their bytes", () => {
+test("byte ranges check the owning text before order, and UTF-8 decodes own their bytes", async () => {
     const source = `
+import { find, slice, start, end, fromBytes } from "common:text";
 function ranges(s: string, other: string): void {
-    const pos = s.find("π");
-    if (pos === null || s.slice(pos) !== "π🪴" || s.slice(s.start, pos) !== "a") throw new Error("range");
-    if (s.slice(s.end) !== "" || s.slice(pos, pos) !== "") throw new Error("empty");
-    if (s.slice(other.start, other.end) !== s) throw new Error("equal");
+    const pos = find(s, "π");
+    if (pos === null || slice(s, pos) !== "π🪴" || slice(s, start(s), pos) !== "a") throw new Error("range");
+    if (slice(s, end(s)) !== "" || slice(s, pos, pos) !== "") throw new Error("empty");
+    if (slice(s, start(other), end(other)) !== s) throw new Error("equal");
     let checked = false;
     const foreign = "another";
-    try { const part = s.slice(s.end, foreign.start); }
+    try { const part = slice(s, end(s), start(foreign)); }
     catch (error) { checked = error.message === "The position belongs to another text"; }
     if (!checked) throw new Error("foreign");
-    try { const part = s.slice(s.end, s.start); }
+    try { const part = slice(s, end(s), start(s)); }
     catch (error) { if (error.message === "The end is before the start") return; }
     throw new Error("order");
 }
 function decode(bytes: mut<uint8[]>): void {
-    const result = string.fromBytes(bytes);
+    const result = fromBytes(bytes);
     bytes[0] = 65;
     if (result === null || result !== "π") throw new Error("copy");
-    if (string.fromBytes(bytes.slice(1)) !== null) throw new Error("continuation");
-    const empty = string.fromBytes(bytes.slice(2));
+    if (fromBytes(bytes.slice(1)) !== null) throw new Error("continuation");
+    const empty = fromBytes(bytes.slice(2));
     if (empty === null || empty !== "") throw new Error("empty");
 }
 export function main(): void {
@@ -532,12 +523,13 @@ export function main(): void {
     decode(bytes);
 }
 `;
-    const { files } = projectsOf({ source }).projects[0];
-    const entry = files.find(f => f.path.endsWith("/entry.mojo")).text;
-    assert.equal(entry.match(/String\(from_utf8=/g)?.length, 1);
-    assert.equal(entry.match(/\[byte=/g)?.length, 2);
+    const app = await emitInstalled("text-range", { "main.ts": source });
+    const entry = generated(app);
+    assert.equal(entry.match(/fromBytes\(/g)?.length, 3, entry);
     assert.doesNotMatch(entry, /unsafe_from_utf8|import (?:sliceto|slicefrom|textfrombytes)\b/);
-    assert.equal(runOutput(files, "text-range"), "");
+    const result = limited(await buildInstalled(app, ["-O3"]), []);
+    assert.equal(result.code, 0, result.errors);
+    assert.equal(result.out, "");
 });
 
 test("typed interface receivers keep the chosen read origin across modules", () => {
@@ -552,10 +544,11 @@ test("typed interface receivers keep the chosen read origin across modules", () 
 export interface Source<T> { read(): T; }
 export function number(x: Source<int32>): int32 { return x.read(); }
 export function word(x: Source<string>): string { return x.read(); }
-export function count(x: Indexed<int32>): uint32 { return x.count(); }
+export function count(x: Slice<int32>): uint32 { return x.len(); }
 `;
     const entry = `
 import { type Source, number, word, count } from "./helpers.js";
+import { Copy } from "lang:capabilities";
 class Cell<T extends Copy> implements Source<T> {
     v: T;
     constructor(v: T) { this.v = v; }
@@ -584,7 +577,7 @@ export function main(): void {
     assert.doesNotMatch(code, /\b(?:known|objectof|knownview|viewobject|newobject)\b/);
     assert.match(code, /subject_0: Optional\[Pointer\[/);
     assert.match(code, /subject: Pointer\[/);
-    assert.match(code, /subject: Span\[/);
+    assert.match(code, /def count\(x: Span\[Int32, ImmUnsafeAnyOrigin\]\) -> UInt32:/);
     assert.equal(runOutput(files, "typed-receivers"), "");
 });
 
@@ -654,12 +647,12 @@ function subset(x: int32 | boolean | string): int32 | boolean {
 function size(x: int32[] | string | null): uint32 {
     if (x === null) return 0;
     if (is<string>(x)) return 1;
-    return x.count;
+    return x.len();
 }
 function through(x: int32[] | null): uint32 { return size(x); }
 function maybe(x: int32[] | null): uint32 {
     if (x === null) return 0;
-    return x.count;
+    return x.len();
 }
 function selected(x: int32[] | string | null): uint32 {
     if (is<string>(x)) return 1;
@@ -682,7 +675,8 @@ export function main(): void {
 });
 
 test("typed union cleanup consumes each explicit field on normal and failing exits", () => {
-    const source = `
+    const source = `import { drop, finish } from "lang:classes";
+
 import { record as note, notes } from "./boundary";
 class First {
     n: int32;
@@ -717,7 +711,7 @@ function finishLast(x: owned<First | Last>): void {
 }
 function check(n: int32): void {
     const events = notes();
-    if (events.count !== 1 || events[0] !== n) throw new Error("end count");
+    if (events.len() !== 1 || events[0] !== n) throw new Error("end count");
 }
 export function main(): void {
     use(extend(new First(1)), false);
@@ -726,7 +720,7 @@ export function main(): void {
     check(2);
     use(null, false);
     const empty = other(null);
-    if (empty !== null || notes().count !== 0) throw new Error("absence");
+    if (empty !== null || notes().len() !== 0) throw new Error("absence");
     let body = false;
     try { use(new Middle(3), true); } catch (e) { body = e.message === "body"; }
     if (!body) throw new Error("body failure");
@@ -747,7 +741,8 @@ export function main(): void {
 });
 
 test("typed union children keep reverse release order through a list", () => {
-    const source = `
+    const source = `import { drop } from "lang:classes";
+
 import { record as note, notes } from "./boundary";
 class Branch {
     id: int32;
@@ -764,7 +759,7 @@ function visit(root: owned<Branch | string | null>): void {
 export function main(): void {
     visit(new Branch(1, [new Branch(2, []), null, "text", new Branch(3, [new Branch(4, [])])]));
     const events = notes();
-    if (events.count !== 4 || events[0] !== 1 || events[1] !== 3 ||
+    if (events.len() !== 4 || events[0] !== 1 || events[1] !== 3 ||
         events[2] !== 4 || events[3] !== 2) throw new Error("order");
 }
 `;
@@ -776,7 +771,8 @@ export function main(): void {
 });
 
 test("recursive union owners stay in typed stacks through a branching release", () => {
-    const source = `
+    const source = `import { reference, drop } from "lang:classes";
+
 import { record as note, notes } from "./boundary";
 @reference
 class Node {
@@ -819,12 +815,12 @@ export function main(): void {
     if (root(tree) !== 1) throw new Error("root");
     consume(takeNode(move(tree)));
     const events = notes();
-    if (events.count !== 4 || events[0] !== 1 || events[1] !== 3 ||
+    if (events.len() !== 4 || events[0] !== 1 || events[1] !== 3 ||
         events[2] !== 4 || events[3] !== 2) throw new Error("order");
     chain();
     const trace = notes();
-    if (trace.count !== 32768) throw new Error("depth");
-    for (let i: uint32 = 0; i < trace.count; i += 1) {
+    if (trace.len() !== 32768) throw new Error("depth");
+    for (let i: uint32 = 0; i < trace.len(); i += 1) {
         if (trace[i] !== 32767 - int32(i)) throw new Error("chain order");
     }
 }
@@ -839,455 +835,4 @@ export function main(): void {
         /tsonic_runtime\.arm|\.words|UnionParts|\b(?:addressof|placeat|stepbox|unionarm|deferarm|Box|Releases)\b/,
     );
     assert.equal(runOutput(files, "pending-owners"), "");
-});
-
-test("native shared owners and weak observers agree on the last owner", () => {
-    const source = `
-class Item {
-    readonly text: string;
-    constructor(text: owned<string>) { this.text = move(text); }
-}
-function read(x: Shared<Item>): string { return copy(x.value.text); }
-function observe(x: Shared<Item>): Weak<Item> { return x.weak(); }
-function acquire(w: Weak<Item>): Shared<Item> | null { return w.upgrade(); }
-function release(x: owned<Shared<Item>>): void {}
-function retired(): Weak<string> {
-    const local = new Shared<string>("live");
-    return local.weak();
-}
-export function main(): void {
-    const first = new Shared<Item>(new Item("hello"));
-    const second = copy(first);
-    const weak = observe(first);
-    const other = copy(weak);
-    release(move(first));
-    if (read(second) !== "hello") throw new Error("copy");
-    const last = acquire(other);
-    if (last === null) throw new Error("early end");
-    release(move(second));
-    if (read(last) !== "hello") throw new Error("upgrade");
-    release(move(last));
-    if (acquire(weak) !== null || acquire(other) !== null) throw new Error("resurrection");
-    const stale = retired();
-    if (stale.upgrade() !== null) throw new Error("returned observer");
-}
-`;
-    const { files } = projectsOf({ source }).projects[0];
-    const code = files.map(f => f.text).join("\n");
-    assert.match(code, /ArcPointer\[Item\]/);
-    assert.match(code, /WeakPointer\[Item\]\(downgrade=/);
-    assert.match(code, /\.ptr\(\)\[\]\.text/);
-    assert.match(code, /\.try_upgrade\(\)/);
-    assert.doesNotMatch(code, /tsonic_runtime\.shared|\b(?:weakof|upgradeweak|sharedvalue|Counted|releaseshared)\b/);
-    assert.equal(runOutput(files, "arc-observers"), "");
-});
-
-test("native shared release calls the explicit end on the last owner", () => {
-    const source = `
-class Item {
-    state: Shared<Atomic<int32>>;
-    constructor(state: Shared<Atomic<int32>>) { this.state = copy(state); }
-    @drop close(this: mut<Item>): void {
-        const n = this.state.value.load();
-        this.state.value.store(n + 1);
-    }
-}
-function end(item: owned<Shared<Item>>): void {}
-export function main(): void {
-    const count = new Shared<Atomic<int32>>(new Atomic<int32>(0));
-    const original = new Shared<Item>(new Item(count));
-    const observer = original.weak();
-    const other = copy(original);
-    const last = observer.upgrade();
-    if (last === null) throw new Error("lost item");
-    end(move(original));
-    end(move(other));
-    if (count.value.load() !== 0) throw new Error("too soon");
-    end(move(last));
-    if (count.value.load() !== 1) throw new Error("drop count");
-    if (observer.upgrade() !== null) throw new Error("survived");
-}
-`;
-    const { files } = projectsOf({ source }).projects[0];
-    const code = files.map(f => f.text).join("\n");
-    assert.match(code, /ArcPointer\[Item\]/);
-    assert.match(code, /\.deinit_with\(Item\.release\)/);
-    assert.doesNotMatch(code, /tsonic_runtime\.shared|\b(?:weakof|upgradeweak|sharedvalue|Counted|releaseshared)\b/);
-    assert.equal(runOutput(files, "arc-last"), "");
-});
-
-test("weak upgrade stops before the last shared owner reports a failed end", () => {
-    const source = `
-import { record as note, notes } from "./boundary";
-import { later as tick } from "./turn";
-async function bad(): Task<void> {
-    try { await tick(); } finally { throw new Error("close"); }
-}
-class Item {
-    id: int32;
-    constructor(id: int32) { this.id = id; }
-    @drop close(this: mut<Item>): void {
-        note(this.id);
-        if (this.id === 42) { const t = bad(); }
-    }
-}
-function end(item: owned<Shared<Item>>): void {}
-export function main(): void {
-    const initial = new Shared<Item>(new Item(42));
-    const copyOfOwner = copy(initial);
-    const weak = initial.weak();
-    const other = copy(weak);
-    const last = other.upgrade();
-    if (last === null) throw new Error("lost item");
-    end(move(initial));
-    end(move(copyOfOwner));
-    if (last.value.id !== 42) throw new Error("bad item");
-    let failed = false;
-    try { end(move(last)); }
-    catch (e) {
-        if (e.message !== "close") throw move(e);
-        failed = true;
-    }
-    if (!failed) throw new Error("missing failure");
-    if (weak.upgrade() !== null || other.upgrade() !== null) throw new Error("survived");
-    const events = notes();
-    if (events.count !== 1 || events[0] !== 42) throw new Error("end count");
-}
-`;
-    const { files } = projectsOf({ source, boundary: true, turn: true }).projects[0];
-    const code = files.map(f => f.text).join("\n");
-    assert.match(code, /ArcPointer\[SharedCell_\d+\]/);
-    assert.match(code, /\.compare_exchange\(expected, desired\)/);
-    assert.match(code, /\.fetch_sub\(1\) == 1/);
-    assert.doesNotMatch(
-        code,
-        /tsonic_runtime\.shared|\b(?:weakof|upgradeweak|sharedvalue|Counted|releaseshared|stepshared|startshared)\b/,
-    );
-    assert.equal(runOutput([...files, { path: "support.mojo", text: turnSupport }], "arc-failure"), "");
-});
-
-for (const captures of [false, true]) {
-    test(`shared cells carry the origins of a stored callback into enclosing records (captures ${captures})`, () => {
-        const source = `
-class Job {
-    run: () => int32;
-    constructor(run: owned<() => int32>) { this.run = move(run); }
-}
-class Queue {
-    job: Shared<Job>;
-    constructor(job: owned<Shared<Job>>) { this.job = move(job); }
-}
-function take(job: owned<Queue>): void {
-    const observer = job.job.weak();
-    const last = observer.upgrade();
-    if (last === null || last.value.run() !== 41) throw new Error("callback");
-}
-export function main(): void {
-
-    ${captures ? "const answer: int32 = 41;" : ""}
-    const job = new Shared<Job>(new Job(${captures ? "move((): int32 => answer)" : "() => 41"}));
-    const weak = job.weak();
-    take(new Queue(move(job)));
-    if (weak.upgrade() !== null) throw new Error("expired");
-}
-`;
-        const { files } = projectsOf({ source }).projects[0];
-        const code = files.map(f => f.text).join("\n");
-        const check = captures ? assert.match : assert.doesNotMatch;
-        check(code, /struct SharedCell_\d+\[origin_r:/);
-        check(code, /struct SharedOwner_\d+\[origin_r:/);
-        assert.equal(runOutput(files, "arc-callback"), "");
-    });
-}
-
-test("a direct loan across a pending turn keeps its owner and the evaluated position", () => {
-    const source = `
-import { later as tick } from "./turn";
-class Pair { value: int32; constructor(n: int32) { this.value = n; } }
-class Holder { pair: Pair; constructor(n: int32) { this.pair = new Pair(n); } }
-function select(i: mut<uint32>): uint32 { const old = i; i += 1; return old; }
-async function field(row: owned<Holder>): Task<int32> {
-    const item: borrow<Pair> = row.pair;
-    await tick();
-    return item.value;
-}
-async function change(rows: owned<Pair[]>, initial: uint32): Task<int32> {
-    let i = initial;
-    let item: mut<Pair> = rows[select(i)];
-    if (i !== initial + 1) throw new Error("evaluation");
-    i = 0;
-    await tick();
-    item.value += 10;
-    if (i !== 0) throw new Error("repeated");
-    return rows[1].value;
-}
-export async function main(): Task<void> {
-    if (await field(new Holder(42)) !== 42) throw new Error("field");
-    if (await change([new Pair(3), new Pair(7)], 1) !== 17) throw new Error("change");
-    try { await change([new Pair(1)], 2); } catch (error) { return; }
-    throw new Error("missing bound");
-}
-`;
-    const { files } = projectsOf({ source, turn: true }).projects[0];
-    const code = files.map(f => f.text).join("\n");
-    assert.doesNotMatch(code, /Keep\[(?:Mutable)?Pointer\[Pair/);
-    assert.match(code, /frame\.row\.at\(\)\.pair\.value/);
-    assert.match(code, /frame\.rows\.at\(\)\[Int\(frame\.\w+\.at\(\)\)\]\.value/);
-    assert.equal(runOutput([...files, { path: "support.mojo", text: turnSupport }], "frame-place"), "");
-});
-
-test("a returned loan carries the selected position through a pending turn", () => {
-    const source = `
-import { later as tick } from "./turn";
-import { record as note, notes } from "./boundary";
-class Sample { value: int32; constructor(n: int32) { this.value = n; } }
-function position(i: uint32, tag: int32): uint32 { note(tag); return i; }
-function choose(rows: Sample[], i: uint32, other: boolean): borrow<Sample, rows> {
-    if (other) return rows[position(i + 1, 1)];
-    return rows[position(i, 2)];
-}
-function ordinary(rows: Sample[]): int32 {
-    const item: borrow<Sample> = choose(rows, 0, false);
-    return item.value;
-}
-async function through(rows: owned<Sample[]>, other: boolean): Task<int32> {
-    let i: uint32 = 0;
-    const item: borrow<Sample> = choose(rows, i, other);
-    i = 2;
-    await tick();
-    if (i !== 2) throw new Error("index variable");
-    return item.value;
-}
-export async function main(): Task<void> {
-    const samples: Sample[] = [new Sample(3), new Sample(6), new Sample(9)];
-    if (ordinary(samples) !== 3) throw new Error("ordinary loan");
-    if (await through(move(samples), true) !== 6) throw new Error("first return");
-    if (await through([new Sample(7)], false) !== 7) throw new Error("second return");
-    let failed = false;
-    try { await through([new Sample(1)], true); } catch (error) { failed = true; }
-    if (!failed) throw new Error("bound");
-    const tags = notes();
-    if (tags.count !== 4 || tags[0] !== 2 || tags[1] !== 1 || tags[2] !== 2 || tags[3] !== 1) throw new Error("evaluation");
-}
-`;
-    const { files } = projectsOf({ source, boundary: true, turn: true }).projects[0];
-    const code = files.map(f => f.text).join("\n");
-    assert.match(code, /def choose_position\(.*\) raises Failure -> UInt32:/);
-    assert.match(code, /def choose\(.*\) raises Failure -> Pointer\[Sample/);
-    assert.match(code, /var item: Keep\[UInt32\]/);
-    assert.match(code, /frame\.item\.fill\(choose_position\(/);
-    assert.match(code, /frame\.rows\.at\(\)\[Int\(frame\.item\.at\(\)\)\]\.value/);
-    assert.doesNotMatch(code, /Keep\[Pointer\[Sample/);
-    assert.equal(runOutput([...files, { path: "support.mojo", text: turnSupport }], "returned-place"), "");
-});
-
-test("a returned loan crosses two forwarding calls that reorder inputs", () => {
-    const source = `
-import { later as tick } from "./turn";
-class Pair { value: int32; constructor(x: int32) { this.value = x; } }
-function pick(xs: Pair[], i: uint32): borrow<Pair, xs> { return xs[i]; }
-function forward(n: uint32, rows: Pair[]): borrow<Pair, rows> { return pick(rows, n + 1); }
-function relay(rows: Pair[], base: uint32): borrow<Pair, rows> { return forward(base, rows); }
-function ordinary(rows: Pair[]): int32 {
-    const item: borrow<Pair> = relay(rows, 0);
-    return item.value;
-}
-async function wait(rows: owned<Pair[]>): Task<int32> {
-    const item: borrow<Pair> = relay(rows, 0);
-    await tick();
-    return item.value;
-}
-export async function main(): Task<void> {
-    const list: Pair[] = [new Pair(1), new Pair(2)];
-    if (ordinary(list) !== 2) throw new Error("ordinary");
-    if (await wait(move(list)) !== 2) throw new Error("forwarded");
-    try { await wait([new Pair(1)]); } catch (error) { return; }
-    throw new Error("missing bound");
-}
-`;
-    const { files } = projectsOf({ source, turn: true }).projects[0];
-    const code = files.map(f => f.text).join("\n");
-    for (const name of ["relay", "forward", "pick"]) {
-        assert.match(code, new RegExp(`def ${name}_position\\(.*\\) raises Failure -> UInt32:`));
-    }
-    assert.match(code, /frame\.item\.fill\(relay_position\(/);
-    assert.doesNotMatch(code, /Keep\[Pointer\[Pair/);
-    assert.equal(runOutput([...files, { path: "support.mojo", text: turnSupport }], "forwarded-place"), "");
-});
-
-test("a later failing cleanup discards the returned owner once", () => {
-    const source = `
-import { record as note, notes } from "./boundary";
-import { later as tick } from "./turn";
-async function pending(): Task<void> {
-    try { await tick(); } finally { throw new Error("outer"); }
-}
-class Entry {
-    readonly n: int32;
-    constructor(n: int32) { this.n = n; }
-    @drop end(this: mut<Entry>): void { note(this.n); }
-}
-class Outer {
-    readonly fail: boolean;
-    constructor(fail: boolean) { this.fail = fail; }
-    @drop end(this: mut<Outer>): void {
-        note(2);
-        if (this.fail) { const closing = pending(); }
-    }
-}
-function produce(fail: boolean): Entry {
-    const outer = new Outer(fail);
-    const inner = new Entry(1);
-    return new Entry(3);
-}
-function consume(fail: boolean): void {
-    const item = produce(fail);
-    note(4);
-    if (item.n !== 3) throw new Error("result");
-}
-export function main(): void {
-    consume(false);
-    const ok = notes();
-    if (ok.count !== 4 || ok[0] !== 1 || ok[1] !== 2 || ok[2] !== 4 || ok[3] !== 3) throw new Error("success");
-    let caught = false;
-    try { consume(true); } catch (error) { caught = error.message === "outer"; }
-    const failed = notes();
-    if (!caught || failed.count !== 3 || failed[0] !== 1 || failed[1] !== 2 || failed[2] !== 3) throw new Error("failure");
-}
-`;
-    const { files } = projectsOf({ source, boundary: true, turn: true }).projects[0];
-    assert.equal(runOutput([...files, { path: "support.mojo", text: turnSupport }], "lose-late"), "");
-});
-
-test("indirect mutable elements restore the list before result and failure", () => {
-    const source = `
-type Change = (a: mut<int32>, b: mut<int32>) => int32;
-type Action = (a: mut<int32>, b: mut<int32>) => void;
-function change(a: mut<int32>, b: mut<int32>): int32 {
-    a += 1; b += a; return b;
-}
-function fail(a: mut<int32>, b: mut<int32>): void {
-    a += 2; b -= 3; throw new Error("changed");
-}
-function left(xs: mut<int32[]>, f: Change): int32 { return f(xs[0], xs[1]); }
-function right(xs: mut<int32[]>, f: Change): int32 { return f(xs[1], xs[0]); }
-function stop(xs: mut<int32[]>, f: Action): void { f(xs[0], xs[1]); }
-export function main(): void {
-    let xs: int32[] = [5,6];
-    if (left(xs, change) !== 12 || xs[0] !== 6 || xs[1] !== 12) throw new Error("left");
-    if (right(xs, change) !== 19 || xs[0] !== 19 || xs[1] !== 13) throw new Error("right");
-    let ys: int32[] = [2,5,17];
-    if (left(ys, change) !== 8 || ys[0] !== 3 || ys[1] !== 8 || ys[2] !== 17) throw new Error("middle");
-    let caught: int32 = 0;
-    try { stop(ys, fail); } catch (e) {
-        if (e.message === "changed" && ys.count === 3 && ys[0] === 5 && ys[1] === 5 && ys[2] === 17) caught += 1;
-    }
-    let short: int32[] = [6];
-    try { stop(short, fail); } catch (e) { if (short.count === 1 && short[0] === 6) caught += 2; }
-    if (caught !== 3) throw new Error("restoration");
-}
-`;
-    const { files } = projectsOf({ source }).projects[0];
-    const entry = files.find(f => f.path.endsWith("/entry.mojo")).text;
-    assert.equal((entry.match(/\.swap_elements\(/g) ?? []).length, 6, entry);
-    assert.match(entry, /\.pop\(\)[\s\S]*\.call\([\s\S]*finally:[\s\S]*\.append\([\s\S]*\.swap_elements\(/);
-    assert.doesNotMatch(entry, /lend(?:mut)?\(|unsafe_origin_cast/);
-    assert.equal(runOutput(files, "indirect-elements"), "");
-});
-
-test("indirect changes exclude a third live loan to the last list element", () => {
-    const source = `
-function update(a: mut<int32>, b: mut<int32>): void { a += 1; b += 2; }
-function withLoan(xs: mut<int32[]>, f: (a: mut<int32>, b: mut<int32>) => void): int32 {
-    const held: borrow<int32> = xs[2];
-    f(xs[0], xs[1]);
-    return held;
-}
-export function main(): void {
-    let xs: int32[] = [1,2,3];
-    if (withLoan(xs, update) !== 3) throw new Error("last");
-}
-`;
-    const { files } = projectsOf({ source }).projects[0];
-    const entry = files.find(f => f.path.endsWith("/entry.mojo")).text;
-    assert.doesNotMatch(entry, /\.swap_elements\(|\.pop\(/);
-});
-
-test("indirect mutable strings move back without a copy of the list", () => {
-    const source = `
-function update(a: mut<string>, b: mut<string>): void { a += "x"; b += "y"; }
-function apply(xs: mut<string[]>, f: (a: mut<string>, b: mut<string>) => void): void { f(xs[1], xs[0]); }
-export function main(): void {
-    let xs: string[] = ["a","b","c"];
-    apply(xs, update);
-    if (xs[0] !== "ay" || xs[1] !== "bx" || xs[2] !== "c") throw new Error("values");
-}
-`;
-    const { files } = projectsOf({ source }).projects[0];
-    const entry = files.find(f => f.path.endsWith("/entry.mojo")).text;
-    assert.match(entry, /\.append\(\w+\^\)/);
-    assert.equal(runOutput(files, "indirect-strings"), "");
-});
-
-test("UTF-8 positions accept the end and enforce byte boundaries and text ownership", () => {
-    const source = `
-function check(s: string, equal: string, different: string): void {
-    const b = s.at8(5);
-    const end = s.at8(6);
-    if (b === null || end === null) throw new Error("boundaries");
-    if (s.offset8(b) !== 5 || s.offset16(b) !== 3 || s.slice(b) !== "b") throw new Error("b");
-    if (s.offset8(end) !== 6 || end !== s.end || equal.offset8(b) !== 5) throw new Error("end");
-    const first = s.at8(0);
-    if (first === null || first !== s.start || s.at8(1) === null) throw new Error("start");
-    if (s.at8(2) !== null || s.at8(3) !== null || s.at8(4) !== null) throw new Error("continuation");
-    if (s.at8(7) !== null || s.at8(4294967295) !== null) throw new Error("outside");
-    try { const value = different.offset8(end); }
-    catch (e) { return; }
-    throw new Error("foreign");
-}
-export function main(): void { check("a😀b", "a😀" + "b", "a😀c"); }
-`;
-    const { files } = projectsOf({ source }).projects[0];
-    const entry = files.find(f => f.path.endsWith("/entry.mojo")).text;
-    assert.match(entry, /\.is_codepoint_boundary\(/);
-    assert.doesNotMatch(entry, /textbytes\(/);
-    assert.equal(runOutput(files, "byte-positions"), "");
-});
-
-test("closed function choices keep only their number through a record", () => {
-    const source = `type Apply = (n: int32) => int32;
-class Action {
-    f: Apply;
-    constructor(f: owned<Apply>) { this.f = move(f); }
-}
-function triple(n: int32): int32 { return n * 3; }
-function choose(first: boolean): Apply {
-    if (first) return triple;
-    return (x: int32): int32 => x + 1;
-}
-export function main(): void {
-    const a = new Action(choose(true));
-    const b = new Action(choose(false));
-    if (a.f(5) !== 15 || b.f(5) !== 6) throw new Error("function number");
-}`;
-    const { files } = projectsOf({ source }).projects[0];
-    const types = files.find(file => file.path === "tsonic_types.mojo").text;
-    assert.match(types, /var code: UInt32/);
-    assert.doesNotMatch(files.map(file => file.text).join("\n"), /noobject|var object:|UnsafeAnyOrigin/);
-    assert.equal(runOutput(files, "closed-functions"), "");
-});
-
-test("a single function type can receive a capture and an empty alternative", () => {
-    const source = `type Apply = (n: int32) => int32;
-function choose(first: boolean, step: int32): origins<Apply, step> {
-    if (first) return (x: int32): int32 => x * 3;
-    return move((x: int32): int32 => x + step);
-}
-export function main(): void {
-    const a = choose(true, 4);
-    const b = choose(false, 4);
-    if (a(5) !== 15 || b(5) !== 9) throw new Error("environment");
-}`;
-    const { files } = projectsOf({ source }).projects[0];
-    assert.equal(runOutput(files, "mixed-functions"), "");
 });

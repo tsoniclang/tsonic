@@ -1,11 +1,12 @@
 {
-  "rule": "JS 2 §9 and 5. Use a shared lock only for an exposed transferable payload",
+  "rule": "JS 5 §10. A lock protects the payload in the agent that created it.",
   "arguments": [
     "build"
   ],
   "files": {
-    "main.ts": "                                         export function build():Mutex<string> { return new Mutex<string>(\"name\"); }",
-    "tsonic.json": "{\"targets\":{\"js\":{\"worker\":true,\"exports\":{\"main.ts\":[\"build\"]}}},\"source\":\".\",\"output\":\"out\"}"
+    "main.ts": "import { Mutex } from \"common:mutex\";\n                                         export function build():Mutex<string> { return new Mutex<string>(\"name\"); }",
+    "tsonic.json": "{\"targets\":{\"js\":{\"worker\":true,\"exports\":{\"main.ts\":[\"build\"]}}},\"source\":\".\",\"output\":\"out\"}",
+    "package.json": "{\"type\":\"module\",\"private\":true,\"dependencies\":{\"@tsonic/common\":\"*\"}}"
   },
   "runs": [],
   "expected": {
@@ -26,7 +27,13 @@
           "takeBack": []
         }
       ],
-      "bindings": []
+      "bindings": [
+        {
+          "id": "553df4f8a1635a1bf13b4893251f0eed",
+          "name": "constructor",
+          "specifier": "@tsonic/platform-js/src/native/threads.js"
+        }
+      ]
     }
   }
 }

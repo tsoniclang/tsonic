@@ -255,6 +255,9 @@ export class Homes {
     fieldAt(end: OperationId, index: uint32): uint32 {
         return this.literals.fieldAt(end, index);
     }
+    literalObject(rows: Body, id: OperationId): SlotId | null {
+        return this.literals.has(id) ? builtObject(rows, rows.row(id).operation) : null;
+    }
     literal(id: OperationId): boolean {
         return this.literals.has(id);
     }
@@ -364,14 +367,14 @@ export class Homes {
             const operation = rows.row(id).operation;
             const spot = levels.operation(id);
             const inputs = code.uses(id);
-            const object = this.literals.has(id) ? builtObject(code.body, operation) : null;
+            const object = this.literalObject(rows, id);
             for (let input: uint32 = 0; input < inputs.count; input += 1) {
                 const slot = inputSlot(code, code.use(code.at(inputs, input)));
                 if (slot === null) {
                     continue;
                 }
                 const returned = is<Leave>(operation) ? finished(operation) : null;
-                if (returned !== null && returned.same(slot)) {
+                if (returned !== null && returned.same(slot) && isResult(rows.slot(slot))) {
                     this.mention(slot, levels, spot);
                     continue;
                 }

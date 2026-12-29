@@ -186,7 +186,7 @@ class Loans {
             from = this.pixel(),
             color = this.color(),
             n = this.pick(1000);
-        this.add(`${to.text}=copy(${from.text}); ${from.text}.${color}=${n};`, state => {
+        this.add(`${to.text}=${from.text}.clone(); ${from.text}.${color}=${n};`, state => {
             write(to.address(state), read(from.address(state)));
             write(step(from.address(state), color), n);
         });
@@ -220,7 +220,7 @@ class Loans {
             begin = kind === "taken" ? "move(" : "",
             end = begin ? ")" : "";
         const held = own
-            ? "let held=copy(" + to.text + ");"
+            ? "let held=" + to.text + ".clone();"
             : kind === "taken"
               ? "let held=new Cursor(" + to.text + ",0);"
               : "let held:mut<Pixel>=" + to.text + ";";
@@ -349,7 +349,7 @@ test("random functions on loans do what an interpreter with addresses does", asy
         assert.ok(counts[name] > 50, name + " " + counts[name]);
     }
     const whole = texts.join("");
-    for (const form of [/key_out\[0\] = /, / = keys\[0\]/, /at_key: /]) {
+    for (const form of [/key_out\[0\] = /, / = keys\[0\]/, /\bat_key;/, /\.at_key = /]) {
         assert.ok(form.test(whole), String(form));
     }
     assert.doesNotMatch(whole, /this\.key = key;/);

@@ -59,6 +59,8 @@ export class Link {
     private items: List<Item>;
     // External id to its one local adapter, for an archive or a runtime role.
     localAdapters: PairIndex;
+    // One frame adapter per task type and transfer mode in this module.
+    admissions: PairIndex;
     // Per module. None of the three text operations needs a helper in an unused module.
     decodeBytes: Id<Binding> | null;
     byteIndex: Id<Binding> | null;
@@ -68,7 +70,6 @@ export class Link {
     private runtimeNames: TextIndex;
     private runtimeBindings: IdList<Binding>;
     // By row: one more than its binding, or zero.
-    private resume: Id<Binding> | null;
     private instances: Uint32Vector;
     private elements: Uint32Vector;
     private constants: Uint32Vector;
@@ -106,6 +107,7 @@ export class Link {
         this.imports = createList<Import>();
         this.items = createList<Item>();
         this.localAdapters = new PairIndex();
+        this.admissions = new PairIndex();
         this.decodeBytes = null;
         this.byteIndex = null;
         this.bytePlace = null;
@@ -113,7 +115,6 @@ export class Link {
         this.textRange = null;
         this.runtimeNames = new TextIndex(0xffff_fff0);
         this.runtimeBindings = new IdList<Binding>();
-        this.resume = null;
         this.instances = zeros(program.instances());
         this.elements = zeros(names.elements.count());
         this.constants = zeros(program.constants());
@@ -224,16 +225,6 @@ export class Link {
         const binding = this.own(module, name);
         this.elements.replace(index, binding.position + 1);
         return binding;
-    }
-
-    entryResume(this: mut<Link>, id: InstanceId, name: string): Id<Binding> {
-        if (this.resume !== null) {
-            return this.resume;
-        }
-        const module = this.program.instance(id).module;
-        const result = this.own(module, name);
-        this.resume = result;
-        return result;
     }
 
     instance(this: mut<Link>, id: InstanceId): Id<Binding> {
@@ -444,6 +435,21 @@ export class Link {
             return this.own(module, name);
         }
         return this.shared ? this.tree.bindings.add(new Binding(name)) : this.use(typesModule, name, name);
+    }
+
+    typeOf1(this: mut<Link>, name: TypeName, first: Id<Type>): Id<Type> {
+        let inputs = new IdList<Type>();
+        inputs.append(first);
+        const run = this.tree.types.run(inputs);
+        return this.tree.types.add(new Type(name, run));
+    }
+
+    typeOf2(this: mut<Link>, name: TypeName, first: Id<Type>, second: Id<Type>): Id<Type> {
+        let inputs = new IdList<Type>();
+        inputs.append(first);
+        inputs.append(second);
+        const run = this.tree.types.run(inputs);
+        return this.tree.types.add(new Type(name, run));
     }
 
     // A type without parts.

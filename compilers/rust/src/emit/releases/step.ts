@@ -1,3 +1,5 @@
+import { job } from "./work.js";
+import { Forms, contentType } from "../types/typing.js";
 import { zeros, Uint32Vector } from "@base/identity/uint32-vector";
 import type { IdList } from "@base/identity/list";
 import { Cleanup, FieldPart } from "@core/storage/layout";
@@ -45,7 +47,7 @@ export function schedule(
         }
     }
 
-    // Direct calls consume in order. Step queues addresses in reverse.
+    // Direct calls consume in order. The work stack takes owners in reverse.
     const group = layout.releasing.group(type);
     const receiver = tree.expressions.add(new Receiver(false));
     for (let i: uint32 = 0; i < order.count(); i += 1) {
@@ -58,11 +60,15 @@ export function schedule(
             const child = layout.releasing.group(field.type);
             const visit = child !== null && child === group;
             const method = !end ? "native" : visit ? "visit" : fails ? "attempt" : "release";
-            out.append(
-                tree.addStatement(
-                    new Defer(at, executor && !visit ? (fails ? "attempt_with" : "release_with") : method),
-                ),
-            );
+            const fieldType = contentType(tree, new Forms(program, layout), field.type, field.content, false);
+            if (fieldType === null) {
+                return false;
+            }
+            const queue = tree.queues.group(group, layout.releaseExecutor(type));
+            const action = executor && !visit ? (fails ? "attempt_with" : "release_with") : method;
+            const item = job(tree, queue, fieldType, action);
+            const name = fieldName(program, layout.fields, type, at);
+            out.append(tree.addStatement(new Defer(name, item)));
         } else if (end) {
             const value = tree.expressions.add(new Field(receiver, fieldName(program, layout.fields, type, at)));
             out.append(

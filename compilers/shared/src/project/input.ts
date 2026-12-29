@@ -41,7 +41,15 @@ import {
     validFlag,
 } from "../source/project.js";
 import { admitDescriptions } from "./descriptions.js";
-import type { AmbientInput, InputLimits, ProjectInput, SettingsSpan, SlashInput, SourceInput } from "./input-data.js";
+import type {
+    AmbientInput,
+    InputLimits,
+    ProjectInput,
+    SettingsSpan,
+    SlashInput,
+    SourceInput,
+    TargetInput,
+} from "./input-data.js";
 
 function validSpan(span: SettingsSpan): boolean {
     return isUint32(span.start) && isUint32(span.end) && span.start <= span.end;
@@ -193,18 +201,19 @@ export class Admitted {
     catalog: Catalog;
     paths: ModulePaths;
     roots: IdList<ModuleKey>;
-    drivers: IdList<ModuleKey>;
+    included: IdList<ModuleKey>;
     wrappers: DriverSource | null;
     // What a target has described, after the last round.
     private items: List<Items>;
     described: IdList<ModuleKey>;
+    slashes: uint32;
     // Roots and mappings that were read, to refuse a second one.
     private chosen: PairIndex;
     private routes: PairIndex;
     private round: uint32;
     private modules: uint32;
     private mappings: uint32;
-    private restrictions: uint32;
+    private targets: uint32;
     private refusals: uint32;
     private ambients: uint32;
     private settings: TextIndex;
@@ -214,16 +223,17 @@ export class Admitted {
         this.catalog = new Catalog();
         this.paths = new ModulePaths();
         this.roots = new IdList<ModuleKey>();
-        this.drivers = new IdList<ModuleKey>();
+        this.included = new IdList<ModuleKey>();
         this.wrappers = null;
         this.items = createList<Items>();
         this.described = new IdList<ModuleKey>();
+        this.slashes = 0;
         this.chosen = new PairIndex();
         this.routes = new PairIndex();
         this.round = 0;
         this.modules = 0;
         this.mappings = 0;
-        this.restrictions = 0;
+        this.targets = 0;
         this.refusals = 0;
         this.ambients = 0;
         this.settings = new TextIndex(0xffff_ffff);
@@ -278,11 +288,27 @@ export class Admitted {
                 return this.refused(InputIssue.mapping(null), problems);
             }
         }
+        // The catalog still contains only the packages from previous rounds.
+        const settings = rowCount(input.slashes);
+        if (!problems.admitRows(settings - this.slashes, reports)) {
+            return false;
+        }
+        for (let i = this.slashes; i < settings; i += 1) {
+            if (this.catalog.hasPackage(rowAt(input.slashes, i).settings.instance)) {
+                return this.refused(InputIssue.late("slash", null), problems);
+            }
+        }
         if (!this.readModules(input.inputs, problems)) {
             return false;
         }
-        if (first && !this.selectRoots(input.roots, problems)) {
-            return false;
+        if (first) {
+            if (
+                !this.selectRoots(input.roots, true, problems) ||
+                !problems.admitRows(rowCount(input.includes), reports) ||
+                !this.selectRoots(input.includes, false, problems)
+            ) {
+                return false;
+            }
         }
         // The description of a target is read once, and a mapping can lead to one of its modules.
         if (last) {
@@ -299,10 +325,10 @@ export class Admitted {
         }
         return (
             this.readMappings(input, problems) &&
-            this.readRestrictions(input.restrictions, problems, reports) &&
+            this.readTargets(input.targets, problems, reports) &&
             this.readRefusals(input, problems, reports) &&
             this.readAmbients(input.ambients, last, problems, reports) &&
-            this.readSlashes(input.slashes, first, last, problems, reports)
+            this.readSlashes(input.slashes, last, problems)
         );
     }
 
@@ -376,17 +402,32 @@ export class Admitted {
         return this.paths.connect(address, id, this.round) || this.refused(InputIssue.late("answer", key), problems);
     }
 
-    private selectRoots(this: mut<Admitted>, keys: List<ModuleKey>, problems: mut<Problems>): boolean {
+    private selectRoots(
+        this: mut<Admitted>,
+        keys: List<ModuleKey>,
+        entries: boolean,
+        problems: mut<Problems>,
+    ): boolean {
         for (let position: uint32 = 0; position < rowCount(keys); position += 1) {
             const key = rowAt(keys, position);
+            if (!entries && !key.valid()) {
+                return this.refused(InputIssue.row("include"), problems);
+            }
             const id = this.catalog.module(key);
             if (id === null) {
                 return this.refused(InputIssue.missing(key), problems);
             }
             if (this.chosen.insert(id.position, 0, position) !== null) {
-                return this.refused(InputIssue.repeatedRoot(key), problems);
+                if (entries) {
+                    return this.refused(InputIssue.repeatedRoot(key), problems);
+                }
+                continue;
             }
-            this.roots.append(id);
+            if (entries) {
+                this.roots.append(id);
+            } else {
+                this.included.append(id);
+            }
         }
         return true;
     }
@@ -397,7 +438,7 @@ export class Admitted {
         last: boolean,
         problems: mut<Problems>,
     ): boolean {
-        if (rowCount(inputs) > 6) {
+        if (rowCount(inputs) > 7) {
             return this.refused(InputIssue.row("driver"), problems);
         }
         for (let i: uint32 = 0; i < rowCount(inputs); i += 1) {
@@ -406,9 +447,10 @@ export class Admitted {
             if (
                 slot !== "launch" &&
                 slot !== "install" &&
+                slot !== "frame" &&
+                slot !== "report" &&
                 slot !== "executor" &&
                 slot !== "host" &&
-                slot !== "uncaught" &&
                 slot !== "claim"
             ) {
                 return this.refused(InputIssue.row("driver"), problems);
@@ -430,7 +472,7 @@ export class Admitted {
                 return this.refused(InputIssue.missing(input.key), problems);
             }
             if (this.chosen.insert(id.position, 0, i) === null) {
-                this.drivers.append(id);
+                this.included.append(id);
             }
         }
         return true;
@@ -486,9 +528,9 @@ export class Admitted {
                 return this.refused(InputIssue.row("driver"), problems);
             }
         }
-        const paths = new SourcePaths("", "", registration.module);
+        const paths = new SourcePaths("", "", "<generated driver>");
         this.wrappers = driver;
-        this.drivers.append(this.catalog.add(key, paths, new SourceText(text, bytes), null, false));
+        this.included.append(this.catalog.add(key, paths, new SourceText(text, bytes), null, false));
         return true;
     }
 
@@ -525,64 +567,66 @@ export class Admitted {
         return true;
     }
 
-    private readRestrictions(
+    private readTargets(
         this: mut<Admitted>,
-        keys: List<ModuleKey>,
-        problems: mut<Problems>,
-        reports: mut<Reports>,
-    ): boolean {
-        const count = rowCount(keys);
-        if (!problems.admitRows(count - this.restrictions, reports)) {
-            return false;
-        }
-        for (let position = this.restrictions; position < count; position += 1) {
-            const key = rowAt(keys, position);
-            const id = key.valid() ? this.catalog.module(key) : null;
-            if (id === null) {
-                return this.refused(InputIssue.row("key"), problems);
-            }
-            this.catalog.restrict(id);
-        }
-        this.restrictions = count;
-        return true;
-    }
-
-    // `last`: all modules are known.
-    private readSlashes(
-        this: mut<Admitted>,
-        rows: List<SlashInput>,
-        first: boolean,
-        last: boolean,
+        rows: List<TargetInput>,
         problems: mut<Problems>,
         reports: mut<Reports>,
     ): boolean {
         const count = rowCount(rows);
-        if (first && !problems.admitRows(count, reports)) {
+        if (!problems.admitRows(count - this.targets, reports)) {
             return false;
         }
-        if (!first && !last) {
-            return true;
-        }
-        for (let position: uint32 = 0; position < count; position += 1) {
+        for (let position = this.targets; position < count; position += 1) {
             const row = rowAt(rows, position);
-            if (first) {
-                const owner = this.settings.intern(row.settings.instance);
-                if (
-                    owner === null ||
-                    !row.settings.valid() ||
-                    !this.catalog.hasPackage(row.settings.instance) ||
-                    !validLabel(row.specifier) ||
-                    !validLabel(row.exported) ||
-                    !validSpan(row.moduleSpan) ||
-                    !validSpan(row.nameSpan) ||
-                    this.lists.lookup(owner, 1) !== null
-                ) {
-                    return this.refused(InputIssue.row("slash"), problems);
-                }
-                this.lists.insert(owner, 1, position);
+            const key = row.key;
+            const library = row.library;
+            if (!key.valid() || !validLabel(row.target) || !this.catalog.hasPackage(key.instance)) {
+                return this.refused(InputIssue.row("target"), problems);
             }
-            if (last && this.catalog.find(row.settings) !== null) {
-                return this.refused(InputIssue.duplicate(row.settings), problems);
+            if (library === null) {
+                const id = this.catalog.find(key);
+                if (id === null || !this.catalog.use(id, row.target)) {
+                    return this.refused(InputIssue.row("target"), problems);
+                }
+            } else {
+                if (!validFlag(library)) {
+                    return this.refused(InputIssue.row("target"), problems);
+                }
+                const address = this.paths.address(new Address(key.instance, key.module, library));
+                if (!this.paths.offer(address, row.target)) {
+                    return this.refused(InputIssue.row("target"), problems);
+                }
+            }
+        }
+        this.targets = count;
+        return true;
+    }
+
+    // A factory and the first module of its package may arrive in either order.
+    private readSlashes(this: mut<Admitted>, rows: List<SlashInput>, last: boolean, problems: mut<Problems>): boolean {
+        const count = rowCount(rows);
+        for (let position = this.slashes; position < count; position += 1) {
+            const row = rowAt(rows, position);
+            const owner = this.settings.intern(row.settings.instance);
+            if (
+                owner === null ||
+                !row.settings.valid() ||
+                !this.catalog.hasPackage(row.settings.instance) ||
+                !validLabel(row.specifier) ||
+                !validLabel(row.exported) ||
+                !validSpan(row.moduleSpan) ||
+                !validSpan(row.nameSpan) ||
+                this.lists.insert(owner, 1, position) !== null
+            ) {
+                return this.refused(InputIssue.row("slash"), problems);
+            }
+        }
+        this.slashes = count;
+        for (let position: uint32 = 0; last && position < count; position += 1) {
+            const key = rowAt(rows, position).settings;
+            if (this.catalog.find(key) !== null) {
+                return this.refused(InputIssue.duplicate(key), problems);
             }
         }
         return true;

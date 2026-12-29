@@ -7,7 +7,8 @@ import { isDeepStrictEqual } from "node:util";
 import { archives } from "./archives.mjs";
 import { casesOf, exercise } from "./cases.mjs";
 import { treeOf } from "./tree.mjs";
-import { checkDriver } from "./executor.mjs";
+import { checkDriver, checkSourceType } from "./executor.mjs";
+import { profiles } from "./profile.mjs";
 
 const contract = fileURLToPath(new URL("../src/contract", import.meta.url));
 const faults = new URL("./faults.mjs", import.meta.url).href;
@@ -29,6 +30,14 @@ const sources = {
 };
 
 export async function checkContract(command, folder) {
+    // The contract target is x. Give generated-source cases the same graph
+    // declarations as the real targets, with a manifest for this installation.
+    const schema = join(folder, "schema");
+    await write(schema, { "tsonic.json": JSON.stringify({ name: "common:", targets: ["x"] }) });
+    const source = fileURLToPath(new URL("../../../libs/common/src/", import.meta.url));
+    for (const name of ["ast.ts", "ast"]) {
+        await cp(join(source, name), join(schema, "src", name), { recursive: true });
+    }
     for (const file of (await readdir(contract)).filter(name => name.endsWith(".txt")).sort()) {
         const cases = casesOf(await readFile(join(contract, file), "utf8"));
         test("the cases of " + file, { concurrency: 6 }, async context => {
@@ -52,6 +61,7 @@ export async function checkContract(command, folder) {
         assert.deepEqual(await readdir(cwd), []);
     });
     installedLibraries(command, folder);
+    profiles(command, folder, write);
     archives(command, folder, contract, write);
     report(command, folder);
     interruptions(command, folder);
@@ -182,10 +192,15 @@ function installedLibraries(command, folder) {
         await check({ "src/main.ts": main("../beyond.native"), "beyond.native": "first" }, /LINK01/);
         await symlink(join(at, "beyond.native"), join(at, "src/outside.native"));
         await check({ "src/main.ts": main("./outside.native") }, /leaves the source folder/);
-        await check({
-            "tsonic.json": config({ system: "linux" }),
-            "src/main.ts": 'import { first } from "./unneeded.native"; export function main(): void {}',
-        });
+        // Name resolution precedes reachability, including for an unused import.
+        await check(
+            {
+                "tsonic.json": config({ system: "linux" }),
+                "src/main.ts": 'import { first } from "./unneeded.native"; export function main(): void {}',
+            },
+            /LINK07.*unneeded\.native/,
+        );
+        await check({ "src/unneeded.native": "first" });
         await check({
             "tsonic.json": config({ suffix: ".js" }),
             "src/main.ts": main("./a.js"),
@@ -228,6 +243,10 @@ function installedLibraries(command, folder) {
 
     test("the private launcher comes from the selected wrapper installation", async () => {
         await checkDriver(join(folder, "checked-driver"), command, write);
+    });
+
+    test("a native source type resolves its dependencies from the selected wrapper installation", async () => {
+        await checkSourceType(join(folder, "wrapper-type"), command, write);
     });
 }
 
@@ -378,6 +397,34 @@ function interruptions(command, folder) {
 }
 
 function checks(command, folder) {
+    test("the target sees one command and publishes notices only after a successful check", async () => {
+        const cwd = join(folder, "notices");
+        await write(cwd, {
+            ...sources,
+            "tsonic.json": '{ "main": "src/main.ts", "targets": { "x": { "notices": true } } }',
+        });
+        const before = await treeOf(cwd);
+        assert.deepEqual(await command(cwd, ["check"]), {
+            code: 0,
+            output: "Checked 2 modules\nFirst notice.\nSecond notice.\n",
+            errors: "",
+        });
+        assert.deepEqual(await treeOf(cwd), before);
+        assert.deepEqual(await command(cwd, ["build"]), {
+            code: 0,
+            output: "Wrote out/x\nBuild complete.\nStart it with x.\n",
+            errors: "",
+        });
+        await write(cwd, {
+            "src/main.ts": 'import { refused } from "./refused"; export function main(): void { refused(); }',
+            "src/refused.ts": "export function refused(): void {}",
+        });
+        const failed = await command(cwd, ["check"]);
+        assert.equal(failed.code, 1);
+        assert.equal(failed.output, "");
+        assert.match(failed.errors, /X01/);
+    });
+
     test("a path changes during a build and the command checks it again", async context => {
         const old = { "out/x/.tsonic": "x\ntsonic-x 0.9.0\n", "out/x/deep/old.txt": "old\n" };
         const expected = join(folder, "completed");

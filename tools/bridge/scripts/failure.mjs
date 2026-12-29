@@ -1,43 +1,43 @@
-// Compiler selection owns the ordered vocabulary. Check that the detached ids
-// address that exact graph before using the plan to encode or restore a failure.
-export function failureLayout(selected) {
-    if (selected === null) {
+// Public kind values follow common's failure vocabulary. Code tags follow the checked union.
+const lastKind = 22;
+
+function alternatives(shape, expected) {
+    const families = shape.parts.map(part => part.shape.family);
+    if (shape.family !== "union" || families.length !== expected.length || !expected.every(f => families.includes(f))) {
+        throw Error("Incompatible failure.host union, expected " + expected.join(" | "));
+    }
+    return families;
+}
+
+export function failureLayout({ roles, read, required }) {
+    if (!Array.isArray(roles)) {
+        throw Error("Missing checked roles");
+    }
+    if (!roles.length) {
+        if (required) {
+            throw Error("Missing checked failure.host role");
+        }
         return null;
     }
-    const { plan, report, detail } = selected;
+    if (roles.some(role => role?.key !== "failure.host")) {
+        throw Error("Unknown checked role");
+    }
+    if (roles.length !== 1) {
+        throw Error("Duplicate failure.host role");
+    }
+    const [{ inputs, result }] = roles;
+    if (!Array.isArray(inputs) || inputs.length !== 4) {
+        throw Error("Expected four inputs for failure.host");
+    }
+    const [kind, code, message, place] = inputs.map(id => read(id, "failure.host input"));
     if (
-        !Number.isSafeInteger(plan.factory) ||
-        plan.factory < 0 ||
-        !report.parts.some(part => part.type === detail.id && part.name === "detail")
+        message.family !== "string" ||
+        place.family !== "string" ||
+        read(result, "failure.host result").family !== "never"
     ) {
-        throw Error("Failure plan and report refer to different graphs");
+        throw Error("Expected failure.host text, text and never");
     }
-    const contents = detail.parts.filter(part => part.shape.family !== "null");
-    if (detail.family !== "union" || detail.parts.length !== 2 || contents.length !== 1) {
-        throw Error("Expected the checked optional failure detail");
-    }
-    const [kind, code] = contents[0].shape.parts;
-    const members = kind?.shape.family === "union" ? kind.shape.parts.map(part => part.shape) : [kind?.shape];
-    if (!Array.isArray(plan.kinds) || !plan.kinds.length || members.length !== plan.kinds.length) {
-        throw Error("Missing checked failure alternatives");
-    }
-    const names = plan.kinds.map((item, i) => {
-        if (
-            members[i]?.id !== item.id ||
-            members[i].family !== "nominal" ||
-            typeof item.name !== "string" ||
-            !/^[\p{ID_Start}_]\p{ID_Continue}*$/u.test(item.name)
-        ) {
-            throw Error("Inconsistent failure alternative " + i);
-        }
-        return item.name;
-    });
-    if (new Set(names).size !== names.length) {
-        throw Error("Ambiguous failure kind");
-    }
-    const cases = code?.shape.parts.map(part => part.shape.family) ?? [];
-    if (cases.length !== 3 || !["int32", "string", "null"].every(family => cases.includes(family))) {
-        throw Error("Incompatible native code domain");
-    }
-    return { names, absent: cases.indexOf("null"), text: cases.indexOf("string"), number: cases.indexOf("int32") };
+    alternatives(kind, ["uint32", "null"]);
+    const cases = alternatives(code, ["int32", "string", "null"]);
+    return { lastKind, absent: cases.indexOf("null"), text: cases.indexOf("string"), number: cases.indexOf("int32") };
 }

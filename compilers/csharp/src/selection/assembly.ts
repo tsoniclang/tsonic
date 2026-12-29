@@ -1,165 +1,25 @@
+import type { ImplicitlyCopyable } from "@platform/core";
+import { Name, constructed, close, containing, clrName, clrField } from "./signature.js";
 import { rawAdapter, rawCall } from "./raw.js";
 import { providerCall, providerAdapter } from "./bounded.js";
-import type { ImplicitlyCopyable } from "@platform/core";
-import { optionalPayload } from "@program/types/type-contents";
-import type { Field, ClassLayout } from "@core/storage/layout";
-import { clrHandle, fieldAt, fieldRun, opaqueValue } from "../layout/class.js";
+import type { Field } from "@core/storage/layout";
+import { fieldAt, fieldRun, opaqueValue } from "../layout/class.js";
 import type { External } from "@program/rows/boundary";
 import type { Program } from "@program/rows/program";
-import { type TypeId, type PassingMode, ownedPassing } from "@types/rows/type-rows";
-import { kindList } from "@types/domains/domains";
+import { type TypeId, ownedPassing } from "@types/rows/type-rows";
+import { kindList, kindArray, kindTask } from "@types/domains/domains";
 import type { Layout } from "../layout/layout.js";
-import { managedType } from "../layout/shape.js";
-import { armTag } from "../layout/union.js";
 import { Adapter, OutputSlot, Transport } from "../tree/binding.js";
-import { Type } from "../tree/type.js";
 import { type Supplier } from "./names.js";
-import { qualified } from "../layout/platform.js";
-import { metadata, transport, outcome } from "./arguments.js";
+import { displayScalar, errorInput, metadata, scalarLoan, transport } from "./arguments.js";
 
-class Name implements ImplicitlyCopyable {
-    readonly signature: string;
-    readonly spelling: string;
-    constructor(signature: string, spelling: string) {
-        this.signature = signature;
-        this.spelling = spelling;
+export class Mismatch implements ImplicitlyCopyable {
+    readonly matched: uint32;
+    readonly reason: string;
+    constructor(matched: uint32, reason: string) {
+        this.matched = matched;
+        this.reason = reason;
     }
-}
-
-function clrName(program: Program, layout: Layout, type: TypeId): Name | null {
-    const scalar = transport(program, type);
-    if (scalar !== null) {
-        return new Name(metadata(scalar), scalar.keyword === "global::Tsonic.Runtime.Text" ? "string" : scalar.keyword);
-    }
-    const row: borrow<ClassLayout | null> = program.classLayout(type);
-    if (row === null || (!clrHandle(program, type) && !opaqueValue(program, type))) {
-        return null;
-    }
-    const key = row.form.external;
-    if (key === null) {
-        return null;
-    }
-    const owner = layout.shapes.declarations.get(key);
-    if (owner === null) {
-        return null;
-    }
-    if (key === "net11.0::System.Array::ClrArray") {
-        const part = clrName(program, layout, program.types.argument(type, 0));
-        if (part === null) {
-            return null;
-        }
-        return new Name(`Array<${part.signature}>`, part.spelling + "[]");
-    }
-    const args = containing(program, layout, type);
-    return args === null ? null : constructed(owner, args);
-}
-
-function containing(program: Program, layout: Layout, owner: TypeId | null): Name[] | null {
-    let args: Name[] = [];
-    if (owner === null) {
-        return move(args);
-    }
-    for (let i: uint32 = 0; i < program.types.argumentCount(owner); i += 1) {
-        const name = clrName(program, layout, program.types.argument(owner, i));
-        if (name === null) {
-            return null;
-        }
-        args.add(name);
-    }
-    return move(args);
-}
-
-function constructed(owner: string, args: Name[]): Name | null {
-    const parts = owner.split("\u0060");
-    const spelling = qualified(parts[0]);
-    if (spelling === null) {
-        return null;
-    }
-    if (parts.count === 1) {
-        return args.count === 0 ? new Name(owner, "global::" + spelling) : null;
-    }
-    if (parts.count !== 2 || parts[1] !== `${args.count}`) {
-        return null;
-    }
-    let native: string[] = [];
-    let names: string[] = [];
-    for (const arg of args) {
-        native.add(arg.signature);
-        names.add(arg.spelling);
-    }
-    return new Name(`${owner}<${native.join(",")}>`, `global::${spelling}<${names.join(", ")}>`);
-}
-
-function field(program: Program, layout: mut<Layout>, id: TypeId, access: PassingMode): Transport | null {
-    const part = optionalPayload(program, id) ?? id;
-    if (opaqueValue(program, part)) {
-        let result = outcome(program, layout, id, access);
-        const native = clrName(program, layout, part);
-        if (native !== null && result !== null) {
-            result.native = part.same(id) ? native.signature : "System.Nullable\u00601<" + native.signature + ">";
-            result.spelling = native.spelling;
-        }
-        return move(result);
-    }
-    if (!clrHandle(program, part)) {
-        return outcome(program, layout, id, access);
-    }
-    if (access.mutable() && !part.same(id)) {
-        return null;
-    }
-    const name = clrName(program, layout, part);
-    const type = layout.select(program, id);
-    if (type === null || name === null) {
-        return null;
-    }
-    const optional = !part.same(id);
-    const armIndex: uint32 = optional ? armTag(program, part) : 0;
-    let result = new Transport(
-        optional && access.read() ? new Type("global::Tsonic.Runtime.UnionLoan") : type,
-        managedType(),
-        armIndex,
-        name.signature,
-    );
-    result.spelling = name.spelling;
-    if (access.mutable()) {
-        result.mode = "ref ";
-    }
-    if (access.read() && !optional) {
-        result.mode = "in ";
-    }
-    return result;
-}
-
-// M0, M1, ... are method parameters only where a type token begins.
-// Never substitute within a qualified name or the digits of another index.
-function close(signature: string, args: Name[], owners: Name[]): string {
-    let token = "";
-    let result = "";
-    for (const character of signature) {
-        const code = character.code;
-        const letter = string.fromCode(code) ?? "";
-        if ("(<,>&):".contains(letter)) {
-            result += substitute(token, args, owners) + letter;
-            token = "";
-        } else {
-            token += letter;
-        }
-    }
-    return result + substitute(token, args, owners);
-}
-
-function substitute(token: string, args: Name[], owners: Name[]): string {
-    for (let i: uint32 = 0; i < owners.count; i += 1) {
-        if (token === `T${i}`) {
-            return owners[i].signature;
-        }
-    }
-    for (let i: uint32 = 0; i < args.count; i += 1) {
-        if (token === `M${i}`) {
-            return args[i].signature;
-        }
-    }
-    return token;
 }
 
 // The selected reader row may omit a suffix of optional parameters.
@@ -168,20 +28,20 @@ function visible(signature: string, omitted: uint32): string {
     if (omitted === 0) {
         return signature;
     }
-    const start = signature.find("(");
-    const end = signature.find(")");
-    if (start === null || end === null) {
+    const open = signature.find("(");
+    const close = signature.find(")");
+    if (open === null || close === null) {
         return "";
     }
-    const inputs = splitTypes(signature.slice(start.next() ?? end, end));
-    if (omitted > inputs.count) {
+    const inputs = splitTypes(signature.slice(open.next() ?? close, close));
+    if (omitted > inputs.len()) {
         return "";
     }
     return (
-        signature.slice(signature.start, start) +
+        signature.slice(signature.start(), open) +
         "(" +
-        inputs.slice(0, inputs.count - omitted).join(",") +
-        signature.slice(end)
+        inputs.slice(0, inputs.len() - omitted).join(",") +
+        signature.slice(close)
     );
 }
 
@@ -199,13 +59,13 @@ function splitTypes(text: string): string[] {
             depth -= 1;
         }
         if (code === 44 && depth === 0) {
-            inputs.add(item);
+            inputs.push(item);
             item = "";
         } else {
-            item += string.fromCode(code) ?? "";
+            item += fromCode(code) ?? "";
         }
     }
-    inputs.add(item);
+    inputs.push(item);
     return move(inputs);
 }
 
@@ -218,16 +78,16 @@ function nativeName(token: string): Name | null {
     if (end === null || !token.endsWith(">")) {
         return null;
     }
-    const path = token.slice(token.start, begin);
+    const path = token.slice(token.start(), begin);
     let args: Name[] = [];
     for (const part of splitTypes(token.slice(begin.next() ?? end, end))) {
         const arg = nativeName(part);
         if (arg === null) {
             return null;
         }
-        args.add(arg);
+        args.push(arg);
     }
-    if (path === "Array" && args.count === 1) {
+    if (path === "Array" && args.len() === 1) {
         return new Name(token, args[0].spelling + "[]");
     }
     return constructed(path, args);
@@ -237,11 +97,11 @@ function nativeName(token: string): Name | null {
 function pack(signature: string, count: uint32, types: mut<string[]>, adapter: mut<Adapter>): boolean {
     const begin = signature.find("(");
     const end = signature.find(")");
-    if (begin === null || end === null || count > types.count) {
+    if (begin === null || end === null || count > types.len()) {
         return false;
     }
     const inputs = splitTypes(signature.slice(begin.next() ?? end, end));
-    const array = inputs[inputs.count - 1];
+    const array = inputs[inputs.len() - 1];
     if (!array.startsWith("Array<") || !array.endsWith(">")) {
         return false;
     }
@@ -260,7 +120,7 @@ function pack(signature: string, count: uint32, types: mut<string[]>, adapter: m
             return false;
         }
     }
-    types.add(array);
+    types.push(array);
     adapter.packType = element.spelling;
     adapter.packCount = count;
     return true;
@@ -279,7 +139,7 @@ function output(
         if (member.name !== name) {
             continue;
         }
-        const value = field(program, layout, member.type, ownedPassing);
+        const value = clrField(program, layout, member.type, ownedPassing);
         if (
             value === null ||
             value.type.block ||
@@ -295,7 +155,7 @@ function output(
 
 function tuple(program: Program, layout: mut<Layout>, type: TypeId, link: Supplier, adapter: mut<Adapter>): boolean {
     const count = fieldRun(program, type).count;
-    if (count === 0 || count > link.tuple.count) {
+    if (count === 0 || count > link.tuple.len()) {
         return false;
     }
     for (let i: uint32 = 0; i < count; i += 1) {
@@ -303,7 +163,7 @@ function tuple(program: Program, layout: mut<Layout>, type: TypeId, link: Suppli
         if (member === null) {
             return false;
         }
-        adapter.outputs.add(new OutputSlot(member.transport, i + 1, member.member, true));
+        adapter.outputs.push(new OutputSlot(member.transport, i + 1, member.member, true));
     }
     return true;
 }
@@ -316,44 +176,44 @@ function outputs(
     adapter: mut<Adapter>,
 ): boolean {
     const signature = link.signature;
-    if (signature === null || link.positions.count !== link.outputs.count) {
+    if (signature === null || link.positions.len() !== link.outputs.len()) {
         return false;
     }
     const returned = !signature.endsWith("):System.Void");
     const shift: uint32 = link.instance ? 1 : 0;
-    if (!returned && link.outputs.count === 1) {
-        adapter.outputs.add(new OutputSlot(adapter.result, link.positions[0] + shift, null, false));
+    if (!returned && link.outputs.len() === 1) {
+        adapter.outputs.push(new OutputSlot(adapter.result, link.positions[0] + shift, null, false));
         return true;
     }
     if (program.recordLayout(result) === null) {
         return false;
     }
-    for (let i: uint32 = 0; i < link.outputs.count; i += 1) {
+    for (let i: uint32 = 0; i < link.outputs.len(); i += 1) {
         const slot = output(program, layout, result, link.outputs[i], link.positions[i] + shift);
         if (slot === null) {
             return false;
         }
-        adapter.outputs.add(slot);
+        adapter.outputs.push(slot);
     }
     if (returned) {
         const slot = output(program, layout, result, "returned", 0);
         if (slot === null) {
             return false;
         }
-        adapter.outputs.add(slot);
+        adapter.outputs.push(slot);
     }
-    return adapter.outputs.count === fieldRun(program, result).count;
+    return adapter.outputs.len() === fieldRun(program, result).count;
 }
 
 function outputType(link: Supplier, adapter: Adapter, types: mut<string[]>): string {
-    if (link.tuple.count > 0) {
+    if (link.tuple.len() > 0) {
         let fields: string[] = [];
         for (const member of adapter.outputs) {
-            fields.add(member.transport.native);
+            fields.push(member.transport.native);
         }
-        return "System.ValueTuple\u0060" + `${fields.count}<${fields.join(",")}>`;
+        return "System.ValueTuple\u0060" + `${fields.len()}<${fields.join(",")}>`;
     }
-    if (adapter.outputs.count === 0) {
+    if (adapter.outputs.len() === 0) {
         return adapter.result.native;
     }
     const shift: uint32 = link.instance ? 1 : 0;
@@ -366,7 +226,48 @@ function outputType(link: Supplier, adapter: Adapter, types: mut<string[]>): str
     return "System.Void";
 }
 
-function matches(link: Supplier, args: Name[], owners: Name[], types: mut<string[]>, adapter: mut<Adapter>): boolean {
+function display(token: string): string {
+    const open = token.find("<");
+    const end = token.findLast(">");
+    if (open === null || end === null || !token.endsWith(">")) {
+        return displayScalar(token.replaceAll("+", "."));
+    }
+    const name = token.slice(token.start(), open).split("\u0060")[0].replaceAll("+", ".");
+    let items: string[] = [];
+    for (const part of splitTypes(token.slice(open.next() ?? end, end))) {
+        items.push(display(part));
+    }
+    return name === "Array" ? items[0] + "[]" : name + "<" + items.join(", ") + ">";
+}
+
+function difference(closed: string, inputs: string[], output: string): Mismatch {
+    const parts = closed.split("):");
+    if (parts.len() !== 2 || !parts[0].contains("(")) {
+        return new Mismatch(0, "invalid CLR method signature");
+    }
+    const args = parts[0].split("(")[1];
+    const found: string[] = args.isEmpty() ? [] : splitTypes(args);
+    for (let i: uint32 = 0; i < inputs.len() && i < found.len(); i += 1) {
+        if (inputs[i] !== found[i]) {
+            return new Mismatch(i, `input ${i + 1} expected ${display(inputs[i])}, found ${display(found[i])}`);
+        }
+    }
+    if (inputs.len() !== found.len()) {
+        return new Mismatch(0, `expected ${inputs.len()} inputs, found ${found.len()}`);
+    }
+    if (parts[1] !== output) {
+        return new Mismatch(inputs.len(), `result expected ${display(output)}, found ${display(parts[1])}`);
+    }
+    return new Mismatch(0, "expected matching generic arity and calling convention");
+}
+
+function matches(
+    link: Supplier,
+    args: Name[],
+    owners: Name[],
+    types: mut<string[]>,
+    adapter: mut<Adapter>,
+): boolean | Mismatch {
     const signature = link.signature;
     if (signature === null) {
         return false;
@@ -379,25 +280,34 @@ function matches(link: Supplier, args: Name[], owners: Name[], types: mut<string
         return close(signature, args, owners) === "field:" + result.native;
     }
     const ctor = link.access === "constructor";
-    const convention: int32 = (link.instance || ctor ? 32 : 0) + (args.count === 0 ? 0 : 16);
+    const convention: int32 = (link.instance || ctor ? 32 : 0) + (args.len() === 0 ? 0 : 16);
     const closed = close(visible(signature, link.omitted), args, owners);
-    if (!link.expansion.isEmpty && link.expansion !== "list") {
-        const count = uint32.parse(link.expansion);
+    if (!link.expansion.isEmpty() && link.expansion !== "list") {
+        const count = parseUint32(link.expansion);
         if (count === null || !pack(closed, count, types, adapter)) {
             return false;
         }
     }
     const expected = outputType(link, adapter, types);
-    const prefix = `${convention}/${args.count}(${types.join(",")}):`;
+    const prefix = `${convention}/${args.len()}(${types.join(",")}):`;
     if (closed === prefix + (ctor ? "System.Void" : expected)) {
         return true;
     }
-    if (result.type.runner === "") {
-        return false;
+    if (
+        !link.resultForm.isEmpty() &&
+        (result.scalar.scalar || result.scalar.keyword === "global::Tsonic.Runtime.Text") &&
+        closed === prefix + "readonly&" + expected
+    ) {
+        return true;
     }
-    return (
+    if (
+        !result.type.runner.isEmpty() &&
+        result.native.startsWith("System.Threading.Tasks.Task") &&
         closed === prefix + "System.Threading.Tasks.ValueTask" + result.native.split("System.Threading.Tasks.Task")[1]
-    );
+    ) {
+        return true;
+    }
+    return difference(closed, types, ctor ? "System.Void" : expected);
 }
 
 // Only a closed scalar lane can reverse the shared source spelling.
@@ -408,7 +318,7 @@ function scalarForm(value: mut<Transport>, form: string): boolean {
     }
     const projected =
         form === "System.Char" ? "System.UInt16" : form === "System.IntPtr" ? "System.Int64" : "System.UInt64";
-    if (value.native !== projected || value.mode === "ref " || !value.conversion.isEmpty) {
+    if (value.native !== projected || value.mode === "ref " || !value.conversion.isEmpty()) {
         return false;
     }
     value.native = form;
@@ -427,7 +337,9 @@ function inputsOf(
     const sig = row.signature;
     for (let i: uint32 = 0; i < sig.inputs.count; i += 1) {
         const input = program.input(program.at(sig.inputs, i));
-        let value = field(program, layout, input.type, input.content);
+        let value =
+            errorInput(program, layout, input.type, input.content) ??
+            clrField(program, layout, input.type, input.content);
         if (value === null || value.scalar.keyword === "global::Tsonic.Runtime.Foreign") {
             return false;
         }
@@ -460,14 +372,186 @@ function inputsOf(
         ) {
             return false;
         }
-        if (i < link.forms.count) {
+        if (i < link.forms.len()) {
             const form = link.forms[i];
             value.byReference = form.startsWith("in:");
             if (!scalarForm(value, value.byReference ? form.split(":")[1] : form)) {
                 return false;
             }
         }
-        adapter.inputs.add(value);
+        adapter.inputs.push(value);
+    }
+    return true;
+}
+
+// Stored parameters keep their closed physical representation, including
+// function bindings and non-CLR records. Match all positions together so
+// equal arguments at different generic indices remain interchangeable.
+function storageName(program: Program, type: TypeId, owner: TypeId, home: Name, args: Name[]): string | null {
+    if (type.same(owner)) {
+        return home.signature;
+    }
+    for (let i: uint32 = 0; i < args.len(); i += 1) {
+        if (type.same(program.types.argument(owner, i))) {
+            return args[i].signature;
+        }
+    }
+    const scalar = transport(program, type);
+    if (scalar === null) {
+        return null;
+    }
+    return metadata(scalar);
+}
+
+function tupleType(adapter: Adapter, field: Transport): string {
+    const index = field.product;
+    if (index === null) {
+        return field.native;
+    }
+    let parts: string[] = [];
+    for (const child of adapter.products[index]) {
+        parts.push(tupleType(adapter, child));
+    }
+    return `System.ValueTuple\u0060${parts.len()}<${parts.join(",")}>`;
+}
+
+function productInput(adapter: Adapter, value: Transport, actual: string): string {
+    if (value.conversion === "TextInput") {
+        return actual === "System.ReadOnlySpan\u00601<System.Char>" ? actual : "System.String";
+    }
+    if (value.conversion === "ByteInput") {
+        return actual === "System.ReadOnlySpan\u00601<System.Byte>" ? actual : "Array<System.Byte>";
+    }
+    if (value.callback !== null && value.conversion === "Method") {
+        const open = actual.find("<");
+        const end = actual.findLast(">");
+        if (open !== null && end !== null && actual.endsWith(">")) {
+            const stem = actual.slice(actual.start(), open).split("\u0060");
+            let args: string[] = [];
+            for (const arg of splitTypes(actual.slice(open.next() ?? end, end))) {
+                args.push(display(arg));
+            }
+            if (
+                stem.len() === 2 &&
+                stem[1] === `${args.len()}` &&
+                value.native === "global::" + stem[0] + "<" + args.join(", ") + ">"
+            ) {
+                return actual;
+            }
+        }
+        return value.native.replaceAll("global::", "");
+    }
+    return tupleType(adapter, value);
+}
+
+export function productMatch(link: Supplier, adapter: Adapter): Mismatch | null {
+    const signature = link.signature;
+    if (signature === null) {
+        return new Mismatch(0, "missing CLR signature");
+    }
+    const ctor = link.access === "constructor";
+    const convention = link.instance || ctor ? "32/0(" : "0/0(";
+    const parts = signature.split("):");
+    if (parts.len() !== 2 || !parts[0].startsWith(convention)) {
+        return new Mismatch(0, "expected matching calling convention");
+    }
+    const text = parts[0].split("(")[1];
+    const actuals: string[] = text.isEmpty() ? [] : splitTypes(text);
+    let inputs: string[] = [];
+    for (let i: uint32 = link.instance ? 1 : 0; i < adapter.inputs.len(); i += 1) {
+        const actual = inputs.len() < actuals.len() ? actuals[inputs.len()] : "";
+        inputs.push(productInput(adapter, adapter.inputs[i], actual));
+    }
+    let expected = ctor ? "System.Void" : adapter.result.native;
+    if (!ctor && adapter.result.native === "tuple") {
+        let items: string[] = [];
+        for (const output of adapter.outputs) {
+            items.push(tupleType(adapter, output.transport));
+        }
+        expected = `System.ValueTuple\u0060${items.len()}<${items.join(",")}>`;
+    }
+    if (signature !== convention + inputs.join(",") + "):" + expected) {
+        return difference(signature, inputs, expected);
+    }
+    return null;
+}
+
+export function storageMatches(
+    program: Program,
+    layout: mut<Layout>,
+    row: External,
+    owner: TypeId,
+    link: Supplier,
+): boolean {
+    const sig = row.signature;
+    const signature = link.signature;
+    const ctor = link.access === "constructor";
+    const declaration = program.classLayout(owner);
+    if (
+        signature === null ||
+        row.application.actuals.count !== 0 ||
+        sig.receiver !== link.instance ||
+        ctor !== row.constructs() ||
+        declaration === null
+    ) {
+        return false;
+    }
+    const key = declaration.form.external;
+    const target = key === null ? null : layout.shapes.declarations.get(key);
+    if (target === null || target !== link.owner) {
+        return false;
+    }
+    let args: Name[] = [];
+    for (let i: uint32 = 0; i < program.types.argumentCount(owner); i += 1) {
+        const id = program.types.argument(owner, i);
+        const item = layout.select(program, id);
+        if (item === null) {
+            return false;
+        }
+        args.push(new Name(item.keyword, item.keyword));
+    }
+    const home = constructed(link.owner, args);
+    if (home === null) {
+        return false;
+    }
+    let inputs: string[] = [];
+    for (let i: uint32 = sig.receiver ? 1 : 0; i < sig.inputs.count; i += 1) {
+        const input = program.input(program.at(sig.inputs, i));
+        const type = storageName(program, input.type, owner, home, args);
+        if (type === null || input.content.mutable()) {
+            return false;
+        }
+        inputs.push(type);
+    }
+    const output = ctor ? "System.Void" : storageName(program, sig.result, owner, home, args);
+    if (output === null || (ctor && !sig.result.same(owner))) {
+        return false;
+    }
+    const ref = sig.content.owned() ? "" : "&";
+    const convention = ctor || sig.receiver ? "32" : "0";
+    return close(signature, [], args) === `${convention}/0(${inputs.join(",")}):${ref}${output}`;
+}
+
+// Metadata encodes vectors structurally, independently of the C# spelling.
+function closeResult(program: Program, layout: Layout, id: TypeId, result: mut<Transport>): boolean {
+    const task = program.types.kind(id).same(kindTask);
+    const value = task ? program.types.argument(id, 0) : id;
+    const kind = program.types.kind(value);
+    const vector = kind.same(kindList) || kind.same(kindArray);
+    if (!vector && !task) {
+        return true;
+    }
+    const item = vector ? program.types.argument(value, 0) : value;
+    const name = clrName(program, layout, item);
+    if (name === null) {
+        return !vector;
+    }
+    const part = vector ? "Array<" + name.signature + ">" : name.signature;
+    if (part !== "System.Void") {
+        result.native = task ? "System.Threading.Tasks.Task\u00601<" + part + ">" : part;
+    }
+    if (vector) {
+        result.spelling = name.spelling;
     }
     return true;
 }
@@ -478,9 +562,9 @@ export function assemblyAdapter(
     row: External,
     id: uint32,
     link: Supplier,
-): Adapter | null {
+): Adapter | Mismatch | null {
     const sig = row.signature;
-    if (sig.receiver !== link.instance || !sig.content.owned()) {
+    if (sig.receiver !== link.instance) {
         return null;
     }
     if (rawCall(link)) {
@@ -489,32 +573,39 @@ export function assemblyAdapter(
     if (providerCall(program, row, link)) {
         return providerAdapter(program, layout, row, id, link);
     }
+    if (!sig.content.owned() && !scalarLoan(program, row)) {
+        return null;
+    }
     const actuals = row.application.actuals;
     let args: Name[] = [];
     let names: string[] = [];
-    if (link.fixed.count !== 0 && actuals.count !== 0) {
+    if (link.fixed.len() !== 0 && actuals.count !== 0) {
         return null;
     }
-    for (let i: uint32 = 0; i < actuals.count + link.fixed.count; i += 1) {
-        const name = clrName(program, layout, link.fixed.count === 0 ? program.at(actuals, i) : link.fixed[i]);
+    for (let i: uint32 = 0; i < actuals.count + link.fixed.len(); i += 1) {
+        const name = clrName(program, layout, link.fixed.len() === 0 ? program.at(actuals, i) : link.fixed[i]);
         if (name === null) {
             return null;
         }
-        names.add(name.spelling);
-        args.add(name);
+        names.push(name.spelling);
+        args.push(name);
     }
-    let result = field(program, layout, sig.result, sig.content);
-    if ((link.outputs.count !== 0 || link.tuple.count > 0) && program.recordLayout(sig.result) !== null) {
+    let result = clrField(program, layout, sig.result, sig.content);
+    if ((link.outputs.len() !== 0 || link.tuple.len() > 0) && program.recordLayout(sig.result) !== null) {
         const product = layout.select(program, sig.result);
         if (product === null) {
             return null;
         }
         result = new Transport(product, product, 0, product.keyword);
     }
-    if (result === null || result.scalar.keyword === "global::Tsonic.Runtime.Foreign" || result.extent !== null) {
+    if (
+        result === null ||
+        (result.extent !== null && result.taskPart === null) ||
+        !closeResult(program, layout, sig.result, result)
+    ) {
         return null;
     }
-    if (link.outputs.count === 0 && !scalarForm(result, link.resultForm)) {
+    if (link.outputs.len() === 0 && !scalarForm(result, link.resultForm)) {
         return null;
     }
     const owners = containing(program, layout, row.application.owner);
@@ -525,7 +616,7 @@ export function assemblyAdapter(
     if (owner === null && !link.instance) {
         return null;
     }
-    const method = names.count === 0 ? link.name : `${link.name}<${names.join(", ")}>`;
+    const method = names.len() === 0 ? link.name : `${link.name}<${names.join(", ")}>`;
     let name = method;
     if (owner !== null && !link.instance) {
         name =
@@ -542,20 +633,24 @@ export function assemblyAdapter(
     if (!inputsOf(program, layout, row, link, adapter)) {
         return null;
     }
-    for (let i: uint32 = link.instance ? 1 : 0; i < adapter.inputs.count; i += 1) {
+    for (let i: uint32 = link.instance ? 1 : 0; i < adapter.inputs.len(); i += 1) {
         const value = adapter.inputs[i];
-        types.add((value.byReference ? "&" : "") + value.native);
+        types.push((value.byReference ? "&" : "") + value.native);
     }
-    if (link.exclusive && (adapter.inputs.count === 0 || adapter.inputs[0].mode !== "ref ")) {
+    if (link.exclusive && (adapter.inputs.len() === 0 || adapter.inputs[0].mode !== "ref ")) {
         return null;
     }
-    if (link.tuple.count > 0 && !tuple(program, layout, sig.result, link, adapter)) {
+    if (link.tuple.len() > 0 && !tuple(program, layout, sig.result, link, adapter)) {
         return null;
     }
-    if (link.outputs.count !== 0 && !outputs(program, layout, sig.result, link, adapter)) {
+    if (link.outputs.len() !== 0 && !outputs(program, layout, sig.result, link, adapter)) {
         return null;
     }
-    if (!matches(link, args, owners, types, adapter)) {
+    const match = matches(link, args, owners, types, adapter);
+    if (is<Mismatch>(match)) {
+        return match;
+    }
+    if (!match) {
         return null;
     }
     return move(adapter);

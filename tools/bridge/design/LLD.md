@@ -48,7 +48,25 @@ parameter. At every depth spell an identifier key as a name. Keep a
 non-name selector quoted. Preserve order, array elements and escaped
 string values, including the archive and symbol supplied by the producer.
 
-Take the compiler’s FailurePlan from the same checked writer build. Use its selected factory, report, optional detail and ordered kind ids and names. Carry that same data in the detached graph. The combined projection requests the plan by installed package instance, module and factory. Never derive the order from field spelling or a new enumeration. Use the reachable nativeCode alternatives for the code tags and check that every referenced shape belongs to the graph. A corrupt failure payload must stop as a damaged installation. Keep restoration of a correctly decoded failure outside the decoder’s catch. The optional absence of any system detail uses UInt32.MaxValue in place of the kind and the null code case. An actual Other kind remains distinct. Readers reject unknown cases and a native code without a kind. In development a build against a runtime lacking native detail must report that limitation. Refuse a release without native detail support.
+Use the same checked operations, aliases, roles and shapes in the
+combined and detached builds. Project the role of the checked host
+external selected by `Program.driverRoots.host`. A role record has its
+key, the ordered input type ids and the result type id. Seed the shape
+walk with these ids as well as the public surface. A missing external
+produces no such record. Keep operation indices independent of roles.
+
+Fallible operations and closed resources require exactly one
+`failure.host`. Reject duplicate or unknown roles, foreign ids, an open
+shape or an incompatible signature. Check four arguments, respectively
+`uint32 | null`, `int32 | string | null`, text and text, returning never.
+Derive the three code tags from the checked second argument in order.
+The kind is a public platform number, independent of union order.
+Follow the [common failure table](../../../libs/common/design/LLD-text-and-graphs.md#failure-and-graph-boundaries).
+In particular zero means Other. A reader imports the platform operations
+for raising and reporting damage. Only the platform classifies a native
+cause. A service reads that classification once through its platform.
+
+A corrupt failure payload must stop as a damaged installation. Keep restoration of a correctly decoded failure outside the decoder’s catch. The optional absence of any system detail uses UInt32.MaxValue in place of the kind and the null code case. An actual Other kind remains distinct. Readers reject unknown cases and a native code without a kind. In development a build against a runtime lacking native detail must report that limitation. Refuse a release without native detail support.
 
 The selected package instance, module and export identify the checked operation. The emitted Rust symbol already contains every module prefix needed to call it. Prefix it once with crate::. The service takes a ticket by slot and turn with an exclusive output range of exactly its length. Both service operations return the same UInt32 boundary status.
 ## One producing build
@@ -58,6 +76,11 @@ Compile the reader in the same compilation as the Rust writer. A program handle 
 For a checked root supplied as a relative file name, its path without the final .ts is the module path. Named dotted roots already carry the public module. Detect conflicts after normalizing the two ways of registering a root.
 ## Staged readers
 
+Each generated package names the platform package of each selected consumer
+at the bridge version. Its private UTF-8 module retains an initial BOM and
+rejects truncated, overlong, surrogate or out-of-range sequences. Readers
+use only local modules and the platform for these operations.
+
 Generate one typed ETS reader for both consuming targets under the package src directory, retaining the contract path, argument spellings and public name. Keep the checked operation and its transfer distinct. The reader owns encoding, strict decoding, status and lifetime. The only target-dependent sites are a statically bound system operation with checked input and output ranges and the checked construction of a failure at its original place. Never generate a native supplier for each function. Project through the ordinary foreign binding of the consuming compiler. Until both linked projections are available, keep the required facts as build inputs, diagnose missing links, and refuse release.
 
 Pass a byte list by a call-local read range plus an exact UInt64 count. A fresh initialized output list supplies the exclusive range. Each matching projection carries the declaration identity, target, archive, static symbol, system convention, parameter order, ranges, status-specific output initialization, UInt32 result and non-retention, no-reentry and nonthrowing facts. Keep the typed declaration and its facts beside the binding input. Use the same mechanism for take and release. No unchecked call by text.
@@ -65,9 +88,9 @@ Pass a byte list by a call-local read range plus an exact UInt64 count. A fresh 
 Check the whole fixed payload, including zero padding. For a ticket, obtain the two words identifying it and enter a finally region before converting the count, allocating the destination or calling take. Release any live ticket on every premature exit. Once take consumes the ticket, decode the owned bytes once and check their exact end. Preserve strict UTF-8, all bit patterns of scalar values and the distinct absence cases. Reconstruct the original error from the checked kind and code, message and place. Never hide boundary failure as an ordinary result.
 ## Installation failures and final assembly
 
-A corrupted boundary, impossible status, invalid length or malformed payload is a damaged installation. Stop through the failure.damaged operation with an explanation. Preserve failure.host for a valid status 2 from a fallible operation. A contract without failure keeps its effect. Its reader finishes ticket cleanup before routing any unexpected failure to the damaged-installation stop. In particular a malformed ticket remains releasable during validation. The generated reader never treats a protocol error as a host error from a successful operation.
+A corrupted boundary, impossible status, invalid length or malformed payload is a damaged installation. Stop through the platform damaged operation with an explanation. Preserve failure.host for a valid status 2 from a fallible operation. A contract without failure keeps its effect. Its reader finishes ticket cleanup before routing any unexpected failure to the damaged-installation stop. In particular a malformed ticket remains releasable during validation. The generated reader never treats a protocol error as a host error from a successful operation.
 
-Assemble only into fresh build inputs. Use the writer's library root, emitted modules and generated private host module in one crate. Use the writer's emitted fault.rs for the private staged runtime, retaining its checked report definition. Leave the original runtime and all installed copies untouched. The consumer build receives its generated reader under the package src directory, and the archive at the exact path in the checked link.
+Assemble only into fresh build inputs. Use the writer's library root, emitted modules and generated private host module in one crate. Stage the unchanged runtime and the platform crate from the producer. Both crates must refer to the same staged runtime. Never substitute a generated failure module. Leave the original runtime and all installed copies untouched. The consumer build receives its generated reader under the package src directory, and the archive at the exact path in the checked link.
 ## Direct ranges and fixed replies
 
 Pass every read or mutable byte slice as the original caller range, with its exact UInt64 byte count. The target keeps it stable and initialized until return. Check all ranges, including pairwise disjointness for each exclusive range, before borrowing any. No intermediate list, copy, ticket or second call for those bytes. Call the supplier on that range. A mutable operation specifies the committed prefix via its successful count and leaves the suffix untouched. No progress on retry, refusal or failure unless an explicit contract defines partial progress. Unknown write obligations fail the build.
@@ -77,7 +100,7 @@ Use caller-local fixed storage for the reply, including count or retry. A fixed 
 Partition each resource table by slot. Hold a lock only for that slot's shard while claiming or retiring its live generation. Keep the lease through the entire call and release it after unlocking. Independent endpoints never require one program-wide lock for every read or write. Use no table on an ordinary direct Rust call.
 ## Package configuration
 
-Require the package name and version, checked instance, emitted library manifest, symbol prefix, supported archive systems and checked failure plan. Keep the options as build parameters. Derive the archive name from the same scoped identity as its symbols and keep its path relative to the declaring package. Validate the emitted symbol set. Neither a library-specific contract path nor an operation name selects what is generated.
+Require the package name and version, checked instance, emitted library manifest, symbol prefix, supported archive systems and checked failure role. Keep the options as build parameters. Derive the archive name from the same scoped identity as its symbols and keep its path relative to the declaring package. Validate the emitted symbol set. Neither a library-specific contract path nor an operation name selects what is generated.
 
 Support the combined API and the writer's detached output. For a detached build require the actual library manifest, operations and sparse shape records. Verify the root, modes, indices, shape closure and emitted binding. Separate author-provided paths from compiler type identities. Reject a reference to an absent id. Read aliases from the checked program and resolve exported record names in their declaring modules. Use the checked shape for each field and alternative. Never reconstruct fields by parsing type text. Give the author a build report with excluded local rows, incomplete rows and bindings. Publish no incomplete output.
 
@@ -169,7 +192,7 @@ Check the complete fixed reply range before installing an owner. A single fixed 
 
 ## Publication and stale tokens
 
-A well-formed expired token reports the configured ordinary closed-resource failure, including its checked kind and native code. The descriptor provider chooses bad descriptor. Reserve malformed-input status for invalid wire forms. A consumer’s own duplicate-close policy runs before dispatch. Require a recoverable reader for a resource input. The checked supplier effect controls its Rust call. A resource input adds the table’s closed-resource failure to the reader even for a plain supplier call. This includes an empty retirement routine whose only action is dropping the removed owner. Require the checked failure plan for that lookup. Do not add a failure effect to the supplier or to the raw status operation. Check stale inputs to both plain and fallible suppliers.
+A well-formed expired token reports the configured ordinary closed-resource failure, including its checked kind and native code. The descriptor provider chooses bad descriptor. Reserve malformed-input status for invalid wire forms. A consumer’s own duplicate-close policy runs before dispatch. Require a recoverable reader for a resource input. The checked supplier effect controls its Rust call. A resource input adds the table’s closed-resource failure to the reader even for a plain supplier call. This includes an empty retirement routine whose only action is dropping the removed owner. Require the checked failure role for that lookup. Do not add a failure effect to the supplier or to the raw status operation. Check stale inputs to both plain and fallible suppliers.
 
 A variable result containing owners carries a single unpublished set through encoding, publication of its ticket and take. Its inserted slots share one closed visibility gate. Reject use or independent retirement before commit. An encoding failure, cancellation or abandoned ticket retires the whole set outside the ticket lock. On successful take discard the bytes, retain the set in the same generation and refuse further takes. Keep the decoded tokens local and inert. The reader holds the release guard from receipt through exact end validation. Only then does the package-scoped finish operation commit every slot with one visibility transition. Disarm release only after finish and return the completed value. No finish for an ordinary result or failure.
 

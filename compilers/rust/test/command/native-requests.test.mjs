@@ -1,21 +1,21 @@
+import { fileURLToPath } from "node:url";
+import { libraries } from "../programs/applications/packages.mjs";
+import { temporaryDirectory } from "../support/temporary.mjs";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { cpSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { cpSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import test from "node:test";
 import { executable, supplyRuntime } from "./cli.mjs";
-import { runtime } from "../support/build.mjs";
 
 test("two packages select one native module with a locally used forwarded result", async () => {
-    const dir = mkdtempSync(join(tmpdir(), "rust selected names "));
+    const dir = temporaryDirectory("rust selected names ");
     const packages = join(dir, "node_modules");
     const peer = join(packages, "peer");
     const write = (name, content) => writeFileSync(join(dir, name), content);
     const run = (tool, ...args) => execFileSync(tool, args, { cwd: dir, encoding: "utf8", timeout: 180000 });
     mkdirSync(join(peer, "src"), { recursive: true });
     mkdirSync(join(dir, "src"));
-    cpSync(runtime, join(packages, "@tsonic/rust/runtime"), { recursive: true });
     supplyRuntime(dir);
     const pkg = JSON.parse(readFileSync(join(dir, "package.json"), "utf8"));
     pkg.dependencies.peer = "1.0.0";
@@ -61,6 +61,86 @@ libc="0.2"
     const rust = readFileSync(join(dir, "out/rust/tsonic_types.rs"), "utf8");
     assert.match(rust, /std::net::Ipv4Addr/);
     assert.match(rust, /std::net::Ipv6Addr/);
-    cpSync(join(dir, "out/rust/fault.rs"), join(packages, "@tsonic/rust/runtime/fault.rs"));
     assert.equal(run("cargo", "run", "--locked", "--quiet", "--offline"), "");
 });
+
+test("the public runtime forward binds the platform handle and its selected Clone method", async () => {
+    const dir = temporaryDirectory("rust forwarded owner ");
+    const write = (name, text) => writeFileSync(join(dir, name), text);
+    const run = (tool, ...args) => execFileSync(tool, args, { cwd: dir, timeout: 180000, encoding: "utf8" });
+    mkdirSync(join(dir, "src"));
+    supplyRuntime(dir);
+    write("tsonic.json", JSON.stringify({ targets: { rust: { exports: { "src/main.ts": ["duplicate"] } } } }));
+    write(
+        "src/main.ts",
+        `import { Handle } from "platform:interop";
+export function duplicate(value: Handle): Handle { return value.clone(); }
+`,
+    );
+    write(
+        "Cargo.toml",
+        `[package]
+name="forwarded"
+version="0.1.0"
+edition="2024"
+[lib]
+path="out/rust/lib.rs"
+[dependencies]
+tsonic_runtime={path="node_modules/@tsonic/rust/runtime"}
+platform_rust={path="node_modules/@tsonic/platform-rust"}
+libc="0.2"
+`,
+    );
+    run("cargo", "generate-lockfile", "--offline");
+    run(process.execPath, await executable(), "build");
+    const root = readFileSync(join(dir, "out/rust/lib.rs"), "utf8");
+    assert.match(root, / as core::clone::Clone>::clone\(/);
+    run("cargo", "check", "--lib", "--locked", "--offline", "-j2");
+});
+
+// Exercise the installed entry points with the normal command and Cargo graph.
+for (const [name, clients] of [
+    ["memory", ["cases/fill", "native/layout"]],
+    ["pointers", ["cases/raw", "cases/owned", "native/layout"]],
+]) {
+    test("installed " + name + " clients preserve the storage contract", async () => {
+        const dir = temporaryDirectory("rust " + name + " ");
+        const root = fileURLToPath(new URL("packages/" + name + "/", libraries));
+        const run = (tool, ...args) => execFileSync(tool, args, { cwd: dir, encoding: "utf8", timeout: 180000 });
+        const write = (file, text) => writeFileSync(join(dir, file), text);
+        const pkg = JSON.parse(readFileSync(join(root, "package.json"), "utf8"));
+        supplyRuntime(dir);
+        const target = join(dir, "node_modules", pkg.name);
+        mkdirSync(target, { recursive: true });
+        for (const part of ["package.json", ...pkg.files]) {
+            cpSync(join(root, part), join(target, part), { recursive: true });
+        }
+        const app = JSON.parse(readFileSync(join(dir, "package.json"), "utf8"));
+        app.dependencies[pkg.name] = pkg.version;
+        write("package.json", JSON.stringify(app));
+        mkdirSync(join(dir, "src"));
+        write("tsonic.json", JSON.stringify({ main: "src/main.ts", targets: ["rust"] }));
+        write(
+            "Cargo.toml",
+            `[package]
+name="storage_client"
+version="0.1.0"
+edition="2024"
+[[bin]]
+name="storage_client"
+path="out/rust/main.rs"
+[dependencies]
+tsonic_runtime={path="node_modules/@tsonic/rust/runtime"}
+platform_rust={path="node_modules/@tsonic/platform-rust"}
+libc="0.2"
+`,
+        );
+        run("cargo", "generate-lockfile", "--offline");
+        const cli = await executable();
+        for (const client of clients) {
+            write("src/main.ts", readFileSync(join(root, "test", client + ".ts")));
+            run(process.execPath, cli, "build");
+            assert.equal(run("cargo", "run", "--offline", "--locked", "--quiet", "-j2"), "", client);
+        }
+    });
+}

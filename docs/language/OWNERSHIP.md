@@ -71,6 +71,11 @@ require the original view's storage to survive that read.
 The compiler may elide unobservable copies, never alias independent mutable
 values. No size or target heuristic changes the capability.
 
+An external class promising `Clone` without `Copy` must declare a public
+`[operators.clone]` method. Check it at the declaration even when no caller
+uses it. A clone calls that operation. Only a class with an implementation
+in the program can derive the operation from its fields.
+
 A generic value with conditional structural capabilities must establish
 the requirement for all admitted type arguments (or constrain those
 arguments). Restrictions on storage, completion and escape **always**
@@ -473,7 +478,9 @@ A value containing a loan depends on its backing through fields, alternatives, a
 
 Do not put a local dependency into unrestricted shared or persistent reference storage. A frame can keep only the supported dependencies defined by the suspension rules. An independent read can outlive a wrapper used to find its backing if it no longer relies on the wrapper or the right it gives.
 
-A live loan may cross `await` or `yield` exactly when the checker proves [four conditions](RESOURCES.md#transfer-sharing-and-suspension) for every possible grant. Its backing and required parent rights survive. Conflicting access is excluded. The same place and authority remain available after movement without repeating source effects. Each exit preserves these requirements through the last use, including cleanup. Naming a temporary or assigning a local again does not by itself affect permission. An ordinary caller loan has no retention guarantee. Synchronous guards cannot cross.
+### Loans across suspension
+
+A live loan may cross `await` or `yield` exactly when the checker proves four conditions for every possible grant. Its backing and required parent rights survive. Conflicting access is excluded. The same place and authority remain available after movement without repeating source effects. Each exit preserves these requirements through the last use, including cleanup. Naming a temporary or assigning a local again does not by itself affect permission. An ordinary caller loan has no retention guarantee. Synchronous guards cannot cross.
 
 A public result containing `T` forwarded from an owned parameter must
 transport its actual loans **even if T was abstract** at definition.

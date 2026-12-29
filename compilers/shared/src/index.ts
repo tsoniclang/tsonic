@@ -1,3 +1,4 @@
+import { sentenceOf } from "./public/messages.js";
 import { Required } from "./source/conditions.js";
 // Everything that JavaScript can call. A project is written from top to bottom: a function that adds to a module or to a
 // description adds to the last one. A statement names its declaration by id, so its order does not matter.
@@ -7,10 +8,11 @@ import { is, move, type mut, type owned, type uint32 } from "./platform/core.js"
 import type { InputBytes } from "./platform/input.js";
 import { appendRow, type List } from "./platform/list.js";
 import { Program } from "./program/rows/program.js";
-import { checkProject } from "./project/check.js";
-import { itemMember, itemType, itemWhole } from "./source/items.js";
+import { checkProject, Inspection, inspectSource, type Outcome, readFileSyntax } from "./project/check.js";
+import { itemMember, itemType, itemWhole, NativeBinding } from "./source/items.js";
 import {
     AmbientInput,
+    TargetInput,
     DescribedInput,
     ItemInput,
     OmissionInput,
@@ -32,6 +34,7 @@ import {
     AllowedTruth,
     callTimeNamed,
     type Fact,
+    type NativeSlots,
     factNamed,
     Requires,
     requiresNamed,
@@ -46,6 +49,33 @@ import {
 import { AnalysisLimits, EvaluationLimits, SourceLimits } from "./source/limits.js";
 import { DriverInput, libraryReservation, ModuleKey, SourcePaths } from "./source/project.js";
 
+import {
+    inspectionFiles as readFiles,
+    inspectionText as readText,
+    inspectionTokens as readTokens,
+    inspectionNode as readNode,
+    type Types,
+    InspectionView,
+    type FileRow,
+    type TokenRow,
+    type NodeRow,
+} from "./public/inspect.js";
+import {
+    inspectionNames as readNames,
+    inspectionDeclarations as readDeclarations,
+    type NameRow,
+    type DeclarationRow,
+} from "./public/references.js";
+import {
+    inspectionContexts as readContexts,
+    inspectionMemberType as readMemberType,
+    inspectionType as readType,
+    type ContextRow,
+    type TypeInfoRow,
+} from "./public/meanings.js";
+
+export type { NativeSlots };
+
 export function createProject(application: boolean): SourceProject {
     return new SourceProject(application);
 }
@@ -53,6 +83,10 @@ export function createProject(application: boolean): SourceProject {
 // An explicit relative import with this ending goes to the platform reader.
 export function nativeEnding(project: mut<SourceProject>, extension: string): void {
     project.input.nativeEnding(extension);
+}
+
+export function nativeSlots(project: mut<SourceProject>, slots: NativeSlots | null): void {
+    project.input.nativeSlots(slots);
 }
 
 export function limitSource(
@@ -102,6 +136,11 @@ export function shareModule(project: mut<SourceProject>): void {
 
 export function addRoot(project: mut<SourceProject>, instance: string, module: string): void {
     project.input.root(new ModuleKey(instance, module, 0));
+}
+
+// A native reader needs this source before it can describe its own types.
+export function includeModule(project: mut<SourceProject>, instance: string, module: string): void {
+    project.input.include(new ModuleKey(instance, module, 0));
 }
 
 // Driver inputs do not add user-visible entries.
@@ -169,12 +208,30 @@ export function useAmbient(
     project.input.ambient(new AmbientInput(new ModuleKey(instance, path, 0), specifier, start, end));
 }
 
-// The module exists for this target only.
-export function restrictModule(project: mut<SourceProject>, instance: string, module: string): void {
-    project.input.restrict(new ModuleKey(instance, module, 0));
+export function useTarget(project: mut<SourceProject>, instance: string, module: string, target: string): void {
+    project.input.target(new TargetInput(new ModuleKey(instance, module, 0), null, target));
 }
 
-// The modules that are missing. The caller adds or refuses each of them and asks again.
+export function offerTarget(
+    project: mut<SourceProject>,
+    instance: string,
+    text: string,
+    library: boolean,
+    target: string,
+): void {
+    project.input.target(new TargetInput(new ModuleKey(instance, text, 0), library, target));
+}
+
+export function answerUnavailable(
+    project: mut<SourceProject>,
+    instance: string,
+    text: string,
+    library: boolean,
+    reason: string,
+): void {
+    project.input.refuse(new Refusal(instance, text, library, reason, false));
+}
+
 export function wantedModules(project: mut<SourceProject>): Wanted {
     return new Wanted(project.wanted());
 }
@@ -210,6 +267,19 @@ export function describeModule(
     content: string,
 ): void {
     project.input.describe(new DescribedInput(new ModuleKey(instance, module, 0), native, content));
+}
+
+// A native export usable only by an authored contract. Members follow their class.
+export function declareBinding(
+    project: mut<SourceProject>,
+    id: string,
+    owner: string | null,
+    name: string,
+    form: string,
+    arity: uint32,
+): void {
+    let module = project.input.lastDescribed();
+    appendRow(module.bindings, new NativeBinding(id, owner, name, form, arity));
 }
 
 // `name` is the name that the text declares, `native` the one in the library.
@@ -347,7 +417,10 @@ export function stateTruth(project: mut<SourceProject>, id: string, position: ui
 }
 
 export function checkSource(project: mut<SourceProject>): Check {
-    const outcome = checkProject(project);
+    return checked(checkProject(project));
+}
+
+function checked(outcome: owned<Outcome>): Check {
     if (is<Program>(outcome)) {
         return Check.accepted(move(outcome));
     }
@@ -365,4 +438,78 @@ export function programModules(program: Program): List<ModuleRow> {
 }
 export function programEntries(program: Program): List<EntryRow> {
     return entryRows(program);
+}
+
+export function createInspectionProject(application: boolean): SourceProject {
+    let project = new SourceProject(application);
+    project.observe();
+    return move(project);
+}
+
+export function parseFile(path: string, bytes: owned<InputBytes>): InspectionView {
+    let project = createInspectionProject(false);
+    limitSource(project, 1, 67108864, 4000000, 10000);
+    limitAnalysis(project, 512, 500000000, 100000);
+    limitEvaluation(project, 1000000, 128, 8000000);
+    addModule(project, "file", path, move(bytes));
+    addRoot(project, "file", path);
+    let view = new Inspection();
+    const result = readFileSyntax(project, view);
+    if (result === null) {
+        return new InspectionView(move(view), null);
+    }
+    return new InspectionView(move(view), checked(move(result)));
+}
+
+export function inspectProject(project: mut<SourceProject>): InspectionView {
+    project.observe();
+    let view = new Inspection();
+    const result = inspectSource(project, view);
+    return new InspectionView(move(view), checked(move(result)));
+}
+
+export function inspectionFiles(view: InspectionView): List<FileRow> {
+    return readFiles(view);
+}
+
+export function inspectionText(view: InspectionView, file: uint32): string | null {
+    return readText(view, file);
+}
+
+export function inspectionTokens(view: InspectionView, file: uint32): List<TokenRow> | null {
+    return readTokens(view, file);
+}
+
+export function inspectionNode(view: InspectionView, node: uint32): NodeRow | null {
+    return readNode(view, node);
+}
+
+export function inspectionNames(view: InspectionView): List<NameRow> | null {
+    return readNames(view);
+}
+
+export function inspectionDeclarations(view: InspectionView): List<DeclarationRow> | null {
+    return readDeclarations(view);
+}
+
+export function inspectionContexts(view: InspectionView, node: uint32): List<ContextRow> | null {
+    return readContexts(view, node);
+}
+
+export function inspectionChecked(source: owned<Inspection>, types: owned<Types>): InspectionView {
+    let view = move(source);
+    view.evidence.types = move(types);
+    return new InspectionView(move(view), null);
+}
+
+export function inspectionMemberType(view: mut<InspectionView>, receiver: uint32, template: uint32): uint32 | null {
+    return readMemberType(view, receiver, template);
+}
+
+export function inspectionType(view: InspectionView, type: uint32): TypeInfoRow | null {
+    return readType(view, type);
+}
+
+export function inspectionMessage(code: string): string {
+    return sentenceOf(code);
 }

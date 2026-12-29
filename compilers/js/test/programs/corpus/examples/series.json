@@ -5,8 +5,8 @@
   ],
   "files": {
     "run1.mjs": "\n            import assert from \"node:assert/strict\";\n            import { range } from \"./out/@entry\";\nimport { offset } from \"./out/@entry\";\n            import { readFileSync } from \"node:fs\";\n            const entries = JSON.parse(readFileSync(new URL(\"./out/manifest.json\", import.meta.url), \"utf8\")).exports;\n            const forms = { Direct: value => [value], Location: value => [[value], 0] };\n            const given = (name, value) => forms[entries.find(entry => entry.name === name).parameters[0]](value);\n            \n    const seq = range(2);\n    assert.equal(seq.next().value, 0);\n    assert.equal(seq.next().value, 1);\n    assert.equal(seq.next().done, true);\n    assert.equal(await offset(40, 2), 42);\n",
-    "series.ts": "\n\nexport function* range(limit: owned<uint32>): Sequence<uint32> {\n    for (let index: uint32 = 0; index < limit; index += 1) {\n        yield index;\n    }\n}\n\nasync function sample(value: owned<int32>): Task<int32> {\n    return value;\n}\n\nexport async function offset(value: owned<int32>, delta: owned<int32>): Task<int32> {\n    const initial = await sample(value);\n    return initial + delta;\n}\n",
-    "tsonic.json": "{\"targets\":{\"js\":{\"exports\":{\"series.ts\":[\"range\",\"offset\"]}}},\"source\":\".\",\"output\":\"out\"}"
+    "series.ts": "import { Sequence } from \"lang:sequences\";\nexport function* range(limit: owned<uint32>): Sequence<uint32> {\n    for (let index: uint32 = 0; index < limit; index += 1) {\n        yield index;\n    }\n}\n\nasync function sample(value: owned<int32>): Task<int32> {\n    return value;\n}\n\nexport async function offset(value: owned<int32>, delta: owned<int32>): Task<int32> {\n    const initial = await sample(value);\n    return initial + delta;\n}\n",
+    "tsonic.json": "{\"targets\":{\"js\":{\"exports\":{\"series.ts\":[\"range\",\"offset\"]}}},\"source\":\".\",\"output\":\"out\",\"autoImport\":[\"lang:all\"]}"
   },
   "runs": [
     {
@@ -46,7 +46,68 @@
           "takeBack": []
         }
       ],
-      "bindings": []
+      "bindings": [
+        {
+          "id": "4d9c3e192c3a48e5640fec77ccc39887",
+          "name": "reserve",
+          "specifier": "@tsonic/platform-js/src/native/loop.js"
+        },
+        {
+          "id": "27b764e331bd0f66b538144518eceeea",
+          "name": "changed",
+          "specifier": "@tsonic/platform-js/src/native/loop.js"
+        },
+        {
+          "id": "1f3f2c5002c5378a19a9a802d0436e2c",
+          "name": "watch",
+          "specifier": "@tsonic/platform-js/src/native/loop.js"
+        },
+        {
+          "id": "21402cecd68a399b5bc36a655ae17556",
+          "name": "constructor",
+          "specifier": "@tsonic/platform-js/src/native/allocation.js"
+        },
+        {
+          "id": "ab1d10808e9568ad79784c3621396b45",
+          "name": "damaged",
+          "specifier": "@tsonic/platform-js/src/native/diagnostics.js"
+        },
+        {
+          "id": "bde59cef9bd823095a3aafd2fd201208",
+          "name": "ring",
+          "specifier": "@tsonic/platform-js/src/native/loop.js"
+        },
+        {
+          "id": "c39a6a8526b9f27f6257e724522248b7",
+          "name": "arm",
+          "specifier": "@tsonic/platform-js/src/native/loop.js"
+        },
+        {
+          "id": "c0387467ad2c69e0ae672b8d152ca436",
+          "name": "sleep",
+          "specifier": "@tsonic/platform-js/src/native/loop.js"
+        },
+        {
+          "id": "d271b0d1a34be9d99b4f29e56c015f14",
+          "name": "unfinished",
+          "specifier": "@tsonic/platform-js/src/native/loop.js"
+        },
+        {
+          "id": "553df4f8a1635a1bf13b4893251f0eed",
+          "name": "constructor",
+          "specifier": "@tsonic/platform-js/src/native/threads.js"
+        },
+        {
+          "id": "12d15108536137bda63da56ac0a003da",
+          "name": "timeNow",
+          "specifier": "@tsonic/platform-js/src/native/loop.js"
+        },
+        {
+          "id": "4d305611b9bb83c7e4fee62055997320",
+          "name": "constructor",
+          "specifier": "@tsonic/platform-js/src/native/buckets.js"
+        }
+      ]
     },
     "runs": [
       {

@@ -3,14 +3,24 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { compile, exercise, text } from "../../support/project.mjs";
 
-const program = (await examples("slices/parts-and-splits"))["slice-view-and-parts"].source;
-
 test("a slice is a view on an array or a list, and a part of a slice too", () => {
-    const names = ["whole", "parts", "open", "inner", "filled", "lent", "bytes", "items", "joined", "decoded"],
-        output = compile({ "main.ts": program }, { names });
+    const program = `
+        function first(xs: Slice<int32>): int32 { return xs[0]; }
+        export function parts(lo: uint32, hi: uint32): int32 {
+            const row: int32[4] = [1, 2, 3, 4];
+            return first(row.slice(lo, hi));
+        }
+        export function open(lo: uint32): int32 {
+            const row: int32[] = [1, 2, 3, 4];
+            const all = row.slice(0);
+            return first(all.slice(lo));
+        }`;
+    const output = compile({ "main.ts": program }, { names: ["parts", "open"] });
     exercise(
         output,
         `
+        assert.equal(api.parts(1, 3), 2);
+        assert.equal(api.open(2), 3);
         for (const call of [() => api.parts(1, 5), () => api.parts(5, 5), () => api.open(5)]) assert.throws(call, error => error.category === "Bounds");
         assert.throws(() => api.parts(3, 1), error => error.category === "Order");
     `,

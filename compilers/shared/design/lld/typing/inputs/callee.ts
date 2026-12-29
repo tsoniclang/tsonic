@@ -4,6 +4,7 @@
  * Excludes: Storing a body
  */
 
+import type { OperatorBound } from "../../types/formation/bounds.js";
 import { design } from "../../design.js";
 import { IdList } from "../../base/identity/list.js";
 import { Finding } from "../../diagnostics/finding.js";
@@ -77,7 +78,19 @@ export class BoundPattern implements ImplicitlyCopyable {
     readonly slot: uint32;
     readonly pattern: TypeId;
 
-    constructor(slot: uint32, pattern: TypeId) {
+    readonly operator: OperatorBound | null;
+    constructor(slot: uint32, pattern: TypeId, operator: OperatorBound | null) {
+        design();
+    }
+
+    // Inference needs only the inferred result. The completed application commits the thread requirements.
+    operatorResult(
+        context: mut<Context>,
+        left: TypeId,
+        right: TypeId,
+        site: Span,
+        reports: mut<Reports>,
+    ): TypeId | null {
         design();
     }
 }

@@ -1,3 +1,4 @@
+import type { OperationId } from "@core/operations/operation";
 import { Id } from "@base/identity/id";
 import { Borrow } from "@core/operations/transfer";
 import { Bound } from "@core/operations/compute";
@@ -34,17 +35,17 @@ import {
 } from "../../runtime/catalog.js";
 import type { Landing } from "../../selection/position.js";
 import type { Verified } from "@core/bodies/verified";
-import { Choice } from "../../tree/expression.js";
+import { Choice, type Expression } from "../../tree/expression.js";
 import { intrinsicInt, intrinsicPointer } from "../../tree/intrinsic.js";
 import { Subscript } from "../../tree/expression.js";
 import { absent, IntegerLiteral } from "../../tree/literal.js";
 import { positionIndex, positionTag } from "./position.js";
-import { operatorEqual } from "../../tree/operator.js";
+import { operatorAnd, operatorEqual } from "../../tree/operator.js";
 import { fieldChoice, fieldValue, scheduledBox } from "./fields.js";
 import { nativeChoice, readChoice, recordChoice, testChoice } from "./choice.js";
 import { viewed } from "../adapters/view.js";
 import { applied, runtimeCall, runtimeCall2 } from "../adapters/apply.js";
-import { deviceElement } from "../adapters/checks.js";
+import { deviceLoan, deviceRead } from "../adapters/checks.js";
 import { constantLoan, constantValue, inMemory, kept, textPlace } from "./constant.js";
 import {
     binary,
@@ -57,7 +58,7 @@ import {
     named,
     reference,
 } from "../frame/expression.js";
-import { behind, type Frame, heldChange, heldRead, holding, literal } from "../frame/frame.js";
+import { behind, type Frame, heldAs, heldChange, heldRead, holding, literal } from "../frame/frame.js";
 import type { Link } from "../frame/link.js";
 import type { Source } from "../frame/source.js";
 import { insideArray, insideField, packedLoan, PackedValue, storedField } from "./packed.js";
@@ -82,9 +83,9 @@ export class Spot implements ImplicitlyCopyable {
 
 // §§33.4 and 36. Use only the producer's path shape. Its operands
 // are callee slots, so take the actual owner and index from the frame.
-function routeSpot(frame: mut<Frame>, source: Source, landing: Landing, tag: uint32, saved: ExpressionId): Spot {
-    const owner = frame.link.names.elements.positions.owner(landing, tag);
-    const route = frame.link.names.elements.positions.returns.route(landing.paths, tag);
+function routeSpot(frame: mut<Frame>, source: Source, landing: Landing, offset: uint32, saved: ExpressionId): Spot {
+    const owner = frame.link.names.elements.positions.owner(landing, offset);
+    const route = frame.link.names.elements.positions.returns.route(landing.paths, offset);
     const producer: borrow<Verified> = source.program.instance(route.producer).code;
     const steps = producer.body.place(route.place).steps;
     let component: uint32 = 0;
@@ -109,20 +110,32 @@ function routeSpot(frame: mut<Frame>, source: Source, landing: Landing, tag: uin
             throw new Error("Unknown step in a saved position");
         }
     }
+    const body = frame.link.layout.bodies.instance(route.producer);
+    return checkedAddress(frame.link, spot, body, null, route.place);
+}
+
+// A saved route already identifies its producer place. A local borrow must
+// also match the operation that requested the address.
+function checkedAddress(
+    link: mut<Link>,
+    spot: Spot,
+    body: uint32,
+    operation: OperationId | null,
+    place: PlaceId,
+): Spot {
     const path = spot.packed;
     if (path === null) {
         return spot;
     }
-    const body = frame.link.layout.bodies.instance(route.producer);
-    for (let i: uint32 = 0; i < source.program.addressCount(body); i += 1) {
-        const proof = source.program.address(body, i);
-        if (!proof.place.same(route.place)) {
+    for (let i: uint32 = 0; i < link.program.addressCount(body); i += 1) {
+        const proof = link.program.address(body, i);
+        if (!proof.place.same(place) || (operation !== null && !proof.operation.same(operation))) {
             continue;
         }
-        const value = packedLoan(frame.link, path, spot.type, body, proof.operation, proof.place);
+        const value = packedLoan(link, path, spot.type);
         return new Spot(value, spot.type, spot.content);
     }
-    throw new Error("No producer proof for a returned packed address");
+    throw new Error("A packed loan needs a checked address demand");
 }
 
 function projected(frame: mut<Frame>, source: Source, slot: SlotId, landing: Landing): Spot {
@@ -172,7 +185,7 @@ export function slotSpot(frame: mut<Frame>, source: Source, slot: SlotId): Spot 
     if (named === null) {
         return new Spot(frame.variable(slot), row.type, row.content);
     }
-    const place = placeSpot(frame, source, named);
+    const place = accessSpot(frame, source, named, source.place(named).steps.count, row.content);
     // An implicit copy omitted by the verifier still has an owned slot. Its only user lends the original place.
     if (row.content.owned()) {
         return place;
@@ -185,25 +198,77 @@ export function slotValue(frame: mut<Frame>, source: Source, slot: SlotId): Expr
 }
 
 export function placeSpot(frame: mut<Frame>, source: Source, id: PlaceId): Spot {
-    const spot = placeUntil(frame, source, id, source.place(id).steps.count);
-    const path = spot.packed;
-    if (path === null || !is<Borrow>(source.code.body.row(frame.current).operation)) {
+    const op = source.code.body.row(frame.current).operation;
+    const access = is<Borrow>(op) && op.place.same(id) ? op.access : ownedPassing;
+    return accessSpot(frame, source, id, source.place(id).steps.count, access);
+}
+
+export function placeUntil(frame: mut<Frame>, source: Source, id: PlaceId, count: uint32): Spot {
+    return accessSpot(frame, source, id, count, ownedPassing);
+}
+
+function accessSpot(frame: mut<Frame>, source: Source, id: PlaceId, count: uint32, access: PassingMode): Spot {
+    const result = projection(frame, source, id, count);
+    const test = result.valid;
+    const op = source.code.body.row(frame.current).operation;
+    const spot =
+        is<Borrow>(op) && op.place.same(id)
+            ? checkedAddress(frame.link, result.spot, source.body, frame.current, id)
+            : result.spot;
+    if (test === null) {
         return spot;
     }
-    const value = packedLoan(frame.link, path, spot.type, source.body, frame.current, id);
+    const needsPlace =
+        !access.owned() &&
+        !frame.link.gpu.registerRead(spot.type, access) &&
+        !loanForm(source.program, spot.type, access.mutable()).same(loanValue);
+    const value = needsPlace
+        ? deviceLoan(frame, spot.type, spot.value, test, access.mutable())
+        : deviceRead(frame, spot.type, spot.value, test);
     return new Spot(value, spot.type, spot.content);
 }
 
-// The place after this many of its steps.
-export function placeUntil(frame: mut<Frame>, source: Source, id: PlaceId, count: uint32): Spot {
+// Keep the native projection unevaluated until its consumer selects a read, loan or store.
+export class Projection implements ImplicitlyCopyable {
+    readonly spot: Spot;
+    readonly valid: ExpressionId | null;
+
+    constructor(spot: Spot, valid: ExpressionId | null) {
+        this.spot = spot;
+        this.valid = valid;
+    }
+}
+
+export function projection(frame: mut<Frame>, source: Source, id: PlaceId, count: uint32): Projection {
     const place = source.place(id);
     const root = place.root;
-    let spot = is<Id<Slot>>(root) ? slotSpot(frame, source, root) : constantSpot(frame, source, root);
-    for (let position: uint32 = 0; position < count; position += 1) {
+    let home: Spot | null = null;
+    if (is<Id<Slot>>(root) && count !== 0) {
+        const first = source.code.body.step(source.code.body.at(place.steps, 0));
+        if (is<FieldStep>(first)) {
+            const component = frame.component(root, first.position);
+            if (component !== null) {
+                const row = fieldAt(source.program, source.slot(root).type, first.position);
+                const held = heldAs(frame.link, row.type, row.content);
+                home = new Spot(behind(frame.link.tree, component, held), row.type, row.content);
+            }
+        }
+    }
+    let spot = home ?? (is<Id<Slot>>(root) ? slotSpot(frame, source, root) : constantSpot(frame, source, root));
+    const device = frame.link.gpu.device;
+    let valid: ExpressionId | null = null;
+    for (let position: uint32 = home === null ? 0 : 1; position < count; position += 1) {
         const step = source.code.body.step(source.code.body.at(place.steps, position));
+        if (device !== null && is<ElementStep>(step) && step.bound !== null) {
+            const saved = frame.link.gpu.bounds.lookup(device, step.bound);
+            if (saved !== null) {
+                const test = new Id<Expression>(saved);
+                valid = valid === null ? test : binary(frame.link.tree, operatorAnd, valid, test);
+            }
+        }
         spot = after(frame, source, spot, step);
     }
-    return spot;
+    return new Projection(spot, valid);
 }
 
 export function placeValue(frame: mut<Frame>, source: Source, id: PlaceId): ExpressionId {
@@ -216,13 +281,13 @@ function constantSpot(frame: mut<Frame>, source: Source, root: ModuleConstantId)
     if (frame.link.gpu.device !== null) {
         const value = source.program.types.kind(row.type).same(kindString)
             ? constantValue(frame.link, source.program, row.value)
-            : constantLoan(frame, source.program, row.value, row.type);
+            : constantLoan(frame, source.program, row.value, row.type, false);
         return new Spot(value, row.type, ownedPassing);
     }
     const home = frame.link.layout.bits.home(source.program, row.value);
     const binding = frame.link.constant(root);
     if (home.same(homeKept)) {
-        return new Spot(kept(frame, binding, row.value), row.type, ownedPassing);
+        return new Spot(kept(frame, binding, row.value, row.type), row.type, ownedPassing);
     }
     let value = home.same(homeStatic) ? inMemory(frame.link, binding) : reference(frame.link.tree, binding);
     if (frame.link.text(binding)) {
@@ -302,8 +367,7 @@ function element(frame: mut<Frame>, source: Source, spot: Spot, step: ElementSte
     } else if (!literal(frame.link.tree, place)) {
         place = plainIndex(frame.link, place);
     }
-    const value = frame.link.tree.expressions.add(new Subscript(spot.value, place));
-    return deviceElement(frame, step, value, !spot.content.read());
+    return frame.link.tree.expressions.add(new Subscript(spot.value, place));
 }
 
 function plainIndex(link: mut<Link>, place: ExpressionId): ExpressionId {

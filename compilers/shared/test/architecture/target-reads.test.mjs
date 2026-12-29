@@ -110,7 +110,26 @@ test("a writer can read the selected job target and cannot change it", () => {
         }
     `;
     check(reader);
+    check(reader.replace("index.target", "index.call"));
     assert.throws(() => check(reader.replace("index.target", "index.choose")), /DemandIndex.choose/);
+});
+
+test("the writer reads selected invocations and job sources through their public owners", () => {
+    const reader = `
+        import type { Supplier } from "@program/targets/suppliers";
+        import type { Reached } from "@program/targets/callers";
+        import type { CallbackExecutor } from "@source/facts";
+        import { cloneOf, validMachineShape, validWord } from "@core/operations/machine";
+        function read(job: Supplier, uses: Reached, mode: CallbackExecutor, type, id) {
+            return [job.source, job.value, job.operation, job.body, job.position,
+                uses.any(), uses.body(0), uses.release(type), uses.value(type), uses.requirement(id), mode.fresh];
+        }
+    `;
+    check(reader);
+    assert.throws(() => check(reader.replace("job.source", "job.source = id")), /write to Supplier.source/);
+    assert.throws(() => check(reader.replace("uses.value(type)", "uses.marks")), /unlisted member Reached.marks/);
+    assert.throws(() => check(reader.replace("mode.fresh", "mode.fresh = false")), /write to CallbackExecutor.fresh/);
+    assert.throws(() => check(reader.replace("targets/suppliers", "targets/selection/jobs")), /selection\/jobs/);
 });
 
 test("the writer reads provider bounds, exact suppliers and closed placement without constructing compiler facts", () => {
@@ -191,6 +210,56 @@ test("layout reads closed type arguments, integer spelling and a known external 
     assert.throws(() => check(reader.replace("applied(t)", "actuals(t)")), /Types.actuals/);
 });
 
+test("a writer can look up the checked field position without replacing the lookup", () => {
+    const reader = `
+        import type { Program } from "@program/rows/program";
+        import type { TypeId } from "@types/rows/type-rows";
+        function position(program: Program, type: TypeId, name: string) {
+            return program.types.fieldPosition(type, name);
+        }
+    `;
+    check(reader);
+    assert.throws(
+        () => check(reader.replace("fieldPosition(type, name)", "fieldPosition = null")),
+        /write to Types.fieldPosition/,
+    );
+});
+
+test("a writer can query implicit copies and copied handles without changing the program", () => {
+    const reader = `
+        import type { Program } from "@program/rows/program";
+        import { copiedHandle } from "@program/types/type-contents";
+        import type { TypeId } from "@types/rows/type-rows";
+        function implicitHandle(program: Program, type: TypeId) {
+            return program.implicit(type) && copiedHandle(program, type);
+        }
+    `;
+    check(reader);
+    assert.throws(
+        () => check(reader.replace("program.implicit(type)", "(program.implicit = null)")),
+        /write to Program.implicit/,
+    );
+});
+
+test("a writer can distinguish stored, pending and absent arguments without changing the evidence", () => {
+    const reader = `
+        import type { Program } from "@program/rows/program";
+        import type { TypeId } from "@types/rows/type-rows";
+        function stored(program: Program, type: TypeId) {
+            const storage = program.types.hiddenArgument(type, 0);
+            return storage !== null && storage.present() && (storage.stored() || storage.pending());
+        }
+    `;
+    check(reader);
+    assert.throws(() => check(reader.replace("storage.present()", "storage.same(storage)")), /HiddenStorage.same/);
+    for (const method of ["present", "stored", "pending"]) {
+        assert.throws(
+            () => check(reader.replace("storage." + method + "()", "(storage." + method + " = null)")),
+            new RegExp("write to HiddenStorage\\." + method),
+        );
+    }
+});
+
 test("candidate providers may index bodies without writing rows or building slot tables", () => {
     const reader = `
         import { BodyList, SlotSpace } from "@program/rows/body-list";
@@ -269,6 +338,21 @@ test("part 24 follows Tsonic type guards and keeps forbidden fields hidden after
     assert.throws(() => check('import { appliedText } from "@program/types/type-text";'), /appliedText/);
 });
 
+test("the command describes the installed libraries to a writer as read-only inputs", () => {
+    const reader = `
+        import { Library, type Question } from "@command/project/question";
+        function first(q: Question): Library { return q.libraries[0]; }
+        function label(row: Library): string { return row.instance + row.folder; }
+    `;
+    check(reader);
+    assert.throws(
+        () => check(reader.replace("row.instance + row.folder", 'row.folder = ""')),
+        /write to Library.folder/,
+    );
+    assert.throws(() => check(reader.replace("q.libraries[0]", 'new Library("a", "b")')), /cannot construct Library/);
+    assert.throws(() => check(reader.replace("q.libraries[0]", "q.libraries = []")), /write to Question.libraries/);
+});
+
 test("part 24 resolves shared command paths and distinguishes command inputs from construction", () => {
     check(`
         import { run } from "@command/run";
@@ -276,6 +360,10 @@ test("part 24 resolves shared command paths and distinguishes command inputs fro
         import type { Question, Use } from "@command/project/question";
         function first(q: Question): Use { return q.uses[0]; }
         function library(q: Question): boolean { return q.library; }
+        function source(q: Question): string {
+            const type = q.sourceType("pointer");
+            return type.instance + type.module + type.exported;
+        }
         function path(file: string) { return cleaned(forward(file)); }
         import type { Target } from "@command/target";
         import { quoted } from "@command/output/json";
@@ -297,6 +385,17 @@ test("part 24 resolves shared command paths and distinguishes command inputs fro
                 'import type { Question } from "@command/project/question"; function edit(q: Question) { q.library = true; }',
             ),
         /write to Question.library/,
+    );
+    assert.throws(
+        () => check('import { SourceType } from "@command/project/question"; new SourceType("a", "b", "c");'),
+        /cannot construct SourceType/,
+    );
+    assert.throws(
+        () =>
+            check(
+                'import type { SourceType } from "@command/project/question"; function edit(t: SourceType) { t.instance = ""; }',
+            ),
+        /write to SourceType.instance/,
     );
     assert.throws(() => check('import { replaced } from "@command/settings/paths";'), /paths.replaced/);
     assert.throws(() => check('import { allow } from "@command/project/answer";'), /answer.allow/);
@@ -363,6 +462,20 @@ test("structurally similar shared variants keep distinct identities across succe
     `;
     check(reads);
     assert.throws(() => check(reads.replace("return exit.loop;", "return exit.error;")), /BreakExit.error/);
+});
+
+test("the target may report a shared refusal without changing any of its fields", () => {
+    const reader = `import type { Refusal } from "@program/targets/refusal";
+        function report(reason: Refusal) {
+            return [reason.code, reason.message, reason.site, reason.related];
+        }`;
+    check(reader);
+    for (const key of ["code", "message", "site", "related"]) {
+        assert.throws(
+            () => check(reader.replace("reason." + key, "(reason." + key + " = null)")),
+            new RegExp("write to Refusal\\." + key),
+        );
+    }
 });
 
 test("the target may initialize a fresh refusal but cannot overwrite shared input", () => {
@@ -437,6 +550,32 @@ test("reader and output utilities belong to the target command alone", () => {
     assert.throws(() => command('import { programModules } from "@index";'), /index.programModules/);
 });
 
+test("only the command can import the native slot convention through the project interface", () => {
+    const read = text => checkTargetReads(new Map([["command/target.ts", text]]));
+    const slots = 'import type { NativeSlots } from "@index";';
+    read(slots);
+    assert.throws(() => check(slots), /index.NativeSlots/);
+    assert.throws(() => read('export type { NativeSlots } from "@index";'), /index.NativeSlots/);
+    assert.throws(() => read('import { nativeSlots } from "@index";'), /index.nativeSlots/);
+});
+
+test("a writer uses the native slot convention through its receiver and key queries", () => {
+    const source = `
+        import { NativeSlots, type Category } from "@source/facts";
+        import type { Types } from "@types/formation/formation";
+        import type { TypeId } from "@types/rows/type-rows";
+        import type { ResultMode } from "@types/rows/origins";
+        const slots = new NativeSlots(true, false, true, true);
+    `;
+    check(
+        source +
+            `function read(types: Types, type: TypeId, mode: ResultMode, category: Category) {
+        return slots.explicitReceiver(category, null) || types.nativeKey(type, mode, slots);
+    }`,
+    );
+    assert.throws(() => check(source + "function read() { return slots.mutable; }"), /NativeSlots.mutable/);
+});
+
 test("part 24 exposes the checked origin of each entry for reading only", () => {
     const imports =
         'import type { Program } from "@program/rows/program"; import type { Entry } from "@program/targets/selection/selection";';
@@ -445,6 +584,17 @@ test("part 24 exposes the checked origin of each entry for reading only", () => 
         () => check(imports + "function write(p: Program, e: Entry) {e.origin = p.entry(0).origin;}"),
         /write/,
     );
+});
+
+test("a writer reads the source coordinates and selected report without changing either", () => {
+    const imports =
+        'import type { SourceSite } from "@program/targets/refusal"; import type { Selection } from "@program/targets/selection/selection";';
+    check(
+        imports +
+            "function read(s: SourceSite, t: Selection) { return [s.source, s.instance, s.start, t.driver.report]; }",
+    );
+    assert.throws(() => check(imports + "function write(s: SourceSite) { s.start = 0; }"), /write/);
+    assert.throws(() => check(imports + "function write(t: Selection) { t.driver.report = null; }"), /write/);
 });
 
 test("a target reads the selected duty without recomputing it from shared seeds", () => {
@@ -651,4 +801,17 @@ test("a writer can read the owning action and role but cannot ask a different ca
     ]) {
         assert.throws(() => check(reader.replace(field, wrong)), diagnosis);
     }
+});
+
+test("the static compiler build inputs stay outside writers and commands", () => {
+    const read = (name, code) => checkTargetReads(new Map([[name, code]]));
+    const valid = 'import { compilerEntries, frontendEntries, state, loadCompiler } from "@tsonic/host/build";';
+    read("build/command.mjs", valid);
+    assert.throws(() => read("command/main.mjs", 'import {frontendEntries} from "@tsonic/host/build";'), /unlisted/);
+    for (const file of ["command/reader.mjs", "src/emit.ts", "build/emit.ts"]) {
+        assert.throws(() => read(file, valid), /unlisted/);
+    }
+    assert.throws(() => read("build/a.mjs", valid.replace("state,", "compileClient,")), /unlisted/);
+    assert.throws(() => read("build/a.mjs", valid.replace("import", "export")), /unlisted/);
+    assert.throws(() => read("build/a.mjs", 'import("@tsonic/host/build");'), /named imports required/);
 });

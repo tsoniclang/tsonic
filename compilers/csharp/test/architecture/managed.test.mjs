@@ -11,15 +11,20 @@ test("the ordinary printer and runtime have no native access sites", () => {
 });
 
 test("only the checked lease may access a borrowed descriptor", () => {
-    const file = "runtime/storage/Endpoint.cs";
-    const source = readFileSync(new URL("../../src/" + file, import.meta.url), "utf8");
-    inspectOutput(file, source);
-    assert.throws(() => inspectOutput("generated/Endpoint.cs", source), /forbidden/);
+    const file = "libs/platform/csharp/src/native/Io.cs";
+    const source = readFileSync(new URL("../../../../" + file, import.meta.url), "utf8");
+    const inventory = JSON.parse(readFileSync(new URL("pending-handles.json", import.meta.url), "utf8"));
+    const calls = pending(true)[file];
+    assert.equal(calls.length, 4);
+    assert.deepEqual(calls, inventory[file]);
+    for (const path of ["generated/Endpoint.cs", "runtime/storage/Endpoint.cs", file]) {
+        assert.throws(() => inspectOutput(path, source), /forbidden/);
+    }
     for (const name of ["DangerousAddRef", "DangerousGetHandle", "DangerousRelease"]) {
         const call = "handle." + name + "();";
         assert.throws(() => inspectManaged("M0.cs", call), /forbidden/);
-        assert.throws(() => inspectOutput(file, source + call), /altered/);
-        assert.throws(() => inspectOutput(file, source.replace(name, "Other")), /altered/);
+        assert.throws(() => shrink(inventory, { [file]: [...calls, call] }), /unapproved/);
+        assert.throws(() => shrink(inventory, { "other.cs": calls }), /unapproved/);
     }
 });
 
@@ -47,6 +52,7 @@ test("ordinary output rejects raw C# and library access even when the compiler a
         assert.throws(() => inspectManaged("M0.cs", input), /forbidden/, input);
     }
     inspectManaged("M0.cs", '// unsafe\n/* Marshal */ const string text = "NativeMemory";');
+    inspectManaged("M0.cs", "var value = new Fixed(1, 2);");
     inspectManaged("M0.cs", 'int @unsafe = 1; var x = @"Unsafe.As"; M0.@fixed(ref n);');
     inspectManaged("M0.cs", "ref int n = ref a[0]; n = checked(n+1);");
 });
@@ -55,19 +61,25 @@ test("only an isolated Cdecl scalar bridge may carry the fixed entry name", () =
     const stub = [
         '    [global::System.Runtime.InteropServices.UnmanagedCallersOnly(EntryPoint = "twice_i32",',
         "        CallConvs = new[] { typeof(global::System.Runtime.CompilerServices.CallConvCdecl) })]",
-        "    public static int Symbol3(int v0) => F3(v0);",
+        "    public static int Symbol3(int v0) => M0.twice(v0);",
     ].join("\n");
     const file = "generated/NativeSymbols.cs";
-    inspectOutput(file, stub);
+    const expected = { entry: "twice_i32", method: "twice" };
+    inspectOutput(file, stub, expected);
+    assert.throws(() => inspectOutput(file, stub), /forbidden/);
     assert.throws(() => inspectOutput("generated/M0.cs", stub), /forbidden/);
     for (const code of [
         stub.replace("Cdecl", "Stdcall"),
         stub.replace("int v0", "nint v0"),
-        stub.replace("F3", "F4"),
+        stub.replace("M0.twice", "M0.other"),
+        stub.replace("M0.twice", "F3"),
+        stub.replace("twice_i32", "twice_i64"),
+        stub.replace("v0);", "v1);"),
+        stub + "\n" + stub,
         stub + "\nunsafe { }",
         stub.replace("v0);", "Unsafe.Read(v0));"),
     ]) {
-        assert.throws(() => inspectOutput(file, code), /forbidden/);
+        assert.throws(() => inspectOutput(file, code, expected), /forbidden/);
     }
 });
 

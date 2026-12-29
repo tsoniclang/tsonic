@@ -37,7 +37,8 @@ import {
 import { project, type Retained } from "../../../src/program/targets/control/releases.js";
 import { Releasing } from "../../../src/program/targets/releasing.js";
 import { Callers } from "../../../src/program/targets/callers.js";
-import { frameBody, Frames, makerOf } from "../../../src/program/targets/control/frames.js";
+import { Frames } from "../../../src/program/targets/control/frames.js";
+import { frameBody, makerOf } from "../../../src/program/targets/selection/ready.js";
 import { TypeNames } from "../../../src/program/types/public-names.js";
 import { TypeContents } from "../../../src/program/types/type-contents.js";
 import { textOfInstance, textOfType } from "../../../src/program/types/type-text.js";
@@ -281,6 +282,12 @@ export function reachedExternals(selection: Selection): uint32 {
         }
     }
     return count;
+}
+
+export function selectedHook(program: Program, selection: Selection, instance: uint32): boolean {
+    const id = new Id<InstanceKey>(instance);
+    const type = program.input(program.at(program.instance(id).signature.inputs, 0)).type;
+    return new Releasing(program, selection, zeros(program.types.count())).hookThrows(type);
 }
 
 // The first argument of the named owner is released at the end of the body.

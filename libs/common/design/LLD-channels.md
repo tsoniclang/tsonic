@@ -91,8 +91,9 @@ if (next !== null) {
 }
 ```
 
-Keep sendAsync and receiveAsync free. The concurrency contract checks every instance method
-for Send and task.suspend requires the program thread.
+Keep sendAsync and receiveAsync free. The concurrency contract checks every
+instance method for Send. The pending wait belongs to the calling executor.
+Only the channel and the shared notification state cross threads.
 
 Use the calls in an async body. On a blocking thread use
 `jobs.sender.send(move(job))` and `jobs.receiver.receive()`. A positive
@@ -132,15 +133,16 @@ One mutex serializes close, enqueue, removal and waiter changes.
 Block with `changed.wait(guard)` on that mutex in a predicate loop.
 Use separate reader and writer conditions. A change signals the other
 direction. Close signals all. No guard crosses an await. JavaScript
-raises an error on a wait that would block its only thread. Its async path uses
-the existing local Wake. Refuse a reached unsupported slot scope at
+raises an error on a wait that would block its only thread. Its async path posts a ticket to the waiting executor. Refuse a reached unsupported slot scope at
 provider selection, including cross-isolate process storage. Merely
 importing the module requires no worker or blocking wait.
 
 Async operations first try the queue. On contention create an owner
 wait through task.suspend before exposing its notification. Recheck
 under the channel mutex. Install one cancellable registration only
-if still blocked. Detach the matching registrations under the mutex
+if still blocked. If the wait has become unnecessary, post its ticket
+after unlocking and await the task without adding a registration.
+Detach the matching registrations under the mutex
 and notify after unlock. Retest after waking. A cancelled task unlinks
 its own entry even during close. Leave other subscriptions live. Drop
 an unaccepted job on cancellation. Never withdraw an accepted job.
@@ -172,14 +174,18 @@ JavaScript async case.
 
 ### Selecting the waiter on JavaScript
 
-The private notification module selects the blocking support with the
-task notification. Each native direction owns one condition for the
-channel mutex. Take a share of that condition only in a blocking call.
-The JavaScript direction holds no wait set. Its first request for a
-blocking wait reaches the local Condvar and fails with its grant held.
-No blocking waiter can register there, so an async enqueue, dequeue or
-close only posts local notices. Creating a channel must not construct a
-condition on that target. Even an unused scoped job body cannot make a
-reached, unsupported scope call available. Check an async-only program
-with both directions blocked in turn and a separate program reaching
-blocking receive.
+Both forms of `threads/notice` re-export `Condvar` from `common:mutex`
+as `Gate`. Each direction owns one condition for the channel mutex.
+On JavaScript the wait set remembers its first lock and a blocking wait
+fails with the grant held. A notification saves no signal.
+A reached scope call remains unsupported even with an unused body.
+
+A notice carries only the owner's port and a non-reused ticket. Keep
+the resume action on its executor. Native executors register it with
+the broker. On JavaScript use the loop's existing subscription table
+and ticket space. The notification needs no additional liveness claim.
+An incoming ticket queues the corresponding frame or signals the
+subscription once. Remove the subscription before invoking its action
+outside the mutex. Detach retires an undelivered ticket. A late or
+repeated post cannot wake a subsequent wait. Exercise both directions
+blocked in turn, cancellation after a post and a separate blocking receive.

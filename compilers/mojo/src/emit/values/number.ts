@@ -38,7 +38,6 @@ import { floating } from "@types/domains/domains";
 import { signedInteger } from "@types/domains/numbers";
 import type { Arithmetic, Unary } from "@core/operations/compute";
 import {
-    modeChecked,
     type Relation,
     relationEqual,
     relationGreater,
@@ -49,24 +48,16 @@ import {
 import { numberKind, numberType } from "../../layout/shape.js";
 import {
     runtimeDivide,
-    runtimeDivideChecked,
     runtimeLeft,
-    runtimeLeftChecked,
-    runtimeMinus,
     runtimeModulo,
     type RuntimeName,
-    runtimeNarrow,
-    runtimeNegative,
-    runtimePlus,
     runtimePower,
-    runtimePowerchecked,
     runtimeQuotient,
     runtimeRemainder,
     runtimeRemainder32,
     runtimeRemainder64,
     runtimeRemainder16,
     runtimeRight,
-    runtimeTimes,
     runtimeToBfloat,
     runtimeToHalf,
     runtimeWhole,
@@ -233,13 +224,7 @@ function divided(
     if (rest) {
         return runtime(link, runtimeModulo, first, right, place);
     }
-    return runtime(
-        link,
-        operation.policy.same(modeChecked) ? runtimeDivideChecked : runtimeDivide,
-        first,
-        right,
-        place,
-    );
+    return runtime(link, runtimeDivide, first, right, place);
 }
 
 // Only called for signed integers.
@@ -303,13 +288,7 @@ function shifted(
     }
     if (place !== null) {
         const first = typed(link, domain, left);
-        return runtime(
-            link,
-            operation.policy.same(modeChecked) ? runtimeLeftChecked : runtimeLeft,
-            first,
-            right,
-            place,
-        );
+        return runtime(link, runtimeLeft, first, right, place);
     }
     // Mojo wants the count in the type of the value.
     const count = literal(link.tree, right) || domain.same(domainUInt32) ? right : converted(link, domain, right);
@@ -330,7 +309,7 @@ export function arithmetic(
     }
     if (operator.same(opPower)) {
         const base = typed(link, operation.domain, left);
-        return runtime(link, place === null ? runtimePower : runtimePowerchecked, base, right, place);
+        return runtime(link, runtimePower, base, right, null);
     }
     if (shift(operator)) {
         return shifted(link, operation, left, right, place);
@@ -338,29 +317,16 @@ export function arithmetic(
     if (operator.same(opDivide) || operator.same(opRemainder)) {
         return divided(link, operation, left, right, place);
     }
-    if (place === null) {
-        return operands(link, operation.domain, symbol(operator), left, right);
-    }
-    const first = typed(link, operation.domain, left);
-    const name = operator.same(opAdd) ? runtimePlus : operator.same(opSubtract) ? runtimeMinus : runtimeTimes;
-    return runtime(link, name, first, right, place);
+    return operands(link, operation.domain, symbol(operator), left, right);
 }
 
-export function single(
-    link: mut<Link>,
-    operation: Unary,
-    operand: ExpressionId,
-    place: ExpressionId | null,
-): ExpressionId {
+export function single(link: mut<Link>, operation: Unary, operand: ExpressionId): ExpressionId {
     if (operation.operator.same(opPositive)) {
         return operand;
     }
     const value = typed(link, operation.domain, operand);
     if (!operation.operator.same(opNegate)) {
         return unary(link.tree, operatorComplement, value);
-    }
-    if (place !== null) {
-        return runtime(link, runtimeNegative, value, null, place);
     }
     return unary(link.tree, operatorNegate, value);
 }
@@ -408,5 +374,5 @@ export function convert(
     if (place === null) {
         return converted(link, to, value);
     }
-    return checked(link, floating(from) ? runtimeWhole : runtimeNarrow, to, value, place);
+    return checked(link, runtimeWhole, to, value, place);
 }

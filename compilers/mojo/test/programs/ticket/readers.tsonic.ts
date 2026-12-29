@@ -2,7 +2,7 @@ import type { Program } from "@program/rows/program";
 import { Id } from "@base/identity/id";
 import { OutputOrder, selectExports } from "../../../src/selection/exports.js";
 import { FunctionLinks } from "../../../src/selection/links.js";
-import { MojoOptions } from "../../../src/selection/options.js";
+import { MojoOptions } from "../../../src/project/options.js";
 import { Refusal } from "@program/targets/refusal";
 import { late, nesting, Site } from "@program/reads/nesting";
 import { project, type Retained } from "@program/targets/control/releases";
@@ -12,7 +12,7 @@ import type { OperationRow } from "@core/operations/operation";
 import type { Verified } from "@core/bodies/verified";
 import { type borrow, is, type uint32 } from "@platform/core";
 import { following, pauses, readSlot } from "../../../src/emit/slots/access.js";
-import { raises, Handlers } from "../../../src/layout/raising.js";
+import { Handlers } from "../../../src/layout/raising.js";
 function stores(code: Verified, expected: uint32): boolean {
     let ends: uint32 = 0;
     for (let i: uint32 = 0; i < code.actionCount(); i += 1) {
@@ -62,7 +62,7 @@ export function effects(program: Program, expected: uint32): boolean {
     if (!projection.work(new Id<Action>(0))) {
         return false;
     }
-    const handlers = new Handlers(code, new FunctionLinks(program, options.links).calls());
+    const handlers = new Handlers(program, new FunctionLinks(program, options.links).calls(), selection, body);
     const tick = new Id<OperationRow>(10);
     const wait = new Id<OperationRow>(11);
     const next = following(code, tick);
@@ -84,7 +84,7 @@ export function effects(program: Program, expected: uint32): boolean {
     }
     return (
         stores(code, expected) &&
-        raises(code) &&
+        selection.failures.body(body) &&
         code.fails(new Id<OperationRow>(8)) &&
         !code.fails(new Id<OperationRow>(10)) &&
         code.fails(new Id<OperationRow>(11)) &&

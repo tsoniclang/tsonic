@@ -245,7 +245,7 @@ function declared(statements) {
     return list(statements).flatMap(row =>
         row.kind === S.VariableStatement
             ? row.declarationList.declarations.map(d => d.name.text)
-            : row.kind === S.FunctionDeclaration
+            : row.kind === S.FunctionDeclaration || row.kind === S.ClassDeclaration
               ? [row.name.text]
               : row.kind === S.ImportDeclaration
                 ? row.importClause.namedBindings.elements.map(e => e.name.text)
@@ -305,6 +305,10 @@ function expression(state, node, scope) {
             return ["call", sub(node.expression), list(node.arguments).map(sub)];
         case S.NewExpression:
             return ["new", sub(node.expression), list(node.arguments).map(sub)];
+        case S.SpreadElement:
+            return ["spread", sub(node.expression)];
+        case S.PostfixUnaryExpression:
+            return ["postfix", spelled(node.operator), sub(node.operand)];
         case S.PrefixUnaryExpression:
             return ["prefix", spelled(node.operator), sub(node.operand)];
         case S.TypeOfExpression:
@@ -320,7 +324,19 @@ function expression(state, node, scope) {
             for (const { name, initializer } of node.properties) {
                 const plain = name.kind === S.ComputedPropertyName ? null : name.text;
                 if (plain === "__proto__") {
-                    throw Error("A field sets the prototype");
+                    if (
+                        fields.length !== 0 ||
+                        !ts.isCallExpression(initializer) ||
+                        initializer.arguments.length !== 1 ||
+                        !ts.isPropertyAccessExpression(initializer.expression) ||
+                        !ts.isIdentifier(initializer.expression.expression) ||
+                        initializer.expression.expression.text !== "Object" ||
+                        initializer.expression.name.text !== "getPrototypeOf"
+                    ) {
+                        throw Error("A field sets the prototype");
+                    }
+                    fields.push(["prototype", sub(initializer.arguments[0])]);
+                    continue;
                 }
                 fields.push([plain ?? name.expression.text, sub(initializer)]);
             }
@@ -364,6 +380,38 @@ function statement(state, node, scope, labelled, mark = null) {
               ? block(state, other, scope, labelled)
               : [statement(state, other, scope, labelled)];
     switch (node.kind) {
+        case S.ClassDeclaration:
+            return [
+                "class",
+                scope.find(node.name.text),
+                list(node.members).map(member => {
+                    if (member.kind === S.Constructor) {
+                        return ["constructor", ...routine(state, member, scope)];
+                    }
+                    const key =
+                        member.name.kind === S.ComputedPropertyName ? value(member.name.expression) : member.name.text;
+                    if (member.kind === S.PropertyDeclaration) {
+                        return ["field", key, value(member.initializer)];
+                    }
+                    if (member.kind === S.MethodDeclaration) {
+                        return ["method", key, ...routine(state, member, scope)];
+                    }
+                    throw Error("Unexpected class member " + S[member.kind]);
+                }),
+            ];
+        case S.SwitchStatement: {
+            const clauses = list(node.caseBlock.clauses);
+            const cases = child(state, scope, declared(clauses.flatMap(clause => list(clause.statements))));
+            return [
+                "switch",
+                mark,
+                value(node.expression),
+                clauses.map(clause => [
+                    clause.expression === undefined ? null : expression(state, clause.expression, cases),
+                    list(clause.statements).map(row => statement(state, row, cases, labelled)),
+                ]),
+            ];
+        }
         case S.ExpressionStatement:
             return ["evaluate", value(node.expression)];
         case S.VariableStatement: {

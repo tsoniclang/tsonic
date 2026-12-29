@@ -15,7 +15,7 @@ function files(source) {
 }
 
 function corruptPadding(fixed) {
-    // Run the installed padding loop with a terminal stand-in for failure.damaged.
+    // Run the installed padding loop with a terminal stand-in for platform:diagnostics.damaged.
     const body = stripTypeScriptTypes(fixed).replace(
         'import { stop } from "./failure";',
         'function stop(message) { process.exit(message === "Nonzero padding from shared service" ? 47 : 48); }',
@@ -23,7 +23,7 @@ function corruptPadding(fixed) {
     const probe = [
         body,
         "const reply = new Uint8Array(24);",
-        "reply.count = reply.length;",
+        "reply.len = () => reply.length;",
         "reply[0] = 9;",
         "padding(reply, 4);",
         "reply[23] = 1;",
@@ -54,15 +54,20 @@ function network(source) {
 export function checkReaders(directory, withNetwork) {
     const source = path => readFileSync(join(directory, "src", path), "utf8");
     files(source("fs.ts"));
-    const failure = source("wire/failure.ts");
-    const stop =
-        /^attr\(native\((\{.*\})\), \{\n    message: native\(\{"escapes":"no"\}\)\n\}\);\nexport declare function stop\(message: string\): never;/m.exec(
-            failure,
+    assert.equal(source("wire/failure.ts"), 'export { raise, damaged as stop } from "platform:diagnostics";\n');
+    for (const target of ["csharp", "mojo"]) {
+        const path = new URL("../../../platform/" + target + "/src/diagnostics.ts", import.meta.url);
+        const contract = readFileSync(path, "utf8").replaceAll(/\s+/g, " ");
+        const signature = /export declare function damaged\(message: string\): never;/;
+        const binding = /attr\(native\(\{ binds: [\w.]+, thread: "any", requires: "nothing", /;
+        const contractEnd = /fails: false, reenters: false \}\), /;
+        const input = /\{ message: native\(\{ escapes: "no" \}\), \}\); /;
+        assert.match(
+            contract,
+            new RegExp(binding.source + contractEnd.source + input.source + signature.source),
+            target,
         );
-    assert(stop, "expected the stop contract on its declaration");
-    const facts = JSON.parse(stop[1]);
-    assert.equal(facts.runtime, "failure.damaged");
-    assert.equal(facts.fails, false);
+    }
     if (withNetwork) {
         network(source);
     }

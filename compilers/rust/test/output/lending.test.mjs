@@ -1,11 +1,16 @@
+import { emitUniform } from "../support/boundary/frame.mjs";
+import { collect } from "../programs/applications/packages.mjs";
+import { emitText } from "./source.mjs";
 import assert from "node:assert/strict";
 import test from "node:test";
 import * as api from "@tsonic/rust";
 import { sourceProject } from "../support/adapter.mjs";
 import { emit, checkClient } from "./source.mjs";
 
-function caller(body) {
-    const { project, diagnostic } = emit(`
+function caller(body, imports = []) {
+    const { project, diagnostic } = emit(
+        `import { Copy } from "lang:capabilities";
+
 class A implements Copy {
     readonly name: string;
     constructor(value: string) { this.name = value; }
@@ -18,7 +23,11 @@ class Row {
     readonly value: A | B;
     constructor(x: A | B) { this.value = x; }
 }
-${body}`);
+${body}`,
+        false,
+        false,
+        imports,
+    );
     assert.equal(diagnostic, null);
     return project.files
         .find(f => f.path.endsWith("m0.rs"))
@@ -27,12 +36,12 @@ ${body}`);
 }
 
 test("read a union field directly and preserve an explicit copy", () => {
-    for (const expression of ["x.value", "copy(x.value)"]) {
+    for (const expression of ["x.value", "x.value.clone()"]) {
         const text = caller(`
 function accept(a: A | B): boolean { return is<A>(a); }
 export function run(x: Row): boolean { return accept(${expression}); }`);
         assert.match(text, /_Loan/);
-        assert.equal(text.includes("Clone::clone"), expression.startsWith("copy"));
+        assert.equal(text.includes("Clone::clone"), expression.endsWith(".clone()"));
     }
 });
 
@@ -50,11 +59,14 @@ export function run(a: A, x: A | B): boolean {
 });
 
 test("lend a nested record field to a scalar reader", () => {
-    const text = caller(`
+    const text = caller(
+        `
 type Part = { name: string };
 type Container = { part: Part };
-function length(a: Part): uint32 { return a.name.byteCount; }
-export function run(x: Container): uint32 { return length(x.part); }`);
+function length(a: Part): uint32 { return a.name.byteCount(); }
+export function run(x: Container): uint32 { return length(x.part); }`,
+        ["common:text"],
+    );
     assert.match(text, /\.part\b/);
     assert.doesNotMatch(text, /Clone::clone/);
 });
@@ -79,8 +91,8 @@ export function run(x: Row): boolean {
 
 test("one closed list type keeps distinct owned and borrowed representations", () => {
     const { project, diagnostic } = emit(`
-function size(xs: int32[]): uint32 { return xs.count; }
-function grow(xs: mut<int32[]>): void { xs.add(1); }
+function size(xs: int32[]): uint32 { return xs.len(); }
+function grow(xs: mut<int32[]>): void { xs.push(1); }
 export function run(xs: owned<int32[]>): uint32 {
     const n = size(xs);
     grow(xs);
@@ -156,16 +168,16 @@ export function optional(x: mut<A | null>): void {
 });
 
 test("empty array views use aligned empty slices for both access modes", () => {
-    const { project, diagnostic } = emit(`
-export function size(data: int32[0]): uint32 { return data.slice(0).count; }
+    const { project, diagnostic } = emitText(`
+export function size(data: int32[0]): uint32 { return data.slice(0).len(); }
 export function change(data: mut<int32[0]>): uint32 {
     let part: mut<Slice<int32>> = data.slice(0);
-    return part.count;
+    return part.len();
 }`);
     assert.equal(diagnostic, null);
     const code = project.files.map(row => row.text).join("\n");
-    assert.match(code, /slice::empty\(&raw const \(\*value\)\)/);
-    assert.match(code, /slice::empty_mut\(value\)/);
+    assert.match(code, /slice::empty\(&raw const \(\*[^;\n]*\bdata\b/);
+    assert.match(code, /slice::empty_mut\(&raw mut \(\*[^;\n]*\bdata\b/);
 });
 
 test("an immediate update stays on the parameter and an immediate call borrows the local", () => {
@@ -209,11 +221,21 @@ export function run(): int32 { const s: Source = new One(); return read(s); }`);
 
 test("an indexed adapter discharges the retained receiver contract at its call", () => {
     const { project, diagnostic } = emit(`
-function first(items: Indexed<string>): borrow<string, items> { return items.at(0); }
-export function list(items: string[]): borrow<string, items> { return first(items); }`);
+interface Input {
+    count(): uint32;
+    at(index: uint32): borrow<string, this>;
+}
+class Rows implements Input {
+    readonly xs: string[];
+    constructor(xs: owned<string[]>) { this.xs = move(xs); }
+    count(): uint32 { return this.xs.len(); }
+    at(index: uint32): borrow<string, this> { return this.xs[index]; }
+}
+function first(items: Input): borrow<string, items> { return items.at(0); }
+export function list(items: Rows): borrow<string, items> { return first(items); }`);
     assert.equal(diagnostic, null);
     const types = project.files.find(f => f.path === "tsonic_types.rs").text;
-    assert.match(types, /fn call_1\(&self, a0: u32\).*unsafe \{ crate::language::atOfList\(self, a0\) \}/);
+    assert.match(types, /fn call_1\(&self, a0: u32\).*unsafe \{ crate::tsonic_types::Rows::at\(self, a0\) \}/);
     assert.doesNotMatch(types, /fn call_0\(&self\).*unsafe \{/);
 });
 
@@ -233,44 +255,57 @@ test("a raw address of the original pointer accesses no storage", () => {
     assert.doesNotMatch(code, /&raw mut \(\*x\)/);
 });
 
-test("text field claims agree with the spare copy decision", async () => {
-    const { shared } = await import("../support/adapter.mjs");
-    const { readCases } = await shared("read.mjs");
-    const group = "ownership/transfers/spare-text:";
-    const rows = await readCases([group + "unchanged-fields", group + "changed-by-a-later-argument"]);
-    assert.equal(rows.length, 2);
-    for (const { name, content } of rows) {
-        const { project, diagnostic } = emit(content.source);
+test("text field claims agree with the spare copy decision", () => {
+    for (const stable of [true, false]) {
+        const { project, diagnostic } = emitText(`
+function size(text: string, at: uint32): uint32 { return text.byteCount() + at; }
+class Kept {
+    source: string;
+    constructor(s: string) { this.source = s; }
+    change(this: mut<Kept>): uint32 { this.source = "new"; return 1; }
+    read(): uint32 { return size(this.source, 0); }
+    update(this: mut<Kept>): uint32 { return size(this.source, ${stable ? "1" : "this.change()"}); }
+}
+class View {
+    readonly source: borrow<string, s>;
+    constructor(s: string) { this.source = s; }
+    read(): uint32 { return size(this.source, 0); }
+    update(this: mut<View>): uint32 { return size(this.source, 1); }
+}
+export function run(s: string): uint32 {
+    let kept = new Kept(s);
+    let view = new View(s);
+    return kept.read() + kept.update() + view.read() + view.update();
+}`);
         assert.equal(diagnostic, null);
         const text = project.files.map(file => file.text).join("\n");
-        const stable = name === group + "unchanged-fields";
-        // The shared case has four readers, two for each storage form.
-        assert.ok([...text.matchAll(/\.source\b/g)].length >= (stable ? 4 : 1));
+        assert.ok([...text.matchAll(/\.source\b/g)].length >= 4);
         const claims = [...text.matchAll(/Clone::clone\([^;\n]*\.source\b/g)].length;
-        assert.equal(claims, stable ? 0 : 1, name);
+        assert.equal(claims, stable ? 0 : 1, text);
     }
 });
 
 function nativeReader(result, body) {
-    const source = sourceProject(false);
+    const source = sourceProject(false, null, ["common:text"]);
     const declaration = `export declare function unit(text: string, offset: uint32): ${result};`;
     const entry = `import { unit } from "./units";
 ${body}`;
     api.addModule(source, "project", "main.ts", Buffer.from(entry));
-    api.addModule(source, "project", "units.ts", Buffer.from(declaration));
+    api.mapModule(source, "project", "./units", "native", "units");
     api.addRoot(source, "project", "main.ts");
-    api.nameItems(source, "project", "units.ts", declaration);
-    api.nameItem(source, "unit", "native#unit");
+    const options = api.createOptions();
+    collect(source, options);
+    api.describeModule(source, "native", "units", "units", declaration);
+    api.declareItem(source, "native#unit", "unit", "unit", declaration);
     api.stateFact(source, "native#unit", "whole", 0, "fails", "no");
     api.stateFact(source, "native#unit", "whole", 0, "reenters", "no");
     api.stateRequires(source, "native#unit", "whole", 0, "nothing", null);
     api.stateThread(source, "native#unit", "any", 0);
     api.stateFact(source, "native#unit", "input", 0, "escapes", result.startsWith("borrow") ? "result" : "no");
     const checked = api.checkSource(source);
-    assert.ok(checked.program, JSON.stringify(checked.diagnostics));
-    const options = api.createOptions();
+    assert.ok(checked.program, JSON.stringify(checked.issue ?? checked.limit ?? checked.diagnostics));
     api.selectEntry(options, 0);
-    const missing = api.emitRust(checked.program, options);
+    const missing = emitUniform(checked.program, options);
     assert.equal(missing.project, null);
     assert.equal(missing.diagnostic.code, "RUST_LINK");
     assert.deepEqual(missing.diagnostic.site, {
@@ -283,7 +318,7 @@ ${body}`;
         api.linkValue(options, "direct");
     }
     api.linkNeeds(options, "none", null, null, "safe");
-    const { project, diagnostic } = api.emitRust(checked.program, options);
+    const { project, diagnostic } = emitUniform(checked.program, options);
     assert.equal(diagnostic, null);
     return project.files.map(file => file.text).join("\n");
 }
@@ -291,7 +326,7 @@ ${body}`;
 test("a native reader uses the verified field through a second argument call", () => {
     for (const [expression, result] of [
         ["this.source, this.at", "uint32"],
-        ["copy(this.source), this.at", "uint32"],
+        ["this.source.clone(), this.at", "uint32"],
         ["this.source, this.index()", "uint32"],
         ["this.source, this.at", "string"],
         ["this.source, this.at", "borrow<string, text>"],
@@ -303,7 +338,7 @@ test("a native reader uses the verified field through a second argument call", (
     at: uint32;
     constructor(s: string) { this.source = s; this.at = 0; }
     index(): uint32 { return this.at; }
-    read(): uint32 { return unit(${expression})${result === "uint32" ? "" : ".byteCount"}; }
+    read(): uint32 { return unit(${expression})${result === "uint32" ? "" : ".byteCount()"}; }
 }
 export function run(s: string): uint32 { const o = new Reader(s); return o.read(); }`,
         );
@@ -312,14 +347,14 @@ export function run(s: string): uint32 { const o = new Reader(s); return o.read(
         if (result.startsWith("borrow")) {
             assert.match(text, /-> \*const tsonic_runtime::Text/);
         }
-        const direct = !expression.startsWith("copy(");
+        const direct = !expression.includes(".clone()");
         assert.equal(/(?: = &\(\*self\)\.source;|external_\d+\(&\(\*self\)\.source,)/.test(text), direct, expression);
         assert.equal(/Clone::clone\(.*\.source\)/.test(text), !direct, expression);
     }
 });
 
 test("eight reading calls use owned and borrowed fields without a claim", () => {
-    const rows = ["function local(text: string, at: uint32): uint32 { return text.byteCount + at; }"];
+    const rows = ["function local(text: string, at: uint32): uint32 { return text.byteCount() + at; }"];
     const calls = [];
     for (const [type, field] of [
         ["Kept", "string"],
@@ -349,10 +384,10 @@ test("eight reading calls use owned and borrowed fields without a claim", () => 
 test("a local text lends through widening only for an implicit stable copy", () => {
     for (const [argument, kept] of [
         ["x", false],
-        ["copy(x)", true],
+        ["x.clone()", true],
     ]) {
-        const { project, diagnostic } = emit(`
-function measure(text: string | null): uint32 { return text === null ? 0 : text.byteCount; }
+        const { project, diagnostic } = emitText(`
+function measure(text: string | null): uint32 { return text === null ? 0 : text.byteCount(); }
 export function run(): uint32 { let x = "foo"; return measure(${argument}); }`);
         assert.equal(diagnostic, null);
         const text = project.files.find(file => file.path.endsWith("m0.rs")).text;
@@ -363,9 +398,9 @@ export function run(): uint32 { let x = "foo"; return measure(${argument}); }`);
 });
 
 test("a reading input widens the text address without claiming its owner", () => {
-    const { project, diagnostic } = emit(`
+    const { project, diagnostic } = emitText(`
 type Field = { text: string };
-function measure(text: string | null): uint32 { return text === null ? 0 : text.byteCount; }
+function measure(text: string | null): uint32 { return text === null ? 0 : text.byteCount(); }
 export function run(field: Field): uint32 { return measure(field.text); }`);
     assert.equal(diagnostic, null);
     const text = project.files.map(file => file.text).join("\n");
@@ -479,7 +514,8 @@ test("placement nests the last arithmetic operand without delaying a checked err
 });
 
 test("a write consumes the old owner before the install, once per assignment", () => {
-    const { project, diagnostic } = emit(`
+    const { project, diagnostic } = emit(`import { drop } from "lang:classes";
+
         class TicketOwner {
             n: int32;
             constructor(n: int32) { this.n = n; }
@@ -519,7 +555,8 @@ test("the checked request creates one iterator and retains each round's index", 
 });
 
 test("a producer restores its owner only when the request delivers an item", () => {
-    const { project, diagnostic } = emit(`
+    const { project, diagnostic } = emit(`import { Sequence } from "lang:sequences";
+
         function* rows(): Sequence<int32> { yield 7; yield 9; }
         async function ready(n: int32): Task<int32> { return n; }
         export async function run(): Task<int32> { return await consume(rows()); }
@@ -540,7 +577,7 @@ test("a producer restores its owner only when the request delivers an item", () 
     assert.match(body, /Advance::Exhausted =>/);
     checkClient(
         project,
-        `assert!(matches!(library::run()?.wait().await, tsonic_runtime::task::Delivery::Delivered(7)));`,
+        `assert!(matches!(library::run(&library::case_driver::Executor)?.wait().await, tsonic_runtime::task::Delivery::Delivered(7)));`,
     );
 });
 
@@ -583,7 +620,8 @@ test("a record created inside a choice keeps the same backing for its later end"
 });
 
 test("a borrowed replacement saves the destination and input until Install", () => {
-    const { project, diagnostic } = emit(`
+    const { project, diagnostic } = emit(`import { drop } from "lang:classes";
+
         class R { @drop close(this: mut<R>): void {} }
         function fill(r: mut<R>): void { r = new R(); }
         export function run(): void { let r = new R(); fill(r); }
@@ -627,7 +665,7 @@ test("both arms enter a finalizer directly with the checked route", () => {
 test("a text comparison borrows each granted operand and preserves an explicit copy", () => {
     const { project, diagnostic } = emit(`
 export function same(a: string, b: string): boolean { return a === b; }
-export function keep(a: string, b: string): boolean { return copy(a) !== b; }
+export function keep(a: string, b: string): boolean { return a.clone() !== b; }
 export function many(xs: string[], name: string): int32 {
     let count: int32 = 0;
     for (const row of xs) if (row !== name) count += 1;

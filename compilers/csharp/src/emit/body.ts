@@ -160,7 +160,7 @@ function dispatch(frame: Frame, choices: Chain, routine: mut<Routine>): Refusal 
     for (let i: uint32 = 0; i < choices.count(); i += 1) {
         const arm = choices.at(i);
         const body = routine.child();
-        result.arms.add(new Case(caseValue(frame.plan, arm), body));
+        result.arms.push(new Case(caseValue(frame.plan, arm), body));
         routine.enter(body);
         edge(frame, arm.choice, wayYes, routine);
         const invalid = writeStatements(frame, arm.body, frame.plan.outline.inside(arm.choice), routine);
@@ -192,8 +192,8 @@ function repeat(frame: Frame, id: OperationId, operation: Loop, routine: mut<Rou
     const step = routine.child();
     const start: uint32 = header !== null && !after ? 1 : 0;
     const end = after ? operation.step.count - 1 : operation.step.count;
-    const index = routine.loops.count;
-    routine.loops.add(new LoopScope(mark, end !== 0, routine.switches));
+    const index = routine.loops.len();
+    routine.loops.push(new LoopScope(mark, end !== 0, routine.switches));
     routine.enter(body);
     const refused =
         start === 0
@@ -245,10 +245,8 @@ function advance(
         return null;
     }
     const result = item.value.position;
-    let site = routine.makers.get(id.position);
-    if (site !== null) {
-        site.delivery = routine.nodes.count;
-        routine.makers.set(id.position, site);
+    if (routine.makers.containsKey(id.position)) {
+        routine.makers[id.position].delivery = routine.nodes.len();
     }
     routine.add(
         new ReceiveItem(
@@ -256,7 +254,7 @@ function advance(
             result,
             routine.slots[result].type.storage(),
             item.waits,
-            routine.relays.has(id.position),
+            routine.relays.contains(id.position),
         ),
     );
     return null;
@@ -267,10 +265,11 @@ function data(id: OperationId, routine: mut<Routine>, frame: Frame): Refusal | n
     const rows: borrow<Body> = frame.plan.code.body;
     const row: OperationRow = rows.row(id);
     const operation: borrow<Operation> = row.operation;
-    if (is<Call>(operation) && routine.outcome === null) {
-        maker(frame.plan, id, operation, routine);
+    const target = is<Call>(operation) ? frame.plan.shapes.selected.index.target(routine.method, id, operation) : null;
+    if (target !== null && routine.outcome === null) {
+        maker(frame.plan, id, target, routine);
     }
-    if (is<Call>(operation) && is<SlotTarget>(operation.target)) {
+    if (is<Call>(operation) && is<SlotTarget>(target)) {
         const receiver = rows.taken(rows.at(operation.inputs, 0));
         // All inputs have already been evaluated. The closed program has
         // no possible receiver and thus no callable signature to invent.
@@ -325,10 +324,10 @@ function data(id: OperationId, routine: mut<Routine>, frame: Frame): Refusal | n
     }
     let result = is<Bound>(operation)
         ? bound(frame.plan.shapes, rows, operation)
-        : is<Call>(operation)
-          ? call(frame.plan.shapes, rows, operation, routine, frame.plan.choices)
+        : is<Call>(operation) && target !== null
+          ? call(frame.plan, operation, target, routine)
           : is<Join>(operation)
-            ? joinText(frame.plan.shapes, rows, operation, frame.plan.prefixes.skipFirst.has(id.position))
+            ? joinText(frame.plan.shapes, rows, operation, frame.plan.prefixes.skipFirst.contains(id.position))
             : transfer(frame.plan.shapes, frame.plan.code, id, operation, frame.plan.placement.copies);
     if (result === null) {
         return internal(
@@ -350,12 +349,12 @@ export function scope(plan: Plan, mark: ScopeId, block: Block, routine: mut<Rout
     const storage = openStorage(routine, mark.position);
     const region = frame.plan.projection.region(mark);
     if (region !== null && protects(plan, mark, region, routine)) {
-        routine.selectors.add(mark.position);
+        routine.selectors.insert(mark.position);
     }
     if (mark.same(rootScope())) {
         enter(frame, null, routine);
     }
-    if (region === null || !routine.selectors.has(mark.position)) {
+    if (region === null || !routine.selectors.contains(mark.position)) {
         const refused = writeStatements(frame, block, frame.plan.outline.scope(mark), routine);
         if (refused !== null) {
             return refused;
@@ -387,10 +386,10 @@ export function scope(plan: Plan, mark: ScopeId, block: Block, routine: mut<Rout
             return after;
         }
     }
-    if (mark.same(rootScope()) && routine.returns.count !== 0) {
+    if (mark.same(rootScope()) && routine.returns.len() !== 0) {
         routine.requireExit();
-        for (let slot: uint32 = 0; slot < routine.slots.count; slot += 1) {
-            if (!routine.returns.has(slot)) {
+        for (let slot: uint32 = 0; slot < routine.slots.len(); slot += 1) {
+            if (!routine.returns.contains(slot)) {
                 continue;
             }
             routine.add(new Label(slot, giveResult));
@@ -422,7 +421,7 @@ function blockPart(frame: Frame, block: Block, first: uint32, end: uint32, routi
         const failure = openFailure(frame, id, routine);
         frame.plan.prefixes.prepare(frame.plan.shapes, frame.plan.code, id, routine);
         const installed = before(frame, id, routine);
-        if (!installed && !frame.plan.nesting.spares(id) && !frame.plan.placement.inside.has(id.position)) {
+        if (!installed && !frame.plan.nesting.spares(id) && !frame.plan.placement.inside.contains(id.position)) {
             const tail = failure ? null : scalarExit(frame.plan, block, i, end, routine);
             const invalid = write(id, routine, frame, failure, tail);
             if (invalid !== null) {
@@ -435,7 +434,7 @@ function blockPart(frame: Frame, block: Block, first: uint32, end: uint32, routi
         if (failure) {
             routine.leave();
         }
-        if (routine.makers.count !== 0) {
+        if (routine.makers.len() !== 0) {
             round(routine, id);
         }
         if (!completes) {

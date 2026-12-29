@@ -172,6 +172,8 @@ ordinary saved value before assigning. A constructor that has already
 produced an owned string retains no loan of its parts. No private byte
 allocation, size pass or write through a pointer is needed.
 
+Decode only the written prefix of the floating-point formatter’s digit buffer with checked UTF-8. Invalid output is an internal fault.
+
 Check mixed literals, Unicode, both booleans, limits of the integer
 widths, negative zero and a changed source used twice. Also check a
 failed later operand, append to self and a field of a receiver.
@@ -193,17 +195,23 @@ Select storage by the closed carrier row, including behind a nominal field. Pres
 
 Copy duplicates the representation permitted at this exact use. Copy scalars by value, retain a String through its ordinary native copy and copy only the selected alternative of a union. Fieldwise copies preserve all read origins. A native Copyable bound is checked on the actual representation and cannot authorize a source copy. No duplication of an exclusive loan.
 
+Use Program.implicit to decide when copying the representation is legal. Program.copies includes explicit clone bodies and cannot justify a Mojo Copyable conformance. Static bits may also use Copyable to materialize constants.
+
 A clone hook or made structural body is an ordinary selected call under [part 4 §3](04-functions.md#3-instances). Its result has the carried origins of the copied components. On failure end the committed partial construction in reverse acquisition order. For Resize use the published clone id for each new element and the release answer for the discarded suffix independently.
 
 ## 11. Constants
 
-Use the resolved value and type, including the selected arm of a constant union. Emit a typed literal at a value read when it requires no backing. Use comptime for pointer-free static values with a supported Mojo representation. A lent constant requires a stable owner. Preserve one address for the duration of all dependent loans, including repeated reads and cross-module uses. Use a typed backing object for a String, list or aggregate that needs runtime construction. Preserve that owner across a frame suspension or carried result. Demand for a constant never adds an executor input.
+For a loan leaving its activation, keep one immutable typed owner per selected constant for the process. Use a `std.ffi._Global` key identifying both the compiled program and the constant. Prefix the constant number with one program name. Compute it once from a 64-bit hash of the ordered Mojo files, including the lengths of paths and text, before inserting the name declaration. Share that key across modules. Publish once and lend a read-only address without an executor. A failed publication is an installation failure. The process owner can hold a value with planned cleanup, even when another arm of its type would need an explicit release. The constant stays live until process exit.
+
+Use the resolved value and type, including the selected arm of a constant union. Emit a typed literal at a value read when it requires no backing. Use comptime for pointer-free static values with a supported Mojo representation. A lent constant requires a stable owner. Preserve one address for the duration of all dependent loans, including repeated reads and cross-module uses. Use a typed backing object for a String, list or aggregate that needs runtime construction. A constant argument lent only within a call can share one typed place in the enclosing activation. Use the checked result binding for direct arguments. For a loan stored in a slot follow selected backing to results, fields and outside uses. Keep the place in the frame across suspension. A constant that backs an escaping loan needs storage beyond that activation. Demand for a constant never adds an executor input.
+
+For a list constant of 512 or more numbers, write one hexadecimal literal in element order. Each element occupies its closed bit width, highest digit first. Build the List once at the original construction site by reading same-width unsigned words and bitcasting. Keep smaller lists readable. Fixed arrays retain their extent.
 
 The shared compiler supplies a slash literal as constant data for an ordinary selected call. Preserve every field and source order.
 
 ## 12. Sizes
 
-- Count in a wide native integer. Check against UInt32.max before committing growth, including every spread. Exceeding the limit follows the allocation policy, with no wrap or catchable failure.
+- Count in a wide native integer. Check against UInt32.max before committing growth, including every spread. Exceeding the limit follows the allocation policy, with no wrap or catchable failure. After checking room, consume a fixed array with `deinit_with` and append each transferred value in order.
 - `emit/types/variant` gives `runtime/storage/arm.unionwords` the stored arm types. Mojo uses `size_of` at compile time to fit the largest arm in at least one 64-bit word.
 
 ## 13. Tests

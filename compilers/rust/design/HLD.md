@@ -25,11 +25,11 @@ Use the supplied operations even when Rust would allow an extra bit copy. Native
 
 **Native callbacks.** Lend a callback during a call. Transfer an independent owned callback for later use under its checked timing, thread and failure contract. See [values](lld/04-functions.md#6-function-values) and [links](lld/06-libraries.md#7-links-and-calls).
 
-**Build boundary.** The user sets up Cargo and owns Cargo.toml. Tsonic build writes target files, prints the next command and stops. The user invokes Cargo to fetch, compile, run or publish. Tsonic forwards no options and may invoke platform tools only to inspect imported types.
+**Build boundary.** The user sets up Cargo and owns Cargo.toml. Tsonic build writes target files, prints the next command and stops. The user invokes Cargo to fetch, compile, run or publish. Tsonic forwards no options. Cargo inspects the manifest and the resolved graph. Rustdoc inspects imported types and reached native declarations.
 
 **Installation.** [Part 7](lld/07-command.md#distribution) describes the shared `tsonic` launcher and the `@tsonic/rust` backend on npm. The launcher runs the native command for `targets: ["rust"]`. Node 26.13.1 on Linux x64 builds the initial compiler. The finished native binary and its output run without Node. npm installs all Tsonic libraries. Cargo builds the output and resolves the Rust runtime and native dependencies. A Tsonic package with native Rust code also supplies a crate referenced by path from the project manifest.
 
-**Version.** Use the project pin Rust 1.98.1 and edition 2024 for acceptance. Keep the edition fixed because temporary scopes can change with editions. Check the actual tool version and signature format when inspection is needed. Generated source uses stable features. Cargo inspection can run dependencies, scripts and macros. A project without native files or Rust imports needs no reader tool.
+**Version.** Use the project pin Rust 1.98.1 and edition 2024 for acceptance. Keep the edition fixed because temporary scopes can change with editions. Check the actual tool version and signature format when inspection is needed. Generated source uses stable features. Cargo inspection can run dependencies, scripts and macros. The Rust target requires Cargo and rustc for both check and build. Even an empty application reaches the platform library. A failed Cargo invocation is an error.
 
 ## 2. From Program to the native program
 
@@ -47,7 +47,7 @@ The command, library API and manifest share that single native index.
 | --- | --- | --- | --- |
 | native files, spellings and ABI for selected demand | `src/selection` | Rust index | [1](lld/01-output.md) |
 | how each type and each loan is represented | `src/layout` | types of Rust | [2](lld/02-values.md), [3](lld/03-loans-and-releases.md) |
-| checked machine calls and executor arguments | `src/machine` | typed instructions | [10](lld/10-machine.md) |
+| checked machine calls and executor arguments | `src/emit/operations`, `src/layout`, `src/tree`, `src/printer` | typed instructions | [10](lld/10-machine.md) |
 | operations to statements, in a form that keeps the rules for loans | `src/emit` | a tree for each module | [3](lld/03-loans-and-releases.md), [4](lld/04-functions.md), [5](lld/05-tasks-and-threads.md) |
 | Rust as data | `src/tree` | | [1](lld/01-output.md#4-tree) |
 | text | `src/printer` | the text of each module | [1](lld/01-output.md#5-printer) |

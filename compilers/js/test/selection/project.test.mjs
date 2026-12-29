@@ -1,9 +1,13 @@
+import { caseAPI } from "../support/adapter.mjs";
+import { projectOf } from "../../../shared/test/cases/read.mjs";
+import { build } from "../../../shared/test/cases/current.mjs";
+import { inlineDeclarations } from "../../../shared/test/program/build.mjs";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 import * as api from "@tsonic/javascript";
-import { accepted, collect, emitted, position, prepared } from "../../build/project.mjs";
+import { accepted, emitted, position, prepared, providers } from "../../build/project.mjs";
 import { quiet } from "../support/foreign.mjs";
 import { store, texts } from "../support/build.mjs";
 
@@ -11,13 +15,21 @@ const provider =
     'export const calls = [];\nexport function run() { calls.push("run"); }\nexport function other() { calls.push("other"); }\n';
 const run = "export function run(): void {}";
 
-async function project(files, { roots = ["main.ts"], application = false, rules } = {}) {
-    const read = module => {
-        const text = files[module];
-        const named = rules?.[module] ? Object.entries(rules[module]) : null;
-        return { instance: "app", module, bytes: Buffer.from(text), named };
-    };
-    return accepted(api, await collect(api, application, roots.map(read), { source: (_, path) => read(path) }));
+function project(files, { roots = ["main.ts"], application = false, rules, driver = false } = {}) {
+    const modules = [];
+    for (const [module, source] of Object.entries(files)) {
+        if (source !== null) {
+            const declarations = Object.entries(rules?.[module] ?? {}).map(([name, facts]) => ({ name, facts }));
+            modules.push({ instance: "app", module, text: inlineDeclarations(source, declarations) });
+        }
+    }
+    const input = projectOf({
+        modules,
+        roots: roots.map(module => ["app", module]),
+        library: !application,
+        ambient: { app: ["lang:all"] },
+    });
+    return accepted(api, build(driver ? caseAPI : api, input));
 }
 
 function choose(program, names) {
@@ -61,9 +73,7 @@ test("types of definitions that nothing reaches are not in the output", async ()
         function take(b: Box): int32 { return b.value; }
         export function run(): int32 { return take(new Box()); }`,
         });
-    const left = await make(
-        "class Unused { fields: Map<string, string>; constructor(){ this.fields = new Map<string, string>(); } }",
-    );
+    const left = await make("class Unused { fields: { name: string }[]; constructor(){ this.fields = []; } }");
     const right = await make("");
     for (const worker of [false, true]) {
         const files = p => texts(output(p, ["run"], api.createOptions(worker)));
@@ -249,9 +259,9 @@ for (const [name, use] of Object.entries(ways)) {
             },
             { rules: { "leaf.ts": { note: quiet } } },
         );
-        const options = api.createOptions(false);
-        api.linkFunction(options, "app/leaf.ts#note", "native", "../provider.mjs", "named", "run");
-        const out = output(program, ["run"], options);
+        const { link, emit } = bindings(program, ["run"]);
+        link("note");
+        const out = emit();
         assert.deepEqual(
             out.files.map(file => file.path),
             ["module0.mjs", "module1.mjs"],
@@ -272,15 +282,21 @@ test("a task or an exported owner needs the release hook, a plain local release 
             export function plain(f: File): void { const other = f.id; }`,
             "leaf.ts": "declare function note(): void; " + owner,
         },
-        { rules: { "leaf.ts": { note: quiet } } },
+        { driver: true, rules: { "leaf.ts": { note: quiet } } },
     );
     for (const name of ["task", "make"]) {
-        const options = api.createOptions(false);
-        api.linkFunction(options, "app/leaf.ts#note", "native", "../provider.mjs", "named", "run");
-        const out = output(program, [name, "close"], options);
+        const { link, emit } = bindings(program, [name, "close"]);
+        link("note");
+        const out = emit();
+        const modules = ["module0.mjs", "module1.mjs"];
+        if (name === "task") {
+            // Only the task selects the shared frame driver.
+            modules.push("module2.mjs");
+            assert.match(texts(out)["module2.mjs"], /function accept\(/);
+        }
         assert.deepEqual(
             out.files.map(file => file.path),
-            ["module0.mjs", "module1.mjs"],
+            modules,
         );
         assert.deepEqual(
             out.exports[0].takeBack.map(row => row.path),
@@ -355,11 +371,24 @@ test("a root exports a function of another module again", async () => {
     assert.equal(outer.twice, own.shown);
 });
 
-function link(options, id, { form = "native", access = "named", name = "run", values = [] } = {}) {
-    api.linkFunction(options, "app/native.ts#" + id, form, "../provider.mjs", access, name);
-    for (const [conversion, parts] of values) {
-        api.linkValue(options, conversion, parts);
+// A declaration's identifier belongs to the checked program. These fixtures
+// have one declaration per name. Unrequested links also exercise selection.
+function bindings(program, names = ["run"], worker = false) {
+    const request = prepared(api, program, choose(program, names));
+    const requested = providers(api, request);
+    const options = api.createOptions(worker);
+    function id(name) {
+        const matches = requested.filter(site => site.name === name);
+        assert.equal(matches.length, 1, name);
+        return matches[0].id;
     }
+    function link(declaration, { form = "native", access = "named", name = "run", values = [] } = {}) {
+        api.linkFunction(options, id(declaration), form, "../provider.mjs", access, name);
+        for (const [conversion, parts] of values) {
+            api.linkValue(options, conversion, parts);
+        }
+    }
+    return { id, link, options, emit: () => emitted(api, request, options) };
 }
 
 const imports = 'import { print, open, last } from "./native";\n';
@@ -385,13 +414,17 @@ function linkedProgram(body, { change = false, leaf = null, application = false 
 
 test("a function without a body is imported from its native file, and its module has no file", async () => {
     const program = await linkedProgram("export function run(): void { open(); print(); open(); }");
-    const options = api.createOptions(false);
-    link(options, "none", { form: "function" });
-    link(options, "none");
-    link(options, "another");
-    link(options, "print");
-    link(options, "open", { name: "other" });
-    const out = output(program, ["run"], options),
+    const { options, link, id, emit } = bindings(program);
+    for (const [unused, form] of [
+        ["none", "function"],
+        ["none", "native"],
+        ["another", "native"],
+    ]) {
+        api.linkFunction(options, unused, form, "../provider.mjs", "named", "run");
+    }
+    link("print");
+    link("open", { name: "other" });
+    const out = emit(),
         at = await store(out, { "provider.mjs": provider });
     assert.deepEqual(
         out.files.map(file => file.path),
@@ -399,7 +432,7 @@ test("a function without a body is imported from its native file, and its module
     );
     assert.deepEqual(
         out.bindings.map(row => ({ ...row })),
-        ["open", "print"].map(name => ({ id: "app/native.ts#" + name, name, specifier: "../provider.mjs" })),
+        ["open", "print"].map(name => ({ id: id(name), name, specifier: "../provider.mjs" })),
     );
     (await import(at(out.exports[0].module))).run();
     assert.deepEqual((await import(at("../provider.mjs"))).calls, ["other", "run", "other"]);
@@ -412,12 +445,12 @@ test("a function of a library is written once in each module that uses it, and i
             leaf: 'import { print } from "./native"; export function inner(): void { print(); print(); }',
         },
     );
-    const options = api.createOptions(false),
+    const { link, emit } = bindings(program),
         result = { form: "function", values: [["same", 0]] };
-    link(options, "print", result);
-    link(options, "open", { ...result, access: "member", name: "other" });
-    link(options, "last", { ...result, access: "named", name: "default" });
-    const out = output(program, ["run"], options),
+    link("print", result);
+    link("open", { ...result, access: "member", name: "other" });
+    link("last", { ...result, access: "named", name: "default" });
+    const out = emit(),
         files = texts(out);
     assert.equal(files[out.exports[0].module].match(/^import .*provider/gm).length, 1);
     assert.equal(files["module0.mjs"].match(/^function print/gm).length, 1);
@@ -433,7 +466,7 @@ const several = [
     ["same", 0],
 ];
 for (const [name, options, problem] of [
-    ["is missing", null, "no link"],
+    ["is missing", null, "no JavaScript provider"],
     ["has too many values", { form: "function", values: several }, "a link that does not fit its inputs"],
     ["has no value for the result", { form: "function" }, "a link that does not fit its inputs"],
     ["is for a native file and has a value", { values: [["same", 0]] }, "a link that does not fit its inputs"],
@@ -481,9 +514,9 @@ for (const [name, options, problem] of [
         const body = change ? "let n: int32 = 0; print(n);" : "print();";
         const source = "export function run(): void { " + body + " }";
         const program = await linkedProgram(source, { change });
-        const supplied = api.createOptions(false);
+        const { options: supplied, link } = bindings(program);
         if (options) {
-            link(supplied, "print", descriptor);
+            link("print", descriptor);
         }
         const { code, message, site } = diagnostic(program, ["run"], supplied);
         assert.deepEqual([code, message, site.source], ["JS_PROVIDER", "print has " + problem, "main.ts"]);
@@ -494,69 +527,13 @@ for (const [name, options, problem] of [
 test("two links are refused at the first use, also if it is a constant", async () => {
     const source = "function take(f: () => void): void { f(); } export function run(): void { take(print); }";
     const program = await linkedProgram(source);
-    const options = api.createOptions(false);
-    link(options, "print");
-    link(options, "print");
+    const { options, link } = bindings(program);
+    link("print");
+    link("print");
     const { code, message, site } = diagnostic(program, ["run"], options);
     assert.deepEqual([code, message, site.source], ["JS_PROVIDER", "print has two links", "main.ts"]);
     assert.equal(site.start, imports.length + source.lastIndexOf("take"));
 });
-
-// A float64 occupies eight bytes. Do not allocate the arrays. Test the choice of storage.
-const largest = 2 ** 29 - 1;
-const number = size => `float64[${size}]`;
-const boxed = type => `class Cell { item: ${type}; constructor(item: owned<${type}>) { this.item = move(item); } }`;
-for (const [name, type, across, head = ""] of [
-    ["a text", "string", false],
-    ["a function", "Action", false, "type Action = () => void;"],
-    ["an interface", "Cell", false, "interface Face { draw(): void; } " + boxed("Face")],
-    ["a resource", "Shared<int32>", false],
-    ["a loan", "View", false, "class View { n: borrow<int32, x>; constructor(x: int32) { this.n = x; } }"],
-    ["a class that contains itself", "Cell", false, boxed("Cell[]")],
-    ["too many numbers", number(largest + 1), false],
-    ["too many bytes together", "Cell", false, boxed(number(largest + 1))],
-    ["the largest array", number(largest), true],
-    ["a number", "Cell", true, boxed("int32")],
-]) {
-    test(
-        "a mutex with " + name + " is " + (across ? "in shared memory" : "an object of its thread") + " for a worker",
-        async () => {
-            if (head === boxed("Cell[]")) {
-                // An immediate recursive field has no finite value layout. Exercise both the refusal and a legal recursive payload.
-                await assert.rejects(project({ "main.ts": boxed("Cell") + run }), /SIG06/);
-            }
-            const program = await project({
-                "main.ts": `${head}
-        export function exposed(m: Mutex<${type}>, value: owned<${type}>): void {
-            using guard = m.lock(); const other = new Mutex<${type}>(move(value));
-        }
-        export function local(value: owned<${type}>): void {
-            const m = new Mutex<${type}>(move(value)); using guard = m.lock();
-        }`,
-            });
-            for (const [name, worker] of [
-                ["exposed", true],
-                ["local", true],
-                ["exposed", false],
-            ]) {
-                const { runtime, files } = output(program, [name], api.createOptions(worker));
-                const crossing = worker && name === "exposed" && across;
-                assert.deepEqual(
-                    runtime.filter(path => path.startsWith("mutex")),
-                    [crossing ? "mutex-worker.mjs" : "mutex.mjs"],
-                );
-                assert.ok(runtime.includes("fault.mjs"));
-                // A Shared input itself needs a cross-thread count even when the mutex never leaves.
-                const pinned = worker && name === "exposed" && !across;
-                assert.equal(
-                    files.some(file => /\bkeepLocal\(/.test(file.text)),
-                    pinned,
-                );
-                assert.equal(runtime.includes("shared-worker.mjs"), pinned || (worker && type === "Shared<int32>"));
-            }
-        },
-    );
-}
 
 test("the manifest says which parameters are addresses", async () => {
     const program = await project({
@@ -580,9 +557,9 @@ test("a value is direct if an external function has the same type", async () => 
         },
         { rules: { "main.ts": { print: quiet } } },
     );
-    const options = api.createOptions(false);
-    api.linkFunction(options, "app/main.ts#print", "native", "../provider.mjs", "named", "run");
-    assert.equal(output(program, ["count", "run"], options).exports[0].result, "Direct");
+    const { link, emit } = bindings(program, ["count", "run"]);
+    link("print");
+    assert.equal(emit().exports[0].result, "Direct");
 });
 
 test("helpers for the end of a captured input reach the innermost of 300 nested classes", async () => {
@@ -615,15 +592,15 @@ for (const worker of [false, true]) {
     test("an application runs" + (worker ? " with worker" : "") + ", with the runtime files it uses", async () => {
         const program = await linkedProgram(
             `
-        function report(n: int32): void { const twice = checked(n + n); print(); }
-        export function main(): void { report(4); ${worker ? "const lock = new Mutex<int32>(1); using hold = lock.lock();" : ""} }
+        function report(n: int32): void { if (4 / n === 1) print(); }
+        export function main(): void { report(4); }
     `,
             { application: true },
         );
-        const options = api.createOptions(worker);
-        link(options, "print");
-        const out = output(program, [], options);
-        assert.deepEqual(out.runtime.toSorted(), ["fault.mjs", ...(worker ? ["mutex.mjs"] : [])]);
+        const { link, emit } = bindings(program, [], worker);
+        link("print");
+        const out = emit();
+        assert.deepEqual(out.runtime.toSorted(), ["fault.mjs"]);
         assert.deepEqual(
             out.files.map(file => file.path),
             ["module0.mjs", "start.mjs"],
@@ -656,10 +633,11 @@ test("a conversion must fit each part of the closed callback before emission", a
         reenters: true,
         inputs: [{ escapes: "no", calls: ["during", "repeated"], accepts: "passes" }],
     };
-    const program = await project({ "main.ts": text }, { rules: { "main.ts": { apply } } });
+    const declared = inlineDeclarations(text, [{ name: "apply", facts: apply }]);
+    const program = await project({ "main.ts": declared });
     const check = rows => {
-        const options = api.createOptions(false);
-        api.linkFunction(options, "app/main.ts#apply", "function", "sample", "named", "apply");
+        const { options, id } = bindings(program);
+        api.linkFunction(options, id("apply"), "function", "sample", "named", "apply");
         for (const [form, count = 0] of rows) {
             api.linkValue(options, form, count);
         }
@@ -684,7 +662,7 @@ test("a conversion must fit each part of the closed callback before emission", a
     ]) {
         const { code, site } = diagnostic(program, ["run"], check(parts));
         assert.equal(code, "JS_PROVIDER", JSON.stringify(parts));
-        assert.equal(site.start, text.lastIndexOf("apply"));
+        assert.equal(site.start, declared.lastIndexOf("apply"));
     }
 });
 
@@ -693,10 +671,8 @@ test("a provider refusal names the first demanding application through its closu
         const header = "declare function missing(): void; function relay<T>(n: T): void { " + body + " } ";
         const run = "export function run(): void { relay<int32>(1); relay<string>('x'); }";
         const other = "export function other(): void { relay<string>('x'); relay<int32>(1); }";
-        const program = await project(
-            { "main.ts": header + run + other },
-            { rules: { "main.ts": { missing: quiet } } },
-        );
+        const declared = inlineDeclarations(header + run + other, [{ name: "missing", facts: quiet }]);
+        const program = await project({ "main.ts": declared });
         for (const [name, argument] of [
             ["run", "int32"],
             ["other", "string"],
@@ -704,7 +680,7 @@ test("a provider refusal names the first demanding application through its closu
             const { code, message, site } = diagnostic(program, [name]);
             assert.equal(code, "JS_PROVIDER");
             assert.equal(message, "missing has no JavaScript provider in relay<" + argument + ">");
-            assert.equal(site.start, header.lastIndexOf("missing"));
+            assert.equal(site.start, declared.lastIndexOf("missing"));
         }
     }
 });

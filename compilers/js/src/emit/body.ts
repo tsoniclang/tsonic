@@ -1,4 +1,3 @@
-import { character } from "./values/text.js";
 import { LoopBody, LoopStep } from "@core/bodies/release";
 import { keywordThis } from "../tree/literal.js";
 import { Id } from "@base/identity/id";
@@ -37,7 +36,7 @@ import { inputSlot } from "../layout/model/input.js";
 import { type borrow, Error, is, move, type mut, type origins, type uint32 } from "@platform/core";
 import { inputNote } from "./attributes.js";
 import { Binding, type Label } from "../tree/binding.js";
-import { Arrow, Element, type FieldValue } from "../tree/expression.js";
+import { Arrow, Choice, Element, type Expression, type FieldValue } from "../tree/expression.js";
 import { Routine } from "../tree/routine.js";
 import {
     Caught,
@@ -47,6 +46,7 @@ import {
     If,
     Protect as Guarded,
     Raise,
+    Repeat,
     Return,
     type Statement,
     Variable,
@@ -64,15 +64,24 @@ import {
     doWhile,
     headTest,
     Loops,
-    repeat,
     separated,
     stepValue,
     unitCounter,
 } from "./control/control.js";
 import type { Projection } from "@program/targets/control/releases";
-import { operatorAdd, operatorLess, operatorNot } from "../tree/operator.js";
+import { runtimeLibraryExecutor } from "../runtime/catalog.js";
+import { operatorAdd, operatorCoalesce, operatorGreater, operatorLess, operatorNot } from "../tree/operator.js";
 import { ListShape, SliceShape } from "../layout/model/shape.js";
-import { unary, binary, type ExpressionId, integer, member, object, reference } from "./frame/expression.js";
+import {
+    unary,
+    binary,
+    type ExpressionId,
+    integer,
+    invokeMember,
+    member,
+    object,
+    reference,
+} from "./frame/expression.js";
 import { Frame } from "./frame/frame.js";
 import type { Homes } from "./slots/homes.js";
 import { takeApart } from "./operations/parts.js";
@@ -88,6 +97,22 @@ import { installation, reusesObject, transfer } from "./operations/transfer.js";
 import { Declarations } from "./slots/variable.js";
 import { alternative } from "./control/depth.js";
 import { Alternative, delivered, ended, merge, type Part } from "./control/part.js";
+
+// The char is the code point itself. Advance before a continue can leave the round.
+function character(frame: mut<Frame>, source: ExpressionId, index: ExpressionId): ExpressionId {
+    let inputs = new IdList<Expression>();
+    inputs.append(index);
+    const read = invokeMember(frame.link.tree, source, "codePointAt", inputs);
+    const code = frame.keep(read, "code");
+    const limit = integer(frame.link.tree, 65535);
+    const wide = binary(frame.link.tree, operatorGreater, code, limit);
+    const two = integer(frame.link.tree, 2);
+    const one = integer(frame.link.tree, 1);
+    const width = frame.link.tree.expressions.add(new Choice(wide, two, one));
+    const next = binary(frame.link.tree, operatorAdd, index, width);
+    assign(frame, index, next);
+    return code;
+}
 
 // Translates the operations of one body in their order.
 class Writer {
@@ -153,13 +178,25 @@ class Writer {
             result.append(out);
             this.out = out;
         }
+        if (this.source.layout.selection.needsExecutor(this.source.body)) {
+            const executor = this.frame.link.tree.bindings.add(new Binding("executor"));
+            this.frame.executor = executor;
+            if (this.source.program.main === null) {
+                const owner = reference(this.frame.link.tree, executor);
+                const fallback = this.frame.link.invoke(runtimeLibraryExecutor, new IdList<Expression>());
+                const actual = binary(this.frame.link.tree, operatorCoalesce, owner, fallback);
+                assign(this.frame, owner, actual);
+            }
+            this.frame.settle(executor);
+            result.append(executor);
+        }
         return move(result);
     }
 
     // The inputs up to the last one that has a name or that the body uses or releases. The caller gives all of them.
     private needed(): uint32 {
         const rows = this.source.code.body.inputs;
-        if (this.source.returnsKey()) {
+        if (this.source.returnsKey() || this.source.layout.selection.needsExecutor(this.source.body)) {
             return rows.count;
         }
         let count = rows.count;
@@ -223,10 +260,11 @@ class Writer {
     private take(this: mut<Writer>, id: OperationId): void {
         const source: borrow<Source> = this.source;
         const inputs = source.code.uses(id);
+        const object = this.homes.literalObject(source.code.body, id);
         let count: uint32 = 0;
         for (let position: uint32 = 0; position < inputs.count; position += 1) {
             const slot = inputSlot(source.code, source.code.use(source.code.at(inputs, position)));
-            if (slot === null) {
+            if (slot === null || (object !== null && slot.same(object))) {
                 continue;
             }
             if (!source.nested(slot) && !this.homes.returned(slot)) {
@@ -279,7 +317,7 @@ class Writer {
         if (is<Build>(operation)) {
             return reusesValue(this.source, id, operation);
         }
-        return is<Split>(operation) || (is<Call>(operation) && reusesInput(this.source, operation));
+        return is<Split>(operation) || (is<Call>(operation) && reusesInput(this.source, id, operation));
     }
 
     private simple(this: mut<Writer>, id: OperationId): void {
@@ -629,10 +667,12 @@ class Writer {
                 test !== null && value !== null && unitCounter(this.source, this.homes, loop)
                     ? countedStep(this.frame.link.tree, test, value)
                     : value;
-            repeat(this.frame, label, test, stepValueHere, body, index);
+            const block = this.frame.link.tree.block(body);
+            this.frame.statement(new Repeat(label, test, stepValueHere, block, index));
         } else {
             const both = separated(this.frame.link.tree, inner, body, step);
-            repeat(this.frame, label, test, null, both, null);
+            const block = this.frame.link.tree.block(both);
+            this.frame.statement(new Repeat(label, test, null, block, null));
         }
         this.frame.link.tree.from(mark);
     }

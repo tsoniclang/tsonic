@@ -45,13 +45,20 @@ export class Struct {
     }
 }
 
+export function reserveStorage(taken: mut<Set<string>>): void {
+    taken.insert("Copy");
+    taken.insert("Take");
+    taken.insert("End");
+    taken.insert("Set");
+}
+
 export function distinct(stem: string, taken: mut<Set<string>>): string {
-    if (taken.add(stem)) {
+    if (taken.insert(stem)) {
         return stem;
     }
     for (let n: uint32 = 2; ; n += 1) {
         const next = `${stem}_${n}`;
-        if (taken.add(next)) {
+        if (taken.insert(next)) {
             return next;
         }
     }

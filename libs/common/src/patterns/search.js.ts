@@ -6,12 +6,20 @@ import { Span, type Capture } from "./work";
 import { Hit } from "./hit";
 
 class Dynamic {
-    readonly pattern: Pattern;
-    readonly engine: Engine;
+    private readonly pattern: Pattern;
+    private readonly engine: Engine;
 
     constructor(pattern: owned<Pattern>) {
         this.engine = new Engine(pattern.description.source, pattern.description.flags);
         this.pattern = move(pattern);
+    }
+
+    find(text: string, from: Position): Hit | null {
+        return result(this.pattern, text, from, this.engine.search(text, from.unit()));
+    }
+
+    test(text: string): boolean {
+        return this.engine.test(text);
     }
 }
 
@@ -73,13 +81,12 @@ export function find(source: Prepared, text: string, from: Position): Hit | null
         const key = source.description;
         return result(source, text, from, search(key.source, key.flags, text, from.unit()));
     }
-    const dynamic: borrow<Dynamic> = source.value;
-    return result(dynamic.pattern, text, from, dynamic.engine.search(text, from.unit()));
+    return source.value.find(text, from);
 }
 
 export function test(source: Prepared, text: string): boolean {
     if (is<Pattern>(source)) {
         return matches(source.description.source, source.description.flags, text);
     }
-    return source.value.engine.test(text);
+    return source.value.test(text);
 }

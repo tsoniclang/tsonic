@@ -1,6 +1,19 @@
 {
   "rules": [
     {
+      "rule": "synchronous main can need the executor solely through a drop hook that ends a failing task",
+      "cases": [
+        { "name": "task-in-drop", "turn": true, "accepted": true }
+      ]
+    },
+    {
+      "rule": "early exit closes the producer and ends its owned input even before any suspension",
+      "cases": [
+        { "name": "producer-task-in-drop", "library": true, "accepted": ["run"] },
+        { "name": "producer-pending-in-drop", "library": true, "turn": true, "accepted": ["run"] }
+      ]
+    },
+    {
       "rule": "what has to be finished cannot be left by the error of such a release",
       "cases": [
         {
@@ -17,6 +30,10 @@
       "rule": "the end of an arrow releases what it owns and not what is lent to it",
       "cases": [
         {
+          "name": "copy-field-before-closure", "library": true, "boundary": true, "accepted": ["run"],
+          "calls": [{"call": "run", "with": [], "gives": [2, 3, 1], "evaluation": "CONST03"}]
+        },
+        {
           "name": "end-closure-before-backing", "library": true, "boundary": true, "accepted": ["run"],
           "calls": [{"call": "run", "with": [], "gives": [3, 2, 1], "evaluation": "CONST03"}]
         },
@@ -32,7 +49,7 @@
       "cases": [
         {
           "name": "replace-function-input", "library": true, "boundary": true, "accepted": ["run"],
-          "calls": [{"call": "run", "with": [], "gives": [2, 8, 7], "evaluation": "CONST03"}]
+          "calls": [{"call": "run", "with": [], "gives": [2, 7, 8], "evaluation": "CONST03"}]
         },
         {
           "name": "input-that-is-replaced", "library": true,

@@ -16,10 +16,21 @@ import {
 } from "../../types/domains/domains.js";
 import type { Types } from "../../types/formation/formation.js";
 import type { TypeId, TypeRow } from "../../types/rows/type-rows.js";
+import { type Duty, dutyFinish, dutyRelease } from "../../verify/state/evidence.js";
 import type { Layouts } from "./layouts.js";
 
-// What a value of the type holds directly.
-export function inside(headers: Headers, layouts: Layouts, type: TypeId): IdList<TypeRow> {
+// Include hidden and exposed arguments for transfer. A host call exposes only visible parts.
+export function inside(headers: Headers, layouts: Layouts, type: TypeId, hidden: boolean): IdList<TypeRow> {
+    return components(headers, layouts, type, hidden, false);
+}
+
+function components(
+    headers: Headers,
+    layouts: Layouts,
+    type: TypeId,
+    hidden: boolean,
+    heldOnly: boolean,
+): IdList<TypeRow> {
     const types: borrow<Types> = headers.types();
     const kind = types.kind(type);
     let found = new IdList<TypeRow>();
@@ -31,9 +42,9 @@ export function inside(headers: Headers, layouts: Layouts, type: TypeId): IdList
                 found.append(field.type);
             }
         }
-        for (let slot: uint32 = 0; slot < types.argumentCount(type); slot += 1) {
+        for (let slot: uint32 = 0; hidden && slot < types.argumentCount(type); slot += 1) {
             const storage = types.hiddenArgument(type, slot);
-            if (storage === null || !storage.present()) {
+            if (storage === null || !storage.present() || (heldOnly && !storage.holds())) {
                 continue;
             }
             const part = types.argument(type, slot);
@@ -60,20 +71,31 @@ export function inside(headers: Headers, layouts: Layouts, type: TypeId): IdList
     return move(found);
 }
 
-// Include the type itself and each owned part once. With `owing` include only parts that need finishing.
+// A storage check traverses every part. An obligation follows only edges carrying that duty.
 export class Contents {
     private seen: PairIndex;
     private types: IdList<TypeRow>;
 
-    constructor(headers: Headers, layouts: Layouts, type: TypeId, owing: boolean) {
+    // Follow all storage with null, finish obligations with dutyFinish, and cleanup with dutyRelease.
+    // A raw block leaves its element ends to explicit operations. Its own cleanup sees no elements.
+    constructor(headers: Headers, layouts: Layouts, type: TypeId, only: Duty | null) {
         this.seen = new PairIndex();
         this.types = new IdList<TypeRow>();
         this.add(type);
         for (let next: uint32 = 0; next < this.types.count(); next += 1) {
-            const found = inside(headers, layouts, this.types.at(next));
+            const holder = this.types.at(next);
+            if (only !== null && only.same(dutyRelease) && headers.types().kind(holder).same(kindBlock)) {
+                continue;
+            }
+            const found = components(headers, layouts, holder, true, true);
             for (let position: uint32 = 0; position < found.count(); position += 1) {
-                if (!owing || layouts.owes(headers, found.at(position))) {
-                    this.add(found.at(position));
+                const part = found.at(position);
+                if (
+                    only === null ||
+                    (only.same(dutyFinish) && layouts.owes(headers, part)) ||
+                    (only.same(dutyRelease) && layouts.releasesValue(part))
+                ) {
+                    this.add(part);
                 }
             }
         }

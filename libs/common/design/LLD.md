@@ -143,11 +143,13 @@ For reading accept an optional sign, ASCII digits, an optional point followed by
 
 ### Pattern translation
 
-Use patterns/translate.ts translate(text, flags) only on the shared reader's success. Literal and run-time translation use this same function. The reader alone checks grammar, exact bound ordering, group depth and count, property names and flags. No second validation or target syntax. A complete native operation such as the checked JavaScript engine can take the original pattern directly.
+Call `translate(text, flags, codes, options)` in `patterns/translate.ts` only after the reader accepts the pattern and flags. A literal and a pattern built at run time use the same spelling and the same checked options. The reader alone checks grammar, exact bound ordering, group depth and count, property names and flags. No second validation or target syntax. A complete native operation such as the checked JavaScript engine can take the original pattern directly.
 
-In patterns/program.ts, Pattern owns the flags i, m and s, capture count, name to number map and a list of alternatives. Start at zero. An alternative contains terms in source order and an optional index of the next alternative. Include empty alternatives. A group or assertion refers to its first alternative. Visit alternatives in order in both directions. Inside a lookbehind visit terms in reverse. A nested assertion takes its own direction. Number capturing groups at their opening, starting at one. Keep zero for a noncapturing group and the match as a whole outside the terms. Resolve named references including forward references against the completed name table. Keep the half-open, one-based interval of captures inside each repeated term for clearing between iterations. Preserve exact decimal bounds, including bounded zero, distinct from no upper bound. Store the lazy bit separately. Never expand a repetition.
+In patterns/program.ts, Pattern owns the flags i, m and s, capture count, ordered list of capture names and numbers, and a list of alternatives. Start at zero. An alternative contains terms in source order and an optional index of the next alternative. Include empty alternatives. A group or assertion refers to its first alternative. Visit alternatives in order in both directions. Inside a lookbehind visit terms in reverse. A nested assertion takes its own direction. Number capturing groups at their opening, starting at one. Keep zero for a noncapturing group and the match as a whole outside the terms. Resolve named references including forward references against the completed name table. Keep the half-open, one-based interval of captures inside each repeated term for clearing between iterations. Preserve exact decimal bounds, including bounded zero, distinct from no upper bound. Store the lazy bit separately. Never expand a repetition.
 
-In patterns/characters.ts, step by scalar using positions on the original text. Keep a literal code, a class of inclusive ranges and predicates, a boundary, dot or a reference as distinct operations. Decode control and hexadecimal escapes. Combine only adjacent fixed-width escapes for a surrogate pair. A lone surrogate is a code outside the scalar inputs. Decode names, retain the exact Unicode property spelling for the shared Unicode 17 tables and keep predicate complement separate from class complement. A class backspace differs from an outer word boundary. No capture stores a byte or UTF-16 offset at translation. The matcher owns its native coordinates. A checked pattern contains at most 256 nested groups. Use bounded group descent and iterative terms, classes, bounds and alternatives.
+Build the spelling once in `patterns/reader.ts`. Store each scalar at its UTF-16 offset with a reserved slot for the second unit of a supplementary scalar. Validation and the cursor in `patterns/characters.ts` borrow that same list. Advance by the scalar’s UTF-16 width and form names, property spellings and decimal bounds from the codes. Check duplicate names and forward references against a short list. The literal parser must run during evaluation on every target, so it calls neither native text operations nor the collections package.
+
+In `patterns/characters.ts`, keep a literal code, a class of inclusive ranges and predicates, a boundary, dot or a reference as distinct operations. Decode control and hexadecimal escapes. Combine only adjacent fixed-width escapes for a surrogate pair. A lone surrogate is a code outside the scalar inputs. Decode names, retain the exact Unicode property spelling for the shared Unicode 17 tables and keep predicate complement separate from class complement. A class backspace differs from an outer word boundary. No capture stores a byte or UTF-16 offset at translation. The matcher owns its native coordinates. A checked pattern contains at most 256 nested groups. Use bounded group descent and iterative terms, classes, bounds and alternatives.
 
 Check the table with empty branches, reversed assertions, named and numbered references, nested capture resets, decimal bounds beyond uint64, escape pairs and complements. Translation alone never selects a matcher or changes its active implementation.
 
@@ -155,17 +157,19 @@ Check the table with empty branches, reversed assertions, named and numbered ref
 
 Use the same ets search for a translated literal and a translated checked dynamic pattern. A platform may select its own matcher only for the full contract, including scalar dot, captures outside a match, variable lookbehind and references to nonparticipating groups. A UTF-16 code unit matcher cannot supply scalar dot directly.
 
-In patterns/unicode.ts use the shared compiler's Unicode 17 data from scripts/unicode.mjs. Generate the data module with common/scripts/unicode.mjs. Keep sorted inclusive property ranges under the reader's aliases and each simple folding equivalence class once. Decode the data once per reached table and lend it unchanged to each search. Patterns/sets.ts tests class predicates, ranges, word and line boundaries. For a complemented Unicode property in u mode, complement before taking the closure under folding. Complement an enclosing negative class last. Fold the input before a word test. Pattern space includes U+FEFF and excludes U+0085.
+In patterns/unicode.ts use the shared compiler's Unicode 17 data from scripts/unicode.mjs. Generate the data module with common/scripts/unicode.mjs. Keep sorted inclusive property ranges under the reader's aliases and each simple folding equivalence class once. Emit scalar ranges, folding classes, lookup offsets and capture name ranges as constant lists of uint32. Emit aliases as a list of strings. Each search reads the same constants directly. Neither constant evaluation nor startup decodes them. Patterns/sets.ts tests class predicates, ranges, word and line boundaries. For a complemented Unicode property in u mode, complement before taking the closure under folding. Complement an enclosing negative class last. Fold the input before a word test. Pattern space includes U+FEFF and excludes U+0085.
 
 In patterns/machine.ts use one cursor in the original text. In patterns/work.ts link pending actions by index. A retry saves the pending link, cursor and capture log length. Restore all three on failure. The chosen alternative runs before later ones in both directions. Bound the native stack independently of input and repetition counts. Store each capture as an optional pair of native positions. An absent reference succeeds empty. Compare participating references scalar by scalar in the current direction. On assertion success return to the entry position and discard inner alternatives. Keep captures of a successful positive assertion. Restore changes on the failure path of a negative assertion.
 
 A repetition attempts its body before stopping for greedy and afterwards for lazy. Clear its capture interval only when starting another iteration. Refuse another empty iteration once the minimum has already been met. Compare exact counts without narrowing bounds. Literal, range, class and dot each consume one scalar. A failed start tries the next scalar boundary with clean captures, including the end once. No state belongs to the shared Pattern.
 
+In `patterns/search.ts` both forms use `Prepared = Pattern | Arc<Dynamic>`. A literal keeps the checked pattern. One dynamic owner holds its checked pattern and exposes the search and test operations. On JavaScript it also privately owns the compiled engine. Clones share the same owner. Keep the input and search position local to each call.
+
 In patterns/search.ts search from a checked position without slicing away prior context. A hit retains the original input and half-open intervals including group zero. Preserve unmatched versus empty, and the language error for unknown groups. A scan asks for one hit at a time. After an empty hit advance one scalar or finish at end. Replacement copies untouched text, inserts the literal or callback answer once per match and appends the tail. The split operation omits captures and obeys the separate empty input and boundary rules of checked-program. Compare the existing pattern cases against a direct ets call and keep the original matcher selected pending paired target trials.
 
 ### Letter case and text search
 
-In private text/letters.ts apply Unicode 17 full default casing to the original scalar stream. Generate the changed characters, Cased and Case_Ignorable ranges from the compiler's scripts/unicode.mjs using common/scripts/unicode.mjs. Keep letter data separate from pattern data. Text/tables.ts reads the shared four-digit base-36 format and tests inclusive range rows for both. Do not use locale or normalization. For capital sigma on lowercasing, skip case-ignorable characters on both sides. Write final sigma only after a cased character with no following cased character. One input scalar may yield several output scalars. Select a complete native operation where available.
+In private text/letters.ts apply Unicode 17 full default casing to the original scalar stream. Generate the changed characters, Cased and Case_Ignorable ranges from the compiler's scripts/unicode.mjs using common/scripts/unicode.mjs. Keep letter data separate from pattern data. Emit constant lists of uint32 for the mapping rows, the offsets of those variable-width rows and both sets of context ranges. Text/tables.ts tests inclusive range rows for text and patterns. Do not use locale or normalization. For capital sigma on lowercasing, skip case-ignorable characters on both sides. Write final sigma only after a cased character with no following cased character. One input scalar may yield several output scalars. Select a complete native operation where available.
 
 In private text/search.ts keep source boundaries as Position. Check a supplied starting position even for an empty needle. After matches the prefix at a position. StartsWith and endsWith compare a prefix and suffix by scalar. For substring search prepare only the needle as scalars and lengths of proper prefix suffixes. Follow those lengths on mismatch. A hit records both native boundaries. The next overlapping candidate is needed for findLast. Empty text matches immediately and last at end. Split and replaceAll consume a nonempty separator from left to right without overlap. Keep empty pieces at both ends and between neighbors. Insert the replacement literally. An empty separator raises the language error. No search here calls a built-in substring search.
 
@@ -830,6 +834,12 @@ executor entry points are as follows.
   lock. shutdown() ends admission and retires the set after posts
   and tasks quiesce. No second scheduler, task table or native poll.
 
+Reserve an executor slot on the caller's executor, on whichever
+thread owns it. The input contract has `thread: "any"` and
+`executor: "caller"`. The caller supplies the live owner. A thread
+without that executor cannot access its slots. Neither the owner
+nor the slot contents gain a transfer capability.
+
 Use `slot<Broker>(executor, create)` per owner. Keep ticket id, endpoint, number,
 direction, generation and owned resume together. Refresh a direction's
 generation on membership change. Preserve the other direction. Use
@@ -914,12 +924,24 @@ common:executor/loop to generated Future or coroutine adapters.
   returns true on completion. End owns close and unread result cleanup.
   Keep typed results in the adapter. Stop once at a safe boundary.
   Queue at most one wake during execution. One main per executor.
+  tasks/frame.ts implements [pending frames](../../../compilers/shared/design/hld/writers.md#pending-frames).
+  Register each independent root once. Acquire its port before admission.
+  Return stop on the owner and a Send wake action containing the port
+  and ticket. Mark worker() only when this poll reports a foreign
+  producer. Launch already holds the main claim. Background holds none.
 * port() returns a copyable Port after broker.arm opens the existing
   pair. post(port, ticket) is the only operation off owner. Publish the
   result first. Share only a guarded accepting bit and FIFO of ticket
   numbers plus Wake. Swap the queue on admission. Signal outside the
   lock only on transition from empty. Ignore stale and duplicate wakes.
   Recheck this same queue under its lock before sleeping or retiring.
+  Construct the broker's queue at startup with its single shared
+  inbox. On ticket registration clone the queue right and the existing
+  writer together from that broker. Keep the native driver and the
+  JavaScript bell private to their forms of Wake in executor/drive.
+  Only the owner arms the loop's port. Obtaining a post right neither
+  arms a second pair nor looks up the owner again. Retiring the queue
+  signals its writer once after releasing the guard.
 * Use a FIFO for ready work and another for owned microtasks. Drain
   microtasks including additions. Admit worker posts and due timers.
   Use a binary heap ordered by absolute monotonic nanoseconds then
@@ -1186,17 +1208,31 @@ on both sides of delivery and failed registration.
 
 #### Task entry on the common executor
 
+Use the checked `task.background` role for the existing background
+declaration. It hands an owned Task<void> to the caller executor's frame,
+returns its stop action and makes no independent liveness claim.
+Throw on failed admission. Dropping the stop action leaves the work
+with the frame. The statement form uses the same handoff.
+
 Keep both suspend overloads and background with their checked attributes
 in tasks/subscription. Every common:tasks entry re-exports them.
-On Rust and Mojo re-export microtask and uncaught from executor/loop.
-They enqueue an owned action or offer the original error on this
-executor. Even a synchronous main calling only microtask needs the
-loop to drain it. Select the exact operations by the executor binding.
-Declare microtask and uncaught directly in tasks.ts for JavaScript
-and C#. Put the contract on each declaration. A re-export in the default file
-would require all targets to use that exact declaration under the module contract.
-Do not expose loop internals through the public entry. Check a lone
-microtask, a thrown callback and the subscription cases on both paths.
+All targets re-export uncaught from executor/loop. The function offers
+a non-task error on this executor. The two callbacks installed by
+tasks/frame use the same no-throw boundary with the task flag set.
+A failure from polling is offered once, then poll returns complete.
+An ordinary pending answer keeps its owner or foreign wake as before.
+The loop retires the frame before calling end, even after a failed poll.
+Offer an end failure once whether completion, explicit stop or shutdown
+caused the end. Preserve task listeners before general failure listeners,
+the original error and the exclusive offer claim. Do not catch an
+admission error as an unobserved task failure. Return it to the caller.
+
+On every target common:tasks re-exports microtask from executor/loop.
+The owning loop queues each callback once and drains them in insertion
+order before the next timer callback. A callback added during a drain
+follows the callbacks already queued. Even a synchronous main calling
+only microtask needs the loop to drain it. Keep loop internals private.
+Check a lone microtask, a thrown callback and the subscription cases.
 
 #### Target file and call evidence
 
@@ -1576,11 +1612,11 @@ the address or obtains an address through an integer.
   duplicate, elision, combining or read before a write. Require a provider
   which can do this on the supported machine. Volatile neither makes a
   software race safe nor supplies a device barrier.
-* In `common:threads` export the five ordinary uint8 constants of the concurrency contract
-  in order from 0 through 4. Dispatch `fence(order)` on the four legal
-  values. Reject Relaxed and every other value before crossing the
-  boundary. The library accepts a uint8 value at run time. Atomic calls
-  separately require a compile-time constant. A release fence precedes
+* Export the five fixed order tags from `common:atomic`. Provide a
+  `fence(order)` overload for each of Acquire, Release, AcqRel and SeqCst.
+  Reject Relaxed, missing orders and ordinary numbers at compile time.
+  The implementation supplies the corresponding constant order to the
+  primitive. A release fence precedes
   publication and an acquire fence follows the read that observes it.
   Without an atomic communication between threads, two fences transfer
   nothing. A stronger fence is allowed. No user callback, blocking,
@@ -1628,9 +1664,15 @@ counter. Only the second writes one line through the standard output
 stream. This checks both releases after the caller has returned without
 opening a new slot during shutdown. A diagnostic must be reported
 at compilation. Check any required hint as well. A missing JavaScript provider
-gives JS_PROVIDER. Layout, words and mapped import @tsonic/pointers.
-Its package excludes JavaScript, so require LINK07 and the package
-message in jsMessage before the provider stage. Never simulate a
+gives JS_PROVIDER when the program passes shared checks. On JavaScript the
+process slot in slot-release fails SEND01 first. Its cleanup calls a host
+stream operation with no transfer guarantee. Run the non-cancelling queue
+checks in channel-queue on every target. The cancellation races in
+channel-async and channel-drops require ordinary release of an owned task,
+which JavaScript rejects with JS_ASYNC01.
+Layout, words and mapped import @tsonic/pointers. Its package excludes
+JavaScript. Require LINK09 at the package import with its available targets
+even if a separate platform import also fails. Never simulate a
 thread, raw memory or a native layout to make the test pass.
 
 The target runner enforces each record's timeout on the whole process
@@ -1667,13 +1709,14 @@ and count that as a failure. No test assumes a scheduler delay.
   suspension, packing and width diagnostics. Reuse the failing spawn,
   channel, slot and condition programs under `threads/`. Check positive
   capability proofs in `claims.ts` and `mobile.ts`. In `fence.ts` require
-  the library to reject Relaxed on a native target. This is a thrown
-  argument error because the order is a uint8 value.
+  the compiler to reject Relaxed on every target because no overload
+  accepts that order tag.
 
 The mapped program uses an unimplemented address declaration in
 `values/address/js.ts` where there is no raw address provider. The package diagnostic takes precedence over that declaration. In `refusals/group.ts`, passing the group to a helper is
 ORIGIN02. In `refusals/job.ts` start the worker in the scope body after
-a helper builds and another returns the job. The group stays local.
+a helper builds and another returns the job. Both signatures preserve
+the job's `Send` guarantee. The group stays local.
 
 ## Public value, ownership and service libraries
 
@@ -1688,7 +1731,12 @@ spelling and a privileged version of a public operation play no role.
   One allocation stores a header and its payload. Creation, header and
   value loans, take and release are raw. A Copy alias names the same
   allocation. ptrEq compares identity. Only the last strong claim may
-  take the value. End the value in ets before releasing the implicit
+  take the value. On all four platforms take returns the payload as
+  `origins<T, never>` and release returns the header as `origins<H, never>`.
+  Both transfer an owner without a loan from the copyable handle. Declare
+  `receiver: { escapes: "no" }` for both. The header and value accessors
+  still lend from the receiver.
+  End the value in ets before releasing the implicit
   weak claim, including on failure. The last weak claim releases the
   storage and ends the returned header in ets.
   ownership/allocation.ts holds the two counts. ownership/counts.ts
@@ -1892,14 +1940,24 @@ ordinary re-export or a forwarding function. The module contract F2 always follo
 a re-export. Under F1 and F2 a target with its own file skips the
 ordinary function body and the imports used only there.
 
+Keep the public launch and watch records, handles and calls in common.
+In the ordinary files keep service handles private and call the platform
+from the bodies. Do not re-export the service through a module whose
+Rust implementation builds that service. Construct the watch from a
+path, name and recursion flag on both paths. Expose its port only after
+registration succeeds. The Rust child bridge and the local launcher
+share the file acquisition and child state in `child_process/files.ts`.
+Raw files are an input to the bridge or endpoint adoption, never part
+of the cross-target launch result.
+
 | Ordinary file and operation | Rust file and reason for the difference |
 | --- | --- |
 | `child_process/system.ts` forwards launch, signal and reap. | `child_process/system.rust.ts` combines the Rust provider’s PID, separate pipe files and exit monitor. Serialize status collection and signalling, reap an abandoned PID once, and expose the files before endpoint adoption for the service. |
 | `fs/source.ts` forwards watch creation and polling. | `fs/source.rust.ts` owns the notification file, subscriptions, paths and pending removals. The Rust provider returns individual inotify or kqueue events. Track reused identifiers, scan changed directories and translate events to relative names under the watch lock. |
 | `os/host.ts` calls the three matching `platform:os` functions for VM, CPU and interface samples. Rust supplies the result types but builds the samples in the Rust owner. | `os/host.rust.ts` keeps one Mach host port per process for the Rust sampling calls. The Rust interface walker yields an address at a time. Assign one index to each interface name in that snapshot. |
-| `process/host.ts` defines three functions. Each calls the matching operation in `platform:process` for mask access, signal subscription or release. Rust lacks those three exports. | `process/host.rust.ts` serializes process-wide mask changes and reads Linux status without changing the mask. The Rust provider exposes signal slots and raw files. Keep the slots alive across handler restoration and return a descriptor for the service or an endpoint for local callers. |
+| `process/host.ts` defines three functions. Each calls the matching operation in `platform:process` for mask access, signal subscription or release. Rust lacks those three exports. | `process/host.rust.ts` serializes process-wide mask changes and reads Linux status without changing the mask. Keep the signal slots and raw files in the native-only owner in `process/subscriptions.ts`. Keep the slots alive across handler restoration. Only the service imports its descriptor operation. Keep the native file private to the registration owner. Return the endpoint after adoption to local callers. |
 | `collections/seed.ts` uses a fixed seed and scalar iteration during evaluation. | `collections/seed.rust.ts` obtains a process seed from the Rust host and delegates mixing to the shared block reader over UTF-8 bytes. Evaluation has no host randomness. |
-| `text/units.ts` walks scalar boundaries using UTF-16 source units in evaluation. | `text/units.rust.ts` re-exports native access, slicing and scalar construction and selects UTF-8 byte offsets because Rust strings use UTF-8. |
+| `text/units.ts` walks scalar boundaries using UTF-16 source units in evaluation. The function `usesUtf16()` reports the offset unit of the selected implementation. An exported constant would have to agree across targets. | `text/units.rust.ts` re-exports native access, slicing and scalar construction and selects UTF-8 byte offsets because Rust strings use UTF-8. |
 
 For process masks and signals, machine samples, child processes and
 filesystem watches, the C# and Mojo callers import one relative owner.
@@ -1990,3 +2048,23 @@ and Reader.queue in libs/modules/node/js/src/readline/engine.ts use
 `origins<Mutex<Plan>, never>` and `origins<Mutex<Lines>, never>`.
 Each constructor creates fresh empty state. Neither field borrows from
 a constructor input. Every replacement must preserve that promise.
+
+### Waiting for a turn on the host
+
+Keep tickets, the post inbox, coalescing, subscriptions, questions,
+deadlines, frame ends and retirement in the common executor. The drive
+module selects blocking or host waiting. Both use the same ready turn,
+including microtask priority, and the same timeout and retirement checks.
+The blocking drive polls the broker before dispatch. Node already polled
+its host. A host callback can be a producer even with no package timer.
+
+On JavaScript install one callback on the executor. A post to the inbox
+requests a host turn. A local change to readiness or liveness requests
+the same turn. Drain ready work, arm only the earliest deadline and give
+control back to Node. An empty set of live claims permits retirement
+only at host idle, after ready promises. Recheck questions there.
+At beforeExit a pending main without a producer or a deadline sets the
+Node exit status to 13. Retire the remaining work. A host operation that
+can still deliver must keep its own handle referenced. Retire the inbox before returning completion.
+Late posts see the closed inbox. Retire executor slots after the last
+callback has returned.

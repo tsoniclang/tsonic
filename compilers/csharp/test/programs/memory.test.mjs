@@ -1,10 +1,10 @@
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { mkdirSync, writeFileSync } from "node:fs";
+import { temporaryDirectory } from "../support/temporary.mjs";
 import { join, resolve } from "node:path";
 import test from "node:test";
-import { application, providerProject } from "../support/project.mjs";
+import { application, providerProject, sdkTargets } from "../support/project.mjs";
 
 function client(name, source, extra = []) {
     const root = process.env.TSONIC_LIBRARIES ?? resolve("../../libs");
@@ -13,15 +13,15 @@ function client(name, source, extra = []) {
         [name, ...extra].map(key => [key, join(root, "packages", key)]),
     );
     const options = { cwd: folder, timeout: 60000 };
-    execFileSync("dotnet", ["restore", "Example.csproj"], options);
     execFileSync(process.execPath, [resolve(process.env.TSONIC_CSHARP_COMMAND), "build"], options);
-    execFileSync("dotnet", ["run", "--project", "Example.csproj", "--no-restore"], options);
+    execFileSync("dotnet", ["run", "--project", "Example.csproj", "--no-restore", ...sdkTargets(folder)], options);
 }
 
 test("unfilled native blocks support zero, fixed extent and partial abandonment", () => {
     client(
         "memory",
-        `import { unfilled, unfilledArray } from "@tsonic/memory";
+        `import { unsafe } from "lang:unsafe";
+import { unfilled, unfilledArray } from "@tsonic/memory";
 function partial(): void {
     let work = unsafe(() => unfilled<uint8>(4));
     work[0] = 1;
@@ -29,7 +29,7 @@ function partial(): void {
 }
 export function main(): void {
     let bytes = unsafe(() => unfilled<uint8>(0));
-    if (bytes.count !== 0) throw new Error("empty");
+    if (bytes.len() !== 0) throw new Error("empty");
     let pair = unsafe(() => unfilledArray<int32, 2>());
     pair[0] = 20;
     pair[1] = 22;
@@ -43,7 +43,8 @@ export function main(): void {
 test("pointer offsets and allocator growth retain the initialized prefix", () => {
     client(
         "pointers",
-        `import { pointer, Heap, AllocatedList, AllocatedBox } from "@tsonic/pointers";
+        `import { unsafe } from "lang:unsafe";
+import { pointer, Heap, AllocatedList, AllocatedBox } from "@tsonic/pointers";
 export function main(): void {
     let values: int32[] = [3,4,5];
     const p = unsafe(() => pointer<int32>(values.slice(0)));
@@ -54,8 +55,8 @@ export function main(): void {
     if (values[2] !== 8 || n !== 4) throw new Error("offset");
     const heap = new Heap<int32>();
     let items = unsafe(() => new AllocatedList<int32, Heap<int32>>(heap));
-    items.add(3);
-    items.add(7);
+    items.push(3);
+    items.push(7);
     items.reserve(17);
     const second = items.slice()[1];
     const lastItem = items.pop();
@@ -97,7 +98,7 @@ test("wide vector copies keep the immutable native payload alive", () => {
         `import { Vector } from "@tsonic/simd";
 export function main(): void {
     let first = new Vector<int32,513>(2);
-    const previous = copy(first);
+    const previous = first.clone();
     first = new Vector<int32,513>(5);
     const result = first.multiplyAdd(previous, previous);
     if (result.get(512) !== 12 || previous.get(0) !== 2) throw new Error("wide");
@@ -108,12 +109,13 @@ export function main(): void {
 test("a file-declared pointer handle remains a typed address through a copied record", () => {
     client(
         "pointers",
-        `import { pointer } from "@tsonic/pointers";
+        `import { unsafe } from "lang:unsafe";
+import { pointer } from "@tsonic/pointers";
 export function main(): void {
     let values: int32[] = [42];
     const p = unsafe(() => pointer<int32>(values.slice(0)));
     const record = { address: p };
-    const other = copy(record);
+    const other = record.clone();
     unsafe(() => other.address.write(8));
     if (unsafe(() => record.address.read()) !== 8) throw new Error("handle");
 }`,
@@ -123,7 +125,8 @@ export function main(): void {
 test("pointer reads and writes of fixed arrays keep independent storage", () => {
     client(
         "pointers",
-        `import { pointer } from "@tsonic/pointers";
+        `import { unsafe } from "lang:unsafe";
+import { pointer } from "@tsonic/pointers";
 export function main(): void {
     let rows: (int32[2])[] = [[1,2],[3,4]];
     const p = unsafe(() => pointer<int32[2]>(rows.slice(0)));
@@ -140,7 +143,8 @@ export function main(): void {
 test("a partially filled array releases only initialized backing", () => {
     client(
         "memory",
-        `import { unfilled } from "@tsonic/memory";
+        `import { unsafe } from "lang:unsafe";
+import { unfilled } from "@tsonic/memory";
 export function main(): void {
     let cells = unsafe(() => unfilled<int32[2]>(3));
     cells[1] = [7, 8];
@@ -153,15 +157,16 @@ export function main(): void {
 test("growing an allocated list retains wide vector lanes independently", () => {
     client(
         "pointers",
-        `import { Heap, AllocatedList } from "@tsonic/pointers";
+        `import { unsafe } from "lang:unsafe";
+import { Heap, AllocatedList } from "@tsonic/pointers";
 import { Vector } from "@tsonic/simd";
 type Row = Vector<int32, 513>;
 export function main(): void {
     const heap = new Heap<Row>();
     let rows = unsafe(() => new AllocatedList<Row, Heap<Row>>(heap));
-    rows.add(new Vector<int32, 513>(7));
+    rows.push(new Vector<int32, 513>(7));
     rows.reserve(3);
-    rows.add(new Vector<int32, 513>(8));
+    rows.push(new Vector<int32, 513>(8));
     if (rows.slice()[0].get(512) !== 7 || rows.slice()[1].get(0) !== 8) throw new Error("lanes");
 }`,
         ["simd"],
@@ -188,61 +193,53 @@ for (const [type, init] of [
     ["int32[]", "[1,2,3]"],
     ["Box", "new Box(name)"],
 ]) {
-    test("failed construction frees native field " + type, () => {
-        const cwd = mkdtempSync(join(tmpdir(), "csharp partial "));
+    test("failed construction releases the initialized field once for " + type, () => {
+        const cwd = temporaryDirectory("csharp partial ");
         application(cwd);
         mkdirSync(join(cwd, "src"));
         writeFileSync(join(cwd, "tsonic.json"), JSON.stringify({ main: "src/main.ts", targets: ["csharp"] }));
         writeFileSync(
             join(cwd, "src/main.ts"),
-            `@reference class Box {
+            `import { reference, drop } from "lang:classes";
+import { Arc } from "common:arc";
+import { Atomic } from "common:atomic";
+@reference class Box {
     name: string;
     constructor(name: string) { this.name = name + "!"; }
 }
+class First {
+    value: ${type};
+    releases: Arc<Atomic<int32>>;
+    constructor(name: string, releases: Arc<Atomic<int32>>) {
+        this.value = ${init};
+        this.releases = releases.clone();
+    }
+    @drop end(this: mut<First>): void {
+        this.releases.value.store(this.releases.value.load() + 1);
+    }
+}
 class Pair {
-    first: ${type};
+    first: First;
     second: int32;
-    constructor(name: string, divisor: int32) { this.first = ${init}; this.second = 10 / divisor; }
+    constructor(releases: Arc<Atomic<int32>>, divisor: int32) {
+        this.first = new First("value", releases);
+        this.second = 10 / divisor;
+    }
 }
 export function main(): void {
-    try { const pair = new Pair("value", 0); }
-    catch (error) { return; }
-    throw new Error("missing error");
-}`,
-        );
-        execFileSync(process.execPath, [resolve(process.env.TSONIC_CSHARP_COMMAND), "build"], { cwd, timeout: 30000 });
-        const file = join(cwd, "out/csharp/runtime/storage/Allocation.cs");
-        const source = readFileSync(file, "utf8")
-            .replace(/class Allocation\s*\{/, "$&\n    internal static long Live;")
-            .replaceAll("            return ", "            Live++; return ")
-            .replace(
-                /=> NativeMemory\.(AlignedFree|Free)\(data\);/g,
-                "{ if (data != null) Live--; NativeMemory.$1(data); }",
-            );
-        assert.equal(source.match(/Live\+\+/g)?.length, 2);
-        assert.equal(source.match(/Live--/g)?.length, 2);
-        writeFileSync(file, source);
-        writeFileSync(
-            join(cwd, "Probe.cs"),
-            `namespace Tsonic.Generated;
-static class Probe {
-    public static void Main() {
-        Start.Main(); // initialize process-lifetime constants
-        var before = Live();
-        for (int i = 0; i < 10; i++) Start.Main();
-        var delta = Live() - before;
-        if (delta != 0) throw new System.Exception("live delta " + delta);
-    }
-    // Each thrown Fault owns a native message until the CLR finalizes it.
-    // Unreachable failed instances have no finalizer to free their fields.
-    static long Live() {
-        System.GC.Collect();
-        System.GC.WaitForPendingFinalizers();
-        return Allocation.Live;
+    const releases = new Arc<Atomic<int32>>(new Atomic<int32>(0));
+    for (let i: int32 = 1; i <= 10; i += 1) {
+        try { const pair = new Pair(releases, 0); }
+        catch (error) {
+            if (releases.value.load() !== i) throw new Error("field not released exactly once");
+            continue;
+        }
+        throw new Error("missing error");
     }
 }`,
         );
-        execFileSync("dotnet", ["run", "--project", "Example.csproj", "-p:StartupObject=Tsonic.Generated.Probe"], {
+        execFileSync(process.execPath, [resolve(process.env.TSONIC_CSHARP_COMMAND), "build"], { cwd, timeout: 60000 });
+        execFileSync("dotnet", ["run", "--project", "Example.csproj", ...sdkTargets(cwd)], {
             cwd,
             timeout: 45000,
         });
@@ -257,7 +254,7 @@ export function main(): void {
     const edge = new Vector<int32,1024>(3);
     const exact = edge.multiplyAdd(edge, edge);
     let next = new Vector<int32,1025>(2);
-    const saved = copy(next);
+    const saved = next.clone();
     next = new Vector<int32,1025>(7);
     const wide = next.multiplyAdd(saved, saved);
     if (exact.get(1023) !== 12 || wide.get(1024) !== 16 || saved.get(0) !== 2) throw new Error("width");
@@ -268,7 +265,8 @@ export function main(): void {
 test("one application links the generated V2 and V4 carriers of memory and simd", () => {
     client(
         "memory",
-        `import { unfilledArray } from "@tsonic/memory";
+        `import { unsafe } from "lang:unsafe";
+import { unfilledArray } from "@tsonic/memory";
 import { Vector } from "@tsonic/simd";
 export function main(): void {
     let pair = unsafe(() => unfilledArray<int32, 2>());

@@ -26,8 +26,10 @@ export class TruthName implements ImplicitlyCopyable {
 // A text as an input of a function that is computed when the program is built.
 export class TextName implements ImplicitlyCopyable {
     readonly value: string;
+    readonly prefix: Id<Binding> | null;
 
-    constructor(value: string) {
+    constructor(value: string, prefix: Id<Binding> | null) {
+        this.prefix = prefix;
         this.value = value;
     }
 }
@@ -200,5 +202,5 @@ export const conventionMake = new Convention("out ");
 // The caller names this input and all after it.
 export const conventionNamed = new Convention("*, ");
 export const conventionEnd = new Convention("deinit ");
-// A loan for reading that keeps the address of the place. The printer writes the origin.
-export const conventionPlace = new Convention("ref");
+// The actual argument supplies the origin of this address-preserving loan.
+export const conventionPlace = new Convention("ref ");

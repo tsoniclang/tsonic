@@ -10,16 +10,18 @@ function program(name, declaration, native, statement) {
     writeFileSync(
         join(at, "src/box.ts"),
         `import { attr, native } from "lang:attributes";
+import { probe as nativeProbe } from "./box.mojo";
 ${declaration}
 `,
     );
     writeFileSync(join(at, "src/box.mojo"), native);
     writeFileSync(
         join(at, "src/main.ts"),
-        `import { probe } from "./box";
-import { Atomic } from "lang:threads";
+        `import { Arc } from "common:arc";
+import { probe } from "./box";
+import { Atomic } from "common:atomic";
 export async function main(): Task<void> {
-    const calls = new Shared<Atomic<uint32>>(new Atomic<uint32>(0));
+    const calls = new Arc<Atomic<uint32>>(new Atomic<uint32>(0));
     ${statement}
     if (calls.value.load() !== 0) throw new Error("count");
 }
@@ -30,24 +32,22 @@ export async function main(): Task<void> {
 }
 
 const probe = 'native({ requires: "nothing", thread: "program" })';
-const pending = `attr(${probe});
+const pending = `attr(native({ binds: nativeProbe, requires: "nothing", thread: "program" }));
 export declare function probe(ms: uint32): Task<void>;`;
-const start = `from tsonic_runtime.loop import Loop
-from tsonic_runtime.task import Pending
+const start = `from tsonic_runtime.frame import Task
 
-def probe(mut loop: Loop, ms: UInt32)`;
+def probe(ms: UInt32)`;
 
 export function entryTests() {
     for (const folder of ["sample.a", "sample-a"]) {
-        test("a nonraising Pending entry in " + folder, () => {
+        test("a nonraising native result in a checked task in " + folder, () => {
             program(
                 folder,
-                pending,
-                start +
-                    ` -> Pending[NoneType]:
-    return loop.sleep(UInt64(ms) * 1_000_000)
-`,
-                "await probe(1);",
+                `attr(native({ binds: nativeProbe, requires: "nothing", thread: "program" }));
+export declare function nativeValue(n: uint32): uint32;
+export async function probe(n: owned<uint32>): Task<uint32> { return nativeValue(n); }`,
+                "def probe(n: UInt32) -> UInt32:\n    return n\n",
+                'if (await probe(1) !== 1) { throw new Error("wrong result"); }',
             );
         });
     }
@@ -56,7 +56,7 @@ export function entryTests() {
             const body = throws ? ' raises -> UInt32:\n    raise Error("entry")' : " -> UInt32:\n    return n";
             program(
                 "sync-" + throws,
-                `attr(${probe}); export declare function probe(n: uint32): uint32;`,
+                `attr(native({ binds: nativeProbe, requires: "nothing", thread: "program" })); export declare function probe(n: uint32): uint32;`,
                 "def probe(n: UInt32)" + body + "\n",
                 `let caught = false;
     try { calls.value.store(probe(0)); } catch (e) { caught = e.message === "entry"; }
@@ -64,12 +64,12 @@ export function entryTests() {
             );
         });
     }
-    test("a native task can fail before giving a Pending value", () => {
+    test("a native task can fail before returning its Task", () => {
         program(
             "pending-raises",
             pending,
             start +
-                ` raises -> Pending[NoneType]:
+                ` raises -> Task[NoneType]:
     raise Error("entry")
 `,
             `let caught = false;
@@ -84,7 +84,7 @@ export function entryTests() {
     test("a nonraising native constructor with a live owner", () => {
         program(
             "constructor-entry",
-            `attr(native({ category: "owner", release: "platform" }), { constructor: ${probe} });
+            `attr(native({ binds: nativeProbe, category: "owner", release: "platform" }), { constructor: ${probe} });
 export declare class probe { constructor(n: uint32); }`,
             `struct probe(Movable):
     var n: UInt32

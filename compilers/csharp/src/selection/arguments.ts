@@ -1,12 +1,13 @@
 import { optionalPayload } from "@program/types/type-contents";
 import { Cleanup } from "@core/storage/layout";
 import type { Field, ClassLayout } from "@core/storage/layout";
+import type { External } from "@program/rows/boundary";
 import type { Program } from "@program/rows/program";
 import { kindSequence, kindArray, kindError, kindAbsence, kindTask, kindList, kindSlice } from "@types/domains/domains";
 import type { TypeId } from "@types/rows/type-rows";
 import type { PassingMode } from "@types/rows/type-rows";
 import { clrHandle, opaqueValue, ownStruct, fieldAt, nativeHandle, platformOwner } from "../layout/class.js";
-import { identifier } from "../layout/platform.js";
+import { identifier, qualified } from "../layout/platform.js";
 import { armType, managedType, plainType, foreignType } from "../layout/shape.js";
 import type { Layout } from "../layout/layout.js";
 import { tagged, armTag } from "../layout/union.js";
@@ -25,7 +26,53 @@ export function transport(program: Program, id: TypeId): Type | null {
     return type.storage() && type.keyword !== "global::Tsonic.Runtime.Text" ? null : type;
 }
 
+// The verifier has already proved the lifetime and effect of every
+// origin. Require a published source before erasing the read to its bits.
+export function scalarLoan(program: Program, row: External): boolean {
+    const sig = row.signature;
+    if (!sig.content.read()) {
+        return false;
+    }
+    const scalar = transport(program, sig.result);
+    if (scalar === null || !scalar.scalar) {
+        return false;
+    }
+    const origins = program.types.binding(sig.origins);
+    const offset: uint32 = sig.receiver ? 1 : 0;
+    for (let i: uint32 = 0; i < origins.count(); i += 1) {
+        const input = origins.at(i).parameter;
+        if (input === null ? !sig.receiver : input + offset >= sig.inputs.count) {
+            return false;
+        }
+    }
+    return origins.count() !== 0;
+}
+
+export function errorInput(program: Program, layout: mut<Layout>, id: TypeId, access: PassingMode): Transport | null {
+    if (access.mutable() || !program.types.kind(id).same(kindError)) {
+        return null;
+    }
+    const type = layout.select(program, id);
+    if (type === null) {
+        return null;
+    }
+    let error = new Transport(type, type, 0, "System.Exception");
+    error.conversion = "Exception";
+    if (access.read()) {
+        error.mode = "in ";
+    }
+    return error;
+}
+
+export function displayScalar(name: string): string {
+    return scalarToken(name, true);
+}
+
 export function metadata(type: Type): string {
+    return scalarToken(type.keyword, false);
+}
+
+function scalarToken(name: string, display: boolean): string {
     const names: string[] = [
         "void",
         "bool",
@@ -62,10 +109,16 @@ export function metadata(type: Type): string {
         "Double",
         "String",
     ];
-    for (let i: uint32 = 0; i < names.count; i += 1) {
-        if (names[i] === type.keyword) {
+    for (let i: uint32 = 0; i < names.len(); i += 1) {
+        if (display && name === "System." + clr[i]) {
+            return clr[i] === "String" ? "string" : names[i].replaceAll("global::", "");
+        }
+        if (!display && names[i] === name) {
             return "System." + clr[i];
         }
+    }
+    if (display) {
+        return name;
     }
     throw new Error("Unclassified native type");
 }
@@ -74,6 +127,12 @@ function ownerName(program: Program, layout: Layout, id: TypeId): string | null 
     const row: borrow<ClassLayout | null> = program.classLayout(id);
     if (row === null || !identifier(row.name)) {
         return null;
+    }
+    const key = row.form.external;
+    const declared = key === null ? null : layout.shapes.declarations.get(key);
+    if (declared !== null && program.types.argumentCount(id) === 0) {
+        const spelling = qualified(declared);
+        return spelling === null ? null : "global::" + spelling;
     }
     const owner = layout.shapes.owners.get(program.site(row.origin).module.position);
     if (owner === null) {
@@ -86,9 +145,9 @@ function ownerName(program: Program, layout: Layout, id: TypeId): string | null 
         if (item.storage() || item.view || item.keyword === "void") {
             return null;
         }
-        types.add(item.keyword);
+        types.push(item.keyword);
     }
-    return types.count === 0 ? name : `${name}<${types.join(", ")}>`;
+    return types.len() === 0 ? name : `${name}<${types.join(", ")}>`;
 }
 
 function array(program: Program, layout: mut<Layout>, id: TypeId, access: PassingMode): Transport | null {
@@ -382,7 +441,7 @@ export function mutableFields(program: Program, layout: mut<Layout>, id: TypeId)
         if (!identifier(field.name) || !field.content.owned() || field.frozen || part === null || part.storage()) {
             return null;
         }
-        fields.add(field.restricted ? "" : field.name);
+        fields.push(field.restricted ? "" : field.name);
     }
     let slot = new Transport(type, type, 0, owner);
     slot.mode = "ref ";

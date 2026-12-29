@@ -1,8 +1,19 @@
 /** [lld]
  * Data and work: Claims, groups and bound entailment
+ * For an operator claim on a class, take the class with its own parameters as the left type.
+ * Check the operator for the full declared domain, including unused claims. A claim promises
+ * the selected slot and contributes no declaration to either operand family. Require a result
+ * type with no loan paths in every application, including generic forwarding. Keep exact
+ * read modes, result rights and origins. Reject an unsupported claim at its declaration.
+ * Retain the inferred environment for each matching generic static method. Only a candidate
+ * whose inferred arguments meet the declared constraints can prove a claim. Completed headers
+ * check applicability before choosing a unique operation. The result never breaks a tie.
  * Excludes: implicit structural opt-in
  */
 
+import type { OperatorBound } from "../../types/formation/bounds.js";
+import type { NumericOperator } from "../../syntax/tokens/operators.js";
+import type { List } from "../../platform/list.js";
 import { design } from "../../design.js";
 import { type borrow, type ImplicitlyCopyable, type mut, type owned, type uint32 } from "../../platform/core.js";
 import { type TypeId, type TypeList } from "../../types/rows/type-rows.js";
@@ -16,6 +27,16 @@ import { type Environment } from "../../types/rows/environments.js";
 import type { Types } from "../../types/formation/formation.js";
 import { type Substitutions } from "../../types/relations/substitution.js";
 import type { SignatureFormation } from "../types/annotations.js";
+
+export class OperatorEvidence implements ImplicitlyCopyable {
+    readonly result: TypeId;
+    readonly method: DeclarationId | null;
+    readonly scope: Environment | null;
+
+    constructor(result: TypeId, method: DeclarationId | null, scope: Environment | null) {
+        design();
+    }
+}
 
 export class Contract implements ImplicitlyCopyable {
     readonly site: NodeId;
@@ -46,6 +67,36 @@ class ClaimGroup {
     }
 }
 
+export function requiredOperator(
+    types: Types,
+    left: TypeId,
+    operator: NumericOperator,
+    right: TypeId,
+): OperatorBound | null {
+    design();
+}
+
+export class OperatorUse implements ImplicitlyCopyable {
+    readonly operator: NumericOperator;
+    readonly left: TypeId;
+    readonly right: TypeId;
+    readonly site: Span;
+    constructor(operator: NumericOperator, left: TypeId, right: TypeId, site: Span) {
+        design();
+    }
+
+    // Look up the two operand families once for each ordered pair. The expected result
+    // never breaks a tie. A requirement can supply evidence only for an open parameter.
+    candidates(
+        bindings: Bindings,
+        types: mut<Types>,
+        formation: mut<SignatureFormation>,
+        reports: mut<Reports>,
+    ): List<OperatorEvidence> {
+        design();
+    }
+}
+
 export class Contracts {
     constructor() {
         design();
@@ -68,6 +119,10 @@ export class Contracts {
     }
 
     groupIndex(type: TypeId): uint32 | null {
+        design();
+    }
+
+    operatorClaim(index: uint32): OperatorBound | null {
         design();
     }
 

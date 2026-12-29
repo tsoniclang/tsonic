@@ -1,3 +1,4 @@
+import { NativeSlots } from "@source/facts";
 import type { ResultMode } from "@types/rows/origins";
 import { Id } from "@base/identity/id";
 import {
@@ -27,19 +28,9 @@ import {
 } from "@names/declarations/standard";
 import { appendRow, createList, type List, rowAt } from "@platform/list";
 import type { ClassForm, Field } from "@core/storage/layout";
-import type { Run } from "@core/storage/run";
-import { categoryValue } from "@source/facts";
+import type { ProgramPool, Run } from "@core/storage/run";
 import type { Program } from "@program/rows/program";
-import {
-    type Kind,
-    kindAbsence,
-    kindBoolean,
-    kindChar,
-    kindFloat16,
-    kindString,
-    kindUnsafeCell,
-    kindWord,
-} from "@types/domains/domains";
+import { type Kind, kindAbsence, kindBoolean, kindChar, kindFloat16, kindString } from "@types/domains/domains";
 import type { Types } from "@types/formation/formation";
 import { type borrow, Error, type ImplicitlyCopyable, is, type uint32 } from "@platform/core";
 
@@ -64,7 +55,6 @@ export const formBoolean = new Form("boolean");
 export const formString = new Form("string");
 export const formFunction = new Form("function");
 export const formObject = new Form("object");
-// An `Unknown` can be anything, so no test tells it apart.
 
 // A truth value, a text, a character, an index or absence, or an object of the runtime that never changes: a position, a pattern, a match.
 // An entry of a map is one too.
@@ -89,11 +79,11 @@ export class NumberShape implements ImplicitlyCopyable {
 
 // An object with fields that the program names: a class or a record type.
 export class ObjectShape implements ImplicitlyCopyable {
-    readonly fields: Run<Field>;
+    readonly fields: Run<Field, ProgramPool>;
     // Null for a record type.
     readonly form: ClassForm | null;
 
-    constructor(fields: Run<Field>, form: ClassForm | null) {
+    constructor(fields: Run<Field, ProgramPool>, form: ClassForm | null) {
         this.fields = fields;
         this.form = form;
     }
@@ -143,7 +133,7 @@ export class SliceShape implements ImplicitlyCopyable {
     }
 }
 
-// An object of a library, or an `Unknown`. The program only passes it on.
+// An opaque object. Only the provider can read its contents.
 export class HandleShape implements ImplicitlyCopyable {
     constructor() {}
 }
@@ -238,7 +228,7 @@ function nullable(types: Types, union: TypeId): boolean {
     return false;
 }
 
-// Two arms with the same form need a tag, and so does every arm beside an `Unknown`.
+// Two arms with the same form need a tag.
 function ambiguous(types: Types, union: TypeId): boolean {
     const count = types.alternativeCount(union);
     for (let left: uint32 = 1; left < count; left += 1) {
@@ -260,16 +250,10 @@ function bytes(types: Types, element: TypeId): boolean {
 
 // Read loans of an inline cell or word must observe changes through other loans.
 // A slice loan already carries its array and bounds.
+export const locations = new NativeSlots(true, false, true, true);
+
 export function replaceable(types: Types, type: TypeId, mode: ResultMode): boolean {
-    if (mode.value()) {
-        return false;
-    }
-    const shape = types.at(type).shape;
-    if (mode.mutable()) {
-        return !(is<LibraryType>(shape) && shape.family.same(librarySlice));
-    }
-    const kind = types.kind(type);
-    return kind.same(kindUnsafeCell) || kind.same(kindWord);
+    return types.nativeKey(type, mode, locations);
 }
 
 function libraryShape(types: Types, type: TypeId, library: Library): Shape {
@@ -343,13 +327,8 @@ function shapeOf(program: Program, type: TypeId): Shape | null {
     if (layout === null) {
         return null;
     }
-    // Packed lanes are immutable between the two copying boundaries.
-    const runtime = layout.form.runtime;
-    if (runtime !== null && runtime === "simd.Packed") {
-        return new HandleShape();
-    }
     const category = layout.form.category;
-    return category === null || category.same(categoryValue)
+    return category === null || locations.explicitReceiver(category, layout.form.runtime)
         ? new ObjectShape(layout.fields, layout.form)
         : new HandleShape();
 }

@@ -1,14 +1,14 @@
-import { commandPackage } from "../../build/command-package.mjs";
-import { application, moduleSource } from "../support/project.mjs";
+import { commandPackage, compilerImports } from "../../build/command-package.mjs";
+import { application, moduleSource, sdkTargets } from "../support/project.mjs";
 import assert from "node:assert/strict";
 import { spawnSync, execFileSync } from "node:child_process";
-import { copyFileSync, mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { copyFileSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { temporaryDirectory } from "../support/temporary.mjs";
 import { join, resolve } from "node:path";
 import test from "node:test";
 
 function project(main, first = "reader/packages/assets.cs") {
-    const cwd = mkdtempSync(join(tmpdir(), "ordinary source "));
+    const cwd = temporaryDirectory("ordinary source ");
     application(cwd);
     for (const dir of ["left", "right"]) {
         mkdirSync(join(cwd, "src", dir), { recursive: true });
@@ -17,7 +17,6 @@ function project(main, first = "reader/packages/assets.cs") {
     copyFileSync("test/cost/waits/clock.cs", join(cwd, "src/right/tools.cs"));
     writeFileSync(join(cwd, "tsonic.json"), '{"main":"src/main.ts","targets":["csharp"]}');
     writeFileSync(join(cwd, "src/main.ts"), main);
-    execFileSync("dotnet", ["restore", "Example.csproj", "--disable-build-servers"], { cwd, timeout: 60000 });
     return cwd;
 }
 
@@ -32,9 +31,10 @@ test("explicit C# sources use the checked file, real owner and public methods ac
 import { backend_libraries_packages_assets as Files } from "./left/tools.cs";
 import { Restored } from "./again";
 import { clock as Turns } from "./right/tools.cs";
+import { isEmpty } from "common:text";
 export async function main(): Task<void> {
     const bytes = Files.image("src/main.ts", 4096);
-    if (Restored.digest(bytes).isEmpty) throw new Error("wrong value");
+    if (Restored.digest(bytes).isEmpty()) throw new Error("wrong value");
     await Turns.tick();
     if (Turns.Turns() !== 1) throw new Error("clock");
 }`);
@@ -50,10 +50,14 @@ export async function main(): Task<void> {
         assert.match(source, /backend_libraries_packages_assets\.@digest\(/);
         assert.match(source, /clock\.@tick\(/);
     }
-    execFileSync("dotnet", ["run", "--project", "Example.csproj", "--disable-build-servers", "-c", "Release"], {
-        cwd,
-        timeout: 60000,
-    });
+    execFileSync(
+        "dotnet",
+        ["run", "--project", "Example.csproj", "--disable-build-servers", "-c", "Release", ...sdkTargets(cwd)],
+        {
+            cwd,
+            timeout: 60000,
+        },
+    );
 });
 
 test("explicit C# sources cannot import a public name from a sibling tree", () => {
@@ -96,6 +100,10 @@ export function main(): void {
     if (bits.high !== 0x8000_0000 || bits.low !== 0 || single.low !== 1) throw new Error("bits");
 }`);
     const { sources } = await commandPackage(true);
+    writeFileSync(
+        join(cwd, "tsonic.json"),
+        JSON.stringify({ main: "src/main.ts", targets: ["csharp"], autoImport: compilerImports }),
+    );
     mkdirSync(join(cwd, "src/frontend/platform"), { recursive: true });
     for (const file of ["ieee.ts", "bitcast.ts", "bits.ts", "core.ts", "wide.ts"]) {
         const path = "frontend/platform/" + file;
@@ -103,10 +111,14 @@ export function main(): void {
     }
     const result = build(cwd);
     assert.equal(result.status, 0, result.output);
-    execFileSync("dotnet", ["run", "--project", "Example.csproj", "--disable-build-servers", "-c", "Release"], {
-        cwd,
-        timeout: 60000,
-    });
+    execFileSync(
+        "dotnet",
+        ["run", "--project", "Example.csproj", "--disable-build-servers", "-c", "Release", ...sdkTargets(cwd)],
+        {
+            cwd,
+            timeout: 60000,
+        },
+    );
 });
 
 test("metadata operator names produce a diagnostic at the call", () => {
@@ -121,16 +133,26 @@ export function main(): void {
 });
 
 test("an explicit raw file is checked and compiled separately from ordinary source", () => {
-    const main = `import { Counter } from "./left/tools.cs";
-import { attr, native } from "lang:attributes";
-import { unsafe } from "lang:unsafe";
-attr(native({ binds: Counter.Next, thread: "program", requires: { text: "Supply a value below the maximum." } }),
+    const imports = `import { Counter } from "./left/tools.cs";
+import { attr, native } from "lang:attributes";`;
+    const declaration = condition => `attr(native({ binds: Counter.Next, thread: "program"${condition} }),
     { n: native({ escapes: "no" }) });
-declare function next(n: int32): int32;
+declare function next(n: int32): int32;`;
+    const main = `${imports}
+import { unsafe } from "lang:unsafe";
+${declaration(', requires: { text: "Supply a value below the maximum." }')}
 export function main(): void {
     if (unsafe(() => next(41)) !== 42) throw new Error("raw result");
 }`;
     const cwd = project(main);
+    const app = join(cwd, "Example.csproj");
+    writeFileSync(
+        app,
+        readFileSync(app, "utf8").replace(
+            "</Project>",
+            '<ItemGroup><Using Include="Plain" Static="true"/><Using Include="System.Int32" Alias="Count"/></ItemGroup></Project>',
+        ),
+    );
     const native = join(cwd, "src/left/tools.cs");
     const ordinary = join(cwd, "src/right/tools.cs");
     const source = `public static class Counter {
@@ -140,6 +162,9 @@ export function main(): void {
     writeFileSync(ordinary, 'public class Plain { public const string Text = "unsafe"; }');
     const result = build(cwd);
     assert.equal(result.status, 0, result.output);
+    const directives = join(cwd, "out/csharp/generated/RawUsings.cs");
+    const selected = readFileSync(directives, "utf8");
+    assert.equal(selected, "global using Count = global::System.Int32;");
     const target = join(cwd, "out/csharp/Tsonic.targets");
     const compile = () =>
         spawnSync(
@@ -156,15 +181,28 @@ export function main(): void {
     const built = compile();
     assert.equal(built.status, 0, built.stdout + built.stderr);
     execFileSync("dotnet", ["bin/Debug/net11.0/Example.dll"], { cwd, timeout: 15000 });
+    writeFileSync(directives, selected + "\n");
+    const revised = compile();
+    assert.equal(revised.status, 1);
+    assert.match(revised.stdout + revised.stderr, /Changed generated storage operations or raw file .*RawUsings\.cs/);
+    writeFileSync(directives, selected);
     writeFileSync(native, source + "\n");
     const changed = compile();
     assert.equal(changed.status, 1);
     assert.match(changed.stdout + changed.stderr, /Changed generated storage operations or raw file/);
     writeFileSync(native, source);
-    writeFileSync(join(cwd, "src/main.ts"), main.replace('{ text: "Supply a value below the maximum." }', '"nothing"'));
+    const safe = condition => `${imports}
+${declaration(condition)}
+export function main(): void {
+    if (next(41) !== 42) throw new Error("raw result");
+}`;
+    writeFileSync(join(cwd, "src/main.ts"), safe(', requires: "nothing"'));
+    const stated = build(cwd);
+    assert.equal(stated.status, 0, stated.output);
+    writeFileSync(join(cwd, "src/main.ts"), safe(""));
     const unguarded = build(cwd);
     assert.equal(unguarded.status, 1);
-    assert.match(unguarded.output, /CSHARP_LINK|EXTERNAL02/);
+    assert.match(unguarded.output, /CSHARP_LINK.*explicit caller condition/);
     writeFileSync(join(cwd, "src/main.ts"), main);
     writeFileSync(native, source.replace("int* p", "Plain example = new Plain(); int* p"));
     const cycle = build(cwd);

@@ -1,13 +1,18 @@
+import type { Shapes } from "../layout/size.js";
 import { Id } from "@base/identity/id";
-import { Callers } from "@program/targets/callers";
-import { zeros } from "@base/identity/uint32-vector";
+import { kindArray } from "@types/domains/domains";
+import { scalarName, sequenceType } from "../layout/shape.js";
+import { separate } from "../layout/size.js";
 import { IdList } from "@base/identity/list";
 import type { ExternalKey } from "@core/storage/key";
 import type { TypeRow } from "@types/rows/type-rows";
 import type { ClassLayout } from "@core/storage/layout";
-import { platformOwner } from "../layout/class.js";
+import { fieldAt, identity, opaqueValue, ownStruct, platformOwner } from "../layout/class.js";
 import type { Origin } from "@core/storage/origin";
 import { appendRow, createList, rowAt, rowCount } from "@platform/list";
+import type { External } from "@program/rows/boundary";
+import { metadata, displayScalar, transport } from "./arguments.js";
+import { Mismatch } from "./assembly.js";
 import type { Program } from "@program/rows/program";
 import type { Selection } from "@program/targets/selection/selection";
 import { Supply } from "@program/targets/supply";
@@ -15,7 +20,6 @@ import { Refusal, siteOf } from "@program/targets/refusal";
 import { Link, type OutputNames, type Supplier } from "./names.js";
 import type { Layout } from "../layout/layout.js";
 import { Adapter } from "../tree/binding.js";
-import { endpointLinks } from "./runtime/endpoint.js";
 import { foreignAdapter } from "./foreign.js";
 import { runtimeAdapter } from "./runtime/operations.js";
 import { plainAdapter } from "./native.js";
@@ -44,7 +48,101 @@ function retained(program: Program, selected: Selection, type: Id<TypeRow>, orig
     return null;
 }
 
-export function selectLinks(program: Program, selected: Selection, names: OutputNames): Link[] | Refusal {
+// Follow the physical fields of closed arguments. A separately allocated
+// payload, an identity object or a loan introduces a managed reference.
+function unmanaged(shapes: Shapes, names: OutputNames, root: Id<TypeRow>): boolean {
+    const program: borrow<Program> = shapes.program;
+    let pending: Id<TypeRow>[] = [root];
+    let seen = new Set<uint32>();
+    for (let i: uint32 = 0; i < pending.len(); i += 1) {
+        const type = pending[i];
+        const kind = program.types.kind(type);
+        if (!seen.insert(type.position) || scalarName(kind) !== null) {
+            continue;
+        }
+        if (opaqueValue(program, type)) {
+            const row: borrow<ClassLayout | null> = program.classLayout(type);
+            const id = row === null ? null : row.form.external;
+            const rule = id === null ? null : names.sourceStorage.get(id);
+            if (rule === null || rule === "never") {
+                return false;
+            }
+            if (!rule.isEmpty()) {
+                for (const text of rule.split(",")) {
+                    const position = parseUint32(text);
+                    if (position === null || position >= program.types.argumentCount(type)) {
+                        return false;
+                    }
+                    pending.push(program.types.argument(type, position));
+                }
+            }
+            continue;
+        }
+        if (kind.same(kindArray)) {
+            const array = sequenceType(shapes, type);
+            if (array === null || array.inlineStorage.isEmpty()) {
+                return false;
+            }
+            pending.push(program.types.argument(type, 0));
+            continue;
+        }
+        if (!ownStruct(program, type) || identity(program, type) || separate(shapes, type)) {
+            return false;
+        }
+        const fields = program.fieldsOf(type);
+        if (fields === null) {
+            return false;
+        }
+        for (let j: uint32 = 0; j < fields.count; j += 1) {
+            const field = fieldAt(program, type, j);
+            if (!field.content.owned()) {
+                return false;
+            }
+            pending.push(field.type);
+        }
+    }
+    return true;
+}
+
+function fieldsOf(program: Program, names: OutputNames, type: Id<TypeRow>): Refusal | null {
+    const row: borrow<ClassLayout | null> = program.classLayout(type);
+    if (row === null || row.fields.count === 0 || !ownStruct(program, type)) {
+        return null;
+    }
+    const key = row.form.external;
+    if (key === null || !names.sourceStorage.containsKey(key)) {
+        return null;
+    }
+    for (let i: uint32 = 0; i < row.fields.count; i += 1) {
+        const field = fieldAt(program, type, i);
+        if (field.restricted) {
+            continue;
+        }
+        const scalar = transport(program, field.type);
+        if (scalar === null) {
+            continue;
+        }
+        const found = names.sourceFields.get(key + "\u0000" + field.name);
+        const expected = metadata(scalar);
+        if (found !== null && found === expected) {
+            continue;
+        }
+        const detail =
+            found === null
+                ? "missing public instance field"
+                : "expected " + displayScalar(expected) + ", found " + displayScalar(found);
+        return new Refusal(
+            "CSHARP_LINK",
+            row.name + "." + field.name + " " + detail,
+            siteOf(program, field.origin ?? row.origin),
+        );
+    }
+    return null;
+}
+
+export function selectLinks(shapes: Shapes, names: OutputNames): Link[] | Refusal {
+    const program: borrow<Program> = shapes.program;
+    const selected: borrow<Selection> = shapes.selected;
     let ids = createList<string>();
     for (const supplier of names.suppliers) {
         appendRow(ids, supplier.id);
@@ -55,7 +153,20 @@ export function selectLinks(program: Program, selected: Selection, names: Output
         const item = rowAt(selected.demand, n);
         const key = item.subject;
         if (item.reason === "Type" && is<Id<TypeRow>>(key)) {
-            const issue = retained(program, selected, key, item.origin);
+            if (opaqueValue(program, key)) {
+                const row: borrow<ClassLayout | null> = program.classLayout(key);
+                if (row !== null) {
+                    const id = row.form.external;
+                    if (id !== null && names.sourceStorage.containsKey(id) && !unmanaged(shapes, names, key)) {
+                        return new Refusal(
+                            "CSHARP_LINK",
+                            "Expected a public unmanaged struct for " + row.name,
+                            siteOf(program, row.origin),
+                        );
+                    }
+                }
+            }
+            const issue = fieldsOf(program, names, key) ?? retained(program, selected, key, item.origin);
             if (issue !== null) {
                 return move(issue);
             }
@@ -74,7 +185,7 @@ export function selectLinks(program: Program, selected: Selection, names: Output
         const found = supply.at(i);
         const at = siteOf(program, rowAt(origins, i));
         if (external.rules.effects.runtime !== null || external.rules.effects.foreign !== null) {
-            result.add(new Link(key, null, at));
+            result.push(new Link(key, null, at));
             continue;
         }
         if (found === null) {
@@ -87,23 +198,65 @@ export function selectLinks(program: Program, selected: Selection, names: Output
                 at,
             );
         }
-        result.add(new Link(key, found, at));
+        result.push(new Link(key, found, at));
     }
     return move(result);
 }
 
+function family(
+    program: Program,
+    layout: mut<Layout>,
+    external: External,
+    id: uint32,
+    first: Supplier,
+): Adapter | string {
+    let chosen: Adapter | null = null;
+    let nearest: Mismatch | null = null;
+    let safety = "";
+    for (let i: uint32 = 0; i <= first.alternatives.len(); i += 1) {
+        const link: borrow<Supplier> = i === 0 ? first : first.alternatives[i - 1];
+        const candidate = plainAdapter(program, layout, external, id, link);
+        if (candidate === null) {
+            continue;
+        }
+        if (is<Mismatch>(candidate)) {
+            if (nearest === null || candidate.matched > nearest.matched) {
+                nearest = candidate;
+            }
+            continue;
+        }
+        if (chosen !== null) {
+            return "More than one CLR overload matches " + external.name + ".";
+        }
+        if (link.requiresUnsafe && external.rules.effects.condition === null) {
+            safety = "RequiresUnsafe needs a caller safety obligation.";
+        } else if (link.raw && !external.rules.effects.statedRequires) {
+            safety = "A raw C# operation requires an explicit caller condition.";
+        }
+        chosen = move(candidate);
+    }
+    if (chosen === null) {
+        const position = external.overload === 0 ? "" : ` (overload ${external.overload})`;
+        const reason =
+            nearest === null
+                ? "Check the declared inputs and result against the supported native forms."
+                : nearest.reason;
+        return `Cannot link ${external.name}${position} in ${first.source}. ${reason}`;
+    }
+    if (!safety.isEmpty()) {
+        return safety;
+    }
+    return move(chosen);
+}
+
 export function buildAdapters(
     program: Program,
+    selected: Selection,
     layout: mut<Layout>,
     names: OutputNames,
     bindings: Link[],
 ): Adapter[] | Refusal {
-    const issue = endpointLinks(program, layout, bindings);
-    if (issue !== null) {
-        return move(issue);
-    }
     let result: Adapter[] = [];
-    let requests = zeros(program.externals());
     for (const binding of bindings) {
         const key = binding.key;
         const external = program.external(key);
@@ -113,40 +266,26 @@ export function buildAdapters(
             if (call === null) {
                 return new Refusal("CSHARP_LINK", "Cannot bind foreign operation " + external.name, binding.site);
             }
-            result.add(move(call));
+            result.push(move(call));
             continue;
         }
         if (supplier === null) {
-            const runtime = runtimeAdapter(program, layout, external, key.position);
+            const runtime = runtimeAdapter(program, selected, layout, external, key.position);
             if (runtime === null) {
+                const role = external.rules.effects.runtime;
                 return new Refusal(
                     "CSHARP_LINK",
-                    "No checked C# binding for runtime operation " + (external.rules.effects.runtime ?? ""),
+                    "No checked C# binding for runtime operation " + (role === null ? external.name : role.key),
                     binding.site,
                 );
             }
-            if (!external.rules.effects.independent) {
-                requests.replace(key.position, 1);
-            }
-            result.add(move(runtime));
+            result.push(move(runtime));
             continue;
         }
         const link: borrow<Supplier> = names.suppliers[supplier];
-        if (link.raw && external.rules.effects.condition === null) {
-            return new Refusal(
-                "CSHARP_LINK",
-                "A raw C# operation requires an explicit caller condition.",
-                binding.site,
-            );
-        }
-        const adapter = plainAdapter(program, layout, external, key.position, link);
-        if (adapter === null) {
-            const position = external.overload === 0 ? "" : ` (overload ${external.overload})`;
-            return new Refusal(
-                "CSHARP_LINK",
-                `Cannot link ${external.name}${position} in ${link.source}. Check the declared inputs and result against the supported native forms.`,
-                binding.site,
-            );
+        const adapter = family(program, layout, external, key.position, link);
+        if (is<string>(adapter)) {
+            return new Refusal("CSHARP_LINK", adapter, binding.site);
         }
         const output = adapter.result;
         const part = output.taskPart;
@@ -162,32 +301,17 @@ export function buildAdapters(
                     binding.site,
                 );
             }
-            if (part.keyword === "global::Tsonic.Runtime.Foreign" && !external.rules.effects.closeMayFail) {
+            if (part.keyword === "global::Tsonic.Runtime.Foreign") {
                 return new Refusal(
                     "CSHARP_LINK",
-                    `${external.name} needs failsclose for disposal of an unclaimed owner.`,
+                    external.rules.effects.closeMayFail
+                        ? `${external.name} needs a transferable late release and a package delivery for disposal failure.`
+                        : `${external.name} needs failsclose for disposal of an unclaimed owner.`,
                     binding.site,
                 );
             }
         }
-        if (link.signature === null && !external.rules.effects.independent) {
-            requests.replace(key.position, 1);
-        }
-        result.add(move(adapter));
-    }
-    if (program.main !== null) {
-        return move(result);
-    }
-    const selected: borrow<Selection> = layout.shapes.selected;
-    const callers = new Callers(program, selected);
-    const tasks = callers.startsTask();
-    const links = callers.uses(zeros(program.values()), requests);
-    for (let i: uint32 = 0; i < rowCount(selected.entries); i += 1) {
-        const id = rowAt(selected.entries, i).instance;
-        const body = selected.bodies.instance(id);
-        if (tasks.body(body) || links.body(body)) {
-            layout.hosted.add(id.position);
-        }
+        result.push(move(adapter));
     }
     return move(result);
 }

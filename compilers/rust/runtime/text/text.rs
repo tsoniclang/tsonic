@@ -33,8 +33,8 @@ impl Text {
     }
 
     #[inline]
-    pub fn integer(value: impl Into<i128>) -> Self {
-        Self::from(value.into().to_string())
+    pub fn integer(value: impl fmt::Display) -> Self {
+        Self::from(value.to_string())
     }
 
     #[inline]
@@ -187,6 +187,7 @@ fn integer_template() {
 
 #[test]
 fn decimal_boundaries() {
+    assert_eq!(Text::integer(u128::MAX).as_str(), "340282366920938463463374607431768211455");
     for n in [i128::MIN, i64::MIN as i128, -10, -1, 0, 9, 10, 100, u64::MAX as i128] {
         assert_eq!(Text::integer(n).as_str(), n.to_string());
     }
@@ -219,14 +220,10 @@ fn compact_end_does_not_wrap() {
 
 #[test]
 fn retained_operations_share_selected_bytes() {
-    use crate::{pattern, split, words};
+    use crate::{split, words};
     let input = Text::from("  π,λ  ");
     let trimmed = words::trim(&input);
     let parts = split::split(&trimmed, ',', "split").unwrap();
-    let re = pattern::RegExp::literal("(?<lead>π)", false, false, false);
-    let found = pattern::search(&re, &parts[0]).unwrap();
-    let group = pattern::named(&found, &Text::literal("lead"), "named").unwrap().unwrap();
     assert!(std::ptr::eq(trimmed.as_str(), &input[2..7]));
     assert!(std::ptr::eq(parts[1].as_str(), &input[5..7]));
-    assert!(std::ptr::eq(group.as_str(), &input[2..4]));
 }

@@ -1,6 +1,7 @@
+import { models } from "../src/verify.mjs";
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { policy, newTexts, dependencies } from "../src/policy.mjs";
+import { plain, policy, newTexts, dependencies } from "../src/policy.mjs";
 import { tree } from "../src/tree.mjs";
 const table = "| Folder | May use |\n| --- | --- |\n";
 function group(design, source = design, name = "shared") {
@@ -9,13 +10,21 @@ function group(design, source = design, name = "shared") {
 const files = text => [["item.ts", text]];
 const errors = (...components) => [...policy(components).values()].flatMap(r => r.findings.map(f => f.rule));
 
-test("only a new file or public declaration needs text, including in a design-only commit", () => {
+test("a direct field getter is plain but the compiler rejects accessor syntax in a design", () => {
     const item = "export class C { constructor() {} get id(): int32 {return this.n;} private n:int32; }";
+    const getter = text => group(files(text)).design.parsed.get("item.ts").statements[0].members[1];
+    assert.equal(plain(getter(item)), true);
+    assert.equal(plain(getter(item.replace("this.n", "run()"))), false);
+    assert.throws(() => newTexts(group(files(item)), [group([])]), /item\.ts:1 <file> rule 1 SYN03/);
+});
+
+test("only a new file or public declaration needs text, including in a design-only commit", () => {
+    const item = "export class C { constructor() {} id(): int32 {return this.n;} private n:int32; }";
     const fresh = (text, source = files(text)) =>
         newTexts(group(files(text), source), [group([])]).map(f => f.declaration);
-    const documented = "// [lld] Owns identity.\n" + item;
+    const documented = "// [lld] Owns identity.\n" + item.replace("id()", "\n// [lld] Returns the identifier.\nid()");
     assert.deepEqual(fresh(documented), []);
-    assert.deepEqual(fresh(documented.replace("this.n", "run()")), ["C.id"]);
+    assert.deepEqual(fresh("// [lld] Owns identity.\n" + item), ["C.id"]);
     assert.deepEqual(fresh("// [lld] id: c\n" + item), ["<file>", "C", "C.constructor", "C.id"]);
     assert.deepEqual(fresh('import { x } from "./other";\n' + documented), ["<file>"]);
     assert.deepEqual(fresh("export function f():void{}", []), ["<file>", "f"]);
@@ -129,4 +138,27 @@ test("the folder table has one owner across the entrance and its subjects", () =
     assert.equal(finding.line, 3);
     hld.set("HLD.md", table + "| . | |");
     assert.match(dependencies(code, hld)[0].problem, /expected one/);
+});
+
+test("a command restriction follows the command alias even when shared has the same subpath", () => {
+    const source = new Map([
+        ["answer.ts", "export class Answer {}"],
+        ["private/use.ts", "export const n = 1;"],
+    ]);
+    const design = new Map(source).set("answer.ts", "// [lld] onlyFor: private\nexport class Answer {}");
+    const shared = new Map([["command/answer.ts", "export class Answer {}"]]);
+    const writer = new Map([
+        ["test.ts", 'import {Answer as Item} from "@command/answer"; export function use(x:Item){}'],
+    ]);
+    const inputs = [
+        { name: "shared", source: shared, design: shared },
+        { name: "writer", source: writer, design: writer },
+    ];
+    const check = () =>
+        policy(models(inputs), true)
+            .get("writer")
+            .findings.map(f => f.rule);
+    assert.deepEqual(check(), []);
+    inputs.push({ name: "command", source, design });
+    assert.deepEqual(check(), [9]);
 });

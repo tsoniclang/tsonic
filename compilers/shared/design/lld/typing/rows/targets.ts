@@ -1,5 +1,8 @@
 /** [lld]
  * Owns: Selected declaration with its applied header and optional bound, or a requirement with its signature
+ * For an open operator use record the proving requirement, ordered operand types and result.
+ * The ordinary read inputs and result contract determine the use of each source place.
+ * Keep the same choice on forwarding. Do not retain an overload set in a typed body.
  * Excludes: Instance numbers
  */
 

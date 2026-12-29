@@ -17,6 +17,7 @@ import { Diagnostics } from "./diagnostics.js";
 import { Finding } from "./finding.js";
 import { LimitIssue } from "./refusal.js";
 import type { SourceIndex } from "./location.js";
+import type { InputCause } from "./input.js";
 import { type Application, type MadeText } from "./made.js";
 
 export const maximumNesting: uint32 = 128;
@@ -31,6 +32,7 @@ export class TrialFindings {
 }
 
 export class Reports {
+    inspecting: boolean;
     beginTrial(this: mut<Reports>): TrialFindings {
         design();
     }
@@ -103,6 +105,10 @@ export class Reports {
     }
 
     latestCode(): DiagnosticCode {
+        design();
+    }
+
+    causeAt(position: uint32, lines: SourceIndex, read: (span: Span) => string | null): InputCause {
         design();
     }
 

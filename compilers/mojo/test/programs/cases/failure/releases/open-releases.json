@@ -14,8 +14,14 @@
             "export function plain(): int32 { let a: int32[] = [1]; let n: int32 = 0; for (const z of f(move(a))) n = n * 10 + z; return n; }"
           ],
           "library": true,
-          "accepted": ["throws", "plain"],
-          "calls": [{ "call": "throws", "with": [], "gives": 123 }, { "call": "plain", "with": [], "gives": 3 }]
+          "accepted": [
+            "throws",
+            "plain"
+          ],
+          "calls": [
+            {"call": "throws", "with": [], "gives": 123},
+            {"call": "plain", "with": [], "gives": 3}
+          ]
         },
         {
           "name": "loop-over-a-sequence-in-the-handler",
@@ -29,8 +35,14 @@
             "export function plain(): int32 { let a: int32[] = [1]; return f(a); }"
           ],
           "library": true,
-          "accepted": ["throws", "plain"],
-          "calls": [{ "call": "throws", "with": [], "gives": 12 }, { "call": "plain", "with": [], "gives": 0 }]
+          "accepted": [
+            "throws",
+            "plain"
+          ],
+          "calls": [
+            {"call": "throws", "with": [], "gives": 12},
+            {"call": "plain", "with": [], "gives": 0}
+          ]
         },
         {
           "name": "await-in-the-handler",
@@ -43,8 +55,14 @@
             "export async function plain(): Task<int32> { let a: int32[] = [1]; return await f(move(a)); }"
           ],
           "library": true,
-          "accepted": ["throws", "plain"],
-          "calls": [{ "call": "throws", "with": [], "gives": 2 }, { "call": "plain", "with": [], "gives": 3 }]
+          "accepted": [
+            "throws",
+            "plain"
+          ],
+          "calls": [
+            {"call": "throws", "with": [], "gives": 2},
+            {"call": "plain", "with": [], "gives": 3}
+          ]
         },
         {
           "name": "for-await-in-the-handler",
@@ -58,8 +76,14 @@
             "export async function plain(): Task<int32> { let a: int32[] = [1]; return await f(move(a)); }"
           ],
           "library": true,
-          "accepted": ["throws", "plain"],
-          "calls": [{ "call": "throws", "with": [], "gives": 12 }, { "call": "plain", "with": [], "gives": 0 }]
+          "accepted": [
+            "throws",
+            "plain"
+          ],
+          "calls": [
+            {"call": "throws", "with": [], "gives": 12},
+            {"call": "plain", "with": [], "gives": 0}
+          ]
         },
         {
           "name": "operation-in-the-handler-fails",
@@ -72,8 +96,14 @@
             "export function plain(): int32 { let a: int32[] = [1]; try { return f(a, 0); } catch (e) { return 3; } }"
           ],
           "library": true,
-          "accepted": ["throws", "plain"],
-          "calls": [{ "call": "throws", "with": [], "gives": 3 }, { "call": "plain", "with": [], "gives": 1 }]
+          "accepted": [
+            "throws",
+            "plain"
+          ],
+          "calls": [
+            {"call": "throws", "with": [], "gives": 3},
+            {"call": "plain", "with": [], "gives": 1}
+          ]
         },
         {
           "name": "throw-in-the-handler",
@@ -86,8 +116,14 @@
             "export function plain(): int32 { let a: int32[] = [1]; return f(a); }"
           ],
           "library": true,
-          "accepted": ["throws", "plain"],
-          "calls": [{ "call": "throws", "with": [], "gives": 2 }, { "call": "plain", "with": [], "gives": 1 }]
+          "accepted": [
+            "throws",
+            "plain"
+          ],
+          "calls": [
+            {"call": "throws", "with": [], "gives": 2},
+            {"call": "plain", "with": [], "gives": 1}
+          ]
         },
         {
           "name": "finalizer-inside-of-the-handler",
@@ -100,8 +136,14 @@
             "export function plain(): int32 { let a: int32[] = [1]; return f(a); }"
           ],
           "library": true,
-          "accepted": ["throws", "plain"],
-          "calls": [{ "call": "throws", "with": [], "gives": 12 }, { "call": "plain", "with": [], "gives": 0 }]
+          "accepted": [
+            "throws",
+            "plain"
+          ],
+          "calls": [
+            {"call": "throws", "with": [], "gives": 12},
+            {"call": "plain", "with": [], "gives": 0}
+          ]
         },
         {
           "name": "finalizer-beside-the-handler",
@@ -114,8 +156,14 @@
             "export function plain(): int32 { let a: int32[] = [1]; return f(a); }"
           ],
           "library": true,
-          "accepted": ["throws", "plain"],
-          "calls": [{ "call": "throws", "with": [], "gives": 12 }, { "call": "plain", "with": [], "gives": 32 }]
+          "accepted": [
+            "throws",
+            "plain"
+          ],
+          "calls": [
+            {"call": "throws", "with": [], "gives": 12},
+            {"call": "plain", "with": [], "gives": 32}
+          ]
         },
         {
           "name": "handler-inside-of-the-handler",
@@ -129,8 +177,16 @@
             "export function plain(): int32 { let a: int32[] = [1]; let b: int32[] = []; return f(a, b); }"
           ],
           "library": true,
-          "accepted": ["throws", "once", "plain"],
-          "calls": [{ "call": "throws", "with": [], "gives": 3 }, { "call": "once", "with": [], "gives": 2 }, { "call": "plain", "with": [], "gives": 1 }]
+          "accepted": [
+            "throws",
+            "once",
+            "plain"
+          ],
+          "calls": [
+            {"call": "throws", "with": [], "gives": 3},
+            {"call": "once", "with": [], "gives": 2},
+            {"call": "plain", "with": [], "gives": 1}
+          ]
         },
         {
           "name": "call-without-end-in-the-handler",
@@ -144,8 +200,14 @@
             "export function plain(): int32 { let a: int32[] = [1]; return f(a); }"
           ],
           "library": true,
-          "accepted": ["throws", "plain"],
-          "calls": [{ "call": "throws", "with": [], "gives": 4 }, { "call": "plain", "with": [], "gives": 1 }]
+          "accepted": [
+            "throws",
+            "plain"
+          ],
+          "calls": [
+            {"call": "throws", "with": [], "gives": 4},
+            {"call": "plain", "with": [], "gives": 1}
+          ]
         },
         {
           "name": "break-out-of-the-handler",
@@ -158,68 +220,14 @@
             "export function plain(): int32 { let a: int32[] = [1]; return f(a); }"
           ],
           "library": true,
-          "accepted": ["throws", "plain"],
-          "calls": [{ "call": "throws", "with": [], "gives": 2 }, { "call": "plain", "with": [], "gives": 1 }]
-        },
-        {
-          "name": "end-of-a-scope",
-          "turn": true,
-          "source": [
-            "import { later as none } from \"./turn\";",
-            "async function start(): Task<void> { try { await none(); } finally { throw new Error(\"x\"); } }",
-            "class H { items: Task<void>[]; constructor(items: owned<Task<void>[]>) { this.items = move(items); } }",
-            "function f<T extends Clone>(x: owned<T>): int32 { try { const y = move(x); } catch (e) { return 2; } return 1; }",
-            "export function throws(): int32 { return f(new Shared<H>(new H([start()]))); }",
-            "export function plain(): int32 { return f(1); }"
+          "accepted": [
+            "throws",
+            "plain"
           ],
-          "library": true,
-          "accepted": ["throws", "plain"],
-          "calls": [{ "call": "throws", "with": [], "gives": 2 }, { "call": "plain", "with": [], "gives": 1 }]
-        },
-        {
-          "name": "old-value-of-a-store",
-          "turn": true,
-          "source": [
-            "import { later as none } from \"./turn\";",
-            "async function start(): Task<void> { try { await none(); } finally { throw new Error(\"x\"); } }",
-            "class H { items: Task<void>[]; constructor(items: owned<Task<void>[]>) { this.items = move(items); } }",
-            "function f<T extends Clone>(x: mut<T>, y: owned<T>): int32 { try { x = move(y); } catch (e) { return 2; } return 1; }",
-            "export function throws(): int32 { let a = new Shared<H>(new H([start()])); return f(a, new Shared<H>(new H([]))); }",
-            "export function plain(): int32 { let a: int32 = 1; return f(a, 2); }"
-          ],
-          "library": true,
-          "accepted": ["throws", "plain"],
-          "calls": [{ "call": "throws", "with": [], "gives": 2 }, { "call": "plain", "with": [], "gives": 1 }]
-        },
-        {
-          "name": "release-on-the-way-of-a-return",
-          "turn": true,
-          "source": [
-            "import { later as none } from \"./turn\";",
-            "async function start(): Task<void> { try { await none(); } finally { throw new Error(\"x\"); } }",
-            "class H { items: Task<void>[]; constructor(items: owned<Task<void>[]>) { this.items = move(items); } }",
-            "function f<T extends Clone>(x: owned<T>): int32 { try { const y = move(x); return 1; } catch (e) { return 2; } }",
-            "export function throws(): int32 { return f(new Shared<H>(new H([start()]))); }",
-            "export function plain(): int32 { return f(1); }"
-          ],
-          "library": true,
-          "accepted": ["throws", "plain"],
-          "calls": [{ "call": "throws", "with": [], "gives": 2 }, { "call": "plain", "with": [], "gives": 1 }]
-        },
-        {
-          "name": "release-of-a-loop",
-          "turn": true,
-          "source": [
-            "import { later as none } from \"./turn\";",
-            "async function start(): Task<void> { try { await none(); } finally { throw new Error(\"x\"); } }",
-            "class H { items: Task<void>[]; constructor(items: owned<Task<void>[]>) { this.items = move(items); } }",
-            "function f<T extends Clone>(x: owned<T>): int32 { let n: int32 = 0; let keep: T | null = move(x); while (n < 3) { n += 1; try { keep = null; } catch (e) { n += 10; } } return n; }",
-            "export function throws(): int32 { return f(new Shared<H>(new H([start()]))); }",
-            "export function plain(): int32 { return f(1); }"
-          ],
-          "library": true,
-          "accepted": ["throws", "plain"],
-          "calls": [{ "call": "throws", "with": [], "gives": 11 }, { "call": "plain", "with": [], "gives": 3 }]
+          "calls": [
+            {"call": "throws", "with": [], "gives": 2},
+            {"call": "plain", "with": [], "gives": 1}
+          ]
         },
         {
           "name": "field-that-every-member-has-before-the-release",
@@ -234,8 +242,12 @@
             "export function run(): int32 { let a: Task<void>[] = [start()]; const v: A = { a: 1, n: 1 }; return f(a, v, 1); }"
           ],
           "library": true,
-          "accepted": ["run"],
-          "calls": [{ "call": "run", "with": [], "gives": 4 }]
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {"call": "run", "with": [], "gives": 4}
+          ]
         }
       ]
     },
@@ -254,8 +266,14 @@
             "export function plain(): int32 { let a: int32[] = [1]; return f(a); }"
           ],
           "library": true,
-          "accepted": ["throws", "plain"],
-          "calls": [{ "call": "throws", "with": [], "gives": 2 }, { "call": "plain", "with": [], "gives": 1 }]
+          "accepted": [
+            "throws",
+            "plain"
+          ],
+          "calls": [
+            {"call": "throws", "with": [], "gives": 2},
+            {"call": "plain", "with": [], "gives": 1}
+          ]
         },
         {
           "name": "caller-before-the-callee",
@@ -269,8 +287,14 @@
             "export function plain(): int32 { let a: int32[] = [1]; return f(a); }"
           ],
           "library": true,
-          "accepted": ["throws", "plain"],
-          "calls": [{ "call": "throws", "with": [], "gives": 2 }, { "call": "plain", "with": [], "gives": 1 }]
+          "accepted": [
+            "throws",
+            "plain"
+          ],
+          "calls": [
+            {"call": "throws", "with": [], "gives": 2},
+            {"call": "plain", "with": [], "gives": 1}
+          ]
         },
         {
           "name": "one-function-in-between",
@@ -285,8 +309,14 @@
             "export function plain(): int32 { let a: int32[] = [1]; return f(a); }"
           ],
           "library": true,
-          "accepted": ["throws", "plain"],
-          "calls": [{ "call": "throws", "with": [], "gives": 2 }, { "call": "plain", "with": [], "gives": 1 }]
+          "accepted": [
+            "throws",
+            "plain"
+          ],
+          "calls": [
+            {"call": "throws", "with": [], "gives": 2},
+            {"call": "plain", "with": [], "gives": 1}
+          ]
         },
         {
           "name": "two-functions-in-between",
@@ -302,8 +332,14 @@
             "export function plain(): int32 { let a: int32[] = [1]; return f(a); }"
           ],
           "library": true,
-          "accepted": ["throws", "plain"],
-          "calls": [{ "call": "throws", "with": [], "gives": 2 }, { "call": "plain", "with": [], "gives": 1 }]
+          "accepted": [
+            "throws",
+            "plain"
+          ],
+          "calls": [
+            {"call": "throws", "with": [], "gives": 2},
+            {"call": "plain", "with": [], "gives": 1}
+          ]
         },
         {
           "name": "functions-in-a-circle",
@@ -318,8 +354,14 @@
             "export function plain(): int32 { let a: int32[] = [1]; return f(a); }"
           ],
           "library": true,
-          "accepted": ["throws", "plain"],
-          "calls": [{ "call": "throws", "with": [], "gives": 2 }, { "call": "plain", "with": [], "gives": 1 }]
+          "accepted": [
+            "throws",
+            "plain"
+          ],
+          "calls": [
+            {"call": "throws", "with": [], "gives": 2},
+            {"call": "plain", "with": [], "gives": 1}
+          ]
         },
         {
           "name": "handler-in-the-callee",
@@ -333,8 +375,14 @@
             "export function plain(): int32 { let a: int32[] = [1]; return f(a); }"
           ],
           "library": true,
-          "accepted": ["throws", "plain"],
-          "calls": [{ "call": "throws", "with": [], "gives": 3 }, { "call": "plain", "with": [], "gives": 1 }]
+          "accepted": [
+            "throws",
+            "plain"
+          ],
+          "calls": [
+            {"call": "throws", "with": [], "gives": 3},
+            {"call": "plain", "with": [], "gives": 1}
+          ]
         },
         {
           "name": "arrow",
@@ -347,8 +395,14 @@
             "export function plain(): int32 { let a: int32[] = [1]; return f(a); }"
           ],
           "library": true,
-          "accepted": ["throws", "plain"],
-          "calls": [{ "call": "throws", "with": [], "gives": 2 }, { "call": "plain", "with": [], "gives": 1 }]
+          "accepted": [
+            "throws",
+            "plain"
+          ],
+          "calls": [
+            {"call": "throws", "with": [], "gives": 2},
+            {"call": "plain", "with": [], "gives": 1}
+          ]
         },
         {
           "name": "interface-value",
@@ -364,8 +418,14 @@
             "export function plain(): int32 { let a: int32[] = [1]; return g(move(a)); }"
           ],
           "library": true,
-          "accepted": ["throws", "plain"],
-          "calls": [{ "call": "throws", "with": [], "gives": 2 }, { "call": "plain", "with": [], "gives": 1 }]
+          "accepted": [
+            "throws",
+            "plain"
+          ],
+          "calls": [
+            {"call": "throws", "with": [], "gives": 2},
+            {"call": "plain", "with": [], "gives": 1}
+          ]
         },
         {
           "name": "bound",
@@ -380,8 +440,14 @@
             "export function plain(): int32 { let a: int32[] = [1]; let box = new Box<int32>(move(a)); return f(box); }"
           ],
           "library": true,
-          "accepted": ["throws", "plain"],
-          "calls": [{ "call": "throws", "with": [], "gives": 2 }, { "call": "plain", "with": [], "gives": 1 }]
+          "accepted": [
+            "throws",
+            "plain"
+          ],
+          "calls": [
+            {"call": "throws", "with": [], "gives": 2},
+            {"call": "plain", "with": [], "gives": 1}
+          ]
         },
         {
           "name": "error-of-the-callee-stays-in-its-task",
@@ -395,8 +461,14 @@
             "export async function plain(): Task<int32> { let a: int32[] = [1]; return await f(move(a)); }"
           ],
           "library": true,
-          "accepted": ["throws", "plain"],
-          "calls": [{ "call": "throws", "with": [], "gives": 2 }, { "call": "plain", "with": [], "gives": 1 }]
+          "accepted": [
+            "throws",
+            "plain"
+          ],
+          "calls": [
+            {"call": "throws", "with": [], "gives": 2},
+            {"call": "plain", "with": [], "gives": 1}
+          ]
         }
       ]
     },
@@ -416,8 +488,14 @@
             "export function plain(): int32 { let a: int32[] = [1]; return f(new Stop(), a); }"
           ],
           "library": true,
-          "accepted": ["throws", "plain"],
-          "calls": [{ "call": "throws", "with": [], "gives": 7 }, { "call": "plain", "with": [], "gives": 1 }]
+          "accepted": [
+            "throws",
+            "plain"
+          ],
+          "calls": [
+            {"call": "throws", "with": [], "gives": 7},
+            {"call": "plain", "with": [], "gives": 1}
+          ]
         }
       ]
     },
@@ -438,8 +516,12 @@
             "export function run(): int32 { let n = 1; return first<int32>(n, 2); }"
           ],
           "library": true,
-          "accepted": ["run"],
-          "calls": [{ "call": "run", "with": [], "gives": 2 }]
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {"call": "run", "with": [], "gives": 2}
+          ]
         },
         {
           "name": "return-after-the-hole",
@@ -455,8 +537,12 @@
             "export function run(): int32 { let n = 1; return first<int32>(n, 2); }"
           ],
           "library": true,
-          "accepted": ["run"],
-          "calls": [{ "call": "run", "with": [], "gives": 2 }]
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {"call": "run", "with": [], "gives": 2}
+          ]
         },
         {
           "name": "break-after-the-hole",
@@ -472,8 +558,12 @@
             "export function run(): int32 { let n = 1; return first<int32>(n, 2); }"
           ],
           "library": true,
-          "accepted": ["run"],
-          "calls": [{ "call": "run", "with": [], "gives": 2 }]
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {"call": "run", "with": [], "gives": 2}
+          ]
         },
         {
           "name": "old-value-with-the-hole",
@@ -489,8 +579,12 @@
             "export function run(): int32 { let n = 1; return first<int32>(n, 2); }"
           ],
           "library": true,
-          "accepted": ["run"],
-          "calls": [{ "call": "run", "with": [], "gives": 2 }]
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {"call": "run", "with": [], "gives": 2}
+          ]
         },
         {
           "name": "old-value-in-a-finalizer",
@@ -506,8 +600,12 @@
             "export function run(): int32 { let n = 1; return first<int32>(n, 2); }"
           ],
           "library": true,
-          "accepted": ["run"],
-          "calls": [{ "call": "run", "with": [], "gives": 2 }]
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {"call": "run", "with": [], "gives": 2}
+          ]
         }
       ]
     }

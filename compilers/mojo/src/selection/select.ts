@@ -1,14 +1,14 @@
 // LLD 10. Match each reached external and callback once before emission.
 import { Id } from "@base/identity/id";
 import type { ExternalId, ExternalKey } from "@core/storage/key";
-import type { Origin } from "@core/storage/origin";
 import { is, move, type mut, type uint32 } from "@platform/core";
 import { rowAt, rowCount } from "@platform/list";
 import type { Program } from "@program/rows/program";
 import { Refusal, siteOf } from "@program/targets/refusal";
 import { Supply } from "@program/targets/supply";
+import { boundFresh } from "@source/external";
 import { kindAsyncSequence, kindCallable } from "@types/domains/domains";
-import { Word } from "@types/rows/carrier";
+import { carrierWord } from "@types/rows/carrier";
 import { rawPointer } from "../layout/class.js";
 import type { TypeRow } from "@types/rows/type-rows";
 import { concat, decimal } from "../platform/format.js";
@@ -18,11 +18,10 @@ import { Edge, FunctionLinks, type SuppliedLinks } from "./links.js";
 function bindCallbacks(
     program: Program,
     id: ExternalId,
-    origin: Origin,
     supplied: SuppliedLinks,
     found: uint32,
     result: mut<FunctionLinks>,
-): Refusal | null {
+): string | null {
     const inputs = program.external(id).signature.inputs;
     for (let i: uint32 = 0; i < rowCount(supplied.bounds); i += 1) {
         const bound = rowAt(supplied.bounds, i);
@@ -30,17 +29,17 @@ function bindCallbacks(
             continue;
         }
         if (bound.input >= inputs.count) {
-            return new Refusal("MOJO_LINK", "Missing callback input", siteOf(program, origin));
+            return "Missing callback input";
         }
         const input = program.input(program.at(inputs, bound.input));
         if (!program.types.kind(input.type).same(kindCallable)) {
-            return new Refusal("MOJO_LINK", "Expected a function input", siteOf(program, origin));
+            return "Expected a function input";
         }
         if (program.external(id).rules.effects.device !== null) {
             if (result.deviceBound(id, bound.input, bound.trait)) {
                 continue;
             }
-            return new Refusal("MOJO_LINK", "Duplicate device callback input", siteOf(program, origin));
+            return "Duplicate device callback input";
         }
         // Executor callbacks consume their own closed operation through
         // Entry or Transfer. They never use the general Callback table.
@@ -48,13 +47,15 @@ function bindCallbacks(
             continue;
         }
         const name = concat("Edge_", decimal(rowCount(result.edges) + 1));
-        const edge = new Edge(input.type.position, bound.trait, input.content.owned(), name);
+        const grant = program.external(id).rules.input(bound.input).bound;
+        const fresh = grant !== null && grant.same(boundFresh);
+        const edge = new Edge(input.type.position, bound.trait, input.content.owned(), fresh, name);
         if (!result.bind(id, bound.input, edge)) {
-            return new Refusal("MOJO_LINK", "Duplicate native callback input", siteOf(program, origin));
+            return "Duplicate native callback input";
         }
     }
     if (result.missingDeviceCallback(program, id)) {
-        return new Refusal("MOJO_LINK", "Missing device callback trait", siteOf(program, origin));
+        return "Missing device callback trait";
     }
     return null;
 }
@@ -68,7 +69,7 @@ function unsupportedWord(program: Program): Refusal | null {
             continue;
         }
         const carrier = program.types.carrier(type);
-        if (carrier === null || !is<Word>(carrier.kind)) {
+        if (carrier === null || !carrier.kind.same(carrierWord)) {
             continue;
         }
         const layout = program.classLayout(carrier.element);
@@ -109,21 +110,6 @@ export function selectLinks(program: Program, order: OutputOrder, supplied: Supp
         const found = supply.at(position);
         const effects = program.external(id).rules.effects;
         if (effects.foreign !== null || effects.runtime !== null) {
-            const role = effects.runtime;
-            const driver = order.selection.driver;
-            const selected = driver.host !== null || driver.claim !== null;
-            if (
-                !selected &&
-                role !== null &&
-                (role === "failure.host" || role === "failure.detail" || role === "failure.claim") &&
-                order.selection.providers.count() === 0
-            ) {
-                return new Refusal(
-                    "MOJO_LINK",
-                    "A host failure needs the selected report factory",
-                    siteOf(program, use.origin),
-                );
-            }
             if (found !== null) {
                 return new Refusal("MOJO_LINK", concat("Two links for ", rules), siteOf(program, use.origin));
             }
@@ -157,9 +143,9 @@ export function selectLinks(program: Program, order: OutputOrder, supplied: Supp
         if (!result.parameters(program, id, supplied, found)) {
             return new Refusal("MOJO_LINK", "Missing explicit native parameter", siteOf(program, use.origin));
         }
-        const issue = bindCallbacks(program, id, use.origin, supplied, found, result);
+        const issue = bindCallbacks(program, id, supplied, found, result);
         if (issue !== null) {
-            return issue;
+            return new Refusal("MOJO_LINK", issue, siteOf(program, use.origin));
         }
     }
     return move(result);

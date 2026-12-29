@@ -19,6 +19,7 @@ import {
 } from "@types/domains/domains";
 import type { TypeId, TypeRow } from "@types/rows/type-rows";
 import type { Layout } from "../layout/layout.js";
+import { providerOwns } from "../layout/release.js";
 import { nativeCount, typeName } from "../layout/shape.js";
 import { scalar, scalarUnion } from "../layout/union.js";
 import { concat } from "../platform/format.js";
@@ -88,7 +89,7 @@ function satisfies(program: Program, layout: Layout, type: TypeId, trait: string
     const number = scalar(kind);
     const plain = number || kind.same(kindString);
     if (trait === "Copyable") {
-        return plain || program.copies(type) || layout.bits.has(type);
+        return plain || program.implicit(type) || layout.bits.has(type);
     }
     if (trait === "ImplicitlyCopyable") {
         return plain || scalarUnion(program, type);
@@ -104,9 +105,11 @@ function satisfies(program: Program, layout: Layout, type: TypeId, trait: string
 
 function missing(program: Program, layout: Layout, row: ClassLayout, id: string, links: SuppliedLinks): string | null {
     const count = program.types.argumentCount(row.type);
-    for (let i: uint32 = 0; i < count; i += 1) {
+    const automatic = providerOwns(row);
+    for (let i: uint32 = 0; automatic && i < count; i += 1) {
+        const storage = program.types.hiddenArgument(row.type, i);
         const type = program.types.argument(row.type, i);
-        if (links.stores(id) && layout.releasing.requiresPlan(type)) {
+        if (storage !== null && storage.stored() && layout.releasing.requiresPlan(type)) {
             return concat(
                 concat(row.name, " cannot hold "),
                 concat(shown(program, type), " with a planned release. Keep the owner in Tsonic"),
@@ -152,10 +155,6 @@ function functionProblem(
     site: External,
     links: SuppliedLinks,
 ): string | null {
-    const role = site.rules.effects.runtime;
-    if (role !== null && (role === "task.spawn" || role === "thread.spawn")) {
-        return workerProblem(program, layout, site);
-    }
     if (site.signature.receiver && site.signature.inputs.count === 2) {
         const grant = site.rules.input(1).bound;
         if (grant !== null && grant.same(boundReceiver)) {

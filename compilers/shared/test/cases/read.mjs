@@ -39,6 +39,7 @@ const fields = new Set([
     "graph",
     "turn",
     "boundary",
+    "refuseStart",
 ]);
 const details = new Set([
     "code",
@@ -159,6 +160,7 @@ export declare function later(): Task<void>;`,
     const settings = settingsOf(content.ambient ?? {});
     return {
         settings,
+        ...(content.refuseStart ? { refuseStart: true } : {}),
         ambients: settings.flatMap(row => [...ambientOf(row)]),
         modules,
         roots: content.roots ?? [["app", "entry"]],
@@ -195,10 +197,13 @@ function checkCase(name, content, program) {
     if ((content.source === undefined) === (content.modules === undefined)) {
         complain(name, "needs a source or modules");
     }
-    for (const flag of ["turn", "boundary"]) {
+    for (const flag of ["turn", "boundary", "refuseStart"]) {
         if (content[flag] !== undefined && (content[flag] !== true || content.source === undefined)) {
             complain(name, flag + " needs true and a single source");
         }
+    }
+    if (content.refuseStart && (!content.turn || !content.boundary || !content.library)) {
+        complain(name, "refuseStart needs a library with turn and boundary");
     }
     for (const dimension of [...(content.cuts ?? []), ...Object.keys(content.limits ?? {})]) {
         if (!Object.hasOwn(limits, dimension)) {
@@ -213,7 +218,18 @@ function checkCase(name, content, program) {
             complain(name, "calls must be a nonempty list");
         }
     }
-    for (const { call, evaluation } of content.calls ?? []) {
+    for (const { call, evaluation, js } of content.calls ?? []) {
+        if (js !== undefined) {
+            if (
+                !content.refuseStart ||
+                js === null ||
+                typeof js !== "object" ||
+                Object.keys(js).length !== 1 ||
+                !(Object.hasOwn(js, "gives") || typeof js.throws === "string")
+            ) {
+                complain(name, "js needs one result of a refused start");
+            }
+        }
         if (Array.isArray(content.accepted) && !content.accepted.includes(call)) {
             complain(name, "calls " + call + ", which is not in `accepted`");
         }
@@ -262,6 +278,7 @@ function withPrograms(file, content, readSource, separate) {
 
 // All cases of a file with their full names.
 async function readRules(folder, file, program) {
+    const published = folder.href === corpus.href;
     const readSource = program ?? (path => readFileSync(new URL(path, folder), "utf8"));
     const names = new Set();
     const { rules } = JSON.parse(await readFile(new URL(file + ".json", folder), "utf8"));
@@ -271,8 +288,8 @@ async function readRules(folder, file, program) {
             complain(name, "second case with this name");
         }
         names.add(name);
-        const content = withPrograms(file, written, readSource, program !== undefined || folder === corpus);
-        if (folder === corpus && content.ambient === undefined) {
+        const content = withPrograms(file, written, readSource, program !== undefined || published);
+        if (published && content.ambient === undefined) {
             const instances = content.modules?.flatMap(rowsOf).map(row => row.instance) ?? ["app"];
             content.ambient = Object.fromEntries([...new Set(instances)].map(instance => [instance, ["lang:all"]]));
         }

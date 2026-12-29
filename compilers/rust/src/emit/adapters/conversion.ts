@@ -1,4 +1,5 @@
-import { caller, callerArgument, valueExecutor } from "../../machine/driver.js";
+import { arrowPath } from "../../selection/names.js";
+import { caller, callerArgument, valueExecutor } from "../../layout/driver.js";
 import type { CallbackExecutor } from "@source/facts";
 import { optionalPayload } from "@program/types/type-contents";
 import { CallbackInput, invokeCallback } from "./callback.js";
@@ -42,7 +43,7 @@ function emptyArray(type: Type): boolean {
 
 export function optionalLoan(tree: Tree, type: Type): boolean {
     const inner = type.inner;
-    return type.name === "Option" && inner !== null && tree.types.at(inner).name === "core::ptr::NonNull";
+    return type.name === "Option" && inner !== null && tree.types.at(inner).name === "&";
 }
 
 function incoming(
@@ -85,7 +86,7 @@ function incoming(
     }
     if (form === "&" && optionalLoan(tree, type)) {
         const item = optionalPayload(forms.program, side.id);
-        if (!side.temporary || item === null || forms.layout.releasing.has(item) || !forms.program.copies(item)) {
+        if (!side.temporary || item === null || forms.layout.releasing.has(item) || !forms.program.implicit(item)) {
             return null;
         }
         const copy = tree.expressions.add(new Adapt(value, "optional-copy"));
@@ -140,13 +141,7 @@ function outgoing(tree: mut<Tree>, value: Id<Expression>, form: string, type: Ty
     if (form === "isize" && type.name === "i64") {
         return tree.expressions.add(new Cast(value, "i64"));
     }
-    if (form === "borrow" && type.name === "*const") {
-        return tree.expressions.add(new Adapt(value, form));
-    }
-    if (form === "mut" && type.name === "*mut") {
-        return tree.expressions.add(new Adapt(value, form));
-    }
-    if ((form === "option(borrow)" || form === "option(copy)") && type.name === "Option") {
+    if (form === "option(copy)" && type.name === "Option") {
         return tree.expressions.add(new Adapt(value, form));
     }
     if (form === "copy") {
@@ -165,6 +160,8 @@ function outgoing(tree: mut<Tree>, value: Id<Expression>, form: string, type: Ty
 }
 
 export class Side implements ImplicitlyCopyable {
+    requiredAddress: boolean;
+    retained: boolean;
     executor: CallbackExecutor | null;
     readonly id: TypeId;
     readonly type: Type;
@@ -172,6 +169,8 @@ export class Side implements ImplicitlyCopyable {
     readonly temporary: boolean;
     readonly close: string | null;
     constructor(id: TypeId, type: Type, input: boolean, temporary: boolean, close: string | null) {
+        this.requiredAddress = false;
+        this.retained = false;
         this.executor = null;
         this.close = close;
         this.temporary = temporary;
@@ -254,7 +253,7 @@ function iterator(
     if (type === null) {
         return null;
     }
-    const local = tree.bindings.add(new Binding(0, null, false, null));
+    const local = tree.bindings.add(new Binding(null, null, false, null));
     let value = tree.expressions.add(new Variable(local));
     let child = text;
     const at = findUnits(text, "item-", 0);
@@ -295,6 +294,17 @@ function rawAddress(
         }
         return tree.expressions.add(new Adapt(value, text));
     }
+    // The Rust reader describes raw returns as nullable. Only a source
+    // contract requiring a live address can bind one as a plain Pointer.
+    if (
+        side.requiredAddress &&
+        !side.input &&
+        pointerClass(forms.program, side.id) &&
+        (text === "raw-result" || text === "raw-constant")
+    ) {
+        const checked = tree.expressions.add(new Adapt(value, text));
+        return tree.expressions.add(new Method(checked, "unwrap"));
+    }
     const item = optionalPayload(forms.program, side.id);
     if (item === null || !pointerClass(forms.program, item)) {
         return null;
@@ -318,7 +328,12 @@ export function convert(
 ): Id<Expression> | null {
     if (side.input && (text === "Fn" || text === "FnOnce" || text === "FnMut")) {
         const direct = createList<string>();
-        return callback(tree, forms, side.id, new CallbackInput(value, side.type.name !== "&", direct, side.executor));
+        return callback(
+            tree,
+            forms,
+            side.id,
+            new CallbackInput(value, side.type.name !== "&", direct, side.executor, side.retained),
+        );
     }
     if (
         text === "raw-address" ||
@@ -353,7 +368,12 @@ export function convert(
         return null;
     }
     if (side.input && (spelling === "Fn" || spelling === "FnOnce" || spelling === "FnMut")) {
-        return callback(tree, forms, side.id, new CallbackInput(value, side.type.name !== "&", items, side.executor));
+        return callback(
+            tree,
+            forms,
+            side.id,
+            new CallbackInput(value, side.type.name !== "&", items, side.executor, side.retained),
+        );
     }
     if (spelling === "tuple" || spelling === "range") {
         return product(tree, forms, value, side, new Parts(items, spelling === "range"));
@@ -388,7 +408,7 @@ export function convert(
         if (type === null) {
             return null;
         }
-        const local = tree.bindings.add(new Binding(0, null, false, null));
+        const local = tree.bindings.add(new Binding(null, null, false, null));
         const variable = tree.expressions.add(new Variable(local));
         const body = convert(tree, forms, variable, child, new Side(item, type, side.input, side.temporary, null));
         if (body === null) {
@@ -429,7 +449,7 @@ function product(
     } else if (rows.count !== rowCount(parts.items)) {
         return null;
     }
-    const local = tree.bindings.add(new Binding(0, null, false, null));
+    const local = tree.bindings.add(new Binding(null, null, false, null));
     const source = tree.expressions.add(new Variable(local));
     let args = new IdList<Expression>();
     let fields = new IdList<Initializer>();
@@ -501,7 +521,7 @@ function argument(
         (conversion === "option(string)" || conversion === "option(direct)") &&
         name === "Option" &&
         inner !== null &&
-        tree.types.at(inner).name === "core::ptr::NonNull"
+        tree.types.at(inner).name === "&"
     ) {
         const text = convert(tree, forms, value, conversion, side);
         if (text === null) {
@@ -533,18 +553,23 @@ function callback(tree: mut<Tree>, forms: Forms, type: TypeId, input: CallbackIn
     }
     const count = forms.program.types.parameterCount(type);
     const conversions: borrow<List<string>> = input.conversions;
-    if (rowCount(conversions) !== 0 && rowCount(conversions) !== count + 1) {
-        return null;
+    const source = input.executor;
+    const supplied = source !== null && !source.fresh;
+    const resultAt = supplied ? count + 1 : count;
+    if (rowCount(conversions) !== 0) {
+        if (rowCount(conversions) !== resultAt + 1 || (supplied && rowAt(conversions, count) !== "&")) {
+            return null;
+        }
     }
     let names = new IdList<Binding>();
     let args = new IdList<Expression>();
     for (let i: uint32 = 0; i < count; i += 1) {
         const field = forms.program.types.parameterType(type, i);
-        const expected = contentType(tree, forms, field, forms.program.types.parameterAccess(type, i), true);
+        const expected = contentType(tree, forms, field, forms.program.types.parameterAccess(type, i), false);
         if (expected === null) {
             return null;
         }
-        const name = tree.bindings.add(new Binding(0, "arg", false, null));
+        const name = tree.bindings.add(new Binding(null, "arg", false, null));
         names.append(name);
         const variable = tree.expressions.add(new Variable(name));
         const conversion = rowCount(conversions) === 0 ? "direct" : rowAt(conversions, i);
@@ -554,20 +579,22 @@ function callback(tree: mut<Tree>, forms: Forms, type: TypeId, input: CallbackIn
         }
         args.append(part);
     }
-    const source = input.executor;
     const needs = valueExecutor(forms.layout.selection, type);
-    if (source !== null && !source.fresh) {
+    if (supplied) {
         const receiver = caller(tree);
         names.append(receiver);
         if (needs) {
             args.append(tree.read(receiver));
         }
     } else if (needs && source === null) {
-        callerArgument(tree, args);
+        callerArgument(tree, args, false);
     }
-    const local = tree.bindings.add(new Binding(0, "callback", false, null));
-    const call = invokeCallback(tree, local, input.owned, args);
-    const last = rowCount(conversions) === 0 ? "direct" : rowAt(conversions, count);
+    const local = tree.bindings.add(new Binding(null, "callback", false, null));
+    const form = forms.layout.arrow(forms.program, type);
+    const held = input.owned && !form.pointer;
+    tree.usage.invoke(arrowPath(type));
+    const call = invokeCallback(tree, local, held, args, form);
+    const last = rowCount(conversions) === 0 ? "direct" : rowAt(conversions, resultAt);
     const output = forms.program.types.resultType(type);
     const expectedResult = valueType(tree, forms, output);
     if (expectedResult === null) {
@@ -578,5 +605,7 @@ function callback(tree: mut<Tree>, forms: Forms, type: TypeId, input: CallbackIn
         return null;
     }
     const bindings = tree.bindings.run(names);
-    return tree.expressions.add(new Callback(input.source, local, bindings, result, input.owned));
+    let action = new Callback(input.source, local, bindings, result, held);
+    action.retainExecutor = input.retained && needs && source === null;
+    return tree.expressions.add(action);
 }

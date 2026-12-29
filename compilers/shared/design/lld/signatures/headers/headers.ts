@@ -18,7 +18,7 @@ import type { Syntax } from "../../syntax/tree/tree.js";
 import { Types } from "../../types/formation/formation.js";
 import { NeedConstant, type HeaderId, type HeaderState, type PrerequisiteAnswer } from "../inputs/inputs.js";
 import { ReturnSource } from "../types/results.js";
-import { SignatureFormation } from "../types/annotations.js";
+import { type InspectedHeaders, SignatureFormation } from "../types/annotations.js";
 
 export class HeaderTasks {
     at(id: DeclarationId): borrow<Header | null, this> {
@@ -173,7 +173,7 @@ export class HeaderTasks {
     editTypes(this: mut<HeaderTasks>): mut<Types> {
         design();
     }
-    intoTypes(this: owned<HeaderTasks>): Types {
+    intoTypes(this: owned<HeaderTasks>, reports: Reports, inspected: mut<InspectedHeaders>): Types {
         design();
     }
     resolved(syntax: Syntax, id: DeclarationId): boolean {

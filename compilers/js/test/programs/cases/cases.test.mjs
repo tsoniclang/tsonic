@@ -1,7 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import * as api from "@tsonic/javascript";
-import { emit, links } from "../../support/adapter.mjs";
+import { caseAPI as api, emit, links } from "../../support/adapter.mjs";
 import { prepared } from "../../../build/project.mjs";
 import { parsed } from "../../output/shape.mjs";
 
@@ -12,7 +11,7 @@ const [{ addedTo, takes }, { build, compiler }, { projectOf, readCases }, { call
     await Promise.all(["added.mjs", "current.mjs", "read.mjs", "runner.mjs"].map(load));
 
 async function agrees(current, cases) {
-    const { ran, wrong } = await runCalls(current, cases);
+    const { ran, wrong } = await runCalls(current, cases, { target: "js" });
     assert.deepEqual(wrong, []);
     assert.equal(ran, cases.length);
 }
@@ -38,7 +37,7 @@ test("JavaScript refuses the described marker at its alias and names the library
     assert.equal(project, null);
     assert.equal(diagnostic.code, "JS_ATTR");
     assert.equal(diagnostic.message, "JavaScript does not support attribute mapping.Table");
-    assert.deepEqual({ ...diagnostic.site }, { instance: "app", source: "entry", start: 48 });
+    assert.deepEqual({ ...diagnostic.site }, { instance: "app", source: "entry", start: 88 });
 });
 
 test("a case with a text added gives the same results", () => {
@@ -82,7 +81,9 @@ test("only selected declarations supply markers, even when two aliases share a l
         'attr(cname("foreign"));',
         "export function foreign(): int32 { return 1; }",
     ].join("\n");
-    const { program } = api.checkSource(build(api, projectOf({ source, library: true })));
+    const { program } = api.checkSource(
+        build(api, projectOf({ source, library: true, ambient: { app: ["lang:all"] } })),
+    );
     assert.ok(program);
     const entry = name => api.programEntries(program).findIndex(row => row.name === name);
     const current = entry("current"),
@@ -103,16 +104,15 @@ test("only selected declarations supply markers, even when two aliases share a l
 });
 
 const taskLosses = new Map([
-    [
-        "failure/results/replaced-values:a-failing-instance-that-nobody-asks-for",
-        ["unused", ["none", "start", "run"], 343, 334],
-    ],
-    ["concurrency/waiting/sequences:closing-task-sequence-can-fail-1", ["f", ["pau", "main"], 153, 163]],
-    ["ownership/control/departures:l17", ["run", ["observe"], 131, null]],
+    ["failure/releases/failed-releases:task-in-drop", [["main"], ["pending"], 247, 232]],
+    ["failure/releases/failed-releases:producer-task-in-drop", [["f", "run"], ["start"], 114, 105]],
+    ["failure/releases/failed-releases:producer-pending-in-drop", [["f", "run"], ["start"], 162, 153]],
+    ["concurrency/waiting/sequences:closing-task-sequence-can-fail-1", [["f"], ["pau", "main"], 153, 163]],
+    ["ownership/control/departures:l17", [["run"], ["observe"], 131, null]],
 ]);
 
-for (const [name, [entry, others, start, related]] of taskLosses) {
-    test("opening " + name + " exposes the lost task only through " + entry, async () => {
+for (const [name, [lost, others, start, related]] of taskLosses) {
+    test("opening " + name + " exposes the lost task only through " + lost.join(", "), async () => {
         const cases = await readCases([name]);
         const site = start => ({ instance: "app", source: "entry", start });
         function loss({ project, diagnostic }) {
@@ -127,13 +127,16 @@ for (const [name, [entry, others, start, related]] of taskLosses) {
                 const entries = api.programEntries(program);
                 const names = positions.map(i => entries[i].name);
                 assert.deepEqual(
-                    names.filter(n => n !== entry),
+                    names.filter(n => !lost.includes(n)),
                     others,
                 );
-                assert.equal(names.length, others.length + 1);
+                assert.deepEqual(
+                    names.filter(n => lost.includes(n)),
+                    lost,
+                );
                 for (const i of positions) {
                     const single = output(program, [i]);
-                    if (entries[i].name === entry) {
+                    if (lost.includes(entries[i].name)) {
                         loss(single);
                     } else {
                         assert.equal(single.diagnostic, null);
@@ -158,9 +161,9 @@ test("the other accepted cases have parseable output for every exported function
     const { emitted, wrong } = await everyOutput(api, cases, {
         emit: output,
         single: ({ separate, diagnostic }) => separate || diagnostic?.code === "JS_EXPORT",
-        check({ project, diagnostic }) {
+        check({ project, diagnostic, internal }) {
             if (diagnostic !== null) {
-                return diagnostic.message;
+                return internal ? diagnostic.message + " " + internal.cause.stack : diagnostic.message;
             }
             for (const file of project.files) {
                 parsed(file.text);

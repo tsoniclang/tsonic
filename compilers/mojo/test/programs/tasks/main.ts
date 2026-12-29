@@ -1,4 +1,6 @@
-import { lost, print, refused, sleep, twice } from "./later.js";
+import { Sequence, AsyncSequence } from "lang:sequences";
+import { drop } from "lang:classes";
+import { closed as channelClosed, print, refused, sleep, twice } from "./later.js";
 
 class Trace {
     readonly name: string;
@@ -83,11 +85,7 @@ async function loops(): Task<void> {
 }
 
 async function failures(): Task<void> {
-    try {
-        print(`${await lost()}`);
-    } catch (error) {
-        print(`caught: ${error.message}`);
-    }
+    print(`closed: ${await channelClosed()}`);
     try {
         print(`${await refused()}`);
     } catch (error) {

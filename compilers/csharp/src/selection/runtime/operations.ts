@@ -1,14 +1,36 @@
+import {
+    roleMemoryArray,
+    roleSimdPacked,
+    roleSimdPack,
+    roleSimdLanes,
+    roleSimdLoad,
+    roleSimdStore,
+    roleSimdGather,
+    roleMemoryList,
+    roleTaskSuspend,
+    roleTaskBackground,
+    roleTargetLinux,
+    roleFailureClaim,
+    roleFailureHost,
+    rolePointerAddress,
+    rolePointerCopyPrefix,
+    rolePointerOffset,
+    rolePointerRead,
+    rolePointerWrite,
+    rolePointerCast,
+} from "@source/facts";
+import type { RuntimeRole } from "@source/facts";
+import { inlineCount } from "../../layout/class.js";
+import { failureTags } from "./reports.js";
+import type { Selection } from "@program/targets/selection/selection";
 import type { Program } from "@program/rows/program";
 import type { External } from "@program/rows/boundary";
-import type { TypeId } from "@types/rows/type-rows";
-import { sendable } from "@names/declarations/standard";
-import { kindCallable, kindError, kindInt32, kindNever, kindString } from "@types/domains/domains";
+import { kindArray, kindCallable, kindError, kindUInt32, kindSlice, kindVoid } from "@types/domains/domains";
 import { optionalPayload } from "@program/types/type-contents";
-import { endpointPayload } from "./endpoint.js";
 import { loan, resultType } from "../../layout/loan.js";
 import { armTag } from "../../layout/union.js";
 import type { Layout } from "../../layout/layout.js";
-import { Adapter, DelegateCall, Transport } from "../../tree/binding.js";
+import { Adapter, DelegateCall, Subscription, Transport } from "../../tree/binding.js";
 import { Type } from "../../tree/type.js";
 
 function action(id: uint32, name: string): DelegateCall {
@@ -16,8 +38,25 @@ function action(id: uint32, name: string): DelegateCall {
     return new DelegateCall(id, name, new Transport(output, output, 0, "void"));
 }
 
-function resume(program: Program, layout: mut<Layout>, register: TypeId, row: mut<Adapter>): boolean {
-    const callback = program.types.parameterType(register, 0);
+function subscription(program: Program, selected: Selection, layout: mut<Layout>, row: mut<Adapter>): boolean {
+    const install = selected.driver.install;
+    if (install === null) {
+        return false;
+    }
+    const signature = program.instance(install).signature;
+    const question = program.input(program.at(signature.inputs, 2)).type;
+    const present = optionalPayload(program, question);
+    const carrier = layout.select(program, question);
+    if (present === null || carrier === null) {
+        return false;
+    }
+    row.subscription = new Subscription(
+        selected.bodies.instance(install),
+        signature.result.position,
+        carrier,
+        armTag(program, present),
+    );
+    const callback = program.input(program.at(signature.inputs, 3)).type;
     const optional = program.types.parameterType(callback, 0);
     const error = optionalPayload(program, optional);
     const type = layout.select(program, optional);
@@ -27,129 +66,189 @@ function resume(program: Program, layout: mut<Layout>, register: TypeId, row: mu
     let call = action(callback.position, `global::System.Action<${type.keyword}>`);
     let slot = new Transport(type, type, 0, type.keyword);
     slot.conversion = "Descriptor";
-    call.inputs.add(slot);
-    row.values.add(armTag(program, error));
-    row.delegates.add(move(call));
+    call.inputs.push(slot);
+    row.values.push(armTag(program, error));
+    row.delegates.push(move(call));
     return true;
 }
 
-function failureTags(program: Program, kind: TypeId, code: TypeId, row: mut<Adapter>): boolean {
-    const present = optionalPayload(program, kind);
-    if (present === null) {
-        return false;
+function vectorWidth(program: Program, row: External, operation: string): uint32 | null {
+    const sig = row.signature;
+    const pack = operation === "VectorPack";
+    const store = operation === "VectorStore";
+    const gather = operation === "VectorGather";
+    const lanes = operation === "VectorLanes";
+    const count: uint32 = pack || lanes ? 1 : store ? 3 : 2;
+    if (sig.inputs.count !== count) {
+        return null;
     }
-    let number: uint32 = 0;
-    let text: uint32 = 0;
-    for (let i: uint32 = 0; i < program.types.memberCount(code); i += 1) {
-        const arm = program.types.member(code, i);
-        if (program.types.kind(arm).same(kindInt32)) {
-            number = armTag(program, arm);
+    const first = program.input(program.at(sig.inputs, 0)).type;
+    const array = pack ? first : sig.result;
+    const packed = pack ? sig.result : first;
+    let width: uint32 | null = null;
+    if (pack || lanes || store) {
+        const head = program.classLayout(packed);
+        if (head === null || !roleSimdPacked.same(head.form.runtime)) {
+            return null;
         }
-        if (program.types.kind(arm).same(kindString)) {
-            text = armTag(program, arm);
+        width = inlineCount(program, packed);
+        if (width === null) {
+            return null;
         }
     }
-    if (number === 0 || text === 0) {
-        return false;
+    if (!store) {
+        if (!program.types.kind(array).same(kindArray)) {
+            return null;
+        }
+        const size = program.types.size(program.types.extent(array));
+        if (size === null || (width !== null && size !== width)) {
+            return null;
+        }
+        width = size;
+    } else if (!program.types.kind(sig.result).same(kindVoid)) {
+        return null;
     }
-    row.values.add(armTag(program, present));
-    row.values.add(number);
-    row.values.add(text);
-    return true;
+    const part = program.types.argument(store ? packed : array, 0);
+    if (!program.types.kind(part).numeric() || ((pack || lanes) && !program.types.argument(packed, 0).same(part))) {
+        return null;
+    }
+    if (!pack && !lanes) {
+        const range = program.input(program.at(sig.inputs, store ? 1 : 0));
+        if (
+            !program.types.kind(range.type).same(kindSlice) ||
+            !program.types.argument(range.type, 0).same(part) ||
+            range.content.mutable() !== store
+        ) {
+            return null;
+        }
+        const at = program.input(program.at(sig.inputs, count - 1)).type;
+        if (gather) {
+            if (!program.types.kind(at).same(kindArray)) {
+                return null;
+            }
+            const positions = program.types.size(program.types.extent(at));
+            if (
+                positions === null ||
+                width === null ||
+                positions !== width ||
+                !program.types.kind(program.types.argument(at, 0)).same(kindUInt32)
+            ) {
+                return null;
+            }
+        } else if (!program.types.kind(at).same(kindUInt32)) {
+            return null;
+        }
+    }
+    return width;
 }
 
-function supports(key: string): boolean {
-    return (
-        key === "memory.list" ||
-        key === "memory.array" ||
-        key === "pointer.view" ||
-        key === "pointer.edit" ||
-        key === "pointer.address" ||
-        key === "pointer.cast" ||
-        key === "pointer.heapAllocate" ||
-        key === "pointer.freeBlock" ||
-        key === "pointer.copyPrefix" ||
-        key === "pointer.offset" ||
-        key === "pointer.read" ||
-        key === "pointer.write" ||
-        key === "io.adopt" ||
-        key === "io.acquire" ||
-        key === "io.file" ||
-        key === "io.standard" ||
-        key === "io.close" ||
-        key === "io.descriptor" ||
-        key === "failure.claim" ||
-        key === "failure.detail" ||
-        key === "failure.host" ||
-        key === "failure.damaged" ||
-        key === "diagnostics.stack" ||
-        key === "loop.idle" ||
-        key === "timer.start" ||
-        key === "task.background" ||
-        key === "task.microtask" ||
-        key === "thread.spawn" ||
-        key === "thread.join" ||
-        key === "task.suspend" ||
-        key === "task.uncaught" ||
-        key === "task.spawn" ||
-        key === "target.linux"
-    );
+function runtimeMethod(role: RuntimeRole): string | null {
+    if (roleSimdPack.same(role)) {
+        return "VectorPack";
+    }
+    if (roleSimdLanes.same(role)) {
+        return "VectorLanes";
+    }
+    if (roleSimdLoad.same(role)) {
+        return "VectorLoad";
+    }
+    if (roleSimdStore.same(role)) {
+        return "VectorStore";
+    }
+    if (roleSimdGather.same(role)) {
+        return "VectorGather";
+    }
+    if (roleMemoryArray.same(role)) {
+        return "ArrayCreate";
+    }
+    if (roleMemoryList.same(role)) {
+        return "ListCreate";
+    }
+    if (roleFailureHost.same(role)) {
+        return "HostFault";
+    }
+    if (roleFailureClaim.same(role)) {
+        return "ClaimFault";
+    }
+    if (roleTaskBackground.same(role)) {
+        return "Background";
+    }
+    if (roleTaskSuspend.same(role)) {
+        return "Suspend";
+    }
+    if (roleTargetLinux.same(role)) {
+        return "IsLinux";
+    }
+    if (rolePointerAddress.same(role)) {
+        return "Pin";
+    }
+    if (rolePointerCopyPrefix.same(role)) {
+        return "CopyPrefix";
+    }
+    if (rolePointerCast.same(role)) {
+        return "CastAddress";
+    }
+    if (rolePointerRead.same(role)) {
+        return "Load";
+    }
+    if (rolePointerWrite.same(role)) {
+        return "Store";
+    }
+    if (rolePointerOffset.same(role)) {
+        return "Offset";
+    }
+    return null;
 }
 
 // The shared checker proves the signature and effects. Select only the
 // closed representation here. No lookup by the spelling of a declaration.
-export function runtimeAdapter(program: Program, layout: mut<Layout>, row: External, id: uint32): Adapter | null {
+export function runtimeAdapter(
+    program: Program,
+    selected: Selection,
+    layout: mut<Layout>,
+    row: External,
+    id: uint32,
+): Adapter | null {
     const effects = row.rules.effects;
     const key = effects.runtime;
-    if (key === null || !supports(key)) {
+    if (key === null) {
+        return null;
+    }
+    const method = runtimeMethod(key);
+    if (method === null) {
         return null;
     }
     const signature = row.signature;
     const output = layout.select(program, signature.result);
-    if (output === null || output.address || (output.indirect && key !== "thread.join")) {
+    if (output === null || output.address || output.indirect) {
         return null;
     }
-    const returned = resultType(output, signature.content.read(), signature.content.owned());
+    const returned = resultType(output, signature.content.read(), signature.content.owned(), true);
     let result = new Transport(returned, output, 0, output.keyword);
-    if (key === "memory.array") {
+    if (roleMemoryArray.same(key)) {
         const size = program.types.size(program.types.extent(signature.result));
         if (size === null) {
             return null;
         }
         result.extent = size;
     }
-    if (key === "task.spawn" || key === "thread.spawn" || key === "thread.join") {
-        if (signature.inputs.count !== 1) {
-            return null;
-        }
-        const input = program.input(program.at(signature.inputs, 0));
-        if (!input.content.owned()) {
-            return null;
-        }
-        const join = key === "thread.join";
-        if (!join && (!program.callableOnce(input.type) || !program.threadQualified(input.type, sendable))) {
-            return null;
-        }
-        const container = join ? input.type : signature.result;
-        if (key !== "task.spawn" && program.threadBound(container)) {
-            return null;
-        }
-        const payload = program.types.argument(container, 0);
-        const entry = layout.worker(program, payload, key === "task.spawn");
-        if (entry === null) {
-            return null;
-        }
-        result.workerOwner = entry.keyword;
-        result.taskPart = program.types.kind(payload).same(kindNever)
-            ? new Type("void")
-            : layout.select(program, payload);
-        if (result.taskPart === null) {
-            return null;
-        }
-    }
-    let adapter = new Adapter(id, key, result, effects.mayFail, effects.executionMayFail);
+    let adapter = new Adapter(id, key.key, result, effects.mayFail, effects.executionMayFail);
+    adapter.operation = method;
     adapter.access = "runtime";
-    if (key.startsWith("pointer.")) {
+    if (method.startsWith("Vector")) {
+        const width = vectorWidth(program, row, method);
+        if (width === null) {
+            return null;
+        }
+        adapter.values.push(width);
+    }
+    const pointer =
+        rolePointerAddress.same(key) ||
+        rolePointerCopyPrefix.same(key) ||
+        rolePointerOffset.same(key) ||
+        rolePointerRead.same(key) ||
+        rolePointerWrite.same(key);
+    if (pointer || rolePointerCast.same(key)) {
         adapter.pointerOrigin = layout.shapes.table.addressed.origin;
     }
     for (let i: uint32 = 0; i < signature.inputs.count; i += 1) {
@@ -170,28 +269,23 @@ export function runtimeAdapter(program: Program, layout: mut<Layout>, row: Exter
         if (program.types.kind(input.type).same(kindCallable)) {
             slot.callback = input.type.position;
         }
-        if (key === "task.suspend" && i === 0 && !resume(program, layout, input.type, adapter)) {
-            return null;
-        }
-        adapter.inputs.add(slot);
+        adapter.inputs.push(slot);
     }
-    if ((key === "io.file" || key === "io.adopt") && !endpointPayload(program, layout, row, adapter)) {
+    if (roleTaskSuspend.same(key) && !subscription(program, selected, layout, adapter)) {
         return null;
     }
-    if (key.startsWith("pointer.") && key !== "pointer.cast") {
-        const pointer =
-            key === "pointer.heapAllocate" ? signature.result : program.input(program.at(signature.inputs, 0)).type;
-        adapter.values.add(program.types.argument(pointer, 0).position);
+    if (pointer) {
+        const address = rolePointerAddress.same(key)
+            ? signature.result
+            : program.input(program.at(signature.inputs, 0)).type;
+        adapter.values.push(program.types.argument(address, 0).position);
     }
-    if (key === "failure.host") {
+    if (roleFailureHost.same(key)) {
         const kind = program.input(program.at(signature.inputs, 0)).type;
         const code = program.input(program.at(signature.inputs, 1)).type;
         if (!failureTags(program, kind, code, adapter)) {
             return null;
         }
-    }
-    if (key === "task.background") {
-        adapter.delegates.add(action(signature.result.position, "global::System.Action"));
     }
     return move(adapter);
 }

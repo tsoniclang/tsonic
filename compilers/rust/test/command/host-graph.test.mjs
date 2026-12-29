@@ -1,7 +1,7 @@
+import { temporaryDirectory } from "../support/temporary.mjs";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { buildCommand } from "../../build/bootstrap.mjs";
 import test from "node:test";
@@ -13,18 +13,15 @@ const libs = process.env.TSONIC_LIBS;
 const run = (cwd, command, ...args) => execFileSync(command, args, { cwd, timeout: 180000 });
 
 test("only explicit staging selects the service reader", async () => {
-    const dir = mkdtempSync(join(tmpdir(), "rust command ordinary "));
+    const dir = temporaryDirectory("rust command ordinary ");
     await commandPackage(dir);
     assert.equal(json(join(dir, "tsonic.json")).main, "src/backend/command/main.ts");
     assert.equal(existsSync(join(dir, "src/backend/command/reader.ts")), false);
 });
 
 function supplier(dir) {
-    const packages = join(dir, "node_modules/@tsonic");
     const write = (file, text) => writeFileSync(join(dir, file), text);
     mkdirSync(join(dir, "src"));
-    mkdirSync(join(packages, "rust"), { recursive: true });
-    cpSync("dist/runtime", join(packages, "rust/runtime"), { recursive: true });
     supplyRuntime(dir);
     sourceFiles(write);
     run(dir, "cargo", "generate-lockfile", "--offline");
@@ -52,7 +49,9 @@ function invalidImports(dir, cli) {
 }
 
 function sourceFiles(write) {
-    const exports = { "src/main.ts": ["pair", "guard", "architecture", "stamp", "seconds"] };
+    const exports = {
+        "src/main.ts": ["pair", "guard", "architecture", "stamp", "seconds"],
+    };
     exports["src/thread.ts"] = ["launch"];
     write(
         "src/thread.ts",
@@ -69,7 +68,8 @@ export function launch(source: int32): void { const pid = source;
         exports["src/command.ts"] = ["prepareChild"];
         write(
             "src/command.ts",
-            `import { Command } from "std::process";
+            `import { unsafe } from "lang:unsafe";
+import { Command } from "std::process";
 import { prepare } from "platform:native";
 export function prepareChild(): void {
     let command = new Command("true");
@@ -79,13 +79,15 @@ export function prepareChild(): void {
         );
         write(
             "src/lookup.ts",
-            `import { getuid as identity } from "libc";
+            `import { unsafe } from "lang:unsafe";
+import { getuid as identity } from "libc";
 export function owner(): uint32 { return unsafe(() => identity()); }
 `,
         );
         write(
             "src/priority.ts",
-            `import { SYS_getpriority, syscall } from "libc";
+            `import { unsafe } from "lang:unsafe";
+import { SYS_getpriority, syscall } from "libc";
 export function priority(pid: int32): int64 {
     return unsafe(() => syscall(SYS_getpriority, 0, pid));
 }
@@ -109,9 +111,12 @@ platform_rust={path="node_modules/@tsonic/platform-rust"}
     );
     write(
         "src/main.ts",
-        `import { getuid, time } from "libc";
+        `import { Copy } from "lang:capabilities";
+import { unsafe } from "lang:unsafe";
+import { getuid, time } from "libc";
 import { id } from "std::process";
 import { ARCH } from "std::env::consts";
+import { damaged } from "platform:diagnostics";
 export function architecture(): string { return ARCH(); }
 export function seconds(): int64 { return unsafe(() => time(null)); }
 export class Stamp implements Copy {
@@ -121,7 +126,11 @@ export class Stamp implements Copy {
 export function stamp(): Stamp { return new Stamp(7); }
 export type Pair = { owner: uint32, pid: uint32 };
 export function pair(): Pair { return { owner: unsafe(() => getuid()), pid: id() }; }
-export function guard(n: uint32): uint32 { if (n === 0) throw new Error("zero"); return n; }
+export function guard(n: uint32): uint32 {
+    if (n === 0) { throw new Error("zero"); }
+    if (n === 1) { damaged("one"); }
+    return n;
+}
 `,
     );
 }
@@ -132,7 +141,7 @@ test(
         skip: libs ? false : "Set TSONIC_LIBS to the matching library source for the service integration test",
     },
     async () => {
-        const dir = mkdtempSync(join(tmpdir(), "rust command service "));
+        const dir = temporaryDirectory("rust command service ");
         const cli = join(dir, "compiler");
         const compiler = await buildCommand(cli, join(libs, "host/src/index.ts"));
         supplier(dir);
@@ -140,7 +149,9 @@ test(
         run(dir, process.execPath, await executable(), "build");
         assert.equal(existsSync(path), false);
         run(dir, process.execPath, compiler, "build");
-        const { operations, shapes, aliases, failurePlan } = json(path);
+        const graph = json(path);
+        assert.equal(Object.hasOwn(graph, "failurePlan"), false);
+        const { operations, shapes, aliases } = graph;
         if (process.platform === "linux" && process.arch === "x64") {
             assert.equal(operations.find(row => row.name === "priority").inputs.length, 1);
             assert.ok(operations.some(row => row.name === "owner"));
@@ -156,6 +167,7 @@ test(
         const code = readdirSync(bodies)
             .map(file => readFileSync(join(bodies, file), "utf8"))
             .join("\n");
+        assert.match(emitted + code, /platform_rust::diagnostics::damaged\(/);
         assert.match(code, /let environment = [^;]+; move \|\| /);
         assert.doesNotMatch(code, /&raw mut \(\*environment\d+\)\.field/);
         assert.match(
@@ -191,23 +203,21 @@ test(
         assert.ok(record.parts.every(part => part.type === guard.result.type));
         assert.equal(aliases.find(alias => alias.name === "Pair").type, record.id);
         assert.equal(new Set(shapes.map(shape => shape.id)).size, shapes.length);
-        assert.ok(Number.isInteger(failurePlan.factory));
         const byId = id => shapes.find(shape => shape.id === id);
         assert.equal(byId(guard.result.type).implicit, false);
         assert.equal(byId(operations.find(row => row.name === "stamp").result.type).implicit, true);
-        assert.equal(byId(failurePlan.report).parts[3].type, failurePlan.detail);
-        const detail = byId(failurePlan.detail)
-            .parts.map(p => byId(p.type))
-            .find(item => item.parts.length === 2);
+        assert.equal(graph.roles.length, 1);
+        const [host] = graph.roles;
+        assert.equal(host.key, "failure.host");
+        assert.equal(byId(host.result).family, "never");
+        const inputs = host.inputs.map(byId);
         assert.deepEqual(
-            failurePlan.kinds.map(k => k.id),
-            byId(detail.parts[0].type).parts.map(p => p.type),
+            inputs.map(row => row.family),
+            ["union", "union", "string", "string"],
         );
-        assert.ok(failurePlan.kinds.every(k => k.name === byId(k.id).label));
-        assert.deepEqual(
-            detail.parts.map(part => part.name),
-            ["kind", "nativeCode"],
-        );
+        const cases = input => input.parts.map(part => byId(part.type).family).sort();
+        assert.deepEqual(cases(inputs[0]), ["null", "uint32"]);
+        assert.deepEqual(cases(inputs[1]), ["int32", "null", "string"]);
         for (const item of shapes) {
             for (const part of item.parts) {
                 assert.ok(shapes.some(shape => shape.id === part.type));
@@ -333,7 +343,9 @@ async function workers(): Task<void> {
 function suspensionSource(dir) {
     writeFileSync(
         join(dir, "src/main.ts"),
-        `import { suspend, background } from "common:tasks";
+        `import { Arc } from "common:arc";
+import { Atomic } from "common:atomic";
+import { suspend, background } from "common:tasks";
 import { Wake } from "common:tasks/completion";
 import { pooled, spawn } from "common:threads";
 type Resume = (error: owned<Error | null>) => void;
@@ -342,16 +354,16 @@ function detach(): void {}
 function live(): boolean { return true; }
 async function registerFirst(wake: Wake, started: Atomic<boolean>): Task<void> {
     started.store(true);
-    const owner = copy(wake);
+    const owner = wake.clone();
     await owner.wait();
 }
-async function retained(input: Shared<Atomic<uint32>>, gate: Wake): Task<uint32> {
-    const saved = copy(input);
+async function retained(input: Arc<Atomic<uint32>>, gate: Wake): Task<uint32> {
+    const saved = input.clone();
     await gate.wait();
     return saved.value.load();
 }
 function launch(gate: Wake): Task<uint32> {
-    const local = new Shared<Atomic<uint32>>(new Atomic<uint32>(42));
+    const local = new Arc<Atomic<uint32>>(new Atomic<uint32>(42));
     return retained(local, gate);
 }
 ${workerSource}async function ready(): Task<void> {}
@@ -417,7 +429,6 @@ function suspension(dir, cli) {
     assert.match(root, /tsonic_driver::suspend\([^,]+, [^,]+, Some\(/);
     assert.match(root, /tsonic_driver::background\(/);
     assert.doesNotMatch(root, /tsonic_runtime::task::begin/);
-    cpSync(join(dir, "out/rust/fault.rs"), join(dir, "node_modules/@tsonic/rust/runtime/fault.rs"));
     run(dir, "cargo", "run", "--offline", "--locked", "--quiet");
     run(dir, "cargo", "run", "--offline", "--locked", "--release", "--quiet");
 }

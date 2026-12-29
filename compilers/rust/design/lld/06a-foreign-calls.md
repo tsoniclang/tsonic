@@ -90,7 +90,7 @@ Check that cleanup changing errno cannot replace the captured error.
 `reader/standard.ts` checks the defining core identity of the
 standard I/O error and `reader/shapes.ts` marks that class head with
 nativeError. Neither a renamed import nor a lookalike changes that fact.
-The checked throw consumes the owned native error. In `machine/call` select ErrorAction.NativeError. Pass the original native value and site to the same host conversion as for a fallible call. Finish conversion once before cleanup. Use the checked throw exit. Check renamed errors, unmarked lookalikes,
+The checked throw consumes the owned native error. In `emit/operations/machine` select ErrorAction.NativeError. Pass the original native value and site to the same host conversion as for a fallible call. Finish conversion once before cleanup. Use the checked throw exit. Check renamed errors, unmarked lookalikes,
 missing acknowledgement, a real clock read and a failed system call.
 
 ## 5. Promoted integer arguments and character buffers
@@ -181,6 +181,14 @@ that field. In reader/forms.ts use the same element decision for the
 loan, raw address, result and field. In reader/shapes.ts enumerate
 choices once. In reader/overloads.ts carry the conversion and its
 effects. A direct pointer input never claims to replace its own slot.
+
+A native file offers a single binding for the Rust function. Keep its
+offered address forms with that binding, including through a public
+forward. In command/links.ts select the row for the closed inputs.
+Use the checked Pointer role for an address and the slice type for a
+range. Require the same element and preserve the native direction and
+safety premise. Refuse an unavailable combination at the declaration.
+An ordinary import keeps the row already selected by overload resolution.
 
 In command/target.ts request common:pointers and in command/describe.ts
 introduce its runtime role only for modules which use that form. Carry
@@ -280,7 +288,10 @@ the native operation permits it under the given conditions. Preserve
 the safety premise, counts and other obligations for each alternative.
 
 Use one choice per raw input row in reader/addresses.ts and enumerate
-the combinations in reader/shapes.ts. The suffix for absence is
+the combinations in reader/shapes.ts. For an explicit binding, a
+two-arm union with exactly one absent arm and a checked Pointer payload
+selects the nullable input. An output slot retains its own conversion.
+The suffix for absence is
 #nullable. followed by the position. In reader/forms.ts use the
 optional address representation of a field of the same type. In
 reader/overloads.ts publish the same read of the address without
@@ -294,3 +305,80 @@ pointee or create a temporary allocation. Check all three input forms
 and their effects in test/reader/libraries.test.mjs. Check the
 installed time query without output storage in
 test/command/host-graph.test.mjs and mixed choices on the Darwin reader.
+
+## Stored consuming workers
+
+Use [part 5 §16](05-tasks-and-threads.md#16-consuming-calls-threads-and-pooled-jobs)
+for a zero-argument consuming Send job with a fresh executor contract.
+The ordinary-result proof of §9 is insufficient here. A stored job can
+fail, own captures with ends and arrive through a field. Require the
+native callback to accept the failure as Result<(), Failure>. Keep
+the ordinary FnOnce conversion for callbacks without the Send and
+static evidence. Check the closed input, its ownership, the single
+foreign call, the native result and the selected invocation and end
+before emission. The selected wrapper owns any fresh executor.
+
+In emit/adapters/foreign keep the checked callable type at the entry
+and demand its invocation. Record the handoff on the foreign call.
+In printer/code place the job in one Arc of a Mutex of an Option.
+Move one reference into the Rust closure. Take the job under the lock
+and release the lock before calling it or ending it. A rejected native
+call takes the original job instead and runs its end before returning
+the failure. A failing end replaces the earlier failure. The success
+path never inspects the slot. The worker may already have taken it.
+
+Check a job extracted from a record, early completion before return,
+a rejected job with a failing end and preservation of a worker failure.
+Check that a missing bound cannot supply this transfer.
+
+## Retained consuming callbacks on the owner
+
+A Box of one static dyn FnOnce returning Result<(), Failure> owns
+a single local invocation. Resolve the canonical trait and failure
+type, the empty argument list and the object lifetime. A borrowed
+object, another bound or another result needs separate evidence.
+Share one predicate in reader/lifetimes between Loans and Forms.
+Check the defining paths of Box, FnOnce, Result and the runtime Failure.
+Require exactly one trait with no added binder, zero inputs and unit as
+the success value. At this owned Box only, the null object lifetime
+has the Rust static default. Also accept explicit static.
+Require a checked owned consuming input, no foreign or overlapping
+use and no inherited executor at the invocation or the end.
+
+In selection/once query Suppliers.input at each retained native input when
+the ordinary arrow needs a caller or an executor at release. Require a
+nonempty set with neither demand on any supplier. Record the invocation
+bodies against their arrow in layout/environment. Keep that arrow's normal
+indirect call signature. Its independent variant takes a single decision,
+invoke or end, and owns the closed environment. Emit that variant for the
+proved functions and closures, including those arriving through moves.
+End its actual captures without an executor. Only a native input with
+this proof can extract it. Other inhabitants continue to take the caller.
+
+Use the same typed invocation and explicit end as for a worker.
+Here the caller transfers the box at entry. Its environment holds
+the job in one Cell<Option<Job>> under the ordinary native Owned
+guard. Take it before invoking. If Rust drops the box unused, the
+guard ends the still present job. A successful take leaves no job
+to release a second time. The receiver owns the result of the
+retirement callback, including an error. Check a Rust alias of the
+boxed trait, invocation and discard, and a callback that fails.
+
+### Native path spelling and value inputs
+
+Keep the resolved path unchanged for matching. When building a Rust path, write each keyword identifier in raw form,
+including a module or member inside a qualified trait call. Preserve path roots and the syntax of the qualification.
+For example, `platform_rust::loop::Reservation` names `platform_rust::r#loop::Reservation` in Rust. A selected path
+using the allocation crate also requires `extern crate alloc` in the crate root, including for a type alias alone.
+
+The input conversion relates two conventions. The adapter may receive a borrowed representation of a Copy value,
+even when the selected Rust parameter takes that value by value. In that case use the ordinary copy read. For
+example, a borrowed pointer passed to a native by-value pointer parameter must pass `*input`. Keep a real Rust
+reference parameter borrowed. Never take an owner out of a shared reference.
+
+### Worker selection
+
+The Rust signature supplies evidence about call count, result, Send and lifetime. A matching signature alone never
+selects a worker. In command/links project the conversion from the actual checked input's contract. A worker
+requires a retained single foreign invocation with its own fresh executor. Selection uses the same rule for
+explicit links. A sendable local retirement action stays local even if its shape agrees with a worker.

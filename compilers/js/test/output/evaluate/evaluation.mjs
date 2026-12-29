@@ -12,7 +12,7 @@ export function compiler() {
 }
 
 export async function compareWith(client, text) {
-    const root = { instance: "app", module: "main.ts", bytes: Buffer.from(text), named: null };
+    const root = { instance: "app", module: "main.ts", bytes: Buffer.from(text), autoImport: ["lang:all"] };
     const program = accepted(client, await collect(client, false, [root], {}));
     const choices = client.createChoices(),
         entries = client.programEntries(program);

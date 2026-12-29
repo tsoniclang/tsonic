@@ -1,6 +1,6 @@
 import { required } from "./properties";
 import { Copy } from "lang:capabilities";
-import { find } from "../text/search";
+import type { Options } from "./flags";
 
 // Translation owns no search position. Every link is an alternative index.
 export class Range implements Copy {
@@ -123,19 +123,15 @@ export type Description = { source: string; flags: string };
 
 export class Pattern {
     readonly description: Description;
-    readonly ignoreCase: boolean;
-    readonly multiline: boolean;
-    readonly dotAll: boolean;
+    readonly options: Options;
     captures: uint32;
     names: Name[];
     choices: Alternative[];
     members: Member[];
 
-    constructor(source: string, flags: string) {
+    constructor(source: string, flags: string, options: Options) {
         this.description = { source: source, flags: flags };
-        this.ignoreCase = flags.find("i") !== null;
-        this.multiline = flags.find("m") !== null;
-        this.dotAll = flags.find("s") !== null;
+        this.options = options;
         this.captures = 0;
         this.names = [];
         this.choices = [];
@@ -144,7 +140,7 @@ export class Pattern {
 
     // Only an explicit new owner of literal data needs separate lists.
     duplicate(): Pattern {
-        let other = new Pattern(this.description.source, this.description.flags);
+        let other = new Pattern(this.description.source, this.description.flags, this.options);
         other.names = [...this.names];
         other.members = [...this.members];
         other.captures = this.captures;

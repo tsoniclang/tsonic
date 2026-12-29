@@ -3,6 +3,8 @@
  * Excludes: assigning global ids
  */
 
+import type { Lexeme } from "../tokens/scan.js";
+import type { List } from "../../platform/list.js";
 import { design } from "../../design.js";
 import { TextIndex } from "../../base/text/text-index.js";
 import { Uint32Vector } from "../../base/identity/uint32-vector.js";
@@ -12,6 +14,7 @@ import { Span } from "../../source/span.js";
 import { type Production } from "../nodes/production.js";
 
 export class FileTree {
+    lexemes: List<Lexeme> | null;
     readonly source: UnitSource;
     readonly complete: boolean;
     offsets: Uint32Vector;
@@ -44,6 +47,11 @@ export class FileTree {
     }
 
     select(this: mut<FileTree>, index: uint32, child: uint32 | null, data: Production): void {
+        design();
+    }
+
+    // Remove the marked fields from the contract and from linear visits. Preserve node numbers and spans.
+    omitFields(this: mut<FileTree>, index: uint32, omitted: Uint32Vector): void {
         design();
     }
 

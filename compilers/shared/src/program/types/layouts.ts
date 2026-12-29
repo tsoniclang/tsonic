@@ -26,6 +26,7 @@ import type { Run, ProgramPool } from "../../core/storage/run.js";
 import { chargePublication } from "../../diagnostics/dimensions.js";
 import type { Reports } from "../../diagnostics/reports.js";
 import { type DeclarationId, spelling } from "../../names/declarations/declaration.js";
+import { sendable, shareable } from "../../names/declarations/standard.js";
 import type { Bindings } from "../../names/resolution/scopes.js";
 import { Error, is, type borrow, type mut, type uint32 } from "../../platform/core.js";
 import { appendRow, createList, editRow, type List, rowAt } from "../../platform/list.js";
@@ -66,14 +67,23 @@ class Reachable {
         this.pending = new IdList<TypeRow>();
     }
 
+    // Set a boundary before adding its children. Both an already marked child and a
+    // child discovered later must stop at this type. Zero reserves the unmarked entry.
+    stop(this: mut<Reachable>, type: TypeId): void {
+        if (this.known.insert(type.position, 0, 0) !== null) {
+            throw new Error("Layout boundary added after propagation");
+        }
+    }
+
     mark(this: mut<Reachable>, type: TypeId): void {
-        if (this.known.insert(type.position, 0, type.position) === null) {
+        if (this.known.insert(type.position, 0, 1) === null) {
             this.pending.append(type);
         }
     }
 
     has(type: TypeId): boolean {
-        return this.known.lookup(type.position, 0) !== null;
+        const state = this.known.lookup(type.position, 0);
+        return state !== null && state !== 0;
     }
 
     propagate(this: mut<Reachable>, positions: PairIndex, parents: List<IdList<TypeRow>>): void {
@@ -106,6 +116,10 @@ function releasable(headers: Headers, type: TypeId): boolean {
 // The id that a target gave to the declaration, or null.
 export function externalId(bindings: Bindings, declaration: DeclarationId): string | null {
     const items: borrow<Items> = bindings.syntax().items;
+    const symbol = bindings.boundNative(declaration);
+    if (symbol !== null) {
+        return items.binding(symbol).id;
+    }
     const position = items.placed(bindings.definition(bindings.provider(declaration) ?? declaration).position);
     return position === null ? null : items.at(position).id;
 }
@@ -290,6 +304,7 @@ export class Layouts {
         return is<ClassHeader>(header) && header.rule !== null && header.rule.category.same(categoryOwner);
     }
 
+    // Stored arguments of a native handle contribute neither release nor cleanup loan reads.
     releasesValue(type: TypeId): boolean {
         return this.releases.has(type);
     }
@@ -402,7 +417,7 @@ export class Layouts {
         for (let slot: uint32 = 0; slot < count; slot += 1) {
             const part = signature ? types.parameterType(type, slot) : types.argument(type, slot);
             const storage = types.hiddenArgument(type, slot);
-            if (storage !== null && storage.present() && !types.kind(part).same(kindVoid)) {
+            if (storage !== null && storage.holds() && !types.kind(part).same(kindVoid)) {
                 this.contain(headers, type, part);
             } else {
                 this.include(headers, part);
@@ -546,6 +561,12 @@ export class Layouts {
         site: Span,
         reports: mut<Reports>,
     ): boolean {
+        const header = headers.at(headers.types().nominalOwner(type));
+        if (is<ClassHeader>(header) && header.rule !== null && header.rule.handle()) {
+            // The handle names storage. Only taking an owner out transfers cleanup to the caller.
+            this.releases.stop(type);
+            this.reads.stop(type);
+        }
         const count = this.fieldCount(headers, type);
         if (!reports.admitWork(chargePublication, count, site) || !this.mention(headers, type, site, reports)) {
             return false;
@@ -668,6 +689,14 @@ export class Layouts {
         const form = declarationForm(this.bindings, owner, header, rows);
         if (header.rule !== null) {
             rows.nativeArguments(types, owner, types.actuals(type));
+        }
+        if (!types.open(type)) {
+            if (types.bounds.statesThread(owner, sendable)) {
+                rows.requestBound(type, sendable);
+            }
+            if (types.bounds.statesThread(owner, shareable)) {
+                rows.requestBound(type, shareable);
+            }
         }
         let layout = new ClassLayout(origin, type, text, form, fields);
         layout.requiresFinish = headers.requiresFinish(owner);

@@ -1,5 +1,5 @@
 // The Tsonic libraries of each package, and what a name means there.
-import { join } from "node:path";
+import { join as joinPath } from "node:path";
 import { Findings } from "../output/finding";
 import { between } from "../settings/paths";
 import { noFields, readSettings, settingsName } from "../settings/package";
@@ -24,8 +24,10 @@ export class Meant {
 export class NoMeaning {
     readonly reason: string;
     readonly several: boolean;
+    readonly absent: boolean;
 
-    constructor(reason: string, several: boolean) {
+    constructor(reason: string, several: boolean, absent: boolean) {
+        this.absent = absent;
         this.reason = reason;
         this.several = several;
     }
@@ -46,7 +48,7 @@ export class Libraries {
         this.places.set(application.instance, 0);
         this.packages = [];
         this.folders = [];
-        this.packages.add(move(application));
+        this.packages.push(move(application));
         this.direct = new Map<string, uint32[]>();
     }
 
@@ -78,10 +80,33 @@ export class Libraries {
     ): Meaning | null {
         // A linked copy of the project reached as a library must not gain its devDependencies.
         const key = application ? "project" : folder;
-        if (!this.direct.has(key)) {
+        if (!this.direct.containsKey(key)) {
             const found = this.read(folder, application, target, findings);
             this.direct.set(key, move(found));
         }
+        return this.resolve(key, specifier, target.name());
+    }
+
+    // A single provider per target, from the same direct dependencies as ordinary resolution.
+    offers(asks: uint32, specifier: string): string[] {
+        const key = this.packages[asks].installed ? this.packages[asks].folder : "project";
+        let names: string[] = [];
+        let seen = new Set<string>();
+        for (const position of this.direct[key]) {
+            const library: borrow<Package> = this.packages[position];
+            for (const name of library.settings.targets.names) {
+                if (seen.insert(name)) {
+                    const answer = this.resolve(key, specifier, name);
+                    if (answer !== null && is<Meant>(answer)) {
+                        names.push(name);
+                    }
+                }
+            }
+        }
+        return move(names);
+    }
+
+    private resolve(key: string, specifier: string, selected: string): Meaning | null {
         // The owner is decided first, whatever modules it has.
         let owners: string[] = [];
         let other: string | null = null;
@@ -94,33 +119,33 @@ export class Libraries {
             if (meant === null) {
                 continue;
             }
-            if (!library.settings.isFor(target.name())) {
+            if (!library.settings.isFor(selected)) {
                 if (other === null) {
                     other = library.instance;
                 }
                 continue;
             }
-            owners.add(library.instance);
+            owners.push(library.instance);
             owner = position;
             module = meant;
         }
-        if (owners.count === 0) {
+        if (owners.len() === 0) {
             if (other === null) {
                 return null;
             }
-            return new NoMeaning(`The library ${other} is not made for ${target.name()}.`, false);
+            return new NoMeaning(`The library ${other} is not made for ${selected}.`, false, true);
         }
-        if (owners.count > 1) {
-            return new NoMeaning(`Several installed libraries have this name: ${owners.join(", ")}.`, true);
+        if (owners.len() > 1) {
+            return new NoMeaning(`Several installed libraries have this name: ${owners.join(", ")}.`, true, false);
         }
         const library: borrow<Package> = this.packages[owner];
         const reason = refusal(library, specifier, module);
         if (reason !== null) {
-            return new NoMeaning(reason, false);
+            return new NoMeaning(reason, false, false);
         }
-        const file = locate(library, module, target.name());
+        const file = locate(library, module, selected);
         if (file === null) {
-            return new NoMeaning(`The library ${library.instance} has no module ${module}.`, false);
+            return new NoMeaning(`The library ${library.instance} has no module ${module}.`, false, true);
         }
         return new Meant(owner, module, move(file));
     }
@@ -135,22 +160,22 @@ export class Libraries {
         let found: uint32[] = [];
         for (const row of target.installed(folder, application)) {
             for (const path of row.paths) {
-                this.folders.add(path);
+                this.folders.push(path);
             }
-            this.folders.add(row.folder);
+            this.folders.push(row.folder);
             const known = this.places.get(row.instance);
             if (known !== null) {
-                found.add(known);
+                found.push(known);
                 continue;
             }
             const library = libraryIn(row.instance, row.folder, target.name(), findings);
             if (library === null) {
                 continue;
             }
-            const position = this.packages.count;
+            const position = this.packages.len();
             this.places.set(row.instance, position);
-            this.packages.add(move(library));
-            found.add(position);
+            this.packages.push(move(library));
+            found.push(position);
         }
         return move(found);
     }
@@ -158,7 +183,7 @@ export class Libraries {
 
 // The package in a folder, or `null` if it is no library of Tsonic.
 export function libraryIn(instance: string, folder: string, target: string, findings: mut<Findings>): Package | null {
-    const path = join(folder, settingsName);
+    const path = joinPath(folder, settingsName);
     if (!isFile(path)) {
         return null;
     }
@@ -191,7 +216,7 @@ function covered(name: string, specifier: string): string | null {
 
 function refusal(library: Package, specifier: string, module: string): string | null {
     for (const part of module.split("/")) {
-        if (part === ".ts" || part.isEmpty || part === "." || part === ".." || part === "..ts" || part === "...ts") {
+        if (part === ".ts" || part.isEmpty() || part === "." || part === ".." || part === "..ts" || part === "...ts") {
             return `The library ${library.instance} has no module with such a name.`;
         }
     }

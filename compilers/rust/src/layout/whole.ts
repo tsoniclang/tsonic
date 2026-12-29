@@ -13,7 +13,7 @@ import { appendRow, createList, type List, rowAt, rowCount } from "@platform/lis
 import type { Program } from "@program/rows/program";
 import { wholeBacking } from "@program/targets/control/storage";
 import type { Selection } from "@program/targets/selection/selection";
-import { lendsInput } from "./loan.js";
+import { lendsInput } from "./origins.js";
 import { tagged } from "./union.js";
 
 class Delivery implements ImplicitlyCopyable {
@@ -77,12 +77,12 @@ class Candidates {
             if (!is<Call>(call)) {
                 continue;
             }
-            const target = call.target;
+            const target = selected.index.target(caller, id, call);
             if (!is<Id<InstanceKey>>(target)) {
                 continue;
             }
             const callee = selected.bodies.instance(target);
-            if (selected.indirectCaller(callee) || selected.index.entry(target) || program.runtimeSource(target)) {
+            if (selected.indirectCaller(callee) || selected.index.entry(target)) {
                 continue;
             }
             const instance: borrow<Instance> = program.instance(target);

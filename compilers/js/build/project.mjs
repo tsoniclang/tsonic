@@ -9,10 +9,8 @@ import { fileURLToPath } from "node:url";
 export const declaredFunctions = text =>
     Array.from(text.matchAll(/^export (?:declare )?function (\w+)/gm), ([, name]) => name);
 
-const { nameAll } = await import(new URL("statements.mjs", import.meta.resolve("@tsonic/host/build")));
-
 // These are the imports of the compiler package, including its platform declarations.
-export const compilerImports = ["lang:defaults", "lang:classes", "lang:capabilities", "lang:text"];
+export const compilerImports = ["lang:defaults", "lang:classes", "lang:capabilities", "common:prelude"];
 
 function importsOf(api, project, instance, list) {
     const file = "tsonic.json";
@@ -26,12 +24,17 @@ function importsOf(api, project, instance, list) {
     }
 }
 
-// Makes a project from sources { instance, module, bytes, named, autoImport? }.
-// Only a programmatic reader supplies named rows. Authored bytes carry their own contracts.
+// Makes a project from sources { instance, module, bytes, autoImport? }.
+// Authored bytes carry their own contracts.
 //   source(instance, module)      the source of a path, or null
 //   library(instance, specifier)  the source that a name means, or null
 //   others(project, rows)         answers the names that are left
-export async function collect(api, application, roots, { source = () => null, library = () => null, others }) {
+export async function collect(
+    api,
+    application,
+    roots,
+    { source = () => null, library = () => null, others, slots = null },
+) {
     const project = api.createProject(application),
         added = new Set();
     api.limitSource(project, 4096, 64 * 1024 * 1024, 4_000_000, 200);
@@ -39,9 +42,10 @@ export async function collect(api, application, roots, { source = () => null, li
     api.limitEvaluation(project, 10_000_000, 256, 32 * 1024 * 1024);
     if (others) {
         api.nativeEnding(project, ".js");
+        api.nativeSlots(project, slots);
     }
     const configured = new Set();
-    const add = ({ instance, module, bytes, named, autoImport }) => {
+    const add = ({ instance, module, bytes, autoImport, targets = ["js"], shared }) => {
         if (!configured.has(instance)) {
             configured.add(instance);
             if (autoImport !== undefined) {
@@ -54,14 +58,24 @@ export async function collect(api, application, roots, { source = () => null, li
         }
         added.add(key);
         api.addModule(project, instance, module, bytes);
-        if (named !== null) {
-            const rows = named.map(([name, facts]) => ({ name, facts, id: instance + "/" + module + "#" + name }));
-            nameAll(api, project, { instance, module }, bytes.toString("utf8"), rows);
+        // This bootstrap builds the JavaScript command. No other backend is selected here.
+        api.useTarget(project, instance, module, "js");
+        for (const name of targets) {
+            api.offerTarget(project, instance, module, false, name);
+        }
+        if (shared) {
+            api.shareModule(project);
         }
     };
     for (const row of roots) {
         add(row);
         api.addRoot(project, row.instance, row.module);
+    }
+    if (library.drivers) {
+        for (const { slot, row, exported } of library.drivers()) {
+            add(row);
+            api.addDriver(project, slot, row.instance, row.module, exported);
+        }
     }
     const answer = ({ instance, specifier, path }) => {
         const found = path === null ? library(instance, specifier) : source(instance, path);
@@ -74,6 +88,9 @@ export async function collect(api, application, roots, { source = () => null, li
         add(found);
         if (path === null) {
             api.mapModule(project, instance, specifier, found.instance, found.module);
+            for (const name of found.targets ?? ["js"]) {
+                api.offerTarget(project, instance, specifier, true, name);
+            }
         }
         return true;
     };
@@ -109,7 +126,7 @@ export function accepted(api, project) {
     throw new Error(
         rows.length > 0
             ? rows.map(row => row.filter(part => part !== null).join(" ")).join("\n")
-            : JSON.stringify(issue ?? limit),
+            : JSON.stringify(issue ?? limit, (_, value) => (typeof value === "bigint" ? value.toString() : value)),
     );
 }
 

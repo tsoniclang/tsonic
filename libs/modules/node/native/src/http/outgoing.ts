@@ -7,7 +7,7 @@ import { setImmediate } from "js:timers";
 import { responseDate } from "./clock";
 import { Payload, Reply as Defaults, answer, outgoing } from "common:network/write";
 import { Turns } from "common:network/turns";
-import { acquire } from "./agent";
+import { acquire, Lease } from "./agent";
 import { Exchange, fire, premature } from "./handles";
 import { Headers, validateHeaderNameStrict } from "./headers";
 import { reason } from "./tables";
@@ -249,27 +249,29 @@ export class Writer {
             throw premature();
         }
         let guard = this.packet.lock();
-        if (guard.value.ended) {
+        let packet: mut<Packet> = guard.value;
+        if (packet.ended) {
             if (final) {
                 throw new Error("ERR_STREAM_ALREADY_FINISHED: HTTP message ended");
             }
             throw new Error("ERR_STREAM_WRITE_AFTER_END: HTTP message ended");
         }
         let result = new Batch(final);
-        const code = guard.value.code;
+        const code = packet.code;
         const omit = this.omit(code);
-        if (!guard.value.sent) {
-            result.head = this.start(guard.value, final, data.len(), omit);
+        if (!packet.sent) {
+            result.head = this.start(packet, final, data.len(), omit);
         } else {
-            result.head = replace(guard.value.pending, []);
+            result.head = replace(packet.pending, []);
         }
         if (!omit && data.len() > 0) {
-            result.body = guard.value.payload.piece(move(data));
+            result.body = packet.payload.piece(move(data));
         }
         if (final) {
-            guard.value.ended = true;
+            packet.ended = true;
             if (!omit) {
-                result.tail = guard.value.payload.end(guard.value.trailers);
+                const trailers = replace(packet.trailers, []);
+                result.tail = packet.payload.end(trailers);
             }
         }
         return move(result);
@@ -295,10 +297,11 @@ async function send(
         }
         let wire = exchange.value.wire();
         if (wire === null) {
-            if (exchange.value.lease === null) {
+            const lease: borrow<Rc<Lease> | null> = exchange.value.lease;
+            if (lease === null) {
                 throw premature();
             }
-            const connection = await acquire(exchange.value.lease.clone());
+            const connection = await acquire(lease.clone());
             exchange.value.attach(connection);
             wire = move(connection);
         }

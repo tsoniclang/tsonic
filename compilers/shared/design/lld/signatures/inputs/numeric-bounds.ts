@@ -1,6 +1,9 @@
 /** [lld]
- * Data and work: Before forming layouts, find numeric bounds and Plain requirements and mark these parameters as
- *   having no loans
+ * Data and work: Mark scalar parameters, Plain parameters and independent operator results
+ * before forming loan layouts. A short operator bound names its own parameter as result.
+ * Follow parentheses, aliases and their defaults to the result parameter. Do not descend
+ * into the arguments of a constructed result. Neither input gains a loan restriction by
+ * being an operand.
  * Excludes: reporting a union that is no such bound
  */
 

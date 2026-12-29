@@ -148,11 +148,10 @@ export function fixtureCarrier(type: TypeId): Carrier | null {
 
 export function fixtureDriver(): Driver {
     return new Driver(
-        new DriverBodies(new Id<InstanceKey>(0), null),
+        new DriverBodies(new Id<InstanceKey>(0), null, null, null),
         foreignType,
         new Id<ExternalKey>(0),
         new Id<ExternalKey>(1),
-        new Id<ExternalKey>(2),
     );
 }
 
@@ -596,10 +595,10 @@ export function validDriverAndConditions(): boolean {
     if (type === null || !type.same(foreignType)) {
         return false;
     }
-    if (!validDriverIds(driver, 1, 3, 14) || validDriverIds(driver, 0, 3, 14)) {
+    if (!validDriverIds(driver, 1, 2, 14) || validDriverIds(driver, 0, 2, 14)) {
         return false;
     }
-    if (validDriverIds(driver, 1, 2, 14) || validDriverIds(driver, 1, 3, 13)) {
+    if (validDriverIds(driver, 1, 1, 14) || validDriverIds(driver, 1, 2, 13)) {
         return false;
     }
     if (!validDriverIds(noDriver, 0, 0, 0)) {

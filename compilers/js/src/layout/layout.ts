@@ -1,6 +1,7 @@
+import { carrierWord } from "@types/rows/carrier";
 import { Id } from "@base/identity/id";
 import { type Uint32Vector, zeros } from "@base/identity/uint32-vector";
-import { libraryWord, libraryError } from "@names/declarations/standard";
+import { libraryError } from "@names/declarations/standard";
 import { type borrow, is, move, type origins, type uint32 } from "@platform/core";
 import { storage, type StorageUses } from "@program/targets/selection/storage";
 import type { Outside } from "@program/types/outside";
@@ -24,7 +25,12 @@ function countedTypes(program: Program, shapes: Shapes): Uint32Vector {
             continue;
         }
         const shape = shapes.at(type);
-        if (!is<ResourceShape>(shape) || shape.library.same(libraryWord) || shape.library.same(libraryError)) {
+        const carrier = program.types.carrier(type);
+        if (
+            !is<ResourceShape>(shape) ||
+            (carrier !== null && carrierWord.same(carrier.kind)) ||
+            shape.library.same(libraryError)
+        ) {
             continue;
         }
         own.replace(position, 1);
@@ -35,6 +41,7 @@ function countedTypes(program: Program, shapes: Shapes): Uint32Vector {
 // How a program is represented in JavaScript. It is computed once, before any body is emitted.
 export class Layout {
     readonly test: boolean;
+    readonly selection: borrow<Selection, selection>;
     readonly bodies: borrow<BodyList, selection>;
     readonly shapes: Shapes;
     readonly tags: Tags;
@@ -48,6 +55,7 @@ export class Layout {
 
     // `worker`: the output runs in a worker, so other threads can exist.
     constructor(program: Program, selection: Selection, worker: boolean, test: boolean) {
+        this.selection = selection;
         this.test = test;
         this.storage = storage(program, selection);
         const bodies: borrow<BodyList> = selection.bodies;

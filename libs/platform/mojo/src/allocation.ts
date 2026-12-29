@@ -16,13 +16,17 @@ attr(
         ],
     }),
     {
-        constructor: native({
-            thread: "any",
-            fails: true,
-            reenters: false,
-            requires: { text: "Arrange one take followed by one release. Keep both owners independently valid." },
-        }),
+        constructor: [
+            native({
+                thread: "any",
+                fails: true,
+                reenters: false,
+                requires: { text: "Arrange one take followed by one release. Keep both owners independently valid." },
+            }),
+            { header: native({ keeps: true, calls: [] }), value: native({ keeps: true, calls: [] }) },
+        ],
         header: native({
+            callsThroughResult: "none",
             thread: "any",
             receiver: { escapes: "result" },
             fails: false,
@@ -30,6 +34,7 @@ attr(
             requires: { text: "Keep the header live and unchanged throughout the loan." },
         }),
         value: native({
+            callsThroughResult: "none",
             thread: "any",
             receiver: { escapes: "result" },
             fails: false,
@@ -38,12 +43,16 @@ attr(
         }),
         ptrEq: native({ thread: "any", requires: "nothing", fails: false, reenters: false }),
         take: native({
+            callsThroughResult: "none",
+            receiver: { escapes: "no" },
             thread: "any",
             fails: false,
             reenters: false,
             requires: { text: "Take the live payload exactly once after its last loan. Leave the header live." },
         }),
         release: native({
+            callsThroughResult: "none",
+            receiver: { escapes: "no" },
             thread: "any",
             fails: false,
             reenters: false,
@@ -58,6 +67,6 @@ export declare class Allocation<H, T>
     header(): borrow<H, this>;
     value(): borrow<T, this>;
     ptrEq(other: Allocation<H, T>): boolean;
-    take(): T;
-    release(): H;
+    take(): origins<T, never>;
+    release(): origins<H, never>;
 }

@@ -1,5 +1,13 @@
 import { coversCondition } from "../../source/conditions.js";
-import type { Item, Items } from "../../source/items.js";
+import {
+    type Item,
+    type Items,
+    bindingClass,
+    bindingConstructor,
+    bindingMethod,
+    bindingFunction,
+    bindingStatic,
+} from "../../source/items.js";
 import {
     Fails,
     InputThread,
@@ -18,13 +26,14 @@ import { issueEXTERNAL02 } from "../../diagnostics/codes.js";
 import { chargeRelation } from "../../diagnostics/dimensions.js";
 import { Finding } from "../../diagnostics/finding.js";
 import type { Reports } from "../../diagnostics/reports.js";
-import type { DeclarationId } from "../../names/declarations/declaration.js";
-import { ClassValue, Family } from "../../names/declarations/symbol.js";
+import { type DeclarationId, spelling } from "../../names/declarations/declaration.js";
+import { routineStaticMethod } from "../../syntax/tokens/declaration-roles.js";
+import { ClassValue, Family, NativeValue } from "../../names/declarations/symbol.js";
 import type { Bindings } from "../../names/resolution/scopes.js";
 import { type borrow, is, type mut, type uint32 } from "../../platform/core.js";
 import type { ExternalRules, ParameterRule } from "../../source/external.js";
 import { AllowedNumber, AllowedText, AllowedTruth, type AllowedValue, type Write } from "../../source/facts.js";
-import { Constructor, Routine } from "../../syntax/nodes/declaration.js";
+import { Constructor, Field, Routine } from "../../syntax/nodes/declaration.js";
 import { externalClass } from "../../syntax/nodes/production.js";
 import type { Headers } from "../contracts/completed.js";
 import { CallableHeader, ClassHeader } from "../types/publication.js";
@@ -311,6 +320,113 @@ function pairedMember(bindings: Bindings, id: DeclarationId): boolean {
     return is<Constructor | Routine>(data);
 }
 
+// A shape has no source-level type. Match only the ABI facts supplied
+// by the reader, before publishing any external id.
+function nativeCallable(
+    bindings: mut<Bindings>,
+    headers: Headers,
+    id: DeclarationId,
+    owner: uint32 | null,
+    reference: uint32 | null,
+): boolean {
+    const syntax = bindings.syntax();
+    const data = syntax.production(bindings.definition(id));
+    let kind = bindingFunction;
+    let target = reference;
+    const slots = syntax.items.slots;
+    let receiver: ClassHeader | null = null;
+    if (is<Constructor>(data)) {
+        if (owner === null) {
+            return false;
+        }
+        kind = bindingConstructor;
+        target = syntax.items.nativeMember(owner, "constructor", false);
+    } else if (is<Routine>(data)) {
+        if (owner !== null) {
+            let shared = data.modifiers.role.same(routineStaticMethod);
+            if (!shared && slots !== null) {
+                const parent = bindings.parent(id);
+                const header = parent === null ? null : headers.at(parent);
+                if (
+                    is<ClassHeader>(header) &&
+                    header.rule !== null &&
+                    slots.explicitReceiver(header.rule.category, header.rule.runtime)
+                ) {
+                    receiver = header;
+                    shared = true;
+                }
+            }
+            kind = shared ? bindingStatic : bindingMethod;
+            target = syntax.items.nativeMember(owner, spelling(syntax, bindings.nameNode(id)), shared);
+        } else {
+            const site = bindings.nativeReference(id);
+            if (site !== null) {
+                const form = syntax.production(site);
+                if (is<Member>(form)) {
+                    if (reference === null) {
+                        return false;
+                    }
+                    kind = bindingStatic;
+                    target = syntax.items.nativeMember(reference, spelling(syntax, form.name.of(site)), true);
+                }
+            }
+        }
+    } else {
+        return false;
+    }
+    if (target === null) {
+        return false;
+    }
+    const source = headers.at(id);
+    if (!is<CallableHeader>(source) || source.external === null) {
+        return false;
+    }
+    const types = headers.types();
+    const signature = source.signature;
+    const count = types.parameterCount(signature);
+    let arity = count;
+    if (slots !== null) {
+        if (receiver !== null) {
+            const access = source.receiver;
+            if (access === null) {
+                return false;
+            }
+            arity += 1;
+            if (types.nativeKey(receiver.type, access.local(), slots)) {
+                arity += 1;
+            }
+        }
+        for (let position: uint32 = 0; position < count; position += 1) {
+            const input = types.input(signature, position);
+            if (types.nativeKey(input.type, input.access.local(), slots)) {
+                arity += 1;
+            }
+        }
+        if (types.nativeKey(types.resultType(signature), types.resultBinding(signature).access, slots)) {
+            arity += 1;
+        }
+    }
+    if (headers.rules(source.external).effects.needsExecutor) {
+        arity += 1;
+    }
+    const selected = syntax.items.nativeForm(target, arity);
+    if (selected === null || !syntax.items.binding(selected).kind.same(kind)) {
+        return false;
+    }
+    bindings.bindNative(id, selected);
+    return true;
+}
+
+function nativeReference(bindings: Bindings, id: DeclarationId): uint32 | null {
+    const ref = bindings.nativeReference(id);
+    if (ref === null) {
+        return null;
+    }
+    const form = bindings.syntax().production(ref);
+    const value = bindings.importedValue(is<Member>(form) ? form.receiver.of(ref) : ref);
+    return is<NativeValue>(value) ? value.position : null;
+}
+
 export function bindProviders(bindings: mut<Bindings>, headers: Headers, reports: mut<Reports>): boolean {
     if (!bindings.hasReferences()) {
         return true;
@@ -335,6 +451,13 @@ export function bindProviders(bindings: mut<Bindings>, headers: Headers, reports
             return refuse(bindings, id, reports);
         }
         const value = bindings.importedValue(ref);
+        if (is<NativeValue>(value)) {
+            if (!bindings.syntax().items.binding(value.position).kind.same(bindingClass)) {
+                return refuse(bindings, id, reports);
+            }
+            bindings.bindNative(id, value.position);
+            continue;
+        }
         if (!is<ClassValue>(value) || !described(bindings, value.owner)) {
             return refuse(bindings, id, reports);
         }
@@ -342,6 +465,22 @@ export function bindProviders(bindings: mut<Bindings>, headers: Headers, reports
     }
     for (let i: uint32 = 0; i < count; i += 1) {
         const id = bindings.declarationAt(i);
+        if (bindings.boundNative(id) !== null) {
+            continue;
+        }
+        const parent = bindings.parent(id);
+        const owner = parent === null ? null : bindings.boundNative(parent);
+        // Class storage is checked by checkFields. A field has no callable provider.
+        if (owner !== null && is<Field>(bindings.syntax().production(bindings.definition(id)))) {
+            continue;
+        }
+        const reference = nativeReference(bindings, id);
+        if (owner !== null || reference !== null) {
+            if (!nativeCallable(bindings, headers, id, owner, reference)) {
+                return refuse(bindings, id, reports);
+            }
+            continue;
+        }
         if (bindings.nativeReference(id) === null && !pairedMember(bindings, id)) {
             continue;
         }

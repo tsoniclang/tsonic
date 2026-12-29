@@ -1,11 +1,35 @@
 # Frames written by hand in the form of the generated ones: tasks, sequences, closing.
-from tsonic_runtime.block import Address, placeat
+from tsonic_runtime.block import Address
 from tsonic_runtime.fault import Failure
 from tsonic_runtime.frame import (
-    Answer, AsyncSequence, Base, Keep, Step, Stepped, Suspended, Task, answers, arrived, asks, closeframe, endsequence, finish, makeframe, nextitem,
+    AsyncSequence, Base, Keep, Step, Stepped, Suspended, Task, arrived, asks, closeframe,
+    endsequence, headat, makeframe, nextitem, pollframe, taketask,
     received, runframe, stepends, stepitem, stepwaits, takeitem, waits,
 )
-from tsonic_runtime.loop import Loop, endprogram
+from std.memory import ArcPointer
+
+
+@fieldwise_init
+struct Owner(Movable):
+    var discarded: ArcPointer[Int]
+
+
+struct Signal(Suspended):
+    comptime Executor = Owner
+    comptime StepInput = Owner
+    var base: Base[NoneType]
+
+    def __init__(out self):
+        self.base = Base[NoneType]()
+
+    def step(mut self, loop: Owner) raises Failure -> Step:
+        if not self.base.head.closing:
+            self.base.value.fill(None)
+        return stepends
+
+    def drop(mut self, loop: Owner) raises Failure:
+        _ = self.base.value.take()
+        loop.discarded[] += 1
 
 
 struct Mark(Movable, not Deinitable else "planned"):
@@ -20,6 +44,8 @@ struct Mark(Movable, not Deinitable else "planned"):
 
 # async function pause(name: string): Task<string> { const m = new Mark(name); await sleep(1); return name + "!"; }
 struct Pause(Suspended):
+    comptime Executor = Owner
+    comptime StepInput = Owner
     var base: Base[String]
     var name: Keep[String]
     var m: Keep[Mark]
@@ -29,15 +55,15 @@ struct Pause(Suspended):
         self.name = Keep[String]()
         self.m = Keep[Mark]()
 
-    def step(mut self, mut loop: Loop) raises Failure -> Step:
+    def step(mut self, loop: Owner) raises Failure -> Step:
         return pausestep(self, loop)
 
 
-def pausestep(mut self: Pause, mut loop: Loop) raises Failure -> Step:
+def pausestep(mut self: Pause, loop: Owner) raises Failure -> Step:
     var resume = self.base.head.state
     if resume == 0:
         self.m.fill(Mark(self.name.at()))
-        self.base.head.inner = answers[NoneType](1, loop.sleep(1_000_000), loop, "p:1:1").leave()
+        self.base.head.inner = makeframe(Signal(), 1)
         resume = 1
     if resume == 1:
         if self.base.head.closing:
@@ -46,7 +72,7 @@ def pausestep(mut self: Pause, mut loop: Loop) raises Failure -> Step:
         if waits(self.base.head, 1):
             return stepwaits
     try:
-        received[NoneType](self.base.head, loop)
+        received[NoneType](self.base.head, loop, closeframes)
     except failure:
         self.m.take().release()
         raise failure^
@@ -56,7 +82,7 @@ def pausestep(mut self: Pause, mut loop: Loop) raises Failure -> Step:
     return stepends
 
 
-def pause(mut loop: Loop, var name: String) -> Task[String]:
+def pause(loop: Owner, var name: String) -> Task[String]:
     var frame = Pause()
     frame.name.fill(name^)
     var at = makeframe(frame^, 2)
@@ -66,6 +92,8 @@ def pause(mut loop: Loop, var name: String) -> Task[String]:
 
 # async function* names(n: int32): AsyncSequence<string> { for (let i = 0; i < n; i += 1) yield await pause("n"); }
 struct Names(Suspended):
+    comptime Executor = Owner
+    comptime StepInput = Owner
     var base: Base[String]
     var n: Keep[Int32]
     var i: Keep[Int32]
@@ -75,7 +103,7 @@ struct Names(Suspended):
         self.n = Keep[Int32]()
         self.i = Keep[Int32]()
 
-    def step(mut self, mut loop: Loop) raises Failure -> Step:
+    def step(mut self, loop: Owner) raises Failure -> Step:
         var resume = self.base.head.state
         if resume == 0:
             self.base.head.state = 1
@@ -99,7 +127,7 @@ struct Names(Suspended):
                     return stepwaits
                 resume = 0
             if resume == 0:
-                self.base.value.fill(received[String](self.base.head, loop))
+                self.base.value.fill(received[String](self.base.head, loop, closeframes))
                 self.base.head.state = 3
                 return stepitem
             if resume == 3:
@@ -111,7 +139,7 @@ struct Names(Suspended):
         return stepends
 
 
-def names(mut loop: Loop, n: Int32) -> AsyncSequence[String]:
+def names(loop: Owner, n: Int32) -> AsyncSequence[String]:
     var frame = Names()
     frame.n.fill(n)
     var at = makeframe(frame^, 3)
@@ -121,6 +149,8 @@ def names(mut loop: Loop, n: Int32) -> AsyncSequence[String]:
 
 # async function all(n: int32, stop: int32): Task<int32> { let c = 0; for await (const x of names(n)) { c += 1; if (c === stop) break; } return c; }
 struct All(Suspended):
+    comptime Executor = Owner
+    comptime StepInput = Owner
     var base: Base[Int32]
     var n: Keep[Int32]
     var stop: Keep[Int32]
@@ -134,14 +164,14 @@ struct All(Suspended):
         self.c = Keep[Int32]()
         self.rows = Keep[AsyncSequence[String]]()
 
-    def step(mut self, mut loop: Loop) raises Failure -> Step:
+    def step(mut self, loop: Owner) raises Failure -> Step:
         var resume = self.base.head.state
         if resume == 0:
             self.c.fill(0)
             self.rows.fill(names(loop, self.n.at()))
         while True:
             if resume == 0:
-                asks(self.base.head, self.rows.take().leave(), loop)
+                asks(self.base.head, self.rows.take().leave(), loop, stepframes)
                 resume = 1
             if resume == 1:
                 if self.base.head.closing:
@@ -149,21 +179,22 @@ struct All(Suspended):
                 if waits(self.base.head, 1):
                     return stepwaits
                 resume = 0
-            var found = arrived(self.base.head, loop)
+            var found = arrived(self.base.head, loop, closeframes)
             if found is None:
                 break
-            self.rows.fill(AsyncSequence[String](found.unsafe_value()))
-            var x = takeitem[String](found.unsafe_value())
+            var item = found.take()
+            self.rows.fill(AsyncSequence[String](item))
+            var x = takeitem[String](item)
             print(x)
             self.c.at() += 1
             if self.c.at() == self.stop.at():
-                self.rows.take().release(loop)
+                self.rows.take().release(loop, closeframes)
                 break
         self.base.value.fill(self.c.at())
         return stepends
 
 
-def all(mut loop: Loop, n: Int32, stop: Int32) -> Task[Int32]:
+def all(loop: Owner, n: Int32, stop: Int32) -> Task[Int32]:
     var frame = All()
     frame.n.fill(n)
     frame.stop.fill(stop)
@@ -173,10 +204,10 @@ def all(mut loop: Loop, n: Int32, stop: Int32) -> Task[Int32]:
 
 
 struct Item(Movable):
-    var releases: Pointer[Int, MutUntrackedOrigin]
+    var releases: ArcPointer[Int]
 
-    def __init__(out self, releases: Pointer[Int, MutUntrackedOrigin]):
-        self.releases = releases
+    def __init__(out self, releases: ArcPointer[Int]):
+        self.releases = releases.copy()
 
     def __deinit__(deinit self):
         self.releases[] += 1
@@ -184,11 +215,11 @@ struct Item(Movable):
 
 struct Waiting(Stepped):
     var base: Base[Item]
-    var releases: Pointer[Int, MutUntrackedOrigin]
+    var releases: ArcPointer[Int]
 
-    def __init__(out self, releases: Pointer[Int, MutUntrackedOrigin]):
+    def __init__(out self, releases: ArcPointer[Int]):
         self.base = Base[Item]()
-        self.releases = releases
+        self.releases = releases.copy()
 
     def step(mut self) raises Failure -> Step:
         if self.base.head.closing:
@@ -219,10 +250,10 @@ struct Count(Stepped):
         return stepitem
 
 
-def stepframes(at: Address, mut loop: Loop):
-    var number = placeat[UInt32](at)
+def stepframes(at: Address, loop: Owner):
+    var number = headat(at).number
     if number == 1:
-        runframe[Answer[NoneType]](at, loop)
+        runframe[Signal](at, loop)
     elif number == 2:
         runframe[Pause](at, loop)
     elif number == 3:
@@ -231,10 +262,10 @@ def stepframes(at: Address, mut loop: Loop):
         runframe[All](at, loop)
 
 
-def closeframes(at: Address, mut loop: Loop) raises Failure:
-    var number = placeat[UInt32](at)
+def closeframes(at: Address, loop: Owner) raises Failure:
+    var number = headat(at).number
     if number == 1:
-        closeframe[Answer[NoneType]](at, loop)
+        closeframe[Signal](at, loop)
     elif number == 2:
         closeframe[Pause](at, loop)
     elif number == 3:
@@ -243,43 +274,48 @@ def closeframes(at: Address, mut loop: Loop) raises Failure:
         closeframe[All](at, loop)
 
 
+def finish[T: Movable](var task: Task[T], loop: Owner) raises Failure -> T:
+    var root = task^.leave()
+    while not pollframe(root, loop, stepframes):
+        pass
+    return taketask[T](root, loop, closeframes)
+
+
 def main() raises:
-    var loop = Loop(stepframes, closeframes)
+    var loop = Owner(ArcPointer(0))
     try:
-        # Deliver the timer but close the enclosing task before its ready frame can run.
+        # Deliver the child, then close while the parent still waits for its turn.
         var queued = pause(loop, "queued")
-        var delivered: Bool
-        try:
-            delivered = loop.turn()
-        except failure:
-            queued^.release(loop)
-            raise failure^
-        queued^.release(loop)
-        if not delivered or loop.turn():
-            raise Failure("a cancelled frame remained ready", "queued")
-        print(finish(pause(loop, "a"), loop, "main:1:1"))
-        print(finish(all(loop, 3, 9), loop, "main:1:1"))
-        print(finish(all(loop, 3, 2), loop, "main:1:1"))
-        pause(loop, "b").release(loop)
-        all(loop, 3, 1).release(loop)
-        names(loop, 3).release(loop)
+        var child = headat(queued.at).inner.value()
+        stepframes(child, loop)
+        var linked = headat(child).waiter.value() == queued.at
+        var ready = headat(child).answered and not headat(queued.at).answered
+        queued^.release(loop, closeframes)
+        if not linked or not ready or loop.discarded[] != 1:
+            raise Failure("cancel a delivered child before resumption", "queued")
+        if finish(pause(loop, "a"), loop) != "a!":
+            raise Failure("lost task value", "pause")
+        if finish(all(loop, 3, 9), loop) != 3 or finish(all(loop, 3, 2), loop) != 2:
+            raise Failure("sequence length or early stop", "all")
+        pause(loop, "b").release(loop, closeframes)
+        all(loop, 3, 1).release(loop, closeframes)
+        names(loop, 3).release(loop, closeframes)
         var at = makeframe(Count(), 0)
         while True:
             var found = nextitem[Count](at)
             if found is None:
                 break
-            print(takeitem[Int](found.unsafe_value()))
+            print(takeitem[Int](found.take()))
         var other = makeframe(Count(), 0)
         _ = nextitem[Count](other)
         print(takeitem[Int](other))
         endsequence[Count](other)
-        var releases = 0
-        var pending = makeframe(Waiting(Pointer(to=releases).unsafe_origin_cast[MutUntrackedOrigin]()), 0)
-        if nextitem[Waiting](pending) is None or releases != 0:
+        var releases = ArcPointer(0)
+        var pending = makeframe(Waiting(releases), 0)
+        if nextitem[Waiting](pending) is None or releases[] != 0:
             raise Failure("the item was not waiting", "untaken")
         endsequence[Waiting](pending)
-        if releases != 1:
+        if releases[] != 1:
             raise Failure("the untaken item must end once", "untaken")
-        endprogram(loop^)
     except failure:
-        endprogram(loop^, failure^)
+        raise Error(failure.text)

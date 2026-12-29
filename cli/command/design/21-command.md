@@ -44,7 +44,11 @@ The folder in which the command runs is the package. No other folder can be name
 | --- | --- | --- | --- |
 | `main` | the module `main` | yes | yes |
 | no `main`, and functions for callers in the language of the platform, in the settings of the target | the modules of these functions | yes | yes |
-| neither: a library for Tsonic | every module that exists for the target | yes, with everything that the frontend and the descriptions can say. `emit` is not called, because there is nothing that starts. What only `emit` finds, such as an unavailable output representation, is found in an application that uses the library. | refused. Such a library is installed with its sources. |
+| A Tsonic source library with neither setting | every [public module selected for the target](#6-collecting) | yes, with everything that the frontend and the descriptions can say. `emit` is not called, because there is nothing that starts. What only `emit` finds, such as an unavailable output representation, is found in an application that uses the library. | refused. Such a library is installed with its sources. |
+
+A source library reports the public modules unavailable on the requested
+target, grouped by the missing dependency with a chain for each module.
+The command never removes an application root or a platform entry.
 
 ## 2. Results
 
@@ -69,7 +73,7 @@ A limit that was reached has no code. Its first line has the limit, what was in 
 
 For CONST04 the reason after the sentence is the message of the error. Show an empty message as `""`. Show control characters as in an excerpt of a generated text, so that a message stays on one line. The frontend has already bounded the message and chosen the place.
 
-**Codes.** Those of the frontend have their sentences in `output/messages`. Those of a target come from the target with a sentence. The command has these:
+**Codes.** Those of the frontend have their sentences in [the shared compiler](../../../compilers/shared/src/public/messages.ts). Those of a target come from the target with a sentence. The command has these:
 
 | Code | Meaning |
 | --- | --- |
@@ -79,7 +83,7 @@ For CONST04 the reason after the sentence is the message of the error. Show an e
 | FILE01 | the package is not made for this target |
 | FILE03 | all sources together have more than 64 MiB |
 | FILE04 | the output cannot be written to its place (section 7) |
-| FILE05 | a driver export required by the installed backend cannot be resolved (section 6) |
+| FILE05 | a private import required by the installed backend cannot be resolved (section 6) |
 | FILE06 | a selected foreign definition cannot be linked from its package (section 6) |
 
 A wrong `tsonic.json` of an installed library has the same codes, with the path of that file.
@@ -106,6 +110,7 @@ A wrong `tsonic.json` of an installed library has the same codes, with the path 
             metadata.ts         JSON data from a package manager or platform
             npm.ts              direct dependencies in node_modules
         project/
+            availability.ts     targets of a library source and reasons for a lost target
             collect.ts          the rounds
             question.ts         the kind of package and the names for the target
             answer.ts           an answer of the target
@@ -113,7 +118,6 @@ A wrong `tsonic.json` of an installed library has the same codes, with the path 
         output/
             place.ts            line and column of an offset
             finding.ts          a finding of the command
-            messages.ts         a sentence for each code
             report.ts           lines for findings
             json.ts             strings and lists in a target manifest
             line.ts             shell commands after a build
@@ -141,13 +145,13 @@ A wrong `tsonic.json` of an installed library has the same codes, with the path 
 | `package/metadata` | JSON objects, arrays, strings and scalar text in installed metadata and tool output | settings and interpretation of fields |
 | `package/npm` | direct dependencies, hoisted installations and package identities on every target | matching an import |
 | `package/libraries` | the Tsonic libraries of a package, and what a name means there | how a platform installs them |
+| `project/availability` | targets of each selected library source, one dependency question per source position, path and form, the import edges that remove a target and the resulting chains | typing a body or guessing from errors |
 | `project/collect` | the rounds of questions and answers, each module once | where an answer comes from |
-| `project/question` | the package's library status, open names, members and reached library folders | deciding whether the package has an entry, the answer |
+| `project/question` | the package's library status, open names, members, reached library folders and resolved source types | deciding whether the package has an entry, the answer |
 | `project/answer` | the calls of the frontend for an answer of the target, the alternatives of an omission | reading a library |
-| `project/plan` | the folders, the functions for other callers, private driver inputs and the source root of each installation | resolving imports |
+| `project/plan` | the folders, the functions for other callers, private wrapper imports and the source root of each installation | resolving imports |
 | `output/place` | the line and the column of an offset in a text | sources of the frontend, which knows them itself |
 | `output/finding` | code, path, place and sentence of a finding | the findings of the frontend |
-| `output/messages` | the sentence for each code of the frontend | codes of the command and of targets |
 | `output/report` | the lines for a result of the frontend and for findings | what a code means |
 | `output/output` | the files and links of a target, their paths, what a target refuses | writing |
 | `output/destination` | whether the place of the output is free or can be replaced, FILE04, the text of the marker | changing anything |
@@ -164,7 +168,7 @@ and reopening them around an escaped apostrophe. A relative path starting
 with a dash gets a leading `./` before quoting so it stays a path.
 A library build prints no command.
 
-**Imports.** `command` imports its own files with `./` and `../`, the frontend with `@folder/name` as the backends do, and `node:fs`, `node:path` and `node:process`. From the frontend these are `@index`, the rows in `@public/…`, the types `@program/rows/program` and `@project/project`, and `@platform/list`, `@platform/input`, `@platform/vocabulary` and `width16` of `@platform/text` for its lists, bytes, names and offsets. Nothing in `src` imports `command`. `settings` imports only `output/finding` from outside of its folder.
+**Imports.** `command` imports its own files with `./` and `../`, the frontend with `@folder/name` as the backends do, and `node:fs`, `node:path` and `node:process`. From the frontend these are `@index`, the rows in `@public/…`, the program and refusal rows in `@program/rows/program`, the types in `@project/project`, and `@platform/list`, `@platform/input`, `@platform/vocabulary` and `width16` of `@platform/text` for its lists, bytes, names and offsets. Nothing in `src` imports `command`. `settings` imports only `output/finding` from outside of its folder.
 
 ## 4. The reader for settings
 
@@ -211,12 +215,31 @@ The target writes the fields of its manifest in order. The helpers in `output/js
 
 A finding of the frontend at a place in the settings has the path `tsonic.json` and no line. `output/place` computes it from the text that the command has read.
 
+Keep the import list and slash factory together in the package settings. A slash factory is an object with exactly
+two nonempty strings, as in `"slash": {"module": "common:pattern", "export": "literal"}`. A malformed field is
+SET03 and a duplicate key follows the ordinary settings rule. Preserve each value's own span. When the first module
+of this installation enters the project, give both settings to the frontend independently. An absent import list
+does not suppress a factory. A dependency has its own settings even when its first use comes through a driver.
+Use the logical settings name `tsonic.json` within each package, so that `./grammar` names `grammar.ts` in
+that package's source root. Show the installed settings path in a diagnostic by looking up its package instance.
+
+For an input issue caused by a finding, follow the registration and rule with
+the inner site and any related site. Show the file, one-based line and column
+and the value at each site. Label a generated driver as generated.
+
+The compiler package supplies `common:prelude` through its automatic imports. Use its ordinary maps, sets and text
+operations. Where a file joins text and paths, name the path import `joinPath` to leave the text extension visible.
+Use positions belonging to the text being sliced. Keep the offsets of settings and reported places in UTF-16.
+A module enters the project on the first successful insertion of its package and logical path.
+Repeated entries in one module keep their individual export choices.
+
 ## 5. What a target gives
 
     export interface Target {
         name(): string;                                                 // "js"
         program(): string;                                              // "tsonic-js 0.3.0"
-        sourceEnding(): string;                                 // explicit source imports, e.g. ".js"
+        sourceEnding(): string;
+        slots(): NativeSlots | null;                                 // explicit source imports, e.g. ".js"
         input(content: owned<uint8[]>): InputBytes;                     // bytes for the frontend
         configure(this: mut<this>, own: mut<Fields>, plan: mut<Plan>): void;
         installed(folder: string, application: boolean): Installed[];
@@ -236,6 +259,12 @@ A finding of the frontend at a place in the settings has the path `tsonic.json` 
 | `emit` | once, if the check accepts and the package has an entry | files, findings, and the lines that say what to start next |
 | `setup` | in `new` and `help` | platform commands and project settings, one line per step, without a final newline |
 | `handbook` | in `new` and `help` | the folder of the target in the handbook |
+
+The command sets the read-only `Plan.build` once from the request before
+`configure`. It is true for `build` and false for `check`. Every `Question.build`
+carries this same value into `describe`. The target reads the plan in `emit`
+and never parses command arguments again. Both modes still validate the entire
+output and report the same refusals.
 
 After `configure`, the command decides once whether the package has an entry (section 1). It passes the package's answer to `describe` as the read-only field `Question.library`. This is true exactly when the package has neither `main` nor a function named by the target for platform callers. Only `check` reaches `describe` in that case. Otherwise both commands require emission on success.
 
@@ -258,13 +287,41 @@ entry as a checked function argument to the driver wrapper at construction
 and specialize it for the application signature. No library root acquires
 a main function. Demand only reached operations from the selected program.
 
-`Output` takes the result: `text(path, content)`, `bytes(path, content)`, `copy(path, from)` for a file that belongs to the backend, `link(path, instance)`, `uses(path)` for a file that the target has read (section 7), `next(line)`, and for what cannot be built `refuse(code, sentence)` and `refuseAt(instance, module, start, code, sentence)`. A following `relate(start)` gives the related offset in the same source for that refusal. Report it with the existing related place of the finding. A path is relative, with `/`, stays inside of the folder and comes once. Anything else is a defect of the target and ends with exit code 3. If the target refuses something, nothing is written, also if it has given files before.
+**Native bindings.** Supply the target's location key convention once with `target.slots()`
+when setting the native file ending. Return null for one slot per input and none for the result.
+After `answer.module`, pass the native implementation shape with
+`answer.binding(id, owner, name, form, arity)`. Use a unique id for each export or member and give the
+class before its members. The owner is the exported class name for a member and null for a top-level
+export. Forms are `function`, `class`, `constructor`, `method` and `static`. Follow
+[Native export identity](../../../compilers/shared/design/hld/writers.md#native-export-identity)
+for the slot count and contract. Shared checks the binding and limits it to authored `binds`.
+An ordinary source reference requires a typed description.
+
+**Source types for native readers.** In `configure` call `plan.sourceType(wrapper, key, specifier, exported)`.
+The target chooses a distinct key for each request. Resolve the ordinary package import from the installed
+wrapper. After adding its source, call `includeModule(project, instance, module)` before
+the first question. Discover its imports and re-exports in that installation in the ordinary
+source rounds, including dependencies in other packages. A missing wrapper or module gives
+FILE05 before description. This request creates no driver, entry or application mapping.
+
+In `describe`, `question.sourceType(key)` gives `instance`, `module` and `exported` for the requested binding.
+Pass those fields to `answer.referSource(local, instance, module, exported)` in the native module's description.
+The frontend resolves the export, including re-exports. Duplicate or unknown request keys are target defects.
+For example, a reader describing `Get(int*)` can use the wrapper's Pointer even if the application has no
+such import or its dependency resolves to a different installation. Searching for a class or role is ambiguous.
+
+`Output` takes the result: `text(path, content)`, `bytes(path, content)`, `copy(path, from)` for a file that belongs to the backend, `link(path, instance)`, `uses(path)` for a file that the target has read (section 7), `next(line)`, and for what cannot be built `refuse(code, sentence)` and `refuseAt(instance, module, start, code, sentence)`. Keep target refusals in their shared form. Each primary and related site has its own package instance, source and offset. Resolve each against the program modules and report the related path and place even when it belongs to another file. A refusal without a primary site belongs to the settings. A path is relative, with `/`, stays inside of the folder and comes once. Anything else is a defect of the target and ends with exit code 3. If the target refuses something, nothing is written, also if it has given files before.
+
+A target gives check notices to `Output.notice(line)`. After a successful
+check the command writes them in order after the module count. A refusal or
+a failed output check prints no success notices. Build instructions use
+`Output.next(line)` and appear only after writing the output.
 
 **A link to native files.** `output.link(path, instance)` makes a relative link at `path` to the real source root of that installation. Resolve the root from the package selected during collection. A target names the instance and cannot choose a different folder. The path beneath the link is the native source's path from this root, including every subfolder. Changing the layout of a target's files never changes the root. Nothing can have a path below a link. The command compares where it leads before the output is replaced. Without links two packages with a module `views/render` could not be told apart by a compiler that looks for modules in folders, as the one for Mojo does: with an include path for each package both would be `views.render`. With the link, the first part of the name is the package, and the files stay in place (B2).
 
 `tsonic build` writes the target files and stops. A target prints the next command as text through `next`. The user invokes the platform tools for setup, restore, compilation, publication and execution. No options are passed through. Keep platform settings in the platform manifest. Only imported type inspection can start `mojo doc`, `cargo metadata` or `rustdoc`.
 
-A target supplies files, findings and next steps through `Output`. The command alone replaces output, prints and exits. Inspect dependencies in `installed` and all imported declarations in `describe`. Link reached implementations in `emit`. A library without entries skips `emit`. [The build rules](#7-writing-the-output) govern inspection in both commands.
+A target supplies files, findings and next steps through `Output`. The command alone replaces output, prints and exits. Inspect dependencies in `installed` and all imported declarations in `describe`. Link reached implementations in `emit`. A library without entries skips `emit`. [The build rules](#7-writing-the-output) govern inspection in both commands. Both use the [shared rules for reusing native inspection documents](../../../compilers/shared/design/hld/writers.md#reusing-native-inspection-documents).
 
 - C# reads restored metadata for imports. Local sources and generated sources belong to one user project. A missing or stale imported assembly gives a finding with `dotnet build <project> -c Release` under B8. Missing restore data requires `dotnet restore <project>`.
 - Rust uses locked offline inputs. A missing crate or lockfile gives RUST_LINK with the remedy `cargo fetch`. Reuse current signatures. On a miss run Rustdoc for the required crate. Direct inspection writes only to `target/tsonic/read`. Without Rust imports, installed crate dependencies to resolve or native files, start no tool.
@@ -279,7 +336,103 @@ A target supplies files, findings and next steps through `Output`. The command a
 Register the table of each instance before emission. The writer requests `output.archive(instance, key, system, symbol)` only for an active foreign operation, for each system it builds. The system is `linux` for Linux x64 or `macos` for macOS arm64. Return the absolute real path of the checked input, or record FILE06 and return null. Protect both the selected and real paths. Cache inspection for this build by real file and machine. Distinct keys for the same file reuse its definitions. Resolve competing definitions per requested system. Do not open files for unused entries. Read `archiveUses()` from the checked program before selecting implementations. Compare each request against the declaring instance’s table. An undeclared key is SET03 at the `archive` field even on an unused declaration. Reject fields on the operation other than `archive` and `symbol` inside `foreign`.
 
 
-Mark the public shared modules of multi-target libraries for the [form check](../../../compilers/shared/design/lld/signatures/relations/portable.ts). Supply this fact for the common file of a pair and for an unreplaced shared file. Use the declared target count, package role and internal names for both installed and local libraries. An ordinary application's exports are outside this check.
+**Source library roots.** For a library with neither `main` nor selected
+platform entries, enumerate logical module paths with the package's
+`files` pattern. Select the common file or the requested target's file
+as for an import. Include each available path once unless the package
+lists it in `internal`. A public module needs no import from an index
+or application to be a root. Keep the diagnostic for an empty root set.
+The other two rows of [section 1](#1-commands) keep their own roots.
+
+**Availability.** The command owns one set of targets for each logical
+module in each installation. Start with the declared targets on which
+the file pattern selects a file. A replacement wins over the common file
+only on its target. Resolve an import relative to the selected physical
+file or by the direct dependencies of its package. The same library name
+can have a different provider on each target. Keep each resolution tied
+to its installation. A path in `internal` remains private on every target.
+Check the setting against all declared targets even for an unreached path.
+
+For a source library remove a target when an import or re-export of
+the selected implementation needs a source module absent on that target
+and present on another declared target. Repeat until no set changes.
+Start with the full sets so a cycle alone loses nothing. Retain the
+edge that explains each loss. Only the selected body contributes its
+dependencies. For a displaced common form use only the imports needed
+to establish its public contract and exported constant values. Use the frontend's source questions
+and the ordinary resolver. A native operation or an omitted binding
+is not a source module. Never infer absence from a diagnostic. An unknown
+name, a missing file on every target, a private path, ambiguous owners,
+a broken implementation and an invalid setting remain errors.
+
+Check a public root on the requested target if it survives. Otherwise
+print its chain, grouping roots by the dependency absent on this target.
+A library module with no target left is an error with its chain. An
+application retains the targets required by its settings and files.
+Importing an unavailable module gives LINK09 with its spelling, the
+targets on which it exists and the chain when an import caused the loss.
+For example, `common:process/ports` needs `platform:io`, absent on `js`.
+A source selected on one target does not require any other target.
+
+Starting at the roots, follow the ordinary source questions, including
+imports, re-exports, automatic imports and dependencies of required
+declarations and constants. An internal module reached this way has
+the same checks as any selected module. Check all selected bodies,
+including unused functions. Do not read an unrelated private body or
+request its platform bindings. A dependency missing on every target is still
+an error. Keep this choice separate from demand for generated code.
+
+The package under check or build owns comparison of its common and
+target declarations. This includes application modules. For a library
+check each declared target before distribution, even for exports that
+no current application uses. Compare the exports, overloads, constants,
+ownership, origins, effects and native promises of each pair (LINK08).
+Start from the common exports and public members. Follow aliases,
+re-exports, bounds, signature types, inferred contract facts and constant
+dependencies transitively, even through a private declaration. Include
+everything needed to prove a public representation or capability.
+A name used solely in a private field or private method of the displaced
+implementation needs no resolution on this target. A body displaced by a target implementation is never
+executed or required to link its private runtime dependencies for that
+target. Check that body on targets that select it.
+
+Mark the public common declarations of multi-target libraries for the
+[portability check](../../../compilers/shared/design/lld/signatures/relations/portable.ts).
+Use the declared target count, library role and internal module list.
+Mark the common form of a pair in the package under check and an
+unreplaced common module wherever it is selected. An application does
+not acquire library portability requirements.
+
+An installed dependency supplies one implementation of each reached
+module. This also applies to a dependency of a driver, a transitive
+dependency and a linked installation. Resolve the logical module name
+and target before collecting imports. Test for a common sibling to
+distinguish a replacement from a target-only module. When a replacement
+is selected, add only its source. Do not read the sibling as a form,
+collect its imports or check its body in the consuming program. Check
+the selected declarations, bodies, effects and native bindings as usual.
+An installed library being checked as the root owns its comparisons
+just like any other root library.
+
+Test a library with a public common module, a public target file and an
+internal helper imported only by the latter. A bad call in the helper
+fails that target alone. A second public module with a bad unused body
+fails every target on which it exists. Repeat with a re-export, a custom
+`files` pattern and an internal path that has no file on any target.
+Check that consumers still cannot import private paths.
+
+Test a library whose replacement keeps the common signature and whose
+displaced implementation depends on a different platform. An installed
+consumer must succeed without that platform. With a private WaitSet in
+the common Wake and a private Bell in its replacement, the replacing
+target must not request the WaitSet provider. Expose that type through a
+public result alias or an exported constant and require its resolution. The library check must
+reject a changed public result or constant with LINK08. Check LINK09
+for an import missing one of the importing file's targets in both roles.
+Accept a common file in a single-target package importing a module for
+that target. Also accept a common file importing one logical module
+with a separate implementation for each required target. A missing
+dependency of the selected implementation must still fail.
 
 Resolve driver inputs with the same selected target and package
 identities as ordinary imports. Protect the installation from replacement
@@ -291,8 +444,8 @@ The package of the command is the instance `project`. One round answers every op
 | Row | Found | Calls |
 | --- | --- | --- |
 | a path | only the file for all targets | `addModule`, `nameModule` |
-| | only the file of the target | the same, and `restrictModule` |
-| | both | the file of the target as above without `restrictModule`, then `addForm` with the key `/` and the path of the module, and `nameModule` with the same logical path |
+| | only the file of the target | the same |
+| | both | the file of the target as above, then `addForm` with the key `/` and the path of the module, and `nameModule` with the same logical path |
 | | none | `answerMissing` |
 | a name that a Tsonic library covers | its module | the module as above if it is new, then `mapModule` |
 | | the library has no such module, has it in `internal`, or is not made for the target | `answerUnknown` with this reason |
@@ -301,9 +454,11 @@ The package of the command is the instance `project`. One round answers every op
 
 - **Paths.** For each file, including an installed file or an inactive form, give `nameModule` the logical module, the file path relative to the source folder of its own package and the display path. Use the physical directory also for a hint about an incorrect relative import. A file and its form have the same logical path and each has its own physical path.
 - **Automatic imports.** With the first module of each package, pass a written `autoImport` array to `beginAutoImports`, then `useAmbient` for each entry with its settings span. For an omitted list send neither. The compiler resolves `lang:` internally. Refuse any package claim on that prefix.
-- **File selection.** Apply [the file selection rules](../../../docs/handbook/modules/targets.md) to the root package and every installed library. For example, on C# select `sort.csharp.ts` and load `sort.ts` as its form if present. Check matching exports (LINK08). With only a target file, mark the module as restricted (LINK09). Resolve explicit native imports of the selected source during collection, before checking the program.
-- **Source contracts.** Supply the selected module and any shared form intact. The frontend reads [native declarations](../../../docs/handbook/modules/external.md) from each and compares their checked promises. No source directive executes during collection.
-- A round without an answer ends the rounds, and so do `complete` and `stopped`. Without a finding and without a limit, `describe` then gets all open rows at once, with the folder of the package that asks for each, and the list of `spelledMembers`. The question also gives `libraries`, an ordered list of the distinct installed Tsonic packages whose modules were reached, each with its `folder` and its `instance`. The instance is the identity under which the project has its modules, so a reader passes it to [`referSource`](../../../docs/guide/frontend.md#answer-requests-for-modules) and computes none. The target can check their native prerequisites together.
+- **File selection.** Apply [the file selection rules](../../../docs/handbook/modules/targets.md) to every package. For example, on C# select `sort.csharp.ts` if present. Supply `sort.ts` as its form only for a pair in the package under check. Apply the coverage rule below to a target file without a common sibling. Resolve explicit native imports of the selected source during collection, before checking the program.
+- **Target coverage (LINK09).** Give the frontend each selected file's required targets with `useTarget` and the targets of each resolved path or name with `offerTarget`. An address is local to its importing instance. Include separate providers for the same name on disjoint targets. A common application file requires its package's targets. A common library file requires the surviving targets on which it is used. A replacement requires only its selected target, also in an installed library. Compare the two sets on every import and re-export and at each use through an automatic import. An empty difference suffices. Availability establishes neither visibility nor agreement of signatures. A missing selected implementation with proved alternatives gets `answerUnavailable`. Other misses keep their ordinary resolution errors.
+- **Coverage tests.** Check common and target bodies, two providers on disjoint targets, a re-export, an automatic import, a surviving cycle and one with a missing dependency. Check grouped omissions, a misspelling, a private dependency, an empty set and an application reaching an unavailable module through a library.
+- **Source contracts.** Supply the selected module and any form required for this package intact. The frontend reads [native declarations](../../../docs/handbook/modules/external.md) from each and compares their checked promises. No source directive executes during collection.
+- A round without an answer ends the rounds, and so do `complete` and `stopped`. Without a finding and without a limit, `describe` then gets all open rows at once, with the folder of the package that asks for each, and the list of `spelledMembers`. This sorted, unique list includes the names of members declared by source `declare class` contracts as well as names used after a dot. A reader must be able to supply every bound member even if no expression calls it. Discovery works before binding resolution, so this list is a set of candidate names, independent of import aliases. The question also gives `libraries`, an ordered list of the distinct installed Tsonic packages whose modules were reached, each with its `folder` and its `instance`. The instance is the identity under which the project has its modules, so a reader passes it to [`referSource`](../../../docs/guide/frontend.md#answer-requests-for-modules) and computes none. The target can check their native prerequisites together.
 - The compiler asks again about nothing that is described, so this happens once.
 - `checkSource` follows, unless collecting has findings of its own. It is the only place that reports findings in sources.
 
@@ -604,7 +759,7 @@ and setup instructions.
 The C# command carries `share/tsonic-csharp` with its version and runtime,
 including the generated pattern reader and the prepared SDK inspector
 `inspection/Fields.dll` alongside `inspection/Fields.cs`. The Rust wrapper carries the runtime crate
-with its versioned `Cargo.toml` and generated `pattern_reader.rs`. Each command
+with its versioned `Cargo.toml` and exact Rust sources. Each command
 package includes the frontend licence, its own `LICENSE` and the corresponding
 `NOTICE-dotnet.txt` or `NOTICE-rust.txt`. Verify the installed version.
 

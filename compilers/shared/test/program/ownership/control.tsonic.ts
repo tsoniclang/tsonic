@@ -21,7 +21,8 @@ import type { ScopeMark } from "../../../src/core/storage/marks.js";
 import { type borrow, is, move, type uint32 } from "../../../src/platform/core.js";
 import { appendRow, createList, rowAt, rowCount } from "../../../src/platform/list.js";
 import { BodyList } from "../../../src/program/rows/body-list.js";
-import { Frames, frameBody, makerOf } from "../../../src/program/targets/control/frames.js";
+import { Frames } from "../../../src/program/targets/control/frames.js";
+import { frameBody, makerOf } from "../../../src/program/targets/selection/ready.js";
 import { Stays } from "../../../src/program/targets/control/stays.js";
 import { Fillers } from "../../../src/core/bodies/fillers.js";
 import { Call } from "../../../src/core/operations/call.js";
@@ -43,7 +44,8 @@ function same(left: Answer, right: Answer): boolean {
 
 export function unknownBody(): boolean {
     const program = ticketProgram();
-    return project(program, new BodyList(program), 1, createList<Retained>()).work(new Id<Action>(0));
+    const bodies = new BodyList(program);
+    return project(program, bodies, bodies.count, createList<Retained>()).work(new Id<Action>(0));
 }
 
 export function ticketControl(mode: string): boolean {

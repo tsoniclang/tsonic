@@ -140,37 +140,10 @@ export function project(files, rows, info, options) {
             bindings.push({ module: module + ".ts", ...row });
         }
     }
-    const restore = {
-        name: "raise",
-        runtime: "failure.host",
-        result: "never",
-        fails: true,
-        reenters: false,
-        thread: supportThread,
-        inputs: [
-            word("kind", "uint32 | null"),
-            word("code", "int32 | string | null"),
-            word("message", "string"),
-            word("place", "string"),
-        ],
-    };
-    const stop = {
-        name: "stop",
-        runtime: "failure.damaged",
-        result: "never",
-        fails: false,
-        reenters: false,
-        thread: supportThread,
-        inputs: [word("message", "string")],
-    };
-    add(files, directory + "failure", info ? [restore, stop] : [stop]);
-    const facts = {
-        archives,
-        bindings,
-        restore:
-            info === null
-                ? null
-                : { module: directory + "failure.ts", ...restore, kinds: info.names, absent: 0xffffffff },
-    };
+    const imports = info ? "raise, damaged as stop" : "damaged as stop";
+    const module = directory + "failure.ts";
+    files.set(module, "export { " + imports + ' } from "platform:diagnostics";\n');
+    const restore = info ? { module, name: "raise", runtime: "failure.host", absent: 0xffffffff } : null;
+    const facts = { archives, bindings, restore };
     return facts;
 }

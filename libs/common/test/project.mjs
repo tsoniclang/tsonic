@@ -64,13 +64,16 @@ export function check(modules, roots, platform = "csharp", ambient = [], expecte
         }
     }
     const { program, issue, limit, diagnostics } = api.checkSource(p);
-    const details = JSON.stringify([
-        issue,
-        limit,
-        diagnostics
-            .map(d => [d.code, d.site.path, d.site.line + 1, d.site.column + 1, d.site.text?.slice(0, 48), d.hint])
-            .slice(0, 50),
-    ]);
+    const details = JSON.stringify(
+        [
+            issue,
+            limit,
+            diagnostics
+                .map(d => [d.code, d.site.path, d.site.line + 1, d.site.column + 1, d.site.text?.slice(0, 48), d.hint])
+                .slice(0, 50),
+        ],
+        (_, value) => (typeof value === "bigint" ? value.toString() : value),
+    );
     assert.equal(program !== null, expected === null, details);
     if (expected !== null) {
         assert.ok(

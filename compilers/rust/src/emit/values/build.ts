@@ -1,7 +1,11 @@
-import type { Id } from "@base/identity/id";
+import { fieldPath } from "../../layout/packed.js";
+import type { TypeId } from "@types/rows/type-rows";
+import { removeValue } from "../slots/space.js";
+import { Joined, Part, Separated } from "../../tree/expression.js";
+import { Id } from "@base/identity/id";
 import { IdList } from "@base/identity/list";
 import type { Begin } from "@core/operations/build";
-import { Error, type ImplicitlyCopyable, type mut, type uint32 } from "@platform/core";
+import { Error, is, type ImplicitlyCopyable, type mut, type uint32 } from "@platform/core";
 import type { Program } from "@program/rows/program";
 import { appendRow, createList, type List, rowAt, rowCount } from "@platform/list";
 import { Forms } from "../types/typing.js";
@@ -63,7 +67,7 @@ export class Fields {
             }
             let value = input.value;
             if (input.position < last) {
-                const part = tree.bindings.add(new Binding(0, "part", false, null));
+                const part = tree.bindings.add(new Binding(null, "part", false, null));
                 out.append(tree.addStatement(new Hold(part, value)));
                 value = tree.read(part);
             }
@@ -81,4 +85,57 @@ export class Fields {
             out.append(this.work.at(i));
         }
     }
+}
+
+// A constructor can fail before its last field or use the receiver as a
+// whole before returning. Keep ownership in one representation at a time.
+export function joinParts(
+    tree: mut<Tree>,
+    forms: Forms,
+    owner: Id<Binding>,
+    type: TypeId,
+    consume: boolean,
+): Id<Expression> {
+    const first = tree.bindings.at(owner).parts;
+    const fields = forms.program.fieldsOf(type);
+    if (first === null || fields === null) {
+        throw new Error("Expected separate construction fields");
+    }
+    let parts = new IdList<Initializer>();
+    for (let i: uint32 = 0; i < fields.count; i += 1) {
+        const slot = new Id<Binding>(first.position + i);
+        const input = tree.read(slot);
+        const value = removeValue(tree, input);
+        const field = initializer(tree, forms, type, i, value);
+        parts.append(tree.initializers.add(field));
+    }
+    const result = new ObjectValue(
+        forms.layout.structs.path(type),
+        tree.initializers.run(parts),
+        identity(forms.program, type),
+    );
+    const value = tree.expressions.add(result);
+    return tree.expressions.add(new Joined(owner, value, consume));
+}
+
+// A projected move leaves the remaining fields under their own duties.
+// Reopen an already assembled value before taking the selected field.
+export function separatePart(tree: mut<Tree>, forms: Forms, type: TypeId, value: Id<Expression>): Id<Expression> {
+    const part = tree.expressions.at(value);
+    if (!is<Part>(part)) {
+        return value;
+    }
+    const first = tree.bindings.at(part.owner).parts;
+    const fields = forms.program.fieldsOf(type);
+    if (first === null || fields === null) {
+        throw new Error("Expected partial object");
+    }
+    let parts = new IdList<Initializer>();
+    for (let i: uint32 = 0; i < fields.count; i += 1) {
+        const slot = new Id<Binding>(first.position + i);
+        const name = fieldPath(forms.program, forms.layout.fields, type, i);
+        const input = tree.read(slot);
+        parts.append(tree.initializers.add(new Initializer(name, input)));
+    }
+    return tree.expressions.add(new Separated(part, tree.initializers.run(parts)));
 }

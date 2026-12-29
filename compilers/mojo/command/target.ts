@@ -1,10 +1,10 @@
 // The target `mojo`.
 import { Id } from "@base/identity/id";
 import type { ModuleKey } from "@source/project";
+import type { NativeSlots } from "@index";
 import type { InputBytes } from "@platform/input";
 import { rowAt, rowCount } from "@platform/list";
 import type { Program } from "@program/rows/program";
-import type { BrokerPlan } from "@program/targets/selection/wait";
 import { Output } from "@command/output/output";
 import { shown } from "@command/package/sources";
 import { Answer } from "@command/project/answer";
@@ -15,12 +15,12 @@ import { installed } from "@command/package/npm";
 import { Installed, Target } from "@command/target";
 import { arch, platform } from "node:process";
 import { readdirSync } from "node:fs";
-import { join } from "node:path";
+import { join as joinPath } from "node:path";
 import { createOptions, selectName } from "../src/index";
 import { Refusal } from "@program/targets/refusal";
 import { emitSelected, MojoProject } from "../src/project/emission";
-import { OutputOrder, selectForOutput } from "../src/selection/exports";
-import { MojoOptions } from "../src/selection/options";
+import { OutputOrder, selectExports } from "../src/selection/exports";
+import { MojoOptions } from "../src/project/options";
 import { PackageIdentity, Reader } from "../reader/describe";
 import { input } from "../reader/bytes";
 import { pinned } from "../reader/standard";
@@ -47,6 +47,9 @@ export class Mojo implements Target {
     sourceEnding(): string {
         return ".mojo";
     }
+    slots(): NativeSlots | null {
+        return null;
+    }
     input(content: owned<uint8[]>): InputBytes {
         return input(move(content));
     }
@@ -58,7 +61,15 @@ export class Mojo implements Target {
         } else if (system === "darwin" && cpu === "arm64") {
             plan.system("macos");
         }
-        plan.requestExecutor("@tsonic/mojo");
+        const wrapper = "@tsonic/mojo";
+        plan.driver(wrapper, "launch", "common:executor/driver", "launch");
+        plan.driver(wrapper, "install", "common:tasks/install", "install");
+        plan.driver(wrapper, "frame", "common:tasks/frame", "frame");
+        plan.driver(wrapper, "report", "common:executor/loop", "reportUncaught");
+        plan.driver(wrapper, "host", "common:host-failure", "raise");
+        plan.driver(wrapper, "claim", "common:host-failure", "claim");
+        plan.driver(wrapper, "executor", "common:executor/driver", "Executor");
+        plan.sourceType(wrapper, "pointer", "common:pointers", "Pointer");
         readExports(own, plan);
     }
 
@@ -82,22 +93,23 @@ export class Mojo implements Target {
         for (const entry of plan.entries) {
             select(program, entry, options, output);
         }
-        if (output.refusals.count > 0) {
+        if (output.refusals.len() > 0) {
             return;
         }
-        const broker: borrow<BrokerPlan | null> = plan.broker;
-        const idle = broker === null ? null : broker.idle;
-        const selection = selectForOutput(program, options.entries, plan.failure, plan.executor, idle);
+        const selection = selectExports(program, options.entries);
         if (is<Refusal>(selection)) {
             return output.refuse(selection.code, selection.message);
         }
         const order = new OutputOrder(program, selection);
-        supplied(program, order, options, this.reader);
-        const archives = link(program, order, plan, options, output);
-        if (output.refusals.count > 0) {
+        supplied(program, order, options, this.reader, output);
+        if (output.refusals.len() > 0) {
             return;
         }
-        const emission = emitSelected(program, order, options, plan.failure, plan.executor, idle);
+        const archives = link(program, order, plan, options, output);
+        if (output.refusals.len() > 0) {
+            return;
+        }
+        const emission = emitSelected(program, order, options);
         const refused = emission.diagnostic;
         if (refused !== null) {
             const site = refused.site;
@@ -134,21 +146,14 @@ function write(
     packages: Slice<PackageIdentity>,
     archives: Slice<string>,
 ): void {
-    let writtenFault = false;
     for (let position: uint32 = 0; position < rowCount(project.files); position += 1) {
         const file = rowAt(project.files, position);
-        if (file.path === "tsonic_runtime/fault.mojo") {
-            writtenFault = true;
-        }
         output.text(file.path, file.text);
     }
-    const source = join(runtime(), "tsonic_runtime");
+    const source = joinPath(runtime(), "tsonic_runtime");
     for (const name of readdirSync(source)) {
-        if (writtenFault && name === "fault.mojo") {
-            continue;
-        }
         if (name.endsWith(".mojo")) {
-            output.copy(`tsonic_runtime/${name}`, join(source, name));
+            output.copy(`tsonic_runtime/${name}`, joinPath(source, name));
         }
     }
     output.text("manifest.json", manifestText(project.manifest, program(), pinned, packages));

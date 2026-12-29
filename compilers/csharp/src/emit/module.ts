@@ -17,7 +17,7 @@ import { kindVoid, kindNever } from "@types/domains/domains";
 import { Type } from "../tree/type.js";
 import { selectReady } from "./control/ready.js";
 import { plainType } from "../layout/shape.js";
-import { directIterator, frameSlots, nativeMoves } from "./control/suspend.js";
+import { directIterator, frameSlots, legalIterator, nativeMoves } from "./control/suspend.js";
 import { stepped } from "./releases/stepped.js";
 import { constants, lentConstants } from "./values/constant.js";
 import { resultType } from "../layout/loan.js";
@@ -53,9 +53,9 @@ function reserve(
     if (result === null) {
         return internal("method result", at);
     }
-    result = resultType(result, instance.signature.content.read(), instance.signature.content.owned());
+    result = resultType(result, instance.signature.content.read(), instance.signature.content.owned(), false);
     let routine = new Routine(method, result);
-    if (is<Instance>(instance) && !instance.name.isEmpty) {
+    if (is<Instance>(instance) && !instance.name.isEmpty()) {
         routine.authored = className(instance.name);
     }
     routine.sourceModule = program.site(instance.origin).module.position;
@@ -99,7 +99,7 @@ function reserve(
             );
         }
         const source = slot.name;
-        if (source !== null && source.text !== null && !source.text.isEmpty) {
+        if (source !== null && source.text !== null && !source.text.isEmpty()) {
             routine.sourceNames.set(i, className(source.text));
         }
         const actual = lists.select(layout.shapes, new Id<Slot>(i), slot, type);
@@ -107,17 +107,17 @@ function reserve(
         if (actual.union && place.mode === "") {
             place.optional = optionalName(layout.shapes, slot.type);
         }
-        routine.slots.add(place);
+        routine.slots.push(place);
     }
     for (let i: uint32 = 0; i < body.inputs.count; i += 1) {
-        routine.inputs.add(body.at<Slot>(body.inputs, i).position);
+        routine.inputs.push(body.at<Slot>(body.inputs, i).position);
     }
     for (let i: uint32 = 0; i < body.captures.count; i += 1) {
         const slot = body.at<Slot>(body.captures, i).position;
-        routine.captures.add(slot);
+        routine.captures.push(slot);
         routine.slots[slot].captured = true;
     }
-    if (is<Instance>(instance) && routine.outcome === null && !instance.name.isEmpty) {
+    if (is<Instance>(instance) && routine.outcome === null && !instance.name.isEmpty()) {
         const first =
             receiver !== null
                 ? receiver
@@ -165,7 +165,7 @@ function instanceBody(
                 nativeMoves(routine);
             }
         } else {
-            routine.iterator = !routine.caughtYield;
+            routine.iterator = legalIterator(routine);
         }
         routine.directIterator = !routine.asyncIterator && directIterator(routine);
     }
@@ -192,7 +192,7 @@ export function reserveModule(program: Program, selected: Selection, layout: mut
         if (is<Refusal>(row)) {
             return row;
         }
-        tree.methods.add(move(row));
+        tree.methods.push(move(row));
     }
     const badData = constants(program, selected, layout, tree);
     if (badData !== null) {
@@ -222,13 +222,13 @@ export function emitModule(
     if (jobs !== null) {
         return jobs;
     }
-    for (let i: uint32 = 0; i < tree.adapters.count; i += 1) {
+    for (let i: uint32 = 0; i < tree.adapters.len(); i += 1) {
         if (missingReceiver(choices, tree.adapters[i])) {
             tree.adapters[i].impossible = true;
         }
     }
     const bodies: borrow<BodyList> = selected.bodies;
-    for (let i: uint32 = 0; i < tree.methods.count; i += 1) {
+    for (let i: uint32 = 0; i < tree.methods.len(); i += 1) {
         const method = tree.methods[i].method;
         const issue =
             method < bodies.instances
@@ -268,18 +268,18 @@ function instanceEntry(row: Routine, id: uint32): boolean {
     const input = row.slots[id];
     if (
         row.symbol !== null ||
-        row.captures.count !== 0 ||
-        row.kept.has(id) ||
+        row.captures.len() !== 0 ||
+        row.kept.contains(id) ||
         input.type.indirect ||
-        (input.type.storage() && (row.constructs || input.mode.isEmpty)) ||
+        (input.type.storage() && (row.constructs || input.mode.isEmpty())) ||
         row.result.address ||
         (row.constructs && row.result.storage()) ||
         row.outcome !== null ||
-        row.cells.count !== 0
+        row.cells.len() !== 0
     ) {
         return false;
     }
-    if (!row.constructs && input.mode.isEmpty) {
+    if (!row.constructs && input.mode.isEmpty()) {
         return false;
     }
     for (const item of row.nodes) {
@@ -302,25 +302,49 @@ function instanceEntry(row: Routine, id: uint32): boolean {
 function entries(selected: Selection, tree: Tree): Set<uint32> {
     let separate = new Set<uint32>();
     for (let i: uint32 = 0; i < rowCount(selected.entries); i += 1) {
-        separate.add(selected.bodies.instance(rowAt(selected.entries, i).instance));
+        separate.insert(selected.bodies.instance(rowAt(selected.entries, i).instance));
     }
     for (const table of tree.dispatches) {
         for (const id of table.targets) {
-            separate.add(id);
+            separate.insert(id);
         }
     }
     return move(separate);
 }
 
+// CLR signatures do not include the return type, readonly receiver or
+// erased type arguments. A ref and an in input also occupy the same slot.
+function memberKey(row: Routine, receiver: uint32): string {
+    let inputs: string[] = [];
+    if (!row.executor.isEmpty()) {
+        inputs.push(row.executor);
+    }
+    for (const slot of row.inputs) {
+        if (slot === receiver) {
+            continue;
+        }
+        const variable = row.slots[slot];
+        const name = variable.type.keyword;
+        inputs.push(variable.mode.isEmpty() ? name : row.kept.contains(slot) ? `Loan<${name}>` : `&${name}`);
+    }
+    const member = row.constructs ? ".ctor" : row.authored;
+    return `${row.slots[receiver].type.keyword}.${member}(${inputs.join(",")})`;
+}
+
 export function selectMembers(selected: Selection, tree: mut<Tree>, main: uint32 | null): void {
     const separate = entries(selected, tree);
     ordinary(tree, separate, main);
-    for (let i: uint32 = 0; i < tree.methods.count; i += 1) {
+    let members = new Set<string>();
+    for (let i: uint32 = 0; i < tree.methods.len(); i += 1) {
         const id = tree.methods[i].receiver;
         if (id === null) {
             continue;
         }
-        if (separate.has(tree.methods[i].method) || !instanceEntry(tree.methods[i], id)) {
+        if (
+            separate.contains(tree.methods[i].method) ||
+            !instanceEntry(tree.methods[i], id) ||
+            !members.insert(memberKey(tree.methods[i], id))
+        ) {
             tree.methods[i].receiver = null;
             tree.methods[i].constructs = false;
         }

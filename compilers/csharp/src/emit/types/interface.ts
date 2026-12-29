@@ -19,7 +19,7 @@ export function delivery(
     if (result === null) {
         return null;
     }
-    result = resultType(result, signature.content.read(), signature.content.owned());
+    result = resultType(result, signature.content.read(), signature.content.owned(), false);
     let row = new Dispatch(type, result);
     row.slot = slot;
     for (let i: uint32 = 1; i < signature.inputs.count; i += 1) {
@@ -29,9 +29,9 @@ export function delivery(
             return null;
         }
         const bits = scalarInput(field, program.types.binding(signature.origins), true, i);
-        row.inputs.add(parameter(field, input.content, 0, bits));
+        row.inputs.push(parameter(field, input.content, 0, bits));
     }
-    if (!choices.deliveries.has(type)) {
+    if (!choices.deliveries.containsKey(type)) {
         return move(row);
     }
     for (const index of choices.deliveries[type]) {
@@ -43,8 +43,8 @@ export function delivery(
         if (concrete === null) {
             return null;
         }
-        row.receivers.add(new Receiver(index, concrete, mode(first.content)));
-        row.targets.add(id.position);
+        row.receivers.push(new Receiver(index, concrete, mode(first.content, concrete.interior)));
+        row.targets.push(id.position);
     }
     return move(row);
 }

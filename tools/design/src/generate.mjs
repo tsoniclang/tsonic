@@ -1,9 +1,20 @@
 import { existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { dirname, join, posix } from "node:path";
 import ts from "typescript";
+import { children } from "./contract.mjs";
 import * as prettier from "prettier";
 import options from "../../../prettier.config.mjs";
-import { attribute, checkDesignDirectory, exposed, files, fn, target, tree, visible } from "./tree.mjs";
+import {
+    attribute,
+    checkDesignDirectory,
+    exposed,
+    fn,
+    sourceFiles,
+    sourceTree,
+    target,
+    tree,
+    visible,
+} from "./tree.mjs";
 
 export const stub = 'export function design(): never { throw new Error("This is a design."); }';
 
@@ -22,7 +33,7 @@ function executions({ parsed, checker }) {
             const expression = ts.isPropertyAccessExpression(node.expression) ? node.expression.name : node.expression;
             for (const d of target(checker, expression)?.declarations ?? []) {
                 if (ts.isClassDeclaration(d)) {
-                    for (const member of d.members) {
+                    for (const member of children(d)) {
                         if (ts.isConstructorDeclaration(member) || ts.isPropertyDeclaration(member)) {
                             add(member);
                         }
@@ -41,7 +52,7 @@ function executions({ parsed, checker }) {
             if (result && ts.isTypeReferenceNode(result)) {
                 for (const def of target(checker, result.typeName)?.declarations ?? []) {
                     if (ts.isClassDeclaration(def)) {
-                        for (const member of def.members) {
+                        for (const member of children(def)) {
                             if (
                                 ts.isPropertyDeclaration(member) &&
                                 member.type &&
@@ -58,7 +69,7 @@ function executions({ parsed, checker }) {
     }
     for (const file of parsed.values()) {
         storage(file);
-        for (const s of file.statements) {
+        for (const s of children(file)) {
             if (ts.isVariableStatement(s)) {
                 visit(s);
             }
@@ -112,7 +123,9 @@ function surface(file, kept) {
                     note(c);
                 }
             });
-            const members = node.members.filter(m => visible(m) || kept.has(m)).map(member);
+            const members = children(node)
+                .filter(m => visible(m) || kept.has(m))
+                .map(member);
             declarations.set(
                 node,
                 ts.factory.updateClassDeclaration(
@@ -128,7 +141,7 @@ function surface(file, kept) {
             declarations.set(node, member(node));
         }
     }
-    for (const node of file.statements) {
+    for (const node of children(file)) {
         if (ts.isImportDeclaration(node)) {
             continue;
         }
@@ -191,7 +204,7 @@ function render({ file, declarations, needsStub, used }) {
         const prefix = posix.relative(posix.dirname(file.fileName), ".") || ".";
         lines.push(`import { design } from "${prefix}/design.js";`);
     }
-    for (const n of file.statements) {
+    for (const n of children(file)) {
         let node = declarations.get(n);
         if (ts.isImportDeclaration(n)) {
             const clause = n.importClause,
@@ -225,7 +238,7 @@ function render({ file, declarations, needsStub, used }) {
 
 export async function generate(source, design) {
     checkDesignDirectory(design);
-    const model = tree(files(source));
+    const model = tree(sourceFiles(sourceTree(source)));
     if (model.parsed.has("design.ts")) {
         throw Error("design.ts is reserved for the design stub");
     }

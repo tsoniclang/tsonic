@@ -2,9 +2,9 @@ import { invalidRange, is, isUint32, move, type mut, type uint32 } from "@platfo
 import { appendRow, createList, type List, rowAt, rowCount } from "@platform/list";
 import type { Program } from "@program/rows/program";
 import { emitProject, type MojoEmission } from "./project/emission.js";
-import { conversionOf, Needs, TypeBound, TypeLink } from "./selection/links.js";
+import { conversionOf, TypeBound, TypeLink } from "./selection/links.js";
 import { type ExternalSite, externalSites, type ExternalType, externalTypes } from "./selection/native.js";
-import { MojoOptions } from "./selection/options.js";
+import { MojoOptions } from "./project/options.js";
 
 // For a caller in JavaScript: positions and texts, and objects that another function of this file returned.
 
@@ -36,7 +36,7 @@ export function externalClasses(program: Program): List<ExternalType> {
 }
 
 // The function of Mojo behind the one with this id. The module is a path of names with points between them, and `owner` is empty or the
-// struct of a method. Its conversions follow with `linkValue`, and what else it needs with `linkNeeds`.
+// struct of a method. Its conversions follow with `linkValue`, and its failure behavior with `linkNeeds`.
 export function linkFunction(options: mut<MojoOptions>, id: string, module: string, owner: string, name: string): void {
     options.links.add(id, module, owner === "" ? null : owner, name);
 }
@@ -54,9 +54,8 @@ export function linkCallback(options: mut<MojoOptions>, input: uint32, module: s
     options.links.callback(input, new TypeLink(module, trait));
 }
 
-// Whether the last function raises, whether it has the loop as an input, and the struct with its state, or an empty text.
-export function linkNeeds(options: mut<MojoOptions>, raises: boolean, looped: boolean, state: string): void {
-    options.links.needs(new Needs(raises, looped, state === "" ? null : state));
+export function linkNeeds(options: mut<MojoOptions>, raises: boolean): void {
+    options.links.needs(raises);
 }
 
 // A trait of the native struct itself.

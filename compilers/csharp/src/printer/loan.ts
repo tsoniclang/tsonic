@@ -8,7 +8,7 @@ export function retainedPlace(symbols: Symbols, value: Reference): string {
         ? `global::Tsonic.Runtime.Loan.Of(static () => ref ${symbols.constants.get(value.slot) ?? `M0.C${value.slot}.Storage`})`
         : `loan${value.slot}`;
     let choice = "";
-    for (let i: uint32 = 0; i < value.fields.count; i += 1) {
+    for (let i: uint32 = 0; i < value.fields.len(); i += 1) {
         const part = value.fields[i];
         const name = part.name;
         const n = part.position ?? 0;
@@ -16,6 +16,8 @@ export function retainedPlace(symbols: Symbols, value: Reference): string {
         const type = part.armType;
         if (name === "object") {
             place = `${place}.Value.Place<${symbols.product(n)}>()`;
+        } else if (name === "cell") {
+            place = `global::Tsonic.Runtime.Loan.Field(${place}, static cell => ref cell.Value.Value)`;
         } else if (name === "Value") {
             place += ".Value";
         } else if (name === "payload" && type !== null) {
@@ -44,7 +46,7 @@ export function retainedPlace(symbols: Symbols, value: Reference): string {
             place = part.inline
                 ? `global::Tsonic.Runtime.Loan.Index(${place}.Source, ${key}, static (p, n) => ref p.Value.Data[(int)n])`
                 : `global::Tsonic.Runtime.Loan.Index(${place}.Value, ${key}, static (p, n) => ref p.Element(n))`;
-        } else if (name === "Data" && i + 1 < value.fields.count && value.fields[i + 1].name === "a") {
+        } else if (name === "Data" && i + 1 < value.fields.len() && value.fields[i + 1].name === "a") {
             i += 1;
             place = `global::Tsonic.Runtime.Loan.Field(${place}, static p => ref p.Value.Data.a${value.fields[i].position ?? 0})`;
         } else if (name === "Data") {

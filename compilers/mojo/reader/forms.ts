@@ -48,13 +48,13 @@ function noForm(type: TypeText): Omission {
 
 // Whether a value of the type is copied like a number.
 function plain(type: TypeText): boolean {
-    return type.name !== "String" && type.name !== "StringSpan" && type.inputs.count === 0;
+    return type.name !== "String" && type.name !== "StringSpan" && type.inputs.len() === 0;
 }
 
 // The types that are the same on both sides, and `null` for every other one.
 function same(type: TypeText): string | null {
     const name = type.name;
-    if (type.inputs.count === 0) {
+    if (type.inputs.len() === 0) {
         if (name === "Bool") {
             return "boolean";
         }
@@ -62,7 +62,7 @@ function same(type: TypeText): string | null {
             return "string";
         }
         if (has(wholeNumbers, name) || has(floats, name)) {
-            return name.lower();
+            return name.toLowercase();
         }
         return null;
     }
@@ -71,13 +71,13 @@ function same(type: TypeText): string | null {
         return null;
     }
     const around = inside.endsWith("| null") ? `(${inside})` : inside;
-    if (name === "List" && type.inputs.count === 1) {
+    if (name === "List" && type.inputs.len() === 1) {
         return `${around}[]`;
     }
-    if (name === "Array" && type.inputs.count === 2) {
+    if (name === "Array" && type.inputs.len() === 2) {
         return `${around}[${type.inputs[1].name}]`;
     }
-    return name === "Optional" && type.inputs.count === 1 && !inside.endsWith("| null") ? `${inside} | null` : null;
+    return name === "Optional" && type.inputs.len() === 1 && !inside.endsWith("| null") ? `${inside} | null` : null;
 }
 
 // A whole number of Mojo is another type than the one with 64 bits.
@@ -95,10 +95,10 @@ export function acceptsSpan(type: TypeText, parameters: DocParameter[], mutable:
     if (type.name !== "Span" && type.name !== alias) {
         return false;
     }
-    if (type.inputs.count === 1) {
+    if (type.inputs.len() === 1) {
         return !mutable || type.name === alias;
     }
-    if (type.inputs.count !== 2) {
+    if (type.inputs.len() !== 2) {
         return false;
     }
     const origin = type.inputs[1].name;

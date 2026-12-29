@@ -2,7 +2,19 @@
 -- package.json
 { "type": "module" }
 -- tsonic.json
-{ "main": "src/main.ts", "targets": ["js", "cil"], "native": "{target}/{path}" }
+{ "main": "src/main.ts", "targets": ["js", "cil"] }
+-- src/main.ts
+import { now } from "./clock/bell";
+export function main(): void {
+    now();
+}
+-- src/clock/bell.ts
+import { attr, native } from "lang:attributes";
+attr(native({ fails: false, reenters: false, thread: "any", requires: "nothing" }));
+export declare function now(): float64;
+$ check
+! src/main.ts:3:5 JS_PROVIDER now has no JavaScript provider
+= 1
 -- src/main.ts
 import { Bell, now } from "./clock/bell";
 export function main(): void {
@@ -11,39 +23,37 @@ export function main(): void {
     Bell.all(now());
 }
 -- src/clock/bell.ts
+import { Bell as HostBell, now as hostNow } from "../js/clock/bell.js";
+import { Copy } from "lang:capabilities";
 import { attr, native } from "lang:attributes";
-attr(native({ category: "handle", identity: true }), {
-    constructor: [native({ fails: false, thread: "any", requires: "nothing" }), { sound: native({ escapes: "no" }) }],
-    ring: native({ fails: false, thread: "any", requires: "nothing", receiver: { escapes: "no" } }),
-    all: native({ fails: false, thread: "any", requires: "nothing" })
+attr(native({ binds: HostBell, category: "handle", identity: true }), {
+    constructor: [native({ fails: false, reenters: false, thread: "any", requires: "nothing" }), { sound: native({ escapes: "no" }) }],
+    ring: native({ fails: false, reenters: false, thread: "any", requires: "nothing", receiver: { escapes: "no" } }),
+    all: native({ fails: false, reenters: false, thread: "any", requires: "nothing" })
 });
 export declare class Bell implements Copy {
     constructor(sound: string);
     ring(): void;
     static all(count: float64): void;
 }
-attr(native({ fails: false, thread: "any", requires: "nothing" }));
+attr(native({ binds: hostNow, fails: false, reenters: false, thread: "any", requires: "nothing" }));
 export declare function now(): float64;
-$ check
-! src/clock/bell.ts:8:5 JS_PROVIDER There is no native file src/js/clock/bell.mjs for Bell.
-! src/clock/bell.ts:13:1 JS_PROVIDER There is no native file src/js/clock/bell.mjs for now.
-= 1
--- src/js/clock/bell.mjs
+-- src/js/clock/bell.js
 export const other = 1;
 $ check
-! src/clock/bell.ts:8:5 JS_PROVIDER The native file src/js/clock/bell.mjs does not export Bell.
-! src/clock/bell.ts:13:1 JS_PROVIDER The native file src/js/clock/bell.mjs does not export now.
+! src/clock/bell.ts:1:10 LINK03 "Bell" The selected module does not export this name.
+! src/clock/bell.ts:1:28 LINK03 "now" The selected module does not export this name.
 = 1
--- src/js/clock/bell.mjs
+-- src/js/clock/bell.js
 export * from "./names.mjs";
 -- src/js/clock/names.mjs
 export class Bell {}
 export default function now() { return 42; }
 throw new Error("must not run");
 $ check
-! src/clock/bell.ts:13:1 JS_PROVIDER The native file src/js/clock/bell.mjs does not export now.
+! src/clock/bell.ts:1:28 LINK03 "now" The selected module does not export this name.
 = 1
--- src/js/clock/bell.mjs
+-- src/js/clock/bell.js
 export class Bell {
     constructor(sound) { this.sound = sound; }
     ring() { console.log(this.sound); }
@@ -102,7 +112,7 @@ $ node use.mjs
 -- src/greet.js.ts
 export function greet(): int32 { return 2; }
 $ check
-> Checked 1 modules
+> Checked prelude + 1 modules
 = 0
 $ build
 > Wrote out/js
@@ -133,9 +143,10 @@ import { say } from "./say";
 export function main(): void { say(2); }
 -- src/say.ts
 import { attr, native } from "lang:attributes";
-attr(native({ fails: false, thread: "any", requires: "nothing" }));
+import { say as hostSay } from "./provider.js";
+attr(native({ binds: hostSay, fails: false, reenters: false, thread: "any", requires: "nothing" }));
 export declare function say(n: int32): void;
--- src/say.mjs
+-- src/provider.js
 export function say(n) { console.log(n); }
 $ build
 > Wrote out/js
@@ -154,7 +165,7 @@ $ node out/js/start.mjs
 export function either(value: int32 | float64): void {}
 export function every<T>(value: T): void {}
 $ check
-! src/index.ts:1:17 JS_EXPORT Code outside cannot tell the members of float64 | int32 apart
+! src/index.ts:1:17 JS_EXPORT Code outside cannot tell the members of int32 | float64 apart
 = 1
 -- tsonic.json
 { "targets": { "js": { "exports": { "src/index.ts": ["none"] } } } }

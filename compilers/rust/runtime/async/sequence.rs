@@ -357,7 +357,7 @@ mod tests {
             if let Closed(end) = items.start().await { return Closed(end); }
             items.give("word", |_| Ok(())).await
         });
-        crate::turns::drive(async {
+        crate::task::drive(async {
             let Advance::Item(rest, "word") = stream.next().await else { panic!() };
             assert!(matches!(rest.next().await, Advance::Exhausted));
             Ok(())
@@ -390,15 +390,15 @@ mod tests {
         for fails in [false, true] {
             let calls = std::rc::Rc::new(std::cell::RefCell::new(Vec::new()));
             let trace = calls.clone();
-            crate::turns::drive(async {
+            crate::task::drive(async {
                 let stream = async_sequence::<i32, _>(|items| async move {
                     if let Closed(end) = items.start().await { return Closed(end); }
                     let child = trace.clone();
-                    let task = crate::task::begin(poll_fn(move |cx| {
+                    let task = crate::task::started(poll_fn(move |cx| {
                         if !closing(cx) { return Poll::Pending; }
                         child.borrow_mut().push("child");
                         Poll::Ready(Closed(Err(crate::fault::bounds("child"))))
-                    }), |_: ()| Ok(()), "start").unwrap();
+                    }), |_: ()| Ok(())).unwrap();
                     let Closed(mut end) = task.wait().await else { panic!() };
                     trace.borrow_mut().push("owner");
                     if fails { crate::remember(&mut end, Err(crate::fault::bounds("owner"))); }

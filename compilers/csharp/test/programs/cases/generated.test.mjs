@@ -1,5 +1,6 @@
+import assert from "node:assert/strict";
 import test from "node:test";
-import { adapter, engine } from "../../support/adapter.mjs";
+import { adapter, caseEngine } from "../../support/adapter.mjs";
 import { joined } from "../../support/build.mjs";
 import { exitCases } from "./exits.mjs";
 
@@ -7,7 +8,7 @@ const root = new URL("../test/cases/", import.meta.resolve("@tsonic/host/build")
 const load = name => import(new URL(name + ".mjs", root));
 const { compiler } = await load("current");
 const { runSet } = await load("generated/run");
-const api = await engine();
+const api = await caseEngine();
 const tool = compiler(api, adapter(api).emit);
 const full = process.env.TSONIC_FULL === "1";
 
@@ -41,10 +42,10 @@ const tasks = {
     modules: { turn: true },
     source: `import { later as none } from "./turn";
 async function fail(id: owned<int32>): Task<void> { try { await none(); } finally { throw new Error(\`\${id}\`); } }
-async function wait(log: owned<Shared<Log>>, id: owned<int32>, bad: owned<boolean>): Task<void> {
-    try { await none(); } finally { note(log, id); if (bad) throw new Error(\`\${id}\`); }
+async function wait(id: owned<int32>, bad: owned<boolean>): Task<void> {
+    try { await none(); } finally { record(id); if (bad) throw new Error(\`\${id}\`); }
 }
-class Wait { task: Task<void>; constructor(log: owned<Shared<Log>>, id: int32, bad: boolean) { this.task = wait(move(log), id, bad); } }`,
+class Wait { task: Task<void>; constructor(id: int32, bad: boolean) { this.task = wait(id, bad); } }`,
 };
 
 function check(name, action) {
@@ -117,11 +118,17 @@ export function run(): int32[] {
         await runSet(tool, [example], {
             runAll(rows) {
                 const text = rows[0].output.files.map(file => file.text).join("\n");
-                const calls = (text.match(/try \{ F\d+\(ref v\d+\); \} catch \(Fault failure\)/g) ?? []).length;
-                context.diagnostic(count + " owners, " + calls + " hook calls");
-                if (calls !== count) {
-                    throw Error("Expected " + count + " calls, saw " + calls);
-                }
+                const calls = [...text.matchAll(/try \{ M0\.end\(ref x(\d+)\); \} catch \(Fault failure\)/g)];
+                context.diagnostic(count + " owners, " + calls.length + " hook calls");
+                assert.deepEqual(
+                    calls.map(match => Number(match[1])).sort((a, b) => a - b),
+                    Array.from({ length: count }, (_, i) => i),
+                    text
+                        .split("\n")
+                        .filter(line => line.includes("catch (Fault"))
+                        .slice(0, 3)
+                        .join("\n"),
+                );
                 return runAll(rows);
             },
         });

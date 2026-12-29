@@ -14,7 +14,6 @@ import type {
 } from "@core/storage/key";
 import type { Origin } from "@core/storage/origin";
 import { appendRow, createList, type List, popRow, rowAt, rowCount } from "@platform/list";
-import type { PatternText } from "@patterns/pattern";
 import type { Module } from "@program/rows/boundary";
 import { Refusal, siteOf } from "@program/targets/refusal";
 import type { Program } from "@program/rows/program";
@@ -22,15 +21,15 @@ import type { ModuleId } from "@source/project";
 import type { TypeId, TypeRow } from "@types/rows/type-rows";
 import { type borrow, Error, type ImplicitlyCopyable, is, type mut, type uint32 } from "@platform/core";
 import { concat, decimal } from "../../platform/format.js";
-import { allocatesResult, provided, runtimeErrorFrom } from "../../runtime/catalog.js";
+import { runtimeErrorFrom } from "../../runtime/catalog.js";
 import type { RuntimeFile, RuntimeFunction } from "../../runtime/catalog.js";
 import type { RuntimeFiles } from "../../runtime/files.js";
 import { codeLimit, inInstance } from "../../selection/diagnostic.js";
-import { accessNamed, type LibraryExport } from "../../selection/library.js";
+import { accessNamed, needsAdapter, provided, type LibraryExport } from "../../selection/library.js";
 import { constantName, ImportLink, type Links } from "../../selection/links.js";
 import { Binding } from "../../tree/binding.js";
 import { type Expression, FieldValue, ObjectBuild, Reference } from "../../tree/expression.js";
-import { PatternLiteral, TextLiteral } from "../../tree/literal.js";
+import { TextLiteral } from "../../tree/literal.js";
 import { Mark } from "../../tree/mark.js";
 import { ConstantItem, Import, type ModuleItem } from "../../tree/module.js";
 import { Tree } from "../../tree/tree.js";
@@ -100,9 +99,6 @@ export class Link {
     private libraryNames: TextIndex;
     private libraryBindings: IdList<Binding>;
     private siteBinding: Id<Binding> | null;
-    // The patterns by their flags and text, each written once.
-    private patternNames: TextIndex;
-    private patternBindings: IdList<Binding>;
     private instances: Known;
     private constants: Known;
     private externals: Known;
@@ -139,8 +135,6 @@ export class Link {
         this.libraryNames = new TextIndex(0xffff_fff0);
         this.libraryBindings = new IdList<Binding>();
         this.siteBinding = null;
-        this.patternNames = new TextIndex(0xffff_fff0);
-        this.patternBindings = new IdList<Binding>();
         this.instances = new Known();
         this.constants = new Known();
         this.externals = new Known();
@@ -190,7 +184,9 @@ export class Link {
     from(this: mut<Link>, program: Program, origin: Origin): void {
         const site = program.site(origin);
         const module = site.module.same(this.id) ? this.module : program.module(site.module);
-        if (module.language()) {
+        // The language and the private driver have no source file.
+        // A driver can still have a diagnostic path naming its registration.
+        if (module.name === "") {
             return this.tree.from(0);
         }
         const position = program.position(site.module, site.start);
@@ -295,27 +291,15 @@ export class Link {
         return binding;
     }
 
-    // The constant of the module with this pattern.
-    pattern(this: mut<Link>, value: PatternText): Id<Binding> {
-        const flags = concat(
-            concat("dg", value.flags.ignoresCase ? "i" : ""),
-            concat(value.flags.everyLine ? "m" : "", value.flags.dotAll ? "su" : "u"),
-        );
-        const position = this.patternNames.intern(concat(concat(flags, "/"), value.text));
-        if (position === null) {
-            throw new Error("Too many patterns");
+    // The binding of a function of the program.
+    taskFrame(this: mut<Link>, program: Program, id: InstanceId | null): Id<Expression> {
+        if (id === null) {
+            throw new Error("Missing selected task frame");
         }
-        if (position < this.patternBindings.count()) {
-            return this.patternBindings.at(position);
-        }
-        const binding = this.declare("pattern");
-        this.patternBindings.append(binding);
-        const literal = this.tree.expressions.add(new PatternLiteral(value.text, flags));
-        this.item(new ConstantItem(binding, literal));
-        return binding;
+        const binding = this.instance(program, id);
+        return reference(this.tree, binding);
     }
 
-    // The binding of a function of the program.
     instance(this: mut<Link>, program: Program, id: InstanceId): Id<Binding> {
         const known = this.instances.at(id.position);
         if (known !== null) {
@@ -352,7 +336,7 @@ export class Link {
         }
         const key = program.external(id).rules.effects.runtime;
         if (key !== null) {
-            if (allocatesResult(key)) {
+            if (needsAdapter(key)) {
                 const binding = this.declare(program.external(id).name);
                 this.externals.request(id.position, binding, this.current);
                 return binding;

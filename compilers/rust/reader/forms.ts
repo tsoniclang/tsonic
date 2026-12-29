@@ -2,11 +2,10 @@ import { AddressChoice, addressable, addressForm, plainField, platformInteger } 
 import { Json } from "./json";
 import { Document } from "./document";
 import { Homes } from "./homes";
-import { Loans, freshToken } from "./lifetimes";
+import { Loans, freshToken, boxedAction } from "./lifetimes";
 import { Bounds, defaults, family, traitOf } from "./bounds";
 import {
     Form,
-    lockInput,
     direct,
     missing,
     argumentsOf,
@@ -25,7 +24,7 @@ function converted(name: string, child: Form): string {
 
 export function primitive(name: string, side: string): Form {
     const simple = scalar(name);
-    if (!simple.isEmpty) {
+    if (!simple.isEmpty()) {
         return direct(simple, true);
     }
     if (name === "usize") {
@@ -80,11 +79,11 @@ export class Forms {
                 return missing("no public declaration for the group");
             }
             let body = new Form("(s: " + name + ") => void", "fresh");
-            body.dependencies.add(path);
+            body.dependencies.push(path);
             return move(body);
         }
         let value = this.read(type, "input");
-        if (value.copy || value.conversion !== "direct" || !value.error.isEmpty) {
+        if (value.copy || value.conversion !== "direct" || !value.error.isEmpty()) {
             return move(value);
         }
         const self = this.doc.json.field(type, "generic") === "Self";
@@ -130,7 +129,7 @@ export class Forms {
         }
         if (kind === "array") {
             const length = j.field(row, "len");
-            if (uint32.parse(length) === null && !this.extent(length)) {
+            if (parseUint32(length) === null && !this.extent(length)) {
                 return missing("unsupported array length " + length);
             }
             return this.container(j.get(row, "type"), "array", length, side);
@@ -138,6 +137,7 @@ export class Forms {
         if (kind === "impl_trait") {
             let path: uint32 = 0;
             let independent = false;
+            let send = false;
             for (const bound of j.children(row)) {
                 if (j.field(bound, "outlives") === "'static") {
                     independent = true;
@@ -150,7 +150,7 @@ export class Forms {
                     }
                     let typesOnly = true;
                     for (const capture of j.children(captures)) {
-                        if (j.field(capture, "param").isEmpty) {
+                        if (j.field(capture, "param").isEmpty()) {
                             typesOnly = false;
                         }
                     }
@@ -160,6 +160,10 @@ export class Forms {
                     continue;
                 }
                 const trait = traitOf(j, bound);
+                if (trait !== 0 && nativePath(this.doc, trait) === "core::marker::Send") {
+                    send = true;
+                    continue;
+                }
                 if (path !== 0 || trait === 0) {
                     return missing("compound impl Trait bound");
                 }
@@ -173,15 +177,18 @@ export class Forms {
                 return missing("iterator may retain an input loan without a stored origin");
             }
             let form = this.bound(path, side);
-            if (!form.callback.isEmpty) {
+            if (!form.callback.isEmpty()) {
                 form.staticBound = independent;
+                form.sendBound = send;
+            } else if (send) {
+                return missing("Send bound on a non-callback impl Trait");
             }
             return move(form);
         }
         return missing("no form for " + kind);
     }
     private extent(name: string): boolean {
-        if (this.bounds.extents.has(name)) {
+        if (this.bounds.extents.contains(name)) {
             return true;
         }
         const j: borrow<Json> = this.doc.json;
@@ -195,13 +202,13 @@ export class Forms {
     }
     private generic(key: string, side: string): Form {
         const name = this.bounds.keys.get(key) ?? key;
-        if (this.implicit.has(name)) {
+        if (this.implicit.contains(name)) {
             return missing("explicit use of a default type parameter");
         }
         const bound = this.bounds.paths.get(name) ?? 0;
         if (bound !== 0) {
             let form = this.bound(bound, side);
-            if (!form.callback.isEmpty) {
+            if (!form.callback.isEmpty()) {
                 const required = name + ":'static";
                 for (const value of this.bounds.native) {
                     if (value === required) {
@@ -218,7 +225,7 @@ export class Forms {
             return primitive(this.owner, side);
         }
         if (name === "Self") {
-            return this.owner.isEmpty ? missing("unbound Self") : direct(this.owner, false);
+            return this.owner.isEmpty() ? missing("unbound Self") : direct(this.owner, false);
         }
         const text = spelling(name);
         let value = direct(text, false);
@@ -272,12 +279,12 @@ export class Forms {
         const character = name === "core::ffi::primitives::c_char";
         if (!pointer && !write && character) {
             let value = new Form("CString", "raw-string");
-            value.dependencies.add("alloc::ffi::c_str::CString");
+            value.dependencies.push("alloc::ffi::c_str::CString");
             return move(value);
         }
         const bytes = name === "core::ffi::c_void" || (!pointer && character);
         let value = bytes ? direct("uint8", true) : this.read(element, "inner");
-        if (!value.error.isEmpty) {
+        if (!value.error.isEmpty()) {
             return move(value);
         }
         if (platformInteger(value.conversion)) {
@@ -308,14 +315,17 @@ export class Forms {
         const type = j.get(row, "type");
         const write = j.field(row, "is_mutable") === "true";
         const input = side === "input";
-        if (j.field(type, "primitive") === "str") {
+        if (
+            j.field(type, "primitive") === "str" ||
+            (this.scalarOwner && this.owner === "str" && j.field(type, "generic") === "Self")
+        ) {
             if (write) {
                 return missing("writable str");
             }
             return new Form("string", input ? "str" : "copy-str");
         }
         const parameter = j.field(type, "generic");
-        if (input && !write && this.bounds.relaxed.has(parameter)) {
+        if (input && !write && this.bounds.relaxed.contains(parameter)) {
             const bound = this.bounds.paths.get(parameter) ?? 0;
             if (bound !== 0 && family(this.doc, bound) === "AsRef") {
                 let view = this.bound(bound, "input");
@@ -326,11 +336,8 @@ export class Forms {
         }
         const slice = j.get(type, "slice");
         let child = this.read(slice === 0 ? type : slice, input ? "read-owner" : "inner");
-        if (!child.error.isEmpty) {
+        if (!child.error.isEmpty()) {
             return move(child);
-        }
-        if (!child.lock.isEmpty && (slice !== 0 || write !== (child.lock === "Guard"))) {
-            return missing("expected a shared mutex or an exclusive guard");
         }
         if (!write && slice === 0 && child.conversion === "direct" && this.copyable(type)) {
             child.copy = true;
@@ -367,7 +374,7 @@ export class Forms {
                 return missing("nested reference to a noncopyable value");
             }
             const origin = this.loans.origin(j.field(row, "lifetime"));
-            if (origin.isEmpty) {
+            if (origin.isEmpty()) {
                 return missing("result loan has no unique input origin");
             }
             child.payload = child.text;
@@ -417,11 +424,11 @@ export class Forms {
         const j: borrow<Json> = this.doc.json;
         const name = nativePath(this.doc, row);
         const alias = this.doc.primitive(j.field(row, "id"), this.homes.aliases);
-        if (!alias.isEmpty) {
+        if (!alias.isEmpty()) {
             return primitive(alias, side);
         }
         const builtin = runtime(name);
-        if (!builtin.isEmpty) {
+        if (!builtin.isEmpty()) {
             return direct(builtin, builtin !== "Unknown" && builtin !== "Error");
         }
         if (name === "alloc::string::String") {
@@ -429,30 +436,29 @@ export class Forms {
         }
         const args = argumentsOf(j, row);
         const thread = this.doc.canonical(j.field(row, "id"));
+        if (side === "input" && boxedAction(this.doc, row)) {
+            let action = new Form("() => void", "boxed-once");
+            action.callback = "FnOnce";
+            action.staticBound = true;
+            return move(action);
+        }
         if (thread === "tsonic_runtime::scope::Job") {
-            if (side !== "input" || args.count !== 0) {
+            if (side !== "input" || args.len() !== 0) {
                 return missing("a bounded job is a consuming input");
             }
             return new Form("() => void", "job");
         }
-        if (thread === "tsonic_runtime::mutex::Mutex" || thread === "tsonic_runtime::mutex::Guard") {
-            if (args.count !== 1 || side !== "read-owner") {
-                return missing("expected a borrowed lock with one payload");
-            }
-            let payload = this.read(args[0], "inner");
-            return lockInput(thread, move(payload));
-        }
-        if (args.count === 1 && (name === "alloc::vec::Vec" || name === "core::option::Option")) {
+        if (args.len() === 1 && (name === "alloc::vec::Vec" || name === "core::option::Option")) {
             return this.container(args[0], name === "alloc::vec::Vec" ? "vec" : "option", "", side);
         }
         if (
             side === "result" &&
             (name === "core::io::error::Result" || name === "std::io::error::Result") &&
-            args.count === 1
+            args.len() === 1
         ) {
             return this.fallible(args[0], "io");
         }
-        if (side === "result" && name === "core::result::Result" && args.count === 2) {
+        if (side === "result" && name === "core::result::Result" && args.len() === 2) {
             const err = nativePath(this.doc, j.get(args[1], "resolved_path"));
             const mode =
                 err === "tsonic_runtime::Failure" || err === "tsonic_runtime::fault::Failure"
@@ -460,7 +466,7 @@ export class Forms {
                     : this.errorMode(args[1]);
             return this.fallible(args[0], mode);
         }
-        if (side === "result" && args.count === 0) {
+        if (side === "result" && args.len() === 0) {
             const inner = this.doc.inner(this.doc.item(j.field(row, "id")));
             if (j.key(inner) === "type_alias" && j.first(j.get(j.get(inner, "generics"), "params")) === 0) {
                 const actual = j.get(inner, "type");
@@ -469,14 +475,14 @@ export class Forms {
                 }
             }
         }
-        if (side === "result" && args.count === 1) {
+        if (side === "result" && args.len() === 1) {
             const scalarName = j.field(args[0], "primitive");
             if (name === "alloc::borrow::Cow" && scalarName === "str") {
                 return new Form("string", "cow-str");
             }
             if (name === "core::ops::range::Range" || name === "core::num::nonzero::NonZero") {
                 const value = primitive(scalarName, "result");
-                if (value.error.isEmpty && (value.text.startsWith("int") || value.text.startsWith("uint"))) {
+                if (value.error.isEmpty() && (value.text.startsWith("int") || value.text.startsWith("uint"))) {
                     if (name === "core::num::nonzero::NonZero") {
                         return new Form(value.text, converted("nonzero", value));
                     }
@@ -487,13 +493,13 @@ export class Forms {
                 }
             }
         }
-        if (wrapper(name) && args.count === 1) {
+        if (wrapper(name) && args.len() === 1) {
             const inside = this.read(args[0], "inner");
             const target = this.doc.item(j.field(j.get(args[0], "resolved_path"), "id"));
-            if (inside.error.isEmpty && target !== 0 && this.homes.names.has(target)) {
+            if (inside.error.isEmpty() && target !== 0 && this.homes.names.containsKey(target)) {
                 let wrapper = direct(wrapperName(name) + "<" + inside.text + ">", false);
                 for (const path of inside.dependencies) {
-                    wrapper.dependencies.add(path);
+                    wrapper.dependencies.push(path);
                 }
                 return move(wrapper);
             }
@@ -505,16 +511,16 @@ export class Forms {
         const j: borrow<Json> = this.doc.json;
         const item = this.doc.item(j.field(row, "id"));
         const local = this.homes.names.get(item) ?? "";
-        if (item === 0 && args.count === 0) {
+        if (item === 0 && args.len() === 0) {
             const path = this.homes.imported.get(j.field(row, "id"));
             if (path !== null) {
                 const parts = path.split("::");
-                let value = this.ownerForm(row, spelling(parts[parts.count - 1]), side);
-                value.dependencies.add(path);
+                let value = this.ownerForm(row, spelling(parts[parts.len() - 1]), side);
+                value.dependencies.push(path);
                 return move(value);
             }
         }
-        if (local.isEmpty || item === 0) {
+        if (local.isEmpty() || item === 0) {
             return missing("no public declaration for " + name);
         }
         const generics = j.get(this.doc.inner(item), "generics");
@@ -522,19 +528,19 @@ export class Forms {
         let slots: string[] = [];
         for (const param of j.children(j.get(generics, "params"))) {
             if (j.get(j.get(param, "kind"), "lifetime") === 0) {
-                slots.add(j.field(param, "name"));
+                slots.push(j.field(param, "name"));
             }
         }
         let paths: string[] = [this.homes.paths.get(item) ?? ""];
         let parameters: string[] = [];
         let position: uint32 = 0;
         for (const arg of args) {
-            const slot = position < slots.count ? slots[position] : "";
+            const slot = position < slots.len() ? slots[position] : "";
             position += 1;
-            if (implicit.has(slot)) {
+            if (implicit.contains(slot)) {
                 const actual = nativePath(this.doc, j.get(arg, "resolved_path"));
                 if (
-                    this.implicit.has(j.field(arg, "generic")) ||
+                    this.implicit.contains(j.field(arg, "generic")) ||
                     actual === "std::hash::random::RandomState" ||
                     actual === "alloc::alloc::Global"
                 ) {
@@ -555,25 +561,25 @@ export class Forms {
                         expression = j.field(j.get(actual, "const"), "expr");
                     }
                 }
-                if (uint32.parse(expression) === null && !this.extent(expression)) {
+                if (parseUint32(expression) === null && !this.extent(expression)) {
                     return missing("const argument of " + name);
                 }
-                parameters.add(expression);
+                parameters.push(expression);
                 continue;
             }
             const part = this.read(arg, "inner");
             if (part.text === "void") {
                 return missing("unit type argument of " + name);
             }
-            if (!part.error.isEmpty || part.conversion !== "direct") {
+            if (!part.error.isEmpty() || part.conversion !== "direct") {
                 return missing("converted argument of " + name);
             }
             for (const path of part.dependencies) {
-                paths.add(path);
+                paths.push(path);
             }
-            parameters.add(part.text);
+            parameters.push(part.text);
         }
-        const suffix = parameters.count === 0 ? "" : "<" + parameters.join(", ") + ">";
+        const suffix = parameters.len() === 0 ? "" : "<" + parameters.join(", ") + ">";
         let result = this.ownerForm(row, spelling(local) + suffix, side);
         result.typeArguments = move(parameters);
         result.dependencies = move(paths);
@@ -594,17 +600,17 @@ export class Forms {
                 return missing("an owner loan requires an explicit origin");
             }
             const source = this.loans.origin(j.field(arg, "lifetime"));
-            if (source.isEmpty) {
+            if (source.isEmpty()) {
                 return missing("ambiguous stored loan origin");
             }
-            if (origin.isEmpty) {
+            if (origin.isEmpty()) {
                 origin = source;
             } else if (!(" | " + origin + " | ").contains(" | " + source + " | ")) {
                 origin += " | " + source;
             }
         }
         let result = direct(text, false);
-        if (!origin.isEmpty) {
+        if (!origin.isEmpty()) {
             result.payload = text;
             result.origin = origin;
             result.text = "origins<" + text + ", " + origin + ">";
@@ -640,7 +646,7 @@ export class Forms {
     // Record the conversion leaf before a surrounding form rewrites its type.
     // Rust parameter identifiers cannot contain either delimiter.
     leaf(form: Form): string {
-        if (form.conversion !== "direct" || form.binder.isEmpty) {
+        if (form.conversion !== "direct" || form.binder.isEmpty()) {
             return form.conversion;
         }
         return "param(" + form.binder + ")";
@@ -655,7 +661,7 @@ export class Forms {
         }
         const optional = kind === "option" && side === "result";
         let value = this.read(type, optional ? "result" : side === "input" || side === "element" ? "element" : "inner");
-        if (!value.error.isEmpty) {
+        if (!value.error.isEmpty()) {
             return move(value);
         }
         if (value.text === "void") {
@@ -672,12 +678,12 @@ export class Forms {
         }
         const copied = kind === "option" && copiedInput(value);
         if (kind === "option") {
-            if (value.text.split(" | null").count > 1) {
+            if (value.text.split(" | null").len() > 1) {
                 return missing(
                     "Nested Option loses the distinction between None and Some(None). Use a Rust wrapper with an enum for the cases.",
                 );
             }
-            if (!value.origin.isEmpty) {
+            if (!value.origin.isEmpty()) {
                 if (value.conversion === "mut") {
                     return missing("optional exclusive loan: read, change and insert again or use a Map entry");
                 }
@@ -687,7 +693,7 @@ export class Forms {
                 value.text += " | null";
             }
         } else {
-            const text = value.text.split(" | ").count > 1 ? "(" + value.text + ")" : value.text;
+            const text = value.text.split(" | ").len() > 1 ? "(" + value.text + ")" : value.text;
             value.text = text + "[" + length + "]";
         }
         if (value.conversion !== "direct") {
@@ -716,23 +722,23 @@ export class Forms {
         let paths: string[] = [];
         let conversions: string[] = [];
         for (const type of this.doc.json.children(row)) {
-            if (fields.count === names.count) {
+            if (fields.len() === names.len()) {
                 return missing(
                     "Tuple fields are named first through twelfth. Use a named Rust struct for a longer tuple.",
                 );
             }
             let value = this.read(type, side === "input" || side === "element" ? "element" : "inner");
-            if (!value.error.isEmpty) {
+            if (!value.error.isEmpty()) {
                 return move(value);
             }
-            const name = names[fields.count];
+            const name = names[fields.len()];
             for (const path of value.dependencies) {
-                paths.add(path);
+                paths.push(path);
             }
-            fields.add(name + ": " + value.text);
-            conversions.add(name + "=" + this.leaf(value));
+            fields.push(name + ": " + value.text);
+            conversions.push(name + "=" + this.leaf(value));
         }
-        if (fields.count === 0) {
+        if (fields.len() === 0) {
             return direct("void", true);
         }
         let tuple = new Form("{ " + fields.join("; ") + " }", "tuple(" + conversions.join(",") + ")");
@@ -742,10 +748,10 @@ export class Forms {
 
     iteration(type: uint32): Form {
         let value = this.read(type, "result");
-        if (!value.error.isEmpty) {
+        if (!value.error.isEmpty()) {
             return move(value);
         }
-        if (value.waits || !value.origin.isEmpty || !value.itemFailure.isEmpty) {
+        if (value.waits || !value.origin.isEmpty() || !value.itemFailure.isEmpty()) {
             return missing("iterator items need independent synchronous values");
         }
         const leaf = this.leaf(value);
@@ -780,6 +786,11 @@ export class Forms {
         if (side !== "input" && side !== "element") {
             return missing("input bound used as " + side);
         }
+        if (side === "input" && this.homes.nativeFile && full === "core::marker::Sized") {
+            let sized = direct("impl Sized", true);
+            sized.bindingOnly = "an unconstrained sized input needs an authored type";
+            return move(sized);
+        }
         if (kind === "Fn" || kind === "FnMut" || kind === "FnOnce") {
             return this.callback(path, kind);
         }
@@ -791,7 +802,7 @@ export class Forms {
             return this.container(item, "vec", "", side);
         }
         const args = argumentsOf(j, path);
-        if (args.count !== 1 || args[0] === 0) {
+        if (args.len() !== 1 || args[0] === 0) {
             return missing("unsupported bound " + full);
         }
         const name = nativePath(this.doc, j.get(args[0], "resolved_path"));
@@ -827,36 +838,36 @@ export class Forms {
         let conversions: string[] = [];
         for (const arg of j.children(j.get(sig, "inputs"))) {
             let value = this.read(arg, "input");
-            if (!value.error.isEmpty) {
+            if (!value.error.isEmpty()) {
                 return move(value);
             }
             for (const dependency of value.dependencies) {
-                paths.add(dependency);
+                paths.push(dependency);
             }
-            params.add(`arg${params.count}: ${inputText(value)}`);
-            conversions.add(this.leaf(value));
+            params.push(`arg${params.len()}: ${inputText(value)}`);
+            conversions.push(this.leaf(value));
         }
         let result = this.read(j.get(sig, "output"), "result");
-        if (!result.error.isEmpty) {
+        if (!result.error.isEmpty()) {
             return move(result);
         }
-        if (!result.origin.isEmpty) {
+        if (!result.origin.isEmpty()) {
             return missing("callback with a borrowed result");
         }
         const plain =
             kind === "FnOnce" &&
-            params.count === 0 &&
+            params.len() === 0 &&
             result.failure === "none" &&
             !result.waits &&
             result.conversion === "direct";
         if (!plain && result.failure !== "failure") {
             return missing("callback must return Result<T, tsonic_runtime::Failure>");
         }
-        conversions.add(this.leaf(result));
+        conversions.push(this.leaf(result));
         const conversion = (plain ? "once" : kind) + "(" + conversions.join(",") + ")";
         let fn = new Form("(" + params.join(", ") + ") => " + result.text, conversion);
         for (const dependency of result.dependencies) {
-            paths.add(dependency);
+            paths.push(dependency);
         }
         fn.dependencies = move(paths);
         fn.callback = kind;
@@ -901,5 +912,5 @@ export function wrapper(name: string): boolean {
 
 export function wrapperName(name: string): string {
     const parts = name.split("::");
-    return "Rust_" + parts[parts.count - 1];
+    return "Rust_" + parts[parts.len() - 1];
 }

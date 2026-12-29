@@ -27,12 +27,12 @@ export class Marker {
             if (!instance.startsWith("core#") || !attribute(path)) {
                 throw new Error("Unknown compiler attribute");
             }
-            sites.add("function");
-            sites.add("method");
+            sites.push("function");
+            sites.push("method");
         }
         if (derive || path === "must_use") {
-            sites.add("class");
-            sites.add("record");
+            sites.push("class");
+            sites.push("record");
         }
         this.sites = move(sites);
     }
@@ -59,7 +59,7 @@ export function markers(lib: mut<Library>, requested: string[]): void {
         return;
     }
     for (const name of ["cold", "must_use"]) {
-        let include = requested.count === 0;
+        let include = requested.len() === 0;
         for (const ask of requested) {
             if (ask === name) {
                 include = true;

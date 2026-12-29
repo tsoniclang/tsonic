@@ -18,6 +18,7 @@ const args = [
 ];
 
 const main = `import { Bag, File } from "./native";
+import { Sequence, AsyncSequence } from "lang:sequences";
 export { twice as double } from "./other";
 /** Private source comment. */
 export type Row = { grams: uint32, name: string | null };
@@ -26,7 +27,6 @@ export function bits(a: uint64, b: float32): boolean { return b > 0; }
 export function fixed(a: int32[2]): void {}
 export function list(a: int32[]): void {}
 export function bytes(a: uint8[], b: uint8[2]): void {}
-export function maps(a: Map<string, int32>, b: Set<int32>): void {}
 export function consume(f: (a: int32) => string): string { return f(1); }
 export function choose(a: string | int32 | null): void {}
 export function update(n: mut<int32>): void { n += 1; }
@@ -58,16 +58,15 @@ export function force(a: mut<int32>, b: mut<int32>): void { let p: mut<int32> = 
 export function ignored(): void {}
 `;
 
-const expected = `export type Row = { grams: number; name: null | string; };
+const expected = `export type Row = { grams: number; name: string | null; };
 export declare function double(a: bigint): bigint;
 export declare function grams(row: Row): number;
 export declare function bits(a: bigint, b: number): boolean;
 export declare function fixed(a: globalThis.Array<number> & { readonly length: 2 }): void;
 export declare function list(a: globalThis.Array<number>): void;
 export declare function bytes(a: { data: globalThis.Uint8Array; count: number }, b: globalThis.Uint8Array & { readonly length: 2 }): void;
-export declare function maps(a: globalThis.Map<string, { key: string; value: number }>, b: globalThis.Set<number>): void;
 export declare function consume(f: ((arg0: number) => string)): string;
-export declare function choose(a: null | string | number): void;
+export declare function choose(a: number | string | null): void;
 export declare function update<$Key0 extends string | number>(n: globalThis.Record<$Key0, number>, $key0: $Key0): void;
 export declare function later(): globalThis.Promise<number>;
 export declare function values(): globalThis.Omit<globalThis.Generator<number, void, undefined>, "throw">;
@@ -76,7 +75,7 @@ export declare function box(): { size: number; };
 export declare function reader(a: import("./handles.js").Reader$code): number;
 export declare function release(a: import("./handles.js").Reader$code): void;
 export declare function lower<$Key0 extends string | number, $Key1 extends string | number>(a: globalThis.Record<$Key0, number>, $key0: $Key0, b: globalThis.Record<$Key1, number>, $key1: $Key1, $keys: (string | number | null)[]): object;
-export declare function maybe(x: null | string): null | string;
+export declare function maybe(x: string | null): string | null;
 export declare function returned(): import("./handles.js").Reader$code;
 export declare function shifted<$Key1 extends string | number>(f: (<$Key0 extends string | number>(arg0: globalThis.Record<$Key0, number>, $key0: $Key0) => void), n: globalThis.Record<$Key1, number>, $key1: $Key1): void;
 export declare function record(a: { name: string; size: number; }): void;
@@ -87,8 +86,8 @@ export declare function useBag(a: import("./handles.js").Bag$code): void;
 export declare function force<$Key0 extends string | number, $Key1 extends string | number>(a: globalThis.Record<$Key0, number>, $key0: $Key0, b: globalThis.Record<$Key1, number>, $key1: $Key1): void;
 `;
 
-const client = `import * as api from "example";
-import { double, type Row } from "./out/module0.mjs";
+const client = module => `import * as api from "example";
+import { double, type Row } from "./out/${module}";
 const row: Row = { grams: 5, name: null };
 const total: number = api.grams(row);
 const twice: bigint = double(3n);
@@ -107,7 +106,6 @@ api.reader(view);
 api.release(view);
 api.useBag(api.bag());
 api.consume(x => x.toString());
-api.maps(new Map([["one", { key: "one", value: 1 }]]), new Set([1]));
 api.list([1, 2]);
 api.fixed([1, 2]);
 api.lower([1], 0, { size: 3 }, "size", []);
@@ -127,7 +125,8 @@ api.box().read();
 
 test("selected library declarations agree with direct and package imports", () => {
     const classes = ["Bag", "File"].map(
-        name => `attr(native({ category: "handle", identity: true }),
+        name => `import { ${name} as Native${name} } from "./provided.js";
+attr(native({ binds: Native${name}, category: "handle", identity: true }),
     { constructor: native({ fails: true, reenters: false, thread: "any", requires: "nothing" }) });
 export declare class ${name} implements Copy { constructor(); }`,
     );
@@ -138,7 +137,6 @@ export declare class ${name} implements Copy { constructor(); }`,
         "fixed",
         "list",
         "bytes",
-        "maps",
         "consume",
         "choose",
         "update",
@@ -163,8 +161,12 @@ export declare class ${name} implements Copy { constructor(); }`,
         {
             "main.ts": main,
             "other.ts": "export function twice(a: int64): int64 { return a * 2; }",
-            "native.ts": ['import { attr, native } from "lang:attributes";', ...classes].join("\n"),
-            "native.mjs": "export class Bag {} export class File {}",
+            "native.ts": [
+                'import { attr, native } from "lang:attributes";',
+                'import { Copy } from "lang:capabilities";',
+                ...classes,
+            ].join("\n"),
+            "provided.js": "export class Bag {} export class File {}",
         },
         { names },
     );
@@ -173,7 +175,8 @@ export declare class ${name} implements Copy { constructor(); }`,
         manifest.exports.map(row => row.name),
         names,
     );
-    const types = text(output, "module0.d.ts");
+    const entry = manifest.exports[0];
+    const types = text(output, entry.types);
     assert.equal(
         types.replace(/(Reader|Bag|File)\$[0-9a-f]{8}\b/g, (_, type) => type + "$code"),
         expected,
@@ -193,13 +196,12 @@ export declare class ${name} implements Copy { constructor(); }`,
         assert.equal(b.n, 2);
     `,
     );
-    const entry = manifest.exports[0];
     const root = { types: "./out/" + entry.types, import: "./out/" + entry.module };
     writeFileSync(
         join(cwd, "package.json"),
         JSON.stringify({ name: "example", type: "module", exports: { ".": root } }),
     );
-    write(cwd, "client.mts", client);
+    write(cwd, "client.mts", client(entry.module));
     run(cwd, [...args, "client.mts"]);
     write(cwd, "wrong.mts", wrong);
     const errors = run(cwd, [...args, "wrong.mts"], { status: 2 }).stdout;
@@ -217,17 +219,15 @@ test("each root keeps its own aliases, including records used only in declaratio
             export type Unused = { note: string };
             export function show(x: Units): int32 { return x.value; }
             export function raise($key0: mut<int32>): void { $key0 += 1; }`,
-            "b.ts": `export { show as display, type Units as Cost } from "./a";
-            export function raw(x: Unknown): void {}`,
+            "b.ts": `export { show as display, type Units as Cost } from "./a";`,
         },
-        { names, settings: { targets: { js: { exports: { "a.ts": names, "b.ts": ["display", "raw"] } } } } },
+        { names, settings: { targets: { js: { exports: { "a.ts": names, "b.ts": ["display"] } } } } },
     );
     assert.match(text(result, "module0.d.ts"), /export type Unused = \{ note: string; \};/);
     // P24 publishes the first selected alias for the signature. The
     // second root retains its own spelling for imports by the client.
     assert.match(text(result, "module1.d.ts"), /export type Cost = /);
     assert.match(text(result, "module1.d.ts"), /display\(x: import\("\.\/module0\.js"\)\.Units\): number;/);
-    assert.match(text(result, "module1.d.ts"), /raw\(x: unknown \/\* opaque JavaScript value \*\//);
     write(
         result.cwd,
         "both.mts",
@@ -245,8 +245,7 @@ test("each root keeps its own aliases, including records used only in declaratio
 
 // Includes strict bindings, primitive types, type operators and contextual words.
 // Tsonic rejects the default export in the frontend.
-const words =
-    `arguments eval globalThis undefined constructor break case catch class const continue debugger delete do else
+const words = `arguments eval globalThis constructor break case catch class const continue debugger delete do else
 enum export extends false finally for function if import in instanceof new null return super switch this throw true try
 typeof var void while with implements interface let package private protected public static yield abstract accessor as asserts
 assert any async await boolean declare get infer intrinsic is keyof module namespace never out readonly require number object
@@ -367,7 +366,9 @@ test("recursive and shared public fields retain the leaf type beyond depth 128",
 });
 
 test("a visible result needs a selected owner input for the whole value or its exposed parts", () => {
-    const ticket = "class Ticket { @drop drop(this: mut<Ticket>): void {} close(): void {} }\n";
+    const ticket =
+        'import { drop } from "lang:classes"; import { Sequence, AsyncSequence } from "lang:sequences"; ' +
+        "class Ticket { @drop drop(this: mut<Ticket>): void {} close(): void {} }\n";
     const finish = "export function finish(t: owned<Ticket>): void {}";
     const reject = /main\.ts:2:\d+ JS_EXPORT No selected export takes back an owned Ticket/;
     const paths = [[], ["delivery"], ["item"], ["item"], ["element"], ["field:item"]];
@@ -417,6 +418,7 @@ test("a visible result needs a selected owner input for the whole value or its e
 test("a caller returns a delivered owner through a selected entry with the exact owned input", () => {
     const files = {
         "main.ts": `
+        import { finish } from "lang:classes";
         class Closable { @finish close(this: owned<Closable>): void {} }
         export async function open(): Task<Closable> { return new Closable(); }
         export function close(code: int32, c: owned<Closable>): void { move(c).close(); }
@@ -434,6 +436,7 @@ test("a caller returns a delivered owner through a selected entry with the exact
 test("an owned result names all its receivers in selection order at the path of the duty", () => {
     const files = {
         "main.ts": `
+        import { drop } from "lang:classes";
         class Ticket { @drop drop(this: mut<Ticket>): void {} }
         export function group(): { tickets: Ticket[] } { return { tickets: [new Ticket()] }; }
         export function hand(a: owned<Ticket>, b: owned<Ticket>): void {}
@@ -454,6 +457,7 @@ test("an owned result names all its receivers in selection order at the path of 
 test("an owner in a nullable result uses its member name unless the entire result is taken back", () => {
     const files = {
         "main.ts": `
+        import { drop } from "lang:classes";
         class Ticket { @drop drop(this: mut<Ticket>): void {} }
         export function get(on: boolean): Ticket | null { if (on) return new Ticket(); return null; }
         export function one(t: owned<Ticket>): void {}
@@ -468,6 +472,7 @@ test("an owner in a nullable result uses its member name unless the entire resul
 test("a callable result has a duty only for a selected closure with a visible end", () => {
     const files = {
         "main.ts": `
+        import { drop } from "lang:classes";
         class Ticket { @drop drop(this: mut<Ticket>): void {} number(): int32 { return 2; } }
         type Read = () => int32;
         export function plain(): Read { return (): int32 => 1; }

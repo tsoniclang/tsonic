@@ -82,6 +82,13 @@ cleanup. A rejected handoff releases the job without running it.
 A JavaScript microtask runs on the same thread. Importing the declarations
 is valid, but a reachable cross-thread operation is unsupported.
 
+On JavaScript, select `executor/loop.js.ts` at the host scheduling boundary.
+Keep the common launch, frame, subscription and timer bodies. They call the
+same owner operations as on the blocking targets. The Node loop supplies
+turns and notifications, so no blocking broker or second event loop is
+loaded. Follow the [JavaScript slot rules](../../platform/js/design/LLD.md#scoped-work-conditions-and-storage)
+and the [pending frame contract](../../../compilers/shared/design/hld/writers.md#pending-frames).
+
 For an abandoned Rust child the last owner submits a dedicated reaper
 for the pid and relinquishes the handle. It must reap synchronously
 if the system refuses to start the thread. No executor or pool is

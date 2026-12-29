@@ -1,39 +1,36 @@
+import { replace } from "lang:storage";
 import type { Field, ClassLayout } from "@core/storage/layout";
-import { callback, delegateResult } from "./delegate.js";
+import { callback, delegateResult, Results } from "./delegate.js";
 import type { TypeId } from "@types/rows/type-rows";
-import { assemblyAdapter } from "./assembly.js";
+import { assemblyAdapter, productMatch, storageMatches, type Mismatch } from "./assembly.js";
 import type { External } from "@program/rows/boundary";
 import type { Program } from "@program/rows/program";
 import type { Layout } from "../layout/layout.js";
-import { Adapter, OutputSlot, Transport, type DelegateCall } from "../tree/binding.js";
+import { Adapter, OutputSlot, Transport } from "../tree/binding.js";
 import type { Supplier } from "./names.js";
-import { opaqueValue, fieldAt, ownStruct, inlineCount, nativeHandle, platformOwner } from "../layout/class.js";
-import { className } from "../layout/platform.js";
-import { produces, kindList, kindUInt8, kindError, kindString, kindSlice } from "@types/domains/domains";
-import { unmanaged, arrayArguments, argumentsOf, bufferResult, range, direct } from "./generic.js";
-import { transport, mutableFields, outcome, passage } from "./arguments.js";
-
-// The verifier has already proved the lifetime and effect of every
-// origin. Require a published source before erasing the read to its bits.
-function scalarLoan(program: Program, row: External): boolean {
-    const sig = row.signature;
-    if (!sig.content.read()) {
-        return false;
-    }
-    const scalar = transport(program, sig.result);
-    if (scalar === null || !scalar.scalar) {
-        return false;
-    }
-    const origins = program.types.binding(sig.origins);
-    const offset: uint32 = sig.receiver ? 1 : 0;
-    for (let i: uint32 = 0; i < origins.count(); i += 1) {
-        const input = origins.at(i).parameter;
-        if (input === null ? !sig.receiver : input + offset >= sig.inputs.count) {
-            return false;
-        }
-    }
-    return origins.count() !== 0;
-}
+import {
+    opaqueValue,
+    fieldAt,
+    ownStruct,
+    inlineCount,
+    nativeHandle,
+    platformOwner,
+    storedHandle,
+} from "../layout/class.js";
+import { className, qualified } from "../layout/platform.js";
+import { produces, kindRecord, kindList, kindUInt8, kindString, kindSlice } from "@types/domains/domains";
+import {
+    storedArgument,
+    storedInput,
+    storedResult,
+    unmanaged,
+    arrayArguments,
+    argumentsOf,
+    bufferResult,
+    range,
+    direct,
+} from "./generic.js";
+import { errorInput, scalarLoan, mutableFields, outcome, passage } from "./arguments.js";
 
 export function plainAdapter(
     program: Program,
@@ -41,13 +38,84 @@ export function plainAdapter(
     row: External,
     id: uint32,
     link: Supplier,
-): Adapter | null {
+): Adapter | Mismatch | null {
     if (!link.supported) {
         return null;
     }
+    const owner = row.application.owner;
     if (link.signature !== null) {
-        return assemblyAdapter(program, layout, row, id, link);
+        if (productCall(program, row)) {
+            const adapter = sourceAdapter(program, layout, row, id, link);
+            if (adapter === null) {
+                return null;
+            }
+            const issue = productMatch(link, adapter);
+            if (issue !== null) {
+                return issue;
+            }
+            return move(adapter);
+        }
+        if (owner === null || !storedHandle(program, owner)) {
+            return assemblyAdapter(program, layout, row, id, link);
+        }
+        if (!storageMatches(program, layout, row, owner, link)) {
+            return null;
+        }
     }
+    return sourceAdapter(program, layout, row, id, link);
+}
+
+function productCall(program: Program, row: External): boolean {
+    const sig = row.signature;
+    if (row.application.actuals.count !== 0) {
+        return false;
+    }
+    const owner = row.application.owner;
+    if (owner !== null && ownStruct(program, owner)) {
+        return true;
+    }
+    if (ownStruct(program, sig.result) && program.classLayout(sig.result) !== null) {
+        return true;
+    }
+    for (let i: uint32 = 0; i < sig.inputs.count; i += 1) {
+        const input = program.input(program.at(sig.inputs, i));
+        if (
+            (ownStruct(program, input.type) && program.classLayout(input.type) !== null) ||
+            program.interfaceLayout(input.type) !== null
+        ) {
+            return true;
+        }
+        if (
+            !sig.receiver &&
+            input.content.read() &&
+            program.types.kind(input.type).same(kindList) &&
+            program.types.kind(program.types.argument(input.type, 0)).same(kindUInt8) &&
+            localLoan(program, row, i)
+        ) {
+            return true;
+        }
+    }
+    return false;
+}
+
+function sourceMember(row: External, link: Supplier): string | null {
+    if (row.signature.receiver) {
+        return link.signature === null ? className(row.name) : link.name;
+    }
+    if (row.constructs() || link.signature === null) {
+        return link.name;
+    }
+    const home = qualified(link.owner);
+    return home === null ? null : "global::" + home + "." + link.name;
+}
+
+function sourceAdapter(
+    program: Program,
+    layout: mut<Layout>,
+    row: External,
+    id: uint32,
+    link: Supplier,
+): Adapter | null {
     const sig = row.signature;
     const owner = row.application.owner;
     const method = sig.receiver && owner !== null;
@@ -73,6 +141,7 @@ export function plainAdapter(
         width !== null ||
         row.application.actuals.count !== 0 ||
         (owner !== null && program.types.argumentCount(owner) !== 0);
+    const stored = storedArgument(program, owner, sig.result);
     const textLoan =
         method &&
         owner !== null &&
@@ -82,6 +151,7 @@ export function plainAdapter(
     if (
         !sig.content.owned() &&
         !textLoan &&
+        !stored &&
         !scalarLoan(program, row) &&
         !(generic && program.types.kind(sig.result).same(kindSlice))
     ) {
@@ -95,21 +165,22 @@ export function plainAdapter(
         owner !== null && nativeHandle(program, owner) && program.types.argumentCount(owner) === 1
             ? program.types.argument(owner, 0)
             : null;
-    let result =
-        element !== null && element.same(sig.result)
-            ? direct(program, layout, sig.result, sig.content)
-            : generic
-              ? (bufferResult(program, layout, sig.result) ??
-                range(program, layout, sig.result) ??
-                outcome(program, layout, sig.result, sig.content) ??
-                direct(program, layout, sig.result, sig.content))
-              : (outcome(program, layout, sig.result, sig.content) ??
-                (ownStruct(program, sig.result) ? direct(program, layout, sig.result, sig.content) : null));
-    let calls: DelegateCall[] = [];
-    if (result === null && link.serialCallbacks) {
-        result = delegateResult(program, layout, sig.result, row.rules.inputs, calls);
+    let result = stored
+        ? storedResult(program, layout, row)
+        : element !== null && element.same(sig.result)
+          ? direct(program, layout, sig.result, sig.content)
+          : generic
+            ? (bufferResult(program, layout, sig.result) ??
+              range(program, layout, sig.result) ??
+              outcome(program, layout, sig.result, sig.content) ??
+              direct(program, layout, sig.result, sig.content))
+            : (outcome(program, layout, sig.result, sig.content) ??
+              (ownStruct(program, sig.result) ? direct(program, layout, sig.result, sig.content) : null));
+    let callbacks = new Results();
+    if (!stored && result === null && link.serialCallbacks) {
+        result = delegateResult(program, layout, sig.result, row.rules.inputs, callbacks);
     }
-    const tuple = valueResult(program, layout, sig.result);
+    const tuple = stored ? null : valueResult(program, layout, sig.result);
     if (construct && fields !== null) {
         let record = fields;
         record.mode = "";
@@ -127,33 +198,48 @@ export function plainAdapter(
         result = new Transport(address, result.scalar, 0, result.native);
         result.conversion = "TextLoan";
     }
-    if (generic && !construct) {
+    if (generic && !construct && (owner === null || !storedHandle(program, owner))) {
         arrayArguments(layout.shapes, row, element, args);
     }
     const target = width !== null ? result.type.keyword : result.native;
-    const name = construct ? "new " + target : args.method(method ? className(row.name) : link.name);
-    let adapter = new Adapter(id, name, result, row.rules.effects.mayFail, row.rules.effects.executionMayFail);
-    adapter.delegates = move(calls);
-    if ((tuple !== null || result.conversion === "ConstructFields") && !valueFields(program, layout, row, adapter)) {
+    const member = sourceMember(row, link);
+    if (member === null) {
         return null;
     }
-    if (!method && nativeHandle(program, sig.result) && program.types.argumentCount(sig.result) === 1) {
-        const item = unmanaged(program, layout, program.types.argument(sig.result, 0));
-        if (item === null) {
-            return null;
-        }
-        if (item.storage()) {
-            adapter.elementPolicy = item.keyword;
-        }
+    const name = construct ? "new " + target : args.method(member);
+    let adapter = new Adapter(id, name, result, row.rules.effects.mayFail, row.rules.effects.executionMayFail);
+    if (
+        (tuple !== null || result.conversion === "ConstructFields") &&
+        !new Products(program, row, false, link.serialCallbacks).outputs(layout, adapter, callbacks)
+    ) {
+        return null;
+    }
+    adapter.delegates = replace(callbacks.calls, []);
+    if (!method && !elementPolicy(program, layout, sig.result, adapter)) {
+        return null;
     }
     if (width !== null) {
-        adapter.values.add(width);
+        adapter.values.push(width);
     }
     for (const value of args.values) {
-        adapter.values.add(value);
+        adapter.values.push(value);
     }
-    adapter.access = method ? "instance" : link.access;
+    adapter.access = construct ? "method" : method ? "instance" : link.access;
     return inputs(program, layout, row, adapter, link.serialCallbacks) ? move(adapter) : null;
+}
+
+function elementPolicy(program: Program, layout: mut<Layout>, result: TypeId, adapter: mut<Adapter>): boolean {
+    if (!nativeHandle(program, result) || storedHandle(program, result) || program.types.argumentCount(result) !== 1) {
+        return true;
+    }
+    const item = unmanaged(program, layout, program.types.argument(result, 0));
+    if (item === null) {
+        return false;
+    }
+    if (item.storage()) {
+        adapter.elementPolicy = item.keyword;
+    }
+    return true;
 }
 
 function inputs(program: Program, layout: mut<Layout>, row: External, adapter: mut<Adapter>, serial: boolean): boolean {
@@ -169,8 +255,13 @@ function inputs(program: Program, layout: mut<Layout>, row: External, adapter: m
             : null;
     for (let i: uint32 = 0; i < sig.inputs.count; i += 1) {
         const input = program.input(program.at(sig.inputs, i));
-        let field =
-            element !== null && element.same(input.type)
+        const stored = storedArgument(program, owner, input.type);
+        const error = stored ? null : errorInput(program, layout, input.type, input.content);
+        let field = stored
+            ? storedInput(program, layout, input.type, input.content)
+            : error !== null
+              ? error
+              : element !== null && element.same(input.type)
                 ? direct(program, layout, input.type, input.content)
                 : generic
                   ? (range(program, layout, input.type) ??
@@ -178,18 +269,6 @@ function inputs(program: Program, layout: mut<Layout>, row: External, adapter: m
                     direct(program, layout, input.type, input.content))
                   : (passage(program, layout, input.type, input.content) ??
                     (ownStruct(program, input.type) ? direct(program, layout, input.type, input.content) : null));
-        if (program.types.kind(input.type).same(kindError) && !input.content.mutable()) {
-            const text = layout.select(program, input.type);
-            if (text === null) {
-                return false;
-            }
-            let error = new Transport(text, text, 0, "System.Exception");
-            error.conversion = "Exception";
-            if (input.content.read()) {
-                error.mode = "in ";
-            }
-            field = error;
-        }
         if (i === 0 && method && owner !== null) {
             if (field !== null && opaqueValue(program, owner)) {
                 field.conversion = "";
@@ -201,8 +280,14 @@ function inputs(program: Program, layout: mut<Layout>, row: External, adapter: m
                 field = receiver;
             }
         }
-        if (!input.content.mutable() && (!method || i !== 0) && valueResult(program, layout, input.type) !== null) {
-            let product = tupleField(program, layout, input.type, adapter, true);
+        if (
+            !stored &&
+            !input.content.mutable() &&
+            (!method || i !== 0) &&
+            valueResult(program, layout, input.type) !== null
+        ) {
+            let callbacks = new Results();
+            let product = new Products(program, row, true, false).tuple(layout, input.type, adapter, callbacks);
             if (product === null) {
                 return false;
             }
@@ -244,7 +329,7 @@ function inputs(program: Program, layout: mut<Layout>, row: External, adapter: m
             } else if (
                 field.conversion === "Arrays" &&
                 field.type.block &&
-                field.type.inlineStorage.isEmpty &&
+                field.type.inlineStorage.isEmpty() &&
                 program.types.kind(input.type).same(kindList) &&
                 program.types.kind(program.types.argument(input.type, 0)).same(kindUInt8) &&
                 localLoan(program, row, i)
@@ -252,19 +337,25 @@ function inputs(program: Program, layout: mut<Layout>, row: External, adapter: m
                 field.conversion = "ByteInput";
             }
         }
-        adapter.inputs.add(field);
+        adapter.inputs.push(field);
     }
     return true;
 }
 
 function valueResult(program: Program, layout: mut<Layout>, id: TypeId): Transport | null {
-    const row: borrow<ClassLayout | null> = program.classLayout(id);
-    if (row === null) {
+    const fields = program.fieldsOf(id);
+    if (fields === null || fields.count < 2 || fields.count > 7) {
         return null;
     }
-    const category = row.form.category;
-    if (category === null || !category.called("value") || row.fields.count < 2 || row.fields.count > 7) {
-        return null;
+    if (!program.types.kind(id).same(kindRecord)) {
+        const row: borrow<ClassLayout | null> = program.classLayout(id);
+        if (row === null) {
+            return null;
+        }
+        const category = row.form.category;
+        if (category === null || !category.called("value")) {
+            return null;
+        }
     }
     const type = layout.select(program, id);
     if (type === null || type.separate) {
@@ -273,59 +364,74 @@ function valueResult(program: Program, layout: mut<Layout>, id: TypeId): Transpo
     return new Transport(type, type, 0, "tuple");
 }
 
-// The index addresses a closed product within this adapter. Build children
-// before their parent so no mutable view of the table spans a recursive call.
-function tupleField(
-    program: Program,
-    layout: mut<Layout>,
-    id: TypeId,
-    adapter: mut<Adapter>,
-    input: boolean,
-): Transport | null {
-    let tuple = valueResult(program, layout, id);
-    const row: borrow<ClassLayout | null> = program.classLayout(id);
-    if (tuple === null || row === null) {
-        return null;
-    }
-    let fields: Transport[] = [];
-    for (let i: uint32 = 0; i < row.fields.count; i += 1) {
-        const field: Field = fieldAt(program, id, i);
-        if (!field.content.owned()) {
-            return null;
-        }
-        const child =
-            passage(program, layout, field.type, field.content) ??
-            tupleField(program, layout, field.type, adapter, input);
-        if (child === null || (input && child.scalar.keyword === "global::Tsonic.Runtime.Foreign")) {
-            return null;
-        }
-        fields.add(child);
-    }
-    tuple.product = adapter.products.count;
-    adapter.products.add(move(fields));
-    return tuple;
-}
+// Children precede their containing product. The direction and the
+// external declaration are fixed for the entire traversal.
+class Products {
+    readonly program: borrow<Program, program>;
+    readonly row: borrow<External, row>;
+    readonly input: boolean;
+    readonly serial: boolean;
 
-function valueFields(program: Program, layout: mut<Layout>, row: External, adapter: mut<Adapter>): boolean {
-    const id = row.signature.result;
-    const value: borrow<ClassLayout | null> = program.classLayout(id);
-    if (value === null) {
-        return false;
+    constructor(program: Program, row: External, input: boolean, serial: boolean) {
+        this.program = program;
+        this.row = row;
+        this.input = input;
+        this.serial = serial;
     }
-    for (let i: uint32 = 0; i < value.fields.count; i += 1) {
-        const field: Field = fieldAt(program, id, i);
+
+    tuple(layout: mut<Layout>, id: TypeId, adapter: mut<Adapter>, callbacks: mut<Results>): Transport | null {
+        let tuple = valueResult(this.program, layout, id);
+        const members = this.program.fieldsOf(id);
+        if (tuple === null || members === null) {
+            return null;
+        }
+        let fields: Transport[] = [];
+        for (let i: uint32 = 0; i < members.count; i += 1) {
+            const field: Field = fieldAt(this.program, id, i);
+            const child = this.part(layout, field, adapter, callbacks);
+            if (child === null || (this.input && child.scalar.keyword === "global::Tsonic.Runtime.Foreign")) {
+                return null;
+            }
+            fields.push(child);
+        }
+        tuple.product = adapter.products.len();
+        adapter.products.push(move(fields));
+        return tuple;
+    }
+
+    private part(layout: mut<Layout>, field: Field, adapter: mut<Adapter>, callbacks: mut<Results>): Transport | null {
         if (!field.content.owned()) {
-            return false;
+            return null;
         }
-        const part =
-            passage(program, layout, field.type, field.content) ??
-            tupleField(program, layout, field.type, adapter, false);
-        if (part === null) {
-            return false;
+        const directField = passage(this.program, layout, field.type, field.content);
+        if (directField !== null) {
+            return directField;
         }
-        adapter.outputs.add(new OutputSlot(part, i + 1, i, true));
+        if (!this.input && this.serial) {
+            const call = delegateResult(this.program, layout, field.type, this.row.rules.inputs, callbacks);
+            if (call !== null) {
+                return call;
+            }
+        }
+        return this.tuple(layout, field.type, adapter, callbacks);
     }
-    return true;
+
+    outputs(layout: mut<Layout>, adapter: mut<Adapter>, callbacks: mut<Results>): boolean {
+        const id = this.row.signature.result;
+        const fields = this.program.fieldsOf(id);
+        if (fields === null) {
+            return false;
+        }
+        for (let i: uint32 = 0; i < fields.count; i += 1) {
+            const field: Field = fieldAt(this.program, id, i);
+            const part = this.part(layout, field, adapter, callbacks);
+            if (part === null) {
+                return false;
+            }
+            adapter.outputs.push(new OutputSlot(part, i + 1, i, true));
+        }
+        return true;
+    }
 }
 
 function localLoan(program: Program, row: External, position: uint32): boolean {

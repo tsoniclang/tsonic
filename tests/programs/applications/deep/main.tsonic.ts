@@ -5,6 +5,8 @@ import { drop, reference } from "lang:classes";
 import { print } from "./console.js";
 
 const depth: int32 = 300_000;
+// Rc and Map release their content inside of their own hook, one nested call for each level.
+const nested: int32 = 1_000;
 
 // The next one is the last part.
 @reference
@@ -108,7 +110,7 @@ class Owned {
         this.next = move(next);
     }
     @drop end(this: mut<Owned>): void {
-        if (this.n % 150_000 === 0) {
+        if (this.n % 500 === 0) {
             print(`end of owner ${this.n}`);
         }
     }
@@ -141,6 +143,8 @@ function collections(): void {
         let outer = new Many();
         outer.rows.push(move(many));
         many = move(outer);
+    }
+    for (let i: int32 = 0; i < nested; i += 1) {
         let other = new Named();
         other.rows.set(i, move(named));
         named = move(other);
@@ -168,7 +172,7 @@ function hidden(): void {
 
 function owners(): void {
     let owner = new Rc<Owned>(new Owned(0, null));
-    for (let i: int32 = 1; i < depth; i += 1) {
+    for (let i: int32 = 1; i < nested; i += 1) {
         owner = new Rc<Owned>(new Owned(i, move(owner)));
     }
     const other = owner.clone();

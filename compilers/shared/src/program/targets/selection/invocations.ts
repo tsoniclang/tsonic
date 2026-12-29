@@ -1,3 +1,4 @@
+import { roleTaskBackground } from "../../../source/facts.js";
 import { cloneOf, MachineTarget } from "../../../core/operations/machine.js";
 import { Graph } from "../../../base/order/graph.js";
 import { Id } from "../../../base/identity/id.js";
@@ -7,7 +8,7 @@ import { ClosureBuild } from "../../../core/operations/build.js";
 import { Call, SlotTarget, ValueTarget } from "../../../core/operations/call.js";
 import { AggregateConstant, type Constant, FilledConstant } from "../../../core/storage/constant.js";
 import { Background, Advance, Await, Produce, Yield } from "../../../core/operations/control.js";
-import { type DeliveryKey, ExternalKey, InstanceKey } from "../../../core/storage/key.js";
+import { ClosureKey, type DeliveryKey, ExternalKey, type InstanceId, InstanceKey } from "../../../core/storage/key.js";
 import {
     type ClassLayout,
     type Cleanup,
@@ -108,18 +109,23 @@ export class Invocations {
     private starts: Uint32Vector;
 
     private executor: Uint32Vector;
+    private readonly frame: InstanceId | null;
 
     constructor(program: Program, scope: CallScope, selected: DemandIndex | null, walks: Walks | null) {
         const nodes = scope.dispatch.nodes;
-        const bodies: borrow<BodyList> = scope.bodies;
         this.nodes = nodes;
         this.graph = new Graph(nodes.count);
         this.unknown = zeros(nodes.count);
         this.starts = zeros(nodes.count);
         this.executor = zeros(nodes.count);
+        this.frame = scope.callerDemand && selected !== null ? selected.driver.frame : null;
         this.deliveries(scope.dispatch);
-        this.unknowns(program, scope.outside);
-        this.build(program, bodies, selected, walks);
+        // Native reachability includes every retained callback. A platform release does
+        // not inherit the caller executor of unrelated work retained by the host.
+        if (!scope.callerDemand) {
+            this.unknowns(program, scope.outside);
+        }
+        this.build(program, scope, selected, walks);
         this.externals(program, new CallContents(program, scope.parts), selected, scope.callerDemand);
     }
 
@@ -141,14 +147,29 @@ export class Invocations {
         }
     }
 
+    // The writer supplies poll and end. Each invokes the work on its owner.
+    // Their ordinary indirect callers already use the checked value nodes.
+    private frameInputs(this: mut<Invocations>, program: Program, work: uint32): void {
+        const frame = this.frame;
+        if (frame === null) {
+            return;
+        }
+        const inputs = program.instance(frame).signature.inputs;
+        for (let i: uint32 = 0; i < 2; i += 1) {
+            const input = program.input(program.at(inputs, i));
+            this.graph.connect(work, this.nodes.value(input.type));
+        }
+    }
+
     private build(
         this: mut<Invocations>,
         program: Program,
-        bodies: BodyList,
+        scope: CallScope,
         selected: DemandIndex | null,
         nativeWalks: Walks | null,
     ): void {
-        this.releases(program, bodies, selected);
+        const bodies: borrow<BodyList> = scope.bodies;
+        this.releases(program, bodies, selected, scope.callerDemand);
         this.constants(program, selected);
         this.values(program, selected);
         let operands = new Operands();
@@ -158,10 +179,29 @@ export class Invocations {
             }
             const code = bodies.code(program, body);
             const rows: borrow<Body> = code.body;
+            const form = bodies.form(program, body);
+            const waits = form.waits;
+            // Close can resume a producer even before the first suspension.
+            // The caller need not have a separate release action for its result.
+            if (scope.callerDemand && (form.yields || waits)) {
+                const produced =
+                    body < bodies.instances
+                        ? program.instance(new Id<InstanceKey>(body)).signature.result
+                        : program.closure(new Id<ClosureKey>(body - bodies.instances)).signature.result;
+                this.graph.connect(body, this.nodes.release(produced));
+            }
+            let drives = waits;
             let walks: Uint32Vector | null = null;
             for (let id = code.nextReached(0); id !== null; id = code.nextReached(id.position + 1)) {
                 const operation = rows.row(id).operation;
+                if (is<Background>(operation) || (selected !== null && selected.retainsTask(body, id))) {
+                    drives = true;
+                    this.executor.replace(body, 1);
+                }
                 if (is<Advance>(operation) && is<Produce>(operation.item)) {
+                    if (scope.callerDemand) {
+                        this.graph.connect(this.nodes.release(rows.slot(operation.source).type), body);
+                    }
                     if (operation.item.waits) {
                         this.executor.replace(body, 1);
                     }
@@ -183,7 +223,10 @@ export class Invocations {
                 }
                 this.read(program, operands, rows, body, operation);
             }
-            this.released(program, bodies, code, body, walks);
+            this.released(code, body, walks, waits);
+            if (drives) {
+                this.frameInputs(program, body);
+            }
         }
     }
 
@@ -227,7 +270,13 @@ export class Invocations {
         return new Reached(move(marks), this.nodes);
     }
 
-    private releases(this: mut<Invocations>, program: Program, bodies: BodyList, selected: DemandIndex | null): void {
+    private releases(
+        this: mut<Invocations>,
+        program: Program,
+        bodies: BodyList,
+        selected: DemandIndex | null,
+        callerDemand: boolean,
+    ): void {
         for (let position: uint32 = 0; position < program.types.count(); position += 1) {
             const type = new Id<TypeRow>(position);
             if (selected !== null && !selected.release(type)) {
@@ -255,11 +304,14 @@ export class Invocations {
         }
         for (let position: uint32 = 0; position < program.rows.cleanups.count(); position += 1) {
             const cleanup = program.rows.cleanups.at(new Id<Cleanup>(position));
-            if (selected !== null && !selected.release(cleanup.type)) {
+            const demanded = selected === null || selected.release(cleanup.type);
+            // A writer can need the close signature of a container whose
+            // elements are released by a machine operation such as clear.
+            if (!demanded && !callerDemand) {
                 continue;
             }
             const to = this.nodes.release(cleanup.type);
-            if (cleanup.hook !== null) {
+            if (demanded && cleanup.hook !== null) {
                 this.graph.connect(bodies.instance(cleanup.hook), to);
             }
             for (let part: uint32 = 0; part < cleanup.parts.count; part += 1) {
@@ -368,11 +420,10 @@ export class Invocations {
 
     private released(
         this: mut<Invocations>,
-        program: Program,
-        bodies: BodyList,
         code: Verified,
         body: uint32,
         walks: Uint32Vector | null,
+        waits: boolean,
     ): void {
         for (let i: uint32 = 0; i < code.actionCount(); i += 1) {
             const work = code.action(new Id<Action>(i)).work;
@@ -389,8 +440,7 @@ export class Invocations {
                 this.graph.connect(this.nodes.release(type), body);
             }
         }
-        const form = bodies.form(program, body);
-        if (!form.waits) {
+        if (!waits) {
             return;
         }
         this.starts.replace(body, 1);
@@ -406,7 +456,6 @@ export class Invocations {
             this.call(program, rows, body, operation);
         } else if (is<Background>(operation)) {
             this.starts.replace(body, 1);
-            this.executor.replace(body, 1);
         } else if (is<Await>(operation)) {
             this.unknown.replace(body, 1);
             this.executor.replace(body, 1);
@@ -466,12 +515,18 @@ export class Invocations {
             }
             const node = this.nodes.external(id);
             const external = program.external(id);
-            const driver = program.driverRoots;
-            if (external.rules.effects.needsExecutor || (driver.uncaught !== null && driver.uncaught.same(id))) {
+            if (external.rules.effects.needsExecutor) {
                 this.executor.replace(node, 1);
             }
             const signature = external.signature;
-            if (contents.starts(signature.result)) {
+            if (callerDemand && produces(program.types.kind(signature.result))) {
+                this.graph.connect(node, this.nodes.release(signature.result));
+            }
+            const background = roleTaskBackground.same(external.rules.effects.runtime);
+            if (background) {
+                this.frameInputs(program, node);
+            }
+            if (background || contents.starts(signature.result)) {
                 this.starts.replace(node, 1);
             }
             for (let position: uint32 = 0; position < signature.inputs.count; position += 1) {

@@ -58,8 +58,8 @@ import { late, nesting, ordered } from "../../../src/program/reads/nesting.js";
 import { BodyList } from "../../../src/program/rows/body-list.js";
 import { Nodes } from "../../../src/program/targets/selection/dispatch.js";
 import { Callers, type Reached } from "../../../src/program/targets/callers.js";
-import { Frames, makerOf } from "../../../src/program/targets/control/frames.js";
-import { type Immediate, ready, type ReadyTasks } from "../../../src/program/targets/control/ready.js";
+import { Frames } from "../../../src/program/targets/control/frames.js";
+import { type Immediate, makerOf, ready, type ReadyTasks } from "../../../src/program/targets/selection/ready.js";
 import type { Program } from "../../../src/program/rows/program.js";
 import { type Refusal, siteOf, unsupported } from "../../../src/program/targets/refusal.js";
 import { Outside } from "../../../src/program/types/outside.js";
@@ -736,25 +736,165 @@ export function returnedPath(program: Program, body: uint32, atWait: boolean): b
     return false;
 }
 
-// An installer is an ordinary selected body, private to the driver.
 export function installation(program: Program, entry: uint32): string {
+    return registration(program, entry, false);
+}
+
+export function retainedCalls(program: Program, entry: uint32): string {
+    const selected = selectedEntries(program, entry);
+    if (selected === null) {
+        throw new Error("Missing selection");
+    }
+    const body = selected.bodies.instance(program.entry(entry).instance);
+    const code = selected.bodies.code(program, body);
+    let result = createText();
+    for (let id = code.nextReached(0); id !== null; id = code.nextReached(id.position + 1)) {
+        const op = code.body.row(id).operation;
+        const root = selected.index.retainsTask(body, id);
+        if (root && (!is<Call>(op) || selected.driver.frame === null || !selected.needsExecutor(body))) {
+            throw new Error("Incomplete retained task registration");
+        }
+        if (is<Call>(op)) {
+            appendText(result, root ? "R" : "-");
+        }
+    }
+    return finishText(result);
+}
+
+export function rootFrame(program: Program, entry: uint32): string {
+    return registration(program, entry, true);
+}
+
+export function taskCleanup(program: Program, producer: uint32, consumer: uint32): string {
+    const selected = selectedEntries(program, 0);
+    if (selected === null) {
+        throw new Error("Missing selection");
+    }
+    const task = program.instance(new Id<InstanceKey>(producer)).signature.result;
+    const signature = program.instance(new Id<InstanceKey>(consumer)).signature;
+    const list = program.input(program.at(signature.inputs, 0)).type;
+    let result = createText();
+    appendText(result, selected.needsExecutorRelease(task) ? "T" : "-");
+    appendText(result, selected.needsExecutorRelease(list) ? "L" : "-");
+    appendText(result, selected.needsExecutor(consumer) ? "C" : "-");
+    appendText(result, selected.needsExecutorRelease(signature.result) ? "S" : "-");
+    return finishText(result);
+}
+
+// Query both the incoming frame values and their package callers. The wake
+// travels in the opposite direction and can run on a thread without the owner.
+export function producerExecutor(program: Program, entry: uint32, producer: uint32, consumer: uint32): string {
+    const selected = selectedEntries(program, entry);
+    if (selected === null) {
+        throw new Error("Missing selection");
+    }
+    const sequence = program.instance(new Id<InstanceKey>(producer)).signature.result;
+    let result = createText();
+    appendText(result, selected.needsExecutor(producer) ? "P" : "-");
+    appendText(result, selected.needsExecutorRelease(sequence) ? "E" : "-");
+    appendText(result, selected.needsExecutor(consumer) ? "C" : "-");
+    return finishText(result);
+}
+
+export function frameExecutor(program: Program, entry: uint32): string {
     let choices = createList<Choice>();
     appendRow<Choice>(choices, new ById(new Id<Entry>(entry)));
     const selected = select(program, choices);
     if (is<SelectionIssue>(selected)) {
         return selected.reason;
     }
-    const target = selected.driver.install;
+    const frame = selected.driver.frame;
+    if (frame === null) {
+        return "unused";
+    }
+    const signature = program.instance(frame).signature;
+    const wakeField = program.types.fieldPosition(signature.result, "wake");
+    if (wakeField === null) {
+        return "missing wake";
+    }
+    const wake = program.types.argument(signature.result, wakeField);
+    if (selected.needsExecutorValue(wake) || selected.needsExecutorRelease(wake)) {
+        return "wake needs owner";
+    }
+    let result = createText();
+    for (let i: uint32 = 0; i < 2; i += 1) {
+        const input = program.input(program.at(signature.inputs, i)).type;
+        appendText(result, selected.needsExecutorValue(input) ? "V" : "-");
+        appendText(result, selected.needsExecutorRelease(input) ? "E" : "-");
+    }
+    let resume = false;
+    let finish = false;
+    for (let body: uint32 = 0; body < selected.bodies.instances; body += 1) {
+        if (selected.index.body(body) && selected.needsExecutor(body)) {
+            const name = program.instance(new Id<InstanceKey>(body)).name;
+            if (name === "resume") {
+                resume = true;
+            }
+            if (name === "finish") {
+                finish = true;
+            }
+        }
+    }
+    appendText(result, resume ? "R" : "-");
+    appendText(result, finish ? "F" : "-");
+    return finishText(result);
+}
+
+export function backgroundReport(program: Program, entry: uint32): string {
+    let choices = createList<Choice>();
+    appendRow<Choice>(choices, new ById(new Id<Entry>(entry)));
+    const selected = select(program, choices);
+    if (is<SelectionIssue>(selected)) {
+        return selected.reason;
+    }
+    const target = selected.driver.report;
+    if (target === null) {
+        return "unused";
+    }
+    const root = program.driverRoots.report;
+    if (
+        root === null ||
+        !target.same(root) ||
+        !selected.index.body(selected.bodies.instance(target)) ||
+        selected.index.entry(target)
+    ) {
+        return "wrong body";
+    }
+    return program.instance(target).name;
+}
+
+// Either installer is an ordinary selected body, private to the driver.
+function registration(program: Program, entry: uint32, frame: boolean): string {
+    let choices = createList<Choice>();
+    appendRow<Choice>(choices, new ById(new Id<Entry>(entry)));
+    const selected = select(program, choices);
+    if (is<SelectionIssue>(selected)) {
+        return selected.reason;
+    }
+    const target = frame ? selected.driver.frame : selected.driver.install;
     if (target === null) {
         return "unused";
     }
     const body = selected.bodies.instance(target);
-    const root = program.driverRoots.install;
+    const root = frame ? program.driverRoots.frame : program.driverRoots.install;
     if (root === null || !target.same(root) || !selected.index.body(body) || selected.index.entry(target)) {
         return "wrong body";
     }
     const signature = program.instance(target).signature;
-    const callback = program.input(program.at(signature.inputs, 3)).type;
+    const slot: uint32 = frame ? 0 : 3;
+    const callback = program.input(program.at(signature.inputs, slot)).type;
+    if (frame) {
+        const close = program.input(program.at(signature.inputs, 1)).type;
+        if (!selected.outside.gives(close)) {
+            return "missing end";
+        }
+        for (let i: uint32 = 0; i < 2; i += 1) {
+            const right = program.types.argument(signature.result, i);
+            if (!selected.outside.crosses(right) || !selected.index.release(right)) {
+                return "missing right";
+            }
+        }
+    }
     if (
         !selected.outside.gives(callback) ||
         !selected.outside.crosses(signature.result) ||

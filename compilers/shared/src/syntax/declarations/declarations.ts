@@ -44,7 +44,8 @@ import { Children, Completions } from "../events/events.js";
 import { binding, failure, unsupported, keyword, reserved, word } from "../grammar/grammar.js";
 import { readModuleList } from "../grammar/modules.js";
 import { builtin, readBound, readType, typeParameters } from "../grammar/types.js";
-import { Scanner } from "../tokens/scan.js";
+import { createList } from "../../platform/list.js";
+import { type Lexeme, Scanner } from "../tokens/scan.js";
 import { Skim } from "../grammar/skim.js";
 import { readConstant, readDirective } from "./statements.js";
 import { SyntaxBuilder } from "../events/builder.js";
@@ -64,6 +65,9 @@ class Parser {
 
     parse(this: owned<Parser>, unit: owned<UnitSource>, reports: mut<Reports>): FileTree | null {
         let builder = new SyntaxBuilder();
+        if (reports.inspecting) {
+            this.scanner.lexemes = createList<Lexeme>();
+        }
         let complete = true;
         if (!this.scanner.scan(reports)) {
             return null;
@@ -82,7 +86,13 @@ class Parser {
         if (reports.stopped()) {
             return null;
         }
-        return builder.finish(move(unit), complete, reports);
+        let tree = builder.finish(move(unit), complete, reports);
+        if (tree !== null && reports.inspecting) {
+            this.scanner.finishTokens();
+            tree.lexemes = move(this.scanner.lexemes);
+            this.scanner.lexemes = null;
+        }
+        return move(tree);
     }
 
     private typeHead(this: mut<Parser>, events: mut<Completions>, reports: mut<Reports>): boolean {
@@ -250,6 +260,7 @@ class Parser {
             head,
             members,
             exported,
+            false,
         );
         events.close(data, this.scanner.range(start, this.scanner.end()), 0);
         return builder.appendItem(move(events), reports) && this.scanner.scan(reports);

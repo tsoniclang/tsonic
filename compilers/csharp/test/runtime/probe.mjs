@@ -1,10 +1,10 @@
 import { execFileSync } from "node:child_process";
-import { readFileSync, mkdtempSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { readFileSync, writeFileSync } from "node:fs";
+import { temporaryDirectory } from "../support/temporary.mjs";
 import { basename, isAbsolute, join } from "node:path";
 
 export function run(files, source, replacements = {}) {
-    const cwd = mkdtempSync(join(tmpdir(), "csharp runtime "));
+    const cwd = temporaryDirectory("csharp runtime ");
     const all = new Set(files);
     if (all.has("Fault.cs")) {
         writeFileSync(
@@ -56,10 +56,36 @@ internal static partial class M0 {
 export const tasks = [
     "Fault.cs",
     "collections/Items.cs",
-    "sharing/Uncaught.cs",
     "text/Message.cs",
     "storage/Loan.cs",
-    ...["Background", "Closed", "Events", "Loop", "Native", "Outcome", "Registration", "Task", "Wait"].map(
+    "storage/Binding.cs",
+    "storage/Pending.cs",
+    ...["Background", "Closed", "Native", "Outcome", "Registration", "Task", "Wait"].map(
         name => "async/" + name + ".cs",
     ),
 ];
+
+// Stand in for the two package rights. Tests explicitly choose every
+// poll and retirement and can check that notification did no other work.
+export const frame = `
+sealed class FrameProbe
+{
+    public Root Active { get; private set; } = null!;
+    public int Admissions;
+    public int Wakes;
+    public int Stops;
+    public bool Independent;
+    public readonly System.Threading.AutoResetEvent Signal = new(false);
+
+    private static void Call(Binding action) => action.Function<Action>()();
+    public void Admit(Root root, bool independent)
+    {
+        Admissions++;
+        Independent = independent;
+        Active = root;
+        Action stop = () => { Stops++; root.End(); };
+        Action wake = () => { System.Threading.Interlocked.Increment(ref Wakes); Signal.Set(); };
+        root.Install(Binding.Import(stop), Call, Binding.Import(wake), Call);
+    }
+}
+`;

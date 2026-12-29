@@ -1,3 +1,4 @@
+import { job } from "../releases/work.js";
 import { IdList } from "@base/identity/list";
 import type { mut, uint32 } from "@platform/core";
 import type { Program } from "@program/rows/program";
@@ -6,7 +7,7 @@ import type { Layout } from "../../layout/layout.js";
 import { absence, partName, loanName, unionName } from "../../layout/union.js";
 import { CopyForm, Enumeration, LoanEnum, Variant } from "../../tree/item.js";
 import type { Tree } from "../../tree/tree.js";
-import { Forms, armType, lentArm } from "./typing.js";
+import { Forms, armType, carriesAddress, lentArm } from "./typing.js";
 
 export function variant(tree: mut<Tree>, program: Program, union: TypeId, layout: Layout): boolean {
     const forms = new Forms(program, layout);
@@ -38,18 +39,28 @@ export function variant(tree: mut<Tree>, program: Program, union: TypeId, layout
         const recursive = release && group !== null && child !== null && child === group;
         let variant = new Variant(name, type, release, release && layout.releasing.throws(arm), recursive);
         variant.executor = release && layout.releaseExecutor(arm) !== null;
+        if (group !== null) {
+            const queue = tree.queues.group(group, layout.releaseExecutor(union));
+            const action = recursive ? "visit" : variant.fails ? "attempt" : release ? "release" : "native";
+            const method = !recursive && variant.executor ? (variant.fails ? "attempt_with" : "release_with") : action;
+            variant.job = job(tree, queue, type, method);
+        }
         arms.append(tree.variants.add(variant));
     }
     const run = tree.variants.run(arms);
     const borrowed = tree.variants.run(loans);
-    tree.items.add(new LoanEnum(loanName(union), borrowed));
+    let loan = new LoanEnum(loanName(union), borrowed);
+    loan.lifetime = carriesAddress(forms, union);
+    tree.items.add(loan);
     let enumeration = new Enumeration(
         unionName(union),
         run,
-        new CopyForm(program.copies(union), layout.bitwise(union)),
+        new CopyForm(program.implicit(union), layout.bitwise(union)),
         releases,
         layout.releasing.throws(union),
     );
+    enumeration.group = group;
+    enumeration.lifetime = layout.carriesLoan(union);
     enumeration.executor = layout.releaseExecutor(union);
     tree.items.add(enumeration);
     return true;

@@ -32,7 +32,7 @@ export function numberText(value: Literal, symbols: Symbols | null): string {
     if (name === "double") {
         return `global::System.BitConverter.UInt64BitsToDouble(((${value.bits.word2}UL << 32) | ${value.bits.word3}UL))`;
     }
-    const digits = value.digits.isEmpty ? `${value.bits.word3}` : value.digits;
+    const digits = value.digits.isEmpty() ? `${value.bits.word3}` : value.digits;
     if (name === "int") {
         return digits;
     }

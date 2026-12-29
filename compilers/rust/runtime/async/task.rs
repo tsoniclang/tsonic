@@ -1,10 +1,10 @@
 #![forbid(unsafe_code)]
 
-use crate::{Failure, turns::{Loop, Runnable, Waiter}};
+use crate::Failure;
 use std::cell::RefCell;
 use std::future::{Future, poll_fn};
 use std::pin::Pin;
-use std::rc::{Rc, Weak};
+use std::rc::Rc;
 use std::sync::LazyLock;
 use std::task::{Context, Poll, Waker};
 
@@ -55,11 +55,15 @@ pub(crate) fn close_context() -> Context<'static> {
 }
 
 pub fn close_frame<T>(
-    frame: Pin<&mut impl Future<Output = Delivery<T>>>,
+    frame: Pin<&mut (impl Future<Output = Delivery<T>> + ?Sized)>,
     release: fn(T) -> Result<(), Failure>,
 ) -> Result<(), Failure> {
+    closing_poll(frame).end(release)
+}
+
+fn closing_poll<T>(frame: Pin<&mut (impl Future<Output = T> + ?Sized)>) -> T {
     match frame.poll(&mut close_context()) {
-        Poll::Ready(result) => result.end(release),
+        Poll::Ready(result) => result,
         Poll::Pending => panic!("task suspended during close"),
     }
 }
@@ -114,121 +118,67 @@ impl<F: Future<Output = Delivery<T>>, T> crate::TryRelease for Local<'_, F, T> {
     fn try_release(self) -> Result<(), Failure> { self.close() }
 }
 
-struct Frame<F: Future, C, T> {
-    future: RefCell<Option<Pin<Box<F>>>>,
-    output: RefCell<Option<F::Output>>,
-    waiter: RefCell<Option<Waiter>>,
-    convert: C,
-    release: fn(T) -> Result<(), Failure>,
+// Caller demand reaches the task through the producer. Closing resumes
+// that pinned producer with its original execution, even on cancellation.
+impl<F: Future<Output = Delivery<T>>, T, E> crate::ReleaseWith<E> for Local<'_, F, T> {
+    fn release_with(self, _: &E) { crate::Release::release(self) }
 }
 
-trait Producer<T>: Runnable {
-    fn take(&self) -> Option<Delivery<T>>;
-    fn close(&self) -> Result<(), Failure>;
-    fn listen(&self, waiter: Waiter);
-}
-
-impl<F, C, T, U> Producer<T> for Frame<F, C, T>
-where F: Future<Output = Delivery<U>>, C: Fn(U) -> Delivery<T> {
-    fn take(&self) -> Option<Delivery<T>> {
-        self.output.take().map(|answer| match answer {
-            Delivered(value) => crate::native(|| (self.convert)(value)),
-            Failed(error) => Failed(error),
-            Closed(result) => Closed(result),
-        })
-    }
-
-    fn close(&self) -> Result<(), Failure> {
-        match self.take() {
-            Some(answer) => answer.discard(self.release),
-            None => self.finish(),
-        }
-    }
-
-    fn listen(&self, waiter: Waiter) { self.waiter.replace(Some(waiter)); }
-}
-
-impl<F, C, T, U> Runnable for Frame<F, C, T>
-where F: Future<Output = Delivery<U>>, C: Fn(U) -> Delivery<T> {
-    fn step(&self, cx: &mut Context<'_>) -> bool {
-        let mut slot = self.future.borrow_mut();
-        let Some(future) = slot.as_mut() else { return true };
-        let Poll::Ready(result) = future.as_mut().poll(cx) else { return false };
-        *slot = None;
-        self.output.replace(Some(result));
-        if let Some(waiter) = self.waiter.take() { waiter.wake(); }
-        true
-    }
-
-    fn finish(&self) -> Result<(), Failure> {
-        self.waiter.take();
-        assert!(self.step(&mut close_context()), "task suspended during close");
-        self.take().expect("unclaimed task result").end(self.release)
-    }
+impl<F: Future<Output = Delivery<T>>, T, E> crate::TryReleaseWith<E> for Local<'_, F, T> {
+    fn try_release_with(self, _: &E) -> Result<(), Failure> { self.close() }
 }
 
 pub struct Task<T: 'static> {
-    turns: Weak<Loop>,
-    id: usize,
-    frame: Option<Rc<dyn Producer<T>>>,
-}
-
-pub fn begin<T: 'static>(
-    future: impl Future<Output = Delivery<T>> + 'static,
-    release: fn(T) -> Result<(), Failure>,
-    place: &'static str,
-) -> Result<Task<T>, Failure> {
-    begin_with(future, Delivered, release, place)
-}
-
-// A provider can finish early. Keep its raw answer until delivery or disposal.
-pub fn begin_with<T: 'static, U: 'static>(
-    future: impl Future<Output = Delivery<U>> + 'static,
-    convert: impl Fn(U) -> Delivery<T> + 'static,
-    release: fn(T) -> Result<(), Failure>,
-    place: &'static str,
-) -> Result<Task<T>, Failure> {
-    let turns = Loop::current(place)?;
-    let frame = Rc::new(Frame {
-        future: RefCell::new(Some(Box::pin(future))),
-        output: RefCell::new(None),
-        waiter: RefCell::new(None),
-        convert,
-        release,
-    });
-    let id = turns.register(frame.clone());
-    Ok(Task { turns: Rc::downgrade(&turns), id, frame: Some(frame) })
+    state: Option<Installed<T>>,
 }
 
 impl<T> Task<T> {
     pub async fn wait(mut self) -> Delivery<T> {
         poll_fn(|cx| {
             if closing(cx) { return Poll::Ready(Closed(self.finish())); }
-            let frame = self.frame.as_ref().unwrap();
-            if let Some(result) = frame.take() {
-                self.frame = None;
-                Poll::Ready(result)
-            } else {
-                let turns = self.turns.upgrade().expect("task wait requires its owning loop");
-                frame.listen(turns.waiter(cx));
-                Poll::Pending
-            }
+            let result = self.state.as_mut().expect("one task owner").poll(cx);
+            if result.is_ready() { self.state.take(); }
+            result
         }).await
     }
 
-    pub fn background(mut self, place: &'static str) -> Result<(), Failure> {
-        let turns = Loop::current(place)?;
-        if !self.turns.ptr_eq(&Rc::downgrade(&turns)) {
-            return Err(Failure::new(crate::Text::literal("Task belongs to another loop"), place));
+    pub fn retain(
+        mut self, independent: bool, admit: impl FnOnce(PollRoot, EndRoot, bool) -> Result<Rights, Failure>,
+    ) -> Result<Self, Failure> {
+        let task = self.state.as_mut().expect("one task owner");
+        if let Err(reason) = task.admit(independent, admit) {
+            return Err(self.finish().err().unwrap_or(reason));
         }
-        turns.detach(self.id, self.frame.take().unwrap());
-        Ok(())
+        Ok(self)
+    }
+
+    // A handoff replaces any retained root. Its old wake may still be queued.
+    // Return the package stop action itself, with no second registration or wrapper.
+    pub fn detach<S>(
+        mut self, admit: impl FnOnce(PollRoot, EndRoot, bool) -> Result<Rights<S>, Failure>,
+    ) -> Result<S, Failure> {
+        let task = self.state.as_mut().expect("one task owner");
+        let handoff = task.transfer().and_then(|()| {
+            task.slot.detached.set(true);
+            task.register(false, admit)
+        });
+        match handoff {
+            Ok(stop) => {
+                self.state.take();
+                Ok(stop)
+            }
+            Err(reason) => {
+                task.slot.detached.set(false);
+                Err(self.finish().err().unwrap_or(reason))
+            }
+        }
     }
 
     fn finish(&mut self) -> Result<(), Failure> {
-        let Some(frame) = self.frame.take() else { return Ok(()) };
-        if let Some(turns) = self.turns.upgrade() { turns.forget(self.id); }
-        frame.close()
+        match self.state.take() {
+            None => Ok(()),
+            Some(mut task) => task.finish(),
+        }
     }
 
     pub fn close(mut self) -> Result<(), Failure> { self.finish() }
@@ -247,64 +197,52 @@ impl<T> crate::Release for Task<T> {
 impl<T> crate::TryRelease for Task<T> {
     fn try_release(self) -> Result<(), Failure> { self.close() }
 }
+
+// Caller demand reaches the task through the producer. Closing resumes
+// that pinned producer with its original execution, even on cancellation.
+impl<T, E> crate::ReleaseWith<E> for Task<T> {
+    fn release_with(self, _: &E) { crate::Release::release(self) }
+}
+
+impl<T, E> crate::TryReleaseWith<E> for Task<T> {
+    fn try_release_with(self, _: &E) -> Result<(), Failure> { self.close() }
+}
+#[cfg(test)]
+pub(crate) fn drive<T>(future: impl Future<Output = Result<T, Failure>>) -> Result<T, Failure> {
+    use std::sync::{Arc, atomic::{AtomicBool, Ordering}};
+    struct Ready(AtomicBool);
+    impl std::task::Wake for Ready {
+        fn wake(self: Arc<Self>) { self.0.store(true, Ordering::Relaxed); }
+    }
+    let ready = Arc::new(Ready(AtomicBool::new(true)));
+    let waker = Waker::from(ready.clone());
+    let mut future = std::pin::pin!(future);
+    while ready.0.swap(false, Ordering::Relaxed) {
+        if let Poll::Ready(result) = future.as_mut().poll(&mut Context::from_waker(&waker)) {
+            return result;
+        }
+    }
+    panic!("test future suspended without waking");
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::turns::drive;
     use std::cell::Cell;
-
-    #[test]
-    fn local_waiter_preserves_a_combinators_distinct_waker() {
-        drive(poll_fn(|cx| {
-            let owner = Loop::current("test").unwrap();
-            assert!(matches!(owner.waiter(cx), Waiter::Local(_, 0)));
-            let other = Context::from_waker(Waker::noop());
-            assert!(matches!(owner.waiter(&other), Waiter::Other(_)));
-            assert!(!closing(&other));
-            Poll::Ready(Ok(()))
-        })).unwrap();
-    }
-
-    #[test]
-    fn eager_and_background() {
-        let seen = Rc::new(Cell::new(0));
-        let events = seen.clone();
-        drive(async {
-            let task = begin(
-                async move {
-                    events.set(1);
-                    let mut first = true;
-                    poll_fn(|cx| {
-                        if std::mem::take(&mut first) {
-                            cx.waker().wake_by_ref();
-                            Poll::Pending
-                        } else {
-                            Poll::Ready(())
-                        }
-                    }).await;
-                    events.set(2);
-                    Delivered(())
-                }, |_| Ok(()), "test",
-            )?;
-            assert_eq!(seen.get(), 1);
-            task.background("test")
-        }).unwrap();
-        assert_eq!(seen.get(), 2);
-    }
 
     #[test]
     fn close_selects_only_the_pending_frame_and_consumes_its_error() {
         drive(async {
-            let pending = begin(poll_fn(|cx| {
+            let pending = started(poll_fn(|cx| {
                 if !closing(cx) { return Poll::Pending; }
-                let nested = begin(poll_fn(|inner| {
+                let nested = started(poll_fn(|inner| {
                     assert!(!closing(inner));
                     Poll::Ready(Delivered(8))
-                }), |_| panic!("answer claimed"), "nested").unwrap();
+                }), |_| panic!("answer claimed")).unwrap();
                 let mut ordinary = Context::from_waker(Waker::noop());
                 assert!(matches!(std::pin::pin!(nested.wait()).poll(&mut ordinary), Poll::Ready(Delivered(8))));
                 Poll::Ready(Closed(Err(crate::fault::bounds("child"))))
-            }), |_: ()| Ok(()), "call")?;
+            }), |_: ()| Ok(()))?;
             let mut frame = std::pin::pin!(pending.wait());
             assert!(frame.as_mut().poll(&mut Context::from_waker(Waker::noop())).is_pending());
             let Poll::Ready(Closed(Err(e))) = frame.as_mut().poll(&mut close_context()) else { panic!() };
@@ -317,8 +255,8 @@ mod tests {
     fn stored_failure_is_observed_only_by_a_wait() {
         let fail = || async { Failed::<i32>(crate::fault::bounds("execution")) };
         drive(async {
-            begin(fail(), |_| panic!(), "call")?.close()?;
-            let observed = begin(fail(), |_| panic!(), "call")?.wait().await;
+            started(fail(), |_| panic!())?.close()?;
+            let observed = started(fail(), |_| panic!())?.wait().await;
             assert!(matches!(observed, Failed(e) if e.place() == "execution"));
             let mut slot = std::pin::pin!(None);
             local(&mut slot, fail(), |_| panic!()).await.close()?;
@@ -335,7 +273,7 @@ mod tests {
         drive(async move {
             let waker = Rc::new(RefCell::new(None));
             let published = waker.clone();
-            let task = begin(poll_fn(move |cx| {
+            let task = started(poll_fn(move |cx| {
                 let (ordinary, ends) = observed.get();
                 if closing(cx) {
                     observed.set((ordinary, ends + 1));
@@ -344,7 +282,7 @@ mod tests {
                 observed.set((ordinary + 1, ends));
                 published.replace(Some(cx.waker().clone()));
                 Poll::Pending
-            }), |_: ()| Ok(()), "race")?;
+            }), |_: ()| Ok(()))?;
             let barrier = std::sync::Barrier::new(5);
             std::thread::scope(|threads| {
                 for _ in 0..4 {
@@ -362,14 +300,7 @@ mod tests {
                 barrier.wait();
                 ended
             })?;
-            // Drain the inbox before the root ends, including stale wake ids.
-            let mut first = true;
-            poll_fn(|cx| {
-                if std::mem::take(&mut first) {
-                    cx.waker().wake_by_ref();
-                    Poll::Pending
-                } else { Poll::Ready(Ok(())) }
-            }).await
+            Ok(())
         }).unwrap();
         assert_eq!(polls.get(), (1, 1));
     }
@@ -379,15 +310,15 @@ mod tests {
         let ended = Rc::new(Cell::new(0));
         drive(async {
             let value = ended.clone();
-            let task = begin(poll_fn(move |cx| {
+            let task = started(poll_fn(move |cx| {
                 cx.waker().wake_by_ref();
                 Poll::Ready(Delivered(value.clone()))
             }), |v| {
                 v.set(v.get() + 1);
                 Err(crate::fault::bounds("unread"))
-            }, "begin")?;
+            })?;
             assert_eq!(task.close().unwrap_err().place(), "unread");
-            let task = begin(async { Delivered(9) }, |_| panic!(), "test")?;
+            let task = started(async { Delivered(9) }, |_| panic!())?;
             assert!(matches!(task.wait().await, Delivered(9)));
             Ok(())
         }).unwrap();
@@ -436,5 +367,598 @@ mod tests {
             Ok(())
         }).unwrap();
         assert_eq!(polls.get(), 1);
+    }
+}
+// A cloned Waker shares only the Send action. No reference to the
+// owner-local future or executor crosses the thread boundary.
+struct Signal<A> {
+    action: std::sync::Mutex<Option<A>>,
+    post: fn(&A),
+}
+
+impl<A: Send + 'static> std::task::Wake for Signal<A> {
+    fn wake(self: std::sync::Arc<Self>) { self.wake_by_ref(); }
+
+    fn wake_by_ref(self: &std::sync::Arc<Self>) {
+        let state = self.action.lock().unwrap();
+        if let Some(action) = state.as_ref() { (self.post)(action); }
+    }
+}
+
+pub struct WakeRight<A: Send + 'static>(std::sync::Arc<Signal<A>>);
+
+impl<A: Send + 'static> WakeRight<A> {
+    pub fn new(action: A, post: fn(&A)) -> Self {
+        Self(std::sync::Arc::new(Signal { action: std::sync::Mutex::new(Some(action)), post }))
+    }
+
+    pub fn waker(&self) -> Waker { Waker::from(self.0.clone()) }
+
+    // Synchronize with a post already in progress, then return the
+    // action for its checked end on the owner, outside the lock.
+    pub fn revoke(self) -> A {
+        self.0.action.lock().unwrap().take().expect("one wake right per frame")
+    }
+}
+
+// An installed application gives its checked driver these two owner-local
+// callbacks. Only a clone of the notification waker leaves the owner.
+trait Root {
+    fn resume(&self) -> Result<Option<bool>, Failure>;
+    fn end(&self) -> Result<(), Failure>;
+}
+
+pub struct PollRoot(Rc<dyn Root>);
+pub struct EndRoot(Rc<dyn Root>);
+pub struct Deliver(Rc<Subscription>);
+pub type Stop = Box<dyn FnOnce(bool) -> Result<(), Failure>>;
+
+impl PollRoot {
+    pub fn call(&self) -> Result<Option<bool>, Failure> { self.0.resume() }
+}
+impl EndRoot {
+    pub fn call(&self) -> Result<(), Failure> { self.0.end() }
+}
+impl Deliver {
+    pub fn call(&self, error: Option<Failure>) -> Result<(), Failure> { self.0.deliver(error) }
+}
+
+// Dropping an action releases its Rc. The frame or subscription owns cancellation.
+macro_rules! driver_end {
+    ($callback:ty) => {
+        impl crate::TryRelease for $callback {
+            fn try_release(self) -> Result<(), Failure> { Ok(()) }
+        }
+        impl<E> crate::TryReleaseWith<E> for $callback {
+            fn try_release_with(self, _: &E) -> Result<(), Failure> { Ok(()) }
+        }
+    };
+}
+driver_end!(PollRoot);
+driver_end!(EndRoot);
+driver_end!(Deliver);
+
+pub struct Rights<S = Stop> {
+    stop: S,
+    waker: Waker,
+    revoke: Box<dyn FnOnce() -> Result<(), Failure>>,
+}
+
+impl<S> Rights<S> {
+    pub fn map_stop(self, convert: impl FnOnce(S) -> Stop) -> Rights {
+        Rights { stop: convert(self.stop), waker: self.waker, revoke: self.revoke }
+    }
+
+    pub fn new<A: Send + 'static>(
+        stop: S, action: A, post: fn(&A), end: fn(A) -> Result<(), Failure>,
+    ) -> Self {
+        let token = WakeRight::new(action, post);
+        Self { stop, waker: token.waker(), revoke: Box::new(move || end(token.revoke())) }
+    }
+}
+
+// A native provider can finish before the consumer asks for the value. Keep
+// its answer and converter together until the one owner waits or ends it.
+enum Outcome<T> {
+    Ready(Delivery<T>),
+    Native(Box<dyn FnOnce() -> Delivery<T>>),
+}
+
+impl<T> Outcome<T> {
+    fn deliver(self) -> Delivery<T> {
+        match self {
+            Self::Ready(value) => value,
+            Self::Native(convert) => convert(),
+        }
+    }
+}
+
+type Pending<T> = Pin<Box<dyn Future<Output = Outcome<T>>>>;
+type Revoke = Box<dyn FnOnce() -> Result<(), Failure>>;
+
+struct Slot<T> {
+    pending: RefCell<Option<Pending<T>>>,
+    outcome: RefCell<Option<Outcome<T>>>,
+    notify: RefCell<Option<(Waker, Revoke)>>,
+    release: fn(T) -> Result<(), Failure>,
+    detached: std::cell::Cell<bool>,
+    transferring: std::cell::Cell<bool>,
+    live: std::cell::Cell<bool>,
+}
+
+impl<T> Slot<T> {
+    fn new(release: fn(T) -> Result<(), Failure>) -> Self {
+        Self {
+            pending: RefCell::new(None),
+            outcome: RefCell::new(None),
+            notify: RefCell::new(None),
+            release,
+            detached: std::cell::Cell::new(false),
+            transferring: std::cell::Cell::new(false),
+            live: std::cell::Cell::new(true),
+        }
+    }
+
+    fn publish(&self, result: Outcome<T>) -> Result<(), Failure> {
+        if !self.live.replace(false) {
+            return result.deliver().discard(self.release);
+        }
+        if self.detached.get() {
+            return result.deliver().end(self.release);
+        }
+        self.outcome.replace(Some(result));
+        Ok(())
+    }
+
+    fn revoke(&self) -> Result<(), Failure> {
+        match self.notify.take() {
+            Some((_, revoke)) => revoke(),
+            None => Ok(()),
+        }
+    }
+
+    fn step(&self, cx: &mut Context<'_>) -> Result<bool, Failure> {
+        let Some(mut future) = self.pending.take() else { return Ok(!self.live.get()); };
+        match future.as_mut().poll(cx) {
+            Poll::Ready(answer) => {
+                drop(future);
+                self.publish(answer)?;
+                Ok(true)
+            }
+            Poll::Pending => {
+                self.pending.replace(Some(future));
+                Ok(false)
+            }
+        }
+    }
+
+}
+
+impl<T> Root for Slot<T> {
+    fn resume(&self) -> Result<Option<bool>, Failure> {
+        if let Some(ready) = self.outcome.take() {
+            debug_assert!(self.detached.get());
+            ready.deliver().end(self.release)?;
+            return Ok(Some(true));
+        }
+        let waker = self.notify.borrow().as_ref().expect("admitted frame").0.clone();
+        self.step(&mut Context::from_waker(&waker)).map(Some)
+    }
+
+    fn end(&self) -> Result<(), Failure> {
+        let retired = self.revoke();
+        if !self.transferring.get() {
+            if let Some(mut pending) = self.pending.take() {
+                self.live.set(false);
+                closing_poll(pending.as_mut()).deliver().end(self.release)?;
+            }
+            if self.detached.get() {
+                if let Some(ready) = self.outcome.take() {
+                    ready.deliver().end(self.release)?;
+                }
+            }
+        }
+        retired
+    }
+}
+
+struct Installed<T> {
+    slot: Rc<Slot<T>>,
+    // Stop the registration before transferring the pin to an awaiting parent.
+    frame: Option<Stop>,
+}
+
+impl<T: 'static> Installed<T> {
+    fn new(slot: Rc<Slot<T>>) -> Self {
+        Self { slot, frame: None }
+    }
+
+    fn admit(
+        &mut self,
+        independent: bool,
+        admit: impl FnOnce(PollRoot, EndRoot, bool) -> Result<Rights, Failure>,
+    ) -> Result<(), Failure> {
+        if self.frame.is_none() && self.slot.live.get() {
+            self.frame = Some(self.register(independent, admit)?);
+        }
+        Ok(())
+    }
+
+    fn register<S>(
+        &self,
+        independent: bool,
+        admit: impl FnOnce(PollRoot, EndRoot, bool) -> Result<Rights<S>, Failure>,
+    ) -> Result<S, Failure> {
+        let rights = admit(PollRoot(self.slot.clone()), EndRoot(self.slot.clone()), independent)?;
+        self.slot.notify.replace(Some((rights.waker, rights.revoke)));
+        Ok(rights.stop)
+    }
+
+    fn transfer(&mut self) -> Result<(), Failure> {
+        if let Some(stop) = self.frame.take() {
+            self.slot.transferring.set(true);
+            let revoked = self.slot.revoke();
+            let retired = stop(self.slot.live.get());
+            self.slot.transferring.set(false);
+            retired?;
+            revoked?;
+        }
+        Ok(())
+    }
+
+    fn poll(&mut self, cx: &mut Context<'_>) -> Poll<Delivery<T>> {
+        if let Err(reason) = self.transfer() {
+            return Poll::Ready(Failed(self.finish().err().unwrap_or(reason)));
+        }
+        if self.slot.live.get() {
+            if let Err(reason) = self.slot.step(cx) { return Poll::Ready(Failed(reason)); }
+        }
+        match self.slot.outcome.take() {
+            Some(answer) => Poll::Ready(answer.deliver()),
+            None => Poll::Pending,
+        }
+    }
+
+    fn finish(&mut self) -> Result<(), Failure> {
+        let retired = self.transfer();
+        self.slot.end()?;
+        if let Some(value) = self.slot.outcome.take() { value.deliver().discard(self.slot.release)?; }
+        retired
+    }
+}
+
+pub fn started<T: 'static>(
+    future: impl Future<Output = Delivery<T>> + 'static,
+    release: fn(T) -> Result<(), Failure>,
+) -> Result<Task<T>, Failure> {
+    start_slot(async move { Outcome::Ready(future.await) }, release)
+}
+
+fn start_slot<T: 'static>(
+    future: impl Future<Output = Outcome<T>> + 'static,
+    release: fn(T) -> Result<(), Failure>,
+) -> Result<Task<T>, Failure> {
+    let slot = Rc::new(Slot::new(release));
+    slot.pending.replace(Some(Box::pin(future)));
+    slot.step(&mut Context::from_waker(Waker::noop()))?;
+    Ok(Task { state: Some(Installed::new(slot)) })
+}
+
+pub fn started_with<T: 'static, U: 'static>(
+    future: impl Future<Output = Delivery<U>> + 'static,
+    convert: impl FnOnce(U) -> Delivery<T> + 'static,
+    release: fn(T) -> Result<(), Failure>,
+) -> Result<Task<T>, Failure> {
+    start_slot(async move {
+        match future.await {
+            Delivered(value) => Outcome::Native(Box::new(move || convert(value))),
+            Failed(error) => Outcome::Ready(Failed(error)),
+            Closed(result) => Outcome::Ready(Closed(result)),
+        }
+    }, release)
+}
+
+struct Subscription {
+    live: std::cell::Cell<bool>,
+    result: RefCell<Option<Delivery<()>>>,
+    waiter: RefCell<Option<Waker>>,
+}
+
+impl Subscription {
+    fn deliver(&self, error: Option<Failure>) -> Result<(), Failure> {
+        if self.live.replace(false) {
+            self.result.replace(Some(match error { Some(e) => Failed(e), None => Delivered(()) }));
+            if let Some(waiter) = self.waiter.take() { waiter.wake(); }
+        }
+        Ok(())
+    }
+}
+
+pub fn subscription(
+    install: impl FnOnce(Deliver) -> Result<Stop, Failure>,
+) -> Result<Task<()>, Failure> {
+    let slot = Rc::new(Subscription {
+        live: std::cell::Cell::new(true),
+        result: RefCell::new(None),
+        waiter: RefCell::new(None),
+    });
+    let mut ticket = Some(install(Deliver(slot.clone()))?);
+    let waiting = poll_fn(move |cx| {
+        if closing(cx) {
+            slot.waiter.take();
+            let live = slot.live.replace(false);
+            return Poll::Ready(Closed(ticket.take().unwrap()(live)));
+        }
+        if let Some(value) = slot.result.take() {
+            return Poll::Ready(match ticket.take().unwrap()(false) {
+                Ok(()) => value,
+                Err(error) => Failed(error),
+            });
+        }
+        slot.waiter.replace(Some(cx.waker().clone()));
+        Poll::Pending
+    });
+    started(waiting, |_| Ok(()))
+}
+
+#[cfg(test)]
+mod notifications {
+    use super::*;
+    use std::cell::Cell;
+    use std::thread;
+
+    #[test]
+    fn send_without_sync_and_a_late_waker_after_retirement() {
+        let owner = WakeRight::new(Cell::new(0), |calls| calls.set(calls.get() + 1));
+        let stale = owner.waker();
+        thread::scope(|threads| {
+            for _ in 0..4 {
+                let signal = owner.waker();
+                threads.spawn(move || {
+                    signal.wake_by_ref();
+                    signal.wake();
+                });
+            }
+        });
+        let calls = owner.revoke();
+        stale.wake();
+        assert_eq!(calls.get(), 8);
+    }
+
+    #[test]
+    fn a_post_can_race_retirement_but_cannot_cross_it() {
+        use std::sync::{Arc, Barrier, atomic::{AtomicUsize, Ordering::SeqCst}};
+        let gate = Arc::new(Barrier::new(5));
+        let count = Arc::new(AtomicUsize::new(0));
+        let owner = WakeRight::new(count.clone(), |n| { n.fetch_add(1, SeqCst); });
+        thread::scope(|threads| {
+            for _ in 0..4 {
+                let gate = gate.clone();
+                let signal = owner.waker();
+                threads.spawn(move || {
+                    gate.wait();
+                    signal.wake_by_ref();
+                    gate.wait();
+                    signal.wake();
+                });
+            }
+            gate.wait();
+            let retired = owner.revoke();
+            let seen = retired.load(SeqCst);
+            gate.wait();
+            assert_eq!(count.load(SeqCst), seen);
+            assert_eq!(Arc::strong_count(&count), 2);
+        });
+        assert_eq!(Arc::strong_count(&count), 1);
+    }
+}
+#[cfg(test)]
+mod installed {
+    use super::*;
+    use std::cell::Cell;
+    use std::sync::{Arc, atomic::{AtomicUsize, Ordering::SeqCst}};
+
+    #[derive(Clone, Default)]
+    struct Queue {
+        frame: Rc<RefCell<Option<(PollRoot, EndRoot)>>>,
+        posts: Arc<AtomicUsize>,
+        ends: Arc<AtomicUsize>,
+        stops: Rc<Cell<usize>>,
+    }
+
+    impl Queue {
+        fn admit(&self, poll: PollRoot, end: EndRoot, independent: bool) -> Result<Rights, Failure> {
+            assert!(!independent);
+            assert!(self.frame.replace(Some((poll, end))).is_none());
+            let owner = self.clone();
+            let stop: Stop = Box::new(move |cancel| {
+                if cancel {
+                    owner.stops.set(owner.stops.get() + 1);
+                    owner.finish()?;
+                }
+                Ok(())
+            });
+            Ok(Rights::new(stop, (self.posts.clone(), self.ends.clone()),
+                |pair| { pair.0.fetch_add(1, SeqCst); },
+                |pair| { pair.1.fetch_add(1, SeqCst); Ok(()) }))
+        }
+
+        fn turn(&self) -> Result<bool, Failure> {
+            let (poll, end) = self.frame.take().expect("scheduled turn");
+            match poll.call() {
+                Ok(Some(true)) => { end.call()?; Ok(true) }
+                Ok(_) => { self.frame.replace(Some((poll, end))); Ok(false) }
+                Err(error) => { end.call()?; Err(error) }
+            }
+        }
+
+        fn finish(&self) -> Result<(), Failure> {
+            if let Some((_, end)) = self.frame.take() { end.call()?; }
+            Ok(())
+        }
+    }
+
+    fn release(counter: Rc<Cell<usize>>) -> Result<(), Failure> {
+        counter.set(counter.get() + 1);
+        Ok(())
+    }
+
+    #[test]
+    fn ready_has_no_ticket_until_detached_and_ends_on_the_queued_turn() {
+        let count = Rc::new(Cell::new(0));
+        let queue = Queue::default();
+        let value = count.clone();
+        let task = started(async move { Delivered(value) }, release).unwrap();
+        let task = task.retain(false, |_, _, _| panic!("ready")).unwrap();
+        task.detach(|p, e, i| queue.admit(p, e, i)).unwrap()(false).unwrap();
+        assert_eq!(count.get(), 0);
+        assert!(queue.turn().unwrap());
+        assert_eq!(count.get(), 1);
+        assert_eq!(queue.ends.load(SeqCst), 1);
+    }
+
+    #[test]
+    fn pending_pin_moves_to_the_parent_after_the_old_wake_is_revoked() {
+        let queue = Queue::default();
+        let stale = Rc::new(RefCell::new(None));
+        let record = stale.clone();
+        let mut step = 0;
+        let future = poll_fn(move |cx| {
+            step += 1;
+            match step {
+                1 => Poll::Pending,
+                2 => {
+                    record.replace(Some(cx.waker().clone()));
+                    cx.waker().wake_by_ref();
+                    Poll::Pending
+                }
+                3 => Poll::Ready(Delivered(41)),
+                _ => panic!("polled after completion"),
+            }
+        });
+        let task = started(future, |_| Ok(())).unwrap();
+        let task = task.retain(false, |p, e, i| queue.admit(p, e, i)).unwrap();
+        let task = task.retain(false, |_, _, _| panic!("duplicate admission")).unwrap();
+        assert!(!queue.turn().unwrap());
+        let mut waiting = std::pin::pin!(task.wait());
+        assert!(matches!(waiting.as_mut().poll(&mut Context::from_waker(Waker::noop())), Poll::Ready(Delivered(41))));
+        stale.take().unwrap().wake();
+        assert_eq!(queue.posts.load(SeqCst), 1);
+        assert_eq!(queue.stops.get(), 1);
+        assert_eq!(queue.ends.load(SeqCst), 1);
+    }
+
+    #[test]
+    fn closing_a_retained_root_invalidates_delivery_before_cancel_and_preserves_failure() {
+        let queue = Queue::default();
+        let task = subscription(|deliver| Ok(Box::new(move |cancel| {
+            assert!(cancel);
+            deliver.call(None)?;
+            Err(Failure::new(crate::Text::literal("cancel"), "test"))
+        }))).unwrap();
+        let task = task.retain(false, |p, e, i| queue.admit(p, e, i)).unwrap();
+        assert!(!queue.turn().unwrap());
+        assert!(task.close().is_err());
+        assert_eq!(queue.stops.get(), 1);
+        assert_eq!(queue.ends.load(SeqCst), 1);
+        assert_eq!(queue.posts.load(SeqCst), 0);
+    }
+
+    #[test]
+    fn detached_subscription_retires_its_old_root_and_offers_failure_once() {
+        let queue = Queue::default();
+        let notification = Rc::new(RefCell::new(None));
+        let count = Rc::new(Cell::new(0));
+        let ended = count.clone();
+        let task = subscription(|deliver| {
+            notification.replace(Some(deliver));
+            Ok(Box::new(move |cancel| {
+                assert!(!cancel);
+                ended.set(ended.get() + 1);
+                Ok(())
+            }))
+        }).unwrap();
+        let task = task.retain(false, |p, e, i| queue.admit(p, e, i)).unwrap();
+        assert!(!queue.turn().unwrap());
+        let stop = task.detach(|p, e, i| queue.admit(p, e, i)).unwrap();
+        assert_eq!(queue.stops.get(), 1);
+        assert_eq!(queue.ends.load(SeqCst), 1);
+        stop(false).unwrap();
+        assert!(!queue.turn().unwrap());
+        let complete = notification.take().unwrap();
+        complete.call(Some(Failure::new(crate::Text::literal("failed"), "test"))).unwrap();
+        complete.call(None).unwrap();
+        assert_eq!(queue.posts.load(SeqCst), 1);
+        assert!(queue.turn().is_err());
+        assert_eq!(queue.ends.load(SeqCst), 2);
+        assert_eq!(count.get(), 1);
+        assert!(queue.frame.borrow().is_none());
+    }
+
+    #[test]
+    fn stopping_a_background_wait_consumes_the_subscription_once() {
+        let queue = Queue::default();
+        let count = Rc::new(Cell::new(0));
+        let ended = count.clone();
+        let task = subscription(|_| Ok(Box::new(move |cancel| {
+            assert!(cancel);
+            ended.set(ended.get() + 1);
+            Ok(())
+        }))).unwrap();
+        let stop = task.detach(|p, e, i| queue.admit(p, e, i)).unwrap();
+        stop(true).unwrap();
+        assert_eq!(count.get(), 1);
+        assert_eq!(queue.stops.get(), 1);
+        assert!(queue.frame.borrow().is_none());
+    }
+
+    #[test]
+    fn failed_admission_closes_the_child_and_reports_its_cleanup_failure() {
+        let task = subscription(|_| Ok(Box::new(|cancel| {
+            assert!(cancel);
+            Err(Failure::new(crate::Text::literal("close"), "end"))
+        }))).unwrap();
+        let failure = task.detach::<()>(|_, _, _| {
+            Err(Failure::new(crate::Text::literal("admit"), "frame"))
+        }).unwrap_err();
+        assert!(failure.to_string().contains("close"));
+    }
+
+    #[test]
+    fn completed_native_value_converts_and_ends_once_at_close_or_detached_delivery() {
+        for detach in [false, true] {
+            let stage = Rc::new(Cell::new(0));
+            let value = stage.clone();
+            let task = started_with(async move { Delivered(value) }, |value| {
+                assert_eq!(value.replace(1), 0);
+                Delivered(value)
+            }, |value| {
+                assert_eq!(value.replace(2), 1);
+                Ok(())
+            }).unwrap();
+            assert_eq!(stage.get(), 0);
+            if detach {
+                let queue = Queue::default();
+                task.detach(|p, e, i| queue.admit(p, e, i)).unwrap()(false).unwrap();
+                assert_eq!(stage.get(), 0);
+                assert!(queue.turn().unwrap());
+            } else {
+                task.close().unwrap();
+            }
+            assert_eq!(stage.get(), 2);
+        }
+    }
+
+    #[test]
+    fn native_conversion_runs_only_for_a_value() {
+        let task = started_with(async { Delivered(4) }, |n| Delivered(n + 1), |_| Ok(())).unwrap();
+        let mut wait = std::pin::pin!(task.wait());
+        let mut cx = Context::from_waker(Waker::noop());
+        assert!(matches!(wait.as_mut().poll(&mut cx), Poll::Ready(Delivered(5))));
+        let task = started_with(async { Closed(Ok(())) }, |_: ()| -> Delivery<()> {
+            panic!("converted close")
+        }, |_| Ok(())).unwrap();
+        let mut wait = std::pin::pin!(task.wait());
+        assert!(matches!(wait.as_mut().poll(&mut cx), Poll::Ready(Closed(Ok(())))));
     }
 }

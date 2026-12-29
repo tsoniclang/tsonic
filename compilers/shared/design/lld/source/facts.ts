@@ -1,5 +1,6 @@
 /** [lld]
  * Owns: `Fact` as a union, one class for each row of section 4, and the names of their values
+ * Storage facts distinguish stored values, pending deliveries, type exposure alone and absence.
  * Excludes: careful values
  */
 
@@ -7,6 +8,25 @@ import { design } from "../design.js";
 import { type Condition, None, Required, Stated } from "./conditions.js";
 import { SourceText } from "../platform/text.js";
 import { type ImplicitlyCopyable, type uint32 } from "../platform/core.js";
+
+// Separate location keys for writable loans, writable slices and shared loans of interior storage.
+export class NativeSlots implements ImplicitlyCopyable {
+    readonly mutable: boolean;
+    readonly slice: boolean;
+    readonly interior: boolean;
+    readonly valueReceiver: boolean;
+
+    constructor(mutable: boolean, slice: boolean, interior: boolean, valueReceiver: boolean) {
+        this.mutable = mutable;
+        this.slice = slice;
+        this.interior = interior;
+        this.valueReceiver = valueReceiver;
+    }
+
+    explicitReceiver(category: Category, runtime: RuntimeRole | null): boolean {
+        design();
+    }
+}
 
 class Write implements ImplicitlyCopyable {
     private readonly name: string;
@@ -225,6 +245,12 @@ class HiddenStorage implements ImplicitlyCopyable {
     present(): boolean {
         design();
     }
+    holds(): boolean {
+        design();
+    }
+    stored(): boolean {
+        design();
+    }
     pending(): boolean {
         design();
     }
@@ -237,6 +263,7 @@ export type { HiddenStorage };
 
 const argumentStored = new HiddenStorage("Stored");
 const argumentPending = new HiddenStorage("Pending");
+const argumentExposed = new HiddenStorage("Exposed");
 const argumentAbsent = new HiddenStorage("Absent");
 
 export class NativeError implements ImplicitlyCopyable {
@@ -299,8 +326,8 @@ export const rolePointer = new RuntimeRole("pointer.Pointer", true);
 export const roleSimdPacked = new RuntimeRole("simd.Packed", true);
 export const roleGpuLaunch = new RuntimeRole("gpu.launch", false);
 export const roleTargetLinux = new RuntimeRole("target.linux", false);
+export const roleTaskBackground = new RuntimeRole("task.background", false);
 export const roleTaskSuspend = new RuntimeRole("task.suspend", false);
-export const roleTaskUncaught = new RuntimeRole("task.uncaught", false);
 export const roleFailureHost = new RuntimeRole("failure.host", false);
 export const roleFailureClaim = new RuntimeRole("failure.claim", false);
 export const roleMemoryList = new RuntimeRole("memory.list", false);

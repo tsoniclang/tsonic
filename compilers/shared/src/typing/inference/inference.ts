@@ -135,6 +135,7 @@ export class Inference {
         reports: mut<Reports>,
     ): boolean | null {
         const before = this.slots.filled;
+        let answers = new Answers();
         for (let i: uint32 = 0; i < rowCount(bounds); i += 1) {
             const bound = rowAt(bounds, i);
             const slot = this.slots.at(bound.slot);
@@ -144,11 +145,24 @@ export class Inference {
             }
             const span = context.bindings.syntax().span(site);
             const pattern = this.known(context, bound.pattern, span, reports);
+            const operation = bound.operator;
+            if (operation !== null) {
+                if (pattern === null || this.slots.waits(context.headers.types(), operation.right, span, reports)) {
+                    continue;
+                }
+                const right = this.known(context, operation.right, span, reports);
+                if (right !== null) {
+                    const result = bound.operatorResult(context, slot.type, right, span, reports);
+                    if (result !== null) {
+                        appendRow(answers.found, new Question(pattern, result, site));
+                    }
+                }
+                continue;
+            }
             if (pattern !== null) {
                 appendRow(questions, new Question(pattern, slot.type, site));
             }
         }
-        let answers = new Answers();
         for (let i: uint32 = 0; i < rowCount(questions); i += 1) {
             answers.ask(context, this.slots, rowAt(questions, i), reports);
         }

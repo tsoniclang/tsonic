@@ -1,20 +1,25 @@
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
+import { temporaryDirectory } from "../support/temporary.mjs";
 import { join, resolve } from "node:path";
 import test from "node:test";
-import { application } from "../support/project.mjs";
+import { application, sdkTargets } from "../support/project.mjs";
 import { host } from "../../build/command-package.mjs";
 
 function run(source, clock = false) {
-    const cwd = mkdtempSync(join(tmpdir(), "union transfer "));
+    const cwd = temporaryDirectory("union transfer ");
     mkdirSync(join(cwd, "src"));
     application(cwd);
     writeFileSync(join(cwd, "tsonic.json"), JSON.stringify({ main: "src/main.ts", targets: ["csharp"] }));
     writeFileSync(join(cwd, "src/main.ts"), source);
     if (clock) {
-        copyFileSync(join(host, "../../tests/cost/clock.ts"), join(cwd, "src/Clock.ts"));
+        const clockSource = readFileSync(join(host, "../../tests/cost/clock.ts"), "utf8");
+        writeFileSync(
+            join(cwd, "src/Clock.ts"),
+            'import { Clock as Provider } from "./Clock.cs";\n' +
+                clockSource.replace("native({", "native({ binds: Provider.tick,"),
+        );
         writeFileSync(
             join(cwd, "src/Clock.cs"),
             `using System.Threading.Tasks;
@@ -22,7 +27,7 @@ public static class Clock { public static async Task tick() { await Task.Yield()
         );
     }
     execFileSync(process.execPath, [resolve(process.env.TSONIC_CSHARP_COMMAND), "build"], { cwd });
-    const report = execFileSync("dotnet", ["run", "--project", "Example.csproj", "-c", "Release"], {
+    const report = execFileSync("dotnet", ["run", "--project", "Example.csproj", "-c", "Release", ...sdkTargets(cwd)], {
         cwd,
         timeout: 60000,
         encoding: "utf8",
@@ -43,20 +48,20 @@ export function main(): void {
     a = label("2");
     if (a === null || b === null || a !== "name2" || b !== "name1") throw new Error("transfer");
 }`);
-    assert.match(code, /Take\(\) \{ var value = this; Tag = 0; return value;/);
+    assert.match(code, /Take\(\) \{ var value = this; this = default; return value;/);
 });
 
 test("reading and copying a union preserve independent claims", () => {
-    const code = run(`function duplicate(x: string | int32 | null): string | int32 | null { return copy(x); }
+    const code = run(`function duplicate(x: string | int32 | null): string | int32 | null { return x.clone(); }
 export function main(): void {
     const n = "7";
     const a: string | int32 | null = "name" + n;
     const b = duplicate(a);
-    const c = copy(b);
+    const c = b.clone();
     const d = duplicate(7);
     if (!is<string>(c) || c !== "name7" || !is<int32>(d) || d !== 7 || duplicate(null) !== null) throw new Error("copy");
 }`);
-    assert.match(code, /result\.Data\.a\d+ = loan\.As<Text>\(\)\.Copy\(\)/);
+    assert.match(code, /result\.Data\.a\d+ = loan\.As<(?:global::Tsonic\.Runtime\.)?Text>\(\)\.Copy\(\)/);
     assert.match(code, /result\.Data\.a\d+ = Data\.a\d+\.Copy\(\)/);
 });
 
@@ -67,7 +72,7 @@ export function main(): void {
     const value = forward("7");
     if (value === null || value !== "row7") throw new Error("forward");
 }`);
-    assert.match(code, /v(\d+)\.Set\(F\d+\([^;]+;\s+goto L\1_give;/);
+    assert.match(code, /v(\d+)\.Set\(M0\.name\([^;]+;\s+goto L\1_give;/);
 });
 
 test("a union with only move-only payloads has no unreachable materialization tail", () => {
@@ -76,42 +81,44 @@ export function main(): void {
     const items = list();
     if (items === null || items[0] !== 1) throw new Error("missing list");
 }`);
-    assert.match(code, /Read\(UnionLoan loan\)/);
+    assert.match(code, /Read\((?:global::Tsonic\.Runtime\.)?UnionLoan loan\)/);
     assert.doesNotMatch(code, /result.Tag = loan.Tag/);
 });
 
 test("whole record ends share their policy, keep a partial constructor separate and deliver the last fault", () => {
     const code = run(
-        `import { tick } from "./Clock";
-async function leaf(log: owned<Shared<Atomic<int32>>>, n: owned<int32>): Task<void> {
+        `import { Arc } from "common:arc";
+import { Atomic } from "common:atomic";
+import { tick } from "./Clock";
+async function leaf(log: owned<Arc<Atomic<int32>>>, n: owned<int32>): Task<void> {
     try { await tick(); }
     finally {
         log.value.store(log.value.load() * 10 + n);
-        if (n === 2) throw new Error("second");
+        if (n === 2) { throw new Error("second"); }
         throw new Error("first");
     }
 }
 class Pair {
     a: Task<void>;
     b: Task<void>;
-    constructor(log: Shared<Atomic<int32>>, partial: boolean) {
-        this.a = leaf(copy(log), 1);
-        if (partial) throw new Error("constructor");
-        this.b = leaf(copy(log), 2);
+    constructor(log: Arc<Atomic<int32>>, partial: boolean) {
+        this.a = leaf(log.clone(), 1);
+        if (partial) { throw new Error("constructor"); }
+        this.b = leaf(log.clone(), 2);
     }
 }
 function consume(pair: owned<Pair>): void {}
-function finish(log: Shared<Atomic<int32>>, how: int32): void {
+function finish(log: Arc<Atomic<int32>>, how: int32): void {
     const pair = new Pair(log, how === 0);
-    if (how === 1) consume(move(pair));
+    if (how === 1) { consume(move(pair)); }
 }
 export function main(): void {
-    const log = new Shared<Atomic<int32>>(new Atomic<int32>(0));
+    const log = new Arc<Atomic<int32>>(new Atomic<int32>(0));
     for (let i: int32 = 0; i < 3; i += 1) {
         log.value.store(0);
         try { finish(log, i); throw new Error("missing"); }
-        catch (e) { if (e.message !== "first") throw move(e); }
-        if (log.value.load() !== (i === 0 ? 1 : 21)) throw new Error("order");
+        catch (e) { if (e.message !== "first") { throw move(e); } }
+        if (log.value.load() !== (i === 0 ? 1 : 21)) { throw new Error("order"); }
     }
 }`,
         true,
@@ -129,23 +136,29 @@ export function main(): void {
 });
 
 test("infallible fields share one whole end without failure guards", () => {
-    const code = run(`class Label {
-    first: string;
-    second: string;
-    constructor(s: string) { this.first = "a" + s; this.second = "b" + s; }
+    const code = run(`import { drop } from "lang:classes";
+class Part {
+    text: string;
+    constructor(s: string) { this.text = s; }
+    @drop end(this: mut<Part>): void { this.text = ""; }
 }
-function read(x: owned<Label>): string { return x.first + x.second; }
+class Label {
+    first: Part;
+    second: Part;
+    constructor(s: string) { this.first = new Part("a" + s); this.second = new Part("b" + s); }
+}
+function read(x: owned<Label>): string { return x.first.text + x.second.text; }
 export function main(): void {
-    if (read(new Label("x")) !== "axbx") throw new Error("value");
+    if (read(new Label("x")) !== "axbx") { throw new Error("value"); }
 }`);
-    const methods = [...code.matchAll(/public static void End\(ref T(\d+) v0\)\s*\{([^]*?)\n        \}/g)];
-    const label = methods.find(([, , body]) => body.includes("v0.f1.End()") && body.includes("v0.f0.End()"));
-    assert.ok(label);
-    assert.doesNotMatch(label[2], /try |catch |releaseError/);
+    const methods = [...code.matchAll(/public static void End\(ref Label v0\)\s*\{([^]*?)\n        \}/g)];
+    assert.equal(methods.length, 1);
+    assert.match(methods[0][1], /M0\.end\(ref v0\.second\);\s*M0\.end\(ref v0\.first\);/);
+    assert.doesNotMatch(methods[0][1], /try |catch |releaseError/);
 });
 
 test("two checks on one line keep distinct source sites through cleanup and rethrow", () => {
-    const cwd = mkdtempSync(join(tmpdir(), "fault origins "));
+    const cwd = temporaryDirectory("fault origins ");
     mkdirSync(join(cwd, "src"));
     application(cwd);
     writeFileSync(join(cwd, "tsonic.json"), JSON.stringify({ main: "src/main.ts", targets: ["csharp"] }));
@@ -155,7 +168,7 @@ test("two checks on one line keep distinct source sites through cleanup and reth
     let xs: int32[] = [7];
     try { return xs[i] + xs[j]; }
     catch (error) { throw move(error); }
-    finally { xs.add(1); }
+    finally { xs.push(1); }
 }
 export function main(): void {
     try { read(1, 0); } catch (e) { }
@@ -169,8 +182,16 @@ export function main(): void {
         .filter(name => name.endsWith(".cs"))
         .map(name => readFileSync(join(folder, name), "utf8"))
         .join("\n");
-    const method = code.match(/internal static int F(\d+)\(uint v\d+, uint v\d+\)/)[1];
-    assert.equal(code.match(/Bounds\.Below\([^;]+, SiteBase \+ \d+U\);/g)?.length, 2);
+    const read = code.match(/internal static int read\(uint i, uint j\)\s*\{[^]*?\n    \}/)?.[0];
+    assert.ok(read);
+    const sites = [...read.matchAll(/Bounds\.Below\([^;]+, global::Tsonic\.Runtime\.M0\.SiteBase \+ (\d+)U\);/g)];
+    assert.equal(sites.length, 2);
+    const entries = [...code.matchAll(/(\d+)U => new\((\d+)U, (\d+)U, "[^"]*src\/main\.ts", 3U, (\d+)U\)/g)];
+    const [first, second] = sites.map(site => entries.find(entry => entry[1] === site[1]));
+    assert.ok(first && second);
+    assert.equal(first[2], second[2]);
+    assert.notEqual(first[3], second[3]);
+    assert.deepEqual([first[4], second[4]], ["18", "26"]);
     assert.doesNotMatch(code, /catch \(Fault [^)]*\) when/);
     writeFileSync(
         join(cwd, "Probe.cs"),
@@ -179,7 +200,7 @@ namespace Tsonic.Generated;
 using global::Tsonic.Runtime;
 internal static class Probe {
     static Fault.Site Read(uint i, uint j) {
-        try { M0.F${method}(i, j); }
+        try { M0.read(i, j); }
         catch (Fault f) when (f.Message == "The index is out of range" && f.Origin != null) {
             return f.Origin.Value;
         }
@@ -188,7 +209,7 @@ internal static class Probe {
     static void Main() {
         var a = Read(1, 0);
         var b = Read(0, 1);
-        if (a.Body != ${method} || b.Body != a.Body || a.Operation == b.Operation ||
+        if (a.Body != ${first[2]}U || b.Body != a.Body || a.Operation != ${first[3]}U || b.Operation != ${second[3]}U ||
             !a.Path.EndsWith("src/main.ts") || b.Path != a.Path || a.Line != 3 || b.Line != 3 ||
             a.Column != 18 || b.Column != 26) throw new Exception($"{a}, {b}");
     }
@@ -202,14 +223,14 @@ internal static class Probe {
             "<StartupObject>Tsonic.Generated.Probe</StartupObject><OutputType>",
         ),
     );
-    execFileSync("dotnet", ["run", "--project", project, "-c", "Release"], { cwd, timeout: 60000 });
+    execFileSync("dotnet", ["run", "--project", project, "-c", "Release", ...sdkTargets(cwd)], { cwd, timeout: 60000 });
 });
 
 test("escaping and pending faults use the CLR exception while the handler binds its own value", () => {
     const code = run(`function at(xs: int32[], i: uint32): int32 { return xs[i]; }
 function pending(xs: int32[], i: uint32): int32 {
     try { return at(xs, i); }
-    finally { if (xs.count !== 1) throw new Error("size"); }
+    finally { if (xs.len() !== 1) throw new Error("size"); }
 }
 export function main(): void {
     const xs: int32[] = [7];
@@ -218,14 +239,14 @@ export function main(): void {
     catch (e) { if (e.message === "The index is out of range") return; throw move(e); }
     throw new Error("missed error");
 }`);
-    const bodies = [...code.matchAll(/internal static int F\d+\([^)]*\)\s*\{([\s\S]*?)#line default/g)];
+    const bodies = [...code.matchAll(/internal static int at\([^)]*\)\s*\{([\s\S]*?)\n    \}/g)];
     const at = bodies.find(match => match[1].includes("Bounds.Below("))[1];
     assert.doesNotMatch(at, /ErrorValue|try \{|finally \{/);
     assert.match(code, /Fault\? pending\d+ = null;/);
     assert.match(code, /\.Set\(ErrorValue.Hold\(caught\d+\)\)/);
 });
 
-test("600 overlaid alternatives stay inline while two simultaneous wide fields need backing", () => {
+test("600 union arms and two simultaneous wide fields use separate typed storage", () => {
     const names = Array.from({ length: 600 }, (_, i) => "Alt" + i);
     const classes = names.map(name => "class " + name + " { constructor() {} }").join("\n");
     const fields = Array.from({ length: 140 }, (_, i) => "n" + i);
@@ -239,108 +260,123 @@ export function main(): void {
     const next = move(a);
     if (!is<Alt599>(next.value)) throw new Error("tag");
     const w: Wide = { ${values} };
-    const pair: Both = { first: copy(w), second: copy(w) };
-    let other = copy(pair);
+    const pair: Both = { first: w.clone(), second: w.clone() };
+    let other = pair.clone();
     other.second.n139 = 4;
     if (pair.second.n139 !== 139 || other.first.n139 !== 139 || other.second.n139 !== 4) throw new Error("copy");
 }`);
-    assert.equal(code.match(/FieldOffset\(0\)\] internal T\d+ a\d+;/g)?.length, 600);
-    assert.equal(code.match(/data = Allocation\.Create<byte>\(O\d+\)/g)?.length, 1);
-    assert.match(code, /internal readonly ref (T\d+) f0 [^\n]+\n[^\n]+\n    internal readonly ref \1 f1 /);
+    const payload = code.match(/internal sealed class Payload\s*\{\s*internal Alt\d+ a\d+;[^]*?\n    \}/)?.[0];
+    assert.ok(payload);
+    const arms = [...payload.matchAll(/internal (Alt\d+) a\d+;/g)].map(match => match[1]);
+    assert.equal(arms.length, 600);
+    assert.deepEqual(new Set(arms), new Set(names));
+    assert.match(code, /public Both\(\) \{ data = new Storage\(\); \}/);
+    assert.match(
+        code,
+        /internal readonly ref Wide first => ref data\.first;\s+internal readonly ref Wide second => ref data\.second;/,
+    );
 });
 
 test("a single owned input moves to the call only after all failing inputs settle", () => {
-    const code = run(`class Tick {
-    ends: Shared<Atomic<int32>>;
-    constructor(ends: Shared<Atomic<int32>>) { this.ends = copy(ends); }
+    const code = run(`import { Arc } from "common:arc";
+import { Atomic } from "common:atomic";
+import { drop } from "lang:classes";
+class Tick {
+    ends: Arc<Atomic<int32>>;
+    constructor(ends: Arc<Atomic<int32>>) { this.ends = ends.clone(); }
     @drop end(this: mut<Tick>): void { this.ends.value.store(this.ends.value.load() + 1); }
 }
 function mayFail(fail: boolean): int32 {
-    if (fail) throw new Error("before");
+    if (fail) { throw new Error("before"); }
     return 1;
 }
-function saveFirst(item: owned<Shared<Tick>>, n: int32): void {
-    if (n !== 1) throw new Error("first");
+function saveFirst(item: owned<Arc<Tick>>, n: int32): void {
+    if (n !== 1) { throw new Error("first"); }
 }
-function saveLast(n: int32, item: owned<Shared<Tick>>): void {
-    if (n !== 1) throw new Error("last");
+function saveLast(n: int32, item: owned<Arc<Tick>>): void {
+    if (n !== 1) { throw new Error("last"); }
 }
-function attempt(ends: Shared<Atomic<int32>>, first: boolean, fail: boolean): void {
-    const item = new Shared<Tick>(new Tick(ends));
-    if (first) saveFirst(copy(item), mayFail(fail));
-    else saveLast(mayFail(fail), copy(item));
+function attempt(ends: Arc<Atomic<int32>>, first: boolean, fail: boolean): void {
+    const item = new Arc<Tick>(new Tick(ends));
+    if (first) { saveFirst(item.clone(), mayFail(fail)); }
+    else { saveLast(mayFail(fail), item.clone()); }
 }
 export function main(): void {
-    const ends = new Shared<Atomic<int32>>(new Atomic<int32>(0));
+    const ends = new Arc<Atomic<int32>>(new Atomic<int32>(0));
     for (let i: int32 = 0; i < 4; i += 1) {
         const fail = i >= 2;
         try {
             attempt(ends, i === 0 || i === 2, fail);
-            if (fail) throw new Error("missing");
-        } catch (e) { if (!fail || e.message !== "before") throw move(e); }
-        if (ends.value.load() !== i + 1) throw new Error("release");
+            if (fail) { throw new Error("missing"); }
+        } catch (e) { if (!fail || e.message !== "before") { throw move(e); } }
+        if (ends.value.load() !== i + 1) { throw new Error("release"); }
     }
 }`);
+    const attempt = code.match(/internal static void attempt\([^]*?\n    \}/)?.[0];
+    assert.ok(attempt);
     assert.match(
-        code,
-        /v(\d+)\.Set\(v\d+\.Copy\(\)\);[^]*?v\d+ = F\d+\(v\d+\);[^]*?F\d+\(v\1\.Take\(\), v\d+\);[^]*?v\1\.End\(\);/,
+        attempt,
+        /(v\d+) = \w+\.clone\(\);[^]*?M0\.mayFail\(\w+\);[^]*?M0\.saveFirst\(\1, v\d+\);[^]*?finally \{[^]*?M0\.release\w*\(ref \1\);/,
     );
-    assert.match(code, /F\d+\((?:in )?v\d+, v\d+\.Copy\(\)\);/);
+    assert.match(attempt, /else \{[^]*?M0\.mayFail\(\w+\);[^]*?(v\d+) = \w+\.clone\(\);[^]*?M0\.saveLast\(v\d+, \1\);/);
 });
 
 test("a local, a result and a tagged arm take a single copy directly", () => {
     const code = run(`class Row {
     name: string;
-    constructor(name: string) { this.name = copy(name); }
+    constructor(name: string) { this.name = name.clone(); }
 }
-function label(row: Row): string { return copy(row.name); }
-function arm(row: Row): string | null { return copy(row.name); }
+function label(row: Row): string { return row.name.clone(); }
+function arm(row: Row): string | null { return row.name.clone(); }
 export function main(): void {
     const row = new Row("ok");
-    const local = copy(row.name);
+    const local = row.name.clone();
     const tag = arm(row);
     if (local !== "ok" || label(row) !== "ok" || tag === null || tag !== "ok") throw new Error("copy");
 }`);
-    assert.match(code, /v\d+ = v\d+\.f0\.Copy\(\);/);
-    assert.match(code, /v(\d+)\.Set\(v\d+\.f0\.Copy\(\)\);\s+goto L\1_give;/);
-    assert.match(code, /\.Payload \{ a\d+ = v\d+\.f0\.Copy\(\) \}/);
+    assert.match(code, /local = row\.name\.Copy\(\);/);
+    assert.match(code, /v(\d+)\.Set\(row\.name\.Copy\(\)\);\s+goto L\1_give;/);
+    assert.match(code, /\.Payload \{ a\d+ = row\.name\.Copy\(\) \}/);
 });
 
-test("adjacent moves and copies preserve the hook order at the call and at scope exit", () => {
-    run(`function mark(log: Shared<Atomic<int32>>, n: int32): void {
+test("adjacent moves and clones preserve the hook order at the call and at scope exit", () => {
+    run(`import { Arc } from "common:arc";
+import { Atomic } from "common:atomic";
+import { drop } from "lang:classes";
+function mark(log: Arc<Atomic<int32>>, n: int32): void {
     log.value.store(log.value.load() * 10 + n);
 }
 class Mark {
-    log: Shared<Atomic<int32>>;
+    log: Arc<Atomic<int32>>;
     n: int32;
-    constructor(log: Shared<Atomic<int32>>, n: int32) { this.log = copy(log); this.n = n; }
+    constructor(log: Arc<Atomic<int32>>, n: int32) { this.log = log.clone(); this.n = n; }
     @drop end(this: mut<Mark>): void { mark(this.log, this.n); }
 }
-function f(x: owned<Shared<Mark>>, y: owned<Shared<Mark>>): void {
+function f(x: owned<Arc<Mark>>, y: owned<Arc<Mark>>): void {
     mark(y.value.log, 9);
 }
-function g(x: owned<Shared<Mark>>, y: Shared<Mark>): void {
+function g(x: owned<Arc<Mark>>, y: Arc<Mark>): void {
     mark(y.value.log, 9);
 }
-function moved(log: Shared<Atomic<int32>>): void {
-    const x = new Shared<Mark>(new Mark(log, 1));
-    const y = new Shared<Mark>(new Mark(log, 2));
-    f(move(x), copy(y));
+function moved(log: Arc<Atomic<int32>>): void {
+    const x = new Arc<Mark>(new Mark(log, 1));
+    const y = new Arc<Mark>(new Mark(log, 2));
+    f(move(x), y.clone());
     mark(log, 8);
 }
-function lent(log: Shared<Atomic<int32>>): void {
-    const x = new Shared<Mark>(new Mark(log, 1));
-    const y = new Shared<Mark>(new Mark(log, 2));
-    g(copy(x), y);
+function lent(log: Arc<Atomic<int32>>): void {
+    const x = new Arc<Mark>(new Mark(log, 1));
+    const y = new Arc<Mark>(new Mark(log, 2));
+    g(x.clone(), y);
     mark(log, 8);
 }
 export function main(): void {
-    const log = new Shared<Atomic<int32>>(new Atomic<int32>(0));
+    const log = new Arc<Atomic<int32>>(new Atomic<int32>(0));
     moved(log);
-    if (log.value.load() !== 9182) throw new Error("move and copy");
+    if (log.value.load() !== 9182) { throw new Error("move and copy"); }
     log.value.store(0);
     lent(log);
-    if (log.value.load() !== 9821) throw new Error("copy and borrow");
+    if (log.value.load() !== 9821) { throw new Error("copy and borrow"); }
 }`);
 });
 
@@ -412,7 +448,8 @@ export async function main(): Task<void> {
 });
 
 test("replacing an inline element ends the displaced owner exactly once", () => {
-    const code = run(`class Ticket {
+    const code = run(`import { drop } from "lang:classes";
+class Ticket {
     n: int32;
     constructor(n:int32) { this.n=n; }
     @drop end(this: mut<Ticket>): void { while (this.n === 0) {} this.n=0; }
@@ -420,7 +457,7 @@ test("replacing an inline element ends the displaced owner exactly once", () => 
 export function main(): void {
     let row: Ticket[2] = [new Ticket(1),new Ticket(2)];
     row[1] = new Ticket(3);
-    if (row[0].n + row[1].n !== 4) throw new Error("bad value");
+    if (row[0].n + row[1].n !== 4) { throw new Error("bad value"); }
 }
 `);
     assert.match(code, /OwnedFixed</);
@@ -475,9 +512,9 @@ test("value-only growth and removal preserve order and the displaced values", ()
     values.insert(1,3);
     values.exchange(0,2);
     const removed = values.remove(1);
-    values.add(8);
+    values.push(8);
     const final = values.pop();
-    if (removed !== 3 || values.count !== 2 || values[0] !== 2 || final === null || final !== 8) throw new Error("list");
+    if (removed !== 3 || values.len() !== 2 || values[0] !== 2 || final === null || final !== 8) throw new Error("list");
 }
 `);
     assert.match(code, /System.Collections.Generic.List<int>/);
@@ -486,7 +523,7 @@ test("value-only growth and removal preserve order and the displaced values", ()
 
 test("one read input accepts both a counted buffer and a fixed array", () => {
     const code = run(`function head(x: int32[]): int32 { return x[0]; }
-function add(x: mut<int32[]>): void { x.add(9); }
+function add(x: mut<int32[]>): void { x.push(9); }
 export function main():void {
     let data:int32[] = []; add(data);
     let y:int32[] = [4,5]; let k:int32 = 0;
@@ -620,8 +657,8 @@ test("a list read projected into a managed range keeps both array and counted ow
 function describe(inputs: string[]): string { return listed(inputs); }
 export function main(): void {
     let growing: string[] = [];
-    growing.add("a");
-    growing.add("b");
+    growing.push("a");
+    growing.push("b");
     const fixed: string[] = ["x", "y"];
     if (describe(growing) !== "a:b" || describe(fixed) !== "x:y") throw new Error("range");
 }`);

@@ -11,6 +11,30 @@ import ts from "typescript";
 import { separateProject } from "./inventory.ts";
 import { kept, pin, unpack } from "../../bootstrap/archive.mjs";
 import { packageFiles } from "../../bootstrap/tar.mjs";
+import { clientImports } from "../../scripts/client-imports.mjs";
+
+test("client imports come only from module declarations", () => {
+    const bytes = Buffer.from(`
+        // import "./comment.js"
+        import type { Id } from '@base/identity/id';
+        import "./setup.js";
+        import { text }
+            from
+            "./value.js";
+        const prompt = 'from "./example.js"';
+        const form = contract ? "Interface" : "Class";
+        export { text };
+        export type { Label } from "./labels.js";
+        export * from "./other.js";
+    `);
+    assert.deepEqual(clientImports("example.ts", bytes), [
+        "@base/identity/id",
+        "./setup.js",
+        "./value.js",
+        "./labels.js",
+        "./other.js",
+    ]);
+});
 
 // Include every kind of npm dependency, even when npm omits it on this host.
 function checkDependencies(manifest, expected, file) {

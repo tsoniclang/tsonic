@@ -3,7 +3,8 @@ import { is, move, Error, type borrow, type mut, type owned, type uint32 } from 
 import { rowAt, rowCount, type List } from "../platform/list.js";
 import type { EvaluationFault, Production } from "../platform/vocabulary.js";
 import type { Span } from "../source/span.js";
-import { issueBIND05, issueCONST04, issueLINK02, issueSYN06 } from "./codes.js";
+import { appendText, createText, finishText } from "../platform/unicode.js";
+import { issueBIND05, issueCONST04, issueLINK02, issueSEND01, issueSYN06 } from "./codes.js";
 import {
     Advice,
     Decorator,
@@ -104,8 +105,14 @@ export class Finding {
         return new Finding(span, new Reference(code.diagnostic, spelling), related);
     }
 
-    static explainedName(code: Code<Reference>, span: Span, spelling: string, reason: string): Finding {
-        return new Finding(span, new Unavailable(code.diagnostic, spelling, reason), null);
+    static explainedName(
+        code: Code<Reference>,
+        span: Span,
+        spelling: string,
+        reason: string,
+        related: Span | null,
+    ): Finding {
+        return new Finding(span, new Unavailable(code.diagnostic, spelling, reason), related);
     }
 
     static expectedName(
@@ -134,6 +141,14 @@ export class Finding {
 
     static advised(advice: Advice, span: Span, related: Span | null): Finding {
         return new Finding(span, advice, related);
+    }
+
+    static thread(span: Span, related: Span | null, operation: string): Finding {
+        let hint = createText();
+        appendText(hint, "The thread restriction comes from ");
+        appendText(hint, operation);
+        appendText(hint, ".");
+        return Finding.hinted(issueSEND01, span, related, finishText(hint));
     }
 
     // With what to write instead, if that is known.

@@ -18,13 +18,13 @@ export class Binding implements ImplicitlyCopyable {
     readonly wanted: string | null;
     readonly local: LocalName | null;
 
-    readonly guarded: uint32;
+    readonly parts: Id<Binding> | null;
     readonly manual: boolean;
 
     readonly capture: Member | null;
 
-    constructor(guarded: uint32, wanted: string | LocalName | null, manual: boolean, capture: Member | null) {
-        this.guarded = guarded;
+    constructor(parts: Id<Binding> | null, wanted: string | LocalName | null, manual: boolean, capture: Member | null) {
+        this.parts = parts;
         this.capture = capture;
         this.local = is<LocalName>(wanted) ? wanted : null;
         this.wanted = is<string>(wanted) ? wanted : null;

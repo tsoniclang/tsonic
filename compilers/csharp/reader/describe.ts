@@ -1,13 +1,15 @@
+import { replace } from "lang:storage";
 import type { Document } from "./packages/document";
 import { Spellings } from "./packages/identity";
 import { Marker, constructors } from "./markers";
 import { Assemblies, Assembly, Stamp } from "./packages/assemblies";
 import { Inputs } from "./packages/record";
-import { Item } from "./links";
+import { Item, Link, SourceBinding } from "./links";
 import { Omission } from "./reasons";
 import { Group } from "./overloads";
 import { head, arrayHead, arrayMember, enumConstructor } from "./homes";
 import { base, contracts, valueType } from "./interfaces";
+import { fieldType } from "./packages/signatures";
 import { fieldItem } from "./signatures";
 import { locate, Scope } from "./find";
 
@@ -26,17 +28,18 @@ function inputType(form: string): string {
 }
 
 function arrayItems(rows: mut<Item[]>): void {
-    rows.add(arrayHead());
-    rows.add(arrayMember("get", "get(index: int32): T;"));
-    rows.add(arrayMember("set", "set(index: int32, value: T): void;"));
-    rows.add(arrayMember("toList", "toList(): T[];"));
-    rows.add(arrayMember("length", "length(): int32;"));
+    rows.push(arrayHead());
+    rows.push(arrayMember("get", "get(index: int32): T;"));
+    rows.push(arrayMember("set", "set(index: int32, value: T): void;"));
+    rows.push(arrayMember("toList", "toList(): T[];"));
+    rows.push(arrayMember("length", "length(): int32;"));
 }
 
 export class Library {
     readonly module: string;
     content: string;
     items: Item[];
+    bindings: SourceBinding[];
     omissions: Omission[];
     references: Item[];
     private known: Set<string>;
@@ -46,6 +49,7 @@ export class Library {
         this.module = module;
         this.content = "";
         this.items = [];
+        this.bindings = [];
         this.omissions = [];
         this.references = [];
         this.known = new Set<string>();
@@ -54,7 +58,7 @@ export class Library {
     }
 
     array(this: mut<Library>): void {
-        if (this.known.add("Array")) {
+        if (this.known.insert("Array")) {
             arrayItems(this.items);
         }
     }
@@ -72,8 +76,27 @@ export class Library {
         const dependency = this.module.startsWith("reference/");
         const inherited = owner !== source.id + "::" + path;
         if (!inherited) {
-            this.items.add(head(source, path, scope.names));
-            this.known.add(path);
+            this.items.push(head(source, path, scope.names));
+            this.known.insert(path);
+        }
+        const project = source.project && !dependency && !inherited;
+        if (project) {
+            const name = scope.names.name(path);
+            let link = new Link(source.id, path, "", 0);
+            link.unmanaged = scope.names.unmanaged(path);
+            let definition = new SourceBinding(null, name, "class", 0, move(link));
+            const stop = source.doc.limit(2, row, 4, 4);
+            for (let i = source.doc.get(2, row, 4); i < stop; i += 1) {
+                if ((source.doc.get(4, i, 0) & 23) === 6) {
+                    const field = source.doc.text(4, i, 1);
+                    try {
+                        definition.fields.set(field, fieldType(source.doc, i).native());
+                    } catch (error) {
+                        this.omissions.push(new Omission(owner + "::" + field, owner, field, error.message));
+                    }
+                }
+            }
+            this.bindings.push(move(definition));
         }
         let group = new Group();
         const fields = source.doc.limit(2, row, 4, 4);
@@ -92,7 +115,7 @@ export class Library {
             try {
                 group.add(fieldItem(scope, path, i));
             } catch (error) {
-                this.omissions.add(new Omission(owner + "::" + name, owner, name, error.message));
+                this.omissions.push(new Omission(owner + "::" + name, owner, name, error.message));
             }
         }
         const end = source.doc.limit(2, row, 5, 6);
@@ -110,7 +133,13 @@ export class Library {
             if (!selected(names, name)) {
                 continue;
             }
-            group.read(scope, path, i);
+            group.read(scope, path, i, project);
+        }
+        while (group.bindings.len() > 0) {
+            const binding = group.bindings.pop();
+            if (binding !== null) {
+                this.bindings.push(move(binding));
+            }
         }
         if (!dependency && !inherited && valueType(source.doc, row) && base(source.doc, row) !== "System.Enum") {
             group.defaultConstructor(source, path);
@@ -120,12 +149,12 @@ export class Library {
 
     private publish(this: mut<Library>, group: mut<Group>, owner: string, inherited: boolean): void {
         group.select();
-        while (group.items.count > 0) {
+        while (group.items.len() > 0) {
             let item = group.items.pop();
             if (item === null) {
                 break;
             }
-            const fresh = this.signatures.add(owner + "::" + item.key);
+            const fresh = this.signatures.insert(owner + "::" + item.key);
             if (inherited) {
                 if (!fresh) {
                     continue;
@@ -133,32 +162,32 @@ export class Library {
                 item.owner = owner;
                 item.id = owner + "::base::" + item.id;
             }
-            if (item.reason.isEmpty) {
-                this.items.add(move(item));
+            if (item.reason.isEmpty()) {
+                this.items.push(move(item));
             } else {
                 let omission = new Omission(item.id, item.owner, item.name, item.reason);
                 let forms: string[] = [];
                 for (const form of item.forms) {
-                    forms.add(inputType(form));
+                    forms.push(inputType(form));
                 }
                 omission.forms = move(forms);
-                this.omissions.add(move(omission));
+                this.omissions.push(move(omission));
             }
         }
-        while (group.omissions.count > 0) {
+        while (group.omissions.len() > 0) {
             let row = group.omissions.pop();
             if (row === null) {
                 continue;
             }
             if (!inherited) {
-                this.omissions.add(move(row));
+                this.omissions.push(move(row));
                 continue;
             }
             // An omitted inherited overload belongs to the same visible
             // type as a selected one. Keep its declaring token in the id.
             let inheritedRow = new Omission(owner + "::base::" + row.id, owner, row.name, row.reason);
             inheritedRow.forms = replace(row.forms, null);
-            this.omissions.add(move(inheritedRow));
+            this.omissions.push(move(inheritedRow));
         }
     }
 
@@ -181,7 +210,7 @@ export class Library {
     close(this: mut<Library>, set: Assemblies): void {
         const names = new Spellings(set.spellings, this.module);
         let keep: Item[] = [];
-        while (this.items.count > 0) {
+        while (this.items.len() > 0) {
             let item = this.items.pop();
             if (item === null) {
                 break;
@@ -193,37 +222,39 @@ export class Library {
                     }
                 }
             } catch (error) {
-                this.omissions.add(new Omission(item.id, item.owner, item.name, error.message));
+                this.omissions.push(new Omission(item.id, item.owner, item.name, error.message));
                 continue;
             }
-            keep.add(move(item));
+            keep.push(move(item));
         }
-        while (keep.count > 0) {
+        while (keep.len() > 0) {
             let item = keep.pop();
             if (item !== null) {
-                this.items.add(move(item));
+                this.items.push(move(item));
             }
         }
-        for (let i: uint32 = 0; i < this.items.count; i += 1) {
+        for (let i: uint32 = 0; i < this.items.len(); i += 1) {
             for (const path of this.items[i].link.references) {
-                if (this.known.has(path)) {
+                if (this.known.contains(path)) {
                     continue;
                 }
                 if (path === "Array") {
                     arrayItems(this.references);
                 } else {
                     const index = this.dependency(set, path);
-                    this.references.add(head(set.rows[index], path, names));
+                    let reference = head(set.rows[index], path, names);
+                    reference.name = names.local(path);
+                    this.references.push(move(reference));
                     this.content += set.rows[index].content;
                 }
-                this.known.add(path);
+                this.known.insert(path);
             }
         }
     }
 }
 
 function selected(names: string[], name: string): boolean {
-    if (names.count === 0 || name === ".ctor") {
+    if (names.len() === 0 || name === ".ctor") {
         return true;
     }
     for (const target of names) {
@@ -253,14 +284,14 @@ export class Reader {
     }
     open(this: mut<Reader>, inputs: Inputs): Map<string, Stamp> {
         let stamps = new Map<string, Stamp>();
-        for (let i: uint32 = 0; i < inputs.files.count; i += 1) {
+        for (let i: uint32 = 0; i < inputs.files.len(); i += 1) {
             const file = inputs.files[i];
-            if (file.role === "compile" && !stamps.has(file.path)) {
+            if (file.role === "compile" && !stamps.containsKey(file.path)) {
                 stamps.set(file.path, this.assemblies.add(file.path, i < inputs.trusted));
             }
         }
         for (const file of inputs.files) {
-            if (!stamps.has(file.path)) {
+            if (!stamps.containsKey(file.path)) {
                 stamps.set(file.path, this.assemblies.runtime(file.path));
             }
         }
@@ -271,9 +302,9 @@ export class Reader {
         const names = new Spellings(this.assemblies.spellings, lib.module);
         let pending: string[] = [path];
         let seen = new Set<string>();
-        for (let i: uint32 = 0; i < pending.count; i += 1) {
+        for (let i: uint32 = 0; i < pending.len(); i += 1) {
             const current = pending[i];
-            if (!seen.add(current)) {
+            if (!seen.insert(current)) {
                 continue;
             }
             const at = i === 0 ? index : locate(this.assemblies, current);
@@ -295,14 +326,14 @@ export class Reader {
             }
             lib.include(scope, current, members, owner);
             const parent = base(doc, row);
-            if (!parent.isEmpty && parent !== "System.Object" && parent !== "System.ValueType") {
+            if (!parent.isEmpty() && parent !== "System.Object" && parent !== "System.ValueType") {
                 if (parent !== "System.Enum" || selected(members, "ToString")) {
-                    pending.add(parent);
+                    pending.push(parent);
                 }
             }
             if (isInterface) {
                 for (const name of contracts(doc, row)) {
-                    pending.add(name);
+                    pending.push(name);
                 }
             }
         }
@@ -311,25 +342,25 @@ export class Reader {
     // A referenced receiver is a private module. Resolve each concrete
     // identity once, even for cycles between a factory and its products.
     dependencies(this: mut<Reader>, modules: mut<Library[]>, members: string[]): void {
-        if (members.count === 0) {
+        if (members.len() === 0) {
             return;
         }
         let seen = new Set<string>();
         for (const module of modules) {
             for (const item of module.items) {
                 if (item.type) {
-                    seen.add(item.id);
+                    seen.insert(item.id);
                 }
             }
         }
-        for (let i: uint32 = 0; i < modules.count; i += 1) {
-            for (let j: uint32 = 0; j < modules[i].references.count; j += 1) {
+        for (let i: uint32 = 0; i < modules.len(); i += 1) {
+            for (let j: uint32 = 0; j < modules[i].references.len(); j += 1) {
                 if (!modules[i].references[j].type) {
                     continue;
                 }
                 const id = modules[i].references[j].id;
                 const path = modules[i].references[j].link.owner;
-                if (path === "System.Array" || !seen.add(id)) {
+                if (path === "System.Array" || !seen.insert(id)) {
                     continue;
                 }
                 const index = locate(this.assemblies, path);
@@ -339,7 +370,7 @@ export class Reader {
                 let dependency = new Library("reference/" + id);
                 this.surface(dependency, index, path, members);
                 dependency.close(this.assemblies);
-                modules.add(move(dependency));
+                modules.push(move(dependency));
             }
         }
     }
@@ -372,14 +403,14 @@ export class Reader {
                     }
                     const choices = this.marker(space, name);
                     for (const marker of choices) {
-                        lib.items.add(marker.describe(name));
+                        lib.items.push(marker.describe(name));
                     }
                     lib.content += this.assemblies.rows[actual].content;
                     continue;
                 }
                 this.surface(lib, index, path, members);
             } catch (error) {
-                lib.omissions.add(new Omission(requested, "", name, error.message));
+                lib.omissions.push(new Omission(requested, "", name, error.message));
             }
         }
         try {
@@ -387,13 +418,13 @@ export class Reader {
         } catch (error) {
             lib.error = error.message;
         }
-        if (lib.items.count === 0 && space.startsWith("source/")) {
+        if (lib.items.len() === 0 && space.startsWith("source/")) {
             for (const source of this.assemblies.rows) {
                 if (source.project) {
                     lib.content += source.content;
                 }
             }
-        } else if (lib.items.count === 0) {
+        } else if (lib.items.len() === 0) {
             let present = false;
             for (const source of this.assemblies.rows) {
                 for (const path of source.members.paths) {

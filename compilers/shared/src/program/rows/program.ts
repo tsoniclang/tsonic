@@ -4,11 +4,13 @@ import type { PackedPlacement } from "../../core/storage/packed.js";
 import type { ThreadPromise } from "../../types/formation/bounds.js";
 import { Attributes } from "./attributes.js";
 import { Kernels } from "./kernels.js";
+import { Uint32Vector } from "../../base/identity/uint32-vector.js";
 import { Arena } from "../../base/identity/arena.js";
 import { PairIndex } from "../../base/identity/pair-index.js";
 import { Id } from "../../base/identity/id.js";
 import { kindNominal } from "../../types/domains/domains.js";
-import type { TypeId, TypeRange } from "../../types/rows/type-rows.js";
+import { ThreadParts } from "../../signatures/types/threads.js";
+import type { TypeId, TypeRange, TypeRow } from "../../types/rows/type-rows.js";
 import { Table } from "../../base/identity/table.js";
 import type { ChangedElement, Constant } from "../../core/storage/constant.js";
 import type { Delivery } from "../../core/storage/delivery.js";
@@ -41,7 +43,15 @@ import { Pool } from "../../core/storage/pool.js";
 import type { Origin } from "../../core/storage/origin.js";
 import type { DeclarationId } from "../../names/declarations/declaration.js";
 import { sendable, shareable, type ThreadCapability } from "../../names/declarations/standard.js";
-import { type borrow, Error, move, type mut, type owned, type uint32 } from "../../platform/core.js";
+import {
+    type borrow,
+    type ImplicitlyCopyable,
+    Error,
+    move,
+    type mut,
+    type owned,
+    type uint32,
+} from "../../platform/core.js";
 import { appendRow, createList, type List, rowAt, rowCount } from "../../platform/list.js";
 import type { Lines, Position } from "../../source/position.js";
 import type { ModuleId, ModuleKey } from "../../source/project.js";
@@ -55,6 +65,8 @@ import { type Entry, type ExportedAlias, type External, type Module, type Module
 export class ProgramRows {
     plainJob: InstanceId | null;
     freshJob: InstanceId | null;
+    // BodyList numbers tied to the program thread by the completed verification.
+    programThread: Uint32Vector;
     // The 0.2 bootstrap requires a place in the receiver for a missing row.
     private readonly absent: null;
     modules: Table<ModuleKey, Module>;
@@ -87,8 +99,8 @@ export class ProgramRows {
     private cleanupOf: PairIndex;
     // Copy permission from the closed layout. 0 is none, 1 explicit only, 2 implicit.
     private copyOf: PairIndex;
-    // Explicit bounds of published native applications. Only a checked program can use them as proofs.
-    private nativeBounds: PairIndex;
+    // Native requests and their checked premises, indexed by closed type and capability.
+    private threadBounds: PairIndex;
     // The names of the classes, interfaces and aliases that closed types name.
     private nameOf: PairIndex;
     private names: List<string>;
@@ -97,6 +109,7 @@ export class ProgramRows {
     constructor() {
         this.plainJob = null;
         this.freshJob = null;
+        this.programThread = new Uint32Vector(0xffff_ffff);
         this.absent = null;
         this.modules = new Table<ModuleKey, Module>();
         this.instances = new Table<InstanceKey, Instance>();
@@ -126,7 +139,7 @@ export class ProgramRows {
         this.interfaceOf = new PairIndex();
         this.cleanupOf = new PairIndex();
         this.copyOf = new PairIndex();
-        this.nativeBounds = new PairIndex();
+        this.threadBounds = new PairIndex();
         this.nameOf = new PairIndex();
         this.names = createList<string>();
         this.declarations = createList<Origin | null>();
@@ -176,16 +189,46 @@ export class ProgramRows {
                 continue;
             }
             if (send) {
-                this.nativeBounds.insert(type.position, 1, 0);
+                this.requestBound(type, sendable);
             }
             if (share) {
-                this.nativeBounds.insert(type.position, 0, 0);
+                this.requestBound(type, shareable);
+            }
+        }
+    }
+
+    requestBound(this: mut<ProgramRows>, type: TypeId, capability: ThreadCapability): void {
+        this.threadBounds.insert(type.position, capability.send ? 1 : 0, 0);
+    }
+
+    // Each inserted pair also queues the premises of that proof. A repeated
+    // pair (including a recursive field) adds no further work.
+    closeThreadBounds(this: mut<ProgramRows>, types: Types): void {
+        for (let row: uint32 = 0; row < this.threadBounds.count(); row += 1) {
+            const type = new Id<TypeRow>(this.threadBounds.leftAt(row));
+            const key = this.threadBounds.rightAt(row);
+            const capability = key === 1 ? sendable : shareable;
+            const parts = new ThreadParts(types, type, capability);
+            const count = parts.count;
+            if (count !== null) {
+                for (let i: uint32 = 0; i < count; i += 1) {
+                    this.requestBound(parts.part(i), parts.requires(i));
+                }
+            } else if (types.kind(type).same(kindNominal)) {
+                const layout: borrow<ClassLayout | null> = this.classLayout(type);
+                if (layout !== null && layout.form.category === null) {
+                    const fields = layout.fields;
+                    for (let i: uint32 = 0; i < fields.count; i += 1) {
+                        const field = this.fields.at(this.pool.at(fields, i)).type;
+                        this.threadBounds.insert(field.position, key, 0);
+                    }
+                }
             }
         }
     }
 
     requested(type: TypeId, capability: ThreadCapability): boolean {
-        return this.nativeBounds.lookup(type.position, capability.send ? 1 : 0) !== null;
+        return this.threadBounds.lookup(type.position, capability.send ? 1 : 0) !== null;
     }
 
     addEvidence(this: mut<ProgramRows>, type: TypeId, copies: boolean, implicit: boolean): void {
@@ -535,4 +578,38 @@ export class Program {
     position(module: ModuleId, offset: uint32): Position {
         return rowAt(this.lines, module.position).at(offset);
     }
+}
+
+// The package and the name of a source module, and an offset in its text. Two packages can have modules with the same name.
+export class SourceSite implements ImplicitlyCopyable {
+    readonly instance: string;
+    readonly source: string;
+    readonly start: uint32;
+
+    constructor(instance: string, source: string, start: uint32) {
+        this.instance = instance;
+        this.source = source;
+        this.start = start;
+    }
+}
+
+// Why a target cannot emit a program that the frontend accepted. The site is null if the options are the cause.
+export class Refusal implements ImplicitlyCopyable {
+    readonly code: string;
+    readonly message: string;
+    readonly site: SourceSite | null;
+    related: SourceSite | null;
+
+    constructor(code: string, message: string, site: SourceSite | null) {
+        this.code = code;
+        this.message = message;
+        this.site = site;
+        this.related = null;
+    }
+}
+
+export function siteOf(program: Program, origin: Origin): SourceSite {
+    const site = program.site(origin);
+    const module = program.rows.modules.at(site.module);
+    return new SourceSite(module.packageInstance, module.name, site.start);
 }

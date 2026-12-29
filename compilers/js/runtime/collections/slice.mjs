@@ -32,15 +32,3 @@ export function exchange(data, start, count, first, second, operation, site, fro
 export function elementsOf({ data, start, count }) {
     return count === data.length ? data : data.slice(start, start + count);
 }
-
-export function removeItem(list, index, ...site) {
-    if (index >= list.length) {
-        bounds(...site);
-    }
-    return list.splice(index, 1)[0];
-}
-
-export function subrange(data, offset, count, first, after, ...site) {
-    checkPart(count, first, after, ...site);
-    return { data, start: offset + first, count: after - first };
-}

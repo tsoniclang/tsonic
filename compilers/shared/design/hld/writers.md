@@ -11,6 +11,125 @@ A null optional field means the stated absence. A missing required answer
 is a publication failure. No writer retries by checking syntax or by
 matching the name of a type.
 
+## Native export identity
+
+A reader may describe the shape of a native export with `declareBinding`. Give a class or function its public name and a unique id. Give each constructor, method or static method its own id, the exported owner name and the number of formal slots in the native implementation. Count defaults and rest as one slot each. Exclude an implicit receiver. Count explicit receiver parameters and hidden formals. A class row has count zero. A function has no owner. Pass these rows in the defining module, owner first.
+
+With `nativeSlots(project, slots)` the target supplies data describing which loans need a separate location key in its calling convention. Select ordinary mutable loans, mutable slices and shared loans of interior storage (UnsafeCell or Word) independently. A target can also require a method of a plain value to bind a static member with an explicit first input for the receiver. Count that input and any key it needs. This does not change constructors, declared static functions or packed values. The default needs no key or explicit receiver. Use the same choices to write calls. For a checked signature count each explicit input once and add one slot per selected input or result key. Shared adds one trailing slot when the contract requires the caller's executor. Compare exactly before publishing a binding, even for a declaration with no callers. Do not call the reader during the check.
+
+An export can have both a shape and a typed description. A reader supplies the descriptions it can prove without searching the importing source for uses of `binds`. Shared selects the description at the use.
+
+* For an authored `native({ binds: X })`, use the shape if present. Check the kind, member and parameter count before publishing its id. The authored signature and effects are the contract. If only a typed description is present, compare the two contracts in full.
+* For an ordinary type or value import, require the typed description. A shape alone never makes an ordinary name available.
+
+A native type argument with `storage: "exposed"` is visible through the
+contract but contributes no held value, loan, pending result or cleanup
+edge. Preserve type exposure and the declared transfer requirements.
+Both Reservation and ProcessReservation expose H and T. A reservation
+holds the slot identity and can roll back a vacant entry. It never owns
+the allocation's header or payload. A pending result still owns its
+undelivered value.
+
+A copy of a native handle does not own the payload. Keep hidden stored arguments in the escape, finish, suspension and thread checks. Ending a copy runs no release, loan read or cleanup hook on its payload. A call that takes a stored owner out transfers its ordinary cleanup duty to the result.
+
+A closed class publishes the Send and Sync capabilities it explicitly
+declares and proves, including unconditional trusted promises. A class
+with the same fields and no declaration needs a separate demand.
+Publish the closed proofs for explicit Send and Sync bounds of native
+applications and for every checked capture in a transferred or shared
+callable. Publish precisely the capability required at the capture.
+A read loan requires Sync. An owned capture follows the callable's
+requirement. Follow nested callables to their own environments and
+structural values through their fields and elements. At an author's promise,
+follow only its stated premises, each with its own capability. For example,
+a Sync promise on Mutex<T> requiring Send<T> does not grant Sync to its
+interior cell. A writer can use a conditional promise only for a closed
+type and capability reached by this proof. The mere presence of the type
+or the promise is insufficient.
+
+## Reusing native inspection documents
+
+The [shared command](../../../../cli/command/design/21-command.md#5-what-a-target-gives)
+owns one per-user cache of successful native inspection documents.
+Apply the same rule to every reader, installation and package, including
+the standard libraries. A target determines what its tool reads and how
+to interpret its document. Shared owns the key, reuse decision, storage
+and publication. Both command hosts use the same implementation and
+format. The frontend performs no I/O. A reader that has no expensive
+document to reuse needs no cache entry.
+
+**Unit of reuse.** At the normal point of demand, resolve the selected
+module and package instance for the current request. Ask the reader for
+the inputs to one tool result. Reuse only that result. Bind it afresh
+under the current request, including qualification, version and format
+checks, input registration, diagnostics and original source sites.
+Never persist a Program id, a checked binding, a selection or a release
+decision. A hit cannot make an absent installation available, avoid a
+required tool or restore check, authorize an invocation, or start a tool
+for an unused module.
+
+**Identity.** Use a versioned, unambiguous encoding of the following
+inputs and a content digest. Preserve ordered lists. Sort sets and graph
+rows by their complete identities. Visit each resolved node once and
+record the directed edges, including cycles.
+
+- Include the target and ABI, host and target systems, actual tools and
+  builds, reader and document formats, effective arguments, features,
+  conditional settings, configuration and relevant environment.
+- Include the requested module, resolved package and module identities,
+  ordered search roots and every selected dependency through the standard
+  library. Identify each file by its logical role and exact contents.
+  Include paths when they affect the result. A version string, timestamp
+  or filename alone never establishes identity.
+- Resolve again on lookup and before publication. Account for absent
+  candidates that could change the choice. If `a` imports `b` and an
+  earlier root gains its own `b`, the old document for `a` is stale even
+  when neither original file changed. A complete conservative input set
+  is sufficient. If the reader cannot account for the inputs, do the
+  ordinary inspection without reading or publishing a reusable entry.
+
+| Reader | Inputs that must be accounted for |
+| --- | --- |
+| Mojo | The selected `mojo doc` input, package contents, imports and their resolution beside the source and through the actual include paths, toolchain and standard modules. The same operation serves a single file, an installed package and std. |
+| Rust | Inspect core and std under the actual toolchain, sysroot and target. For crates preserve the locked offline graph, package instances, features, Cargo configuration and native or generated inputs of [Rust part 6](../../../rust/design/lld/06-libraries.md). An unaccounted build script or procedural macro prevents reuse. |
+| C# | When reusing a metadata document, first validate the effective SDK project and restore state. Include the selected framework, assemblies and resolved reference closure. Keep missing and stale assembly diagnostics. |
+| JavaScript | Apply the same rule to any reusable reader document. Keep dependency resolution and source locations specific to this installation. |
+
+**Read and publication.** Keep the store private to the user, outside
+project inputs, generated output and published packages. A lookup checks
+the complete identity, schema, length and content digest and validates
+the document through the normal reader. A missing, partial, incompatible
+or corrupt entry is a miss. Do not replay cached paths or diagnostics
+from another invocation. Reuse across working folders requires identical
+effective inputs and a document independent of the old location.
+
+On a miss use the ordinary reader and its existing trust, execution and
+workspace limits. Rust probes and build products remain under
+`target/tsonic/read`. The shared store is the sole persistent reuse
+decision for the document. Do not maintain a second target index that
+can accept it independently. Cache no failure, incomplete output or
+answer with unreproducible diagnostics. Preserve the original tool failure
+once. If inputs change during inspection, discard that answer and resolve
+again before accepting it. Never fall back to a previous successful answer.
+
+Publish a complete validated entry atomically from private temporary
+storage on the same filesystem. Concurrent writers can produce the same
+answer. A reader sees a complete entry or a miss, including after a
+crash. An inaccessible optional store leaves the ordinary uncached path
+available. Failures of required inspection work still follow the normal
+diagnostic route.
+
+**Evidence.** Compare cold, warm and uncached checks and builds on both
+hosts. Count actual tool runs and compare selected declarations, registered
+inputs, findings with locations and output bytes. Include a fresh project
+using the same installation, two versions, an import cycle, a changed
+transitive file with preserved timestamps, a nearer import, removal,
+toolchain and std changes, changed flags, incomplete dependency knowledge,
+a failing tool, corrupt and interrupted writes and concurrent readers.
+An unchanged complete hit skips the expensive inspection. A changed
+dependency invalidates every affected document. An independent document
+remains reusable when its full key still matches.
+
 ## Delivery
 
 1. Supply the target, ABI, supported systems and native reader to the
@@ -142,12 +261,13 @@ existing numeric, layout, effect and device rules of the cited chapters.
 | `simd.Packed`, `simd.pack`, `simd.lanes`, `simd.load`, `simd.store`, `simd.gather` | Native vector layout or instruction with known vector width and element type. |
 | `memory.list`, `memory.array` | Unfilled storage and fill proof. |
 | `pointer.Pointer`, `pointer.address`, `pointer.copyPrefix`, `pointer.cast`, `pointer.read`, `pointer.write`, `pointer.offset` | Raw address layout and exact native operations. No raw address on JS. |
-| `task.suspend`, `task.uncaught` | Register a revocable continuation or route an unhandled task failure on the calling executor under the task rules. |
+| `task.background` | Hand a prepared task to the same frame as a background statement and return its stop right. |
+| `task.suspend` | Register a revocable continuation on the calling executor under the task rules. |
 | `failure.host`, `failure.claim` | Preserve native identity and exclusive offer state under the failure rules. |
 | `target.linux` | Target system selection. A fixed build gets a constant. Multi-system output gets the selected system test at the checked branch. |
 | `thread.handle`, `thread.spawn`, `thread.join` | Ordinary job APIs. The external contract carries ownership, including pending results. |
 | `io.endpoint`, `io.lease`, `io.adopt`, `io.acquire`, `io.file`, `io.descriptor`, `io.standard`, `io.close` | Ordinary registration, owner and native calls. No descriptor lifetime logic in selection. |
-| `task.spawn`, `task.background`, `task.microtask`, `loop.idle`, `timer.start`, `diagnostics.stack` | Execution services in their package. A background statement still transfers its task through the language Background operation. |
+| `task.spawn`, `task.microtask`, `loop.idle`, `timer.start`, `diagnostics.stack` | Execution services in their package. A background statement still transfers its task through the language Background operation. |
 | `pointer.view`, `pointer.edit`, `pointer.heapAllocate`, `pointer.freeBlock` | Ordinary contracted slice projections with pointer-rooted grants and ordinary allocator calls. |
 | `failure.damaged`, `failure.detail` | Terminal provider failure and ordinary payload accessor. Neither is a selection role. |
 
@@ -166,7 +286,7 @@ signatures. A failed settlement stops construction. The next demand
 starts after these layouts and may rely on their facts.
 
 ```text
-Driver = (start: InstanceId?, install: InstanceId?, uncaught: ExternalId?,
+Driver = (start: InstanceId?, install: InstanceId?, frame: InstanceId?, report: InstanceId?,
           host: ExternalId?, claim: ExternalId?, executor: TypeId?)
 Selection.driver = Driver
 ```
@@ -183,8 +303,8 @@ application start. A purely synchronous program without background work
 enters main directly. Both `task.suspend` overloads use their own
 checked external id and `executor: "caller"` effect. Both use the
 [same installation function](#suspension-on-the-owner).
-`uncaught` consumes a pending
-failure without a caller. `host` preserves the host payload in the
+Use [frame](#pending-frames) for runnable work and notifications of readiness.
+`host` preserves the host payload in the
 language error. `claim` changes the offered state once through exclusive
 access. The task contract owns completion, revocation and late delivery. The failure contract
 owns conversion, first-failure identity and final reporting. Every present
@@ -213,8 +333,28 @@ the same input once and have the same immediate effects. Neither may
 fail, suspend, invoke the job or leave an additional completion duty.
 If a later argument fails, retire the returned value in its normal place.
 
+For a retained one-shot native input, inspect the possible suppliers at
+that selected operation and input through `Suppliers.input`. Keep each
+supplier's source, its invoked body and the executor demands of invoking
+it and of ending the owned captures without invocation. An unresolved
+path establishes no proof. Two actions with the same type can have
+different requirements. Keep the ordinary calling convention of the
+type for indirect calls.
+
 Before demanding either body, close the suppliers of the original input
-at that call site. Include their calls and releases. Select `fresh` if
+at that call site. The proof follows values through construction, direct
+calls and returns, captures, moves and destructuring. For a record follow
+the selected field through each such transfer. On a return, match each
+forwarded parameter to the argument of that call. A submission inside
+the callee still sees all callers that can reach it. Follow the writes
+that reach the read on verified continuations. A replacement cuts off
+the previous supply of that path, including when ending the old value
+fails after installation. Keep that end at the replacement. Preserve
+other fields and real alternatives at joins and loops. Combine the
+possible suppliers of that field alone. Two fields with the same once-only Send
+type can have different executor requirements. An outside or mutably
+aliased source still prevents a closed proof. Include the calls and
+releases of the suppliers. Select `fresh` if
 any supplier needs an executor, otherwise `plain`. Reject unresolved
 suppliers. An `executor` input without `launch` was refused at admission.
 Store the choice by body and
@@ -233,7 +373,7 @@ effects, `selection.needsExecutor(body)` on BodyList indices,
 calls and forwarded values, `selection.needsExecutorRequirement(id)` on
 interface requirements and `selection.needsExecutorRelease(type)` on
 closed ends. Each query reads the same invocation graph. Seed it
-from suspension, background, uncaught and described caller-executor work,
+from suspension, background and described caller-executor work,
 even a zero-input call. Propagate over direct calls, all possible indirect
 suppliers, callbacks, adapters and reached ends to a fixed point. Preserve
 the same executor at callbacks and across returns. A worker starts with
@@ -241,6 +381,33 @@ its own executor. Keep this distinct from `startsTask` and thread affinity.
 The driver package owns waiting, ports, timers, idle accounting, shutdown
 and listeners. Its ordinary call edges select only the implementation
 actually used. No hidden second event loop.
+
+### Installed driver inputs
+
+The JavaScript, C#, Rust and Mojo wrappers each install `@tsonic/common`
+as a direct dependency. It installs `@tsonic/platform-js`,
+`@tsonic/platform-csharp`, `@tsonic/platform-rust` and
+`@tsonic/platform-mojo`. Only the package for the selected target supplies
+`platform:` in that installation. Keep the same instance through ordinary
+imports and re-exports.
+
+| Slot | Import from the wrapper | Export | Declaration and check |
+| --- | --- | --- | --- |
+| `launch` | `common:executor/driver` | `launch` | Two common overloads accept the synchronous and asynchronous entry respectively. |
+| `install` | `common:tasks/install` | `install` | One common function owns the [suspension handoff](#suspension-on-the-owner). |
+| `frame` | `common:tasks/frame` | `frame` | One common function admits a [pending frame](#pending-frames) on its owner. |
+| `report` | `common:executor/loop` | `reportUncaught` | The common executor receives a failed background statement after cleanup. |
+| `host` | `common:host-failure` | `raise` | Re-export of `platform:diagnostics` with role `failure.host`. |
+| `claim` | `common:host-failure` | `claim` | Re-export of `platform:diagnostics` with role `failure.claim`. |
+| `executor` | `common:executor/driver` | `Executor` | Re-export of the `platform:loop` class with a receiver callback. |
+
+These names describe the distributed installation. A replacement can
+supply other modules and export names with the same contracts. The
+command resolves each wrapper import and registers its slot, instance,
+module and export with `addDriver` before the first discovery round.
+Two slots may use the same module. An ordinary native binding alone
+cannot supply a required runtime role. Shared checks the resolved
+declarations and writers consume only the selected identities.
 
 ### Suspension on the owner
 
@@ -283,6 +450,145 @@ continuation before invoking stop, including after a queued signal.
 During detach a reentrant close cannot detach twice or resume the
 invalidated continuation. End stop without invoking it after delivery.
 Each installation has its own stop right.
+
+### Pending frames
+
+Register `frame` like `install`. Check even an unused registration. It
+must name one ordinary synchronous function with a body, no receiver,
+no type or quoted inputs and this closed signature.
+
+```ts
+type PollRoot = () => boolean | null;
+type Action = () => void;
+type Rights = { stop: Action; wake: Action & Send };
+
+export function frame(
+    poll: owned<PollRoot>,
+    end: owned<Action>,
+    independent: boolean,
+): origins<Rights, never>
+```
+
+Register one frame per independently driven root, once in its lifetime.
+The main task, a background task and work independently awaited by an
+outside caller have roots. The launch package can transfer its main
+completion task through Background. Use the same root in that case. Do not allocate a frame for each child
+await, item request, forwarding call or change of waiting point. For
+example, a main loop awaiting mid which awaits a timer has one frame
+for the whole loop. Each new timer still owns its own subscription.
+
+A started task retained beyond the expression that starts it, without
+an immediate await, needs its own root at its first pending wait. For
+example, after `const a = signalAfterTimer(event)`, `await waitFor(event)`
+must progress before `await move(a)`. Register once with no independent
+liveness claim. Keep its value or failure for the owner after registration
+ends. A later await transfers the pending work to the waiting chain, or
+takes the stored outcome. Retire the old wake before transfer or close.
+Never poll from an installer or run two drivers for the same task.
+
+Use `selection.index.retainsTask(body, operation)` at a reached Call
+with an owned task result. Register after success only if the result is
+pending and has no root. A local binding, a stored field or passing the
+task on as data can keep it. Temporary moves into an immediate await,
+a background transfer or a direct forwarding return require no extra
+root. A proved synchronous completion also needs none. The same checked
+sites select the frame and require the caller's executor.
+
+Select the instance for such a retained task, a reached Background, an asynchronous main
+with its launch, or a task or asynchronous sequence passed out to an
+independent caller. Follow the directions of the checked boundary,
+including results inside records. An ordinary call to the function or
+an immediate Await or Advance inside another task does not by itself select the slot.
+Report a missing entry when needed. Close its body, dependencies
+and both result ends in the same selection. Poll
+and end cross into the package. The two rights cross back. Reject an
+executor requirement on invoking or ending the wake right. Use the
+checked result fields. There is no writer lookup of package names.
+
+The writer supplies two callable values to the selected frame. Include
+their invocation in the shared executor graph. A retained task or a
+background transfer requires the owner for both poll and end. For
+selected asynchronous bodies include the executor demands of running
+and closing them, including the release of an unread result. Propagate
+these demands through the checked input types and their ordinary
+callers. Read `needsExecutorValue` for each callback. Pass the owner at
+invocation without keeping a loan from admission. This adds no demand
+to the Send wake or to the release of the callbacks themselves.
+
+Read an already ready await or advance inline. For a pending operation
+publish the waiting state before enabling notification. Pass the caller
+executor to the selected body when it requires one. Poll and end run
+only on that owner, never during admission. The package schedules an
+initial poll and later polls on notification. Recheck readiness on
+each poll. Report the current state on every return.
+
+| Poll result | Meaning | Owner action |
+| --- | --- | --- |
+| `true` | Complete | Retire and end. |
+| `false` | Pending on the owner | Keep the root until wake or close. |
+| `null` | Pending with a foreign producer | Account for the producer until wake or close. |
+
+Coalesce wakes without losing one that races a poll. A root can change
+between local and foreign waits. Never infer a permanent producer from
+a previous poll. Do not recursively resume a chain of pending parents.
+
+Use independent for an independent liveness claim. Launch already holds
+the main claim. Background transfers the prepared task without such a
+claim. A producer alone cannot keep a background task alive.
+The checked `task.background` declaration takes one retained,
+owned `Task<void>` on the caller executor, on the program thread. It
+can fail on admission and cannot reenter. It returns exactly the frame's
+ordinary `() => void` stop right. Select the frame for any reached use,
+including a function value. Keep one handoff for both forms. A statement
+leaves the stop right unused. Passing the fresh task straight to this
+operation needs no retained child root. When a task already has one,
+retire its wake before the handoff. Discarding the right does not stop
+the work. A call to it cancels at most once. Route unobserved failure
+through the same frame even if the task completed on entry.
+
+All four writers may use native child storage, polling, continuation
+chaining and synchronous delivery of already ready results. For example,
+a Rust future can poll its child and a C# awaiter can retain a managed
+continuation. These choices preserve the checked ownership, order,
+owner affinity, bounded stack, close paths and single result transfer.
+Keep root admission, wake, liveness and retirement with the package.
+Each pending leaf retains its own invalidation state and signals the
+root. Discard stale outcomes at the leaf before they can touch a later
+waiting point. Keep typed results, loans and continuations on the owner. Publish a foreign result before invoking wake. Only that
+Send right goes to the notifying thread. It contains no frame, result
+or executor loan. Submission of a job still uses the ordinary selected
+call and its plain or fresh job choice.
+
+On completion or stop, retire the registration before end. A stop during
+poll takes effect on return. Call end once to close a pending frame or
+release an unread outcome owned by that registration. The common frame catches an unobserved
+failure from poll or end on the owner and offers the original error
+through the common executor. A throwing poll completes the root.
+Retire it and still call end once. An observed child failure remains a
+result for its parent. A writer must neither consume a root failure
+inside the callback nor install a second reporting path.
+An abandoned stop right does not cancel background work. A late wake
+cannot reach a retired or later frame. Reject admission without leaving
+a live registration. After cleanup, store an admission failure as the
+retained task's failed outcome, report it through the common unhandled
+task failure path for a background statement, or propagate it to the
+caller of `task.background`.
+
+Register `report` as a private synchronous function with a body, no
+receiver, no type or quoted inputs and the signature
+`(error: owned<Error>, task: boolean) => void`. Check the registration
+even when unused. Only a reached core `Background` requests
+`selection.driver.report`. A missing binding fails selection at that
+statement. A retained call, an explicit `task.background` or an
+ordinary call to the same package function alone leaves the slot empty.
+On failed admission, finish cleanup and pass the final error, including
+any replacement from a failing release, and `true` to the selected
+body once. Follow its ordinary executor requirement. After successful
+admission the frame alone reports poll and end failures.
+
+Test immediate and delayed completion, a wake during
+poll, repeated wake, stop during poll, stale wake after close, an
+unreferenced background task and foreign publication during shutdown.
 
 ## Representation obligations
 

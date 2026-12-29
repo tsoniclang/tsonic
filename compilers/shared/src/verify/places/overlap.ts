@@ -8,7 +8,7 @@ import { appendRow, createList, editRow, type List, rowAt } from "../../platform
 import type { Ledger } from "./access.js";
 import { type Lending, noSupport, type SupportId } from "../state/supports.js";
 import { ArrayBuild, ClosureBuild, InterfaceBuild, Widen } from "../../core/operations/build.js";
-import type { Operation, OperationId, OperationRow } from "../../core/operations/operation.js";
+import type { Operation, OperationId } from "../../core/operations/operation.js";
 import { type Parts, Unpack } from "../../core/operations/parts.js";
 import { Split } from "../../core/operations/split.js";
 import { Borrow, Copy, Move, Write } from "../../core/operations/transfer.js";
@@ -18,16 +18,7 @@ import type { RegionId, Regions } from "../../flow/regions.js";
 import { Error, is, move, type borrow, type ImplicitlyCopyable, type mut, type uint32 } from "../../platform/core.js";
 import type { Course } from "../effects/course.js";
 import type { Entry, Reached, Touch, Way } from "../state/entries.js";
-import {
-    afterOperation,
-    beforeOperation,
-    completedRoute,
-    enteringBody,
-    failedEnd,
-    type Points,
-    replacing,
-    shortening,
-} from "../state/recording.js";
+import { beforeOperation, completedRoute, enteringBody, type Points } from "../state/recording.js";
 import type { Storage } from "../state/storage.js";
 import type { Supports } from "../state/supports.js";
 import {
@@ -272,20 +263,6 @@ function incoming(rows: BodyRows, by: OperationId, op: Operation, slot: uint32):
     return fresh;
 }
 
-function definition(points: Points, edge: uint32): OperationId | null {
-    const from = points.from(edge);
-    const destination = points.phase(points.to(edge));
-    const phase = points.phase(from);
-    if (phase === replacing || phase === shortening) {
-        if (destination !== afterOperation && destination !== failedEnd) {
-            return null;
-        }
-    } else if (destination !== afterOperation || phase !== beforeOperation || points.route(edge) !== completedRoute) {
-        return null;
-    }
-    return new Id<OperationRow>(points.site(from));
-}
-
 // Index the straight intervals of the reached graph, not the order of
 // operation allocation. An interval has one predecessor at each step.
 // A gap in point numbers is always a boundary, even on a straight path.
@@ -314,7 +291,7 @@ class Transfers {
             }
             const start = starts.at(from);
             starts.replace(i, start);
-            const by = definition(points, edge);
+            const by = points.definition(edge);
             if (by === null) {
                 continue;
             }
@@ -476,7 +453,7 @@ class Transfers {
             records.comparisons.offer(id, request.left, request.right);
             return;
         }
-        const by = definition(records.points, edge);
+        const by = records.points.definition(edge);
         if (by === null) {
             this.before(records, id, edge, request.left, request.right);
             return;

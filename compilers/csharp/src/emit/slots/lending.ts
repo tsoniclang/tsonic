@@ -32,7 +32,7 @@ export function lendReads(plan: Plan, routine: mut<Routine>): void {
                 continue;
             }
             const source = answer.original;
-            if (source === null || !projected(plan, source) || plan.prefixes.empty.has(source.copy.position)) {
+            if (source === null || !projected(plan, source) || plan.prefixes.empty.contains(source.copy.position)) {
                 continue;
             }
             const op = code.body.row(source.copy).operation;
@@ -41,22 +41,22 @@ export function lendReads(plan: Plan, routine: mut<Routine>): void {
             }
             const index = op.result.position;
             const slot = routine.slots[index];
-            if (!slot.type.storage()) {
+            if (!slot.type.storage() && slot.type.keyword !== "global::Tsonic.Runtime.Text") {
                 continue;
             }
             const place = placeValue(plan.shapes, code.body, source.place);
             if (place === null || place.descriptor || place.constant) {
                 continue;
             }
-            routine.slots[index] = new Variable(slot.type, "in ", slot.scope);
-            routine.lent.add(index);
+            routine.slots[index] = new Variable(slot.type, slot.type.interior ? "ref " : "in ", slot.scope);
+            routine.lent.insert(index);
         }
     }
 }
 
 export function bindRead(item: mut<Assign>, routine: Routine): void {
     const target: borrow<Reference | null> = item.target;
-    if (target === null || !routine.lent.has(target.slot)) {
+    if (target === null || !routine.lent.contains(target.slot)) {
         return;
     }
     if (!is<Reference>(item.value)) {

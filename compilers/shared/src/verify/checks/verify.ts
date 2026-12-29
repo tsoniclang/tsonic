@@ -1,14 +1,21 @@
+import { Id } from "../../base/identity/id.js";
+import type { OperationRow } from "../../core/operations/operation.js";
+import { Write } from "../../core/operations/transfer.js";
+import type { Parts } from "../../core/operations/parts.js";
+import { partSlots } from "../../core/bodies/inputs.js";
+import { beforeOperation, enteringBody, type Points } from "../state/recording.js";
 import { IdList } from "../../base/identity/list.js";
 import { PairIndex } from "../../base/identity/pair-index.js";
 import { Uint32Vector } from "../../base/identity/uint32-vector.js";
-import type { Body } from "../../core/bodies/body.js";
-import type { Fillers } from "../../core/bodies/fillers.js";
+import type { Body, BodyRows } from "../../core/bodies/body.js";
+import { filled, type Fillers } from "../../core/bodies/fillers.js";
 import { Place, type Step } from "../../core/storage/place.js";
-import { localSlot, Slot } from "../../core/storage/slot.js";
+import { isTemporary, isResult, localSlot, Slot, type SlotId } from "../../core/storage/slot.js";
 import { rootScope } from "../../core/storage/marks.js";
 import { ownedPassing } from "../../types/rows/type-rows.js";
 import {
     Facts,
+    ReachingWrite,
     neverFails,
     type Outcome,
     releaseFailureOnly,
@@ -181,6 +188,120 @@ class Published {
     }
 }
 
+function part(course: Course, operation: Parts, slot: SlotId): boolean {
+    const parts = partSlots(course.body.rows, operation);
+    for (let i: uint32 = 0; i < parts.count(); i += 1) {
+        if (parts.at(i).same(slot)) {
+            return true;
+        }
+    }
+    return false;
+}
+
+// Search the established predecessor relation. Reverse a matching return
+// through its own finalizer entry, preserving any outer waiting callers.
+function reaching(points: Points, course: Course, point: uint32, slot: SlotId, sources: mut<PairIndex>): void {
+    let pending = new PairIndex();
+    let waiting = new PairIndex();
+    pending.insert(point, 0, 0);
+    for (let i: uint32 = 0; i < pending.count(); i += 1) {
+        const at = pending.leftAt(i);
+        const stack = pending.rightAt(i);
+        if (points.phase(at) === enteringBody) {
+            sources.insert(0, 0, 0);
+            continue;
+        }
+        for (let j: uint32 = 0; j < points.incoming(at); j += 1) {
+            const edge = points.predecessor(at, j);
+            const from = points.from(edge);
+            const mate = points.mate(edge);
+            let next = stack;
+            if (mate !== null) {
+                if (mate !== from) {
+                    const key = waiting.count() + 1;
+                    next = waiting.insert(mate, stack, key) ?? key;
+                } else if (stack !== 0) {
+                    if (waiting.leftAt(stack - 1) !== mate) {
+                        continue;
+                    }
+                    next = waiting.rightAt(stack - 1);
+                }
+            }
+            const by = points.definition(edge);
+            if (by !== null) {
+                const operation = course.body.row(by).operation;
+                if (is<Write>(operation)) {
+                    const root = course.body.rows.places.at(operation.place).root;
+                    if (is<Id<Slot>>(root) && root.same(slot)) {
+                        sources.insert(by.position + 1, 0, 0);
+                        continue;
+                    }
+                } else if (is<Parts>(operation)) {
+                    if (part(course, operation, slot)) {
+                        sources.insert(0, 0, 0);
+                        continue;
+                    }
+                } else {
+                    const result = filled(course.body, operation);
+                    if (result !== null && result.same(slot)) {
+                        sources.insert(0, 0, 0);
+                        continue;
+                    }
+                }
+            }
+            pending.insert(from, next, 0);
+        }
+    }
+}
+
+// A temporary has a single lifetime. Construction and mutually exclusive
+// initializers need no versions. Only mutable storage can lose a supplier.
+function publishWrites(points: Points, course: Course, facts: mut<Facts>): void {
+    let changes = new PairIndex();
+    const rows: borrow<BodyRows> = course.body.rows;
+    for (let i: uint32 = 0; i < rows.operations.count(); i += 1) {
+        const operation = rows.operations.at(new Id<OperationRow>(i)).operation;
+        if (!is<Write>(operation)) {
+            continue;
+        }
+        const place = rows.places.at(operation.place);
+        const root = place.root;
+        if (!is<Id<Slot>>(root)) {
+            continue;
+        }
+        const slot = rows.slots.at(root);
+        if (isTemporary(slot) || isResult(slot)) {
+            continue;
+        }
+        if (place.steps.count !== 0 || course.fillers.source(root) === null) {
+            changes.insert(root.position, 0, 0);
+        }
+    }
+    if (changes.count() === 0) {
+        return;
+    }
+    for (let point: uint32 = 0; point < points.count(); point += 1) {
+        if (points.phase(point) !== beforeOperation || points.incoming(point) === 0) {
+            continue;
+        }
+        const read = new Id<OperationRow>(points.site(point));
+        const inputs = course.inputs.of(read);
+        for (let i: uint32 = 0; i < inputs.count(); i += 1) {
+            const slot = inputs.at(i).slot;
+            if (changes.lookup(slot.position, 0) === null) {
+                continue;
+            }
+            let sources = new PairIndex();
+            reaching(points, course, point, slot, sources);
+            for (let j: uint32 = 0; j < sources.count(); j += 1) {
+                const key = sources.leftAt(j);
+                const write = key === 0 ? null : new Id<OperationRow>(key - 1);
+                facts.writes.add(new ReachingWrite(read, slot, write));
+            }
+        }
+    }
+}
+
 function analyse(course: Course, handover: mut<Handover>, facts: mut<Facts>, reports: mut<Reports>): Published | null {
     const fillers: borrow<Fillers> = course.fillers;
     const conditions = conditionsOf(course, fillers, reports);
@@ -216,6 +337,7 @@ function analyse(course: Course, handover: mut<Handover>, facts: mut<Facts>, rep
     if (survivors === null) {
         return null;
     }
+    publishWrites(rule.records.points, course, facts);
     crossed(handover, rule.records);
     relate(handover.threads, handover.owner, rule.records, outcomes, course);
     const work = planPublication(rule.records, held, reports);

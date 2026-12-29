@@ -1,6 +1,6 @@
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
-import { checkDesignDirectory, files, markdown, tree } from "./tree.mjs";
+import { checkDesignDirectory, files, markdown, sourceFiles, sourceTree, tree } from "./tree.mjs";
 import { compareTrees, sourceMarkers } from "./compare.mjs";
 import { compile } from "./compile.mjs";
 import { exportHints } from "./exports.mjs";
@@ -8,6 +8,7 @@ import { policy } from "./policy.mjs";
 
 export function read({ name, source, design }) {
     checkDesignDirectory(design);
+    const input = sourceTree(source);
     const root = dirname(design),
         folder = join(root, "hld");
     const hld = new Map();
@@ -21,8 +22,9 @@ export function read({ name, source, design }) {
     }
     return {
         name,
-        location: source,
-        source: files(source),
+        location: input.root,
+        grouped: input.folders[0] !== "",
+        source: sourceFiles(input),
         design: files(design),
         hld,
     };
@@ -30,9 +32,11 @@ export function read({ name, source, design }) {
 
 export function models(inputs) {
     const shared = inputs.find(c => c.name === "shared");
+    const command = inputs.find(c => c.name === "command");
     return inputs.map(c => {
-        const other = c === shared ? undefined : shared;
-        return { ...c, source: tree(c.source, other?.source), design: tree(c.design, other?.design) };
+        const model = key =>
+            tree(c[key], c === shared ? undefined : shared?.[key], c === command ? undefined : command?.[key]);
+        return { ...c, source: model("source"), design: model("design") };
     });
 }
 

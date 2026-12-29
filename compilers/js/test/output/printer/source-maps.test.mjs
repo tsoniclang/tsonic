@@ -164,7 +164,7 @@ test("a repeated tail preserves marked calls and ends a preceding mapped range",
 
 // `program` ends with an error. The answer has the lines "function file:line" of its stack.
 function stackOf(files, { program = "out/start.mjs", words = [], ...options } = {}) {
-    const at = compile(files, options).cwd,
+    const at = compile(files, { settings: { autoImport: ["lang:all"] }, ...options }).cwd,
         { stderr } = run(at, [...words, program], { status: 1 });
     return { at, stderr, stack: frames(stderr) };
 }
@@ -201,7 +201,7 @@ export function main(): void {
 });
 
 test("an error of a native file and a throw have the lines of the source", () => {
-    const declared = moduleOf("events", [{ declaration: "fail(): void", rules: { fails: true } }]);
+    const declared = moduleOf("events", [{ declaration: "fail(): void", rules: { fails: true } }], "", "./fault.js");
     const files = {
         ...declared,
         "main.ts": `import { fail } from "./events.js";
@@ -216,7 +216,7 @@ export function main(): void {
 }
 `,
     };
-    const cwd = sandbox({ ...files, "events.mjs": 'export function fail() { throw new Error("own"); }\n' });
+    const cwd = sandbox({ ...files, "fault.js": 'export function fail() { throw new Error("own"); }\n' });
     const { stack, stderr } = stackOf(files, { cwd });
     assert.match(stderr, /again/);
     assert.ok(stack[0].endsWith("main.ts:8"), stderr);
@@ -226,7 +226,7 @@ export function main(): void {
     const cause = again.stderr.split("[cause]: Error: own")[1];
     assert.ok(cause, again.stderr);
     const original = frames(cause.replace(/^  /gm, ""));
-    assert.ok(original[0].endsWith("events.mjs:1"), again.stderr);
+    assert.ok(original[0].endsWith("fault.js:1"), again.stderr);
     for (const trace of [original, again.stack]) {
         assert.deepEqual(
             trace.filter(row => row.includes("main.ts:")),
@@ -237,8 +237,9 @@ export function main(): void {
 });
 
 test("an error in a text of `code` has the line of the `code`", () => {
-    const { stack, stderr } = stackOf({
-        "main.ts": `// A function from a text.
+    const cwd = sandbox(
+        {
+            "main.ts": `import { FunctionAst, TypeAst, TypeReference } from "common:ast";
 
 export function main(): void {
     const divide =
@@ -246,7 +247,10 @@ export function main(): void {
     divide(1, 0);
 }
 `,
-    });
+        },
+        { "@tsonic/common": "*" },
+    );
+    const { stack, stderr } = stackOf({}, { cwd });
     assert.deepEqual(
         stack.filter(row => row.includes("main.ts")).map(row => row.split(":")[1]),
         ["5", "6"],
@@ -268,12 +272,15 @@ export async function main(): Task<void> {
 });
 
 test("a release that several exits share has no line of the source", () => {
-    const boundary = moduleOf("boundary", [
-        { declaration: "started(items: owned<Sequence<int32>>): Sequence<int32>", rules: { thread: "program" } },
-    ]);
+    const boundary = moduleOf(
+        "boundary",
+        [{ declaration: "started(items: owned<Sequence<int32>>): Sequence<int32>", rules: { thread: "program" } }],
+        "",
+        "./steps.js",
+    );
     const { stack, stderr } = stackOf({
         ...boundary,
-        "boundary.mjs": "export " + started,
+        "steps.js": "export " + started,
         "main.ts": `import { started } from "./boundary";
 function* fail(): Sequence<int32> { try { yield 1; } finally { throw new Error("own"); } }
 function last(n: int32): void {
@@ -347,7 +354,8 @@ test("UTF-8 and UTF-16 hosts print the same identifiers, escapes, columns and di
     const node = await import("@tsonic/javascript");
     const { api: bytes } = await inBytes(import.meta.resolve("@tsonic/javascript"));
     const source = unicodeSource;
-    const check = (api, text) => api.checkSource(build(api, projectOf({ source: text })));
+    const { withCaseDriver, frameSource } = await import(new URL("../program/entry/executor.mjs", cases));
+    const check = (api, text) => api.checkSource(build(withCaseDriver(api, frameSource), projectOf({ source: text })));
     function files(api) {
         const { program, diagnostics } = check(api, source);
         assert.ok(program, JSON.stringify(diagnostics));

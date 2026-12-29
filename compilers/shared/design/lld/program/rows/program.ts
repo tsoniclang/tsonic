@@ -2,6 +2,8 @@
  * Owns: `ProgramRows`, which are filled once, and `Program`, which supplies closed layout facts to the type store and
  *   takes ownership of the rows. `findRuntime(instance, module, name)` looks up one installed function in those rows.
  *   Repeated paths to the same instance agree. Absence and distinct answers give null.
+ * After layouts settle, close native bounds once per type and capability. Read the signature
+ * premises and the actual closed fields. Never derive a new permission from a representation.
  * Excludes: Checking a driver or broker signature
  */
 
@@ -12,6 +14,7 @@ import type { PackedPlacement } from "../../core/storage/packed.js";
 import type { ThreadPromise } from "../../types/formation/bounds.js";
 import { Attributes } from "./attributes.js";
 import { Kernels } from "./kernels.js";
+import { Uint32Vector } from "../../base/identity/uint32-vector.js";
 import { Arena } from "../../base/identity/arena.js";
 import { Id } from "../../base/identity/id.js";
 import type { TypeId, TypeRange } from "../../types/rows/type-rows.js";
@@ -44,7 +47,7 @@ import { Pool } from "../../core/storage/pool.js";
 import type { Origin } from "../../core/storage/origin.js";
 import type { DeclarationId } from "../../names/declarations/declaration.js";
 import { sendable, shareable, type ThreadCapability } from "../../names/declarations/standard.js";
-import { type borrow, type mut, type owned, type uint32 } from "../../platform/core.js";
+import { type borrow, type ImplicitlyCopyable, type mut, type owned, type uint32 } from "../../platform/core.js";
 import { type List } from "../../platform/list.js";
 import type { Lines, Position } from "../../source/position.js";
 import type { ModuleId, ModuleKey } from "../../source/project.js";
@@ -56,6 +59,8 @@ import { type Entry, type ExportedAlias, type External, type Module, type Module
 export class ProgramRows {
     plainJob: InstanceId | null;
     freshJob: InstanceId | null;
+    // BodyList numbers tied to the program thread by the completed verification.
+    programThread: Uint32Vector;
     modules: Table<ModuleKey, Module>;
     instances: Table<InstanceKey, Instance>;
     closures: Table<ClosureKey, Closure>;
@@ -113,6 +118,14 @@ export class ProgramRows {
     }
 
     nativeArguments(this: mut<ProgramRows>, types: Types, owner: DeclarationId, actuals: TypeRange): void {
+        design();
+    }
+
+    requestBound(this: mut<ProgramRows>, type: TypeId, capability: ThreadCapability): void {
+        design();
+    }
+
+    closeThreadBounds(this: mut<ProgramRows>, types: Types): void {
         design();
     }
 
@@ -354,4 +367,29 @@ export class Program {
     position(module: ModuleId, offset: uint32): Position {
         design();
     }
+}
+
+export class SourceSite implements ImplicitlyCopyable {
+    readonly instance: string;
+    readonly source: string;
+    readonly start: uint32;
+
+    constructor(instance: string, source: string, start: uint32) {
+        design();
+    }
+}
+
+export class Refusal implements ImplicitlyCopyable {
+    readonly code: string;
+    readonly message: string;
+    readonly site: SourceSite | null;
+    related: SourceSite | null;
+
+    constructor(code: string, message: string, site: SourceSite | null) {
+        design();
+    }
+}
+
+export function siteOf(program: Program, origin: Origin): SourceSite {
+    design();
 }

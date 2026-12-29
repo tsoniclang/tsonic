@@ -12,11 +12,20 @@ const program = [
 ];
 const general = ["@base/", "@platform/", "platform/format.ts"];
 
+const facts = new Set([
+    "layout/class.ts",
+    "layout/release.ts",
+    "selection/frames.ts",
+    "selection/links.ts",
+    "emit/adapters/local.ts",
+    "emit/adapters/runtime.ts",
+]);
+
 // The rules of design/lld/01-output.md, sections 1 and 2.
 export const rules: Rules = {
     folders: ["tree", "runtime", "printer", "layout", "selection", "emit", "project"],
     outside(source, target) {
-        if (source === "layout/release.ts" && target === "@source/facts") {
+        if (facts.has(source) && target === "@source/facts") {
             return true;
         }
         const printing = /^(tree|runtime|printer)\//.test(source);

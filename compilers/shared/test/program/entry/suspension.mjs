@@ -90,7 +90,6 @@ export function suspensionTests(compile, client, whole) {
             "io.standard",
             "io.close",
             "task.spawn",
-            "task.background",
             "task.microtask",
             "loop.idle",
             "timer.start",
@@ -113,6 +112,49 @@ export function suspensionTests(compile, client, whole) {
         }
     });
 
+    test("background takes one kept task and returns an ordinary local stop action", () => {
+        const native = "export declare function hand(task: owned<Task<void>>): () => void;";
+        const facts = {
+            ...whole,
+            runtime: "task.background",
+            executor: "caller",
+            thread: "program",
+            fails: true,
+            reenters: false,
+            inputs: [{ keeps: true }],
+        };
+        const named = [{ name: "hand", id: "transfer", facts }];
+        const entry =
+            'import { hand } from "./native.ts"; export function run(task: owned<Task<void>>): void { const stop = hand(move(task)); stop(); }';
+        assert.equal(client().runtimeRole(compile(entry, { native, named }), 0), "task.background");
+        const unused = 'import { hand } from "./native.ts"; export function run(): void {}';
+        for (const declaration of [
+            native.replace("owned<Task<void>>", "Task<void>"),
+            native.replace("Task<void>", "Task<int32>"),
+            native.replace("() => void", "once<() => void>"),
+            native.replace("() => void", "(() => void) & Send"),
+            native.replace("() => void", "() => boolean"),
+            native.replace("() => void", "void"),
+        ]) {
+            compile(unused, { native: declaration, named, refused: ["EXTERNAL02"] });
+        }
+        const { executor, ...withoutCaller } = facts;
+        for (const invalid of [
+            withoutCaller,
+            { ...facts, fails: false },
+            { ...facts, reenters: true },
+            { ...facts, thread: "any" },
+            { ...facts, inputs: [{ keeps: false }] },
+        ]) {
+            compile(unused, { native, named: [{ ...named[0], facts: invalid }], refused: ["EXTERNAL02"] });
+        }
+        compile(unused, {
+            native: "export declare function hand():void;",
+            named: [{ ...named[0], facts: { ...facts, inputs: [] } }],
+            refused: ["EXTERNAL02"],
+        });
+    });
+
     test("suspend checks both overloads and retains a repeated owner-only Boolean question", () => {
         const register = "register: owned<(resume: owned<(error: owned<Error | null>) => void>) => void>";
         const detach = "detach: owned<() => void>";
@@ -121,13 +163,13 @@ export function suspensionTests(compile, client, whole) {
         const first = { keeps: false, calls: ["during"], accepts: "native" };
         const second = { keeps: true, calls: ["later"], accepts: "native" };
         const third = { keeps: true, calls: ["later", "repeated"], accepts: "native" };
-        function check(parameters, inputs, refused = []) {
+        function check(parameters, inputs, refused = [], thread = "any") {
             const native = `export declare function pause(${parameters.join(", ")}): Task<void>;`;
             const facts = {
                 ...whole,
                 runtime: "task.suspend",
                 executor: "caller",
-                thread: "program",
+                thread,
                 reenters: true,
                 fails: true,
                 failslater: true,
@@ -137,6 +179,7 @@ export function suspensionTests(compile, client, whole) {
             compile(entry, { native, named: [{ name: "pause", id: "local", facts }], refused });
         }
         check([register, detach], [first, second]);
+        check([register, detach], [first, second], ["EXTERNAL02"], "program");
         check([register, detach, query], [first, second, third]);
         check([register, "detach: owned<once<() => void>>"], [first, second], ["EXTERNAL02"]);
         for (const type of ["owned<() => int32>", "owned<(x: int32) => boolean>", "owned<boolean>"]) {
@@ -176,7 +219,7 @@ export function jobTests(compile, client, whole) {
             const id = "source:app/native.ts#" + inlineDeclarations(native, named).indexOf("export declare class Box");
             return { program, id };
         }
-        for (const storage of ["stored", "pending", "absent"]) {
+        for (const storage of ["stored", "pending", "exposed", "absent"]) {
             const { program, id } = box([{ takes: "any", storage }]);
             assert.equal(client().hiddenContent(program, id), storage);
         }
@@ -219,6 +262,14 @@ export function jobTests(compile, client, whole) {
             assert.equal(client().callbackContext(program, name), name === "submit" ? "fresh" : "receiver");
             assert.equal(client().needsExecutor(program), false);
         }
+        // The submitted callback runs on a fresh executor. Dropping an unrelated
+        // native owner cannot cause that callback to run on the submitter.
+        const drop = compile(prefix + "export function run(r:owned<Runner>):void { submit(()=>wait()); }", {
+            native,
+            named,
+            executor: true,
+        });
+        assert.equal(client().needsExecutor(drop), false);
         for (const invalid of [{ ...fresh, keeps: false }, { ...fresh, calls: ["later"] }, receiver]) {
             const changed = named.map(x =>
                 x.name === "submit" ? { ...x, facts: { ...whole, fails: true, inputs: [invalid] } } : x,
@@ -279,13 +330,28 @@ export function jobTests(compile, client, whole) {
         }
     });
 
-    test("a forwarded bounded job has its own convention and every reached supplier", () => {
-        const native = `attr(native({category:"owner", release:"platform"}), {
+    const scopedGroup = `attr(native({category:"owner", release:"platform"}), {
             spawn:[native({thread:"any", requires:"nothing", receiver:{escapes:"no"}}),{job:native({region:"receiver"})}]
         });
         export declare class Group {spawn(job:owned<()=>void>):void;}
         attr(native({thread:"any", requires:"nothing"}), {body:native({region:"fresh"})});
         export declare function scope(body:(s:Group)=>void):void;`;
+    test("a scoped worker accepts a Send result before widening but refuses an unqualified return", () => {
+        function submit(result) {
+            return `import {scope} from "./native.ts";
+                type Job = (() => void) & Send;
+                function make(n: int32): Job { return move((): void => { const copy = n; }); }
+                function forward(job: owned<Job>): ${result} { return move(job); }
+                export function start(): void {
+                    scope(s => { s.spawn(forward(make(1))); });
+                }`;
+        }
+        compile(submit("Job"), { native: scopedGroup, named: [] });
+        compile(submit("() => void"), { native: scopedGroup, named: [], refused: ["SEND01"] });
+    });
+
+    test("a forwarded bounded job has its own convention and every reached supplier", () => {
+        const native = scopedGroup;
         const helper = `import {Group,scope} from "./native.ts";
             function named():void {}
             function run(s:Group,job:owned<()=>void>, other:owned<()=>void>):void {

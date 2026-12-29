@@ -56,7 +56,8 @@ function environment(plan: mut<NativePlan>, options: NativeOptions): void {
 }
 
 export function signalNumber(name: string): int32 {
-    const number = signals().get(name.toUppercase());
+    const numbers = signals();
+    const number = numbers.get(name.toUppercase());
     if (number === null) {
         throw new Error("ERR_UNKNOWN_SIGNAL: Unknown signal: " + name);
     }

@@ -60,6 +60,7 @@ import { kindCallable, kindString } from "../../../src/types/domains/domains.js"
 import {
     activeType,
     bindingType,
+    ArgumentPart,
     DeliveryPart,
     FieldPart,
     InputPart,
@@ -232,6 +233,12 @@ export function externalName(program: Program, position: uint32): string {
 export function externalLink(program: Program, position: uint32): string {
     return at(program, position).rules.id;
 }
+export function statedRequires(program: Program, position: uint32): boolean {
+    return at(program, position).rules.effects.statedRequires;
+}
+export function residualCondition(program: Program, position: uint32): string | null {
+    return at(program, position).rules.effects.condition;
+}
 export function externalOwner(program: Program, position: uint32): string | null {
     const owner = at(program, position).application.owner;
     return owner === null ? null : textOfType(program, owner);
@@ -295,7 +302,13 @@ export function hiddenContent(program: Program, name: string): string {
             return "absent";
         }
         const edge = parts.edge(first);
-        if (parts.next(first) !== 0 || !edge.owned || edge.inline || !edge.exposure || edge.signature) {
+        if (parts.next(first) !== 0 || edge.inline || !edge.exposure || edge.signature || edge.support) {
+            return "bad storage";
+        }
+        if (edge.access === null && !edge.owned && is<ArgumentPart>(edge.path)) {
+            return "exposed";
+        }
+        if (!edge.owned) {
             return "bad storage";
         }
         return is<DeliveryPart>(edge.path) ? "pending" : "stored";
@@ -388,6 +401,16 @@ export function canSend(program: Program, position: uint32): boolean {
 
 export function canShare(program: Program, position: uint32): boolean {
     return program.shareable(new Id<TypeRow>(position));
+}
+
+export function needsProgramThread(program: Program): boolean {
+    let choices = createList<Choice>();
+    appendRow<Choice>(choices, new ById(new Id<Entry>(0)));
+    const selected = select(program, choices);
+    if (is<SelectionIssue>(selected)) {
+        throw new Error("Expected one valid entry");
+    }
+    return selected.needsProgramThread(selected.bodies.instance(program.entry(0).instance));
 }
 
 export function needsExecutor(program: Program): boolean {
@@ -647,6 +670,38 @@ function deniedJobEnds(code: Verified, job: Id<Slot>): boolean {
     return false;
 }
 
+export function jobIssueStart(program: Program): uint32 | null {
+    let choices = createList<Choice>();
+    appendRow<Choice>(choices, new ById(new Id<Entry>(0)));
+    const selected = select(program, choices);
+    if (!is<SelectionIssue>(selected)) {
+        throw new Error("Expected the job to be unresolved");
+    }
+    const site = selected.site;
+    if (selected.position !== null || selected.related !== null || site === null || site.source !== "entry.ts") {
+        throw new Error("Job failed outside its own call");
+    }
+    return site.start;
+}
+
+// The submitting call can be in a specialized constructor rather than the entry.
+export function specializedJob(program: Program): string {
+    let choices = createList<Choice>();
+    appendRow<Choice>(choices, new ById(new Id<Entry>(0)));
+    const selected = select(program, choices);
+    if (is<SelectionIssue>(selected)) {
+        return selected.reason;
+    }
+    const plain = program.rows.plainJob;
+    const fresh = program.rows.freshJob;
+    if (plain === null || fresh === null) {
+        return "Missing launch wrappers";
+    }
+    const direct = selected.index.body(selected.bodies.instance(plain));
+    const wrapped = selected.index.body(selected.bodies.instance(fresh));
+    return direct === wrapped ? "Expected one launch" : wrapped ? "F" : "P";
+}
+
 export function jobs(program: Program, later: boolean): string {
     let choices = createList<Choice>();
     appendRow<Choice>(choices, new ById(new Id<Entry>(0)));
@@ -715,6 +770,41 @@ export function jobs(program: Program, later: boolean): string {
     }
     if (fresh !== null && wrapped !== selected.index.body(selected.bodies.instance(fresh))) {
         return "Fresh demand";
+    }
+    return finishText(result);
+}
+
+export function suppliedActions(program: Program): string {
+    let choices = createList<Choice>();
+    appendRow<Choice>(choices, new ById(new Id<Entry>(0)));
+    const selected = select(program, choices);
+    if (is<SelectionIssue>(selected)) {
+        throw new Error("Expected one valid entry");
+    }
+    const suppliers = new Suppliers(program, selected);
+    const body = selected.bodies.instance(program.entry(0).instance);
+    const code = selected.bodies.code(program, body);
+    let result = createText();
+    for (let id = code.nextReached(0); id !== null; id = code.nextReached(id.position + 1)) {
+        const call = code.body.row(id).operation;
+        if (!is<Call>(call) || !is<Id<ExternalKey>>(call.target) || call.inputs.count !== 2) {
+            continue;
+        }
+        for (let i: uint32 = 0; i < 2; i += 1) {
+            const found = suppliers.input(program, selected, body, id, i);
+            if (found === null) {
+                appendText(result, "?");
+                continue;
+            }
+            for (let j: uint32 = 0; j < rowCount(found); j += 1) {
+                const item = rowAt(found, j);
+                if (!selected.index.body(item.invocation)) {
+                    throw new Error("Unselected supplier");
+                }
+                appendText(result, item.callExecutor ? "C" : "-");
+                appendText(result, item.endExecutor ? "E" : "-");
+            }
+        }
     }
     return finishText(result);
 }

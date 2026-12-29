@@ -8,9 +8,9 @@
         "result": "Started",
         "fails": true,
         "reenters": true,
-        "thread": "program",
+        "thread": "any",
         "requires": "nothing",
         "reason": "Prepare host pipes and launch the process. Invoke split synchronously for each supplied environment entry.",
-        "demand": "common/src/child_process/system.rust.ts#launch"
+        "demand": "common/src/child_process/files.ts#launch"
     }
 }

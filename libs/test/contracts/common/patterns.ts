@@ -1,5 +1,6 @@
 import {
     Atom,
+    Pattern,
     Member,
     Repeat,
     Assertion,
@@ -11,11 +12,46 @@ import {
     Reference,
     Term,
 } from "./patterns/program";
-import { translate } from "./patterns/translate";
+import { translate as build } from "./patterns/translate";
+import { PatternMistake, readFlags } from "./patterns/flags";
+import { spelling } from "./patterns/reader";
+
+import { literal, type RegExp, type Problem } from "./pattern";
+type ParsedPattern = { value: RegExp; error: null };
+type RejectedPattern = { value: null; error: Problem };
+
+function verifyLiterals(): void {
+    const parsed = literal("(?<π>\\p{Letter}+)\\k<π>", "ims");
+    if (!is<ParsedPattern>(parsed)) {
+        throw new Error("refused");
+    }
+    const syntax = literal("😀)", "i");
+    if (!is<RejectedPattern>(syntax) || syntax.error.flags || syntax.error.offset !== 2) {
+        throw new Error("place");
+    }
+    const flag = literal("a", "mii");
+    if (
+        !is<RejectedPattern>(flag) ||
+        !flag.error.flags ||
+        flag.error.offset !== 2 ||
+        flag.error.reason !== "This flag stands twice"
+    ) {
+        throw new Error("flag");
+    }
+}
+
+function translate(text: string, flags: string): Pattern {
+    const codes = spelling(text);
+    const options = readFlags(flags);
+    if (is<PatternMistake>(options)) {
+        throw new Error(options.reason);
+    }
+    return build(text, flags, codes, options);
+}
 
 function branches(): void {
     const pattern = translate("|(a|(b))+(?:c)|", "ims");
-    if (!pattern.ignoreCase || !pattern.multiline || !pattern.dotAll) {
+    if (!pattern.options.ignoreCase || !pattern.options.multiline || !pattern.options.dotAll) {
         throw new Error("flags");
     }
     if (pattern.captures !== 2 || pattern.choices.len() !== 7) {
@@ -149,11 +185,20 @@ function characters(): void {
     }
 }
 
+function names(): void {
+    const p = translate("(?<\\u{1d4d0}>😀)\\k<𝓐>(?<a\\u0062>z)\\k<ab>", "");
+    if (p.names.len() !== 2 || p.group("𝓐") !== 1 || p.group("ab") !== 2) {
+        throw new Error("decoded names");
+    }
+}
+
 function check(): boolean {
+    verifyLiterals();
     branches();
     assertions();
     bounds();
     characters();
+    names();
     return true;
 }
 

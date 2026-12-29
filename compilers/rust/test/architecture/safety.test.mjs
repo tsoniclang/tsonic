@@ -1,10 +1,9 @@
+import { temporaryDirectory } from "../support/temporary.mjs";
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import { existsSync } from "node:fs";
 import { readdir, readFile } from "node:fs/promises";
 import test from "node:test";
-import { mkdtemp } from "node:fs/promises";
-import { tmpdir } from "node:os";
 import { join, matchesGlob } from "node:path";
 import { emit } from "../output/source.mjs";
 
@@ -63,7 +62,7 @@ function inventory(file, text) {
 
 async function sources() {
     const sites = [];
-    for (const folder of ["runtime", "src", "libraries", "platform", "test", "scripts", "command", "compiler"]) {
+    for (const folder of ["runtime", "src", "reader", "test", "build", "command", "host"]) {
         for (const path of await readdir(folder, { recursive: true })) {
             const file = folder + "/" + path;
             if (!/\.(?:rs|ts|mjs)$/.test(file) || path.startsWith("target/")) {
@@ -124,23 +123,28 @@ function lines(source) {
     return source.split("\n").filter(Boolean);
 }
 
+// Match each occurrence once. A retired site cannot pay for a different one.
+function subset(current, previous, revision) {
+    const rows = previous.slice();
+    for (const key of current) {
+        const index = rows.indexOf(key);
+        assert.notEqual(index, -1, "added to outstanding Rust sites at " + revision + " " + key);
+        rows.splice(index, 1);
+    }
+}
+
 function checkShrink(current) {
     for (const revision of ["HEAD", "HEAD^"]) {
-        const previous = spawnSync("git", ["show", revision + ":" + register], { encoding: "utf8" });
+        const previous = spawnSync("git", ["show", revision + ":./" + register], { encoding: "utf8" });
         if (previous.status !== 0) {
             continue;
         } // standalone checkout or initial inventory
-        const rows = lines(previous.stdout);
-        for (const key of current) {
-            const index = rows.indexOf(key);
-            assert.notEqual(index, -1, "added to outstanding Rust sites at " + revision + " " + key);
-            rows.splice(index, 1);
-        }
+        subset(current, lines(previous.stdout), revision);
     }
 }
 
 test("remaining Rust sites and the exact approved cases", async t => {
-    const decisions = cases(await readFile("design/lowering.md", "utf8"));
+    const decisions = cases(await readFile("design/lld/08-tests.md", "utf8"));
     if (existsSync(shared) || process.env.TSONIC_UNSAFE_EXCEPTIONS) {
         assert.deepEqual(decisions, cases(await readFile(shared, "utf8")));
     }
@@ -159,6 +163,10 @@ test("remaining Rust sites and the exact approved cases", async t => {
 test("an equal site count cannot conceal replacement, duplication or a stale exception", () => {
     const [site] = inventory("helpers/a.rs", "fn f() { unsafe { a() } }");
     const other = inventory("helpers/a.rs", "fn f() { unsafe { b() } }");
+    const before = [site.key, other[0].key];
+    subset([other[0].key], before, "before");
+    assert.throws(() => subset([other[0].key], [site.key], "before"), /added to outstanding/);
+    assert.throws(() => subset([site.key, site.key], before, "before"), /added to outstanding/);
     assert.throws(() => compare(other, [site.key], new Map()), /unregistered/);
     assert.throws(() => compare([site, site], [site.key], new Map()), /unregistered/);
     assert.throws(() => compare([], [], new Map([[site.key, "row"]])), /retired exceptions/);
@@ -189,7 +197,7 @@ test("the test allocator rejects layout mismatches and stays out of products", a
             assert.ok(!matchesGlob(path, pattern), pattern);
         }
     }
-    const dir = await mkdtemp(join(tmpdir(), "rust-heap-"));
+    const dir = temporaryDirectory("rust-heap-");
     const bin = join(dir, "heap");
     const limits = { encoding: "utf8", timeout: 30000, maxBuffer: 1024 * 1024 };
     const build = spawnSync("rustc", ["--edition=2024", "--test", "test/support/heap.rs", "-o", bin], limits);

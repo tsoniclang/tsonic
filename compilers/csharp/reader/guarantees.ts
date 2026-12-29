@@ -1,4 +1,3 @@
-import { Unknown, Required } from "@source/conditions";
 import { base } from "./interfaces";
 import { Assembly } from "./packages/assemblies";
 import { Type } from "./packages/signatures";
@@ -76,7 +75,7 @@ export function operation(item: mut<Item>, source: Assembly, result: Type, input
         link.access === "field" &&
         !link.instance &&
         link.field !== 0 &&
-        inputs.count === 0 &&
+        inputs.len() === 0 &&
         (source.doc.get(4, link.field, 0) & 80) === 80 &&
         result.name === link.owner &&
         base(source.doc, source.members.names.get(link.owner) ?? 0) === "System.Enum"
@@ -99,11 +98,10 @@ export function operation(item: mut<Item>, source: Assembly, result: Type, input
     if (source.raw) {
         item.link.raw = true;
     }
-    if (source.raw || source.attrs.has(parent, "System.Diagnostics.CodeAnalysis.RequiresUnsafeAttribute")) {
-        item.condition = new Required();
+    item.link.requiresUnsafe = source.attrs.has(parent, "System.Diagnostics.CodeAnalysis.RequiresUnsafeAttribute");
+    if (source.raw || item.link.requiresUnsafe) {
+        item.whole("requires", "required");
     } else if (noCondition(source, item.link.owner, parent, result, inputs)) {
         item.whole("requires", "nothing");
-    } else {
-        item.condition = new Unknown();
     }
 }

@@ -57,6 +57,7 @@ test("the rules refuse a later folder and a stage of the frontend that a program
     inspect(rules, "emit/a.ts", from("../selection/links.js") + from("@core/bodies/body"));
     inspect(rules, "printer/a.ts", from("../tree/type.js") + from("./words.js"));
     inspect(rules, "runtime/catalog.ts", from("../tree/type.js"));
+    inspect(rules, "selection/a.ts", from("@source/facts") + from("lang:storage"));
     for (const [file, path] of [
         ["selection/a.ts", "../emit/body.js"],
         ["printer/a.ts", "../emit/slots/operand.js"],
@@ -64,6 +65,13 @@ test("the rules refuse a later folder and a stage of the frontend that a program
         ["printer/a.ts", "../runtime/catalog.js"],
         ["printer/a.ts", "@platform/list"],
         ["tree/a.ts", "@core/bodies/body"],
+        ["tree/a.ts", "@source/facts"],
+        ["runtime/a.ts", "lang:storage"],
+        ["printer/a.ts", "lang:storage"],
+        ["selection/a.ts", "@source/facts/internal"],
+        ["emit/a.ts", "@source/facts-extra"],
+        ["project/a.ts", "lang:storage/extra"],
+        ["project/a.ts", "lang:storage2"],
         ["emit/a.ts", "@typing/check"],
         ["emit/a.ts", "@names/resolution/scopes"],
     ]) {
@@ -119,20 +127,12 @@ test("C# readers cannot rebuild an answer from action lists or change shared evi
 });
 
 test("the files are the ones in the design", async () => {
-    const { written, planned, open } = listing(await readFile("design/lld/01-output.md", "utf8"));
+    const described = listing(await readFile("design/hld/01-output.md", "utf8"));
     const files = (await Promise.all(folders.map(filesOf))).flat();
-    const listed = new Set(written);
-    assert.deepEqual(
-        files.filter(file => !listed.has(file) && !open.some(folder => file.startsWith(folder))),
-        [],
-        "not in the design, or still marked as not written",
-    );
-    assert.deepEqual(
-        written.filter(file => !files.includes(file)),
-        [],
-        "in the design, but there is no such file",
-    );
-    assert.equal(new Set([...written, ...planned]).size, written.length + planned.length);
+    const design = (await filesOf("design/lld")).map(file => file.slice("design/lld/".length));
+    const paired = file => /^(src|command|host|reader)\/.*\.ts$/.test(file);
+    assert.deepEqual(design.sort(), ["design.ts", ...files.filter(paired)].sort(), "compiler skeleton");
+    assert.deepEqual(described.sort(), files.filter(file => !paired(file)).sort(), "part 1 inventory");
 });
 
 test("every link of the designs leads somewhere", async () => {
@@ -156,7 +156,7 @@ test("every link of the designs leads somewhere", async () => {
             const [path, title] = link.split("#"),
                 target = path === "" ? page : join(dirname(page), path);
             if (
-                ["../shared/design/", "../../docs/", "../../cli/command/design/"].some(prefix =>
+                ["../shared/design/", "../../docs/", "../../cli/command/design/", "../../libs/"].some(prefix =>
                     target.startsWith(prefix),
                 ) &&
                 !titles.has(target)
@@ -179,6 +179,17 @@ function unit(file) {
     return file.replace(/(?:\.expected\.json|\.d\.ts|\.[^.]+)$/, "");
 }
 
+const readerImport = /^(?:\.\/|@base\/|@platform\/|lang:(?:attributes|storage)$)/;
+
+test("only the reader's two language modules have an import exception", () => {
+    for (const path of ["lang:storage", "lang:attributes"]) {
+        assert.match(path, readerImport);
+    }
+    for (const path of ["lang:storage/extra", "lang:attributes-extra", "lang:unsafe", "@core/storage"]) {
+        assert.doesNotMatch(path, readerImport);
+    }
+});
+
 test("folder units and file lengths include native implementations and tests", async () => {
     const units = new Map();
     for (const root of folders) {
@@ -198,7 +209,7 @@ test("folder units and file lengths include native implementations and tests", a
             }
             if (root === "reader" && file.endsWith(".ts")) {
                 for (const [, path] of text.matchAll(/ from "([^"]+)"/g)) {
-                    assert.match(path, /^(?:\.\/|@base\/|@platform\/)/, file);
+                    assert.match(path, readerImport, file);
                 }
             }
         }

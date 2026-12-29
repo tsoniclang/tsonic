@@ -1,8 +1,12 @@
 /** [lld]
  * Owns: Calls and selected targets, including unresolved template calls
+ * An unresolved operator target occurs only in a template. Its requirement identifies the
+ * operation and instantiated signature. Keep two ordered reads, the output slot, site and
+ * failure route. Closing it yields an ordinary calculation, string join or selected static call.
  * Excludes: selection
  */
 
+import { OperatorBound } from "../../types/formation/bounds.js";
 import { design } from "../../design.js";
 import { MachineTarget } from "./machine.js";
 import { type ElementUse } from "../../types/builtins/operations.js";
@@ -62,7 +66,7 @@ export class EvaluationTarget implements ImplicitlyCopyable {
     }
 }
 
-export type OpenTarget = RequirementTarget | EvaluationTarget | CopyTarget;
+export type OpenTarget = OperatorBound | RequirementTarget | EvaluationTarget | CopyTarget;
 export type Target = InstanceId | ExternalId | SlotTarget | ValueTarget | MachineTarget | OpenTarget;
 
 export function openTarget(target: Target): OpenTarget | null {

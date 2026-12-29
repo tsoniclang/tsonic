@@ -2,6 +2,30 @@
 
 Test after the whole change.
 
+Build a synchronous application with a private `twice(n: int32)` and an exported main. Compile and run
+the generated Rust. Checking `twice(21) !== 42` must give silent success. With only the comparison
+changed to 41 the process must fail and report the uncaught error containing `answer`.
+Use the compiler API and a real native executable for each case. An omitted main must fail the second case.
+
+Exercise the shared applications through `tests/programs/applications/run.mjs`.
+The Rust test places the binding facts before the unchanged console declaration.
+The test function in `print.rs` writes one line to locked stdout. A write
+failure makes the test process exit unsuccessfully. No exception escapes
+into a cleanup hook. The fixture supplies the function shape and Rust link
+through the compiler API.
+No spelling in the writer selects this operation. Compile the resulting crate
+and compare exit status, stdout and stderr to the shared expectations.
+
+For the shared applications, follow the requests of the source collector
+into the common and Rust platform packages. Use the package contracts
+unchanged. Describe each requested Rust file with the same owner,
+receiver, argument count and result conversions as its actual exports.
+Supply only traits implemented by that type. In particular, exercise
+`weak` and `deep` with the allocation from the Rust platform crate.
+Stage its Cargo manifest and native sources with the same runtime path
+as the application. Check all outputs including the order of the final
+releases at the full depth chosen by the common test.
+
 The default command covers native runtime tests, debug shared calls and
 manual storage and simultaneous slice projections under both Miri models. Run additional modes
 separately. Record the input revision, counts, ignored cases and failures
@@ -32,6 +56,10 @@ Check direct methods for list count, pop and emptying storage against a client, 
 For retained text test nested non-ASCII ranges, empty and full ranges, comparison with a different allocation, sharing across a thread and detaching the selected prefix. Check the wide bound decision without allocating a huge string. Check invalid bytes at entry, repeated growth and the size of an optional text. Compare the bytes of the backing before and after split, trim and match group selection.
 
 Exercise the cursor with a match at an empty boundary and a native iterator. Check unopened close, a moved remainder after one item, early exit, exhaustion, exactly one adapter call on close and no call on ordinary completion. Exercise contained and stored suspension with close before the first item, before a claim, after a claim and while a child waits. Preserve the last error in delivery order. Inspect generated local and stored constructors for explicit lifetimes and safe calls.
+
+Check pattern construction in the application fixture with the real common package. Test both repeated literals and
+dynamic input, case folding and invalid syntax. Inspect the generated Rust for a private reader and misplaced lint
+allowances. Compare the staged runtime to the exact source set, including its root.
 
 ## 1. Files
 
@@ -139,14 +167,10 @@ starts another. Call a Rust export without a selected executor.
   `storage/function.rs` use 1,024 nodes. This grows the pending work vector
   repeatedly. Each walk checks every visit. Native runs still use 300,000
   or 1,000,000 nodes.
-- Run `events::tests::immediate_exit_runs_once_even_when_the_hook_exits`
-  and `events::tests::unhandled_background_error_sets_status_and_prints_its_own_line`
-  natively. Both require a subprocess and its exit status.
-- Run `turns::tests::a_stalled_entry_stays_pending_until_an_inbox_notification`
-  natively for the blocking thread park.
-- Run `wait::signal_tests::idle_time_belongs_to_the_installed_loop`
-  natively. Miri can advance its virtual clock to the deadline before an
-  actual blocking wait. The timer and idle counter both use `Instant`.
+- Check a failing owner in two native subprocesses. Explicit release
+  returns the failure to the caller and the process exits successfully.
+  Abandoning the same owner prints the failure once and aborts the process.
+  Both paths must run without an ambient executor.
 - Run `number_text::tests::narrow_round_trips` natively over all 65,536 bit
   patterns for both F16 and BF16. It checks the value after printing and
   parsing each finite input. The first 16 patterns alone took 11.956 s under
@@ -156,19 +180,7 @@ starts another. Call a Rust export without a selected executor.
   `parse` (ties and near ties, F16 overflow and signed underflow).
   Neither test checks the combined text round trip. Both models also run
   `small::tests::round_trip` through binary64, without text.
-- The pinned Miri rejects `EPOLLONESHOT` at `epoll_ctl` on Linux. Run the
-  following nine tests natively for that reason. **Miri does not check the
-  unsafe code in `async/poller.rs`.**
-  - `poller::tests::dropped_future_removes_interest_and_handler_error_reaches_loop`
-  - `poller::tests::interrupt_before_close_and_immediate_descriptor_reuse`
-  - `poller::tests::interrupt_frees_both_keys_before_dispatch`
-  - `poller::tests::interrupted_registration_cannot_fire_its_replacement`
-  - `poller::tests::one_wait_per_direction`
-  - `poller::tests::peer_close_and_worker_wakeup`
-  - `poller::tests::persistent_handler_rearms_until_it_reports_an_error`
-  - `poller::tests::ready_both_directions_survive_either_registration_order`
-  - `poller::tests::unannounced_close_is_a_watch_failure_even_on_future_drop`
-- Tests starting pool workers join them on exit. Keep Miri leak checks on except for the separate invocation of `start::tests::forgotten_future_cannot_resume_a_read_or_its_child`. This one deliberately forgets a future and proves only that neither it nor its child resumes a read.
+- Keep leak checks enabled for every interpreted group.
 - **What Miri proves**: each run has no undefined behaviour under the model, reads nothing without a value, and gives back all blocks. It says nothing about ways that no test takes.
 - **A forgotten release** is no error for Rust. It is found by the trace of releases that a program prints, by the count of blocks, and by Miri.
 - **Warnings.** The output is built with the `allow` lines of [part 1](01-output.md#9-files-of-a-build), and any other warning fails.
@@ -442,3 +454,58 @@ Use [part 6B §2](06b-runtime-roles.md#2-explicit-addresses) for the exact opera
 | `let g = gate.lock(); await f()` | A live MustNotSuspend duty excludes the pause in shared verification. In an admitted scope preserve the ordinary end before a later wait. |
 | `for await (const x of stream) break;` | Close the pinned active child first. Resume the retained offer, cleanup and finalizer routes and deliver the last close failure. Dropping the future alone loses that outcome. |
 | `attr(cname("score"))` | Check signature, uniqueness and linkage in part 2. Isolate the fixed name on the export only. |
+
+### Preparing the shared case programs
+
+Use the shared frame and executor fixtures when checking the case roots, including inline projections.
+The native client drives the Rust runtime for the checked calls and compares the recorded outcomes.
+Bind a source declaration from the shared boundary or turn fixture by its package, module, operation
+and signature. Use its actual published id for the link. A generated id contains a source position and
+can change when an import moves. The provider for an overload must match its declared input.
+Use the same rules for constructors, class identity, members and the matching close operation.
+A different module declaring the same name does not acquire a fixture binding.
+
+## Test directory lifetime
+
+Use one helper in test/support to create a unique directory under the
+test runner's temporary root. Register cleanup on the current Node test
+before handing the path out. Remove only the created directory, including
+on a failed build or assertion. One cached command per test file needs
+the lifetime of that file. Keep supplied command and package directories
+outside cleanup. Run with TMPDIR on disk in the worktree.
+
+## Native case driver
+
+Use withCaseDriver with caseFrame for shared case builds and compilers.
+Install the driver before checking. Keep the original checkSource. Bind
+the frame by its ticket, poll on the owner, and retire the ticket once.
+
+Use the same native case API for output examples. Supply their source
+modules and roots before the driver so source identity stays stable.
+A public entry whose handler catches all failures returns a plain value.
+The native client asserts the value and the release trace directly.
+
+Use the shared corpus instance `app` for a single in-memory output example.
+The driver is a separate instance. A source project left open for custom
+module registration keeps the explicit instance chosen by that fixture.
+A synchronous sequence maker returns its owner directly. Failure while
+advancing or closing it remains observable by the consumer.
+
+### Native clients of the checked driver
+
+Use the shared case builder with the native case frame. Give each registration a distinct ticket.
+Keep poll and end on the owner thread. A cross-thread wake marks only the live ticket ready and wakes
+its client. Pump after admission, outside the registry borrow. A pending poll distinguishes a local
+wait from a foreign one. Retire before calling end, even on failure or cancellation. Drain detached
+work before reporting the answer. Pass the executor only to an entry whose printed inputs require it.
+
+Read the same common and platform packages in output fixtures and command fixtures. Resolve requests
+from the in-memory project before describing native modules. Keep the provider paths in the client
+manifest. A fixture adding its own dependency preserves the runtime dependencies.
+
+### Runtime removal checks
+
+Use the installed collections, mutex, shared ownership and pattern libraries. No compiler expression,
+static or reader spelling substitutes an older Rust runtime type. A local type spelled Guard or Mutex
+has its ordinary native representation. Only the resolved bounded Job identity carries its region.
+Check the runtime inventory against all Rust modules. Include the native case driver in the inventory.

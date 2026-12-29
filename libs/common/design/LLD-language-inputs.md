@@ -73,8 +73,10 @@ host generator. Supply each authored fact once with `attr(native(...))`
 on the declaration. Select a class member by name and signature where
 needed. Put input facts under the parameter name and keep the position
 of every byte count. State transfer capabilities on the class.
-For example, `task.uncaught` runs on the caller's executor on the
-program thread. It may reenter and returns without failure.
+Both `task.suspend` signatures require `thread: "any"` and `executor: "caller"`.
+Registration can reenter during the call. Registration, delivery and detachment
+use the calling thread's executor, including on a worker. The resume operation
+belongs to that local handoff. It grants no permission to cross a thread.
 
 A bodyless operation needs a checked role, a resolved binding, an archive
 symbol or a reader that knows the native item. Shared signatures replaced

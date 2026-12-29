@@ -1,7 +1,13 @@
+#![forbid(unsafe_code)]
+
 // Invoked only at a release selected by Program. These implementations never
 // run from Drop. Rust still owns the storage left after each explicit release.
 pub trait Release {
     fn release(self);
+}
+
+impl<T: Release> Release for std::cell::UnsafeCell<T> {
+    fn release(self) { self.into_inner().release(); }
 }
 
 impl<T: Release> Release for Option<T> {
@@ -23,7 +29,7 @@ impl<T: Release, const N: usize> Release for [T; N] {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::{list, map};
+    use crate::list;
     use std::cell::RefCell;
     use std::rc::Rc;
 
@@ -34,14 +40,18 @@ mod tests {
     }
 
     #[test]
+    fn cell_releases_its_only_owner() {
+        let seen = Rc::new(RefCell::new(Vec::new()));
+        std::cell::UnsafeCell::new(Log(3, seen.clone())).release();
+        assert_eq!(*seen.borrow(), [3]);
+    }
+
+    #[test]
     fn release_nested_owners_once_in_reverse_order() {
         let seen = Rc::new(RefCell::new(Vec::new()));
         let log = |n| Log(n, seen.clone());
-        let mut items = map::new();
-        map::put_releasing(&mut items, 1, Some([log(1), log(2)]));
-        map::put_releasing(&mut items, 2, None);
-        map::put_releasing(&mut items, 3, Some([log(3), log(4)]));
-        map::put_releasing(&mut items, 1, Some([log(5), log(6)]));
+        let mut items = vec![Some([log(1), log(2)]), None, Some([log(3), log(4)])];
+        std::mem::replace(&mut items[0], Some([log(5), log(6)])).release();
         let mut list = vec![items];
         list::clear_releasing(&mut list);
         assert!(list.is_empty());
@@ -69,6 +79,10 @@ pub(crate) fn finish<T: TryRelease>(items: impl Iterator<Item = T>) -> Result<()
     pending
 }
 
+impl<T: TryRelease> TryRelease for std::cell::UnsafeCell<T> {
+    fn try_release(self) -> Result<(), Failure> { self.into_inner().try_release() }
+}
+
 impl<T: TryRelease> TryRelease for Option<T> {
     fn try_release(self) -> Result<(), Failure> {
         self.map_or(Ok(()), T::try_release)
@@ -86,7 +100,7 @@ impl<T: TryRelease, const N: usize> TryRelease for [T; N] {
 #[cfg(test)]
 mod failures {
     use super::*;
-    use crate::{Text, list, map};
+    use crate::{Text, list};
     use std::cell::RefCell;
 
     #[derive(Clone)]
@@ -100,12 +114,19 @@ mod failures {
     }
 
     #[test]
+    fn cell_propagates_payload_failure_once() {
+        let trace = RefCell::new(vec![]);
+        let cell = std::cell::UnsafeCell::new(Item(&trace, "cell"));
+        assert!(cell.try_release().is_err());
+        assert_eq!(*trace.borrow(), ["cell"]);
+    }
+
+    #[test]
     fn replacement_and_reverse_release() {
         let trace = RefCell::new(vec![]);
-        let mut entries = map::new();
-        map::put_try(&mut entries, 1, Item(&trace, "old")).unwrap();
-        map::put_try(&mut entries, 2, Item(&trace, "second")).unwrap();
-        assert!(map::put_try(&mut entries, 1, Item(&trace, "new")).is_err());
+        let mut entries = vec![Item(&trace, "old"), Item(&trace, "second")];
+        let retired = std::mem::replace(&mut entries[0], Item(&trace, "new"));
+        assert!(retired.try_release().is_err());
         let mut items = vec![Some(entries)];
         let failure = list::clear_try(&mut items).unwrap_err();
         assert!(items.is_empty());
@@ -151,14 +172,11 @@ impl<T> Owned<T> {
 
     pub fn get(&self) -> &T { self.value.as_ref().unwrap() }
 
-    /// # Safety
-    /// The adapter must preserve all loans and leave the planned end
-    /// with this owner. It must not move out or replace the value.
-    pub unsafe fn get_mut(&mut self) -> &mut T { self.value.as_mut().unwrap() }
+    pub fn get_mut(&mut self) -> &mut T { self.value.as_mut().unwrap() }
 
-    /// # Safety
-    /// The caller assumes the complete planned release obligation.
-    pub unsafe fn transfer(mut self) -> T { self.value.take().unwrap() }
+    /// The receiving adapter takes over the complete planned release.
+    #[must_use]
+    pub fn transfer(mut self) -> T { self.value.take().unwrap() }
 
     pub fn release(mut self) -> Result<(), Failure> {
         (self.finish)(self.value.take().unwrap())
@@ -190,23 +208,19 @@ mod public_owners {
         let log = Rc::new(Cell::new(0));
         drop(Owned::new(log.clone(), finish));
         Owned::new(log.clone(), finish).release().unwrap();
-        let value = unsafe { Owned::new(log.clone(), finish).transfer() };
+        let value = Owned::new(log.clone(), finish).transfer();
         assert_eq!(log.get(), 2);
         finish(value).unwrap();
         assert_eq!(log.get(), 3);
     }
 
     #[test]
-    fn explicit_failure_returns_and_drop_failure_reaches_the_loop() {
+    fn explicit_failure_returns_to_the_owner() {
         fn fail(_: ()) -> Result<(), Failure> {
             Err(Failure::new(crate::Text::literal("release"), "entry"))
         }
-        assert!(Owned::new((), fail).release().is_err());
-        let result = crate::start::enter(|| {
-            drop(Owned::new((), fail));
-            Ok(())
-        });
-        assert!(result.is_err());
+        let failure = Owned::new((), fail).release().unwrap_err();
+        assert_eq!(failure.place(), "entry");
     }
 }
 
@@ -287,4 +301,14 @@ impl<T: TryReleaseWith<E>, E> TryReleaseWith<E> for crate::Block<T> {
     fn try_release_with(self, executor: &E) -> Result<(), Failure> {
         self.into_inner().try_release_with(executor)
     }
+}
+
+/// An uncalled native closure owns the same release as an invoked one.
+/// Only a consuming arrow removes the function, immediately before its call.
+pub struct Held<F>(Owned<F>);
+
+impl<F: TryRelease> Held<F> {
+    pub fn new(function: F) -> Self { Self(Owned::new(function, TryRelease::try_release)) }
+    pub fn function(&self) -> &F { self.0.get() }
+    pub fn take(mut self) -> F { self.0.value.take().unwrap() }
 }

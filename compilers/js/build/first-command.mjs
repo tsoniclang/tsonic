@@ -8,7 +8,7 @@ import { hostFingerprint, hostSteps, libraryLinks, pathTo, planned, readLibrarie
 import { commandExports, commandSources, hostRole, root } from "./command-package.mjs";
 import { accepted, collect, compilerImports, emitted, prepared, providers, position, write } from "./project.mjs";
 
-const { state } = await import(new URL("statements.mjs", import.meta.resolve("@tsonic/host/build")));
+import { compilerEntries, state } from "@tsonic/host/build";
 
 // As in the package that the command builds, so that both have the same modules.
 const program = "project",
@@ -42,12 +42,20 @@ export function installedSources(packages, projectSource = () => null) {
         if (!existsSync(selected)) {
             return null;
         }
+        const settings = settingsOf(instance, packages.get(instance));
+        const names = Array.isArray(settings.targets) ? settings.targets : Object.keys(settings.targets ?? {});
+        const targets = existsSync(path)
+            ? names
+            : names.filter(name => existsSync(path.replace(/\.ts$/, "." + name + ".ts")));
+        const internal = settings.internal?.includes(module.slice(0, -3));
         files.set(path, {
             instance,
             module,
             bytes: readFileSync(selected),
             named: null,
-            autoImport: settingsOf(instance, packages.get(instance)).autoImport,
+            autoImport: settings.autoImport,
+            targets,
+            shared: selected === path && names.length > 1 && !internal,
         });
         return files.get(path);
     }
@@ -80,7 +88,7 @@ export function installedSources(packages, projectSource = () => null) {
             dependency(common, root);
         }
         if (specifier.startsWith("platform:") && !packages.has("@tsonic/platform-js")) {
-            dependency("@tsonic/platform-js", packages.get(common) ?? root);
+            dependency("@tsonic/platform-js", root);
         }
         for (const [name, folder] of packages) {
             const prefix = settingsOf(name, folder).name;
@@ -101,6 +109,25 @@ export function installedSources(packages, projectSource = () => null) {
             folder: packages.get(instance) ?? root,
             source: selected(instance, specifier),
         }));
+    // All four command bootstraps pass this resolver to collect.
+    library.drivers = () => {
+        const slots = [
+            ["launch", "executor/driver", "launch"],
+            ["executor", "executor/driver", "Executor"],
+            ["install", "tasks/install", "install"],
+            ["frame", "tasks/frame", "frame"],
+            ["report", "executor/loop", "reportUncaught"],
+            ["host", "host-failure", "raise"],
+            ["claim", "host-failure", "claim"],
+        ];
+        return slots.map(([slot, path, exported]) => {
+            const row = library(common, "common:" + path);
+            if (row === null) {
+                throw new Error("Missing common driver module " + path);
+            }
+            return { slot, row, exported };
+        });
+    };
     return { source, library, requests };
 }
 
@@ -113,6 +140,9 @@ export function described(api, project, requests) {
     }
     for (const row of modules) {
         api.describeModule(project, row.instance, row.module, row.native, row.content);
+        for (const { id, owner, name, form, arity } of row.bindings ?? []) {
+            api.declareBinding(project, id, owner, name, form, arity);
+        }
         for (const item of row.items) {
             api[item.members === undefined ? "declareItem" : "declareType"](
                 project,
@@ -191,12 +221,22 @@ function linkHosts(api, options, project, sites, supplied) {
 }
 
 // The text of a file that starts the command, as this compiler writes it for a program. `folder` is the way to the output.
-export const startText = (entries, folder) => `#!/usr/bin/env node
+export function startText(entries, folder) {
+    const main = compilerEntries(entries, true).find(row => row.name === "main");
+    if (!main || main.parameters.length !== 0) {
+        throw new Error("Expected one zero-input Direct main");
+    }
+    if (!/^\.(?:\/[A-Za-z0-9_-]+)*$/.test(folder)) {
+        throw new Error("Invalid compiler folder");
+    }
+    const path = JSON.stringify(folder + "/" + main.module);
+    return `#!/usr/bin/env node
 import { setSourceMapsSupport } from "node:module";
 setSourceMapsSupport(true, { nodeModules: true });
-const { main } = await import("${folder}/${entries.find(row => row.name === "main").module}");
+const { main } = await import(${path});
 main();
 `;
+}
 
 // Writes the program into the new folder `directory` and gives its exports. `place` is where this folder will be, `further` has
 // files that are not in `command`, and `installed` is the folder of `@tsonic/node-js`.
@@ -228,6 +268,7 @@ export async function firstCommand(
         {
             source,
             library: imported,
+            slots: api.javaScriptSlots(),
             others: (project, rows) => {
                 uses = requests(rows);
                 modules = described(api, project, uses);

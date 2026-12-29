@@ -6,8 +6,9 @@
   "files": {
     "launch1.mjs": "import { Worker } from \"node:worker_threads\";\nnew Worker(new URL(\"./run1.mjs\", import.meta.url));\n",
     "run1.mjs": "import assert from \"node:assert/strict\";\nimport * as api from \"./out/@entry\";\n\n        assert.equal(api.atomic(100), 100);\n        assert.equal(api.locked(100), 100);\n    ",
-    "worker.ts": "\n\nexport function atomic(n: uint32): int32 {\n    const cell = new Atomic<int32>(0);\n    for (let i: uint32 = 0; i < n; i += 1) cell.store(cell.load() + 1);\n    return cell.load();\n}\n\nexport function locked(n: uint32): int32 {\n    const mutex = new Mutex<int32>(0);\n    for (let i: uint32 = 0; i < n; i += 1) {\n        using guard = mutex.lock();\n        guard.value += 1;\n    }\n    using last = mutex.lock();\n    return last.value;\n}\n",
-    "tsonic.json": "{\"targets\":{\"js\":{\"worker\":true,\"exports\":{\"worker.ts\":[\"atomic\",\"locked\"]}}},\"source\":\".\",\"output\":\"out\"}"
+    "worker.ts": "import { Mutex } from \"common:mutex\";\nimport { Atomic } from \"common:atomic\";\n\n\nexport function atomic(n: uint32): int32 {\n    const cell = new Atomic<int32>(0);\n    for (let i: uint32 = 0; i < n; i += 1) cell.store(cell.load() + 1);\n    return cell.load();\n}\n\nexport function locked(n: uint32): int32 {\n    const mutex = new Mutex<int32>(0);\n    for (let i: uint32 = 0; i < n; i += 1) {\n        let guard = mutex.lock();\n        guard.value += 1;\n    }\n    let last = mutex.lock();\n    return last.value;\n}\n",
+    "tsonic.json": "{\"targets\":{\"js\":{\"worker\":true,\"exports\":{\"worker.ts\":[\"atomic\",\"locked\"]}}},\"source\":\".\",\"output\":\"out\"}",
+    "package.json": "{\"type\":\"module\",\"private\":true,\"dependencies\":{\"@tsonic/common\":\"*\"}}"
   },
   "runs": [
     {
@@ -46,7 +47,13 @@
           "takeBack": []
         }
       ],
-      "bindings": []
+      "bindings": [
+        {
+          "id": "d4041ebe7cc4a171847734125381acfa",
+          "name": "constructor",
+          "specifier": "@tsonic/platform-js/src/native/threads.js"
+        }
+      ]
     },
     "runs": [
       {

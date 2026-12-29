@@ -1,0 +1,64 @@
+import type { Id } from "@base/identity/id";
+import type { IdList } from "@base/identity/list";
+import type { ExternalId } from "@core/storage/key";
+import type { Selection } from "@program/targets/selection/selection";
+import type { TypeId } from "@types/rows/type-rows";
+import { type mut, type uint32 } from "@platform/core";
+import type { Program } from "@program/rows/program";
+import type { Layout } from "./layout.js";
+import { Binding, LocalName } from "../tree/binding.js";
+import { type Expression, Adapt } from "../tree/expression.js";
+import type { Tree } from "../tree/tree.js";
+import { Parameter, Type } from "../tree/type.js";
+
+// An SA program has no described executor. Its existing signatures stay intact.
+export function bodyExecutor(selection: Selection, body: uint32): boolean {
+    return selection.driver.executor !== null && selection.needsExecutor(body);
+}
+
+export function valueExecutor(selection: Selection, type: TypeId): boolean {
+    return selection.driver.executor !== null && selection.needsExecutorValue(type);
+}
+
+export function externalExecutor(program: Program, id: ExternalId): boolean {
+    return program.external(id).rules.effects.needsExecutor;
+}
+
+export function caller(tree: mut<Tree>): Id<Binding> {
+    return tree.bindings.add(new Binding(null, new LocalName("ts0_executor", true, true), false, null));
+}
+
+// Append after source parameters so a method receiver remains first.
+export function callerParameter(
+    tree: mut<Tree>,
+    layout: Layout,
+    inputs: mut<IdList<Parameter>>,
+    held: boolean,
+): Id<Binding> | null {
+    const executor = layout.selection.driver.executor;
+    const type =
+        held && executor !== null
+            ? new Type(layout.structs.path(executor), null, null, null)
+            : executorReference(tree, layout);
+    if (type === null) {
+        return null;
+    }
+    const binding = caller(tree);
+    inputs.append(tree.parameters.add(new Parameter(binding, type)));
+    return binding;
+}
+
+export function executorReference(tree: mut<Tree>, layout: Layout): Type | null {
+    const type = layout.selection.driver.executor;
+    if (type === null) {
+        return null;
+    }
+    const owner = tree.types.add(new Type(layout.structs.path(type), null, null, null));
+    return new Type("&", owner, null, null);
+}
+
+export function callerArgument(tree: mut<Tree>, inputs: mut<IdList<Expression>>, held: boolean): void {
+    const binding = caller(tree);
+    const value = tree.read(binding);
+    inputs.append(tree.expressions.add(new Adapt(value, held ? "executor-owner" : "executor-loan")));
+}

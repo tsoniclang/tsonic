@@ -5,7 +5,7 @@ import { Uint32Vector, zeros } from "../../base/identity/uint32-vector.js";
 import { neverFails } from "../../core/bodies/verified.js";
 import { type Call, elementUse } from "../../core/operations/call.js";
 import { ClosureBuild } from "../../core/operations/build.js";
-import type { ClosureId, DeliveryId, DeliveryKey } from "../../core/storage/key.js";
+import type { ClosureId, DeliveryId, DeliveryKey, InstanceId, InstanceKey } from "../../core/storage/key.js";
 import { AggregateConstant, type ConstantId, storedType } from "../../core/storage/constant.js";
 import { type ClassLayout, type InterfaceLayout, type Requirement } from "../../core/storage/layout.js";
 import type { CallSignature } from "../../core/storage/signature.js";
@@ -253,7 +253,7 @@ class Parts {
                     continue;
                 }
                 const hidden: PartPath = storage.pending() ? new DeliveryPart(i) : new ArgumentPart(i);
-                this.add(type, new TypeEdge(hidden, part, ownedPassing, false, false));
+                this.add(type, new TypeEdge(hidden, part, storage.holds() ? ownedPassing : null, false, false));
                 continue;
             }
             const inline = i === 0 && (kind.same(kindArray) || kind.same(kindUnsafeCell) || kind.same(kindWord));
@@ -296,6 +296,17 @@ class Parts {
         this.owned.spread(this.functions);
         this.owned.spread(this.interfaces);
     }
+}
+
+// The containment graph must still reach stored arguments for escape,
+// finish and thread checks. Ending a copied handle cannot end its payload.
+export function copiedHandle(program: Program, type: TypeId): boolean {
+    const layout: borrow<ClassLayout | null> = program.classLayout(type);
+    if (layout === null) {
+        return false;
+    }
+    const category = layout.form.category;
+    return category !== null && category.called("handle") && program.copies(type);
 }
 
 // Local effects before ownership propagation. Each level includes the previous duty.
@@ -348,7 +359,7 @@ class Duties {
             if (program.instance(hook).code.effect().same(neverFails)) {
                 continue;
             }
-            this.hooks.replace(i, 1);
+            this.hooks.replace(i, hook.position + 1);
             this.failures.replace(i, 1);
         }
         // Keep the local seeds before unselected implementations or captures can contribute.
@@ -364,6 +375,12 @@ class Duties {
         // A block owns its storage, but its implicit release has no live slots.
         // The explicit End call selects the element release at the point of removal.
         parts.owned.spreadExcept(this.finish, empty);
+        for (let i: uint32 = 0; i < count; i += 1) {
+            const type = new Id<TypeRow>(i);
+            if (!program.types.open(type) && copiedHandle(program, type)) {
+                empty.replace(i, 1);
+            }
+        }
         parts.owned.spreadExcept(this.visible, empty);
         parts.owned.spreadExcept(this.failures, empty);
     }
@@ -428,6 +445,10 @@ export class TypeContents {
     }
     visible(type: TypeId): boolean {
         return this.duties.visible.at(type.position) !== 0;
+    }
+    fallibleHook(type: TypeId): InstanceId | null {
+        const hook = this.duties.hooks.at(type.position);
+        return hook === 0 ? null : new Id<InstanceKey>(hook - 1);
     }
     hookThrows(type: TypeId): boolean {
         return this.duties.hooks.at(type.position) !== 0;

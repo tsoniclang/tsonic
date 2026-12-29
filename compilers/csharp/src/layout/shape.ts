@@ -1,5 +1,8 @@
+import { type Carrier, carrierBlock } from "@types/rows/carrier";
+import { Element, carrierType } from "./carrier.js";
+import { rolePointer, roleSimdPacked } from "@source/facts";
 import { qualified } from "./platform.js";
-import { distinct } from "../tree/item.js";
+import { distinct, reserveStorage } from "../tree/item.js";
 import { whole } from "@types/domains/integers";
 import { numeric, floating } from "@types/domains/domains";
 import type { Scalar } from "@types/domains/value";
@@ -21,6 +24,8 @@ import {
     ownStruct,
     inlineCount,
     nativeHandle,
+    storedHandle,
+    storedSlot,
     platformOwner,
 } from "./class.js";
 import type { Program } from "@program/rows/program";
@@ -183,13 +188,14 @@ export function prepareShapes(
     let aggregates: Type[] = [];
     const shapes = new Shapes(program, table, selected, owners, declarations);
     let used = new Set<string>();
+    reserveStorage(used);
     for (let i: uint32 = 0; i < program.types.count(); i += 1) {
         const type = new Id<TypeRow>(i);
         if (!ownStruct(program, type) && !program.types.kind(type).same(kindUnion)) {
             continue;
         }
-        aggregates.add(calculate(shapes, type, productName(shapes, type, used)));
-        indices.replace(i, aggregates.count);
+        aggregates.push(calculate(shapes, type, productName(shapes, type, used)));
+        indices.replace(i, aggregates.len());
     }
     table.indices = move(indices);
     table.aggregates = move(aggregates);
@@ -216,23 +222,29 @@ function calculate(shapes: Shapes, type: TypeId, name: string): Type {
     result.union = program.types.kind(type).same(kindUnion);
     let seen = new Set<uint32>();
     let todo: TypeId[] = [type];
-    for (let at: uint32 = 0; at < todo.count; at += 1) {
+    for (let at: uint32 = 0; at < todo.len(); at += 1) {
         const part = todo[at];
-        if (!seen.add(part.position)) {
+        if (!seen.insert(part.position)) {
             continue;
         }
         const kind = program.types.kind(part);
+        const carrier = program.types.carrier(part);
+        if (carrier !== null && !carrierBlock.same(carrier.kind)) {
+            result.interior = true;
+            result.moveOnly = true;
+            continue;
+        }
         if (!result.retained && separate(shapes, part)) {
             result.retained = true;
         }
         if (platformOwner(program, part)) {
             result.retained = true;
             result.moveOnly = true;
-            break;
+            continue;
         }
         if (kind.same(kindArray)) {
             result.retained = true;
-            todo.add(program.types.argument(part, 0));
+            todo.push(program.types.argument(part, 0));
             continue;
         }
         if (wide(shapes, part) || identity(program, part) || nativeBlock(shapes, part)) {
@@ -246,19 +258,16 @@ function calculate(shapes: Shapes, type: TypeId, name: string): Type {
             ) {
                 result.moveOnly = true;
             }
-            if (result.moveOnly) {
-                break;
-            }
         } else if (kind.same(kindUnion)) {
             for (let i: uint32 = 0; i < program.types.memberCount(part); i += 1) {
-                todo.add(program.types.member(part, i));
+                todo.push(program.types.member(part, i));
             }
         } else if (ownStruct(program, part)) {
             const fields = fieldRun(program, part);
             for (let i: uint32 = 0; i < fields.count; i += 1) {
                 const field: Field = fieldAt(program, part, i);
                 if (field.content.owned()) {
-                    todo.add(field.type);
+                    todo.push(field.type);
                 }
             }
         }
@@ -271,7 +280,13 @@ function calculate(shapes: Shapes, type: TypeId, name: string): Type {
 export function wide(shapes: Shapes, id: TypeId): boolean {
     const program: borrow<Program> = shapes.program;
     const count = inlineCount(program, id);
-    return count !== null && !fits(shapes, program.types.argument(id, 0), count);
+    const row = program.classLayout(id);
+    return (
+        count !== null &&
+        row !== null &&
+        !roleSimdPacked.same(row.form.runtime) &&
+        !fits(shapes, program.types.argument(id, 0), count)
+    );
 }
 
 export function handleValue(shapes: Shapes, id: TypeId): Type | null {
@@ -279,34 +294,42 @@ export function handleValue(shapes: Shapes, id: TypeId): Type | null {
     if (clrHandle(program, id)) {
         return managedType();
     }
-    if (opaqueValue(program, id)) {
+    const stored = storedHandle(program, id);
+    if (stored || opaqueValue(program, id)) {
         const row: borrow<ClassLayout | null> = program.classLayout(id);
         if (row === null) {
             return null;
         }
         const key = row.form.external;
         const external = key === null ? null : shapes.declarations.get(key);
+        let name = "";
         if (external !== null) {
-            const name = qualified(external);
-            if (name === null || program.types.argumentCount(id) !== 0) {
+            const path = qualified(external.split("\u0060")[0]);
+            if (path === null) {
                 return null;
             }
-            return new Type("global::" + name);
+            name = "global::" + path;
+        } else {
+            const owner = shapes.owners.get(program.site(row.origin).module.position);
+            if (owner === null) {
+                return null;
+            }
+            name = `${owner}.${className(row.name)}`;
         }
-        const owner = shapes.owners.get(program.site(row.origin).module.position);
-        if (owner === null) {
-            return null;
-        }
-        const name = `${owner}.${className(row.name)}`;
         let args: string[] = [];
         for (let i: uint32 = 0; i < program.types.argumentCount(id); i += 1) {
             const part = elementType(shapes, program.types.argument(id, i));
-            if (part === null || part.view || part.storage() || part.keyword === "void") {
+            if (
+                part === null ||
+                part.view ||
+                (part.storage() && (!stored || !storedSlot(program, id, i))) ||
+                part.keyword === "void"
+            ) {
                 return null;
             }
-            args.add(part.keyword);
+            args.push(part.keyword);
         }
-        return new Type(args.count === 0 ? name : name + "<" + args.join(", ") + ">");
+        return new Type(args.len() === 0 ? name : name + "<" + args.join(", ") + ">");
     }
     const count = inlineCount(program, id);
     if (count === null && (!nativeHandle(program, id) || program.types.argumentCount(id) !== 1)) {
@@ -318,7 +341,16 @@ export function handleValue(shapes: Shapes, id: TypeId): Type | null {
     }
     const arg = program.types.argument(id, 0);
     const item = elementType(shapes, arg);
-    if ((row.form.runtime ?? "") === "pointer.Pointer" && item !== null) {
+    if (roleSimdPacked.same(row.form.runtime) && count !== null && item !== null && program.types.kind(arg).numeric()) {
+        const inline = fits(shapes, arg, count);
+        const name = inline ? `V${count}<${item.keyword}>` : `global::System.ReadOnlyMemory<${item.keyword}>`;
+        let packed = new Type(name);
+        packed.inlineStorage = inline ? name : "";
+        packed.viewItem = item.keyword;
+        packed.include(item);
+        return packed;
+    }
+    if (rolePointer.same(row.form.runtime) && item !== null) {
         return new Type(`RawAddress<${item.keyword}>`);
     }
     if (
@@ -337,6 +369,7 @@ export function handleValue(shapes: Shapes, id: TypeId): Type | null {
     const storage = count === null ? "" : wide(shapes, id) ? `, ${item.keyword}[]` : `, V${count}<${item.keyword}>`;
     let result = new Type(`${owner}.${className(row.name)}<${item.keyword}${storage}>`);
     result.retained = wide(shapes, id);
+    result.interior = count !== null && !result.retained && item.interior;
     result.include(item);
     return result;
 }
@@ -357,6 +390,36 @@ export function foreignType(): Type {
     return type;
 }
 
+export function carrierValue(shapes: Shapes, row: Carrier): Type | null {
+    const program: borrow<Program> = shapes.program;
+    const id = row.element;
+    const part = elementType(shapes, id);
+    if (part === null) {
+        return null;
+    }
+    const layout = program.classLayout(id);
+    const pointer = layout !== null && rolePointer.same(layout.form.runtime);
+    const name = part.indirect ? "global::Tsonic.Runtime.Owner" : part.keyword;
+    const element = new Element(
+        id,
+        program.types.kind(id),
+        name,
+        pointer,
+        pointer && !shapes.table.addressed.origin.isEmpty(),
+    );
+    let value = new Type(carrierType(row, element));
+    value.moveOnly = true;
+    value.interior = !carrierBlock.same(row.kind);
+    value.viewItem = name;
+    value.include(part);
+    return value;
+}
+
+function elementCarrier(shapes: Shapes, id: TypeId): Type | null {
+    const carrier = shapes.program.types.carrier(id);
+    return carrier === null ? null : carrierValue(shapes, carrier);
+}
+
 function elementType(shapes: Shapes, type: TypeId): Type | null {
     const program: borrow<Program> = shapes.program;
     const kind = program.types.kind(type);
@@ -365,6 +428,7 @@ function elementType(shapes: Shapes, type: TypeId): Type | null {
     }
     let part =
         selectedPlain(shapes, type) ??
+        elementCarrier(shapes, type) ??
         handleValue(shapes, type) ??
         taskType(shapes, type) ??
         sequenceType(shapes, type);
@@ -403,6 +467,9 @@ function policy(part: Type): string {
 }
 
 export function storage(shapes: Shapes, type: TypeId): boolean {
+    if (shapes.program.types.carrier(type) !== null) {
+        return false;
+    }
     const program: borrow<Program> = shapes.program;
     if (wide(shapes, type) || nativeBlock(shapes, type) || identity(program, type) || platformOwner(program, type)) {
         return true;
@@ -472,20 +539,21 @@ export function sequenceStorage(shapes: Shapes, type: TypeId, backing: boolean):
     const storage =
         count !== null &&
         shapes.table.placement.at(type.position) === 0 &&
-        (shapes.table.addressed.inline.has(type.position) || fits(shapes, element, count))
+        (shapes.table.addressed.inline.contains(type.position) || fits(shapes, element, count))
             ? `V${count}<${part.keyword}>`
             : "";
     const tracked =
         shapes.selected.hasDuty(element) ||
         shapes.table.platformEnd.at(element.position) !== 0 ||
-        (part.storage() && (part.inlineStorage.isEmpty || part.ownsElements()));
-    const block = storage.isEmpty
+        (part.storage() && (part.inlineStorage.isEmpty() || part.ownsElements()));
+    const block = storage.isEmpty()
         ? `ListBlock<${part.keyword}, ${policy(part)}>`
         : count !== null && count !== 0 && tracked
           ? `OwnedFixed<${part.keyword}, ${storage}, ${policy(part)}>`
           : `Fixed<${part.keyword}, ${storage}>`;
     let result = new Type(view ? `Slice<${part.keyword}>` : block);
     result.inlineStorage = storage;
+    result.interior = !storage.isEmpty() && part.interior;
     result.emptyArray = count !== null && count === 0;
     result.policy = part.policy;
     result.include(part);
@@ -502,7 +570,7 @@ export function armType(shapes: Shapes, arm: TypeId): Type {
     if (platformOwner(program, arm)) {
         return foreignType();
     }
-    const plain = selectedPlain(shapes, arm) ?? handleValue(shapes, arm);
+    const plain = selectedPlain(shapes, arm) ?? elementCarrier(shapes, arm) ?? handleValue(shapes, arm);
     if (plain !== null) {
         return plain;
     }
@@ -526,7 +594,7 @@ function productName(shapes: Shapes, id: TypeId, taken: mut<Set<string>>): strin
     const alias = shapes.selected.names.alias(id);
     const source =
         row !== null ? row.name : alias !== null && !shapes.program.types.kind(id).same(kindUnion) ? alias.name : "";
-    const name = source.isEmpty ? `T${id.position}` : source;
+    const name = source.isEmpty() ? `T${id.position}` : source;
     // Only generated siblings or a product's own nested declarations
     // share its declaration space. The runtime is a separate namespace.
     if (
@@ -543,7 +611,7 @@ function productName(shapes: Shapes, id: TypeId, taken: mut<Set<string>>): strin
         name === "Storage" ||
         name === "Fields"
     ) {
-        taken.add(name);
+        taken.insert(name);
     }
     return distinct(className(name), taken);
 }

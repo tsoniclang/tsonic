@@ -1,3 +1,6 @@
+import { OperatorBound } from "../../types/formation/bounds.js";
+import type { NumericOperator } from "../../syntax/tokens/operators.js";
+import { requiredOperator, type OperatorUse, type OperatorEvidence } from "./contracts.js";
 import { ScalarCalls } from "./scalar-calls.js";
 import { PairIndex } from "../../base/identity/pair-index.js";
 import type { Bindings } from "../../names/resolution/scopes.js";
@@ -47,7 +50,7 @@ import {
 import { type Contract, Contracts, ClaimSearch, type Offered } from "./contracts.js";
 import { Conformance } from "./interfaces.js";
 import type { SignatureFormation } from "../types/annotations.js";
-import { installer } from "../inputs/runtime.js";
+import { failureReporter, frameInstaller, installer } from "../inputs/runtime.js";
 import { CallableOrigins, resultBinding } from "../inputs/origins.js";
 import { inferredSignature, outcome, type ReturnSource } from "../types/results.js";
 import { Storage } from "../types/storage.js";
@@ -433,8 +436,54 @@ export class Headers {
         return this.members.contracts.atHead(head);
     }
 
-    // The first interface in the bounds of the parameter that the type does not implement.
-    missing(this: mut<Headers>, filled: Filled, site: Span, reports: mut<Reports>): NodeId | null {
+    operatorClaim(index: uint32): OperatorBound | null {
+        return this.members.contracts.operatorClaim(index);
+    }
+
+    operatorMatches(
+        this: mut<Headers>,
+        bindings: Bindings,
+        use: OperatorUse,
+        reports: mut<Reports>,
+    ): List<OperatorEvidence> {
+        return use.candidates(bindings, this.table, this.formation, reports);
+    }
+
+    private operand(
+        this: mut<Headers>,
+        type: TypeId,
+        filled: Filled,
+        site: Span,
+        reports: mut<Reports>,
+    ): TypeId | null {
+        const enclosing = filled.enclosing;
+        const scope = filled.scope;
+        const outer = enclosing === null ? type : this.project(enclosing, type, reports, site);
+        return outer === null || scope === null ? outer : this.project(scope, outer, reports, site);
+    }
+
+    applyBound(
+        this: mut<Headers>,
+        bound: OperatorBound,
+        filled: Filled,
+        site: Span,
+        reports: mut<Reports>,
+    ): OperatorBound | null {
+        const right = bound.right.same(bound.left) ? filled.actual : this.operand(bound.right, filled, site, reports);
+        if (right === null) {
+            return null;
+        }
+        const result = bound.result.same(bound.left)
+            ? filled.actual
+            : this.operand(bound.result, filled, site, reports);
+        return result === null ? null : new OperatorBound(bound.requirement, filled.actual, right, result);
+    }
+
+    operatorFor(left: TypeId, operator: NumericOperator, right: TypeId): OperatorBound | null {
+        return requiredOperator(this.table, left, operator, right);
+    }
+
+    missingInterface(this: mut<Headers>, filled: Filled, site: Span, reports: mut<Reports>): NodeId | null {
         const variable = this.table.parameter(filled.parameter.declaration, filled.parameter.position);
         const claims: borrow<Contracts> = this.members.contracts;
         const index = claims.groupIndex(variable);
@@ -529,18 +578,36 @@ export class Headers {
         return is<CallableHeader>(header) ? header.bodyResult : null;
     }
 
-    canInstall(bindings: Bindings, id: DeclarationId): boolean {
+    private driverSignature(bindings: Bindings, id: DeclarationId): TypeId | null {
         const header = this.at(id);
-        return (
-            is<CallableHeader>(header) &&
-            header.receiver === null &&
-            header.suspension === null &&
-            bindings.typeCount(id) === 0 &&
-            bindings.quotedCount(id) === 0 &&
-            this.hasBody(bindings, id) &&
-            !this.table.open(header.signature) &&
-            installer(this.table, header.signature)
-        );
+        if (
+            !is<CallableHeader>(header) ||
+            header.receiver !== null ||
+            header.external !== null ||
+            header.suspension !== null ||
+            bindings.typeCount(id) !== 0 ||
+            bindings.quotedCount(id) !== 0 ||
+            !this.hasBody(bindings, id) ||
+            this.table.open(header.signature)
+        ) {
+            return null;
+        }
+        return header.signature;
+    }
+
+    canInstall(bindings: Bindings, id: DeclarationId): boolean {
+        const signature = this.driverSignature(bindings, id);
+        return signature !== null && installer(this.table, signature);
+    }
+
+    canReport(bindings: Bindings, id: DeclarationId): boolean {
+        const signature = this.driverSignature(bindings, id);
+        return signature !== null && failureReporter(this.table, signature);
+    }
+
+    canFrame(bindings: Bindings, id: DeclarationId): boolean {
+        const signature = this.driverSignature(bindings, id);
+        return signature !== null && frameInstaller(this.table, signature);
     }
 
     // Whether it has a body that the program can run. A function of an interface and an external operation have none. The body in

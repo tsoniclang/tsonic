@@ -1,4 +1,6 @@
-import { log, submit } from "./edge";
+import { Arc } from "common:arc";
+import { Atomic } from "common:atomic";
+import { log, Registry, submit } from "./edge";
 
 type Action = () => void;
 
@@ -10,7 +12,7 @@ class Owner {
 }
 
 function action(n: int32): Action {
-    const state = new Shared<Atomic<int32>>(new Atomic<int32>(n));
+    const state = new Arc<Atomic<int32>>(new Atomic<int32>(n));
     return move((): void => {
         log(state.value.load());
     });
@@ -23,7 +25,7 @@ function optional(fn: owned<Action | null>): void {
 }
 
 export function main(): void {
-    const first = new Shared<Owner>(new Owner(action(1)));
+    const first = new Arc<Owner>(new Owner(action(1)));
     first.value.run();
     optional(action(2));
     const list: Action[] = [action(3)];
@@ -37,5 +39,6 @@ export function main(): void {
     run();
     const row: { run: Action } = { run: action(5) };
     row.run();
-    submit((): void => {});
+    let registry = new Registry();
+    submit(registry, (): void => {});
 }

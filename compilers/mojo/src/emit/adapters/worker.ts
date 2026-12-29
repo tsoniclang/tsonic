@@ -6,12 +6,12 @@ import { Error, is, type mut, type uint32 } from "@platform/core";
 import { kindVoid } from "@types/domains/domains";
 import type { TypeId } from "@types/rows/type-rows";
 import { concat, decimal } from "../../platform/format.js";
-import { runtimeLoop, runtimeOutcome, runtimeTransfer } from "../../runtime/catalog.js";
+import { runtimeOutcome, runtimeTransfer } from "../../runtime/catalog.js";
 import { Binding } from "../../tree/binding.js";
-import { type Expression, Invoke, receiver, Reference } from "../../tree/expression.js";
+import { Invoke, receiver, Reference } from "../../tree/expression.js";
 import { copyNever, ElementTrait, FunctionItem, Method, StructField, StructForm, StructItem } from "../../tree/item.js";
 import { Routine } from "../../tree/routine.js";
-import { Evaluate, Handler, Protect, Return, type Statement, Variable } from "../../tree/statement.js";
+import { Evaluate, Handler, Protect, Return, type Statement } from "../../tree/statement.js";
 import { conventionEnd, conventionOwn, Outcome, Parameter, type Type } from "../../tree/type.js";
 import {
     type ExpressionId,
@@ -20,16 +20,16 @@ import {
     invoke2,
     member,
     method0,
-    method1,
     named,
     reference,
     take,
     typeValue,
 } from "../frame/expression.js";
 import type { Link } from "../frame/link.js";
+import { movedOut } from "../slots/moved.js";
 import { ending } from "../releases/ending.js";
 import { add } from "../releases/stepped.js";
-import { changesLoans, readsLoans, typeOf1, valueType, workerResult } from "../types/typing.js";
+import { changesLoans, readsLoans, valueType, workerResult } from "../types/typing.js";
 
 function field(link: mut<Link>, name: string): ExpressionId {
     const self = link.tree.expressions.add(receiver);
@@ -41,7 +41,7 @@ function abandoned(link: mut<Link>, operation: TypeId): Method | null {
     let body = new IdList<Statement>();
     if (link.layout.releasing.requiresPlan(operation)) {
         const action = field(link, "operation");
-        const moved = take(link.tree, action);
+        const moved = movedOut(link, operation, action);
         const end = ending(link, operation, moved, null);
         add(link, body, end);
     }
@@ -58,14 +58,6 @@ function abandoned(link: mut<Link>, operation: TypeId): Method | null {
     );
 }
 
-// Delivery transfers the underlying result out of its last-owner wrapper.
-export function delivery(link: mut<Link>, result: TypeId, value: ExpressionId): ExpressionId {
-    if (!link.layout.releasing.requiresPlan(result)) {
-        return value;
-    }
-    return method0(link.tree, value, "open");
-}
-
 // The function is closed over the result type, never over the submitting loop.
 function keep(link: mut<Link>, result: TypeId, value: ExpressionId, id: ExternalId): ExpressionId {
     if (!link.layout.releasing.requiresPlan(result)) {
@@ -76,7 +68,7 @@ function keep(link: mut<Link>, result: TypeId, value: ExpressionId, id: External
     let inputs = new IdList<Parameter>();
     inputs.append(link.tree.parameters.add(new Parameter(conventionOwn, name, type)));
     const input = reference(link.tree, name);
-    const owned = take(link.tree, input);
+    const owned = movedOut(link, result, input);
     const end = ending(link, result, owned, null);
     let body = new IdList<Statement>();
     add(link, body, end);
@@ -90,15 +82,9 @@ function keep(link: mut<Link>, result: TypeId, value: ExpressionId, id: External
     return invoke2(link.tree, make, value, retire);
 }
 
-function perform(
-    link: mut<Link>,
-    operation: TypeId,
-    loop: ExpressionId | null,
-    result: Id<Type>,
-    id: ExternalId,
-): Statement {
+function perform(link: mut<Link>, operation: TypeId, result: Id<Type>, id: ExternalId): Statement {
     const action = field(link, "operation");
-    const call = loop === null ? method0(link.tree, action, "call") : method1(link.tree, action, "call", loop);
+    const call = method0(link.tree, action, "call");
     const output = link.program.types.resultType(operation);
     const make = typeValue(link.tree, result);
     let body = new IdList<Statement>();
@@ -115,14 +101,9 @@ function perform(
 
     let cleanup = new IdList<Statement>();
     if (link.layout.releasing.requiresPlan(operation)) {
-        const moved = take(link.tree, action);
+        const moved = movedOut(link, operation, action);
         const release = ending(link, operation, moved, null);
         add(link, cleanup, release);
-    }
-    if (loop !== null) {
-        const moved = take(link.tree, loop);
-        const finish = method0(link.tree, moved, "end");
-        add(link, cleanup, new Evaluate(finish, true));
     }
     const block = link.tree.block(body);
     const last = cleanup.count() === 0 ? null : link.tree.block(cleanup);
@@ -145,21 +126,12 @@ function perform(
 
 function runMethod(link: mut<Link>, operation: TypeId, result: Id<Type>, id: ExternalId): Method {
     let body = new IdList<Statement>();
-    let loop: ExpressionId | null = null;
     if (link.layout.valueLooped(operation)) {
-        if (!link.layout.executor.previous()) {
-            throw new Error("A fresh worker is missing its checked launch");
-        }
-        const name = link.tree.bindings.add(new Binding("worker_loop"));
-        const type = link.runtimeType(runtimeLoop);
-        const maker = typeValue(link.tree, type);
-        const fresh = invoke0(link.tree, maker);
-        add(link, body, new Variable(name, type, fresh));
-        loop = reference(link.tree, name);
+        throw new Error("A fresh worker is missing its checked launch");
     }
     const name = link.runtime(runtimeOutcome);
-    const report = typeOf1(link, name, result);
-    const invoke = perform(link, operation, loop, report, id);
+    const report = link.typeOf1(name, result);
+    const invoke = perform(link, operation, report, id);
     add(link, body, invoke);
     const empty = link.tree.parameters.run(new IdList<Parameter>());
     const block = link.tree.block(body);
@@ -175,7 +147,7 @@ function transfer(link: mut<Link>, id: ExternalId, operation: TypeId): Id<Bindin
     const action = valueType(link, operation);
     link.inside = false;
     const answer = workerResult(link, result);
-    const associated = new ElementTrait(link.runtime(runtimeTransfer), answer, "Result");
+    const associated = new ElementTrait(link.runtime(runtimeTransfer), answer, "Result", null);
     const form = new StructForm(
         readsLoans(link, operation),
         changesLoans(link, operation),
@@ -198,15 +170,6 @@ function transfer(link: mut<Link>, id: ExternalId, operation: TypeId): Id<Bindin
     link.item(new StructItem(name, form, data, functions, null));
     link.inside = inside;
     return name;
-}
-
-export function worker(link: mut<Link>, id: ExternalId, inputs: IdList<Expression>): ExpressionId {
-    const signature = link.program.external(id).signature;
-    const operation = link.program.input(link.program.at(signature.inputs, 0)).type;
-    const name = transfer(link, id, operation);
-    const constructor = reference(link.tree, name);
-    const job = take(link.tree, inputs.at(0));
-    return invoke1(link.tree, constructor, job);
 }
 
 // The caller has already taken this argument. Do not move its captures again.

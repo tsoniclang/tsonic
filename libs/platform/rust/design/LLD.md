@@ -18,6 +18,10 @@ operation at the boundary. Never substitute a different observation,
 fabricate a value, add an unchecked cast or discard an error to close a
 row. Compiler-owned execution operations belong with their runtime.
 
+For the identity operation of an allocation handle, compare the two
+allocation pointers with `ptr_eq`. Implement `PartialEq` without bounds
+on the header or payload. Neither value is inspected by this operation.
+
 ## 2. Numeric values, time and diagnostics
 
 Use `std::primitive::f64` operations in `src/math.ts`. Preserve argument
@@ -33,6 +37,10 @@ In `src/diagnostics.ts` use the executing target's forced backtrace.
 Return the complete native display text as a single string. Formatting
 and placement in a console record belong to the caller. Do not send a
 stack query to a different process or a service.
+
+For a restored failure, expose its stored kind and native code through
+the same fault operation as local I/O. Return numeric codes and names
+separately. An absent detail stays absent. Classify only local I/O here.
 
 ## 3. Program and process
 
@@ -132,6 +140,13 @@ including zero-delay turns, cancellation and liveness.
 `diagnostics.stack` selects Rust's own display as in §2. Use the
 ordinary runtime facts, including later failure and cancellation
 for each task. Verify identical behavior with renamed declarations.
+
+The native `Executor` in `src/native/loop.rs` may clone its existing
+`Rc` to retain the caller's slot table across a Rust suspension. Every
+reference sees the same entries on the same thread. The source owner
+remains noncopyable. Only the driver closes it, once, after retirement.
+Check that a native clone sees a slot published through the original
+and that a single close retires that slot once.
 
 For the scalar credential queries call the matching libc getuid,
 geteuid, getgid or getegid from a safe Tsonic function. Each accepts
@@ -436,8 +451,11 @@ and expose a readable EOF port with its saved status. A failure after
 a successful launch must transfer responsibility to a reaper before
 propagating. Never retry a successful launch.
 
-In common/child_process/system.rust.ts serialize signaling and waitpid
-for this child only. Store the mutex directly in the handle. Keep
+Keep the child state, monitor setup and file handoff shared by the
+local and service launchers in common/child_process/files.ts. Serialize
+signaling and waitpid for this child only. The local handle in
+common/child_process/system.rust.ts and the service handle in
+common/child_process/bridge.ts each own their child's mutex directly. Keep
 command setup and the OS monitor in the provider. Pass each environment
 entry to the common splitter. During monitor setup let common record early
 completion before constructing an EOF port. Common is the sole reaper. Check with WNOHANG before a
@@ -609,7 +627,7 @@ retry, unwind or enter generated code in the handler. Use SA_RESTART,
 SA_ONSTACK and a full handler mask. Publish the writer with release
 ordering before sigaction. A failed syscall returns its OS error.
 
-In common/process/host.rust.ts validate 0 < number < 128 before indexing
+In common/process/subscriptions.ts validate 0 < number < 128 before indexing
 or calling install. The OS rejects uncatchable numbers. Serialize
 registration with a process slot and mutex. In process/signals.ts
 open, drain, install and restore the native stream pair on request. Keep
@@ -1072,7 +1090,7 @@ kernel has no remaining child to reap. A different pid, a zero
 blocking result or another error breaks the collection guarantee.
 The detached closure owns only the pid and cannot return a failure.
 Catch at the abandoned collection boundary and terminate with an
-explanation through failure.damaged in system/host. Use the same
+explanation through damaged in platform:diagnostics. Use the same
 boundary synchronously if the thread cannot start. Leave ordinary
 nonblocking errors, including ECHILD, visible to the live owner.
 
@@ -1227,3 +1245,11 @@ and memory checks on a real Mac remain open.
 The attributed declarations in `src/threads.ts` provide the dedicated handle, start and
 join declared in the [shared contract](../../../common/design/LLD-tasks.md#writer-contract).
 Applications use [`common:threads`](../../../common/README.md#running-work-on-another-thread). The writer uses Rust's thread builder for each dedicated start. A pooled job runs on the executor worker pool.
+
+In src/native/threads.rs dedicated start consumes one Send + 'static
+FnOnce returning Result<(), Failure>. Run the job inside the native
+panic boundary. Always call endthread after the job returns, on success
+and failure. A failure of endthread supersedes the job failure just as
+a failing finally does. Preserve that result in the existing join handle.
+The generated adapter owns the rejection path of a failed spawn.
+Test a successful job and a failing job with a failing slot retirement.

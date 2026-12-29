@@ -3,10 +3,12 @@ import { Id } from "../../base/identity/id.js";
 import { PairIndex } from "../../base/identity/pair-index.js";
 import { Table } from "../../base/identity/table.js";
 import { TextIndex } from "../../base/text/text-index.js";
-import { issueLINK01, issueLINK07 } from "../../diagnostics/codes.js";
+import { issueLINK01, issueLINK07, issueLINK09 } from "../../diagnostics/codes.js";
 import { Finding } from "../../diagnostics/finding.js";
 import { type borrow, Error, type ImplicitlyCopyable, type mut, type uint32 } from "../../platform/core.js";
 import { libraryReservation, type ModuleId } from "../../source/project.js";
+import { appendRow, createList, editRow, type List, rowAt } from "../../platform/list.js";
+import { TargetSet } from "../../source/catalog.js";
 import type { Span } from "../../source/span.js";
 
 // What an import asks for: a logical path in its own package, or the name of a library.
@@ -48,6 +50,7 @@ export class ModulePaths {
     private files: PairIndex;
     private libraries: PairIndex;
     private rows: Arena<Address>;
+    private offered: List<TargetSet>;
     private answers: Table<Address, Answer | null>;
 
     constructor() {
@@ -57,6 +60,7 @@ export class ModulePaths {
         this.files = new PairIndex();
         this.libraries = new PairIndex();
         this.rows = new Arena<Address>();
+        this.offered = createList<TargetSet>();
         this.answers = new Table<Address, Answer | null>();
     }
 
@@ -77,11 +81,19 @@ export class ModulePaths {
         }
         // A reserved name has its final answer before any round can supply one.
         const reason = address.library ? libraryReservation(address.text) : null;
+        appendRow(this.offered, new TargetSet());
         this.answers.append(reason === null ? null : new Answer(null, reason, false, 0));
         return this.rows.add(address);
     }
 
     // False if there is an answer already that this one contradicts.
+    offer(this: mut<ModulePaths>, id: AddressId, name: string): boolean {
+        return editRow(this.offered, id.position).add(name);
+    }
+    targets(id: AddressId): borrow<TargetSet, this> {
+        return rowAt(this.offered, id.position);
+    }
+
     connect(this: mut<ModulePaths>, id: AddressId, module: ModuleId, round: uint32): boolean {
         const prior = this.answers.at(id);
         if (prior === null) {
@@ -119,6 +131,9 @@ export class ModulePaths {
         const answer = this.answers.at(id);
         if (answer !== null && answer.several) {
             return Finding.ambiguous(site, written, answer.reason, null);
+        }
+        if (answer !== null && answer.reason !== null && this.targets(id).listed() !== "") {
+            return Finding.explainedName(issueLINK09, site, written, answer.reason, null);
         }
         if (!this.rows.at(id).library) {
             return Finding.named(issueLINK01, site, written, null);

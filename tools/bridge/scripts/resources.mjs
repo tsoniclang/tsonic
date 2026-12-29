@@ -51,7 +51,7 @@ export function resourceTypes(options, entries, exports, manifest, read) {
             throw Error(request.retire + " automatic retirement must not fail");
         }
         const { kind, code, message } = request.closed ?? {};
-        if (typeof kind !== "string" || typeof message !== "string" || typeof code !== "string") {
+        if (!Number.isInteger(kind) || typeof message !== "string" || typeof code !== "string") {
             throw Error(request.retire + " missing closed-resource failure");
         }
         map.set(type.id, {
@@ -129,8 +129,8 @@ export function resourceDefinitions(resources, info) {
     const lines = ["const KINDS: u64 = " + resources.length + ";"];
     for (const owner of resources) {
         const { kind, code, message } = owner.closed;
-        const ordinal = info?.names.indexOf(kind) ?? -1;
-        if (ordinal < 0) {
+        const ordinal = kind;
+        if (!info || ordinal < 0 || ordinal > info.lastKind) {
             throw Error(owner.retire + " invalid failure kind " + kind);
         }
         const storage = owner.nativeOwner
@@ -163,7 +163,7 @@ export function tokenClass(type, local, retire) {
               "    }",
           ];
     return [
-        "export class " + type.label + (type.implicit ? " implements " + local("ImplicitlyCopyable") : "") + " {",
+        "export class " + type.label + (type.implicit ? " implements " + local("Copy") : "") + " {",
         "    readonly slot: uint64;",
         "    readonly turn: uint64;",
         "    constructor(slot: uint64, turn: uint64) {",

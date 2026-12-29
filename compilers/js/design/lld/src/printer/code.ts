@@ -1,0 +1,55 @@
+import { design } from "../../design.js";
+import type { Id } from "@base/identity/id";
+import { type mut, type uint32 } from "@platform/core";
+import type { Binding } from "../tree/binding.js";
+import type { Block } from "../tree/block.js";
+import { type Expression } from "../tree/expression.js";
+import type { ClassItem } from "../tree/module.js";
+import type { Routine } from "../tree/routine.js";
+import type { Tree } from "../tree/tree.js";
+import { Names } from "./names.js";
+import { Writer } from "./writer.js";
+
+export class Code {
+    names: Names;
+    out: Writer;
+
+    constructor(tree: Tree) {
+        design();
+    }
+
+    declare(this: mut<Code>, binding: Id<Binding>): void {
+        design();
+    }
+    name(this: mut<Code>, binding: Id<Binding>): void {
+        design();
+    }
+
+    note(this: mut<Code>, binding: Id<Binding>, line: boolean): void {
+        design();
+    }
+
+    expression(this: mut<Code>, id: Id<Expression>, least: uint32): void {
+        design();
+    }
+
+    classItem(this: mut<Code>, item: ClassItem): void {
+        design();
+    }
+
+    routine(this: mut<Code>, routine: Routine): void {
+        design();
+    }
+
+    block(this: mut<Code>, block: Block): void {
+        design();
+    }
+
+    constant(this: mut<Code>, binding: Id<Binding>, value: Id<Expression>): void {
+        design();
+    }
+
+    evaluate(this: mut<Code>, value: Id<Expression>): void {
+        design();
+    }
+}

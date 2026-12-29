@@ -3,7 +3,7 @@ import { execFileSync, spawnSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import test from "node:test";
-import { providerProject } from "../support/project.mjs";
+import { providerProject, sdkTargets } from "../support/project.mjs";
 
 const { shutdown } = await import(
     new URL("../../../cli/command/test/shutdown.mjs", import.meta.resolve("@tsonic/host/build"))
@@ -11,15 +11,14 @@ const { shutdown } = await import(
 
 function trace({ source, trace, code, error }) {
     const cwd = providerProject(source, [
-        ["node-csharp", process.env.TSONIC_NODE_CSHARP ?? resolve("../../libs/modules/node/native")],
-        ["globals-csharp", process.env.TSONIC_GLOBALS_CSHARP ?? resolve("../../libs/modules/js/native")],
+        ["node-native", process.env.TSONIC_NODE_NATIVE ?? resolve("../../libs/modules/node/native")],
+        ["globals-native", process.env.TSONIC_GLOBALS_NATIVE ?? resolve("../../libs/modules/js/native")],
     ]);
     const options = { cwd, timeout: 90000, encoding: "utf8" };
-    execFileSync("dotnet", ["restore", "Example.csproj", "--disable-parallel"], options);
     execFileSync(process.execPath, [resolve(process.env.TSONIC_CSHARP_COMMAND), "build"], options);
     execFileSync(
         "dotnet",
-        ["build", "Example.csproj", "-c", "Release", "--no-restore", "--disable-build-servers"],
+        ["build", "Example.csproj", "-c", "Release", "--no-restore", "--disable-build-servers", ...sdkTargets(cwd)],
         options,
     );
     const run = spawnSync("dotnet", ["bin/Release/net11.0/Example.dll"], { ...options, timeout: 15000 });
@@ -46,7 +45,8 @@ for (const departure of ["break;", 'throw new Error("body");']) {
         trace({
             code: 0,
             trace: "start\nitem\nchild\nend\ncleanup\n",
-            source: `import { appendFileSync } from "node:fs";
+            source: `import { AsyncSequence } from "lang:sequences";
+import { appendFileSync } from "node:fs";
 import { setImmediate } from "node:timers/promises";
 async function child(): Task<void> {
     appendFileSync("trace","start\\n");
@@ -113,7 +113,7 @@ class Rows {
 }
 type Value = Leaf | Rows;
 function count(v:Value):uint32 {
-    if (is<Rows>(v)) return v.items.count;
+    if (is<Rows>(v)) return v.items.len();
     return 0;
 }
 export function main():void {

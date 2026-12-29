@@ -207,6 +207,8 @@ export class Frame {
     private ends: Uint32Vector;
     // The fields of the frame of a body that waits.
     fields: FrameFields;
+    private partial: Uint32Vector;
+    private components: IdList<Expression>;
     // The operation that is translated.
     current: OperationId;
     // By slot: one more than the expression that stands for it, or zero.
@@ -217,8 +219,8 @@ export class Frame {
     private statements: IdList<Statement>;
     private regions: List<ProtectedRegion>;
     private declarations: IdList<Statement>;
-    // A text can be lent in several branches. Its String has one place in the enclosing body.
-    private texts: PairIndex;
+    // Several branches can lend the same constant. Share one typed place per activation.
+    private constants: PairIndex;
     private first: IdList<Statement>;
     private cells: IdList<Statement>;
     // Where the statements and the open expressions of each open block begin.
@@ -248,6 +250,8 @@ export class Frame {
         this.reads = new IdList<Binding>();
         this.ends = new Uint32Vector(slots);
         this.fields = new FrameFields(slots);
+        this.partial = zeros(0);
+        this.components = new IdList<Expression>();
         this.current = new Id<OperationRow>(0);
         this.variables = zeros(slots);
         this.spaces = zeros(slots);
@@ -255,7 +259,7 @@ export class Frame {
         this.statements = new IdList<Statement>();
         this.regions = createList<ProtectedRegion>();
         this.declarations = new IdList<Statement>();
-        this.texts = new PairIndex();
+        this.constants = new PairIndex();
         this.first = new IdList<Statement>();
         this.cells = new IdList<Statement>();
         this.starts = new Uint32Vector(0xffff_ffff);
@@ -332,6 +336,29 @@ export class Frame {
 
     settle(this: mut<Frame>, slot: SlotId, value: ExpressionId): void {
         this.variables.replace(slot.position, value.position + 1);
+    }
+
+    // From Begin until Complete, a non-contiguous construction owns each field independently.
+    beginFields(this: mut<Frame>, slot: SlotId): void {
+        if (this.partial.count() === 0) {
+            this.partial = zeros(this.variables.count());
+        }
+        this.partial.replace(slot.position, this.components.count() + 1);
+    }
+
+    reserveField(this: mut<Frame>, type: Id<Type>): void {
+        const binding = this.link.tree.bindings.add(new Binding(null));
+        this.statement(new Variable(binding, type, null));
+        this.components.append(reference(this.link.tree, binding));
+    }
+
+    component(slot: SlotId, position: uint32): ExpressionId | null {
+        const start: uint32 = this.partial.count() === 0 ? 0 : this.partial.at(slot.position);
+        return start === 0 ? null : this.components.at(start - 1 + position);
+    }
+
+    finishFields(this: mut<Frame>, slot: SlotId): void {
+        this.partial.replace(slot.position, 0);
     }
 
     // Gives a slot a variable that holds this.
@@ -530,13 +557,13 @@ export class Frame {
     }
 
     // A loan can outlive the branch that chose it and the step that computed it.
-    textPlace(this: mut<Frame>, id: ConstantId, type: Id<Type>, value: ExpressionId): ExpressionId {
-        const known = this.texts.lookup(id.position, 0);
+    constantPlace(this: mut<Frame>, id: ConstantId, type: Id<Type>, value: ExpressionId): ExpressionId {
+        const known = this.constants.lookup(id.position, 0);
         if (known !== null) {
             return new Id<Expression>(known);
         }
-        const place = this.enclosing("text", type, value);
-        this.texts.insert(id.position, 0, place.position);
+        const place = this.enclosing("constant", type, value);
+        this.constants.insert(id.position, 0, place.position);
         return place;
     }
 

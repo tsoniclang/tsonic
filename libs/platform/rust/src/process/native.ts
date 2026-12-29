@@ -1,7 +1,8 @@
+import { Send, Sync } from "lang:capabilities";
 import { drop } from "lang:classes";
 import { UnsafeCell, enclose, access } from "lang:cell";
 import { Lock } from "../threads";
-import { unsafe } from "lang:unsafe";
+import { Unsafe, unsafe } from "lang:unsafe";
 import { Error as IoError } from "std::io";
 import { zeroed } from "std::mem";
 import {
@@ -124,7 +125,8 @@ class Attributes {
     }
 }
 
-export class TerminalState {
+// One nonrecursive grant guards the plain attributes. No borrow survives leave or reaches final restoration.
+export class TerminalState implements Unsafe<Send>, Unsafe<Sync> {
     private readonly lock: Lock;
     private readonly attributes: UnsafeCell<Attributes>;
 

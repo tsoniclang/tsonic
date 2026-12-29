@@ -1,13 +1,14 @@
 {
-  "rule": "JS 2 `2.1 and `9. Preserve packed class values in a worker lock without exposing a native layout",
+  "rule": "JS 5 §10. A lock protects a packed payload. Read and assign an unaligned field by value without disturbing either neighbor.",
   "arguments": [
     "build"
   ],
   "files": {
     "launch1.mjs": "import { Worker } from \"node:worker_threads\";\nnew Worker(new URL(\"./run1.mjs\", import.meta.url));\n",
-    "main.ts": "import { Mutex } from \"lang:threads\";\nimport { attr, packed, align } from \"lang:attributes\";\nimport { Plain } from \"lang:capabilities\";\nattr(packed(2), align(8));\nclass Account implements Plain {\n    tag: uint8;\n    balance: uint128;\n    tail: uint8;\n    constructor(initial: uint128) {\n        this.tag = 31;\n        this.balance = initial;\n        this.tail = 97;\n    }\n}\n\nexport function open(initial: uint128): Mutex<Account> {\n    return new Mutex<Account>(new Account(initial));\n}\n\nexport function pay(account: Mutex<Account>, amount: uint128): void {\n    using guard = account.lock();\n    guard.value.balance -= amount;\n}\n\nexport function available(account: Mutex<Account>): uint128 {\n    using guard = account.lock();\n    if (guard.value.tag !== 31 || guard.value.tail !== 97) throw new Error(\"Damaged neighbor\");\n    return guard.value.balance;\n}\n",
+    "main.ts": "import { Mutex } from \"common:mutex\";\nimport { attr, packed, align } from \"lang:attributes\";\nimport { Plain } from \"lang:capabilities\";\nattr(packed(2), align(8));\nclass Account implements Plain {\n    tag: uint8;\n    balance: uint128;\n    tail: uint8;\n    constructor(initial: uint128) {\n        this.tag = 31;\n        this.balance = initial;\n        this.tail = 97;\n    }\n}\n\nexport function open(initial: uint128): Mutex<Account> {\n    return new Mutex<Account>(new Account(initial));\n}\n\nexport function pay(account: Mutex<Account>, amount: uint128): void {\n    let guard = account.lock();\n    const balance = guard.value.balance;\n    guard.value.balance = balance - amount;\n}\n\nexport function available(account: Mutex<Account>): uint128 {\n    let guard = account.lock();\n    if (guard.value.tag !== 31 || guard.value.tail !== 97) throw new Error(\"Damaged neighbor\");\n    return guard.value.balance;\n}\n",
     "run1.mjs": "import assert from \"node:assert/strict\";\nimport * as api from \"./out/@entry\";\n\nconst initial = 0x123456789abcdef0fedcba9876543210n;\nconst account = api.open(initial);\nassert.equal(api.available(account), initial);\nconst amount = (1n << 64n) + 5n;\napi.pay(account, amount);\nassert.equal(api.available(account), initial - amount);\napi.pay(account, initial - amount);\nassert.equal(api.available(account), 0n);\n",
-    "tsonic.json": "{\"targets\":{\"js\":{\"worker\":true,\"exports\":{\"main.ts\":[\"open\",\"pay\",\"available\"]}}},\"source\":\".\",\"output\":\"out\"}"
+    "tsonic.json": "{\"targets\":{\"js\":{\"worker\":true,\"exports\":{\"main.ts\":[\"open\",\"pay\",\"available\"]}}},\"source\":\".\",\"output\":\"out\"}",
+    "package.json": "{\"type\":\"module\",\"private\":true,\"dependencies\":{\"@tsonic/common\":\"*\"}}"
   },
   "runs": [
     {
@@ -57,7 +58,13 @@
           "takeBack": []
         }
       ],
-      "bindings": []
+      "bindings": [
+        {
+          "id": "553df4f8a1635a1bf13b4893251f0eed",
+          "name": "constructor",
+          "specifier": "@tsonic/platform-js/src/native/threads.js"
+        }
+      ]
     },
     "runs": [
       {

@@ -1,3 +1,5 @@
+import { caseApi } from "../support/adapter.mjs";
+import { emitUniform } from "../support/boundary/frame.mjs";
 import assert from "node:assert/strict";
 import test from "node:test";
 import * as api from "@tsonic/rust";
@@ -5,50 +7,60 @@ import { shared } from "../support/adapter.mjs";
 import { application, build as compile, execute, heap, runClient } from "../support/build.mjs";
 
 const { build } = await shared("current.mjs");
-const { limits } = await shared("read.mjs");
+const { limits, projectOf } = await shared("read.mjs");
 
 function input(module, text) {
     const path = module + ".ts";
     return { instance: "app", module, logical: path, path, text, bytes: Buffer.from(text) };
 }
 
-function networkProject() {
-    const edge = input(
-        "edge",
-        `
-        export declare class NetworkRow {}
-        export declare function networkSnapshot(): NetworkRow[];
-        export declare function inspect(row: NetworkRow): boolean;
-        export declare function consume(rows: owned<NetworkRow[]>): uint32;
-    `,
+function edgeProject(entry, items, library = true) {
+    return build(
+        api,
+        projectOf({
+            ambient: { app: ["lang:all"], sys: ["lang:all"] },
+            modules: [entry],
+            roots: [["app", "entry"]],
+            library,
+            maps: [["app", "edge", ["sys", "edge"]]],
+            libraries: [{ instance: "sys", module: "edge", native: "edge", content: "1", items }],
+            limits,
+        }),
     );
+}
+
+function nativeClass(name, header, facts, members = []) {
+    return { name, id: "edge#" + name, text: "export declare class " + header, facts, members };
+}
+
+function networkProject() {
     const effect = { fails: false, requires: "nothing", thread: "any" };
-    edge.named = [
-        { name: "NetworkRow", id: "edge#NetworkRow", facts: { category: "owner", release: "platform" } },
-        ...["networkSnapshot", "inspect", "consume"].map(name => ({
+    const edge = [
+        nativeClass("NetworkRow", "NetworkRow", { category: "owner", release: "platform" }),
+        ...[
+            ["network_snapshot", "(): NetworkRow[];", []],
+            ["inspect", "(row: NetworkRow): boolean;", [{ escapes: "no" }]],
+            ["consume", "(rows: owned<NetworkRow[]>): uint32;", [{}]],
+        ].map(([name, signature, inputs]) => ({
             name,
             id: "edge#" + name,
-            facts: {
-                ...effect,
-                inputs: name === "networkSnapshot" ? [] : [name === "inspect" ? { escapes: "no" } : {}],
-            },
+            text: "export declare function " + name + signature,
+            facts: { ...effect, inputs },
         })),
     ];
     const entry = input(
         "entry",
         `
-        import { networkSnapshot, inspect, consume } from "./edge";
+        import { network_snapshot, inspect, consume } from "edge";
         export function networkInterfaces(pass: boolean): uint32 {
-            const rows = networkSnapshot();
+            const rows = network_snapshot();
             if (inspect(rows[0])) return 0;
             if (pass) return consume(move(rows));
             return 4096;
         }
     `,
     );
-    const result = api.checkSource(
-        build(api, { modules: [entry, edge], roots: [["app", "entry"]], library: true, maps: [], limits }),
-    );
+    const result = api.checkSource(edgeProject(entry, edge));
     assert.ok(result.program, JSON.stringify(result.diagnostics));
     const options = api.createOptions();
     api.selectEntry(options, 0);
@@ -56,7 +68,7 @@ function networkProject() {
     // implementation of the runtime's Release trait compile errors.
     api.linkClass(options, "edge#NetworkRow", "std::sync::Once");
     for (const [name, values] of [
-        ["networkSnapshot", ["direct"]],
+        ["network_snapshot", ["direct"]],
         ["inspect", ["&", "direct"]],
         ["consume", ["vec(direct)", "direct"]],
     ]) {
@@ -66,7 +78,7 @@ function networkProject() {
         }
         api.linkNeeds(options, "none", null, null, "safe");
     }
-    const { project, diagnostic } = api.emitRust(result.program, options);
+    const { project, diagnostic } = emitUniform(result.program, options);
     assert.equal(diagnostic, null, JSON.stringify(diagnostic));
     return project;
 }
@@ -77,7 +89,7 @@ test("networkInterfaces owns the native rows in the original allocation", () => 
 mod native {
     use std::sync::{Once, atomic::{AtomicUsize, Ordering::Relaxed}};
     static ADDRESS: AtomicUsize = AtomicUsize::new(0);
-    pub fn networkSnapshot() -> Vec<Once> {
+    pub fn network_snapshot() -> Vec<Once> {
         let rows: Vec<_> = (0..4096).map(|_| Once::new()).collect();
         ADDRESS.store(rows.as_ptr().addr(), Relaxed);
         rows
@@ -96,7 +108,7 @@ mod native {
         `
 ${heap}
 fn main() {
-    tsonic_runtime::start::enter(|| {
+    library::case_driver::finish(async {
         check();
         Ok(())
     }).unwrap();
@@ -154,7 +166,7 @@ function deque(source, { fixed = false, borrowed = false } = {}) {
     const entry = input("entry", source);
     const libraries = [{ instance: "sys", module: "lib", native: "Lib", content: "1", items }];
     const checked = api.checkSource(
-        build(api, {
+        build(caseApi, {
             modules: [entry],
             roots: [["app", "entry"]],
             library: true,
@@ -179,10 +191,11 @@ function deque(source, { fixed = false, borrowed = false } = {}) {
         }
         api.linkNeeds(options, "none", null, null, "safe");
     }
-    return api.emitRust(checked.program, options);
+    return emitUniform(checked.program, options);
 }
 
 const camera = `
+import { drop } from "lang:classes";
 import { Deque, note } from "lib";
 class Camera {
     n: int32;
@@ -228,6 +241,7 @@ for (const fixed of [false, true]) {
         refusesRetained(
             `
 import { Deque } from "lib";
+import { Sequence } from "lang:sequences";
 function* items(n: owned<int32>): Sequence<int32> {
     try { yield n; } finally { if (n < 0) throw new Error("close"); }
 }
@@ -268,47 +282,46 @@ mod provider {
     pub fn push(d: &mut Deque<i32>, n: i32) { d.push(n); }
     pub fn pop(d: &mut Deque<i32>) -> Option<i32> { d.pop() }
 }`;
-    runClient(
-        project,
-        "fn main() { assert_eq!(tsonic_runtime::start::finish(async { library::run() }).unwrap(), 42); }",
-    );
+    runClient(project, "fn main() { assert_eq!(library::run(), 42); }");
 });
 
 test("only the native invocation receives the UTF-8 premise", () => {
-    const edge = input("edge", "export declare function textOf(bytes: uint8[]): string;");
     const facts = {
         fails: false,
         thread: "any",
         requires: { text: "The input is valid UTF-8." },
         inputs: [{ escapes: "no" }],
     };
-    edge.named = [{ name: "textOf", id: "edge#textOf", facts }];
+    const edge = [
+        { name: "textOf", id: "edge#textOf", text: "export declare function textOf(bytes: uint8[]): string;", facts },
+    ];
     const entry = input(
         "entry",
         `
-        import { textOf } from "./edge";
+        import { unsafe } from "lang:unsafe";
+        import { textOf } from "edge";
         export function main(): void {
             const bytes: uint8[] = [65, 66];
             const text = unsafe(() => textOf(bytes));
             if (text !== "AB") throw new Error("conversion");
         }`,
     );
-    const source = { modules: [entry, edge], roots: [["app", "entry"]], library: false, maps: [], limits };
-    const checked = api.checkSource(build(api, source));
+    const checked = api.checkSource(edgeProject(entry, edge, false));
     assert.ok(checked.program, JSON.stringify(checked.diagnostics));
     const options = api.createOptions();
-    api.linkFunction(options, "edge#textOf", "std::str::from_utf8_unchecked");
+    api.linkFunction(options, "edge#textOf", "alloc::str::from_utf8_unchecked");
     api.linkValue(options, "&");
     api.linkValue(options, "copy-str");
     api.linkNeeds(options, "none", null, null, "unsafe");
-    const { project, diagnostic } = api.emitRust(checked.program, options);
+    const { project, diagnostic } = emitUniform(checked.program, options);
     assert.equal(diagnostic, null);
     const text = project.files.find(file => file.path === "main.rs").text;
     assert.match(
         text,
         /match \([^)]*,\) \{ \(input0,\) => \/\/ SAFETY: source caller acknowledges "The input is valid UTF-8\."/,
     );
-    assert.match(text, /unsafe \{ std::str::from_utf8_unchecked\(input0\) \}/);
+    assert.match(text, /extern crate alloc;/);
+    assert.match(text, /unsafe \{ alloc::str::from_utf8_unchecked\(input0\) \}/);
     assert.doesNotMatch(text, /pub use ts0_native_|unsafe fn external_/);
     const folder = application(project);
     const result = execute(folder, compile(folder, false), []);
@@ -320,20 +333,21 @@ test("pointer-sized fields preserve their width and sign in both directions", ()
         ["uint64", "usize", "isize"],
         ["int64", "isize", "usize"],
     ]) {
-        const edge = input("edge", `export declare class Record implements Copy { length: ${source}; }`);
-        edge.named = [{ name: "Record", id: "edge#Record", facts: { category: "value" } }];
+        const edge = [
+            nativeClass("Record", "Record implements Copy", { category: "value" }, [
+                { id: "recordLength", text: `length: ${source};` },
+            ]),
+        ];
         const entry = input(
             "entry",
-            `import { Record } from "./edge";
+            `import { Record } from "edge";
             export function run(x: mut<Record>, n: ${source}): ${source} {
                 const first = x.length;
                 x.length = n;
                 return first;
             }`,
         );
-        const checked = api.checkSource(
-            build(api, { modules: [entry, edge], roots: [["app", "entry"]], library: true, maps: [], limits }),
-        );
+        const checked = api.checkSource(edgeProject(entry, edge));
         assert.ok(checked.program, JSON.stringify(checked.diagnostics));
         function emit(width) {
             const options = api.createOptions();
@@ -341,7 +355,7 @@ test("pointer-sized fields preserve their width and sign in both directions", ()
             api.linkClass(options, "edge#Record", "native::Record");
             api.linkTrait(options, "edge#Record", "core::marker::Copy");
             api.linkField(options, "edge#Record", "length", "length", width);
-            return api.emitRust(checked.program, options);
+            return emitUniform(checked.program, options);
         }
         assert.equal(emit(other).diagnostic.code, "RUST_LINK");
         const { project, diagnostic } = emit(storage);
@@ -354,28 +368,21 @@ test("pointer-sized fields preserve their width and sign in both directions", ()
 });
 
 test("public bindings identify foreign owners independently of class names", () => {
-    const edge = input(
-        "edge",
-        `
-        export declare class Token {}
-        export declare class Counter implements Copy { n: int32; }
-    `,
-    );
-    edge.named = [
-        { name: "Token", id: "edge#Token", facts: { category: "owner", release: "platform" } },
-        { name: "Counter", id: "edge#Counter", facts: { category: "value" } },
+    const edge = [
+        nativeClass("Token", "Token", { category: "owner", release: "platform" }),
+        nativeClass("Counter", "Counter implements Copy", { category: "value" }, [
+            { id: "counterN", text: "n: int32;" },
+        ]),
     ];
     const entry = input(
         "entry",
         `
-        import { Token, Counter } from "./edge";
+        import { Token, Counter } from "edge";
         export type Ticket = Token;
         export function transfer(x: owned<Ticket>, c: Counter): Token { return move(x); }
     `,
     );
-    const checked = api.checkSource(
-        build(api, { modules: [entry, edge], roots: [["app", "entry"]], library: true, maps: [], limits }),
-    );
+    const checked = api.checkSource(edgeProject(entry, edge));
     assert.ok(checked.program, JSON.stringify(checked.diagnostics));
     const options = api.createOptions();
     api.selectEntry(options, 0);
@@ -383,11 +390,269 @@ test("public bindings identify foreign owners independently of class names", () 
     api.linkClass(options, "edge#Counter", "native::Counter");
     api.linkTrait(options, "edge#Counter", "core::marker::Copy");
     api.linkField(options, "edge#Counter", "n", "n", "direct");
-    const { project, diagnostic } = api.emitRust(checked.program, options);
+    const { project, diagnostic } = emitUniform(checked.program, options);
     assert.equal(diagnostic, null, JSON.stringify(diagnostic));
     const token = project.manifest.types.find(row => row.name === "Token");
     assert.equal(token.nativeOwner, true);
     assert.ok(token.aliases.includes("Ticket"));
     assert.equal(project.manifest.types.find(row => row.name === "Counter").nativeOwner, false);
     assert.match(project.manifest.exports[0].types[0], /Owned<tsonic_runtime::Native</);
+});
+
+function workerProject(worker = "worker", retirement = false) {
+    const local = worker === "boxed-once";
+    const type = local ? "once<() => void>" : "once<() => void> & Send";
+    const entry = input(
+        "entry",
+        `
+        import { submit, note } from "edge";
+        import { Send } from "lang:capabilities";
+        import { drop } from "lang:classes";
+        type Job = ${type};
+        type Work = { run: Job };
+        class Ticket {
+            readonly fail: boolean;
+            constructor(fail: boolean) { this.fail = fail; }
+            @drop close(this: mut<Ticket>): void {
+                note(2);
+            }
+        }
+        ${
+            local
+                ? `
+        function chain(inner: owned<Job>): Job {
+            const wrapped: Job = move((): void => { inner(); });
+            return move(wrapped);
+        }`
+                : ""
+        }
+        function launch(work: owned<Work>, deep: boolean): void {
+            const { run } = move(work);
+            ${
+                local
+                    ? `
+            let pending = move(run);
+            const count: uint32 = deep ? 50000 : 1;
+            for (let index: uint32 = 0; index < count; index += 1) {
+                pending = chain(move(pending));
+            }
+            submit(move(pending));`
+                    : "submit(move(run));"
+            }
+        }
+        export function run(fail: boolean): void {
+            const ticket = new Ticket(fail);
+            launch({ run: move((): void => {
+                note(1);
+                if (!ticket.fail) { throw new Error("call"); }
+            }) }, fail);
+        }`,
+    );
+    const job =
+        local || retirement
+            ? { keeps: true, calls: ["later"], accepts: "native" }
+            : { executor: "fresh", accepts: "native", calls: ["later", "foreign"], keeps: true };
+    const edge = [
+        ["submit", "job: owned<" + type + ">", job],
+        ["note", "n: int32", {}],
+    ].map(([name, args, facts]) => ({
+        name,
+        id: "edge#" + name,
+        text: "export declare function " + name + "(" + args + "): void;",
+        facts: { fails: name === "submit", thread: "any", requires: "nothing", inputs: [facts] },
+    }));
+    const checked = api.checkSource(edgeProject(entry, edge));
+    assert.ok(checked.program, JSON.stringify(checked.issue ?? checked.diagnostics));
+    const options = api.createOptions();
+    api.selectEntry(options, 0);
+    for (const [name, mode, error] of [
+        ["submit", worker, "failure"],
+        ["note", "direct", "none"],
+    ]) {
+        api.linkFunction(options, "edge#" + name, "native::" + name);
+        api.linkValue(options, mode);
+        api.linkValue(options, "direct");
+        api.linkNeeds(options, error, null, null, "safe");
+    }
+    return emitUniform(checked.program, options);
+}
+
+test("a stored Send job is consumed on early completion or rejection and ends exactly once", () => {
+    const { project, diagnostic } = workerProject();
+    assert.equal(diagnostic, null, JSON.stringify(diagnostic));
+    project.files.find(file => file.path === "lib.rs").text += `
+pub mod native {
+    use std::sync::atomic::{AtomicI32, Ordering::SeqCst};
+    use tsonic_runtime::{Failure, Text};
+    pub static SEEN: AtomicI32 = AtomicI32::new(0);
+    pub static OUTCOME: std::sync::Mutex<Option<Result<(), Failure>>> = std::sync::Mutex::new(None);
+    pub fn note(n: i32) { SEEN.fetch_add(n, SeqCst); }
+    pub fn submit(job: impl FnOnce() -> Result<(), Failure> + Send + 'static) -> Result<(), Failure> {
+        if SEEN.load(SeqCst) < 0 {
+            return Err(Failure::new(Text::literal("refused"), "submit"));
+        }
+        let result = std::thread::spawn(job).join().unwrap();
+        *OUTCOME.lock().unwrap() = Some(result);
+        Ok(())
+    }
+}`;
+    runClient(
+        project,
+        `
+use library::native::SEEN;
+use std::sync::atomic::Ordering::SeqCst;
+fn main() {
+    for (before, fail, expected, after) in [(-10, false, "refused", -8), (-10, true, "refused", -8),
+                                             (0, false, "call", 3), (0, true, "", 3)] {
+        SEEN.store(before, SeqCst);
+        let launch = library::run(fail);
+        let accepted = library::native::OUTCOME.lock().unwrap().take();
+        assert_eq!(accepted.is_some(), before == 0);
+        assert_eq!(launch.is_ok(), before == 0);
+        let result = accepted.unwrap_or(launch);
+        if expected.is_empty() {
+            result.unwrap();
+        } else {
+            assert_eq!(result.unwrap_err().message().as_str(), expected);
+        }
+        assert_eq!(SEEN.load(SeqCst), after);
+    }
+}`,
+    );
+});
+
+test("a sendable retirement action without a worker contract cannot use a worker link", () => {
+    const { diagnostic } = workerProject("worker", true);
+    assert.equal(diagnostic.code, "RUST_LINK");
+    assert.match(JSON.stringify(diagnostic), /matching thread evidence|own execution/);
+});
+
+test("an ordinary native closure has no outcome path for a stored consuming job", () => {
+    const { diagnostic } = workerProject("once(direct)");
+    assert.equal(diagnostic.code, "RUST_LINK");
+});
+
+test("a boxed action preserves failure and discards 50000 nested jobs on one release stack", () => {
+    const { project, diagnostic } = workerProject("boxed-once");
+    assert.equal(diagnostic, null, JSON.stringify(diagnostic));
+    project.files.find(file => file.path === "lib.rs").text += `
+pub mod native {
+    use std::sync::atomic::{AtomicI32, Ordering::SeqCst};
+    use tsonic_runtime::Failure;
+    pub static SEEN: AtomicI32 = AtomicI32::new(0);
+    pub fn note(n: i32) { SEEN.fetch_add(n, SeqCst); }
+    type Retire = Box<dyn FnOnce() -> Result<(), Failure>>;
+    pub fn submit(job: Retire) -> Result<(), Failure> {
+        if SEEN.load(SeqCst) < 0 {
+            drop(job);
+            return Ok(());
+        }
+        job()
+    }
+}`;
+    runClient(
+        project,
+        `
+use library::native::SEEN;
+use std::sync::atomic::Ordering::SeqCst;
+fn main() {
+    SEEN.store(-10, SeqCst);
+    library::run(true).unwrap();
+    assert_eq!(SEEN.load(SeqCst), -8);
+    SEEN.store(0, SeqCst);
+    assert_eq!(library::run(false).unwrap_err().message().as_str(), "call");
+    assert_eq!(SEEN.load(SeqCst), 3);
+}`,
+    );
+});
+
+test("a bound on a type witness transfers no release duty until an owned value crosses", () => {
+    for (const mode of ["witness", "borrow", "owned"]) {
+        const value = mode !== "witness";
+        const moving = mode === "owned";
+        const parameter = moving ? "item: owned<T>" : value ? "item: T" : "";
+        const argument = moving ? "move(item)" : value ? "item" : "";
+        const entry = input(
+            "entry",
+            `
+            import { reserve } from "edge";
+            import { drop } from "lang:classes";
+            class Ticket {
+                live: boolean;
+                constructor() { this.live = true; }
+                @drop close(this: mut<Ticket>): void { this.live = false; }
+            }
+            export function run(): void {
+                ${value ? "const item = new Ticket();" : ""}
+                reserve<Ticket>(${argument});
+            }`,
+        );
+        const edge = {
+            name: "reserve",
+            id: "edge#reserve",
+            text: "export declare function reserve<T>(" + parameter + "): void;",
+            facts: {
+                fails: false,
+                requires: "nothing",
+                thread: "any",
+                types: [{ takes: "any" }],
+                inputs: value ? [moving ? {} : { escapes: "no" }] : [],
+            },
+        };
+        const checked = api.checkSource(edgeProject(entry, [edge]));
+        assert.ok(checked.program, mode + JSON.stringify(checked.issue ?? checked.diagnostics));
+        const options = api.createOptions();
+        api.selectEntry(options, 0);
+        api.linkFunction(options, edge.id, "native::reserve");
+        if (value) {
+            api.linkValue(options, moving ? "direct" : "&");
+        }
+        api.linkValue(options, "direct");
+        api.linkNeeds(options, "none", null, null, "safe");
+        api.linkActual(options, 0, 0, "'static");
+        const { diagnostic } = emitUniform(checked.program, options);
+        if (moving) {
+            assert.match(JSON.stringify(diagnostic), /needs planned release/);
+        } else {
+            assert.equal(diagnostic, null, mode);
+        }
+    }
+});
+
+test("a native Copy argument reads the value once and raw path segments keep their identity", () => {
+    const edge = [
+        nativeClass("Token", "Token implements Copy", { category: "value" }),
+        {
+            name: "peek",
+            id: "edge#peek",
+            text: "export declare function peek(item: Token): int32;",
+            facts: { fails: false, thread: "any", requires: "nothing", inputs: [{ escapes: "no" }] },
+        },
+    ];
+    const entry = input(
+        "entry",
+        'import { Token, peek } from "edge"; export function run(t: Token): int32 { return peek(t); }',
+    );
+    const checked = api.checkSource(edgeProject(entry, edge));
+    assert.ok(checked.program, JSON.stringify(checked.issue ?? checked.diagnostics));
+    const options = api.createOptions();
+    api.selectEntry(options, 0);
+    api.linkClass(options, "edge#Token", "crate::native::loop::Token");
+    api.linkTrait(options, "edge#Token", "core::marker::Copy");
+    api.linkFunction(options, "edge#peek", "crate::native::loop::match");
+    api.linkValue(options, "direct");
+    api.linkValue(options, "direct");
+    api.linkNeeds(options, "none", null, null, "safe");
+    const { project, diagnostic } = emitUniform(checked.program, options);
+    assert.equal(diagnostic, null, JSON.stringify(diagnostic));
+    const root = project.files.find(file => file.path === "lib.rs");
+    assert.doesNotMatch(root.text, /extern crate alloc/);
+    root.text += `
+pub mod native {
+    pub mod r#loop {
+        #[derive(Clone, Copy)] pub struct Token(pub i32);
+        pub fn r#match(item: Token) -> i32 { item.0 }
+    }
+}`;
+    runClient(project, "fn main() { assert_eq!(library::run(&library::native::r#loop::Token(27)), 27); }");
 });

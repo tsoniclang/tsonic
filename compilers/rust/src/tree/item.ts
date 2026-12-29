@@ -18,13 +18,11 @@ export class Module implements ImplicitlyCopyable {
 }
 
 export class Start implements ImplicitlyCopyable {
-    readonly mode: string;
     readonly fails: boolean;
     readonly module: string;
     readonly name: string;
 
-    constructor(module: string, name: string, fails: boolean, mode: string) {
-        this.mode = mode;
+    constructor(module: string, name: string, fails: boolean) {
         this.fails = fails;
         this.module = module;
         this.name = name;
@@ -32,14 +30,10 @@ export class Start implements ImplicitlyCopyable {
 }
 
 export class Gate implements ImplicitlyCopyable {
-    readonly contract: boolean;
-    readonly site: string | null;
     readonly waits: boolean;
     readonly mode: string;
     readonly release: uint32;
-    constructor(site: string | null, waits: boolean, mode: string, release: uint32, contract: boolean) {
-        this.contract = contract;
-        this.site = site;
+    constructor(waits: boolean, mode: string, release: uint32) {
         this.waits = waits;
         this.mode = mode;
         this.release = release;
@@ -52,7 +46,10 @@ export class Boundary implements ImplicitlyCopyable {
     readonly changes: boolean;
     readonly fails: boolean;
 
-    constructor(output: Type, changes: boolean, fails: boolean, gate: Gate) {
+    readonly executor: boolean;
+
+    constructor(output: Type, changes: boolean, fails: boolean, gate: Gate, executor: boolean) {
+        this.executor = executor;
         this.gate = gate;
         this.output = output;
         this.changes = changes;
@@ -99,6 +96,7 @@ export class NativeDrop implements ImplicitlyCopyable {
 }
 
 export class Cleanup implements ImplicitlyCopyable {
+    group: uint32 | null;
     readonly actions: Block;
     readonly fails: boolean;
 
@@ -106,6 +104,7 @@ export class Cleanup implements ImplicitlyCopyable {
     readonly changes: boolean;
     readonly executor: string | null;
     constructor(actions: Block, fails: boolean, recursive: boolean, changes: boolean, executor: string | null) {
+        this.group = null;
         this.executor = executor;
         this.changes = changes;
         this.recursive = recursive;
@@ -140,15 +139,6 @@ export class StructForm implements ImplicitlyCopyable {
     }
 }
 
-export class ThreadBound implements ImplicitlyCopyable {
-    readonly type: Type;
-    readonly send: boolean;
-    constructor(type: Type, send: boolean) {
-        this.type = type;
-        this.send = send;
-    }
-}
-
 export class StoredField implements ImplicitlyCopyable {
     readonly logical: uint32;
     readonly wrapper: string | null;
@@ -173,8 +163,6 @@ export class Packing implements ImplicitlyCopyable {
 
 export class Struct implements ImplicitlyCopyable {
     packing: Packing | null;
-    send: Run<ThreadBound> | null;
-    sync: Run<ThreadBound> | null;
     readonly name: string;
     readonly fields: Run<Type>;
     readonly attributes: Run<Mark> | null;
@@ -189,29 +177,11 @@ export class Struct implements ImplicitlyCopyable {
         attributes: Run<Mark> | null,
     ) {
         this.packing = null;
-        this.send = null;
-        this.sync = null;
         this.attributes = attributes;
         this.release = release;
         this.name = name;
         this.fields = fields;
         this.form = form;
-    }
-}
-
-export class Pattern implements ImplicitlyCopyable {
-    readonly index: uint32;
-    readonly text: string;
-    readonly lines: boolean;
-    readonly fold: boolean;
-    readonly dotAll: boolean;
-
-    constructor(index: uint32, text: string, lines: boolean, dotAll: boolean, fold: boolean) {
-        this.fold = fold;
-        this.index = index;
-        this.text = text;
-        this.lines = lines;
-        this.dotAll = dotAll;
     }
 }
 
@@ -230,24 +200,24 @@ export class StaticValue implements ImplicitlyCopyable {
     readonly type: Type;
     readonly value: Id<Expression>;
     readonly lazy: boolean;
-    readonly fixed: boolean;
 
-    constructor(index: uint32, type: Type, value: Id<Expression>, lazy: boolean, fixed: boolean) {
+    constructor(index: uint32, type: Type, value: Id<Expression>, lazy: boolean) {
         this.index = index;
         this.type = type;
         this.value = value;
         this.lazy = lazy;
-        this.fixed = fixed;
     }
 }
 
 export class NativeAlias implements ImplicitlyCopyable {
+    lifetime: boolean;
     scoped: boolean;
     readonly name: string;
     readonly path: string;
     readonly args: Run<Type>;
     constructor(name: string, path: string, args: Run<Type>) {
         this.scoped = false;
+        this.lifetime = false;
         this.name = name;
         this.path = path;
         this.args = args;
@@ -269,7 +239,6 @@ export type Item =
     | LoanEnum
     | StaticValue
     | Notice
-    | Pattern
     | Trait
     | Arrow
     | Enumeration
@@ -280,6 +249,7 @@ export type Item =
     | Export;
 
 export class Variant implements ImplicitlyCopyable {
+    job: uint32 | null;
     readonly name: string;
     readonly type: Type;
 
@@ -290,6 +260,7 @@ export class Variant implements ImplicitlyCopyable {
     readonly recursive: boolean;
     executor: boolean;
     constructor(name: string, type: Type, release: boolean, fails: boolean, recursive: boolean) {
+        this.job = null;
         this.executor = false;
         this.recursive = recursive;
         this.fails = fails;
@@ -300,16 +271,20 @@ export class Variant implements ImplicitlyCopyable {
 }
 
 export class LoanEnum implements ImplicitlyCopyable {
+    lifetime: boolean;
     readonly name: string;
     readonly arms: Run<Variant>;
 
     constructor(name: string, arms: Run<Variant>) {
+        this.lifetime = false;
         this.name = name;
         this.arms = arms;
     }
 }
 
 export class Enumeration implements ImplicitlyCopyable {
+    group: uint32 | null;
+    lifetime: boolean;
     readonly name: string;
     readonly arms: Run<Variant>;
     readonly copies: CopyForm;
@@ -320,6 +295,8 @@ export class Enumeration implements ImplicitlyCopyable {
 
     executor: string | null;
     constructor(name: string, arms: Run<Variant>, copies: CopyForm, releases: boolean, fails: boolean) {
+        this.group = null;
+        this.lifetime = false;
         this.executor = null;
         this.fails = fails;
         this.releases = releases;
@@ -331,18 +308,20 @@ export class Enumeration implements ImplicitlyCopyable {
 
 export class Supplier implements ImplicitlyCopyable {
     readonly name: string;
-    readonly tag: string;
+    readonly variant: string;
     readonly form: ArrowForm;
     readonly count: uint32;
-    constructor(name: string, tag: string, form: ArrowForm, count: uint32) {
+    constructor(name: string, variant: string, form: ArrowForm, count: uint32) {
         this.count = count;
         this.name = name;
-        this.tag = tag;
+        this.variant = variant;
         this.form = form;
     }
 }
 
 export class Arrow implements ImplicitlyCopyable {
+    firstCase: uint32;
+    afterCases: uint32;
     readonly name: string;
     readonly inputs: Run<Type>;
     readonly result: Type;
@@ -350,6 +329,8 @@ export class Arrow implements ImplicitlyCopyable {
     readonly form: ArrowForm;
     readonly suppliers: Run<Supplier>;
     constructor(name: string, inputs: Run<Type>, result: Type, form: ArrowForm, suppliers: Run<Supplier>) {
+        this.firstCase = 0;
+        this.afterCases = 0;
         this.suppliers = suppliers;
         this.form = form;
         this.name = name;
@@ -361,20 +342,19 @@ export class Arrow implements ImplicitlyCopyable {
 export class TraitCall implements ImplicitlyCopyable {
     readonly path: string;
     readonly effect: boolean | TaskStart;
-    readonly contract: boolean;
 
     readonly forwarded: boolean;
     readonly count: uint32;
-    constructor(path: string, effect: boolean | TaskStart, contract: boolean, forwarded: boolean, count: uint32) {
+    constructor(path: string, effect: boolean | TaskStart, forwarded: boolean, count: uint32) {
         this.count = count;
         this.forwarded = forwarded;
         this.path = path;
         this.effect = effect;
-        this.contract = contract;
     }
 }
 
 export class TraitMethod implements ImplicitlyCopyable {
+    borrowsSelf: boolean;
     readonly call: TraitCall | null;
     readonly inputs: Run<Type>;
     readonly result: Type;
@@ -382,6 +362,7 @@ export class TraitMethod implements ImplicitlyCopyable {
 
     readonly plain: boolean;
     constructor(call: TraitCall | null, inputs: Run<Type>, result: Type, receiver: string, plain: boolean) {
+        this.borrowsSelf = false;
         this.plain = plain;
         this.call = call;
         this.inputs = inputs;
@@ -391,6 +372,7 @@ export class TraitMethod implements ImplicitlyCopyable {
 }
 
 export class TraitEnd implements ImplicitlyCopyable {
+    group: uint32 | null;
     readonly releases: boolean;
     readonly fails: boolean;
     readonly walk: boolean;
@@ -399,6 +381,7 @@ export class TraitEnd implements ImplicitlyCopyable {
     readonly executor: string | null;
     forwards: boolean;
     constructor(releases: boolean, fails: boolean, walk: boolean, visit: boolean, executor: string | null) {
+        this.group = null;
         this.forwards = false;
         this.executor = executor;
         this.releases = releases;
@@ -415,14 +398,12 @@ export class Trait implements ImplicitlyCopyable {
     readonly end: TraitEnd;
     parents: Run<string> | null;
 
-    readonly trusted: boolean;
     send: boolean;
     sync: boolean;
-    constructor(name: string, concrete: Type | null, methods: Run<TraitMethod>, end: TraitEnd, trusted: boolean) {
+    constructor(name: string, concrete: Type | null, methods: Run<TraitMethod>, end: TraitEnd) {
         this.parents = null;
         this.send = false;
         this.sync = false;
-        this.trusted = trusted;
         this.name = name;
         this.concrete = concrete;
         this.methods = methods;
@@ -438,75 +419,5 @@ export class PublicName implements ImplicitlyCopyable {
         this.representation = representation;
         this.target = target;
         this.name = name;
-    }
-}
-
-export class DriverCall implements ImplicitlyCopyable {
-    readonly path: string;
-    readonly fails: boolean;
-
-    constructor(path: string, fails: boolean) {
-        this.path = path;
-        this.fails = fails;
-    }
-}
-
-export class DriverEntries implements ImplicitlyCopyable {
-    readonly enter: DriverCall;
-    readonly stop: DriverCall;
-    readonly port: DriverCall;
-    readonly post: DriverCall;
-    readonly run: DriverCall;
-
-    constructor(enter: DriverCall, stop: DriverCall, port: DriverCall, post: DriverCall, run: DriverCall) {
-        this.enter = enter;
-        this.stop = stop;
-        this.port = port;
-        this.post = post;
-        this.run = run;
-    }
-}
-
-export class Subscription implements ImplicitlyCopyable {
-    readonly current: DriverCall;
-    readonly subscribe: DriverCall;
-    readonly cancel: DriverCall;
-    readonly register: string;
-    readonly deliver: string;
-
-    constructor(current: DriverCall, subscribe: DriverCall, cancel: DriverCall, register: string, deliver: string) {
-        this.current = current;
-        this.subscribe = subscribe;
-        this.cancel = cancel;
-        this.register = register;
-        this.deliver = deliver;
-    }
-}
-
-export class WorkerEntries implements ImplicitlyCopyable {
-    readonly current: DriverCall;
-    readonly worker: DriverCall;
-
-    constructor(current: DriverCall, worker: DriverCall) {
-        this.current = current;
-        this.worker = worker;
-    }
-}
-
-export class Driver implements ImplicitlyCopyable {
-    pool: WorkerEntries | null;
-    readonly entries: DriverEntries;
-    readonly port: string;
-    readonly resume: string;
-    readonly end: string;
-    readonly subscription: Subscription | null;
-
-    constructor(entries: DriverEntries, port: string, resume: string, end: string, subscription: Subscription | null) {
-        this.entries = entries;
-        this.port = port;
-        this.resume = resume;
-        this.end = end;
-        this.subscription = subscription;
-        this.pool = null;
     }
 }

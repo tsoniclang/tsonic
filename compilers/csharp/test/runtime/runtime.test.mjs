@@ -1,5 +1,5 @@
 import test from "node:test";
-import { run, tasks } from "./probe.mjs";
+import { frame, run, tasks } from "./probe.mjs";
 
 test("the 16-bit formats round once including halfway cases", () => {
     run(
@@ -28,16 +28,16 @@ test("division, shifts and power use the selected width", () => {
     run(
         ["numbers/Number.cs", "Fault.cs"],
         `namespace Tsonic.Runtime;
-static class Messages { internal const string ZeroDivisor = "zero", Overflow = "overflow", ShiftRange = "shift"; }
+static class Messages { internal const string ZeroDivisor = "zero", ShiftRange = "shift"; }
 static class Probe {
     static int Main() {
-        if (Number.Divide(int.MinValue, -1, false, false, 7) != int.MinValue) return 1;
-        if (Number.Divide(int.MinValue, -1, true, true, 7) != 0) return 2;
-        if (Number.Power((byte)2, 7, true, 7) != 128) return 3;
-        if (Number.Right((sbyte)-1, 4, true, 7) != 15) return 4;
-        try { Number.Left((sbyte)64, 1, true, 7); return 5; } catch (Fault e) when (e.Message == "overflow") {}
+        if (Number.Divide(int.MinValue, -1, false, 7) != int.MinValue) { return 1; }
+        if (Number.Divide(int.MinValue, -1, true, 7) != 0) { return 2; }
+        if (Number.Power((byte)2, 7) != 128) { return 3; }
+        if (Number.Right((sbyte)-1, 4, true, 7) != 15) { return 4; }
+        if (Number.Left((sbyte)64, 1, 7) != sbyte.MinValue || Number.Power((byte)2, 8) != 0) { return 5; }
         try { Number.Right(1, 32, true, 7); return 6; } catch (Fault e) when (e.Message == "shift") {}
-        try { Number.Divide(1, 0, false, false, 7); return 7; } catch (Fault e) when (e.Message == "zero" && e.Origin?.Operation == 7) {}
+        try { Number.Divide(1, 0, false, 7); return 7; } catch (Fault e) when (e.Message == "zero" && e.Origin?.Operation == 7) {}
         return 0;
     }
 }`,
@@ -62,7 +62,7 @@ readonly struct Counting : Items<int>
     internal static int Copies;
     public static bool Releases => false;
     public static int Copy(int x) { ++Copies; return x; }
-    public static void End(ref int value) {}
+    public void Release(ref int value) {}
 }
 class Probe
 {
@@ -147,7 +147,7 @@ static class Messages { internal const string Key="key", Bounds="bounds", Order=
 struct Failing : Items<int> {
     public static bool Releases => true;
     internal static int order;
-    public static void End(ref int value) {
+    public void Release(ref int value) {
         int id = value; value = 0; order = order * 10 + id;
         throw new Fault(id.ToString());
     }
@@ -176,7 +176,7 @@ namespace Tsonic.Runtime;
 static class Probe {
     static int order;
     static async Task<int> Inner(Flow self, Task<int> source) {
-        try { return await new Native<int>(self, source, () => throw new Exception(), n => order = n); }
+        try { return await new Native<int>(self, source, () => throw new Exception(), n => order = n, static error => throw error); }
         catch (Fault) { throw new Exception(); }
         finally { order = order * 10 + 2; }
     }
@@ -184,7 +184,7 @@ static class Probe {
         try { return await job.Wait(self); }
         finally { order = order * 10 + 3; }
     }
-    static void Main() => Loop.Run(() => {
+    static void Main() {
         var source = new TaskCompletionSource<int>();
         var inner = new Execution<int,PlainItems<int>>();
         var outer = new Execution<int,PlainItems<int>>();
@@ -193,8 +193,8 @@ static class Probe {
         job.End();
         if (order != 123) throw new Exception();
         job.End();
-        Loop.Current.Events.Post(() => { if (order != 123) throw new Exception(); });
-    });
+        if (order != 123) { throw new Exception(); }
+    }
 }`,
     );
 });
@@ -229,14 +229,14 @@ static class Probe {
         rest.End();
         rest.End();
     }
-    static void Main() => Loop.Run(() => {
+    static void Main() {
         var unopened = new Direct().Start();
         unopened.End();
         One(new Direct().Start());
         var producer = new Protected();
         One(producer.Start(producer.Execute()));
         if (order != 123) throw new Exception();
-    });
+    }
 }`,
     );
 });
@@ -250,60 +250,68 @@ namespace Tsonic.Runtime;
 static class Probe {
     readonly struct Mark : ReleaseItem<int> {
         internal static int ended;
-        public static void End(ref int value) => ended = value;
+        public void Release(ref int value) => ended = value;
     }
     static void Main() {
         var caller = Environment.CurrentManagedThreadId;
         var result = Dedicated<int,PlainItems<int>>.Start(() => {
             var work = new Execution<int,Mark>();
-            work.Attach(Task.FromResult(9)).Background();
+            var driver = new FrameProbe();
+            work.Attach(Task.FromResult(9)).Background(driver.Admit);
+            if (driver.Independent || driver.Active.Poll() != true) { throw new Exception("background"); }
+            driver.Active.End();
             return Environment.CurrentManagedThreadId;
-        }, () => {});
+        }, () => {}, static error => throw error);
         if (result.Join() == caller || Mark.ended != 9) throw new Exception();
     }
-}`,
+}` + frame,
     );
 });
 
 test("a ValueTask result is delivered on the publisher loop and native messages are normalized", () => {
     run(
-        [...tasks, "async/Host.cs", "async/Imports.cs", "async/Publication.cs", "text/Text.cs", "text/Boundary.cs"],
+        [...tasks, "async/Imports.cs", "async/Publication.cs", "text/Text.cs", "text/Boundary.cs"],
         String.raw`using System;
 using System.Threading.Tasks;
 namespace Tsonic.Runtime;
 static class Probe {
     static void Main() {
-        Host.Run(async () => {
+        {
+            var driver = new FrameProbe();
             int owner = Environment.CurrentManagedThreadId;
             var source = new TaskCompletionSource<int>(TaskCreationOptions.RunContinuationsAsynchronously);
             var job = Job<int,PlainItems<int>>.Import(new ValueTask<int>(source.Task), static x => x, true);
-            var result = job.Publish(x => {
+            var result = job.Publish(driver.Admit, x => {
                 if (owner != Environment.CurrentManagedThreadId) throw new Exception("wrong thread");
                 return x + 1;
             });
             if (result.IsCompleted) throw new Exception("early");
+            if (driver.Active.Poll() != null || !driver.Independent) { throw new Exception("no producer"); }
             source.SetResult(8);
-            if (await result != 9) throw new Exception("wrong result");
+            if (!driver.Signal.WaitOne(5000) || driver.Active.Poll() != true) { throw new Exception("wake"); }
+            driver.Active.End();
+            if (result.Result != 9) { throw new Exception("wrong result"); }
             var bad = Task.FromException<int>(new ArgumentException("bad\ud800"));
             var failed = Job<int,PlainItems<int>>.Import(bad, static x => x, true);
-            try { await failed.Publish(static x => x); throw new Exception("no failure"); }
+            var rejection = failed.Publish(driver.Admit, static x => x);
+            if (driver.Active.Poll() != true) { throw new Exception("ready"); }
+            driver.Active.End();
+            try { rejection.GetAwaiter().GetResult(); throw new Exception("no failure"); }
             catch (Fault e) when (e.Message == "bad\ufffd") {}
-        });
+        }
     }
-}`,
+}` + frame,
     );
 });
 
 test("native owner moves once and native arrays are independent copies", () => {
     run(
         [
-            "storage/Cell.cs",
+            "storage/Loan.cs",
             "storage/Foreign.cs",
-            "storage/Allocation.cs",
-            "storage/TextBlock.cs",
+            "storage/Capacity.cs",
             "Fault.cs",
             "text/Text.cs",
-            "text/TextItems.cs",
             "text/Boundary.cs",
             "collections/Items.cs",
             "collections/List.cs",
@@ -348,25 +356,26 @@ class Probe : IDisposable {
     );
 });
 
-test("aligned reference storage survives a move and releases through the matching API", () => {
+test("a managed owner preserves its reference and loan across movement and collection", () => {
     run(
-        ["storage/Allocation.cs", "storage/Object.cs"],
+        ["storage/Loan.cs"],
         `using System;
 namespace Tsonic.Runtime;
-static unsafe class Probe {
+static class Probe {
     static void Main() {
-        foreach (uint alignment in new uint[] {1, 2, 4, 8, 64, 4096}) {
-            var value = Owner.Create<ushort>(alignment);
-            var next = value.Take();
-            value.End();
-            fixed (ushort* ptr = &next.Data<ushort>()) {
-                if ((nuint)ptr % alignment != 0 || *ptr != 0) throw new Exception();
-                *ptr = 7;
-            }
-            if (next.Data<ushort>() != 7) throw new Exception();
-            next.End();
-            next.End();
-        }
+        var value = Owner.Create<ushort>();
+        var loan = value.Place<ushort>();
+        var next = value.Take();
+        value.End();
+        if (value.Identity != null || next.Data<ushort>() != 0) { throw new Exception("move"); }
+        loan.Value = 7;
+        GC.Collect(2, GCCollectionMode.Forced, true, true);
+        if (next.Data<ushort>() != 7) { throw new Exception("lost reference"); }
+        next.Data<ushort>() = 8;
+        if (loan.Value != 8) { throw new Exception("lost loan"); }
+        next.End();
+        next.End();
+        if (next.Identity != null) { throw new Exception("retained reference"); }
     }
 }`,
     );
@@ -396,6 +405,26 @@ internal static class Probe
         try { Arrays.Import(new long[3], 4); }
         catch (InvalidOperationException) { return; }
         throw new Exception("unchecked fixed result");
+    }
+}`,
+    );
+});
+
+test("word operations retain a plain native address and wrap at the declared width", () => {
+    run(
+        ["storage/Word.cs"],
+        `using System.Threading;
+namespace Tsonic.Runtime;
+static class Probe {
+    static int Main() {
+        var pointer = new Word<nint>((nint)3);
+        if (Interlocked.CompareExchange(ref pointer.Value, (nint)9, (nint)7) != 3 || pointer.Value != 3) { return 1; }
+        if (Interlocked.CompareExchange(ref pointer.Value, (nint)9, (nint)3) != 3 || pointer.Value != 9) { return 2; }
+        var narrow = new Word<byte>(255);
+        if (Word.FetchAdd(ref narrow.Value, (byte)1) != 255 || narrow.Value != 0) { return 3; }
+        var small = new Word<short>(short.MaxValue);
+        if (Word.FetchAdd(ref small.Value, (short)1) != short.MaxValue || small.Value != short.MinValue) { return 4; }
+        return 0;
     }
 }`,
     );

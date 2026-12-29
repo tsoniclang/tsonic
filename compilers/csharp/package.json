@@ -6,11 +6,20 @@
   "type": "module",
   "engines": { "node": ">=26.13.1" },
   "files": ["dist", "build", "src", "command", "reader"],
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
   "scripts": {
     "check": "node build/build.mjs check",
-    "build": "node build/build.mjs build",
+    "build": "node build/build.mjs build --package && node build/build.mjs build",
     "test:self": "TSONIC_SELF=1 node --test test/self/self.test.mjs",
     "test": "node --test --test-concurrency=1 \"test/**/*.test.mjs\""
+  },
+  "dependencies": {
+    "@tsonic/common": "0.3.0"
   },
   "devDependencies": {
     "@tsonic/host": "file:../shared",

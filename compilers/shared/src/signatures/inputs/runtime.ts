@@ -1,3 +1,4 @@
+import { sendable, shareable } from "../../names/declarations/standard.js";
 import type { ExternalHead } from "./bounded.js";
 import {
     CallbackExecutor,
@@ -7,8 +8,8 @@ import {
     roleSimdPacked,
     roleGpuLaunch,
     roleTargetLinux,
+    roleTaskBackground,
     roleTaskSuspend,
-    roleTaskUncaught,
     roleFailureHost,
     roleFailureClaim,
     roleMemoryList,
@@ -53,6 +54,7 @@ import {
     kindList,
     kindNever,
     kindNominal,
+    kindRecord,
     kindSlice,
     kindString,
     kindTask,
@@ -162,11 +164,70 @@ function detachment(types: Types, type: TypeId): boolean {
     return action(types, type) && !types.callableOnce(type);
 }
 
-// Reuse the suspension signature. Delivery and resume must accept exactly the same owned outcome.
+export function failureReporter(types: Types, type: TypeId): boolean {
+    return (
+        callback(types, type, 2) &&
+        types.kind(types.parameterType(type, 0)).same(kindError) &&
+        types.parameterAccess(type, 1).read() &&
+        types.kind(types.parameterType(type, 1)).same(kindBoolean) &&
+        types.kind(types.resultType(type)).same(kindVoid)
+    );
+}
+
+// Only the wake action can pass to another thread. The stop action and
+// both callbacks use the owner's ordinary callable convention.
+export function frameInstaller(types: Types, type: TypeId): boolean {
+    if (!callback(types, type, 3)) {
+        return false;
+    }
+    const poll = types.parameterType(type, 0);
+    const end = types.parameterType(type, 1);
+    if (
+        !callback(types, poll, 0) ||
+        !types.baseType(poll).same(poll) ||
+        !types.parameterAccess(type, 1).owned() ||
+        !detachment(types, end) ||
+        !types.baseType(end).same(end) ||
+        !types.parameterAccess(type, 2).read() ||
+        !types.kind(types.parameterType(type, 2)).same(kindBoolean)
+    ) {
+        return false;
+    }
+    const status = types.resultType(poll);
+    if (!types.kind(status).same(kindUnion) || types.alternativeCount(status) !== 2) {
+        return false;
+    }
+    const first = types.kind(types.alternative(status, 0));
+    const second = types.kind(types.alternative(status, 1));
+    if (
+        !(first.same(kindBoolean) && second.same(kindAbsence)) &&
+        !(first.same(kindAbsence) && second.same(kindBoolean))
+    ) {
+        return false;
+    }
+    const rights = types.resultType(type);
+    if (!types.kind(rights).same(kindRecord) || types.argumentCount(rights) !== 2) {
+        return false;
+    }
+    const stop = types.fieldPosition(rights, "stop");
+    const wake = types.fieldPosition(rights, "wake");
+    if (stop === null || wake === null || !types.argument(rights, stop).same(end)) {
+        return false;
+    }
+    const signal = types.argument(rights, wake);
+    return (
+        types.baseType(signal).same(end) &&
+        types.threadQualified(signal, sendable) &&
+        !types.threadQualified(signal, shareable) &&
+        !types.callableOnce(signal)
+    );
+}
+
 export function installer(types: Types, type: TypeId): boolean {
     if (!callback(types, type, 4)) {
         return false;
     }
+    // Delivery and resume accept exactly the same owned outcome.
     for (let i: uint32 = 1; i < 4; i += 1) {
         if (!types.parameterAccess(type, i).owned()) {
             return false;
@@ -416,8 +477,10 @@ export class RuntimeSignature implements ImplicitlyCopyable {
             return false;
         }
         const first = types.parameterType(this.type, 0);
-        if (roleTaskUncaught.same(key)) {
-            return count === 1 && this.input(types, 0, kindError) && types.kind(result).same(kindVoid);
+        if (roleTaskBackground.same(key)) {
+            return (
+                count === 1 && task(types, first) && detachment(types, result) && types.baseType(result).same(result)
+            );
         }
         if (roleTaskSuspend.same(key)) {
             if (
@@ -498,7 +561,7 @@ function access(key: RuntimeRole, types: Types, signature: TypeId): boolean {
     if (!result.access.value() || result.count() !== 0) {
         return false;
     }
-    const take = roleTaskSuspend.same(key) || roleTaskUncaught.same(key);
+    const take = roleTaskSuspend.same(key) || roleTaskBackground.same(key);
     for (let index: uint32 = 0; index < types.parameterCount(signature); index += 1) {
         const mode = types.parameterAccess(signature, index);
         if (rolePointerAddress.same(key) && index === 0 && mode.read()) {
@@ -575,6 +638,7 @@ export function runtimeEffects(key: RuntimeRole, effects: OperationRule, reenter
     const independent =
         stops ||
         roleFailureClaim.same(key) ||
+        roleTaskSuspend.same(key) ||
         roleTargetLinux.same(key) ||
         pointer(key) ||
         unfilled(key) ||
@@ -585,8 +649,13 @@ export function runtimeEffects(key: RuntimeRole, effects: OperationRule, reenter
         roleSimdLoad.same(key) ||
         roleSimdStore.same(key) ||
         roleSimdGather.same(key);
-    const fails = stops || roleMemoryList.same(key) || roleGpuLaunch.same(key) || roleTaskSuspend.same(key);
-    const nested = roleTaskSuspend.same(key) || roleTaskUncaught.same(key);
+    const fails =
+        stops ||
+        roleMemoryList.same(key) ||
+        roleGpuLaunch.same(key) ||
+        roleTaskBackground.same(key) ||
+        roleTaskSuspend.same(key);
+    const nested = roleTaskSuspend.same(key);
     if (
         reenters === null ||
         reenters !== nested ||
@@ -604,6 +673,9 @@ export function runtimeEffects(key: RuntimeRole, effects: OperationRule, reenter
         }
     } else if (device !== null) {
         return false;
+    }
+    if (roleTaskBackground.same(key)) {
+        return effects.needsExecutor;
     }
     return !roleTaskSuspend.same(key) || (effects.needsExecutor && effects.executionMayFail && effects.closeMayFail);
 }

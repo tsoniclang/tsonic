@@ -20,6 +20,13 @@ internal partial struct Text
 
         internal static Part Of(Text text) => new() { Source = text, Size = text.units };
 
+        internal static Part Character(uint code)
+        {
+            Part part = default;
+            part.Size = (uint)new System.Text.Rune((int)code).EncodeToUtf16(part.formatted);
+            return part;
+        }
+
         internal static Part Of(bool value)
         {
             Part part = default;

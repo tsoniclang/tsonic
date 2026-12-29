@@ -27,6 +27,7 @@ export function functionSource(
     rows: BodyRows,
     fillers: Fillers,
     value: Taken,
+    known: ((slot: SlotId) => boolean) | null,
 ): FunctionSource | null {
     design();
 }

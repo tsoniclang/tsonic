@@ -13,13 +13,17 @@ export class Arity implements ImplicitlyCopyable {
 }
 
 export class ArrowForm implements ImplicitlyCopyable {
+    group: uint32 | null;
+    recursive: boolean;
+    mixed: boolean;
+    independent: boolean;
     executor: string | null;
     readonly plain: boolean;
-    readonly typed: boolean;
+    borrowed: boolean;
     readonly pointer: boolean;
     readonly once: boolean;
     readonly job: boolean;
-    readonly exclusive: boolean;
+    exclusive: boolean;
     readonly bound: boolean;
     readonly sent: boolean;
     readonly sync: boolean;
@@ -28,6 +32,10 @@ export class ArrowForm implements ImplicitlyCopyable {
         this.executor = null;
         this.sync = sync;
         this.consumes = form === "consuming";
+        this.group = null;
+        this.recursive = false;
+        this.mixed = false;
+        this.independent = false;
         this.sent = sent;
         this.bound = bound;
         this.pointer = form === "pointer";
@@ -35,11 +43,15 @@ export class ArrowForm implements ImplicitlyCopyable {
         this.exclusive = form === "exclusive-job";
         this.job = form === "job" || this.exclusive;
         this.plain = plain;
-        this.typed = form !== "handle";
+        this.borrowed = false;
     }
 }
 
 export class Type implements ImplicitlyCopyable {
+    // Lifetime argument on a named record or variant, and the input/result
+    // relation of this occurrence. Cached value rows never acquire a binding.
+    lifetime: boolean;
+    bound: boolean;
     readonly name: string;
 
     readonly inner: Id<Type> | null;
@@ -49,6 +61,8 @@ export class Type implements ImplicitlyCopyable {
     readonly second: Id<Type> | null;
 
     constructor(name: string, inner: Id<Type> | null, extent: uint32 | null, second: Id<Type> | null) {
+        this.lifetime = false;
+        this.bound = false;
         this.second = second;
         this.extent = extent;
         this.inner = inner;
@@ -63,15 +77,5 @@ export class Parameter implements ImplicitlyCopyable {
     constructor(name: Id<Binding>, type: Type) {
         this.name = name;
         this.type = type;
-    }
-}
-
-export class WorkerCall implements ImplicitlyCopyable {
-    readonly plain: boolean;
-    readonly result: uint32;
-
-    constructor(plain: boolean, result: uint32) {
-        this.plain = plain;
-        this.result = result;
     }
 }

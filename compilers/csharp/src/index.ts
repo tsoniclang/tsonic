@@ -2,11 +2,13 @@ import type { ModuleKey } from "@source/project";
 import { ById, ByName, type Choice } from "@program/targets/selection/selection";
 import { appendRow } from "@platform/list";
 import type { ExternalKey } from "@core/storage/key";
+import type { ClassLayout } from "@core/storage/layout";
+import type { TypeRow } from "@types/rows/type-rows";
 import { sourceMember, supply } from "./selection/names.js";
 import { qualified, identifier } from "./layout/platform.js";
 import { Id } from "@base/identity/id";
 import { invalidRange, isUint32 } from "@platform/core";
-import type { Entry } from "@program/rows/boundary";
+import type { Entry, External } from "@program/rows/boundary";
 import type { Program } from "@program/rows/program";
 import { Refusal } from "@program/targets/refusal";
 import { selectProgram } from "./selection/modules.js";
@@ -39,18 +41,74 @@ export function emitCSharp(program: Program, options: owned<CSharpOptions>): CSh
     return emitProject(program, options, selected);
 }
 
-// External IDs, including those of described libraries, are independent
-// of the spelling used by the source author.
-export function externalIds(program: Program): string[] {
-    let result: string[] = [];
+export class ExternalSite {
+    readonly id: string;
+    readonly instance: string;
+    readonly source: string;
+    readonly name: string;
+    readonly constructs: boolean;
+    readonly declaringClass: string | null;
+
+    constructor(program: Program, external: External) {
+        const module = program.module(external.module);
+        this.id = external.rules.id;
+        this.instance = module.packageInstance;
+        this.source = module.name;
+        this.name = external.name;
+        this.constructs = external.constructs();
+        const owner = external.declaringClass;
+        this.declaringClass = owner === null ? null : program.name(owner);
+    }
+}
+
+export function externals(program: Program): ExternalSite[] {
+    let result: ExternalSite[] = [];
     let seen = new Set<string>();
     for (let i: uint32 = 0; i < program.externals(); i += 1) {
         const row = program.external(new Id<ExternalKey>(i));
-        if (seen.add(row.rules.id)) {
-            result.add(row.rules.id);
+        if (seen.insert(row.rules.id)) {
+            result.push(new ExternalSite(program, row));
         }
     }
     return move(result);
+}
+
+export class ExternalType {
+    readonly id: string;
+    readonly instance: string;
+    readonly source: string;
+    readonly name: string;
+
+    constructor(program: Program, id: string, layout: ClassLayout) {
+        const module = program.module(program.site(layout.origin).module);
+        this.id = id;
+        this.instance = module.packageInstance;
+        this.source = module.name;
+        this.name = layout.name;
+    }
+}
+
+export function externalTypes(program: Program): ExternalType[] {
+    let result: ExternalType[] = [];
+    let seen = new Set<string>();
+    for (let i: uint32 = 0; i < program.types.count(); i += 1) {
+        const layout: borrow<ClassLayout | null> = program.classLayout(new Id<TypeRow>(i));
+        if (layout === null) {
+            continue;
+        }
+        const id = layout.form.external;
+        if (id !== null && seen.insert(id)) {
+            result.push(new ExternalType(program, id, layout));
+        }
+    }
+    return move(result);
+}
+
+export function supplySourceClass(options: mut<CSharpOptions>, key: string, name: string): void {
+    if (key.isEmpty() || qualified(name) === null || options.names.declarations.containsKey(key)) {
+        invalidRange("Invalid source class binding");
+    }
+    options.names.declarations.set(key, name);
 }
 
 // This embedding contract requires callbacks on the current program
@@ -71,7 +129,7 @@ export function supplySerialSource(
         if (row.rules.id !== key) {
             continue;
         }
-        const index = options.names.suppliers.count;
+        const index = options.names.suppliers.len();
         supply(options.names, row, path, owner + ".cs", sourceMember(program, row, member));
         options.names.suppliers[index].serialCallbacks = true;
         return;

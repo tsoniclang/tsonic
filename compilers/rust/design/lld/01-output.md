@@ -1,7 +1,7 @@
 # 1. Output
 
 [Selection rules](#selection-rules) govern Rust forms. [Part 8](08-tests.md#safety-boundary) fixes the safety boundary.
-From `Program` to the files that `cargo build` reads: `src/tree`, `src/machine`, `src/printer`, `src/selection` and `src/project`. The form of values is in [part 2](02-values.md), the translation of functions in [part 4](04-functions.md).
+From `Program` to the files that `cargo build` reads: `src/tree`, `src/printer`, `src/selection` and `src/project`. The form of values is in [part 2](02-values.md), the translation of functions in [part 4](04-functions.md).
 
 ## 1. Directory structure
 Each folder holds at most 20 units directly, preferably 15. A source, native implementation and expectations with the same stem form one unit. Subfolders and public library entry files, one per public module name, do not count. All private helpers count. The same limit applies to tests, scripts and the native platform. Files have at most 1,050 lines, and 500 are preferred. Functions have at most five explicit inputs and span at most 120 lines.
@@ -24,6 +24,8 @@ Each folder holds at most 20 units directly, preferably 15. A source, native imp
         tree.ts               one output module
         type.ts               Rust value types, interned by closed type per tree
         usage.ts              bindings read or changed in a Rust expression
+        driver.ts             closed calls and result duties of the selected executor
+        instruction.ts        checked element and growth rows of a machine instruction
       printer/                the only place that produces text
         attributes.ts         print validated Rust attributes and escaped text
         access.ts             scope of a borrowed place
@@ -38,17 +40,16 @@ Each folder holds at most 20 units directly, preferably 15. A source, native imp
         numbers.ts            numeric literals
         parts.ts              binding patterns for records and sequences
         statement.ts          statements, with the labels of blocks and loops
-        step.ts               iterative release of structs and enums
         struct.ts             structs, traits and their impl blocks
         types.ts              types
         words.ts              character and text literal escapes
         walk.ts               direct synchronous producer and consumer blocks
         writer.ts             the growing text with its indentation
-      machine/                closed instructions and caller conventions
-        instruction.ts        typed carrier and operation rows for the tree
-        call.ts               prepare a selected machine call and its clone and end
-        write.ts              print the instruction under part 10
-        driver.ts             selected hidden argument and its Rust type
+        machine.ts            print the closed operations of part 10 with the expression printer
+        driver.ts             entry and driver calls with explicit executor arguments
+        release/              explicit destruction
+          header.ts           shared release signatures, calls and executor arguments
+          step.ts             iterative release of structs and enums
       layout/                 how values and loans are represented
         attributes.ts         resolve requested markers by identity
         box.ts                types that contain themselves, and which arm of a union is in a block
@@ -63,6 +64,9 @@ Each folder holds at most 20 units directly, preferably 15. A source, native imp
         shape.ts              the type of Rust for a closed type
         union.ts              Rust payload and arm forms for selected optionals
         view.ts               Rust names for selected deliveries
+        driver.ts             selected hidden argument and its Rust type
+        origins.ts            input indices and result loan origins shared by layout and emit
+        carrier.ts            typed block, cell and atomic representations
       selection/              what is emitted, into which file, under which name
         arguments.ts          native class arguments, release plans and bounds at the use
         once.ts               prove the native one-shot callback representation at each selected call
@@ -89,6 +93,7 @@ Each folder holds at most 20 units directly, preferably 15. A source, native imp
           foreign.ts            native calls and callback selection
           runtime.ts            closed runtime operation selection
           plain.ts              a declared function or a native one as a function value
+          driver.ts           map selected driver operations to closed calls
         control/              control flow and suspension
           control.ts            bind checked starts to native control blocks
           finalizer.ts          save the selected waiting payload and render one finalizer
@@ -107,6 +112,9 @@ Each folder holds at most 20 units directly, preferably 15. A source, native imp
           prefix.ts             the executed source of a granted prefix at Replace
           parts.ts              taking a record, an array or a list apart
           transfer.ts           moves, copies, loans, stores
+          machine.ts          select and validate machine instructions and their clone and end
+          machine-input.ts    addresses and native fields for machine arguments
+          job.ts              construction of a named worker from a checked constant
         releases/             the release plan and its edges
           ending.ts             one checked arrival and its Rust destination
           flags.ts              storage for ordered changes, sampled before writes
@@ -131,7 +139,7 @@ Each folder holds at most 20 units directly, preferably 15. A source, native imp
           number.ts             arithmetic, comparison, conversion and their checks
           place.ts              a place as an expression of Rust
           stable.ts             reuse of one evaluated place through a loan
-          text.ts               texts from parts, operations on texts
+          text.ts               text joins from checked parts
           union.ts              tests of an arm, a value in a wider union
           view.ts               interface values
       project/                from modules to files
@@ -144,18 +152,11 @@ Each folder holds at most 20 units directly, preferably 15. A source, native imp
       Cargo.toml            its name, version and the one crate that it needs, libc
       lib.rs                the modules, and the names that native files use
       fault.rs              the error of the language
-      async/                tasks, the loop and threads
-        events.rs             the two hooks of the first thread
-        inbox.rs              what arrives from other threads, and the lock
-        poller.rs             waiting for descriptors
-        pool.rs               native job handoff and delivery
+      async/                task delivery, sequences and entry status
         sequence.rs           suspended sequences and async sequences
         traversal.rs          synchronous traversal and unopened inputs
         start.rs              an entry from its call to the exit code
         task.rs               the block of a task: start, wake, result, close
-        times.rs              native deadline conversion
-        turns.rs              ready tasks on a supplied executor
-        wait.rs               what a native file can wait for
       collections/          lists and slices
         list.rs               what a list needs beside Vec
         slice.rs              parts of a list
@@ -167,22 +168,23 @@ Each folder holds at most 20 units directly, preferably 15. A source, native imp
         block.rs              a block with one owner
         releases.rs           planned release of owners and collections
         steps.rs              the stack of pending releases
+        atomic.rs             atomic scalar cells
+        scope.rs              scoped workers
       storage/              addresses and representation
         function.rs           function values
         guard.rs              guard native calls, future polls and destruction
         machine.rs            typed blocks, initialized ranges and cell access
         place.rs              checked element and optional payload projection
         space.rs              a variable that Rust does not follow
+        unknown.rs            opaque values at a native boundary
       text/                 UTF-8 text
         text.rs               the form of a text, copies, comparison, extension in place
+        needle.rs             search by character or retained text
+        position.rs           positions in retained text
+        split.rs              splitting and replacement
+        words.rs              comparison, conversion and extension
     reader/                reading crates and staging native package sources
       packages/
-        memory/
-          src/
-            index.rs          unfilled lists and arrays
-        pointers/
-          src/
-            index.rs          plain addresses and heap blocks
         simd/
           src/
             vector.rs         CPU vector operations
@@ -276,10 +278,16 @@ Each folder holds at most 20 units directly, preferably 15. A source, native imp
       runtime/
         runtime.test.mjs
       programs/
+        applications/
+          console.test.mjs   build and run the common applications
+          packages.mjs       collect source and supply the Rust platform crate
+          print.rs           write the console fixture's output
+          providers.mjs       native providers for application tests
         cases/
           cases.test.mjs
           generated.test.mjs
         entry.ts
+        twice.test.mjs        synchronous application success and uncaught failure
         programs.test.mjs
         ticket.rs             hand-written provider for the checked Ticket trace
         ticket.test.mjs       selection through close on the validated hand program
@@ -317,12 +325,16 @@ Each folder holds at most 20 units directly, preferably 15. A source, native imp
         boundary/             native operations of the shared cases
           links.mjs           select native test declarations by shared identity
           native.rs           native operations and callbacks for the shared tests
+          frame.mjs           include the executor used by the test entry
+          frame.rs            drive a test future to completion
         build.mjs             cargo and rustc with limits
         emission.mjs          client arguments and result observations
         heap.rs               the allocator that counts
         join.mjs              many cases as one crate
         miri.mjs              runs in Miri
         program.mjs           compiles the sources of a folder
+        temporary.mjs         isolated case directories
+        temporary.test.mjs    check isolation of case directories
 
 A file is split by subject.
 
@@ -332,12 +344,12 @@ The layers are tree, printer, layout, selection, emit and project. Import within
 
 | Folder | Reads of the shared compiler |
 | --- | --- |
-| `tree`, `printer` | base and platform, plus the typed carriers, actions, order values and predicates for machine instructions in part 10 |
+| `tree`, `printer` | base and platform, plus the typed carriers, actions, order values, numeric domains and predicates for machine instructions in part 10 |
 | `layout`, `selection`, `emit`, `project` | [The checked program](../../../shared/design/HLD.md#5-core-program) through [the writer boundary](../../../shared/test/architecture/target-reads.mjs) |
-| `reader` | `base`, `platform` |
-| `command` | the shared command and its published inputs under the writer interface, the Rust API, selection and project, `libraries`, host files, paths and process |
+| `reader` | `base`, `platform`, `lang:attributes` and path resolution in `describe.ts` through `node:path` |
+| `command` | the shared command and its published inputs under the writer interface, the Rust API, selection and project, `reader`, host files, paths and process |
 
-`src` and `libraries` do not know each other. `command` knows both.
+`src` and `reader` do not know each other. `command` knows both.
 
 Keep task delivery and sequence close in `async`. The application driver supplies the executor. [Section 7](#7-runtime) lists the runtime dependencies.
 
@@ -390,6 +402,7 @@ Give each output module a Tree. Rows refer to positions and lists in a pool. Emi
 - Use the selected field or element directly. Parenthesize a dereference when Rust requires it.
 - Emit `#![forbid(unsafe_code)]` at every safe tree root. A crate with an approved sibling keeps safe modules under their own forbidden roots. An explicitly approved sibling boundary follows [the safety boundary](08-tests.md#safety-boundary). Test compilation of each tree and rejection of a forbidden operation.
 - Keep warning lints enabled. Restrict an allowance to the specific item that needs it, such as an intentional deprecated re-export. Do not silence unused results, labels, mutability, assignments, unreachable code or needless parentheses crate-wide.
+- In an application, emit each private union representation only when a type or a variant path uses it. A borrowed union can be the sole use. Keep library declarations available to external callers.
 - Variant spelling and unused-variant allowances belong to the enum declaration alone. A release pattern names the variant directly, even when its payload ends recursively.
 - A chain of branches needs a label only when an arm emits an exit to that label. Without such an exit keep the block. A payload match at the outer level of an assignment has no parentheses. Its enclosing operand supplies any grouping.
 - A complete expression at an assignment, argument, return or test has no outer group. This includes a signed literal at its minimum. Group a negative literal when used as an operand of another operator. A method supplies its own receiver delimiters. The printer retains groups inside an expression for precedence, associativity, casts, dereferences and method receivers. Keep the same access boundaries on raw places and omit a nested access block when the enclosing access already covers that operation. A raw address of a direct dereference uses the pointer expression itself without reading its referent.
@@ -419,6 +432,11 @@ For structs, selection/members.ts allocates the nominal namespace of the checked
 
 The npm package contains `runtime/`, a crate with the name `tsonic_runtime`. The program, the installed libraries and their native files all name it in their `Cargo.toml`, and Cargo gives them one copy. Its version is that of the command. `command/describe` compares the two and refuses another one with RUST_VERSION.
 
+Stage the crate's `Cargo.toml` and all its Rust sources byte for byte. Exclude local build artifacts and the lockfile.
+Verify both the content and the complete set of paths at packaging. Never append code to the crate root.
+The pattern parser and evaluator come from `common:pattern`. A slash expression and dynamic construction both use
+that library. Keep generated parser modules out of the runtime crate and the archive.
+
 **Why no copy in the output.** The types of the runtime stand in the signatures of native files. With a copy in each output, a library would have the text of another crate than the program.
 
 **Dependency policy.** The compiler, runtime, generated projects and distributed libraries may use Rust std and crates maintained by the Rust project at `github.com/rust-lang`. Node hosts use Node itself. Declare the Node operations in use locally. No external Node type packages in tools, tests or locks. Check each direct, indirect, build, platform, optional and proc macro dependency. A dependency of an approved crate needs its own decision. No third-party packages, C implementation or assembly wrapper. A user's independent dependencies belong to the user. Do not impose this distribution rule on their project.
@@ -429,17 +447,10 @@ Call the platform directly first. Write missing pure calculations once in ets. F
 | --- | --- |
 | `lib.rs` | The generated program and native providers need one crate root and the same types and traits. |
 | `fault.rs` | Rust errors carry neither a checked Tsonic site nor the report and delivery states of that failure. |
-| `async/events.rs` | Only entry status and the selected uncaught call. |
-| `async/inbox.rs` | A Rust waker needs to schedule a token on its owning loop without sharing the local task. |
-| `async/poller.rs` | std has no descriptor wait set with an interrupt and independent read and write tokens. Use the approved common boundary for the kernel operations. |
-| `async/pool.rs` | Deliver an accepted worker result or retire an unaccepted job. The package chooses workers. |
 | `async/sequence.rs` | Native futures have no request, item, close and error handoff. Retain only those operations. |
 | `async/start.rs` | Convert a selected entry result to process status. The selected driver owns the event loop. |
 | `async/task.rs` | Native futures are lazy. Start at Call and retain the outcome until wait or close. |
-| `async/times.rs` | Translate the platform clock and deadline for the contracted wait. The driver decides timer order. |
 | `async/traversal.rs` | A consumer exit has to close the producer before the checked destination resumes. |
-| `async/turns.rs` | Delivery of a queued task needs a revocable ticket for the caller executor. |
-| `async/wait.rs` | Expose native readiness and interruption to the installed wait function. |
 | `collections/list.rs` | Keep only size checks, controlled allocation, and ordered or failing ends missing from Vec. |
 | `collections/slice.rs` | Translate bounds and split failures at their original sites. Direct Rust slices replace unchecked projections. |
 | `numbers/number.rs` | Built-in conversions and arithmetic do not record Tsonic fault sites or all domain checks. |
@@ -454,6 +465,13 @@ Call the platform directly first. Write missing pure calculations once in ets. F
 | `storage/place.rs` | Saved checked indices and disjoint typed projections. |
 | `storage/space.rs` | Conditional native storage for separately tracked initialized parts. |
 | `text/text.rs` | Static literals and retained ranges share a backing without copying. Prefer str for transient reads. |
+| `sharing/atomic.rs` | Provide a sequentially consistent cell for each supported scalar. |
+| `sharing/scope.rs` | Join the borrowed work before the scope ends and deliver failures. |
+| `storage/unknown.rs` | Retain handle identity and the full range of each numeric representation. |
+| `text/needle.rs` | Give character and substring search the same byte boundary operations. |
+| `text/position.rs` | Keep each offset on a UTF-8 boundary of its original backing. |
+| `text/split.rs` | Split and replace with checked size and boundary handling. |
+| `text/words.rs` | Convert scalar and byte values and append a suffix even when it shares the original allocation. Case conversion belongs to common text. |
 
 - A file knows no type of a program. Functions that depend on a type get it as a parameter.
 - Not in the runtime: files, output, time as a date, starting a thread for a program. A program gets them from a library.
@@ -461,6 +479,12 @@ Call the platform directly first. Write missing pure calculations once in ets. F
 - An operation originating a fault has `place: &'static str` as its last input and gives `Result<T, Failure>` with a text of `fault`. Operations such as `clear_try` forward an existing failure without a new site. Counts and positions of the language are `u32`.
 
 ## 8. Selection
+
+Pass the choices to `select(program, choices)` once. Rust options carry links, target settings and choices.
+Do not expose report or loop selectors. The same selection determines the manifest, layouts, release-only
+dependencies and emitted calls. Resolve the selected driver operations by their external identities in
+the used list, including host and claim. A Rust link position is local to that list.
+
 
 | File | Owns | Excludes |
 | --- | --- | --- |
@@ -525,10 +549,12 @@ For a Rust library the root is `lib.rs` in that folder, with no application entr
     #[path = "tsonic_program/m1.rs"]
     mod main;
     fn main() -> std::process::ExitCode {
-        tsonic_runtime::start::run(|| main::main())
+        tsonic_runtime::start::plain(|| main::main())
     }
 
-Use `run` for synchronous main and `run_task` for task main. Both supply the thread loop and return an exit code. Wrap infallible completion in `Ok(())`.
+Use `plain` for final status. Call the selected start wrapper, or synchronous main if the wrapper is absent.
+Wrap infallible completion in `Ok(())`. The selected launch body owns the event loop. Read the failure
+of the chosen entry at its index in the selected bodies. A library emits no implicit start.
 
 - **Native files of the package itself** are modules of the same crate and compiled in place with `#[path]` (rule B2). They can use every crate of `Cargo.toml`.
 - **Native files of an installed library** are modules of the crate of that library, which its own `src/native.rs` names. The output calls `node_rust::fs_file::open`. So Cargo resolves what a library needs, and a program does not have to know it ([part 6](06-libraries.md#8-native-files)).

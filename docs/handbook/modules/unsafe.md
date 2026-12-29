@@ -28,6 +28,8 @@ return magnitude(-4);
        ^ UNSAFE01 Acknowledge this unsafe operation at the call site. This has to hold: n: not the smallest number of its type
 ```
 
+An ordinary native declaration or platform description can omit the caller requirements. Calling that function directly also needs an acknowledgement. Check the native contract first. The missing information cannot justify declaring the function safe for every input. An acknowledgement cannot supply a missing thread or make an unsupported operation available.
+
 ## Check the input and acknowledge one call
 
 Return `null` for the one number the implementation cannot handle. After the check, write `unsafe` around a short [arrow](../functions/arrows.md) that calls the external operation. The caller of `length` now needs no special knowledge about `magnitude`.

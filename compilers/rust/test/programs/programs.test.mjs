@@ -74,8 +74,23 @@ export function main(): void {
 
 const { applications, runApplication } = await import("../../../../tests/programs/applications/run.mjs");
 for (const name of applications) {
-    test("shared application " + name, () => runApplication(name, runProgram));
+    test("shared application " + name, () =>
+        runApplication(name, (files, args) => runProgram(files, args, name === "mixed")),
+    );
 }
+
+test("the case launcher actually calls an asynchronous main", () => {
+    const result = runProgram(
+        {
+            "console.ts": "export declare function print(text: string): void;",
+            "main.ts": `import { print } from "./console.js";
+            async function message(): Task<string> { return "async entry"; }
+            export async function main(): Task<void> { print(await message()); }`,
+        },
+        [],
+    );
+    assert.deepEqual(result, { code: 0, output: "async entry\n", errors: "" });
+});
 
 test("one million ended awaits and a thousand nested tasks", () => {
     const folder = compile(`
@@ -97,27 +112,24 @@ export async function main(): Task<void> {
     assert.equal(result.stderr, "");
 });
 
-test("a provider panic aborts on entry, on another thread, in a pool job and in a poll", () => {
+test("a provider panic aborts on entry, on another thread, and in a poll", () => {
     const text = `
-use tsonic_runtime::{native, native_future, wait};
+use tsonic_runtime::{native, native_future};
 fn fail() { panic!("provider crossing"); }
 fn main() {
     match std::env::args().nth(1).as_deref() {
         Some("entry") => native(fail),
         Some("thread") => { let _ = std::thread::spawn(|| native(fail)).join(); }
-        Some("pool") => { let _ = wait::finish(async { wait::work(fail)?.await; Ok(()) }); }
         Some("poll") => {
-            let _ = wait::finish(async {
-                let _ = native_future(async { fail() }, |_| Ok(())).await;
-                Ok(())
-            });
+            let future = std::pin::pin!(native_future(async { fail() }, |_| Ok(())));
+            let _ = future.poll(&mut std::task::Context::from_waker(std::task::Waker::noop()));
         }
         _ => unreachable!(),
     }
 }`;
     const folder = application({ manifest: { start: true }, files: [{ path: "main.rs", text }] });
     const binary = build(folder, process.env.TSONIC_RUST_CASE_RELEASE === "1");
-    for (const mode of ["entry", "thread", "pool", "poll"]) {
+    for (const mode of ["entry", "thread", "poll"]) {
         const child = spawnSync(binary, [mode], { cwd: folder, encoding: "utf8", timeout: 15_000 });
         assert.ifError(child.error);
         assert.match(child.stderr, /provider crossing/, mode);

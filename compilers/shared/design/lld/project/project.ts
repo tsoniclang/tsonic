@@ -4,6 +4,7 @@
  */
 
 import { design } from "../design.js";
+import type { ProjectLimits } from "../source/limits.js";
 import { Problems } from "../diagnostics/admission.js";
 import { Reports } from "../diagnostics/reports.js";
 import { type mut } from "../platform/core.js";
@@ -13,6 +14,9 @@ import { ProjectInput } from "./input-data.js";
 import { Wanted } from "./wanted.js";
 
 export class Progress {
+    // [lld] Keep the admitted limits for member queries.
+    queryLimits: ProjectLimits | null;
+    inspecting: boolean;
     problems: Problems | null;
     reports: Reports | null;
     collection: Collection;
@@ -35,6 +39,9 @@ export class Progress {
 }
 
 export class SourceProject {
+    observe(this: mut<SourceProject>): void {
+        design();
+    }
     input: ProjectInput;
 
     constructor(application: boolean) {

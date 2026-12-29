@@ -1,11 +1,11 @@
 import assert from "node:assert/strict";
-import { mkdir, mkdtemp, readFile, readdir, symlink, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, readdir, realpath, symlink, writeFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { test } from "node:test";
 import { compilerIndex, loadCompiler } from "../../build/load-compiler.mjs";
 import { startText } from "../../build/first-command.mjs";
 import { unicodeError, unicodeSource } from "../support/mappings.mjs";
-import { command as program, installCommand } from "../support/project.mjs";
+import { command as program, installCommand, preludeModules } from "../support/project.mjs";
 
 const shared = path => import(new URL("../../../cli/command/test/" + path, import.meta.resolve("@tsonic/host/build")));
 const { casesOf, exercise, launch } = await shared("cases.mjs");
@@ -29,6 +29,7 @@ const { version } = JSON.parse(await readFile("package.json", "utf8"));
 const { checkPackages } = await shared("packages.mjs");
 checkPackages(folder, {
     name: "js",
+    preludeModules,
     version,
     command,
     handbook: "javascript",
@@ -38,7 +39,13 @@ checkPackages(folder, {
 });
 
 for (const file of (await readdir(contract)).sort()) {
-    const cases = casesOf(await readFile(join(contract, file), "utf8"));
+    const text = await readFile(join(contract, file), "utf8");
+    const cases = casesOf(
+        text.replace(
+            /^> Checked prelude \+ (\d+) modules$/gm,
+            (_, count) => `> Checked ${preludeModules + Number(count)} modules`,
+        ),
+    );
     test("the cases of " + file, { concurrency: 4 }, async context => {
         await Promise.all(
             cases.map((row, number) =>
@@ -67,12 +74,20 @@ test("the command package finds its native files through linked script and outpu
     const scripts = join(folder, "scripts"),
         parent = join(folder, "deep", "inside"),
         link = join(folder, "link");
-    await symlink(resolve("scripts"), scripts, "dir");
+    await symlink(resolve("build"), scripts, "dir");
     await mkdir(parent, { recursive: true });
     await symlink(parent, link, "dir");
     const result = await execute(join(scripts, "command-package.mjs"), [join(link, "package")], folder);
     assert.equal(result.code, 0, result.errors);
-    const reader = await import(join(parent, "package/src/backend/command/reader.mjs"));
+    const output = join(parent, "package");
+    const { tsonicCompilerHosts } = JSON.parse(await readFile(join(output, "package.json"), "utf8"));
+    assert.equal(tsonicCompilerHosts["backend/command/reader.ts"], "reader");
+    for (const name of ["javascript", "common", "node-js", "platform-js"]) {
+        const local = join(output, "node_modules/@tsonic", name);
+        assert.equal(await realpath(local), local);
+        assert.equal(JSON.parse(await readFile(join(local, "package.json"), "utf8")).name, "@tsonic/" + name);
+    }
+    const reader = await import(join(output, "node_modules/@tsonic/javascript/command/reader.mjs"));
     assert.equal(reader.Reader, (await import("../../command/reader.mjs")).Reader);
 });
 
@@ -83,7 +98,7 @@ test("the file that starts the command is the one that a program gets", async ()
     await writeFile(join(at, "main.ts"), "export function main(): void {}\n");
     assert.equal((await command(at, ["build"])).code, 0);
     assert.equal(
-        startText([{ name: "main", module: "module0.mjs" }], "."),
+        startText([{ name: "main", module: "module0.mjs", parameters: [], result: "Direct" }], "."),
         await readFile(join(at, "out/js/start.mjs"), "utf8"),
     );
 });
@@ -114,13 +129,14 @@ if (native) {
         await writeFile(
             join(at, "src/native.ts"),
             `import { attr, native } from "lang:attributes";
-attr(native({ fails: false, thread: "any", requires: "nothing" }));
+import { show as hostShow } from "./provider.js";
+attr(native({ binds: hostShow, fails: false, reenters: false, thread: "any", requires: "nothing" }));
 export declare function show(value: int32): void;`,
         );
-        await writeFile(join(at, "src/native.mjs"), "export function show(value) { console.log(value); }");
+        await writeFile(join(at, "src/provider.js"), "export function show(value) { console.log(value); }");
         const missing = await run("build");
         assert.notEqual(missing.code, 0);
-        assert.match(missing.errors, /^[^\n]*native\.mjs[^\n]*node[^\n]*\n$/);
+        assert.match(missing.errors, /^[^\n]*provider\.js[^\n]*node[^\n]*\n$/);
         const launcher = join(empty, "node");
         await writeFile(
             launcher,
@@ -140,7 +156,7 @@ export declare function show(value: int32): void;`,
 }
 
 test("the shared two-arrows case emits host calls without a device or kernel function", async () => {
-    const { readCases } = await shared("../read.mjs");
+    const { readCases } = await import(new URL("../test/cases/read.mjs", import.meta.resolve("@tsonic/host/build")));
     const [
         {
             content: { modules },
@@ -155,13 +171,11 @@ test("the shared two-arrows case emits host calls without a device or kernel fun
     await writeFile(join(at, "src", entry.module), entry.text);
     await writeFile(
         join(at, "src", host.module),
-        `import { attr, native } from "lang:attributes";
-attr(native({ fails: false, reenters: false, thread: "program", requires: "nothing" }),
-    { f: native({ escapes: "no", accepts: "kernel", calls: ["during", "repeated"] }) });
-${host.text}`,
+        'import { each as hostEach } from "./provider.js";\n' +
+            host.text.replace("attr(native({", "attr(native({ binds: hostEach,"),
     );
     await writeFile(
-        join(at, "src/native.mjs"),
+        join(at, "src/provider.js"),
         [
             "export function each(kernel) {",
             "    if (kernel !== null) throw new Error('Unexpected host function');",
@@ -185,9 +199,11 @@ test("a checked kernel supplies no JavaScript callable, while a shared helper st
     await writeFile(
         join(at, "src/kernel.ts"),
         `import { attr, native } from "lang:attributes";
+import { Copy } from "lang:capabilities";
+import { launch as hostLaunch } from "./device.js";
 attr(native({ category: "value", device: true }));
 export declare class At implements Copy { readonly index: uint32; }
-attr(native({ thread: "program", requires: "nothing", fails: true, reenters: false }),
+attr(native({ binds: hostLaunch, thread: "program", requires: "nothing", fails: true, reenters: false }),
     { fn: native({ escapes: "no", calls: ["during", "repeated"], accepts: "kernel" }) });
 export declare function launch(n: uint32, fn: (at: At) => void): void;
 attr(native({ thread: "any", requires: "nothing", fails: false, reenters: false, device: true }));
@@ -195,7 +211,7 @@ export declare function deviceOnly(value: uint32): void;`,
     );
     // There is deliberately no host implementation of deviceOnly.
     await writeFile(
-        join(at, "src/kernel.mjs"),
+        join(at, "src/device.js"),
         [
             "export function launch(n, fn) {",
             "    if (fn !== null) throw new Error('kernel escaped');",
@@ -238,6 +254,7 @@ async function sourceProject(name, source) {
 
 test("deprecated declarations keep their name and parameter position and cannot end a comment", async () => {
     const at = await sourceProject("attributes", [
+        'import { attr, deprecated, align, inline } from "lang:attributes";',
         'const note: string = "old */ name\\u2028second line";',
         'attr(deprecated("old type"), { x: deprecated("old field") });',
         "type Row = { x: int32 };",
@@ -267,28 +284,33 @@ test("deprecated declarations keep their name and parameter position and cannot 
     ]) {
         assert.ok(text.includes("/** @name " + name + "\n * @deprecated " + message + " */"), text);
     }
-    for (const [name, message] of [
-        ["constructor", "old init"],
-        ["get", escaped],
-        ["sum", escaped],
+    for (const [declaration, message] of [
+        ["class Box {", "old init"],
+        ["    get()", escaped],
+        ["function sum(", escaped],
     ]) {
-        assert.ok(text.includes("/** @deprecated " + message + " */\nfunction " + name + "("), text);
+        assert.ok(text.includes("/** @deprecated " + message + " */\n" + declaration), text);
     }
     assert.match(text, /function sum\(row, \/\*\* @deprecated old input \*\/ i\)/);
     assert.deepEqual(await execute("out/js/start.mjs", [], at), { code: 0, output: "", errors: "" });
 });
 
 test("JavaScript refuses a requested C symbol at its marker", async () => {
-    const at = await sourceProject("cname", ['attr(cname("run_application"));', "export function main(): void {}"]);
+    const at = await sourceProject("cname", [
+        'import { attr, cname } from "lang:attributes";',
+        'attr(cname("run_application"));',
+        "export function main(): void {}",
+    ]);
     const result = await command(at, ["build"]);
     assert.notEqual(result.code, 0);
     assert.match(result.errors, /JS_ATTR/);
     assert.match(result.errors, /JavaScript does not support attribute cname/);
-    assert.match(result.errors, /main\.ts:1:6/);
+    assert.match(result.errors, /main\.ts:2:6/);
 });
 
 test("an acknowledged read leaves the next read checked and test mode checks both", async () => {
     const at = await sourceProject("bounds", [
+        'import { unsafe } from "lang:unsafe";',
         "function twice(values: int32[], i: uint32): int32 {",
         "    const a = unsafe(() => values[i]);",
         "    return a + values[i];",
@@ -352,10 +374,7 @@ for (const kind of ["direct", "link into output", "link in output"]) {
         await mkdir(src, { recursive: true });
         await mkdir(output, { recursive: true });
         await writeFile(join(output, ".tsonic"), "js\ntsonic-js 0.3.0\n");
-        await writeFile(
-            join(at, "tsonic.json"),
-            JSON.stringify({ main: "src/main.ts", targets: ["js"], native: "{target}/{path}" }),
-        );
+        await writeFile(join(at, "tsonic.json"), JSON.stringify({ main: "src/main.ts", targets: ["js"] }));
         await writeFile(
             join(at, "src/main.ts"),
             'import { now } from "./bell"; export function main(): void { now(); }',
@@ -363,7 +382,8 @@ for (const kind of ["direct", "link into output", "link in output"]) {
         await writeFile(
             join(at, "src/bell.ts"),
             `import { attr, native } from "lang:attributes";
-attr(native({ fails: false, reenters: false, thread: "any", requires: "nothing" }));
+import { now as hostNow } from "./js/bell.js";
+attr(native({ binds: hostNow, fails: false, reenters: false, thread: "any", requires: "nothing" }));
 export declare function now(): float64;`,
         );
         const inside = join(output, "essential.mjs"),
@@ -380,7 +400,7 @@ export declare function now(): float64;`,
             kind === "link into output"
                 ? 'export { now } from "./part.mjs";'
                 : 'export * from "../../out/js/essential.mjs";';
-        await writeFile(join(src, "bell.mjs"), from);
+        await writeFile(join(src, "bell.js"), from);
         const result = await command(at, ["check"]);
         assert.equal(result.code, 1, result.errors + result.output);
         assert.match(result.errors, /FILE04/);

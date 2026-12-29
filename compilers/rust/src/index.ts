@@ -8,17 +8,13 @@ import { emitProject, type RustEmission } from "./project/emission.js";
 import { FieldName } from "./layout/class.js";
 import { TypeBound } from "./selection/arguments.js";
 import { validPath } from "./selection/links.js";
-import { ReportSource } from "./selection/report.js";
+
 import { RustOptions } from "./selection/options.js";
 
 // For a caller in JavaScript: positions and texts, and objects that another function of this file returned.
 
 export function createOptions(): RustOptions {
     return new RustOptions();
-}
-
-export function selectReport(options: mut<RustOptions>, instance: string, module: string, exported: string): void {
-    options.report = new ReportSource(instance, module, exported);
 }
 
 export function selectEntry(options: mut<RustOptions>, entry: uint32): void {
@@ -45,13 +41,6 @@ export function externals(program: Program): List<ExternalSite> {
 }
 export function externalClasses(program: Program): List<ExternalType> {
     return externalTypes(program);
-}
-
-export function linkLoop(options: mut<RustOptions>, site: uint32): void {
-    if (!isUint32(site)) {
-        invalidRange("Invalid external position");
-    }
-    appendRow(options.loops, site);
 }
 
 export function linkField(

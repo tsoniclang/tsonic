@@ -8,7 +8,7 @@ import type { TypeId, TypeRow } from "../../../types/rows/type-rows.js";
 import type { BodyList } from "../../rows/body-list.js";
 import type { Program } from "../../rows/program.js";
 import type { Outside } from "../../types/outside.js";
-import type { TypeContents } from "../../types/type-contents.js";
+import { copiedHandle, type TypeContents } from "../../types/type-contents.js";
 import type { Dispatch } from "./dispatch.js";
 
 function proven(program: Program, bodies: BodyList, dispatch: Dispatch, outside: Outside): Uint32Vector {
@@ -28,11 +28,14 @@ function proven(program: Program, bodies: BodyList, dispatch: Dispatch, outside:
     let empty = zeros(program.types.count());
     for (let i: uint32 = 0; i < program.types.count(); i += 1) {
         const type = new Id<TypeRow>(i);
-        // A block has no remaining live slots when its own release runs.
-        if (program.types.kind(type).same(kindBlock)) {
+        if (program.types.open(type)) {
+            continue;
+        }
+        // A block is empty on release. A copied handle never owns the payload.
+        if (program.types.kind(type).same(kindBlock) || copiedHandle(program, type)) {
             empty.replace(i, 1);
         }
-        if (program.types.open(type) || !program.types.kind(type).same(kindCallable) || outside.gives(type)) {
+        if (!program.types.kind(type).same(kindCallable) || outside.gives(type)) {
             continue;
         }
         if (suppliers.at(dispatch.nodes.value(type)) === 1) {
@@ -45,13 +48,11 @@ function proven(program: Program, bodies: BodyList, dispatch: Dispatch, outside:
 export class SelectedEnds {
     private readonly empty: Uint32Vector;
     private readonly work: Uint32Vector;
-    private readonly failures: Uint32Vector;
 
     constructor(program: Program, bodies: BodyList, contents: TypeContents, dispatch: Dispatch, outside: Outside) {
         const empty = proven(program, bodies, dispatch, outside);
         const count = program.types.count();
         let work = zeros(count);
-        let failures = zeros(count);
         for (let i: uint32 = 0; i < count; i += 1) {
             if (empty.at(i) !== 0) {
                 continue;
@@ -60,15 +61,10 @@ export class SelectedEnds {
             if (contents.directVisible(type)) {
                 work.replace(i, 1);
             }
-            if (contents.directFailure(type)) {
-                failures.replace(i, 1);
-            }
         }
         contents.owned().spreadExcept(work, empty);
-        contents.owned().spreadExcept(failures, empty);
         this.empty = move(empty);
         this.work = move(work);
-        this.failures = move(failures);
     }
 
     environmentFree(type: TypeId): boolean {
@@ -76,9 +72,6 @@ export class SelectedEnds {
     }
     visible(type: TypeId): boolean {
         return this.work.at(type.position) !== 0;
-    }
-    throws(type: TypeId): boolean {
-        return this.failures.at(type.position) !== 0;
     }
 
     spread(contents: TypeContents, active: mut<Uint32Vector>): void {

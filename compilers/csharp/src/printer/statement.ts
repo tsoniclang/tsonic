@@ -1,8 +1,9 @@
+import { withCaller } from "./runtime/executor.js";
 import { retainedPlace } from "./loan.js";
 import type { Routine } from "../tree/routine.js";
-import { Aggregate, DefaultValue } from "../tree/expression.js";
+import { Aggregate, DefaultValue, MachineUnit } from "../tree/expression.js";
 import { type Symbols, typeName } from "./types.js";
-import { Invoke, Binary, Cast, type Operand, type Expression, Reference } from "../tree/expression.js";
+import { Invoke, Cast, type Operand, type Expression, Reference } from "../tree/expression.js";
 import {
     Extend,
     BeginScan,
@@ -42,7 +43,7 @@ import {
     type Statement,
     type Condition,
 } from "../tree/statement.js";
-import { expression, invocation, operand } from "./code.js";
+import { expression, invocation, operand, machine } from "./code.js";
 
 export function label(value: Label): string {
     return `L${value.number}_${value.part.suffix}`;
@@ -56,22 +57,34 @@ function collect(symbols: Symbols, call: string, enabled: boolean): string {
 
 function release(symbols: Symbols, value: ReleaseValue): string {
     const place = operand(symbols, value.place);
+    if (value.block) {
+        return place + ".Free();";
+    }
+    const retire = value.retire;
+    if (retire !== null) {
+        return collect(symbols, `${place}.Retire(${symbols.executor.delegate(retire)});`, value.collect);
+    }
     const policy = value.policy;
     if (policy !== null) {
-        return collect(symbols, `M0.R${policy}.End(ref ${place});`, value.collect);
+        const args = withCaller(symbols.executor.releases.contains(policy), "ref " + place);
+        return collect(symbols, `M0.R${policy}.End(${args});`, value.collect);
     }
     const group = value.group;
     const hook = value.hook;
-    let call = hook === null ? "" : `M0.${symbols.method(hook)}(ref ${place});`;
+    let call = "";
+    if (hook !== null) {
+        const args = withCaller(symbols.executor.methods.contains(hook), "ref " + place);
+        call = `M0.${symbols.method(hook)}(${args});`;
+    }
     if (group !== null) {
         const action = value.binding ? symbols.support("Binding") : `S${group}`;
         if (value.push) {
             return `Work<${action}>.Push(ref pending, ref ${place});`;
         }
-        call = `Work<${action}>.Run(ref ${place});`;
+        call = `Work<${action}>.Run(${withCaller(value.caller, "ref " + place)});`;
     }
     if (value.free) {
-        call += place + ".End();";
+        call += place + ".End(" + symbols.executor.policy(value.element) + ");";
     }
     return collect(symbols, call, value.collect);
 }
@@ -81,7 +94,20 @@ export const leaveWait = "} finally { if (!wasInterrupted && Interrupted) {";
 
 function suspension(symbols: Symbols, value: Background | Wait): string {
     if (is<Background>(value)) {
-        return `${symbols.slots[value.task]}.Background();`;
+        const root = symbols.root;
+        if (root === null || root.report === null) {
+            throw new Error("Missing selected background report");
+        }
+        const report = root.report;
+        const failure = symbols.taskFailure;
+        const args = withCaller(
+            symbols.executor.methods.contains(report),
+            `${symbols.support("ErrorValue")}.Hold(${failure}), true`,
+        );
+        return (
+            `try { ${symbols.slots[value.task]}.Background(${symbols.admission()}); } ` +
+            `catch (${symbols.support("Fault")} ${failure}) { M0.${symbols.method(report)}(${args}); }`
+        );
     }
     if (is<Wait>(value)) {
         const call = `await ${symbols.slots[value.task]}.Wait(this)`;
@@ -354,6 +380,9 @@ export function statement(symbols: Symbols, row: Routine, value: Statement, call
         if (slot === null) {
             return waits || resultType.keyword === "global::Tsonic.Runtime.Unit" ? "return default;" : "return;";
         }
+        if (!resultType.refReturn.isEmpty()) {
+            return `return ref ${symbols.slots[slot]};`;
+        }
         if (resultType.address) {
             return `return loan${slot};`;
         }
@@ -377,14 +406,14 @@ export function statement(symbols: Symbols, row: Routine, value: Statement, call
     throw new Error("Expected a leaf or a block header");
 }
 
-function guarded(symbols: Symbols, assign: string, fault: string, site: string): string {
-    return `try { ${assign} } catch (global::System.OverflowException) { throw ${symbols.support("Fault")}.At(${site}, ${symbols.support("Messages")}.${fault}); }`;
+function guarded(symbols: Symbols, assign: string, site: string): string {
+    return `try { ${assign} } catch (global::System.OverflowException) { throw ${symbols.support("Fault")}.At(${site}, ${symbols.support("Messages")}.ConversionRange); }`;
 }
 
 function assignedValue(symbols: Symbols, item: Assign, site: string): string {
     const target: borrow<Reference | null> = item.target;
     const value: borrow<Expression> = item.value;
-    if (target !== null && !target.constant && symbols.nullable.has(target.slot)) {
+    if (target !== null && !target.constant && symbols.nullable.contains(target.slot)) {
         if (is<Aggregate>(value) && value.armIndex !== null) {
             if (value.armIndex === 0) {
                 return "null";
@@ -404,56 +433,54 @@ function assignment(symbols: Symbols, row: Routine, value: Assign, waits: boolea
     if (target !== null && target.address && !target.constant && row.slots[target.slot].type.stackOnly) {
         return `${operand(symbols, target)} = ref ${expression(symbols, value.value, site)};`;
     }
-    if (target !== null && (target.address || (value.bind && row.kept.has(target.slot)))) {
+    if (target !== null && (target.address || (value.bind && row.kept.contains(target.slot)))) {
         const source: borrow<Expression> = value.value;
         const next = is<Invoke>(source)
             ? invocation(symbols, source, "loan")
-            : is<Reference>(source)
-              ? retainedPlace(symbols, source)
-              : `${symbols.support("Loan")}.Snapshot(${expression(symbols, source, site)})`;
+            : is<MachineUnit>(source)
+              ? machine(symbols, source, site, true)
+              : is<Reference>(source)
+                ? retainedPlace(symbols, source)
+                : `${symbols.support("Loan")}.Snapshot(${expression(symbols, source, site)})`;
         if (target.address) {
             return `${operand(symbols, target)} = ${next};`;
         }
         const id = target.slot;
-        if (waits && row.nativeSlots.has(id)) {
+        if (waits && row.nativeSlots.contains(id)) {
             return `loan${id} = ${next};`;
         }
-        if (!row.atBinding.has(id)) {
+        if (!row.atBinding.contains(id)) {
             return `loan${id} = ${next}; ${symbols.slots[id]} = ref loan${id}.Value;`;
         }
         const mode = row.slots[id].mode === "in " ? "ref readonly" : "ref";
         return `var loan${id} = ${next}; ${mode} var ${symbols.slots[id]} = ref loan${id}.Value;`;
     }
-    const native = target !== null && !target.constant && target.fields.count === 0 && symbols.lists.has(target.slot);
+    const native =
+        target !== null && !target.constant && target.fields.len() === 0 && symbols.lists.containsKey(target.slot);
     if (target !== null && native && value.install && is<DefaultValue>(value.value)) {
         return `${operand(symbols, target)} = [];`;
     }
-    const plain =
-        target !== null &&
-        !target.constant &&
-        target.fields.count === 0 &&
-        row.slots[target.slot].type.plainCollection();
-    if (!native && !plain && value.install && target !== null) {
+    // A whole block is vacant here. On replacement RunEnd owns the old
+    // elements and their policy before Install receives the new block.
+    const block = target !== null && !target.constant && target.fields.len() === 0 && row.slots[target.slot].type.block;
+    if (!native && !block && value.install && target !== null) {
         return `${operand(symbols, target)}.Set(${expression(symbols, value.value, site)});`;
     }
-    if (!native && !plain && value.install) {
+    if (!native && !block && value.install) {
         return expression(symbols, value.value, site) + ".End();";
     }
     const left = target === null ? "" : operand(symbols, target);
     const right = assignedValue(symbols, value, site);
     const prefix = value.returning ? "return " : target === null ? "" : left + (value.bind ? " = ref " : " = ");
     const assign = prefix + right + ";";
-    if (value.bind && target !== null && row.atBinding.has(target.slot)) {
+    if (value.bind && target !== null && row.atBinding.contains(target.slot)) {
         const local = row.slots[target.slot];
         const mode = local.mode === "in " ? "ref readonly" : "ref";
         return `${mode} ${symbols.spelling(typeName(local.type))} ${assign}`;
     }
     const rhs: borrow<Expression> = value.value;
-    if (is<Binary>(rhs) && rhs.exact) {
-        return guarded(symbols, assign, "Overflow", site);
-    }
-    if (is<Cast>(rhs) && rhs.exact) {
-        return guarded(symbols, assign, rhs.truncating ? "ConversionRange" : "Overflow", site);
+    if (is<Cast>(rhs) && rhs.truncating) {
+        return guarded(symbols, assign, site);
     }
     return assign;
 }

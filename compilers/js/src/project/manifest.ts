@@ -1,15 +1,16 @@
 import type { IdList } from "@base/identity/list";
+import { TextIndex } from "@base/text/text-index";
 import type { ExternalKey } from "@core/storage/key";
 import { appendRow, createList, type List, rowAt, rowCount } from "@platform/list";
 import type { Entry } from "@program/rows/boundary";
 import type { Program } from "@program/rows/program";
-import { type ImplicitlyCopyable, move, type owned, type uint32 } from "@platform/core";
+import { Error, type ImplicitlyCopyable, move, type owned, type uint32 } from "@platform/core";
 import type { Selection } from "@program/targets/selection/selection";
 import type { Refusal } from "@program/targets/refusal";
 import type { Layout } from "../layout/layout.js";
 import { Receivers, type TakeBack } from "../selection/entries.js";
 import { returnsPlace, takesPlace } from "../layout/loans/forms.js";
-import type { FunctionLink } from "../selection/library.js";
+import type { FunctionLinks } from "../selection/library.js";
 import type { Links } from "../selection/links.js";
 
 // The rows of `manifest.json`. The names and the order of the fields are those of the file.
@@ -88,22 +89,32 @@ export function exportRows(
     return move(rows);
 }
 
-// `used` has the functions in the order of the rows of `links`. What has no module loads nothing.
+// A runtime operation has no link. Several applications can load the same binding.
 export function bindingRows(
     program: Program,
     used: IdList<ExternalKey>,
-    links: List<FunctionLink>,
+    links: FunctionLinks,
 ): List<JavaScriptBinding> {
     let rows = createList<JavaScriptBinding>();
-    for (let position: uint32 = 0; position < rowCount(links); position += 1) {
-        const link = rowAt(links, position);
+    let seen = new TextIndex(used.count());
+    for (let position: uint32 = 0; position < used.count(); position += 1) {
+        const id = used.at(position);
+        const external = program.external(id);
+        if (external.rules.effects.runtime !== null) {
+            continue;
+        }
+        const link = links.at(id);
         if (link.target.specifier === "") {
             continue;
         }
-        appendRow(
-            rows,
-            new JavaScriptBinding(link.id, program.external(used.at(position)).name, link.target.specifier),
-        );
+        const index = seen.intern(link.id);
+        if (index === null) {
+            throw new Error("Too many JavaScript bindings");
+        }
+        if (index !== rowCount(rows)) {
+            continue;
+        }
+        appendRow(rows, new JavaScriptBinding(link.id, external.name, link.target.specifier));
     }
     return move(rows);
 }

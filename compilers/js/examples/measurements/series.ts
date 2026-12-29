@@ -1,3 +1,4 @@
+import { Sequence } from "lang:sequences";
 export function* range(limit: owned<uint32>): Sequence<uint32> {
     for (let index: uint32 = 0; index < limit; index += 1) {
         yield index;

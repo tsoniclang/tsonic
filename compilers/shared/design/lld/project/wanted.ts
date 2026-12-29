@@ -45,6 +45,9 @@ export class Requests {
     open(discovery: Discovery, paths: ModulePaths, catalog: Catalog): List<WantedModule> {
         design();
     }
+    // Before native descriptions, collect dot names and named members of source
+    // declare classes, including uncalled constructors, methods, statics and fields.
+    // Return one sorted set. Binding resolution belongs to the later signature check.
     spelled(): List<string> {
         design();
     }

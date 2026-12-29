@@ -11,7 +11,7 @@ export class Line implements ImplicitlyCopyable {
         this.column = column;
         this.operation = operation;
         this.hidden =
-            path.isEmpty ||
+            path.isEmpty() ||
             line > 16707565 ||
             path.contains('"') ||
             path.contains("\n") ||
@@ -427,6 +427,10 @@ export class Propagate implements ImplicitlyCopyable {
 }
 
 export class ReleaseValue {
+    caller: boolean;
+    element: uint32 | null;
+    block: boolean;
+    retire: uint32 | null;
     policy: uint32 | null;
     group: uint32 | null;
     push: boolean;
@@ -437,6 +441,10 @@ export class ReleaseValue {
     readonly free: boolean;
     constructor(place: owned<Reference>, hook: uint32 | null, free: boolean) {
         this.place = move(place);
+        this.block = false;
+        this.retire = null;
+        this.caller = false;
+        this.element = null;
         this.policy = null;
         this.group = null;
         this.binding = false;

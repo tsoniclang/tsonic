@@ -1,3 +1,5 @@
+import { bfloat16 } from "lang:numbers";
+import { unsafe } from "lang:unsafe";
 import { count, flip, half, named, positive, total, wide } from "acme.numbers";
 import { repeat } from "acme";
 import { joined, shout, whole } from "acme.text";
@@ -53,11 +55,11 @@ function standard(): void {
     failure(() => `${atol("7", 99)}`);
     same("atof", `${atof("2.25")} ${atof("-1e3")}`, "2.25 -1000");
     failure(() => `${atof("hi")}`);
-    same("b16decode", `${b16decode("00FF").count}`, "2");
-    failure(() => `${b16decode("0").count}`);
-    same("b64decode", `${b64decode("AAEC").count} ${b64decode("").count}`, "3 0");
-    failure(() => `${b64decode("A").count}`);
-    failure(() => `${b64decode("????").count}`);
+    same("b16decode", `${b16decode("00FF").len()}`, "2");
+    failure(() => `${b16decode("0").len()}`);
+    same("b64decode", `${b64decode("AAEC").len()} ${b64decode("").len()}`, "3 0");
+    failure(() => `${b64decode("A").len()}`);
+    failure(() => `${b64decode("????").len()}`);
 }
 
 export function main(): void {

@@ -18,7 +18,24 @@ name. The high-level design starts at `HLD.md` beside the design source
 directory. Link additional Markdown subjects in `hld/` from this page. The
 one folder table can appear in the entrance or a subject file. Check
 the same files in the working tree and in Git.
-Include shared when checking a writer that uses it.
+
+For a compiler with several source folders, give one root and its
+comma-separated child names. For example,
+`--component csharp compilers/csharp:src,command,host,reader compilers/csharp/design/lld`
+checks the writer, command, host and reader together. Include every folder of shipped
+TypeScript. Leave out test, build, .temp and design. The source and the
+skeleton keep both prefixes so `command/target.ts` can import
+`../src/index.js`. Use distinct, nonempty child names. Generation, checks
+and Git ranges use the same selection. A single path without a folder
+list keeps its existing paths relative to that directory.
+
+Include shared when checking a writer that uses it. Supply
+`--component command cli/command/src cli/command/design/lld` when a
+writer imports the common command. With that component present,
+`@command/project/answer` resolves to `project/answer.ts` in command.
+All other `@` paths still resolve in shared. Apply this choice to
+source, design, restrictions and each revision of a Git range. A missing
+module in the selected component is an error.
 
 `check` reads the working files. With `--range BASE..HEAD` it reads committed
 trees from Git, without changing the checkout. An error names the file,
@@ -41,8 +58,32 @@ Dynamic consumers may escape observation. A hint never authorizes removal.
 
 Check design modules together as library roots with Tsonic and the compiler's
 platform declarations. No source implementation fills a missing declaration.
+Resolve the compiler's implicit `common:prelude` names and explicit
+`common:text` imports through the real common library. Follow re-exports
+to their declarations and load each dependency once. For example, a
+`Map<string, uint32>` in a command signature must satisfy the key bound
+of the library's Map. A misspelled type or a bad key still fails.
 A function returning `int32` can call the supplied never-returning stub.
 Returning `"zero"` instead fails. Report invalid inputs and exhausted limits too.
+
+Use the [public inspection interface](../../../compilers/shared/design/hld/interface.md)
+of the built compiler. Use the package's build export to obtain the platform
+declarations as ordinary source inputs. The checker owns its project limits.
+Do not import compiler test helpers or load a seed compiler in the tool.
+Use each finding's module and UTF-16 start to identify the enclosing declaration
+and excerpt. Lines in the report are one-based. Preserve a finding's code,
+reason and message. A check that failed before producing a tree still fails
+the comparison.
+
+Read line and block comments from the inspecting scanner in source order.
+Use exact slices at its boundaries, including comments before the first or
+after the last declaration. An apparent comment inside a literal or regular
+expression is data. Keep the marker and ordering rules below. Hold the parsed
+file only while reading it. Cache detached comments, module paths and
+grammar spans for an unchanged source file. Use the same parsed file for its import and re-export
+requests. Read the decoded value of the ModulePath child. Do not treat a
+string inside an example or comment as a request. Do not decode a path
+a second time. Keep the original spelling and line for a missing edge.
 
 ## 2. Files correspond
 
@@ -56,12 +97,30 @@ tool's root `design.ts` stub belongs exclusively to the design.
 
 ## 3. Declarations agree
 
+The public compiler grammar supplies the inventory in source order. Read
+the root children and the members of each class by role. Keep attributes
+with the next declaration. Compare an interface as one complete contract.
+Use the original UTF-16 spans to locate corresponding nodes for structural
+comparison and binding. Each span has to agree, allowing the terminating
+semicolon outside a production. A missing or unmatched node fails at its
+source location. A compiler parse refusal always fails with its own code
+and location, including when the TypeScript parser accepted the text.
+
+Use TypeScript for structural comparison, printing and binding through
+aliases and re-exports. Retire the binding step only after the public
+binding queries agree on both component comparisons and broken inputs.
+
 Compare ordered overloads, modifiers, attributes, bounds, types, values and
 member signatures. Resolve imported names through aliases and re-exports.
 Allow unmentioned private helpers. The same `Id<Row>` from the same module
 passes. Another module's `Id`, an added public member or reversed overloads fail.
 
 ## 4. Retained statements and comments agree
+
+Use the compiler's body and statement roles to delimit each sequence,
+including nested blocks. A comment belongs to the innermost matching
+sequence. Never infer steps from delimiters in text or fill gaps in a
+refused tree with another parser's statements.
 
 Within each matched declaration and block, find the retained statements and
 ordinary comments in order. Extra implementation steps are allowed. Only

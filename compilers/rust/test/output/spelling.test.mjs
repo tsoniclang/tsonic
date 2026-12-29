@@ -1,11 +1,9 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { emit } from "./source.mjs";
-import { readFileSync } from "node:fs";
-import { join } from "node:path";
 import * as api from "@tsonic/rust";
 import { sourceProject } from "../support/adapter.mjs";
-import { runClient, runtime, application, build, execute } from "../support/build.mjs";
+import { runClient, application, build, execute } from "../support/build.mjs";
 
 const keywords = [
     "as async await break const continue crate dyn else enum extern false fn for if impl in let loop match",
@@ -155,21 +153,6 @@ test("both nestings of floating operations and comparisons", () => {
     operators("float64", pairs("float64", arithmetic));
 });
 
-test("nested checked integer methods keep both operands and each group", () => {
-    const rows = [];
-    const checked = ["+", "-", "*", "**"];
-    for (const left of checked) {
-        for (const right of checked) {
-            const l = whole[left],
-                r = whole[right],
-                args = [5n, 2n, 1n];
-            rows.push({ args, body: `checked((a ${left} b) ${right} c)`, value: r(l(...args), args[2]) });
-            rows.push({ args, body: `checked(a ${left} (b ${right} c))`, value: l(args[0], r(args[1], args[2])) });
-        }
-    }
-    operators("uint32", rows);
-});
-
 test("literal bits survive negative zero, a decimal tie and a large integer", () => {
     const { project, diagnostic } = emit(`
 export function negative(): float64 { return -0.0; }
@@ -286,18 +269,6 @@ export function main(): void {
     assert.doesNotMatch(body, /= \(_v\d+ != 4i32\);/);
 });
 
-test("the generated reader confines the remaining raw group allowances to statements", () => {
-    const reader = readFileSync(join(runtime, "pattern_reader.rs"), "utf8");
-    const groups = reader.match(/#\[allow\(unused_parens\)\]/g) ?? [];
-    assert.ok(groups.length <= 86, groups.length + " raw group allowances");
-    for (const line of reader.split("\n")) {
-        if (line.includes("#[allow(unused_parens)]")) {
-            assert.ok(line.includes("(unsafe {"), line);
-        }
-    }
-    assert.doesNotMatch(reader, /#!\[allow\(unused_parens\)\]/);
-});
-
 test("scalar calls and direct results use their granted expressions", () => {
     const { diagnostic, project } = emit(`
         function triple(n: int32): int32 { return n * 3; }
@@ -340,7 +311,8 @@ test("the loop index leaves an input named at visible", () => {
 });
 
 test("a field named stride coexists with the identity byte and a Rust keyword", () => {
-    const { project, diagnostic } = emit(`
+    const { project, diagnostic } = emit(`import { reference } from "lang:classes";
+
         @reference class Row {
             stride: int32;
             match: int32;
@@ -444,7 +416,8 @@ test("an embedded module prefix precedes keyword escaping and must be a reserved
 
 test("temporary roles leave authored words and their suffixes visible in a traversal", () => {
     const { project, diagnostic } = emit(
-        `
+        `import { Sequence } from "lang:sequences";
+
 function read(n: int32): int32 { return n; }
 function* numbers(): Sequence<int32> { yield 1; yield 2; }
 function count(value: int32, value_2: int32): int32 {

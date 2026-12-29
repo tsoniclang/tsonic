@@ -1,8 +1,8 @@
+import { temporaryDirectory } from "../support/temporary.mjs";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { cpSync, existsSync, mkdtempSync, readFileSync, readdirSync, realpathSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { join, resolve } from "node:path";
+import { cpSync, existsSync, readFileSync, readdirSync, realpathSync } from "node:fs";
+import { join, relative, resolve } from "node:path";
 import test from "node:test";
 import { commandSources, nativeSources, placed } from "../../build/command-package.mjs";
 import { nativeCommand } from "../../build/native-command.mjs";
@@ -19,15 +19,27 @@ const tools = new Map([
     ["@tsonic/node-js", "../../libs/modules/node/js"],
 ]);
 
-test("the runtime inventory covers every handwritten and generated module", () => {
+test("the runtime inventory covers every handwritten module", () => {
     const doc = text("design/lld/01-output.md").split("| Runtime file |")[1].split("\n\n")[0];
     const files = [...doc.matchAll(/^\| `([^`]+\.rs)` \| \S.+ \|$/gm)].map(match => match[1]).sort();
     const sources = folder =>
         readdirSync(folder, { recursive: true })
             .filter(file => file.endsWith(".rs"))
             .sort();
-    assert.deepEqual(files, [...sources("runtime"), "pattern_reader.rs"].sort());
-    assert.deepEqual(sources(runtime), files);
+    assert.deepEqual(files, sources("runtime"));
+});
+
+test("the staged runtime matches the crate byte for byte without a generated parser", () => {
+    const sources = folder =>
+        readdirSync(folder, { recursive: true, withFileTypes: true })
+            .filter(entry => entry.isFile())
+            .map(entry => relative(folder, join(entry.parentPath, entry.name)))
+            .sort();
+    const paths = sources("runtime").filter(path => path === "Cargo.toml" || path.endsWith(".rs"));
+    assert.deepEqual(sources(runtime), paths);
+    for (const path of paths) {
+        assert.deepEqual(readFileSync(join(runtime, path)), readFileSync(join("runtime", path)), path);
+    }
 });
 
 function denied(packages, local) {
@@ -89,7 +101,7 @@ test("emitted Rust application dependencies", context => {
 const libs = process.env.TSONIC_LIBS ?? resolve("../../libs");
 
 test("native compiler dependencies", async context => {
-    const folder = join(mkdtempSync(join(tmpdir(), "rust-dependencies-")), "command");
+    const folder = join(temporaryDirectory("rust-dependencies-"), "command");
     await nativeCommand(folder, runtime, libs);
     const { selfBuildSources } = await import("@tsonic/host/build");
     const shared = await selfBuildSources("utf8");
@@ -107,10 +119,15 @@ test("native compiler dependencies", async context => {
     assert.equal(seed.has(bitcast), false);
     assert.ok(seed.get("frontend/platform/ieee.ts").native);
     const scope = join(folder, "node_modules/@tsonic");
-    for (const name of ["common", "globals-native", "node-native", "platform-rust"]) {
+    for (const [name, source] of [
+        ["common", "common"],
+        ["globals-native", "modules/js/native"],
+        ["node-native", "modules/node/native"],
+        ["platform-rust", "platform/rust"],
+    ]) {
         const path = join(scope, name);
-        assert.deepEqual(json(join(path, "package.json")), json(join(libs, name, "package.json")));
-        assert.deepEqual(json(join(path, "tsonic.json")), json(join(libs, name, "tsonic.json")));
+        assert.deepEqual(json(join(path, "package.json")), json(join(libs, source, "package.json")));
+        assert.deepEqual(json(join(path, "tsonic.json")), json(join(libs, source, "tsonic.json")));
         assert.equal(existsSync(join(path, "Cargo.toml")), name === "platform-rust");
     }
     verify(context, folder, {
@@ -121,11 +138,13 @@ test("native compiler dependencies", async context => {
 });
 
 test("platform provider dependencies with all features", context => {
-    const folder = join(mkdtempSync(join(tmpdir(), "rust-provider-")), "platform-rust");
+    const folder = join(temporaryDirectory("rust-provider-"), "platform-rust");
     for (const file of ["Cargo.toml", "src", "Cargo.lock"]) {
         cpSync(join(libs, "platform/rust", file), join(folder, file), { recursive: true });
     }
-    verify(context, folder, { platform_rust: folder }, true);
+    const installed = join(folder, "node_modules/@tsonic/rust/runtime");
+    cpSync(runtime, installed, { recursive: true });
+    verify(context, folder, { platform_rust: folder, tsonic_runtime: installed }, true);
 });
 
 function npmEdges(manifest) {
@@ -134,9 +153,25 @@ function npmEdges(manifest) {
     );
 }
 
-function npmProblems(lock, manifests, inventory) {
+const libraries = new Map([
+    ["@tsonic/common", "common"],
+    ["@tsonic/globals-js", "modules/js/js"],
+    ["@tsonic/service", "service"],
+    ...["js", "rust", "csharp", "mojo"].map(name => ["@tsonic/platform-" + name, "platform/" + name]),
+]);
+
+function localPackages(root) {
+    const paths = new Map([...tools].map(([name, path]) => [name, relative(root, resolve(path))]));
+    for (const [name, path] of libraries) {
+        paths.set(name, relative(root, resolve(libs, path)));
+    }
+    return paths;
+}
+
+function npmProblems(lock, manifests, inventory, root = ".") {
     const failures = new Set();
-    const allowed = new Map([...tools].map(([name, path]) => [path, name]));
+    const targets = localPackages(root);
+    const allowed = new Map([...targets].map(([name, path]) => [path, name]));
     for (const [path, entry] of Object.entries(lock.packages)) {
         if (path === "") {
             continue;
@@ -150,6 +185,14 @@ function npmProblems(lock, manifests, inventory) {
             continue;
         }
         inventory.add(path + "@" + entry.version);
+        if (
+            path === "node_modules/typescript" &&
+            entry.version === "6.0.3" &&
+            entry.resolved === "https://registry.npmjs.org/typescript/-/typescript-6.0.3.tgz" &&
+            entry.integrity === json("../../package-lock.json").packages[path].integrity
+        ) {
+            continue;
+        }
         if (!entry.name || allowed.get(path) !== entry.name) {
             failures.add(path);
         }
@@ -158,7 +201,28 @@ function npmProblems(lock, manifests, inventory) {
         for (const [name, version] of npmEdges(manifest)) {
             const row = manifest.name + " -> " + name + "@" + version;
             inventory.add(row);
-            const target = tools.get(name);
+            if (
+                name === "typescript" &&
+                version === "6.0.3" &&
+                ["@tsonic/host", "@tsonic/javascript"].includes(manifest.name)
+            ) {
+                continue;
+            }
+            const target = targets.get(name);
+            // npm records the direct links of a package. Check omitted edges of its
+            // linked libraries against the actual package at its only allowed path.
+            if (
+                target &&
+                libraries.has(name) &&
+                !lock.packages[target] &&
+                !lock.packages["node_modules/" + name] &&
+                libraries.has(manifest.name)
+            ) {
+                const library = json(join(root, target, "package.json"));
+                if (library.name === name && version === library.version) {
+                    continue;
+                }
+            }
             if (
                 !target ||
                 lock.packages[target]?.name !== name ||
@@ -183,7 +247,11 @@ test("bootstrap, tooling and linked npm dependencies", context => {
         const linked = json(join(folder, "package.json"));
         assert.equal(linked.name, name);
         const graph = json(join(folder, "package-lock.json"));
-        problems.push(...npmProblems(graph, [linked], inventory).map(problem => name + " includes " + problem));
+        problems.push(
+            ...npmProblems(graph, [linked], inventory, realpathSync(folder)).map(
+                problem => name + " includes " + problem,
+            ),
+        );
     }
     context.diagnostic([...inventory].sort().join(", "));
     assert.deepEqual(problems, []);

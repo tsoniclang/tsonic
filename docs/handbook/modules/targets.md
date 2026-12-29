@@ -12,6 +12,18 @@ Write `label.ts` in the import. Its public declarations describe the
 interface for every caller. Add the file for each target that needs a
 different implementation.
 
+Check the library itself on every target it supports before distributing
+it. That check compares each replacement with the public declarations of
+its common file, including the values of public constants. The same
+comparison applies to a pair in your own application.
+
+When your application uses an installed library, the compiler loads
+only the implementation selected for your target. For example, when it
+selects `label.js.ts`, the private imports of the displaced `label.ts`
+do not become JavaScript dependencies. The selected implementation
+still has to pass all ordinary checks. A file available only on one
+target is still restricted to imports from a file for that target.
+
 | Target | Selected file for `label.ts` | Selected file for `page.ts` |
 | --- | --- | --- |
 | JavaScript | `label.js.ts` | `page.js.ts` |
@@ -187,7 +199,11 @@ For an exported class keep the declared name, public fields in order, public con
 
 ## Give a helper to just one target
 
-Only a target file may depend on a helper that exists solely for that target. A common module using that helper would leave another target with no file to load.
+A file can import a module available on every target the file needs. An application’s common file needs all its declared targets. A file for one target needs only that target. One implementation per required target also works.
+
+For example, a library with Rust and JavaScript targets has a `screen.rust.ts` helper. A common library module that imports it is available only on Rust. Checking the library on JavaScript lists the module and shows the chain to the missing helper. Adding `screen.js.ts` makes the helper available on both. If a replacement exists, only the imports in the implementation selected on that target count towards availability.
+
+The compiler follows imports and re-exports until the available targets stop changing. A cycle by itself rules out no targets. A misspelling, a private import from another package or a module left with no target is an error. An application that imports a library module outside its available targets gets `LINK09`. For example, `common:process/ports` needs `platform:io`, which JavaScript does not provide.
 
 ```ts {file="screen.js.ts" target="js" project="helper"}
 export function screen(): string { return "Preview"; }
@@ -235,4 +251,4 @@ import { mode } from "./display.ts";
 export function show(): string { return mode(); }
 ```
 
-A [project setting](settings.md) can put target files in folders with `"files": "{target}/{path}"`. Relative paths still start at the file containing the import. Applications and libraries follow the same rules. For example, a library can ship `index.ts` and `index.rust.ts` together. The Rust file must provide the same exports. If only `index.rust.ts` exists, import it from another Rust-specific file.
+A [project setting](settings.md) can put target files in folders with `"files": "{target}/{path}"`. Relative paths still start at the file containing the import. Applications and libraries follow the same rules. For example, a library can ship `index.ts` and `index.rust.ts` together. The Rust file must provide the same exports. If only `index.rust.ts` exists, the importing file must require Rust alone.

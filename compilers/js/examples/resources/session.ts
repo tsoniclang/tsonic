@@ -1,3 +1,4 @@
+import { drop } from "lang:classes";
 export class Stats {
     completed: uint32;
     samples: uint32;

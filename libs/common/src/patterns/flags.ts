@@ -35,7 +35,9 @@ function refusal(scalar: uint32): string {
     return "The flags are i, m and s";
 }
 
-export function readFlags(text: string): PatternMistake | null {
+export type Options = { ignoreCase: boolean; multiline: boolean; dotAll: boolean };
+
+export function readFlags(text: string): PatternMistake | Options {
     let ignoresCase = false;
     let everyLine = false;
     let dotAll = false;
@@ -53,5 +55,5 @@ export function readFlags(text: string): PatternMistake | null {
         }
         offset += 1;
     }
-    return null;
+    return { ignoreCase: ignoresCase, multiline: everyLine, dotAll: dotAll };
 }

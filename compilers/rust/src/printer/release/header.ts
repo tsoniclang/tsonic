@@ -1,0 +1,93 @@
+import { Error, type mut, type uint32 } from "@platform/core";
+import { groupName } from "../../tree/work.js";
+import type { Writer } from "../writer.js";
+
+export function endCall(fails: boolean, executor: boolean): string {
+    if (fails) {
+        return executor
+            ? "tsonic_runtime::TryReleaseWith::try_release_with("
+            : "tsonic_runtime::TryRelease::try_release(";
+    }
+    return executor ? "tsonic_runtime::ReleaseWith::release_with(" : "tsonic_runtime::Release::release(";
+}
+
+export function endTail(out: mut<Writer>, executor: boolean): void {
+    if (executor) {
+        out.text(", ");
+        out.executor();
+    }
+    out.text(")");
+}
+
+export function releaseHeader(
+    out: mut<Writer>,
+    name: string,
+    fails: boolean,
+    executor: string | null,
+    changes: boolean,
+): void {
+    out.line();
+    out.text(fails ? "impl tsonic_runtime::TryRelease" : "impl tsonic_runtime::Release");
+    if (executor !== null) {
+        out.text("With<");
+        out.text(executor);
+        out.text(">");
+    }
+    out.text(" for ");
+    out.text(name);
+    out.text(fails ? " { fn try_release" : " { fn release");
+    if (executor !== null) {
+        out.text("_with");
+    }
+    out.text(changes ? "(mut self" : "(self");
+    if (executor !== null) {
+        out.text(", ts0_executor: &");
+        out.text(executor);
+    }
+    out.text(fails ? ") -> Result<(), tsonic_runtime::Failure> {" : ") {");
+}
+
+export function queueName(group: uint32 | null): string {
+    if (group === null) {
+        throw new Error("Missing recursive release group");
+    }
+    return groupName(group);
+}
+
+export function header(
+    out: mut<Writer>,
+    name: string,
+    fails: boolean,
+    executor: string | null,
+    group: uint32 | null,
+): void {
+    const queue = queueName(group);
+    releaseHeader(out, name, fails, executor, false);
+    out.text(
+        executor === null
+            ? " tsonic_runtime::release_steps(self)"
+            : " tsonic_runtime::release_steps_with(self, ts0_executor)",
+    );
+    if (!fails) {
+        out.text('.expect("infallible release")');
+    }
+    out.text(" } }");
+    out.line();
+    out.text("impl tsonic_runtime::Step<");
+    out.text(queue);
+    if (executor !== null) {
+        out.text(", &");
+        out.text(executor);
+    }
+    out.text("> for ");
+    out.text(name);
+    out.text(" { fn step(#[allow(unused_mut)] mut self, steps: &mut tsonic_runtime::Steps<");
+    out.text(queue);
+    if (executor !== null) {
+        out.text(", &");
+        out.text(executor);
+    }
+    out.text(">) -> Result<(), tsonic_runtime::Failure> {");
+    out.depth += 1;
+    out.line();
+}

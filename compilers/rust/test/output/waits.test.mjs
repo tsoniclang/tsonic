@@ -12,7 +12,7 @@ export function plain(): int32 { return 2; }`);
     const flags = project.manifest.exports.map(e => [e.symbol, e.fails, e.waits, e.task]);
     assert.deepEqual(flags, [
         ["work", true, true, false],
-        ["later", true, false, true],
+        ["later", false, false, true],
         ["plain", false, false, false],
     ]);
     runClient(
@@ -21,11 +21,37 @@ export function plain(): int32 { return 2; }`);
 use tsonic_runtime::task::Delivery::Delivered;
 fn main() {
     assert_eq!(library::plain(), 2);
-    assert!(library::work().is_err());
-    assert!(library::later().is_err());
-    tsonic_runtime::start::finish(async {
+    let executor = &library::case_driver::Executor;
+    let ready = library::tsonic_driver::independent(library::work().unwrap(), executor).unwrap();
+    let ready = ready.retain(true, |_, _, _| panic!("ready registration")).unwrap();
+    ready.close().unwrap();
+    let declined = tsonic_runtime::task::subscription(|_| Ok(Box::new(|live| {
+        assert!(live);
+        Err(tsonic_runtime::fault::bounds("close after refusal"))
+    }))).unwrap();
+    let failure = declined.retain(true, |_, _, independent| {
+        assert!(independent);
+        Err(tsonic_runtime::fault::bounds("refuse"))
+    });
+    assert_eq!(failure.err().unwrap().place(), "close after refusal");
+    let polls = std::rc::Rc::new(std::cell::Cell::new(0));
+    let observed = polls.clone();
+    let pending = tsonic_runtime::task::started(std::future::poll_fn(move |_| {
+        observed.set(observed.get() + 1);
+        if observed.get() == 1 { std::task::Poll::Pending } else { std::task::Poll::Ready(Delivered(9)) }
+    }), |_| Ok(())).unwrap();
+    let pending = library::tsonic_driver::independent(pending, executor).unwrap();
+    let pending = library::tsonic_driver::independent(pending, executor).unwrap();
+    library::case_driver::finish(async { Ok(()) }).unwrap();
+    assert_eq!(polls.get(), 2);
+    library::case_driver::finish(async {
+        assert!(matches!(pending.wait().await, Delivered(9)));
+        Ok(())
+    }).unwrap();
+    library::later().release().unwrap();
+    library::case_driver::finish(async {
         assert!(matches!(library::work()?.wait().await, Delivered(4)));
-        let task = unsafe { library::later()?.transfer() };
+        let task = unsafe { library::later().transfer() };
         assert!(matches!(task.wait().await, Delivered(4)));
         Ok(())
     }).unwrap();
@@ -58,27 +84,27 @@ export function run(child: owned<Task<int32>>): Task<int32> {
         runClient(
             project,
             `
-use tsonic_runtime::{Owned, TryRelease, task::{begin, Delivery::*}, native_future};
+use tsonic_runtime::{Owned, TryRelease, task::{started, Delivery::*}, native_future};
 use std::{rc::Rc, cell::Cell};
 fn main() {
-    tsonic_runtime::start::finish(async {
+    library::case_driver::finish(async {
         let calls = Rc::new(Cell::new(0));
         let mark = calls.clone();
         let wait = native_future(std::future::pending::<i32>(), move |_| {
             mark.set(mark.get() + 1);
             Ok(())
         });
-        let input = begin(wait, |_| Ok(()), "child")?;
-        let parent = library::run(Owned::new(input, TryRelease::try_release))?;
+        let input = started(wait, |_| Ok(()))?;
+        let parent = library::run(Owned::new(input, TryRelease::try_release), &library::case_driver::Executor)${arrow ? "" : "?"};
         let error = parent.${arrow ? "release" : "close"}().unwrap_err();
         assert_eq!(calls.get(), 1);
         assert_eq!(error.message().as_str(), "closed");
 
         for fail in [false, true] {
-            let child = begin(async move {
+            let child = started(async move {
                 if fail { Failed(tsonic_runtime::fault::bounds("child")) } else { Delivered(5) }
-            }, |_| Ok(()), "start")?;
-            let parent = library::run(Owned::new(child, TryRelease::try_release))?;
+            }, |_| Ok(()))?;
+            let parent = library::run(Owned::new(child, TryRelease::try_release), &library::case_driver::Executor)${arrow ? "" : "?"};
             let task = ${arrow ? "unsafe { parent.transfer() }" : "parent"};
             let answer = task.wait().await;
             assert!(matches!(answer, Delivered(n) if n == (if fail { 3 } else { 7 })));
@@ -98,14 +124,14 @@ export function run(): Task<int32> {
 }`);
     assert.equal(diagnostic, null);
     const text = project.files.map(file => file.text).join("\n");
-    assert.match(text, /call: \|_env\| tsonic_runtime::task::begin\(closure_\d+\(\), /);
+    assert.match(text, /call: \|_env\| tsonic_runtime::task::started\(closure_\d+\(\), /);
     runClient(
         project,
         `
 fn main() {
-    assert!(library::run().is_err());
-    tsonic_runtime::start::finish(async {
-        let task = unsafe { library::run()?.transfer() };
+    library::run().release().unwrap();
+    library::case_driver::finish(async {
+        let task = unsafe { library::run().transfer() };
         let failure = task.wait().await;
         assert!(matches!(failure, tsonic_runtime::task::Delivery::Failed(e) if e.message().as_str() == "inside"));
         Ok(())
@@ -128,14 +154,14 @@ test("unread execution errors end quietly and a pending task's close error enter
     runClient(
         project,
         `
-use tsonic_runtime::{Owned, TryRelease, task::begin, native_future, fault};
+use tsonic_runtime::{Owned, TryRelease, task::started, native_future, fault};
 fn main() {
-    tsonic_runtime::start::enter(|| {
+    library::case_driver::finish(async {
         for fails in [false, true] {
             let wait = native_future(std::future::pending::<i32>(), move |_| {
                 if fails { Err(fault::bounds("close")) } else { Ok(()) }
             });
-            let input = begin(wait, |_| Ok(()), "child")?;
+            let input = started(wait, |_| Ok(()))?;
             assert_eq!(library::run(Owned::new(input, TryRelease::try_release))?, if fails { 2 } else { 3 });
         }
         Ok(())
@@ -154,7 +180,7 @@ export async function expression(): Task<int32> { return await fail(); }`);
         project,
         `
         use tsonic_runtime::task::Delivery::Failed;
-        assert!(matches!(library::statement()?.wait().await, Failed(_)));
-        assert!(matches!(library::expression()?.wait().await, Failed(_)));`,
+        assert!(matches!(library::statement(&library::case_driver::Executor)?.wait().await, Failed(_)));
+        assert!(matches!(library::expression(&library::case_driver::Executor)?.wait().await, Failed(_)));`,
     );
 });

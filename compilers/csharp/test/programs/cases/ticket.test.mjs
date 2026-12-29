@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { copyFileSync, mkdtempSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { copyFileSync, writeFileSync } from "node:fs";
+import { temporaryDirectory } from "../../support/temporary.mjs";
 import { basename, join } from "node:path";
 import test from "node:test";
 import { engine } from "../../support/adapter.mjs";
@@ -20,6 +20,7 @@ sealed class TicketSource : IDisposable, IEnumerator<int>
     static string scenario = "";
     static readonly TaskCompletionSource pending = new();
     static void Log(string step) => Console.Write(step + " ");
+    public static (Action, Action) handles() => (static () => {}, static () => {});
     public static bool more() { Log("more"); return count++ == 0; }
     public static void check() { Log("check"); if (scenario == "fail") throw new Exception("check_error"); }
     public static Task tick() { Log("tick"); return scenario == "close" ? pending.Task : Task.CompletedTask; }
@@ -43,17 +44,21 @@ sealed class TicketSource : IDisposable, IEnumerator<int>
         {
             count = 0;
             scenario = choice;
-            Loop.Run(() => {
-                var ticket = Foreign.Create(new TicketSource(false));
-                var job = M0.F0(${input});
-                try
+            var ticket = Foreign.Create(new TicketSource(false));
+            using var executor = new System.Threading.CancellationTokenSource();
+            var job = M0.run(executor, ${input});
+            try
+            {
+                if (choice == "close") { Log("close"); job.End(); }
+                else
                 {
-                    if (choice == "close") { Log("close"); job.End(); }
-                    else job.Join();
-                    Console.WriteLine("ok");
+                    var wait = job.Wait(new Execution<Unit, PlainItems<Unit>>());
+                    if (!wait.IsCompleted) { throw new Exception("unexpected suspension"); }
+                    wait.GetResult();
                 }
-                catch (Fault failure) { Console.WriteLine(failure.Message); }
-            });
+                Console.WriteLine("ok");
+            }
+            catch (Fault failure) { Console.WriteLine(failure.Message); }
         }
     }
 }
@@ -61,15 +66,16 @@ sealed class TicketSource : IDisposable, IEnumerator<int>
 
 function execute(program, input) {
     const options = api.createOptions();
+    api.supplySourceClass(options, "Executor", "System.Threading.CancellationTokenSource");
     options.identity = "case";
     options.internalOnly = true;
     api.selectEntry(options, 0);
-    for (const id of api.externalIds(program)) {
+    for (const { id } of api.externals(program)) {
         api.supplySerialSource(program, options, id, "TicketSource", id);
     }
     const { project, diagnostic } = api.emitCSharp(program, options);
     assert.equal(diagnostic, null);
-    const cwd = mkdtempSync(join(tmpdir(), "csharp-ticket-"));
+    const cwd = temporaryDirectory("csharp-ticket-");
     application(cwd);
     for (const { path, text } of project.files) {
         writeFileSync(join(cwd, basename(path)), text);
@@ -83,14 +89,33 @@ function execute(program, input) {
     return run(["bin/Debug/net11.0/Example.dll"]).trim().split(/\r?\n/);
 }
 
+test("missing or duplicate CLR executor declarations fail at the binding boundary", () => {
+    const program = api.ticketProgram();
+    const options = api.createOptions();
+    options.internalOnly = true;
+    api.selectEntry(options, 0);
+    for (const { id } of api.externals(program)) {
+        api.supplySerialSource(program, options, id, "TicketSource", id);
+    }
+    const { project, diagnostic } = api.emitCSharp(program, options);
+    assert.equal(project, null);
+    assert.equal(diagnostic.code, "CSHARP_LINK");
+    assert.match(diagnostic.message, /executor/);
+    assert.equal(diagnostic.site.instance, "ticket");
+    const next = api.createOptions();
+    api.supplySourceClass(next, "Executor", "Test.First");
+    assert.throws(() => api.supplySourceClass(next, "Executor", "Test.Second"), /Invalid source class binding/);
+});
+
 test("binding tick precedes public Ticket layout and gives the remedy at the first use", () => {
     const program = api.ticketProgram();
     for (const internalOnly of [false, true]) {
         for (const count of [0, 1, 2]) {
             const options = api.createOptions();
+            api.supplySourceClass(options, "Executor", "System.Threading.CancellationTokenSource");
             options.internalOnly = internalOnly;
             api.selectEntry(options, 0);
-            for (const id of api.externalIds(program)) {
+            for (const { id } of api.externals(program)) {
                 for (let i = 0; i < (id === "tick" ? count : 1); ++i) {
                     api.supplySerialSource(program, options, id, "TicketSource" + i, id);
                 }
@@ -124,7 +149,7 @@ test("checked Ticket keeps the pending route through finally and ends the owner 
         "more check record end check_error",
         "more check tick close record end ok",
     ]);
-    assert.deepEqual(execute(api.failingTicketProgram(), "new T3 { f0 = ticket }"), [
+    assert.deepEqual(execute(api.failingTicketProgram(), "new HeldTicket { ticket = ticket }"), [
         "more check tick more record endTicket hook end end_error",
         "more check record endTicket hook end end_error",
         "more check tick close record endTicket hook end end_error",

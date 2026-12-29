@@ -117,8 +117,9 @@ export class NativeWritableStreamDefaultWriter implements Clone {
         if (guard.value.lock !== 0) {
             throw new Error("ERR_STREAM_LOCKED: WritableStream is locked");
         }
-        this.id = guard.value.next;
-        guard.value.lock = guard.value.next;
+        const id = guard.value.next;
+        this.id = id;
+        guard.value.lock = id;
         guard.value.next += 1;
     }
 }

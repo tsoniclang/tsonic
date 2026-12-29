@@ -18,7 +18,7 @@ function instantiate(text: string, link: Link, names: string[], types: boolean):
     let loan: uint32 = 0;
     let origin = false;
     for (const code of text + " ") {
-        const ch = string.fromCode(code.code) ?? "";
+        const ch = fromCode(code.code) ?? "";
         if (!",<>[]()|;: ={}".contains(ch)) {
             token += ch;
             continue;
@@ -53,7 +53,7 @@ function instantiate(text: string, link: Link, names: string[], types: boolean):
 }
 
 function substitute(name: string, keys: string[], values: string[]): string {
-    for (let i: uint32 = 0; i < keys.count; i += 1) {
+    for (let i: uint32 = 0; i < keys.len(); i += 1) {
         if (name === keys[i]) {
             return values[i];
         }
@@ -85,13 +85,13 @@ function scalarArgument(name: string): boolean {
 // Substitution at a type leaf is independent of its container. A
 // temporary String may be lent during the call but cannot be its result.
 function conversions(link: Link, closed: mut<Link>): string {
-    for (let i: uint32 = 0; i < link.conversions.count; i += 1) {
+    for (let i: uint32 = 0; i < link.conversions.len(); i += 1) {
         let form = link.conversions[i];
-        for (let k: uint32 = 0; k < link.parameters.count; k += 1) {
+        for (let k: uint32 = 0; k < link.parameters.len(); k += 1) {
             const parameter = link.parameters[k];
             const text = closed.arguments[k] === "string";
             form = form.replaceAll("param(" + parameter + ")", text ? "string" : "direct");
-            if (!text || i === link.inputs.count) {
+            if (!text || i === link.inputs.len()) {
                 continue;
             }
             const spelling = link.inputs[i];
@@ -128,48 +128,48 @@ function conversions(link: Link, closed: mut<Link>): string {
 
 // Only the leading arguments are method arguments in the Rust call.
 export function closeMember(link: Link, actuals: string[], owner: Link, argumentsOfOwner: string[]): Match {
-    if (link.parameters.count !== actuals.count || owner.parameters.count !== argumentsOfOwner.count) {
+    if (link.parameters.len() !== actuals.len() || owner.parameters.len() !== argumentsOfOwner.len()) {
         return new Match(null, link.path + ": wrong method or owner argument count");
     }
     let combined = link.copy();
     let values: string[] = [];
     for (const argument of actuals) {
-        values.add(argument);
+        values.push(argument);
     }
     for (const parameter of owner.parameters) {
-        combined.parameters.add(parameter);
+        combined.parameters.push(parameter);
     }
     for (const argument of argumentsOfOwner) {
-        values.add(argument);
+        values.push(argument);
     }
     return closeLink(combined, values);
 }
 
 // Keep the cached template independent of every reached application.
 export function closeLink(link: Link, actuals: string[]): Match {
-    if (link.parameters.count !== actuals.count || link.arguments.count !== 0) {
+    if (link.parameters.len() !== actuals.len() || link.arguments.len() !== 0) {
         return new Match(null, link.path + ": wrong type argument count or already closed");
     }
     let closed = link.copy();
     for (const actual of actuals) {
-        if (actual.trim().isEmpty) {
+        if (actual.trim().isEmpty()) {
             return new Match(null, link.path + ": empty type argument");
         }
-        closed.arguments.add(actual);
+        closed.arguments.push(actual);
     }
-    if (actuals.count === 0) {
+    if (actuals.len() === 0) {
         return new Match(move(closed), "");
     }
-    if (link.conversions.count !== link.inputs.count + 1) {
+    if (link.conversions.len() !== link.inputs.len() + 1) {
         return new Match(null, link.path + ": missing conversions");
     }
     const problem = conversions(link, closed);
-    if (!problem.isEmpty) {
+    if (!problem.isEmpty()) {
         return new Match(null, link.path + ": " + problem);
     }
-    for (let i: uint32 = 0; i < link.inputs.count; i += 1) {
+    for (let i: uint32 = 0; i < link.inputs.len(); i += 1) {
         let text = instantiate(link.inputs[i], closed, link.names, true);
-        for (let k: uint32 = 0; k < actuals.count; k += 1) {
+        for (let k: uint32 = 0; k < actuals.len(); k += 1) {
             if (link.inputs[i] !== "owned<" + link.parameters[k] + ">") {
                 continue;
             }
@@ -182,32 +182,32 @@ export function closeLink(link: Link, actuals: string[]): Match {
     const result = instantiate(link.result, closed, link.names, true);
     closed.result = result;
     if (result === "string" && link.result !== result) {
-        closed.conversions[link.inputs.count] = "string";
+        closed.conversions[link.inputs.len()] = "string";
     }
     closed.bounds = [];
     for (const constraint of link.bounds) {
         const bound = instantiate(constraint, closed, link.names, true);
-        if (!link.proven.has(bound)) {
-            closed.bounds.add(bound);
+        if (!link.proven.contains(bound)) {
+            closed.bounds.push(bound);
         }
     }
     return new Match(move(closed), "");
 }
 
 export function compareClass(link: Link, actuals: string[], fields: { name: string; type: string }[]): string {
-    if (fields.count === 0) {
+    if (fields.len() === 0) {
         return "";
     }
-    if (link.parameters.count !== actuals.count) {
+    if (link.parameters.len() !== actuals.len()) {
         return link.path + ": wrong type argument count";
     }
     let closed = link.copy();
     for (const actual of actuals) {
-        closed.arguments.add(actual);
+        closed.arguments.push(actual);
     }
     let native = new Map<string, string>();
     for (const member of link.fields) {
-        if (native.has(member.source)) {
+        if (native.containsKey(member.source)) {
             return link.path + " repeats field " + member.source;
         }
         native.set(member.source, member.type);

@@ -2,17 +2,33 @@ import { inlineDeclarations } from "../build.mjs";
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
+// Enter on a new executor even when only the job's cleanup needs it.
+const launch = `import { attr, native } from "lang:attributes";
+import { once, move, owned, mut } from "lang:ownership";
+attr(native({ category: "owner", release: "platform" }), {
+    constructor: native({ fails: false, reenters: false, thread: "any", requires: "nothing" }),
+    enter: [
+        native({ fails: true, reenters: true, thread: "any", requires: "nothing", receiver: { escapes: "no" } }),
+        { job: native({ executor: "receiver", accepts: "passes", calls: ["during"], keeps: false }) }
+    ],
+    close: native({ fails: true, reenters: true, thread: "any", requires: "nothing", receiver: { escapes: "no" } })
+});
+export declare class Executor {
+    constructor();
+    enter(this: Executor, job: owned<once<() => void>>): void;
+    close(this: mut<Executor>): void;
+}
+export function drive(job: owned<once<() => void>>): void {
+    let executor = new Executor();
+    try { executor.enter(move(job)); } finally { executor.close(); }
+}
+export function drive(job: owned<once<() => Task<void>>>): void {
+    drive(move((): void => { job(); }));
+}`;
+
 export function addLaunch(api, project) {
-    api.addModule(
-        project,
-        "app",
-        "launch.ts",
-        Buffer.from(`
-        export function drive(job: owned<once<() => void>>): void { job(); }
-        export function drive(job: owned<once<() => Task<void>>>): void {}
-    `),
-    );
-    api.addDriver(project, "launch", "app", "launch.ts", "drive");
+    api.addModule(project, "driver", "executor.ts", Buffer.from(launch));
+    api.addDriver(project, "launch", "driver", "executor.ts", "drive");
 }
 
 export function freshJobTests(compile, client, whole) {
@@ -51,6 +67,28 @@ export function freshJobTests(compile, client, whole) {
         }
     });
 
+    test("each retained input has its own invocation and capture-end proof across moves", () => {
+        const native = `export declare function submit(a: owned<once<() => void>>, b: owned<once<() => void>>): void;
+            export declare function wait(): void;`;
+        const action = { accepts: "native", calls: ["later"], keeps: true };
+        const named = [
+            { name: "submit", id: "submit", facts: { ...whole, inputs: [action, action] } },
+            { name: "wait", id: "wait", facts: { ...whole, executor: "caller" } },
+        ];
+        const source = `import { submit, wait } from "./native.ts";
+            class Ticket { constructor() {} @drop close(this: mut<Ticket>): void { wait(); } }
+            function see(ticket: Ticket): void {}
+            export function run(): void {
+                const first: once<() => void> = move((): void => {});
+                submit(move(first), (): void => { wait(); });
+                const ticket = new Ticket();
+                submit(move((): void => { see(ticket); }), (): void => {});
+            }`;
+        const program = compile(source, { native, named, executor: true });
+        assert.equal(client().needsExecutorValue(program), true);
+        assert.equal(client().suppliedActions(program), "--C-CE--");
+    });
+
     function check(body, expected, { declarations = "", launch = true, wait = true, later = false } = {}) {
         const tail = later ? ", n: int32" : "";
         const native = `export declare function submit(job:owned<once<()=>void> & Send>${tail}):void;
@@ -73,6 +111,190 @@ export function freshJobTests(compile, client, whole) {
         check("submit(() => {});", "P");
         check("submit(() => {}); submit(() => wait());", "PF");
         check("submit(flag ? () => {} : () => wait());", "F");
+    });
+
+    test("a generic constructor preserves the worker launch through specialization", () => {
+        const native = `export declare function submit(job:owned<once<()=>void> & Send>):void;
+            export declare function wait():void;`;
+        const named = [
+            { name: "submit", id: "submit", facts: { ...whole, inputs: [job] } },
+            { name: "wait", id: "wait", facts: { ...whole, executor: "caller" } },
+        ];
+        for (const [body, expected] of [
+            ["wait();", "F"],
+            ["", "P"],
+        ]) {
+            const source = `import { wait, submit } from "./native.ts";
+                class Start<T> {
+                    constructor(job: owned<once<() => void> & Send>) { submit(move(job)); }
+                }
+                export function run(): void { new Start<int32>(() => { ${body} }); }`;
+            const program = compile(source, { native, named, executor: true, launch: true });
+            assert.equal(client().specializedJob(program), expected);
+        }
+    });
+
+    const pass = `type Job = once<() => void> & Send;
+        function pass(job: owned<Job>): Job { return move(job); }`;
+
+    test("a forwarded job returns only to the call that supplied it, also through recursion", () => {
+        check("submit(pass(() => {})); submit(pass(() => wait()));", "PF", { declarations: pass });
+        check("submit(pass(pass(() => wait()))); submit(pass(pass(() => {})));", "FP", { declarations: pass });
+        const declarations =
+            pass +
+            `
+            function again(job: owned<Job>, more: boolean): Job {
+                if (more) { return again(move(job), false); }
+                return pass(move(job));
+            }`;
+        check("submit(again(() => {}, flag)); submit(again(() => wait(), flag));", "PF", { declarations });
+    });
+
+    test("a call that receives an outside job cannot spoil a different returned job", () => {
+        const native = "export declare function submit(job:owned<once<()=>void> & Send>):void;";
+        const named = [{ name: "submit", id: "submit", facts: { ...whole, inputs: [job] } }];
+        for (const [value, expected] of [
+            ["known", "P"],
+            ["unknown", "Unresolved fresh job supplier"],
+        ]) {
+            const source = `import { submit } from "./native.ts";
+                ${pass}
+                export function run(other: owned<Job>): void {
+                    const known = pass(() => {});
+                    const unknown = pass(move(other));
+                    submit(move(${value}));
+                }`;
+            const program = compile(source, { native, named, executor: true });
+            assert.equal(client().jobs(program, false), expected);
+        }
+    });
+
+    test("a read sees only the installations reaching it across branches and loops", () => {
+        const first = "let x: Job = move((): void => { wait(); });";
+        const quiet = "x = move((): void => {});";
+        const send = "submit(move(x));";
+        for (const [change, expected] of [
+            [quiet, "P"],
+            [`if (flag) { ${quiet} }`, "F"],
+            [`if (flag) { ${quiet} } else { ${quiet} }`, "P"],
+            [`while (flag) { ${quiet} break; }`, "F"],
+            [`if (flag) { return; } ${quiet}`, "P"],
+            [`x = pass(move(x));`, "F"],
+            [`${quiet} x = pass(move(x));`, "P"],
+        ]) {
+            check(`${first} ${change} ${send}`, expected, { declarations: pass });
+        }
+    });
+
+    test("native action proofs use the matched arguments and exclude a retired closure", () => {
+        const native = `export declare function submit(a: owned<once<() => void>>, b: owned<once<() => void>>): void;
+            export declare function wait(): void;`;
+        const action = { accepts: "native", calls: ["later"], keeps: true };
+        const named = [
+            { name: "submit", id: "submit", facts: { ...whole, inputs: [action, action] } },
+            { name: "wait", id: "wait", facts: { ...whole, executor: "caller" } },
+        ];
+        const source = `import { submit, wait } from "./native.ts";
+            type Job = once<() => void>;
+            function pass(job: owned<Job>): Job { return move(job); }
+            export function run(other: owned<Job>): void {
+                submit(pass(() => {}), pass(() => wait()));
+                submit(pass(() => {}), pass(move(other)));
+                let x: Job = move((): void => { wait(); });
+                x = move((): void => {});
+                submit(move(x), (): void => {});
+            }`;
+        const program = compile(source, { native, named, executor: true });
+        assert.equal(client().suppliedActions(program), "--C-" + "--?" + "----");
+    });
+
+    const work = `type Job = once<() => void> & Send;
+        type Work = { run: Job; finish: Job };
+        function make(): Work {
+            return { run: move((): void => {}), finish: move((): void => { wait(); }) };
+        }
+        function forward(value: owned<Work>): Work { return move(value); }`;
+
+    test("the same projected return at two call sites keeps distinct sources", () => {
+        const declarations =
+            work +
+            `
+            function quiet(): Work {
+                return { run: move((): void => {}), finish: move((): void => {}) };
+            }`;
+        check(
+            `const { run, finish } = forward(quiet());
+            const { run: next, finish: last } = forward(make());
+            submit(move(finish)); submit(move(last));`,
+            "PF",
+            { declarations },
+        );
+    });
+
+    test("a field replacement keeps the other field and ends the old supply", () => {
+        check(
+            `let pair = make();
+            pair.run = move((): void => { wait(); });
+            pair.finish = move((): void => {});
+            const { run, finish } = move(pair);
+            submit(move(run)); submit(move(finish));`,
+            "FP",
+            { declarations: work },
+        );
+    });
+
+    test("an extracted job keeps its own suppliers through record construction, return and move", () => {
+        check(
+            `const pair = forward(make());
+            const { run, finish } = move(pair);
+            submit(move(run)); submit(move(finish));`,
+            "PF",
+            { declarations: work },
+        );
+    });
+
+    test("nested projections preserve layout positions even with a reversed pattern", () => {
+        const declarations =
+            work +
+            `
+            type Box = { value: Work };
+            function wrap(value: owned<Work>): Box { return { value: move(value) }; }`;
+        check(
+            `const { value } = wrap(make());
+            const { finish, run } = move(value);
+            submit(move(finish)); submit(move(run));`,
+            "FP",
+            { declarations },
+        );
+    });
+
+    test("a fresh supplier in one alternative affects only the corresponding field", () => {
+        const declarations =
+            work +
+            `
+            function quiet(): Work {
+                return { run: move((): void => {}), finish: move((): void => {}) };
+            }`;
+        check(
+            `const { run, finish } = flag ? make() : quiet();
+            submit(move(run)); submit(move(finish));`,
+            "PF",
+            { declarations },
+        );
+    });
+
+    test("outside record fields do not acquire a closed supplier from their type", () => {
+        const native = "export declare function submit(job:owned<once<()=>void> & Send>):void;";
+        const named = [{ name: "submit", id: "submit", facts: { ...whole, inputs: [job] } }];
+        const source = `import { submit } from "./native.ts";
+            type Work = { run: once<() => void> & Send };
+            export function run(work: owned<Work>): void {
+                const { run } = move(work);
+                submit(move(run));
+            }`;
+        const program = compile(source, { native, named, launch: true, executor: true });
+        assert.equal(client().jobs(program, false), "Unresolved fresh job supplier");
+        assert.equal(client().jobIssueStart(program), source.indexOf("move(run)"));
     });
 
     test("job demand follows cleanup and the next argument can fail after transfer", () => {
@@ -125,6 +347,46 @@ export function workerTests(compile, whole) {
         ]) {
             check(body, ["SEND01"]);
         }
+    });
+
+    test("only the stored receiver argument is returned without a new host callback", () => {
+        const native = `export declare class Cell<T> implements Copy {
+            constructor(value: owned<T>);
+            value(): borrow<T, this>;
+            take(): origins<T, never>;
+            other(): origins<() => void, never>;
+        }`;
+        const method = {
+            ...whole,
+            requires: { text: "Keep the stored value live." },
+            reenters: false,
+            callsThroughResult: "none",
+            inputs: [],
+        };
+        const named = [
+            { name: "Cell", id: "cell", facts: { category: "handle", types: [{ takes: "any", storage: "stored" }] } },
+            {
+                name: "Cell.constructor",
+                id: "create",
+                facts: { ...whole, reenters: false, inputs: [{ keeps: true, calls: [] }] },
+            },
+            { name: "Cell.value", id: "read", facts: { ...method, receiver: { escapes: "result" } } },
+            { name: "Cell.take", id: "take", facts: { ...method, receiver: { escapes: "no" } } },
+            { name: "Cell.other", id: "other", facts: { ...method, receiver: { escapes: "no" } } },
+        ];
+        function use(member, refused) {
+            const entry = `import { Cell } from "./native.ts";
+                export function make(): once<() => void> & Send {
+                    return move((): void => {
+                        const cell = new Cell<() => void>(() => {});
+                        unsafe(() => cell.${member}())();
+                    });
+                }`;
+            compile(entry, { native, named, refused });
+        }
+        use("value", []);
+        use("take", []);
+        use("other", ["SEND01"]);
     });
 
     test("a library can supply a tied value through a result, an input or a nested callback", () => {

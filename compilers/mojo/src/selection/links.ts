@@ -1,6 +1,20 @@
+import {
+    type RuntimeRole,
+    roleFailureClaim,
+    roleFailureHost,
+    rolePointer,
+    rolePointerAddress,
+    rolePointerCast,
+    rolePointerCopyPrefix,
+    rolePointerOffset,
+    rolePointerRead,
+    rolePointerWrite,
+    roleTaskSuspend,
+    roleTaskBackground,
+    roleTargetLinux,
+} from "@source/facts";
 import { NativeCalls } from "../layout/raising.js";
 import { Id } from "@base/identity/id";
-import { IdList } from "@base/identity/list";
 import { PairIndex } from "@base/identity/pair-index";
 import { TextIndex } from "@base/text/text-index";
 import { Uint32Vector, zeros } from "@base/identity/uint32-vector";
@@ -21,15 +35,16 @@ import type { Program } from "@program/rows/program";
 import { boundFresh, boundReceiver } from "@source/external";
 import { kindCallable } from "@types/domains/domains";
 import type { External } from "@program/rows/boundary";
-import type { TypeId, TypeRow } from "@types/rows/type-rows";
+import type { TypeId } from "@types/rows/type-rows";
 import { bindingType } from "@program/types/type-contents";
-import { concat, decimal } from "../platform/format.js";
+import { concat } from "../platform/format.js";
 
 // What a value becomes for a library. The types of both sides differ only for these.
 export const convertNothing: uint32 = 0;
 export const convertInt: uint32 = 1;
 export const convertUInt: uint32 = 2;
 export const convertStringSpan: uint32 = 3;
+export const convertTransfer: uint32 = 4;
 
 // The name that a caller writes is the type of Mojo, or empty.
 export function conversionOf(name: string): uint32 {
@@ -45,24 +60,11 @@ export function conversionOf(name: string): uint32 {
     if (name === "StringSpan") {
         return convertStringSpan;
     }
+    if (name === "Transfer") {
+        return convertTransfer;
+    }
     throw new Error("Unknown conversion");
 }
-
-// What a call needs beside the inputs of the program.
-export class Needs implements ImplicitlyCopyable {
-    readonly raises: boolean;
-    readonly looped: boolean;
-    // The struct of its module with what stays between two calls.
-    readonly state: string | null;
-
-    constructor(raises: boolean, looped: boolean, state: string | null) {
-        this.raises = raises;
-        this.looped = looped;
-        this.state = state;
-    }
-}
-
-const nothing = new Needs(false, false, null);
 
 // The function of Mojo behind a function without a body. `module` is a path of names with points between them.
 export class FunctionLink implements ImplicitlyCopyable {
@@ -73,25 +75,25 @@ export class FunctionLink implements ImplicitlyCopyable {
     readonly name: string;
     // The position of the conversion of its first input. That of the result is the last one.
     readonly conversions: uint32;
-    readonly needs: Needs;
+    readonly raises: boolean;
 
-    constructor(module: string, owner: string | null, name: string, conversions: uint32, needs: Needs) {
+    constructor(module: string, owner: string | null, name: string, conversions: uint32, raises: boolean) {
         this.module = module;
         this.owner = owner;
         this.name = name;
         this.conversions = conversions;
-        this.needs = needs;
+        this.raises = raises;
     }
 }
 
 // A checked operation has no companion file, native parameter list or conversions.
 export class RuntimeLink implements ImplicitlyCopyable {
-    readonly role: string;
-    readonly needs: Needs;
+    readonly role: RuntimeRole;
+    readonly raises: boolean;
 
-    constructor(role: string, needs: Needs) {
+    constructor(role: RuntimeRole, raises: boolean) {
         this.role = role;
-        this.needs = needs;
+        this.raises = raises;
     }
 }
 
@@ -104,34 +106,21 @@ export class ArchiveLink implements ImplicitlyCopyable {
     }
 }
 
-function operation(role: string): RuntimeLink | null {
-    if (role === "failure.host") {
-        return new RuntimeLink(role, new Needs(true, false, null));
-    }
-    if (role === "task.suspend" || role === "task.background" || role === "task.spawn") {
-        return new RuntimeLink(role, new Needs(true, true, null));
-    }
-    if (role === "pointer.heapAllocate" || role === "thread.spawn" || role === "thread.join") {
-        return new RuntimeLink(role, new Needs(true, false, null));
-    }
-    if (role === "loop.idle") {
-        return new RuntimeLink(role, new Needs(true, true, null));
-    }
-    if (role === "diagnostics.stack" || role === "pointer.freeBlock" || role === "pointer.copyPrefix") {
-        return new RuntimeLink(role, nothing);
-    }
-    if (role === "failure.damaged" || role === "failure.detail" || role === "failure.claim") {
-        return new RuntimeLink(role, nothing);
+function operation(role: RuntimeRole): RuntimeLink | null {
+    if (roleTaskSuspend.same(role) || roleTaskBackground.same(role) || roleFailureHost.same(role)) {
+        return new RuntimeLink(role, true);
     }
     if (
-        role === "target.linux" ||
-        role === "pointer.address" ||
-        role === "pointer.cast" ||
-        role === "pointer.read" ||
-        role === "pointer.write" ||
-        role === "pointer.offset"
+        rolePointerCopyPrefix.same(role) ||
+        roleFailureClaim.same(role) ||
+        roleTargetLinux.same(role) ||
+        rolePointerAddress.same(role) ||
+        rolePointerCast.same(role) ||
+        rolePointerRead.same(role) ||
+        rolePointerWrite.same(role) ||
+        rolePointerOffset.same(role)
     ) {
-        return new RuntimeLink(role, nothing);
+        return new RuntimeLink(role, false);
     }
     return null;
 }
@@ -202,7 +191,6 @@ export function argument(program: Program, site: External, bound: TypeBound): Ty
 export class SuppliedLinks {
     private archives: PairIndex;
     private signatures: List<string>;
-    private phantom: TextIndex;
     bounds: List<Bound>;
     required: List<TypeBound>;
     explicit: PairIndex;
@@ -216,7 +204,6 @@ export class SuppliedLinks {
     constructor() {
         this.archives = new PairIndex();
         this.signatures = createList<string>();
-        this.phantom = new TextIndex(0xffff_fff0);
         this.bounds = createList<Bound>();
         this.required = createList<TypeBound>();
         this.explicit = new PairIndex();
@@ -253,7 +240,7 @@ export class SuppliedLinks {
     add(this: mut<SuppliedLinks>, id: string, module: string, owner: string | null, name: string): void {
         appendRow(this.signatures, "");
         appendRow(this.ids, id);
-        appendRow(this.rows, new FunctionLink(module, owner, name, this.conversions.count(), nothing));
+        appendRow(this.rows, new FunctionLink(module, owner, name, this.conversions.count(), false));
     }
 
     callback(this: mut<SuppliedLinks>, input: uint32, trait: TypeLink): void {
@@ -262,17 +249,6 @@ export class SuppliedLinks {
             throw new Error("A callback needs a function link");
         }
         appendRow(this.bounds, new Bound(count - 1, input, trait));
-    }
-
-    // A documented wait set has only the runtime set. The type parameter has no stored value.
-    unstored(this: mut<SuppliedLinks>, id: string): void {
-        if (this.phantom.intern(id) === null) {
-            throw new Error("Too many native wait sets");
-        }
-    }
-
-    stores(id: string): boolean {
-        return this.phantom.lookup(id) === null;
     }
 
     boundary(this: mut<SuppliedLinks>, form: string): void {
@@ -313,11 +289,11 @@ export class SuppliedLinks {
         this.conversions.append(conversion);
     }
 
-    // What a call of the last function needs beside its inputs.
-    needs(this: mut<SuppliedLinks>, needs: Needs): void {
+    // Whether the last function can raise a foreign error.
+    needs(this: mut<SuppliedLinks>, raises: boolean): void {
         const last = rowCount(this.rows) - 1;
         const row = rowAt(this.rows, last);
-        const link = new FunctionLink(row.module, row.owner, row.name, row.conversions, needs);
+        const link = new FunctionLink(row.module, row.owner, row.name, row.conversions, raises);
         replaceRow(this.rows, last, link);
     }
 
@@ -342,12 +318,14 @@ export class Edge implements ImplicitlyCopyable {
     readonly type: uint32;
     readonly trait: TypeLink;
     readonly owned: boolean;
+    readonly fresh: boolean;
     readonly name: string;
 
-    constructor(type: uint32, trait: TypeLink, owned: boolean, name: string) {
+    constructor(type: uint32, trait: TypeLink, owned: boolean, fresh: boolean, name: string) {
         this.type = type;
         this.trait = trait;
         this.owned = owned;
+        this.fresh = fresh;
         this.name = name;
     }
 
@@ -355,6 +333,7 @@ export class Edge implements ImplicitlyCopyable {
         return (
             this.type === other.type &&
             this.owned === other.owned &&
+            this.fresh === other.fresh &&
             this.trait.module === other.trait.module &&
             this.trait.name === other.trait.name
         );
@@ -374,11 +353,6 @@ export class NativeParameter implements ImplicitlyCopyable {
 
 // The link of each external function that the output uses.
 export class FunctionLinks {
-    mixed: boolean;
-    background: TypeId | null;
-    subscription: TypeId | null;
-    workers: IdList<TypeRow>;
-    host: ExternalId | null;
     private rows: List<FunctionLink | RuntimeLink | ArchiveLink>;
     // By external function: the position of its row plus one.
     private positions: Uint32Vector;
@@ -386,7 +360,6 @@ export class FunctionLinks {
     // By class of the program: the position of its struct plus one.
     private classes: Uint32Vector;
     private types: List<TypeLink>;
-    private states: TextIndex;
     edges: List<Edge>;
     private wrapped: PairIndex;
     private devices: PairIndex;
@@ -394,11 +367,6 @@ export class FunctionLinks {
     private arguments: List<NativeParameter>;
 
     constructor(program: Program, supplied: SuppliedLinks) {
-        this.host = null;
-        this.mixed = false;
-        this.workers = new IdList<TypeRow>();
-        this.background = null;
-        this.subscription = null;
         this.rows = createList<FunctionLink | RuntimeLink | ArchiveLink>();
         this.positions = zeros(program.externals());
         this.conversions = new Uint32Vector(0xffff_ffff);
@@ -407,7 +375,6 @@ export class FunctionLinks {
         }
         this.classes = zeros(program.types.count());
         this.types = createList<TypeLink>();
-        this.states = new TextIndex(0xffff_fff0);
         this.edges = createList<Edge>();
         this.wrapped = new PairIndex();
         this.devices = new PairIndex();
@@ -418,13 +385,6 @@ export class FunctionLinks {
     add(this: mut<FunctionLinks>, id: ExternalId, link: FunctionLink | RuntimeLink | ArchiveLink): void {
         appendRow(this.rows, link);
         this.positions.replace(id.position, rowCount(this.rows));
-        if (!is<FunctionLink>(link)) {
-            return;
-        }
-        const state = link.needs.state;
-        if (state !== null) {
-            this.states.intern(concat(concat(link.module, "."), state));
-        }
     }
 
     bind(this: mut<FunctionLinks>, id: ExternalId, input: uint32, edge: Edge): boolean {
@@ -534,34 +494,9 @@ export class FunctionLinks {
         if (role === null) {
             throw new Error("Expected a runtime role or archive symbol");
         }
-        if (role === "process.slot") {
-            return "this target has no safe value for the whole process";
-        }
         const selected = operation(role);
         if (selected === null) {
-            return concat("No Mojo runtime operation for ", role);
-        }
-        if (role === "failure.host") {
-            this.host = id;
-        }
-        if (role === "task.suspend" || role === "task.background" || role === "task.spawn") {
-            this.mixed = true;
-            this.states.intern("@suspend.serial");
-            this.states.intern("@suspend.answers");
-            this.states.intern("@suspend.consumers");
-            this.states.intern("@suspend.background");
-            if (role === "task.suspend") {
-                this.subscription = program.external(id).signature.result;
-            }
-            if (role === "task.background") {
-                this.background = program.external(id).signature.result;
-            }
-            if (role === "task.spawn") {
-                const result = program.external(id).signature.result;
-                this.workers.append(result);
-                this.states.intern(concat("@worker.", decimal(result.position)));
-                this.states.intern("@suspend.locations");
-            }
+            return concat("No Mojo runtime operation for ", role.key);
         }
         this.add(id, selected);
         return null;
@@ -576,12 +511,12 @@ export class FunctionLinks {
         const role = layout.form.runtime;
         if (role !== null) {
             if (link !== null) {
-                return concat("Two links for ", role);
+                return concat("Two links for ", role.key);
             }
-            if (role === "pointer.Pointer" || role === "thread.handle") {
+            if (rolePointer.same(role)) {
                 return null;
             }
-            return concat("No Mojo runtime type for ", role);
+            return concat("No Mojo runtime type for ", role.key);
         }
         if (link === null) {
             return concat("No link for ", layout.form.external);
@@ -598,18 +533,18 @@ export class FunctionLinks {
     // A runtime raise already has the selected report. Only foreign errors need a translation.
     translates(id: ExternalId): boolean {
         const row = this.binding(id);
-        return is<FunctionLink>(row) && row.needs.raises;
+        return is<FunctionLink>(row) && row.raises;
     }
 
-    needs(id: ExternalId): Needs {
+    raises(id: ExternalId): boolean {
         const row = this.binding(id);
         if (is<ArchiveLink>(row)) {
-            return nothing;
+            return false;
         }
         if (is<RuntimeLink>(row)) {
-            return row.needs;
+            return row.raises;
         }
-        return row.needs;
+        return row.raises;
     }
 
     at(id: ExternalId): FunctionLink {
@@ -642,30 +577,6 @@ export class FunctionLinks {
         return rowAt(this.types, position - 1);
     }
 
-    // The number of a state among all states of the output.
-    state(module: string, name: string): uint32 {
-        const position = this.states.lookup(concat(concat(module, "."), name));
-        if (position === null) {
-            throw new Error("A state that was not found before");
-        }
-        return position;
-    }
-
-    // The owner moves a single concrete entry frame in and out at resume and close.
-    reserveEntry(this: mut<FunctionLinks>): void {
-        this.states.intern("@entry.frame");
-    }
-
-    reserveTask(this: mut<FunctionLinks>, body: uint32, result: TypeId): void {
-        this.states.intern(concat("@coroutine.", decimal(body)));
-        this.states.intern(concat("@answer.", decimal(result.position)));
-    }
-
-    // The callback table follows all states of native libraries.
-    afterStates(): uint32 {
-        return this.states.count();
-    }
-
     // Keep the runtime and failure requirements of the selected native entries.
     calls(): NativeCalls {
         let result = new NativeCalls(this.positions.count());
@@ -674,11 +585,7 @@ export class FunctionLinks {
             if (row === 0) {
                 continue;
             }
-            const needs = this.needs(new Id<ExternalKey>(position));
-            if (needs.looped || needs.state !== null) {
-                result.looped.replace(position, 1);
-            }
-            if (!needs.raises) {
+            if (!this.raises(new Id<ExternalKey>(position))) {
                 result.nonraising.replace(position, 1);
             }
         }

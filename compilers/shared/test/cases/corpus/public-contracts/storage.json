@@ -45,7 +45,8 @@
               "gives": 2341,
               "evaluation": "CONST03"
             }
-          ]
+          ],
+          "boundary": true
         },
         {
           "name": "live-reader",
@@ -58,7 +59,7 @@
               "end": 241,
               "related": [
                 {
-                  "at": "const item: borrow<int32> = unsafe(() =>…",
+                  "at": "const item: borrow<int32> = unsafe(() =>\u2026",
                   "start": 143,
                   "end": 196
                 }

@@ -10,10 +10,11 @@ import type { OperationId } from "../../core/operations/operation.js";
 import type { ConstantId } from "../../core/storage/constant.js";
 import type { ClosureId, DeliveryId, ExternalId, InstanceId, ModuleConstantId } from "../../core/storage/key.js";
 import type { Origin } from "../../core/storage/origin.js";
-import { type ImplicitlyCopyable, type mut, type uint32 } from "../../platform/core.js";
+import { type borrow, type ImplicitlyCopyable, type mut, type uint32 } from "../../platform/core.js";
 import { type List } from "../../platform/list.js";
 import type { ModuleId } from "../../source/project.js";
 import type { TypeId } from "../../types/rows/type-rows.js";
+import type { DriverBodies } from "./driver.js";
 import type { BodyList } from "./body-list.js";
 import type { Entry, ExportedAlias } from "./boundary.js";
 import type { Program } from "./program.js";
@@ -62,16 +63,25 @@ export class Demand implements ImplicitlyCopyable {
     }
 }
 
-export class DemandIndex {
-    readonly install: InstanceId | null;
+export class DemandGraph {
+    readonly program: borrow<Program, program>;
+    readonly entries: borrow<List<Entry>, entries>;
+    readonly rows: borrow<List<Demand>, rows>;
 
-    constructor(
-        program: Program,
-        bodies: BodyList,
-        entries: List<Entry>,
-        demand: List<Demand>,
-        install: InstanceId | null,
-    ) {
+    constructor(program: Program, entries: List<Entry>, rows: List<Demand>) {
+        design();
+    }
+}
+
+export class DemandIndex {
+    readonly driver: DriverBodies;
+
+    constructor(graph: DemandGraph, bodies: BodyList, driver: DriverBodies, retained: List<UseSite>) {
+        design();
+    }
+
+    // A pending task from this call needs an owner until awaited, transferred or closed.
+    retainsTask(body: uint32, operation: OperationId): boolean {
         design();
     }
 
@@ -84,6 +94,11 @@ export class DemandIndex {
     }
 
     call(body: uint32, operation: OperationId, row: Call): Call {
+        design();
+    }
+
+    // First Code demand for a body. Its requester precedes it in discovery order.
+    cause(number: uint32): uint32 | null {
         design();
     }
 

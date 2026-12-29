@@ -1,13 +1,13 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { adapter, engine, runAll } from "../../support/adapter.mjs";
+import { adapter, caseEngine, runAll } from "../../support/adapter.mjs";
 import { joined } from "../../support/build.mjs";
 
 const load = file => import(new URL("../test/cases/" + file, import.meta.resolve("@tsonic/host/build")));
 const { compiler } = await load("current.mjs");
 const { readCases } = await load("read.mjs");
 const { calledCases, everyOutput, runCalls } = await load("runner.mjs");
-const api = await engine();
+const api = await caseEngine();
 const { selected, emit } = adapter(api);
 
 for (const direct of [false, true]) {
@@ -16,16 +16,60 @@ for (const direct of [false, true]) {
             const row = {
                 id: 0,
                 name: "exit status",
-                calls: [{ call: "run", with: [status] }],
+                calls: [{ call: "step" }, { call: "step" }, { call: "run", with: [status] }],
                 output: {
-                    host: null,
                     runtime: [],
-                    exports: [{ name: "run", owner: "Tsonic.Exports.Example.Probe", method: "run" }],
+                    exports: [
+                        {
+                            name: "step",
+                            owner: "Tsonic.Exports.Example.Probe",
+                            executor: "global::@System.@Threading.@CancellationTokenSource",
+                            method: "step",
+                        },
+                        { name: "run", owner: "Tsonic.Exports.Example.Probe", executor: "", method: "run" },
+                    ],
                     files: [
                         {
                             path: "generated/Exports.cs",
                             text: `namespace Tsonic.Exports.Example {
 public static class Probe {
+    public static global::System.Threading.Tasks.Task<int> step(global::System.Threading.CancellationTokenSource caller) {
+        var result = new global::System.Threading.Tasks.TaskCompletionSource<int>();
+        int owner = global::System.Environment.CurrentManagedThreadId;
+        int closed = 0;
+        int early = CaseFrames.registerFrame(() => throw new global::System.InvalidOperationException("stopped ticket polled"), () => { ++closed; }, true, caller);
+        CaseFrames.stopFrame(early, caller);
+        CaseFrames.stopFrame(early, caller);
+        if (closed != 1) { throw new global::System.InvalidOperationException("early release count"); }
+        int ticket = 0;
+        bool waiting = false;
+        int Poll() {
+            if (ticket == 0 || global::System.Environment.CurrentManagedThreadId != owner) {
+                throw new global::System.InvalidOperationException("poll during admission or on producer");
+            }
+            if (!waiting) {
+                waiting = true;
+                global::System.Threading.ThreadPool.QueueUserWorkItem(_ => CaseFrames.wakeFrame(ticket));
+                return -1;
+            }
+            if (caller.IsCancellationRequested) {
+                CaseFrames.stopFrame(ticket, caller);
+                if (closed != 1) { throw new global::System.InvalidOperationException("released inside poll"); }
+                return 0;
+            }
+            return 1;
+        }
+        void End() {
+            if (++closed != 2) { throw new global::System.InvalidOperationException("release count"); }
+            CaseFrames.stopFrame(ticket, caller);
+            CaseFrames.wakeFrame(ticket);
+            int value = caller.IsCancellationRequested ? 2 : 1;
+            caller.Cancel();
+            result.SetResult(value);
+        }
+        ticket = CaseFrames.registerFrame(Poll, End, true, caller);
+        return result.Task;
+    }
     public static int run(int status) { global::System.Environment.ExitCode = status; return 11; }
 }
 }`,
@@ -34,7 +78,7 @@ public static class Probe {
                 },
             };
             const result = joined([row], () => {}, direct).get(row.id);
-            assert.deepEqual(result.answers, [{ gives: 11 }]);
+            assert.deepEqual(result.answers, [{ gives: 1 }, { gives: 2 }, { gives: 11 }]);
             if (status === 0) {
                 assert.equal(result.error, undefined);
             } else {
@@ -66,8 +110,8 @@ test("the SDK builds the original uncalled libraries including complete module p
         ["concurrency/inputs/boundaries:a-construction-in-parentheses-with-another-number", "B.new"],
         ["concurrency/inputs/boundaries:a-method-with-another-number", "A.new"],
         ["concurrency/inputs/boundaries:a-method-in-parentheses-with-another-number", "A.new"],
-        ["concurrency/threads/transfer:function-across-await-4", "local"],
-        ["concurrency/threads/transfer:function-across-await-5", "local"],
+        ["concurrency/threads/suspension:function-across-await-4", "local"],
+        ["concurrency/threads/suspension:function-across-await-5", "local"],
         ["functions/remaining/declared:a-function", "join"],
         ["functions/remaining/declared:a-class", "Log.new"],
         ["functions/remaining/declared:as-a-value", "join"],
@@ -91,14 +135,19 @@ test("the SDK builds the original uncalled libraries including complete module p
             name,
         );
         const { project, diagnostic } = selected(program, [...entries.keys()]);
-        const id = required.get(name);
-        if (id === undefined) {
+        const missing = required.get(name);
+        if (missing === undefined) {
             assert.equal(diagnostic, null, name);
             rows.push({ name, calls: [], output: project });
         } else {
             assert.equal(project, null, name);
             assert.equal(diagnostic?.code, "CSHARP_LINK", name);
-            assert.equal(diagnostic.message, `No supplier for ${id}. Add a matching supplier.`, name);
+            const matches = api.externals(program).filter(site => {
+                const owner = site.declaringClass === null ? "" : site.declaringClass + ".";
+                return owner + (site.constructs ? "new" : site.name) === missing;
+            });
+            assert.equal(matches.length, 1, name + " " + missing);
+            assert.equal(diagnostic.message, `No supplier for ${matches[0].id}. Add a matching supplier.`, name);
             required.delete(name);
             ++reported;
         }
@@ -283,8 +332,10 @@ test("a transient returned place takes the store directly", async () => {
     assert.equal(output.failed, undefined);
     const text = output.files.map(file => file.text).join("\n");
     assert.doesNotMatch(text, /Unsafe\.NullRef/);
-    assert.match(text, /F\d+\(ref v\d+\)\.Value = /);
-    assert.match(text, /return Address\.Of\(in v\d+\.f0\)/);
+    assert.match(text, /static ref int at\(ref P \w+\)/);
+    assert.match(text, /return ref \w+;/);
+    assert.match(text, /ref int \w+ = ref M0\.at\(ref \w+\);/);
+    assert.doesNotMatch(text, /\b(?:Cell|Loan)</);
 });
 
 test("clients sharing a runtime resolve the same local fault number in their own tables", () => {
@@ -292,8 +343,7 @@ test("clients sharing a runtime resolve the same local fault number in their own
         name: "fault in client " + line,
         calls: [{ call: "run" }],
         output: {
-            host: null,
-            exports: [{ name: "run", owner: "Tsonic.Exports.Example.Probe", method: "Run" }],
+            exports: [{ name: "run", owner: "Tsonic.Exports.Example.Probe", executor: "", method: "Run" }],
             runtime: ["Fault.cs", "text/Text.cs", "text/Boundary.cs"],
             files: [
                 {

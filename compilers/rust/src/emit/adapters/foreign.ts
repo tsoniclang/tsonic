@@ -1,9 +1,11 @@
-import { callerParameter, externalExecutor } from "../../machine/driver.js";
+import type { RustOptions } from "../../selection/options.js";
+import { satisfies } from "../../selection/arguments.js";
+import { callerParameter, externalExecutor } from "../../layout/driver.js";
 import { addresses, runtimeBody } from "./runtime.js";
 import { boundFresh, boundReceiver } from "@source/external";
 import { concat } from "../../platform/format.js";
 import { once } from "../../selection/once.js";
-import { lendsInput } from "../../layout/loan.js";
+import { lendsInput } from "../../layout/origins.js";
 import { internal } from "../../selection/diagnostic.js";
 import type { Run } from "../../tree/run.js";
 import type { Id } from "@base/identity/id";
@@ -19,6 +21,7 @@ import { arrowPath, externalName, externalWalk } from "../../selection/names.js"
 import { Binding } from "../../tree/binding.js";
 import { placeText } from "../frame/link.js";
 import {
+    Adapt,
     Callback,
     Indirect,
     Converted,
@@ -34,11 +37,11 @@ import { Convention, Effects, Routine, requestsOnly, walkOnly } from "../../tree
 import { Declare, Assign, Return, type Statement } from "../../tree/statement.js";
 import type { Tree } from "../../tree/tree.js";
 import { type ArrowForm, Parameter, Type } from "../../tree/type.js";
-import { Forms, contentType, nativeArgument } from "../types/typing.js";
+import { Forms, contentType, nativeArgument, rustPath } from "../types/typing.js";
 import { children, convert, Side } from "./conversion.js";
 
 function nativeEffects(fails: boolean, isolated: boolean, inline: boolean): Effects {
-    return new Effects(fails, new Convention(false, false, false, false, isolated), null, inline, 0);
+    return new Effects(fails, new Convention(false, false, false, isolated), null, inline, 0);
 }
 
 // One wrapper per demanded closed form. Callers retain the signature
@@ -47,32 +50,35 @@ export function foreign(
     tree: mut<Tree>,
     forms: Forms,
     id: ExternalId,
-    links: Links,
-    link: Link | string,
+    options: RustOptions,
+    link: Link | null,
 ): Refusal | null {
     const program: borrow<Program> = forms.program;
+    const links: borrow<Links> = options.links;
     const external = program.external(id);
     const signature = external.signature;
     const site = siteOf(program, external.origin);
-    const args = argumentsOf(tree, forms, id, links, link);
+    const args = argumentsOf(tree, forms, id, options, link);
     if (is<Refusal>(args)) {
         return args;
     }
     const inputs = args.inputs;
-    if (is<string>(link)) {
+    if (link === null) {
         return runtimeBody(
             tree,
             forms,
             id,
             inputs,
-            nativeEffects(external.rules.effects.mayFail, addresses(link), true),
+            nativeEffects(external.rules.effects.mayFail, addresses(external.rules.effects.runtime), true),
         );
     }
-    const result = contentType(tree, forms, signature.result, signature.content, false);
+    const boundResult = program.types.binding(signature.origins).count() !== 0;
+    const result = contentType(tree, forms, signature.result, signature.content, boundResult);
     if (result === null) {
         return internal("native result", site);
     }
 
+    const close = link.close === null ? null : rustPath(tree, link.close);
     const resultForm = links.conversion(link, signature.inputs.count);
     const target = foreignName(tree, forms, id, links, link);
     if (target === null) {
@@ -82,12 +88,12 @@ export function foreign(
     const condition = external.rules.effects.condition;
     const premise = link.unsafe() ? (condition === null ? external.rules.id : condition) : null;
     const place = placeText(program, external.origin);
-    const native = tree.expressions.add(new Foreign(target, args.values, premise));
+    const native = tree.expressions.add(new Foreign(target, args.values, premise, args.worker));
     let value = tree.expressions.add(new NativeResult(native, link.error, place));
     let adapter: Completion | null = null;
     if (link.waits) {
-        const slot = tree.bindings.add(new Binding(0, null, false, null));
-        adapter = new Completion(slot, link.close);
+        const slot = tree.bindings.add(new Binding(null, null, false, null));
+        adapter = new Completion(slot, close);
         const parameter = new Parameter(slot, new Type("_", null, null, null));
         rows.append(tree.addStatement(new Declare(parameter)));
         rows.append(tree.addStatement(new Assign(slot, value)));
@@ -102,13 +108,9 @@ export function foreign(
     if (conversion === null) {
         return new Refusal("RUST_LINK", "Malformed native field conversion", site);
     }
-    const converted = convert(
-        tree,
-        forms,
-        raw,
-        conversion,
-        new Side(idResult, payload, false, true, link.waits ? null : link.close),
-    );
+    let output = new Side(idResult, payload, false, true, link.waits ? null : close);
+    output.requiredAddress = condition !== null;
+    const converted = convert(tree, forms, raw, conversion, output);
     if (converted === null) {
         return new Refusal("RUST_LINK", "Result conversion does not match the declared Rust return type", site);
     }
@@ -132,7 +134,7 @@ export function foreign(
     }
     let call = converted;
     if (link.waits) {
-        call = tree.expressions.add(new Launch(converted, place, forms.layout.releasePolicy(idResult), false, adapter));
+        call = tree.expressions.add(new Launch(converted, forms.layout.releasePolicy(idResult), "start", adapter));
     }
     const fails = external.rules.effects.mayFail;
     rows.append(tree.addStatement(new Return(call, fails, false)));
@@ -156,7 +158,7 @@ function foreignName(tree: mut<Tree>, forms: Forms, id: ExternalId, links: Links
     }
     let infer = address;
     for (let i: uint32 = 0; i + 1 < link.count; i += 1) {
-        if (links.conversion(link, i) === once) {
+        if (links.conversion(link, i) === once || links.conversion(link, i) === "worker") {
             infer = true;
         }
     }
@@ -170,11 +172,11 @@ function foreignName(tree: mut<Tree>, forms: Forms, id: ExternalId, links: Links
     }
     const run = tree.types.run(types);
     if (constantAccess(result)) {
-        return new ForeignName(path, run, "constant");
+        return new ForeignName(rustPath(tree, path), run, "constant");
     }
     const field = result === "field-write" || result === "field-ref" || startsField(result);
     if (!field) {
-        return new ForeignName(path, run, "call");
+        return new ForeignName(rustPath(tree, path), run, "call");
     }
     const at = lastUnits(path, "::");
     const member = at === null ? path : sliceUnits(path, at + 2, unitLength(path));
@@ -236,8 +238,8 @@ function receiverJob(program: Program, id: ExternalId): boolean {
 }
 
 function fresh(tree: mut<Tree>, variable: Id<Expression>, form: ArrowForm): Id<Expression> {
-    const callback = tree.bindings.add(new Binding(0, "callback", false, null));
-    const token = tree.bindings.add(new Binding(0, "group", false, null));
+    const callback = tree.bindings.add(new Binding(null, "callback", false, null));
+    const token = tree.bindings.add(new Binding(null, "group", false, null));
     let names = new IdList<Binding>();
     names.append(token);
     let args = new IdList<Expression>();
@@ -252,10 +254,12 @@ function fresh(tree: mut<Tree>, variable: Id<Expression>, form: ArrowForm): Id<E
 }
 
 class Arguments {
+    readonly worker: ArrowForm | null;
     readonly inputs: Run<Parameter>;
     readonly values: Run<Expression>;
 
-    constructor(inputs: Run<Parameter>, values: Run<Expression>) {
+    constructor(inputs: Run<Parameter>, values: Run<Expression>, worker: ArrowForm | null) {
+        this.worker = worker;
         this.inputs = inputs;
         this.values = values;
     }
@@ -265,23 +269,25 @@ function argumentsOf(
     tree: mut<Tree>,
     forms: Forms,
     id: ExternalId,
-    links: Links,
-    link: Link | string,
+    options: RustOptions,
+    link: Link | null,
 ): Arguments | Refusal {
     const program: borrow<Program> = forms.program;
+    const links: borrow<Links> = options.links;
     const external = program.external(id);
     const signature = external.signature;
     const site = siteOf(program, external.origin);
     let parameters = new IdList<Parameter>();
     let argumentsList = new IdList<Expression>();
+    let worker: ArrowForm | null = null;
     for (let i: uint32 = 0; i < signature.inputs.count; i += 1) {
         const input = program.input(program.at(signature.inputs, i));
-        if (!is<string>(link) && links.conversion(link, i) === once) {
+        if (link !== null && links.conversion(link, i) === once) {
             const result = nativeArgument(tree, forms, program.types.resultType(input.type));
             if (result === null) {
                 return internal("native closure result", site);
             }
-            const binding = tree.bindings.add(new Binding(0, null, false, null));
+            const binding = tree.bindings.add(new Binding(null, null, false, null));
             const native = new Type("once", tree.types.add(result), null, null);
             parameters.append(tree.parameters.add(new Parameter(binding, native)));
             argumentsList.append(tree.expressions.add(new Variable(binding)));
@@ -293,16 +299,32 @@ function argumentsOf(
                 ? new Type(concat("&", concat(forms.layout.structs.path(input.type), "<'scope, '_>")), null, null, null)
                 : scoped && i === 1
                   ? new Type("tsonic_runtime::scope::Job<'scope>", null, null, null)
-                  : contentType(tree, forms, input.type, input.content, true);
+                  : contentType(tree, forms, input.type, input.content, lendsInput(program, signature, i));
         if (type === null) {
             return internal("native argument", site);
         }
-        const name = tree.bindings.add(new Binding(0, null, false, null));
+        const name = tree.bindings.add(new Binding(null, null, false, null));
         parameters.append(tree.parameters.add(new Parameter(name, type)));
-        if (is<string>(link)) {
+        if (link === null) {
             continue;
         }
         const variable = tree.expressions.add(new Variable(name));
+        if (links.conversion(link, i) === "boxed-once") {
+            const form = forms.layout.arrow(program, input.type);
+            tree.usage.invoke(arrowPath(input.type));
+            const conversion = form.mixed ? "retirement" : form.plain ? "boxed-plain" : "boxed-once";
+            argumentsList.append(tree.expressions.add(new Adapt(variable, conversion)));
+            continue;
+        }
+        if (links.conversion(link, i) === "worker") {
+            const form = forms.layout.arrow(program, input.type);
+            worker = form;
+            if (!form.mixed) {
+                tree.usage.invoke(arrowPath(input.type));
+            }
+            argumentsList.append(variable);
+            continue;
+        }
         const bound = external.rules.input(i).bound;
         if (bound !== null && bound.same(boundFresh)) {
             const form = forms.layout.arrow(program, input.type);
@@ -316,14 +338,23 @@ function argumentsOf(
         }
         let side = new Side(input.type, type, true, !lendsInput(program, signature, i), null);
         side.executor = external.rules.input(i).executor;
-        const value = convert(tree, forms, variable, links.conversion(link, i), side);
+        side.retained = external.rules.input(i).retained;
+        // A by-value native parameter may receive a read loan of a Copy
+        // handle. The source call retains its grant until this call ends.
+        const conversion = links.conversion(link, i);
+        const copy =
+            conversion === "direct" &&
+            type.name === "&" &&
+            program.copies(input.type) &&
+            satisfies(program, forms.layout, input.type, "core::marker::Copy", options.bounds);
+        const value = convert(tree, forms, variable, copy ? "copy" : conversion, side);
         if (value === null) {
             return new Refusal("RUST_LINK", "Input conversion does not match the declared Rust parameter", site);
         }
         argumentsList.append(value);
     }
     if (externalExecutor(program, id)) {
-        const executor = callerParameter(tree, forms.layout, parameters);
+        const executor = callerParameter(tree, forms.layout, parameters, false);
         if (executor === null) {
             return internal("missing executor type", site);
         }
@@ -331,5 +362,5 @@ function argumentsOf(
     }
     const inputs = tree.parameters.run(parameters);
     const values = tree.expressions.run(argumentsList);
-    return new Arguments(inputs, values);
+    return new Arguments(inputs, values, worker);
 }

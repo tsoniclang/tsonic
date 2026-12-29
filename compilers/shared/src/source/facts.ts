@@ -5,6 +5,25 @@ import { SourceText } from "../platform/text.js";
 import { type ImplicitlyCopyable, is, type uint32 } from "../platform/core.js";
 import { findUnits, sliceUnits, unitLength, validLabel } from "../platform/strings.js";
 
+// Separate location keys for writable loans, writable slices and shared loans of interior storage.
+export class NativeSlots implements ImplicitlyCopyable {
+    readonly mutable: boolean;
+    readonly slice: boolean;
+    readonly interior: boolean;
+    readonly valueReceiver: boolean;
+
+    constructor(mutable: boolean, slice: boolean, interior: boolean, valueReceiver: boolean) {
+        this.mutable = mutable;
+        this.slice = slice;
+        this.interior = interior;
+        this.valueReceiver = valueReceiver;
+    }
+
+    explicitReceiver(category: Category, runtime: RuntimeRole | null): boolean {
+        return this.valueReceiver && category.same(categoryValue) && !roleSimdPacked.same(runtime);
+    }
+}
+
 // Replacing a location also invalidates facts about its contents.
 class Write implements ImplicitlyCopyable {
     private readonly name: string;
@@ -294,6 +313,12 @@ class HiddenStorage implements ImplicitlyCopyable {
     present(): boolean {
         return !this.same(argumentAbsent);
     }
+    holds(): boolean {
+        return this.stored() || this.pending();
+    }
+    stored(): boolean {
+        return this.same(argumentStored);
+    }
     pending(): boolean {
         return this.same(argumentPending);
     }
@@ -306,6 +331,7 @@ export type { HiddenStorage };
 
 const argumentStored = new HiddenStorage("Stored");
 const argumentPending = new HiddenStorage("Pending");
+const argumentExposed = new HiddenStorage("Exposed");
 const argumentAbsent = new HiddenStorage("Absent");
 
 // Only a type head supplied by the platform reader can carry this evidence.
@@ -385,11 +411,11 @@ class RuntimeRole implements ImplicitlyCopyable {
         if (key === roleTargetLinux.key) {
             return roleTargetLinux;
         }
+        if (key === roleTaskBackground.key) {
+            return roleTaskBackground;
+        }
         if (key === roleTaskSuspend.key) {
             return roleTaskSuspend;
-        }
-        if (key === roleTaskUncaught.key) {
-            return roleTaskUncaught;
         }
         if (key === roleFailureHost.key) {
             return roleFailureHost;
@@ -447,8 +473,8 @@ export const rolePointer = new RuntimeRole("pointer.Pointer", true);
 export const roleSimdPacked = new RuntimeRole("simd.Packed", true);
 export const roleGpuLaunch = new RuntimeRole("gpu.launch", false);
 export const roleTargetLinux = new RuntimeRole("target.linux", false);
+export const roleTaskBackground = new RuntimeRole("task.background", false);
 export const roleTaskSuspend = new RuntimeRole("task.suspend", false);
-export const roleTaskUncaught = new RuntimeRole("task.uncaught", false);
 export const roleFailureHost = new RuntimeRole("failure.host", false);
 export const roleFailureClaim = new RuntimeRole("failure.claim", false);
 export const roleMemoryList = new RuntimeRole("memory.list", false);
@@ -830,6 +856,9 @@ export function factNamed(name: string, value: string): Fact | null {
         }
         if (value === "pending") {
             return argumentPending;
+        }
+        if (value === "exposed") {
+            return argumentExposed;
         }
         return value === "absent" ? argumentAbsent : null;
     }

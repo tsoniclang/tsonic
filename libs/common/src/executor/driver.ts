@@ -3,6 +3,8 @@ import { unsafe } from "lang:unsafe";
 import { Executor } from "platform:loop";
 import { beginMain, endMain, run } from "./loop";
 
+export { Executor } from "platform:loop";
+
 type Action = once<() => void>;
 type AsyncAction = once<() => Task<void>>;
 

@@ -282,6 +282,8 @@ function propertyConflict(bindings: Bindings, id: DeclarationId, reports: mut<Re
 
 const quotedOnly = "A call cannot choose between functions that differ only in an ast parameter.";
 
+// A private constructor of a displaced class only suppresses implicit construction.
+// Its signature participates in overload checks on the targets selecting the class.
 export function checkOverloads(
     bindings: Bindings,
     types: mut<Types>,
@@ -302,6 +304,9 @@ export function checkOverloads(
             return false;
         }
         if (!is<Routine>(kind) && !is<Constructor>(kind)) {
+            continue;
+        }
+        if (is<Constructor>(kind) && kind.restricted && syntax.outlined(definition)) {
             continue;
         }
         const operator = is<Routine>(kind) ? bindings.operatorMethod(id) : null;

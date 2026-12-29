@@ -19,7 +19,7 @@ How each closed type is represented in Rust. `layout` decides it once for the wh
 | `emit/types/variant` | enum and loan arms, conversions using part 3 projections | forming raw addresses |
 | `emit/body`, `emit/values/array`, `emit/values/constant` | making objects, arrays and constants | |
 | `emit/values/union` | tests of an arm, `Widen` | |
-| `emit/operations/list`, `emit/values/text`, `machine/instruction` | indexed expressions, text joins and carrier layout | library method choice |
+| `emit/operations/list`, `emit/values/text`, `layout/carrier` | indexed expressions, text joins and carrier layout | library method choice |
 | `runtime/collections`, `runtime/text`, `runtime/numbers`, `runtime/sharing`, `runtime/storage` | how they work | types of a program |
 
 ## 2. The form of each type
@@ -216,7 +216,7 @@ Use the prepared receiver of a native list or text method unchanged. Preserve th
 
 This grant never licenses a byte offset for a walk.
 
-For Join use the prepared arguments once. `join` allocates for the measured UTF-8 length. Use the numeric formatter for templates. Preserve input rights through the last read.
+For Join use the prepared arguments once. `join` allocates for the measured UTF-8 length. Use the numeric formatter for templates. Add the prepared UTF-8 lengths and scalar output bounds with checked arithmetic, write once into the reserved String and move it into Text. Preserve input rights through the last read.
 
 For `text.slice(a, b).byteCount` or `text.slice(a, b).isEmpty`, require both sole-use placement grants from the checked program, from slice to the read loan and from that loan to the observation. Keep the three checked inputs, both source checks, the order check and the failure route at slice. Save only the UTF-8 byte count from that checked range. For isEmpty compare it with zero at the observation. An empty UTF-8 string is exactly a range of zero bytes. No text or view survives the call. Otherwise keep the ordinary Text. Compare success and both failure kinds with an escaping slice and check allocations on a long input.
 
@@ -256,6 +256,11 @@ Apply [part 10](10-machine.md) only to a closed carrier row. The fields of a lib
 ## 10. Copies
 
 An implicit `Copy` duplicates the selected representation without calling a hook. A retained text needs a second claim on its backing, with no user call. Keep a loan component's access and origins, including after reassignment of the source. Never infer copy permission from a Rust trait.
+
+Only `program.implicit(type)` permits deriving Clone or Copy from
+representation and field layout. In particular, a wrapper with a
+checked clone hook can contain a field with no native Clone. Its
+callers use that hook. A native bound still requires actual evidence.
 
 An explicit `x.clone()` may be that same representation copy, an ordinary call to the selected hook or an ordinary call to a made instance. For the last two use [part 4](04-functions.md#3-instances). The checked body takes the live fields in construction order and its failure route ends the completed prefix in reverse. A native trait method is available only under its selected external contract. A selected method bound requires a Rust implementation, otherwise report RUST_LINK.
 
@@ -494,3 +499,10 @@ ask Selection.endWork for retained source duties before Rust adds physical destr
 | `Origin.Condition` | `if (ok) f()` | Predicate | `if ok { f() }` |
 | `Origin.Omitted` | `const cb: (x: int32) => int32 = () => 1` | Missing arguments | `\|_\| 1` |
 | `Origin.Suspension` | `function* rows() { yield x; }` | Pause site | `items.give(x,end).await` |
+
+### Stores in finalizer routes
+
+The write count belongs to the emitted place. Count each distinct store
+place once across the mutually exclusive resume arms. A shared store
+printed in two arms still has one place. Never subtract a preceding
+initializer when coalescing those copies.

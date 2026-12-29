@@ -1,10 +1,11 @@
+import { carrierBlock, carrierUnsafeCell } from "@types/rows/carrier";
 import { fieldMember } from "../../tree/expression.js";
 import { type Shapes, separate } from "../../layout/size.js";
 import { kindCallable, kindInterface } from "@types/domains/domains";
 import { identity, fieldAt, fieldRun, ownStruct, platformOwner } from "../../layout/class.js";
 import { tagged } from "../../layout/union.js";
 import type { Releasing } from "@program/targets/releasing";
-import { wide, nativeBlock, storage } from "../../layout/shape.js";
+import { blockKind, wide, nativeBlock, storage } from "../../layout/shape.js";
 import { ArmPart, type Field, Cleanup, FieldPart, PayloadPart } from "@core/storage/layout";
 import type { Program } from "@program/rows/program";
 import type { TypeId } from "@types/rows/type-rows";
@@ -16,7 +17,7 @@ import { ReleaseValue } from "../../tree/statement.js";
 function location(source: Reference): Reference {
     let result = new Reference(source.slot);
     for (const member of source.fields) {
-        result.fields.add(member);
+        result.fields.push(member);
     }
     return move(result);
 }
@@ -36,12 +37,12 @@ export class Steps {
 function arm(steps: Steps, type: TypeId, place: Reference, routine: mut<Routine>, group: uint32 | null): void {
     const armIndex = armTag(steps.program, type);
     let active = new ArmTest(location(place));
-    active.tags.add(armIndex);
+    active.tags.push(armIndex);
     const yes = routine.child();
     routine.enter(yes);
     let child = location(place);
-    child.fields.add(new Member("Data", null));
-    child.fields.add(new Member("a", armIndex));
+    child.fields.push(new Member("Data", null));
+    child.fields.push(new Member("a", armIndex));
     stepRelease(steps, type, child, routine, group);
     routine.leave();
     routine.branch(move(active), yes, null);
@@ -99,10 +100,17 @@ export function stepRelease(
     }
     if (
         !place.constant &&
-        place.fields.count === 0 &&
-        place.slot < routine.slots.count &&
-        (!routine.slots[place.slot].type.listForm.isEmpty || routine.slots[place.slot].type.plainCollection())
+        place.fields.len() === 0 &&
+        place.slot < routine.slots.len() &&
+        (!routine.slots[place.slot].type.listForm.isEmpty() || routine.slots[place.slot].type.plainCollection())
     ) {
+        return;
+    }
+    // Removing the last live element and freeing its raw block are
+    // distinct operations. Only an element can descend into this group.
+    const carrier = steps.program.types.carrier(type);
+    if (carrier !== null && carrierBlock.same(carrier.kind)) {
+        expand(steps, type, place, routine);
         return;
     }
     const target = releasing.group(type);
@@ -113,11 +121,12 @@ export function stepRelease(
     let call = new ReleaseValue(location(place), null, false);
     if (target === null) {
         call.policy = type.position;
-        routine.endPolicies.add(type.position);
+        routine.endPolicies.push(type.position);
     } else {
         call.binding =
             steps.program.types.kind(type).same(kindInterface) || steps.program.types.kind(type).same(kindCallable);
         call.group = type.position;
+        call.caller = steps.shapes.selected.needsExecutorRelease(type);
         call.push = group !== null && target === group;
     }
     call.collect = !call.push && routine.collecting && releasing.throws(type);
@@ -131,17 +140,43 @@ export function expand(steps: Steps, type: TypeId, place: Reference, routine: mu
     const releasing: borrow<Releasing> = steps.releasing;
     const group = releasing.group(type);
     const cleanup = program.cleanup(type);
+    const carrier = program.types.carrier(type);
+    if (carrier !== null) {
+        const item = carrier.element;
+        if (carrierBlock.same(carrier.kind)) {
+            let release = new ReleaseValue(location(place), null, false);
+            release.block = true;
+            routine.add(move(release));
+        } else if (carrierUnsafeCell.same(carrier.kind) && (releasing.has(item) || storage(steps.shapes, item))) {
+            let release = new ReleaseValue(location(place), null, false);
+            release.retire = item.position;
+            release.collect = routine.collecting && releasing.throws(item);
+            routine.endPolicies.push(item.position);
+            routine.add(move(release));
+        }
+        return;
+    }
     const free = storage(steps.shapes, type);
     if (is<Cleanup>(cleanup)) {
         const hook = cleanup.hook;
         if (hook !== null) {
-            let invoke = new ReleaseValue(location(place), hook.position, false);
+            const body = steps.shapes.selected.bodies.instance(hook);
+            let invoke = new ReleaseValue(location(place), body, false);
             invoke.collect = routine.collecting && releasing.hookThrows(type);
             routine.add(move(invoke));
         }
     }
     if (wide(steps.shapes, type) || nativeBlock(steps.shapes, type) || platformOwner(program, type)) {
-        let end = new ReleaseValue(location(place), null, true);
+        const kind = program.types.kind(type);
+        const binding = kind.same(kindInterface) || kind.same(kindCallable);
+        let end = new ReleaseValue(location(place), null, !binding);
+        if (binding) {
+            end.binding = true;
+            end.group = type.position;
+            end.caller = steps.shapes.selected.needsExecutorRelease(type);
+        } else if (blockKind(kind)) {
+            end.element = program.types.argument(type, 0).position;
+        }
         end.collect = routine.collecting && releasing.throws(type);
         routine.add(move(end));
         return;
@@ -152,9 +187,9 @@ export function expand(steps: Steps, type: TypeId, place: Reference, routine: mu
             if (is<FieldPart>(part)) {
                 let child = location(place);
                 if (identity(program, type)) {
-                    child.fields.add(new Member("object", type.position));
+                    child.fields.push(new Member("object", type.position));
                 }
-                child.fields.add(fieldMember(type.position, part.position));
+                child.fields.push(fieldMember(type.position, part.position));
                 stepRelease(steps, part.type, child, routine, group);
             } else if (is<ArmPart>(part)) {
                 arm(steps, part.type, place, routine, group);
@@ -197,9 +232,9 @@ function physicalParts(steps: Steps, type: TypeId, place: Reference, routine: mu
             }
             let child = location(place);
             if (identity(program, type)) {
-                child.fields.add(new Member("object", type.position));
+                child.fields.push(new Member("object", type.position));
             }
-            child.fields.add(fieldMember(type.position, i));
+            child.fields.push(fieldMember(type.position, i));
             stepRelease(steps, field.type, child, routine, group);
         }
     }

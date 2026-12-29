@@ -12,7 +12,6 @@ import {
     ComputedName,
     type Convention,
     conventionEnd,
-    conventionPlace,
     CountName,
     MethodType,
     type OriginName,
@@ -79,6 +78,11 @@ export class TypePrinter {
         } else if (is<TruthName>(name)) {
             this.out.text(name.value ? "True" : "False");
         } else if (is<TextName>(name)) {
+            const prefix = name.prefix;
+            if (prefix !== null) {
+                this.name(prefix);
+                this.out.text(" + ");
+            }
             quote(this.out, name.value);
         } else if (is<Intrinsic>(name)) {
             this.intrinsic(name.name);
@@ -146,12 +150,6 @@ export class TypePrinter {
 
     convention(this: mut<TypePrinter>, convention: Convention): void {
         this.out.text(convention.text);
-        if (!convention.same(conventionPlace)) {
-            return;
-        }
-        this.out.text("[");
-        this.intrinsic("ImmUnsafeAnyOrigin");
-        this.out.text("] ");
     }
 
     raises(this: mut<TypePrinter>, error: Id<Type> | null): void {

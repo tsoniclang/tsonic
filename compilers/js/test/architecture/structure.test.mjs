@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
-import { readdir, readFile } from "node:fs/promises";
+import { execFileSync } from "node:child_process";
+import { readdir, readFile, stat } from "node:fs/promises";
 import { posix } from "node:path";
 import { test } from "node:test";
 import { formats, targetSources } from "@tsonic/host/build";
@@ -39,7 +40,6 @@ const program = [
     "@core/",
     "@types/",
     "@names/declarations/standard",
-    "@patterns/pattern",
     "@source/project",
     "@source/external",
     "@source/facts",
@@ -52,7 +52,7 @@ const backend = {
         if (source.startsWith("runtime/")) {
             return target.startsWith("@base/") || target === "@platform/core";
         }
-        if (target === "@patterns/characters") {
+        if (target === "@syntax/tokens/characters") {
             return source.startsWith("printer/");
         }
         const printing = /^(tree|printer)\//.test(source);
@@ -65,7 +65,6 @@ const backend = {
         ["Keyword", "tree/literal.ts"],
         ["RuntimeFile", "runtime/catalog.ts"],
         ["Form", "layout/model/shape.ts"],
-        ["Way", "layout/counts.ts"],
         ["Profile", "selection/options.ts"],
         ["LinkForm", "selection/library.ts"],
         ["LinkAccess", "selection/library.ts"],
@@ -105,7 +104,7 @@ test("the rules refuse a later folder and a stage of the frontend that a program
         ["selection/a.ts", "../emit/body.js"],
         ["printer/a.ts", "../layout/layout.js"],
         ["tree/a.ts", "@core/bodies/body"],
-        ["tree/a.ts", "@patterns/characters"],
+        ["tree/a.ts", "@syntax/tokens/characters"],
         ["runtime/a.ts", "@platform/list"],
         ["emit/a.ts", "@typing/bodies/check"],
         ["emit/a.ts", "@names/resolution/scopes"],
@@ -115,7 +114,7 @@ test("the rules refuse a later folder and a stage of the frontend that a program
 });
 
 const layers = ["src", "command", "build", "examples", "reader", "runtime"];
-const design = "design/lld/";
+const design = "design/hld/";
 const names = text => [...text.matchAll(/`([^`]+)`/g)].map(match => match[1]);
 
 async function filesOf(folder) {
@@ -284,7 +283,21 @@ async function checkMap(files, modules) {
 test("the files and the module boundaries are the ones in the design", async () => {
     const page = await readFile(design + "01-output.md", "utf8");
     const files = (await Promise.all(layers.map(filesOf))).flat();
-    assert.deepEqual(inventory(page).sort(), files.sort());
+    execFileSync(
+        process.execPath,
+        [
+            "../../tools/design/src/design.mjs",
+            "generate",
+            "--check",
+            "--component",
+            "js",
+            ".:src,command",
+            "design/lld",
+        ],
+        { timeout: 60_000 },
+    );
+    const other = files.filter(file => !/^(src|command)\/.*\.ts$/.test(file));
+    assert.deepEqual(inventory(page).sort(), other.sort());
     const tests = new Set((await filesOf("test")).map(file => posix.dirname(file))),
         source = new Set(files);
     await checkMap(source, modulesOf(page, source, tests));
@@ -305,10 +318,12 @@ test("the design names every test file and no page names a test that is gone", a
     assert.deepEqual(inventory(await readFile(design + "08-tests.md", "utf8")).sort(), files.sort());
     checkTestImports(files, new Set([formats().source]));
     const seen = new Set(files);
-    for (const page of await filesOf("design")) {
+    for (const page of (await filesOf("design")).filter(path => path.endsWith(".md"))) {
         const text = await readFile(page, "utf8");
-        for (const [path] of text.matchAll(/\btest\/[\w/-]+\.test\.mjs\b/g)) {
-            assert.ok(seen.has(path), page + " names " + path);
+        for (const [path] of text.matchAll(/(?:[.\w-]+\/)*\btest\/[\w/-]+\.test\.mjs\b/g)) {
+            const file = path.startsWith(".") ? posix.join(posix.dirname(page), path) : path;
+            const present = file.startsWith("../") ? (await stat(file)).isFile() : seen.has(file);
+            assert.ok(present, page + " names " + path);
         }
     }
 });

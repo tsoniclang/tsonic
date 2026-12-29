@@ -1,3 +1,4 @@
+import { emitText } from "./source.mjs";
 import { readFileSync } from "node:fs";
 import assert from "node:assert/strict";
 import test from "node:test";
@@ -40,13 +41,13 @@ test("a moved task can be awaited", () => {
 });
 
 test("checked operations carry the source and propagate errors", () => {
-    const { project, diagnostic } = emit("export function div(a: int32, b: int32): int32 { return checked(a / b); }");
+    const { project, diagnostic } = emit("export function div(a: int32, b: int32): int32 { return a / b; }");
     assert.equal(diagnostic, null);
     assert.equal(project.manifest.exports[0].fails, true);
     checkClient(
         project,
         `assert_eq!(library::div(-9, 2)?, -4);
-        for (n,d) in [(3,0), (i32::MIN,-1)] { assert_eq!(library::div(n,d).unwrap_err().place(), "main.ts:1:65"); }`,
+        for (n,d) in [(3,0), (i32::MIN,-1)] { assert_eq!(library::div(n,d).unwrap_err().place(), "main.ts:1:57"); }`,
     );
 });
 
@@ -60,7 +61,7 @@ test("templates count and format parts without treating source braces as syntax"
 
 test("list growth, bounds and element reads preserve operation order", () => {
     const { project, diagnostic } = emit(
-        "export function last(i: uint32): int32 { let a: int32[] = [1]; a.add(2); return a[i]; }",
+        "export function last(i: uint32): int32 { let a: int32[] = [1]; a.push(2); return a[i]; }",
     );
     assert.equal(diagnostic, null);
     checkClient(
@@ -93,7 +94,8 @@ test("constructors initialize storage before moving the result", () => {
 });
 
 test("hook cleanup follows both the normal and error edges", () => {
-    const text = `
+    const text = `import { drop } from "lang:classes";
+
         class Log {
             n: mut<int32>;
             constructor(n: mut<int32>) { this.n = n; }
@@ -112,7 +114,8 @@ test("hook cleanup follows both the normal and error edges", () => {
 });
 
 test("a single complete leaf hook runs by Drop on both returns", () => {
-    const { project, diagnostic } = emit(`
+    const { project, diagnostic } = emit(`import { drop } from "lang:classes";
+
         class Ticket {
             id: int32;
             constructor(id: int32) { this.id = id; }
@@ -126,7 +129,8 @@ test("a single complete leaf hook runs by Drop on both returns", () => {
 });
 
 test("a conditional move leaves only one owner to release", () => {
-    const { project, diagnostic } = emit(`
+    const { project, diagnostic } = emit(`import { drop } from "lang:classes";
+
         class Ticket {
             id: int32;
             constructor(id: int32) { this.id = id; }
@@ -188,7 +192,7 @@ test("a finalizer runs once before returning or propagating an error", () => {
     const { project, diagnostic } = emit(`
         export function finish(n: int32, log: mut<int32[]>): int32 {
             try { return 12 / n; }
-            finally { log.add(42); }
+            finally { log.push(42); }
         }`);
     assert.equal(diagnostic, null);
     const code = project.files.map(file => file.text).join("\n");
@@ -215,8 +219,8 @@ test("a finalizer intercepts loop exits before the step", () => {
         }`);
     assert.equal(diagnostic, null);
     const code = project.files.map(file => file.text).join("\n");
-    assert.match(code, /match ts0_route\d+ \{[\s\S]*break 'step/);
-    assert.match(code, /match ts0_route\d+ \{[\s\S]*break 'outer/);
+    assert.match(code, /match _ts0_route\d+ \{[\s\S]*break 'step/);
+    assert.match(code, /match _ts0_route\d+ \{[\s\S]*break 'outer/);
 });
 
 test("fixed literals and zero fill preserve the extent without a Vec", () => {
@@ -309,7 +313,7 @@ test("one split supplies two slice variables", () => {
 });
 
 test("positions are retained and text slicing passes the source location", () => {
-    const { project, diagnostic } = emit(`
+    const { project, diagnostic } = emitText(`
         export function tail(value: string): string {
             const found = value.find("😀");
             if (found === null) return "";
@@ -395,12 +399,13 @@ test("an immediate wait uses the caller frame and propagates the result", () => 
     assert.doesNotMatch(code, /Box::pin|task::local\(|\.wait\(\)\.await/);
     checkClient(
         project,
-        `assert!(matches!(library::next(37)?.wait().await, tsonic_runtime::task::Delivery::Delivered(37)));`,
+        `assert!(matches!(library::next(37, &library::case_driver::Executor)?.wait().await, tsonic_runtime::task::Delivery::Delivered(37)));`,
     );
 });
 
 test("a generator starts on request and advances through the verified end block", () => {
-    const { project, diagnostic } = emit(`
+    const { project, diagnostic } = emit(`import { Sequence } from "lang:sequences";
+
         function* numbers(): Sequence<int32> { yield 3; yield 4; }
         export function sum(): int32 {
             let n: int32 = 0;
@@ -428,50 +433,19 @@ test("a named task starts before its wait and a detached task stays on the entry
     );
     assert.equal(diagnostic, null);
     const code = project.files.map(row => row.text).join("\n");
-    const calls = ["task::local(", "task::begin(", ".background(", ".wait().await"].map(s => code.indexOf(s));
+    const calls = ["task::local(", "task::started(", "tsonic_driver::detach(", ".wait().await"].map(s =>
+        code.indexOf(s),
+    );
     assert.ok(
         calls.every((n, i) => n >= 0 && (!i || n > calls[i - 1])),
         code,
     );
-    assert.match(code, /start::run_task/);
-});
-
-test("two uses of a checked pattern share one lazy table", () => {
-    const { project, diagnostic } = emit(`
-        export function has(a: string, b: string): boolean {
-            return /(?<word>[a-z]+)/m.test(a) || /(?<word>[a-z]+)/m.test(b);
-        }
-    `);
-    assert.equal(diagnostic, null);
-    const code = project.files.map(file => file.text).join("\n");
-    assert.equal(code.match(/static PATTERN_/g)?.length, 1);
-    assert.equal(code.match(/pattern::test\(/g)?.length, 2);
-});
-
-test("case-insensitive literal keeps the folding flag", () => {
-    const { project, diagnostic } = emit("export function has(a: string): boolean { return /k/i.test(a); }");
-    assert.equal(diagnostic, null);
-    assert.match(project.files.map(file => file.text).join("\n"), /literal\("k", false, false, true\)/);
-});
-
-test("runtime pattern construction calls the staged shared reader", () => {
-    const { project, diagnostic } = emit(`
-        export function has(source: string, flags: string, value: string): boolean {
-            return new RegExp(source, flags).test(value);
-        }
-    `);
-    assert.equal(diagnostic, null);
-    checkClient(
-        project,
-        `let flags = Text::literal("");
-        let input = Text::literal("aaa");
-        assert!(library::has(&Text::literal("^a+$"), &flags, &input)?);
-        assert_eq!(library::has(&Text::literal("["), &flags, &input).unwrap_err().place(), "main.ts:3:20");`,
-    );
+    assert.match(code, /start::plain/);
 });
 
 test("stacked attributes attach to the next function and quote Rust text", () => {
-    const { project, diagnostic } = emit(`
+    const { project, diagnostic } = emit(`import { attr, deprecated, inline } from "lang:attributes";
+
         attr(inline);
         // The declaration still follows the attribute.
         attr(deprecated("use next"));
@@ -499,7 +473,8 @@ test("cname checks the ABI and attaches a symbol on the declaration", () => {
 });
 
 test("only the acknowledged subscript loses its check, and only outside test mode", () => {
-    const source = `
+    const source = `import { unsafe } from "lang:unsafe";
+
         export function read(values: int32[], i: uint32, j: uint32): int32 {
             return unsafe(() => values[i]) + values[j];
         }
@@ -570,7 +545,8 @@ test("a copied prefix and one element reuse the destination list", () => {
 });
 
 test("parameter deprecation stays local to the named parameter", () => {
-    const { project, diagnostic } = emit(`
+    const { project, diagnostic } = emit(`import { attr, deprecated } from "lang:attributes";
+
         attr({ count: deprecated("use size") });
         export function old(count: int32): int32 { return count; }
     `);
@@ -581,7 +557,8 @@ test("parameter deprecation stays local to the named parameter", () => {
 });
 
 test("a recursive optional field uses stable arm storage and iterative release", () => {
-    const { project, diagnostic } = emit(`
+    const { project, diagnostic } = emit(`import { reference } from "lang:classes";
+
         @reference class Node {
             next: Node | null;
             constructor() { this.next = null; }
@@ -596,7 +573,7 @@ test("a recursive optional field uses stable arm storage and iterative release",
 });
 
 test("position equality checks that both texts are equal", () => {
-    const { project, diagnostic } = emit(`
+    const { project, diagnostic } = emitText(`
         export function atStart(a: string, b: string): boolean { return a.start === b.start; }
     `);
     assert.equal(diagnostic, null);
@@ -604,7 +581,8 @@ test("position equality checks that both texts are equal", () => {
 });
 
 test("reference comparison uses live object identity", () => {
-    const { project, diagnostic } = emit(`
+    const { project, diagnostic } = emit(`import { reference } from "lang:classes";
+
         @reference class Cell { constructor() {} }
         export function same(left: Cell, right: Cell): boolean { return left === right; }
     `);
@@ -649,7 +627,7 @@ test("the client reads public input rows without looking at generated files", as
     };
     assert.match(
         invocation(project, { call: "later", with: [7] }),
-        /start::finish\(async .*match crate::later\(&7i32\)\?\.wait\(\)\.await/,
+        /case_driver::finish\(async .*match crate::later\(&7i32\)\?\.wait\(\)\.await/,
     );
 });
 

@@ -34,18 +34,18 @@ function display(lib: mut<Library>, doc: Document, owner: Home, type: string): v
     method.link.path = "<" + owner.path + " as std::string::ToString>::to_string";
     method.link.result = "string";
     method.link.receiver = true;
-    method.link.inputs.add(type);
-    method.link.names.add("this");
-    method.link.conversions.add("&");
-    method.link.conversions.add("string");
+    method.link.inputs.push(type);
+    method.link.names.push("this");
+    method.link.conversions.push("&");
+    method.link.conversions.push("string");
     method.operation(false);
-    method.facts.add(new Fact("receiver", 0, "escapes", "no", ""));
+    method.facts.push(new Fact("receiver", 0, "escapes", "no", ""));
     method.text = "to_string(): string;";
     lib.add(move(method));
 }
 
 export function standardMembers(lib: mut<Library>, doc: Document, owner: Home, type: string, seen: Set<string>): void {
-    if (!seen.has("to_string")) {
+    if (!seen.contains("to_string")) {
         display(lib, doc, owner, type);
     }
     const crate = lib.crate;
@@ -59,7 +59,7 @@ export function standardMembers(lib: mut<Library>, doc: Document, owner: Home, t
     for (const signature of ["last_os_error()", "from_raw_os_error(i32)"]) {
         const parts = signature.split("(");
         const name = parts[0];
-        if (seen.has(name)) {
+        if (seen.contains(name)) {
             lib.code = "RUST_VERSION";
             lib.error =
                 "Rustdoc supplies " + canonical + "::" + name + ". Review and remove the supplemental declaration.";
@@ -71,12 +71,12 @@ export function standardMembers(lib: mut<Library>, doc: Document, owner: Home, t
         let inputs: string[] = [];
         if (parts[1] !== ")") {
             const argument = scalar(parts[1].split(")")[0]);
-            method.link.inputs.add(argument);
-            method.link.names.add("code");
-            method.link.conversions.add("direct");
-            inputs.add("code: " + argument);
+            method.link.inputs.push(argument);
+            method.link.names.push("code");
+            method.link.conversions.push("direct");
+            inputs.push("code: " + argument);
         }
-        method.link.conversions.add("direct");
+        method.link.conversions.push("direct");
         method.operation(false);
         method.text = "static " + name + "(" + inputs.join(", ") + "): " + type + ";";
         lib.add(move(method));

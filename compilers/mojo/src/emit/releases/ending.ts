@@ -2,8 +2,9 @@ import type { Id } from "@base/identity/id";
 import { IdList } from "@base/identity/list";
 import { Uint32Vector } from "@base/identity/uint32-vector";
 import type { InstanceId } from "@core/storage/key";
-import { UnsafeCell } from "@types/rows/carrier";
-import { Error, is, move, type mut, type uint32 } from "@platform/core";
+import { carrierUnsafeCell } from "@types/rows/carrier";
+import { Error, move, type mut, type uint32 } from "@platform/core";
+import { closeFrames, closeInline } from "../types/frames.js";
 import { kindArray, kindList, kindSequence, produces } from "@types/domains/domains";
 import type { TypeId } from "@types/rows/type-rows";
 import { ownStruct } from "../../layout/class.js";
@@ -37,12 +38,13 @@ import {
     member,
     method0,
     method1,
+    method2,
     reference,
     take,
 } from "../frame/expression.js";
 import type { Link } from "../frame/link.js";
 import { movedOut } from "../slots/moved.js";
-import { changesLoans, readsLoans, typeOf1, valueType } from "../types/typing.js";
+import { changesLoans, frameArgument, readsLoans, valueType } from "../types/typing.js";
 
 // The name of the function that releases a value by steps.
 export function stepRelease(number: uint32): string {
@@ -96,7 +98,7 @@ function releaseCall(
     }
     const carrier = link.program.types.carrier(type);
     if (carrier !== null) {
-        if (!is<UnsafeCell>(carrier.kind)) {
+        if (!carrier.kind.same(carrierUnsafeCell)) {
             return runtimeCall(link, runtimeEndvalue, value);
         }
         const item = method0(link.tree, value, "opencell");
@@ -112,7 +114,7 @@ function releaseCall(
             : method0(link.tree, value, "release");
     }
     if (produces(kind)) {
-        return releaseProducer(link, value, loop);
+        return releaseProducer(link, type, value, loop);
     }
     const inside = insideOf(link.program, type);
     if (inside === null) {
@@ -122,11 +124,23 @@ function releaseCall(
 }
 
 // A task or a sequence, whether released directly or as a step.
-export function releaseProducer(link: mut<Link>, value: ExpressionId, loop: ExpressionId | null): ExpressionId {
-    if (loop === null) {
-        throw new Error("Expected a body that has the loop");
+export function releaseProducer(
+    link: mut<Link>,
+    type: TypeId,
+    value: ExpressionId,
+    loop: ExpressionId | null,
+): ExpressionId {
+    const loan = link.layout.releaseLooped(type);
+    if (link.program.types.kind(type).same(kindSequence)) {
+        const input = frameArgument(link, loop, loan);
+        return method1(link.tree, value, "release", input);
     }
-    return method1(link.tree, value, "release", loop);
+    const demanding = loan || loop !== null;
+    const input = frameArgument(link, loop, demanding);
+    const inline = !demanding && link.layout.selected.driver.executor !== null;
+    const close = link.common(inline ? closeInline : closeFrames);
+    const dispatch = reference(link.tree, close);
+    return method2(link.tree, value, "release", input, dispatch);
 }
 
 // The call of the runtime that releases the values in a container, for values with a function `release`.
@@ -208,7 +222,7 @@ export class Endings {
         }
         const pending = link.tree.bindings.add(new Binding("pending"));
         const error = link.runtimeType(runtimeFailure);
-        const type = incoming === null ? typeOf1(link, intrinsicOptional, error) : error;
+        const type = incoming === null ? link.typeOf1(intrinsicOptional, error) : error;
         const initial = incoming ?? link.tree.expressions.add(absent);
         result.append(link.tree.addStatement(new Variable(pending, type, initial)));
         for (let position: uint32 = 0; position < this.statements.count(); position += 1) {
@@ -255,6 +269,13 @@ function kept(link: mut<Link>, step: Id<Statement>, pending: Id<Binding>): Id<St
     return link.tree.addStatement(new Protect(body, handler, null));
 }
 
+// Use the struct's origin for the field and the release routine's origin at its call.
+export function fieldEnding(link: mut<Link>, type: TypeId, place: ExpressionId, loop: ExpressionId | null): Statement {
+    const moved = movedOut(link, type, place);
+    const call = releaseCall(link, type, moved, loop, true);
+    return new Evaluate(call, true);
+}
+
 // The end of a field with a planned release.
 export function endField(
     link: mut<Link>,
@@ -265,9 +286,7 @@ export function endField(
 ): void {
     const self = link.tree.expressions.add(receiver);
     const place = member(link.tree, self, name);
-    const moved = movedOut(link, type, place);
-    const call = releaseCall(link, type, moved, loop, true);
-    const statement = new Evaluate(call, true);
+    const statement = fieldEnding(link, type, place, loop);
     const throws = link.layout.releasing.throws(type);
     endings.add(link, statement, throws);
 }

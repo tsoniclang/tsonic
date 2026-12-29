@@ -39,7 +39,8 @@
               "gives": 123567,
               "evaluation": "CONST03"
             }
-          ]
+          ],
+          "boundary": true
         },
         {
           "name": "mutate-while-scanning",
@@ -48,17 +49,18 @@
             {
               "code": "LOAN02",
               "at": "range.values",
-              "start": 1978,
-              "end": 1990,
+              "start": 1981,
+              "end": 1993,
               "related": [
                 {
                   "at": "range",
-                  "start": 1961,
-                  "end": 1966
+                  "start": 1964,
+                  "end": 1969
                 }
               ]
             }
-          ]
+          ],
+          "boundary": true
         }
       ]
     }

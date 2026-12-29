@@ -1,3 +1,4 @@
+import { occupied } from "../slots/space.js";
 import { Id } from "@base/identity/id";
 import { IdList } from "@base/identity/list";
 import { type Uint32Vector, zeros } from "@base/identity/uint32-vector";
@@ -8,12 +9,14 @@ import { Copy, type Write } from "@core/operations/transfer";
 import type { Slot } from "@core/storage/slot";
 import { Error, is, move, type ImplicitlyCopyable, type mut, type uint32 } from "@platform/core";
 import type { Program } from "@program/rows/program";
-import { ListAction, MachineTarget, Part, Push, SliceAction } from "@core/operations/machine";
+import { ListAction, MachineTarget, SliceAction, listPush, slicePart } from "@core/operations/machine";
+
 import type { Outline } from "@program/rows/outline";
 import type { Run } from "../../tree/run.js";
-import { kindChar, kindBoolean, kindIndex, kindList, kindUnion } from "@types/domains/domains";
+import { kindChar, kindBoolean, kindList, kindUnion } from "@types/domains/domains";
 import { Binding } from "../../tree/binding.js";
-import { Address, Builtin, type Expression, TextValue } from "../../tree/expression.js";
+import { Instruction } from "../../tree/expression.js";
+import { Address, type Expression, TextValue } from "../../tree/expression.js";
 import { smallLiteral } from "../../tree/literal.js";
 import { Assign, Evaluate, Hold, Declare, Group, Grow, PrefixArm, type Statement } from "../../tree/statement.js";
 import type { Tree } from "../../tree/tree.js";
@@ -35,7 +38,7 @@ function fixed(code: Verified, write: OperationId, outline: Outline, program: Pr
         return false;
     }
     const kind = program.types.kind(program.types.argument(type, 0));
-    if (!kind.numeric() && !kind.same(kindIndex) && !kind.same(kindChar) && !kind.same(kindBoolean)) {
+    if (!kind.numeric() && !kind.same(kindChar) && !kind.same(kindBoolean)) {
         return false;
     }
     const block = outline.spot(write).block;
@@ -54,10 +57,10 @@ function fixed(code: Verified, write: OperationId, outline: Outline, program: Pr
             return false;
         }
         const op = target.operation;
-        if (is<SliceAction>(op) && is<Part>(op.action)) {
+        if (is<SliceAction>(op) && slicePart.same(op.action)) {
             continue;
         }
-        if (!is<ListAction>(op) || !is<Push>(op.action) || code.fails(row.step) || row.sources.count !== 1) {
+        if (!is<ListAction>(op) || !listPush.same(op.action) || code.fails(row.step) || row.sources.count !== 1) {
             return false;
         }
     }
@@ -83,7 +86,7 @@ function scalarFills(
             continue;
         }
         const op = target.operation;
-        if (!is<ListAction>(op) || !is<Push>(op.action)) {
+        if (!is<ListAction>(op) || !listPush.same(op.action)) {
             continue;
         }
         const before = code.source(code.at(row.sources, 0));
@@ -91,7 +94,7 @@ function scalarFills(
             throw new Error("Expected a straight list suffix");
         }
         next.replace(before.step.position, row.step.position + 1);
-        saved.replace(row.step.position, tree.bindings.add(new Binding(0, null, false, null)).position + 1);
+        saved.replace(row.step.position, tree.bindings.add(new Binding(null, null, false, null)).position + 1);
     }
 }
 
@@ -135,7 +138,7 @@ export class Prefixes {
                 }
                 let marker: uint32 = 1;
                 if (choice) {
-                    const name = tree.bindings.add(new Binding(0, null, false, null));
+                    const name = tree.bindings.add(new Binding(null, null, false, null));
                     const type = new Type("u32", null, null, null);
                     out.append(tree.addStatement(new Declare(new Parameter(name, type))));
                     marker = name.position + 2;
@@ -169,8 +172,12 @@ export class Prefixes {
             throw new Error("Expected a list addition");
         }
         const value = tree.expressions.at(statement.value);
-        if (!is<Builtin>(value) || value.inputs.count !== 2) {
-            throw new Error("Expected list and element");
+        if (!is<Instruction>(value) || value.inputs.count !== 2) {
+            throw new Error("Expected a two-input machine instruction");
+        }
+        const operation = value.operation;
+        if (!is<ListAction>(operation) || !listPush.same(operation.action)) {
+            throw new Error("Expected a list push instruction");
         }
         return new Hold(new Id<Binding>(name - 1), tree.expressions.item(value.inputs, 1));
     }
@@ -276,10 +283,10 @@ function grow(tree: mut<Tree>, frame: Frame, program: Program, code: Verified, a
         throw new Error("Missing prefix destination");
     }
     const name = frame.name(value);
-    // Grow swaps the two values. A manual slot changes through its pointer.
+    // Grow swaps the two values. A live slot keeps its occupancy through the exchange.
     const manual = tree.bindings.at(name).manual;
     const incoming = tree.place(name, !manual, false);
-    const suffix = manual ? tree.dereference(incoming) : incoming;
+    const suffix = manual ? occupied(tree, incoming, true) : incoming;
     const old = tree.expressions.add(new Address(target, true, true));
     const next = tree.expressions.add(new Address(suffix, true, true));
     const type = code.body.slot(value).type;
@@ -290,7 +297,7 @@ function grow(tree: mut<Tree>, frame: Frame, program: Program, code: Verified, a
             old,
             next,
             at.active,
-            program.types.kind(type).same(kindUnion) ? tag(forms, type, member, false) : null,
+            program.types.kind(type).same(kindUnion) ? tag(tree, forms, type, member, false) : null,
             null,
         );
     }
@@ -301,6 +308,6 @@ function grow(tree: mut<Tree>, frame: Frame, program: Program, code: Verified, a
     if (!is<MachineTarget>(call) || !is<ListAction>(call.operation)) {
         throw new Error("Expected a list append");
     }
-    const arm = program.types.kind(type).same(kindUnion) ? tag(forms, type, call.type, false) : null;
+    const arm = program.types.kind(type).same(kindUnion) ? tag(tree, forms, type, call.type, false) : null;
     return new Grow(old, next, at.active, arm, at.elements);
 }

@@ -102,12 +102,12 @@ mod tests {
 
     #[test]
     fn native_failure_text_is_taken_once_at_delivery() {
-        crate::start::finish(async {
+        task::drive(async {
             let message = Rc::new(Cell::new("early"));
             let error = message.clone();
-            let task = task::begin_with(native_future(async move { error }, |_| panic!()),
+            let task = task::started_with(native_future(async move { error }, |_| panic!()),
                 |value| Delivery::Failed(Failure::new(crate::Text::from(value.get()), "foreign")),
-                |_: ()| panic!(), "call")?;
+                |_: ()| panic!())?;
             message.set("late");
             let Delivery::Failed(error) = task.wait().await else { panic!() };
             message.set("changed");

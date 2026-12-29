@@ -1,13 +1,14 @@
 {
-  "rule": "JS 2 §9 and 5. Use a shared lock only for an exposed transferable payload",
+  "rule": "JS 5 §10. A lock protects the payload in the agent that created it.",
   "arguments": [
     "build"
   ],
   "files": {
     "launch1.mjs": "import { Worker } from \"node:worker_threads\";\nnew Worker(new URL(\"./run1.mjs\", import.meta.url));\n",
-    "main.ts": "\n\ntype Reading = int32 | float64 | null;\n\nexport function sensor(): Mutex<Reading> {\n    return new Mutex<Reading>(null);\n}\n\nexport function recordRaw(sensor: Mutex<Reading>, count: int32): void {\n    using guard = sensor.lock();\n    guard.value = count;\n}\n\nexport function calibrate(sensor: Mutex<Reading>, degrees: float64): void {\n    using guard = sensor.lock();\n    guard.value = degrees;\n}\n\nexport function temperature(sensor: Mutex<Reading>): float64 | null {\n    using guard = sensor.lock();\n    const reading = guard.value;\n    if (reading === null) return null;\n    if (is<int32>(reading)) return float64(reading) / 100.0;\n    return reading;\n}\n",
+    "main.ts": "import { Mutex } from \"common:mutex\";\ntype Reading = int32 | float64 | null;\n\nexport function sensor(): Mutex<Reading> {\n    return new Mutex<Reading>(null);\n}\n\nexport function recordRaw(sensor: Mutex<Reading>, count: int32): void {\n    let guard = sensor.lock();\n    guard.value = count;\n}\n\nexport function calibrate(sensor: Mutex<Reading>, degrees: float64): void {\n    let guard = sensor.lock();\n    guard.value = degrees;\n}\n\nexport function temperature(sensor: Mutex<Reading>): float64 | null {\n    let guard = sensor.lock();\n    const reading = guard.value;\n    if (reading === null) {\n        return null;\n    }\n    if (is<int32>(reading)) {\n        return float64(reading) / 100.0;\n    }\n    return reading;\n}\n",
     "run1.mjs": "import assert from \"node:assert/strict\";\nimport * as api from \"./out/@entry\";\n\n        const meter = api.sensor();\n        assert.equal(api.temperature(meter), null);\n        api.recordRaw(meter, 4200);\n        assert.equal(api.temperature(meter), 42);\n        api.calibrate(meter, 7.5);\n        assert.equal(api.temperature(meter), 7.5);\n    ",
-    "tsonic.json": "{\"targets\":{\"js\":{\"worker\":true,\"exports\":{\"main.ts\":[\"sensor\",\"recordRaw\",\"calibrate\",\"temperature\"]}}},\"source\":\".\",\"output\":\"out\"}"
+    "tsonic.json": "{\"targets\":{\"js\":{\"worker\":true,\"exports\":{\"main.ts\":[\"sensor\",\"recordRaw\",\"calibrate\",\"temperature\"]}}},\"source\":\".\",\"output\":\"out\"}",
+    "package.json": "{\"type\":\"module\",\"private\":true,\"dependencies\":{\"@tsonic/common\":\"*\"}}"
   },
   "runs": [
     {
@@ -66,7 +67,13 @@
           "takeBack": []
         }
       ],
-      "bindings": []
+      "bindings": [
+        {
+          "id": "553df4f8a1635a1bf13b4893251f0eed",
+          "name": "constructor",
+          "specifier": "@tsonic/platform-js/src/native/threads.js"
+        }
+      ]
     },
     "runs": [
       {

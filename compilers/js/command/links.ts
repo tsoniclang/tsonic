@@ -29,25 +29,18 @@ export function link(
 ): void {
     const sites = externals(request);
     for (let i: uint32 = 0; i < rowCount(sites); i += 1) {
-        const site = rowAt(sites, i);
-        const reason = runtimeProblem(site.foreign, site.runtime);
+        const reason = runtimeProblem(request.program.external(request.externals.at(i)));
         if (reason === null) {
             continue;
         }
-        const refusal = providerRefusal(request, i, reason);
-        const at = refusal.site;
-        if (at === null) {
-            output.refuse(refusal.code, refusal.message);
-        } else {
-            output.refuseAt(at.instance, at.source, at.start, refusal.code, refusal.message);
-        }
+        output.refusals.push(providerRefusal(request, i, reason));
         return;
     }
     const folder = realFolder(plan.output);
     let pending = new Map<string, uint32>();
     for (let position: uint32 = 0; position < rowCount(sites); position += 1) {
         const site = rowAt(sites, position);
-        if (site.runtime !== null || pending.has(site.id)) {
+        if (site.runtime !== null || pending.containsKey(site.id)) {
             continue;
         }
         pending.set(site.id, position);
@@ -60,12 +53,7 @@ export function link(
             if (position === null) {
                 throw new Error("The reader refused an unknown provider");
             }
-            const refusal = providerRefusal(request, position, reader.text(0));
-            const site = refusal.site;
-            if (site === null) {
-                throw new Error("The demanding application has no site");
-            }
-            output.refuseAt(site.instance, site.source, site.start, refusal.code, refusal.message);
+            output.refusals.push(providerRefusal(request, position, reader.text(0)));
             return;
         }
         if (reader.word() === "inputFile") {

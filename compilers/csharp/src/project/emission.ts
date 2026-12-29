@@ -1,11 +1,14 @@
+import { selectFrame } from "../selection/runtime/frame.js";
+import { replace } from "lang:storage";
+import { executorClass } from "../selection/bounded.js";
+import { executorInputs } from "../selection/runtime/executor.js";
+import { reportSource } from "../printer/runtime/reports.js";
+import { unsupportedWord } from "../selection/machine.js";
 import type { ImplicitlyCopyable } from "@platform/core";
-import type { Reports } from "../selection/runtime/reports.js";
 import { plainRows } from "../layout/plain.js";
 import { rawSource } from "../printer/pointer.js";
 import { plainSource } from "../printer/plain.js";
 import type { Struct } from "../tree/item.js";
-import { reportSource } from "../printer/runtime/reports.js";
-import { installedBroker, installedOffer } from "../printer/runtime/executor.js";
 import { retained } from "../emit/slots/retained.js";
 import { foreignCalls } from "../printer/foreign.js";
 import { nativeSymbols } from "../printer/symbol.js";
@@ -17,7 +20,7 @@ import { Id } from "@base/identity/id";
 import type { ModuleKey } from "@source/project";
 import type { PublicType, Publication } from "../tree/publication.js";
 import { library } from "../printer/publication.js";
-import { encoded } from "../selection/public-names.js";
+import { encoded } from "../selection/public/names.js";
 import type { Selection } from "@program/targets/selection/selection";
 import { applyAttributes } from "../selection/attributes.js";
 import { runtimeFiles, needsFault } from "../runtime/files.js";
@@ -25,7 +28,7 @@ import { Runtime } from "../runtime/catalog.js";
 import { textData } from "../printer/words.js";
 import { messages } from "./messages.js";
 import type { Program } from "@program/rows/program";
-import { Refusal } from "@program/targets/refusal";
+import { Refusal, siteOf } from "@program/targets/refusal";
 import { Shapes } from "../layout/size.js";
 import { Layout } from "../layout/layout.js";
 import { printTypes, unionLoans } from "../printer/struct.js";
@@ -48,6 +51,7 @@ export class Exported implements ImplicitlyCopyable {
     readonly name: string;
     readonly method: string;
     readonly owner: string;
+    readonly executor: string;
     readonly waits: boolean;
     readonly fails: boolean;
     constructor(item: Publication, owner: string) {
@@ -56,6 +60,7 @@ export class Exported implements ImplicitlyCopyable {
         this.name = item.method;
         this.method = item.native;
         this.owner = owner;
+        this.executor = item.executor;
         this.waits = item.waits;
         this.fails = item.fails;
     }
@@ -64,7 +69,6 @@ export class Exported implements ImplicitlyCopyable {
 export class CSharpProject {
     readonly bindings: Link[];
     adapters: Adapter[];
-    host: string | null;
     types: PublicType[];
     exports: Exported[];
     files: CSharpFile[];
@@ -72,7 +76,6 @@ export class CSharpProject {
     constructor(runtime: owned<string[]>, bindings: owned<Link[]>) {
         this.bindings = move(bindings);
         this.types = [];
-        this.host = null;
         this.adapters = [];
         this.exports = [];
         this.files = [];
@@ -96,20 +99,35 @@ function refused(diagnostic: Refusal): CSharpEmission {
 
 export function emitProject(program: Program, options: CSharpOptions, selection: CSharpSelection): CSharpEmission {
     const selected: borrow<Selection> = selection.selected;
-    const links = selectLinks(program, selected, options.names);
+    const table = prepareShapes(program, selected, options.names.owners, options.names.declarations);
+    const shapes = new Shapes(program, table, selected, options.names.owners, options.names.declarations);
+    const links = selectLinks(shapes, options.names);
     if (is<Refusal>(links)) {
         return refused(links);
     }
-    const table = prepareShapes(program, selected, options.names.owners, options.names.declarations);
-    const shapes = new Shapes(program, table, selected, options.names.owners, options.names.declarations);
-    const space = "Tsonic.Exports." + (options.identity.isEmpty ? "Unnamed" : "Package" + encoded(options.identity));
+    const wordIssue = unsupportedWord(shapes);
+    if (wordIssue !== null) {
+        return refused(wordIssue);
+    }
+    const space = "Tsonic.Exports." + (options.identity.isEmpty() ? "Unnamed" : "Package" + encoded(options.identity));
     let exports: Publication[] | Refusal =
         selection.main === null && !options.internalOnly ? publications(shapes, selected.entries, space) : [];
     if (is<Refusal>(exports)) {
         return refused(exports);
     }
     let layout = new Layout(shapes, options.test, options.sourceRoot);
-    const adapters = buildAdapters(program, layout, options.names, links);
+    const driver = selected.driver.executor;
+    let executor = "";
+    if (driver !== null) {
+        const type = executorClass(program, layout);
+        if (type === null) {
+            const declaration = program.classLayout(driver);
+            const site = declaration === null ? null : siteOf(program, declaration.origin);
+            return refused(new Refusal("CSHARP_LINK", "Supply the selected executor's CLR class.", site));
+        }
+        executor = type;
+    }
+    const adapters = buildAdapters(program, selected, layout, options.names, links);
     if (is<Refusal>(adapters)) {
         return refused(adapters);
     }
@@ -118,13 +136,18 @@ export function emitProject(program: Program, options: CSharpOptions, selection:
         return refused(tree);
     }
     tree.adapters = move(adapters);
+    const frameIssue = selectFrame(program, selected, layout, tree, executor);
+    if (frameIssue !== null) {
+        return refused(frameIssue);
+    }
     const handles = preparePublications(exports, layout, tree);
     let types = emitTypes(program, layout);
     const missing = emitModule(program, selected, layout, tree);
     if (missing !== null) {
         return refused(missing);
     }
-    if (types.count !== layout.structs.count) {
+    executorInputs(program, selected, executor, tree, exports);
+    if (types.len() !== layout.structs.len()) {
         return refused(internal("late aggregate layout", null));
     }
     const invalid = retained(program, tree, types, exports);
@@ -137,12 +160,12 @@ export function emitProject(program: Program, options: CSharpOptions, selection:
     }
     selectMembers(selected, tree, selection.main);
     let used = new Runtime();
-    used.bounded = options.nativeSources;
+    used.bounded = options.nativeSources || selected.driver.host !== null;
     used.include(tree, types);
-    if ((selection.main !== null && selected.driver.start === null) || layout.hosted.count !== 0) {
-        used.tasks = true;
+    if (selection.main !== null && selected.failures.body(selection.main)) {
+        used.faults = true;
     }
-    if (layout.widths.has(0)) {
+    if (layout.widths.contains(0)) {
         used.collections = true;
     }
     publicRuntime(exports, used);
@@ -157,30 +180,34 @@ export function emitProject(program: Program, options: CSharpOptions, selection:
     if (handles) {
         addHandles(project, exports);
     }
-    if (used.literals.count !== 0) {
-        project.files.add(new CSharpFile("generated/Data0.cs", textData(used.literals)));
+    if (used.literals.len() !== 0) {
+        project.files.push(new CSharpFile("generated/Data0.cs", textData(used.literals)));
     }
     if (used.managed || used.numbers || used.text || used.collections) {
-        project.files.add(messages());
+        project.files.push(messages());
     }
-    let symbols = new Symbols(tree, types, project.runtime.count !== 0);
+    let symbols = new Symbols(tree, types, project.runtime.len() !== 0);
     if (!storage(project, layout, types, tree, used.pointerIdentity)) {
         return refused(new Refusal("CSHARP_LINK", "No concrete C# Plain layout for this pointer element.", null));
     }
-    const support = providers(project, symbols, tree, used, options);
-    if (support !== null) {
-        return refused(support);
-    }
     if (selection.main !== null) {
-        project.files.add(startModule(symbols.method(selection.main), selection.waits, selected.driver.start !== null));
+        project.files.push(startModule(symbols.method(selection.main), selected.failures.body(selection.main)));
+    }
+    const report = reportSource(selected.driver.host !== null, selected.driver.claim !== null);
+    if (!report.isEmpty()) {
+        project.files.push(new CSharpFile("generated/Report.cs", report));
     }
     bridges(project, symbols, tree);
     const parts = printModule(symbols, tree, needsFault(used));
     writeParts(program, options, project, parts);
     writeTypes(project, layout, types, used.pointerIdentity);
     if (selection.main === null && !options.internalOnly) {
-        const api = library(symbols, space, exports, layout.hosted, new Notices(tree, types));
-        publish(project, space, exports, layout.hosted, api);
+        const api = library(symbols, space, exports, new Notices(tree, types));
+        publish(project, space, exports, api);
+    }
+    // Only the files selected above contribute to Tsonic.Runtime.
+    if (used.bounded) {
+        project.runtime.push("sharing/Bounded.cs");
     }
     project.adapters = replace(tree.adapters, []);
     return new CSharpEmission(move(project), null);
@@ -188,15 +215,15 @@ export function emitProject(program: Program, options: CSharpOptions, selection:
 
 function writeTypes(project: mut<CSharpProject>, layout: Layout, types: Struct[], compare: boolean): void {
     const loans = unionLoans(types);
-    if (!loans.isEmpty) {
-        project.files.add(new CSharpFile("generated/UnionLoans.cs", loans));
+    if (!loans.isEmpty()) {
+        project.files.push(new CSharpFile("generated/UnionLoans.cs", loans));
     }
-    if (!layout.rawAddress && types.count === 0 && layout.widths.count === 0) {
+    if (!layout.rawAddress && types.len() === 0 && layout.widths.len() === 0) {
         return;
     }
-    const source = printTypes(types, layout.widths, layout.rawAddress, layout.shapes.table.addressed, compare);
-    const header = programScope(project.runtime.count !== 0);
-    project.files.add(new CSharpFile("generated/Types0.cs", header + source));
+    const source = printTypes(types, layout.widths, layout.rawAddress, layout.shapes.table.addressed.origin, compare);
+    const header = programScope(project.runtime.len() !== 0);
+    project.files.push(new CSharpFile("generated/Types0.cs", header + source));
 }
 
 function storage(project: mut<CSharpProject>, layout: Layout, types: Struct[], tree: Tree, compare: boolean): boolean {
@@ -207,92 +234,47 @@ function storage(project: mut<CSharpProject>, layout: Layout, types: Struct[], t
     if (rows === null) {
         return false;
     }
-    if (rows.count === 0) {
+    if (rows.len() === 0) {
         return true;
     }
-    project.files.add(new CSharpFile("generated/RawLayouts.cs", plainSource(rows)));
+    project.files.push(new CSharpFile("generated/RawLayouts.cs", plainSource(rows)));
     const raw = rawSource(tree.adapters, rows, compare);
-    if (!raw.isEmpty) {
-        project.files.add(new CSharpFile("generated/RawStorage.cs", raw));
+    if (!raw.isEmpty()) {
+        project.files.push(new CSharpFile("generated/RawStorage.cs", raw));
     }
     return true;
 }
 
-function providers(
-    project: mut<CSharpProject>,
-    symbols: Symbols,
-    tree: Tree,
-    used: Runtime,
-    options: CSharpOptions,
-): Refusal | null {
-    const failure: borrow<Reports | null> = options.reports;
-    const report =
-        failure === null
-            ? reportSource(symbols, tree.adapters, null)
-            : reportSource(symbols, tree.adapters, failure.binding);
-    if (!report.isEmpty) {
-        project.files.add(new CSharpFile("generated/Report.cs", report));
-    }
-    const events = options.events;
-    if (events !== null) {
-        const binding = installedOffer(symbols, tree, events.eventOwner.position, events.offer.position);
-        if (binding === null) {
-            return internal("selected failure dispatcher", null);
-        }
-        if (!binding.isEmpty) {
-            project.files.add(new CSharpFile("generated/Dispatch.cs", binding));
-        }
-    }
-    const broker = options.broker;
-    if (broker !== null) {
-        const binding = installedBroker(symbols, tree, broker.readyWhile.position, broker.calls());
-        if (binding === null) {
-            return internal("selected broker identities", null);
-        }
-        if (!binding.isEmpty) {
-            project.files.add(new CSharpFile("generated/Broker.cs", binding));
-        }
-    }
-    return null;
-}
-
 function bridges(project: mut<CSharpProject>, symbols: Symbols, tree: Tree): void {
     const stubs = nativeSymbols(symbols, tree.methods);
-    if (!stubs.isEmpty) {
-        project.files.add(new CSharpFile("generated/NativeSymbols.cs", stubs));
+    if (!stubs.isEmpty()) {
+        project.files.push(new CSharpFile("generated/NativeSymbols.cs", stubs));
     }
     const imports = foreignCalls(tree.adapters);
-    if (!imports.isEmpty) {
-        project.files.add(new CSharpFile("generated/ForeignCalls.cs", imports));
+    if (!imports.isEmpty()) {
+        project.files.push(new CSharpFile("generated/ForeignCalls.cs", imports));
     }
 }
 
-function publish(
-    project: mut<CSharpProject>,
-    space: string,
-    exports: Publication[],
-    hosted: Set<uint32>,
-    api: string,
-): void {
-    if (hosted.count !== 0) {
-        project.host = space + ".Host";
-        project.runtime.add("async/Host.cs");
-        project.runtime.add("async/Publication.cs");
-    }
+function publish(project: mut<CSharpProject>, space: string, exports: Publication[], api: string): void {
     let seen = new Set<string>();
     for (const item of exports) {
         for (const type of item.types) {
-            if (seen.add(type.name)) {
-                project.types.add(type.copy());
+            if (seen.insert(type.name)) {
+                project.types.push(type.copy());
             }
         }
-        project.exports.add(new Exported(item, space + "." + item.owner));
+        project.exports.push(new Exported(item, space + "." + item.owner));
     }
-    project.files.add(new CSharpFile("generated/Exports.cs", api));
+    project.files.push(new CSharpFile("generated/Exports.cs", api));
 }
 
 function publicRuntime(exports: Publication[], used: mut<Runtime>): void {
     for (const row of exports) {
+        if (row.waits) {
+            used.publications = true;
+            used.tasks = true;
+        }
         used.published(row.result);
         for (const shape of row.shapes) {
             for (const field of shape.fields) {
@@ -311,13 +293,13 @@ function preparePublications(exports: Publication[], layout: mut<Layout>, tree: 
         const output = publication.result.handleId;
         if (output !== null) {
             handles = true;
-            layout.policies.add(output);
+            layout.policies.insert(output);
         }
         for (const input of publication.inputs) {
             const handle = input.handleId;
             if (handle !== null) {
                 handles = true;
-                layout.policies.add(handle);
+                layout.policies.insert(handle);
             }
             const id = input.callback;
             if (id !== null) {
@@ -329,11 +311,11 @@ function preparePublications(exports: Publication[], layout: mut<Layout>, tree: 
 }
 
 function addHandles(project: mut<CSharpProject>, exports: Publication[]): void {
-    project.runtime.add("storage/Handles.cs");
+    project.runtime.push("storage/Handles.cs");
     for (const row of exports) {
         for (const type of row.types) {
             if (type.category === "reference") {
-                project.runtime.add("storage/ReferenceHandles.cs");
+                project.runtime.push("storage/ReferenceHandles.cs");
                 return;
             }
         }
@@ -353,7 +335,7 @@ function writeParts(program: Program, options: CSharpOptions, project: mut<CShar
         found = true;
     }
     for (const part of parts) {
-        if (part.lines.count === 0 && part.members.count === 0) {
+        if (part.lines.len() === 0 && part.members.len() === 0) {
             continue;
         }
         const source = part.source;
@@ -366,6 +348,6 @@ function writeParts(program: Program, options: CSharpOptions, project: mut<CShar
         if (part.index !== 0) {
             name += `_${part.index}`;
         }
-        project.files.add(new CSharpFile("generated/" + name + ".cs", part.text(project.runtime.count !== 0)));
+        project.files.push(new CSharpFile("generated/" + name + ".cs", part.text(project.runtime.len() !== 0)));
     }
 }

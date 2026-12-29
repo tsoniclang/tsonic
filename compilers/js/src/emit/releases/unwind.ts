@@ -1,14 +1,9 @@
+import { carrierBlock, carrierUnsafeCell } from "@types/rows/carrier";
 import { Id } from "@base/identity/id";
 import { IdList } from "@base/identity/list";
 import { FieldPart } from "@core/storage/layout";
 import { machineFree } from "../../runtime/catalog.js";
-import {
-    libraryBlock,
-    libraryUnsafeCell,
-    libraryAsyncSequence,
-    librarySequence,
-    libraryTask,
-} from "@names/declarations/standard";
+import { libraryAsyncSequence, librarySequence, libraryTask } from "@names/declarations/standard";
 import type { TypeId } from "@types/rows/type-rows";
 import { appendRow, createList, type List, rowAt, rowCount } from "@platform/list";
 import { type borrow, Error, type ImplicitlyCopyable, is, move, type mut, type uint32 } from "@platform/core";
@@ -32,15 +27,15 @@ import { operatorNotEqual } from "../../tree/operator.js";
 import { plainRoutine, Routine } from "../../tree/routine.js";
 import { Constant, Evaluate, If, Repeat, type Statement } from "../../tree/statement.js";
 import type { Tree } from "../../tree/tree.js";
-import type { Closed } from "../frame/closed.js";
+import { Closed } from "../frame/closed.js";
 import { binary, type ExpressionId, integer, invoke, list, member, reference } from "../frame/expression.js";
 import type { Link } from "../frame/link.js";
-import { Chain, cleanupOf, method, released, releaser } from "./release.js";
+import { Chain, cleanupOf, endAction, executorInput, method, released, releaser } from "./release.js";
 import { active } from "../values/union.js";
 import { viewed } from "../values/view.js";
 
 // Whether a value of this type can own one of the type `owner` again at any depth.
-export function returns(types: Closed, owner: TypeId, part: TypeId): boolean {
+function returns(types: Closed, owner: TypeId, part: TypeId): boolean {
     const own = types.layout.releasing.group(owner);
     const other = types.layout.releasing.group(part);
     return own !== null && other !== null && own === other;
@@ -55,9 +50,20 @@ function later(link: mut<Link>, step: ExpressionId, value: ExpressionId, work: E
     return invoke(link.tree, push, inputs);
 }
 
-export function stepOf(link: mut<Link>, type: TypeId): ExpressionId {
+function stepOf(link: mut<Link>, type: TypeId): ExpressionId {
     const binding = link.step(type);
     return reference(link.tree, binding);
+}
+
+// A direct end can also act as a step if it ignores the extra arguments.
+// An end that needs the caller must leave the second argument for the work list.
+export function releaseEntry(link: mut<Link>, types: Closed, owner: TypeId, part: TypeId): ExpressionId {
+    if (types.layout.releasing.group(owner) !== null && types.layout.releasing.has(part)) {
+        if (returns(types, owner, part) || types.layout.selection.needsExecutorRelease(part)) {
+            return stepOf(link, part);
+        }
+    }
+    return releaser(link, types.program, types.layout, part);
 }
 
 class Part implements ImplicitlyCopyable {
@@ -95,7 +101,7 @@ export class Parts {
             appendRow(this.pending, new Part(type, value));
             return;
         }
-        const call = released(link, this.types.program, this.types.layout, type, value);
+        const call = released(link, this.types, type, value);
         this.chain.add(link.tree, new Evaluate(call), this.types.layout.releasing.throws(type));
     }
 
@@ -106,9 +112,7 @@ export class Parts {
             if (work === null) {
                 throw new Error("A part that comes back needs the list");
             }
-            const step = returns(this.types, this.owner, part.type)
-                ? stepOf(link, part.type)
-                : releaser(link, this.types.program, this.types.layout, part.type);
+            const step = releaseEntry(link, this.types, this.owner, part.type);
             const call = later(link, step, part.value, work);
             this.chain.add(link.tree, new Evaluate(call), false);
         }
@@ -147,8 +151,12 @@ function hooked(link: mut<Link>, types: Closed, chain: mut<Chain>, type: TypeId,
     const binding = link.instance(types.program, hook);
     const callee = reference(link.tree, binding);
     let inputs = new IdList<Expression>();
+    const needs = types.layout.selection.needsExecutor(types.layout.bodies.instance(hook));
     if (types.layout.inputs.at(types.program, hook, 0)) {
         inputs.append(value);
+        if (needs) {
+            executorInput(link, types, inputs);
+        }
         const direct = invoke(link.tree, callee, inputs);
         chain.add(link.tree, new Evaluate(direct), types.layout.releasing.hookThrows(type));
         return value;
@@ -157,6 +165,9 @@ function hooked(link: mut<Link>, types: Closed, chain: mut<Chain>, type: TypeId,
     const zero = integer(link.tree, 0);
     inputs.append(box);
     inputs.append(zero);
+    if (needs) {
+        executorInput(link, types, inputs);
+    }
     const object = link.tree.expressions.add(new Element(box, zero));
     const call = invoke(link.tree, callee, inputs);
     chain.add(link.tree, new Evaluate(call), types.layout.releasing.hookThrows(type));
@@ -212,12 +223,15 @@ function releaseUnion(
 // An arm that comes back is no union, so its step puts what it owns into the list.
 function releaseArm(link: mut<Link>, types: Closed, union: TypeId, arm: Part, work: ExpressionId | null): ExpressionId {
     if (work === null || !returns(types, union, arm.type)) {
-        return released(link, types.program, types.layout, arm.type, arm.value);
+        return released(link, types, arm.type, arm.value);
     }
     const step = stepOf(link, arm.type);
     let inputs = new IdList<Expression>();
     inputs.append(arm.value);
     inputs.append(work);
+    if (types.layout.selection.needsExecutorRelease(arm.type)) {
+        executorInput(link, types, inputs);
+    }
     return invoke(link.tree, step, inputs);
 }
 
@@ -226,7 +240,7 @@ function releaseArm(link: mut<Link>, types: Closed, union: TypeId, arm: Part, wo
 function releaseElements(link: mut<Link>, types: Closed, element: TypeId, value: ExpressionId): IdList<Statement> {
     const zero = integer(link.tree, 0);
     if (types.layout.releasing.throws(element)) {
-        const action = releaser(link, types.program, types.layout, element);
+        const action = endAction(link, types, element);
         let inputs = new IdList<Expression>();
         inputs.append(value);
         inputs.append(zero);
@@ -237,7 +251,7 @@ function releaseElements(link: mut<Link>, types: Closed, element: TypeId, value:
     const count = member(link.tree, value, "length");
     const test = binary(link.tree, operatorNotEqual, count, zero);
     const last = method(link.tree, value, "pop");
-    const call = released(link, types.program, types.layout, element, last);
+    const call = released(link, types, element, last);
     const inside = one(link.tree, new Evaluate(call));
     const body = link.tree.block(inside);
     return one(link.tree, new Repeat(null, test, null, body, null));
@@ -289,11 +303,12 @@ function releaseResource(
         throw new Error("Expected a resource");
     }
     const payload = shape.payload;
-    if (shape.library.same(libraryBlock)) {
+    const carrier = types.program.types.carrier(type);
+    if (carrier !== null && carrierBlock.same(carrier.kind)) {
         const free = link.invoke1(machineFree, value);
         return one(link.tree, new Evaluate(free));
     }
-    if (shape.library.same(libraryUnsafeCell) && payload !== null) {
+    if (carrier !== null && carrierUnsafeCell.same(carrier.kind) && payload !== null) {
         if (!types.layout.releasing.has(payload)) {
             return new IdList<Statement>();
         }
@@ -305,7 +320,7 @@ function releaseResource(
         shape.library.same(libraryAsyncSequence) ||
         shape.library.same(libraryTask)
     ) {
-        const call = released(link, types.program, types.layout, type, value);
+        const call = released(link, types, type, value);
         return one(link.tree, new Evaluate(call));
     }
     throw new Error("A resource without a release");
@@ -319,7 +334,7 @@ function releaseInside(
     work: ExpressionId | null,
 ): ExpressionId {
     if (work === null || !returns(types, owner, part.type)) {
-        return released(link, types.program, types.layout, part.type, part.value);
+        return released(link, types, part.type, part.value);
     }
     const step = stepOf(link, part.type);
     return later(link, step, part.value, work);
@@ -346,6 +361,9 @@ function releaseHidden(
     }
     if (work !== null) {
         inputs.append(work);
+    }
+    if (types.layout.selection.needsExecutorRelease(type)) {
+        executorInput(link, types, inputs);
     }
     const call = invoke(link.tree, callee, inputs);
     const row = when(link.tree, test, call);
@@ -389,11 +407,13 @@ function statementsOf(
     return releaseHidden(link, types, type, value, work);
 }
 
-// unwind(step, value)
-export function unwound(link: mut<Link>, type: TypeId, value: ExpressionId): ExpressionId {
+function unwound(link: mut<Link>, types: Closed, type: TypeId, value: ExpressionId): ExpressionId {
     let inputs = new IdList<Expression>();
     inputs.append(stepOf(link, type));
     inputs.append(value);
+    if (types.executor !== null) {
+        executorInput(link, types, inputs);
+    }
     return link.invoke(runtimeUnwind, inputs);
 }
 
@@ -403,18 +423,29 @@ function write(link: mut<Link>, binding: Id<Binding>, inputs: IdList<Binding>, s
     link.item(new FunctionItem(binding, plainRoutine, new Routine(parameters, body)));
 }
 
+export function endParameter(link: mut<Link>, inputs: mut<IdList<Binding>>, needed: boolean): Id<Binding> | null {
+    if (!needed) {
+        return null;
+    }
+    const binding = link.tree.bindings.add(new Binding("executor"));
+    inputs.append(binding);
+    return binding;
+}
+
 // Writes the release function of a type.
 export function writeRelease(link: mut<Link>, types: Closed, type: TypeId): void {
     let inputs = new IdList<Binding>();
     inputs.append(link.tree.bindings.add(new Binding("value")));
     const value = reference(link.tree, inputs.at(0));
+    const owner = endParameter(link, inputs, types.layout.selection.needsExecutorRelease(type));
+    const context = new Closed(types.program, types.layout, owner);
     const binding = link.release(type);
     if (types.layout.releasing.group(type) === null) {
-        const statements = statementsOf(link, types, type, value, null);
+        const statements = statementsOf(link, context, type, value, null);
         write(link, binding, inputs, statements);
         return;
     }
-    const all = unwound(link, type, value);
+    const all = unwound(link, context, type, value);
     const statements = one(link.tree, new Evaluate(all));
     write(link, binding, inputs, statements);
 }
@@ -425,8 +456,10 @@ export function writeStep(link: mut<Link>, types: Closed, type: TypeId): void {
     inputs.append(link.tree.bindings.add(new Binding("value")));
     inputs.append(link.tree.bindings.add(new Binding("work")));
     const value = reference(link.tree, inputs.at(0));
-    const work = reference(link.tree, inputs.at(1));
-    const statements = statementsOf(link, types, type, value, work);
+    const owner = endParameter(link, inputs, types.layout.selection.needsExecutorRelease(type));
+    const context = new Closed(types.program, types.layout, owner);
+    const work = types.layout.releasing.group(type) === null ? null : reference(link.tree, inputs.at(1));
+    const statements = statementsOf(link, context, type, value, work);
     const binding = link.step(type);
     write(link, binding, inputs, statements);
 }

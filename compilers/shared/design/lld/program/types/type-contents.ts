@@ -1,12 +1,14 @@
 /** [lld]
  * Owns: `TypeContents`: what a value of a closed type contains, and the groups of types that contain each other
+ * A type-only exposure has an ArgumentPart with no passing mode. Stored arguments and
+ * pending deliveries have owned edges. Absent arguments have no edge.
  */
 
 import { design } from "../../design.js";
 import { Graph } from "../../base/order/graph.js";
 import { Id } from "../../base/identity/id.js";
 import { type Call } from "../../core/operations/call.js";
-import type { ClosureId, DeliveryId } from "../../core/storage/key.js";
+import type { ClosureId, DeliveryId, InstanceId } from "../../core/storage/key.js";
 import { type ConstantId } from "../../core/storage/constant.js";
 import { type Requirement } from "../../core/storage/layout.js";
 import { type borrow, type ImplicitlyCopyable, type uint32 } from "../../platform/core.js";
@@ -143,6 +145,9 @@ export class TypeContents {
     visible(type: TypeId): boolean {
         design();
     }
+    fallibleHook(type: TypeId): InstanceId | null {
+        design();
+    }
     hookThrows(type: TypeId): boolean {
         design();
     }
@@ -164,6 +169,11 @@ export class TypeContents {
 }
 
 export function activeType(program: Program, type: TypeId, value: ConstantId): TypeId | null {
+    design();
+}
+
+// [lld] True for a native handle that is Copy. Its release never ends the stored arguments.
+export function copiedHandle(program: Program, type: TypeId): boolean {
     design();
 }
 

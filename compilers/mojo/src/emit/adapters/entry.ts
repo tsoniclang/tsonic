@@ -13,9 +13,9 @@ import { copyNever, Method, StructField, StructForm, StructItem } from "../../tr
 import { Routine } from "../../tree/routine.js";
 import { Evaluate, Protect, type Statement } from "../../tree/statement.js";
 import { conventionEnd, conventionRead, Outcome, Parameter } from "../../tree/type.js";
-import { type ExpressionId, invoke1, member, method0, method1, reference, take } from "../frame/expression.js";
+import { type ExpressionId, invoke1, member, method0, method1, reference } from "../frame/expression.js";
 import type { Link } from "../frame/link.js";
-import { ending } from "../releases/ending.js";
+import { fieldEnding } from "../releases/ending.js";
 import { add } from "../releases/stepped.js";
 import { changesLoans, readsLoans, valueType } from "../types/typing.js";
 
@@ -34,8 +34,7 @@ function invokeEntry(link: mut<Link>, operation: TypeId, owner: TypeId): Method 
     add(link, statements, new Evaluate(call, true));
     let body = link.tree.block(statements);
     if (link.layout.releasing.requiresPlan(operation)) {
-        const moved = take(link.tree, action);
-        const end = ending(link, operation, moved, executor);
+        const end = fieldEnding(link, operation, action, executor);
         let cleanup = new IdList<Statement>();
         add(link, cleanup, end);
         const last = link.tree.block(cleanup);
@@ -58,6 +57,7 @@ function entryType(link: mut<Link>, id: ExternalId, operation: TypeId): Id<Bindi
     const inside = link.inside;
     link.inside = true;
     const value = valueType(link, operation);
+    link.inside = false;
     const form = new StructForm(readsLoans(link, operation), changesLoans(link, operation), copyNever, null, trait);
     let fields = new IdList<StructField>();
     fields.append(link.tree.fields.add(new StructField("operation", value)));

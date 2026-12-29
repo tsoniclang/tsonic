@@ -1,20 +1,23 @@
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { temporaryDirectory } from "../support/temporary.mjs";
 import { join, resolve } from "node:path";
 import test from "node:test";
-import { application, moduleSource } from "../support/project.mjs";
+import { application, moduleSource, sdkTargets } from "../support/project.mjs";
 
 function run(source) {
-    const cwd = mkdtempSync(join(tmpdir(), "csharp suppliers "));
+    const cwd = temporaryDirectory("csharp suppliers ");
     mkdirSync(join(cwd, "src"));
     application(cwd);
     writeFileSync(join(cwd, "tsonic.json"), JSON.stringify({ main: "src/main.ts", targets: ["csharp"] }));
     writeFileSync(join(cwd, "src/main.ts"), source);
     execFileSync(process.execPath, [resolve(process.env.TSONIC_CSHARP_COMMAND), "build"], { cwd, timeout: 60000 });
     const code = moduleSource(cwd);
-    execFileSync("dotnet", ["run", "--project", "Example.csproj", "--disable-build-servers"], { cwd, timeout: 30000 });
+    execFileSync("dotnet", ["run", "--project", "Example.csproj", "--disable-build-servers", ...sdkTargets(cwd)], {
+        cwd,
+        timeout: 30000,
+    });
     return code;
 }
 
@@ -80,9 +83,9 @@ export function main(): void {
 });
 
 test("wide constants and System.Int128 signatures retain both halves", () => {
-    const cwd = mkdtempSync(join(tmpdir(), "csharp wide "));
+    const cwd = temporaryDirectory("csharp wide ");
     mkdirSync(join(cwd, "src"));
-    application(cwd);
+    application(cwd, { restore: false });
     writeFileSync(join(cwd, "tsonic.json"), JSON.stringify({ main: "src/main.ts", targets: ["csharp"] }));
     writeFileSync(
         join(cwd, "src/Wide.cs"),
@@ -94,7 +97,8 @@ public static class Wide {
     );
     writeFileSync(
         join(cwd, "src/main.ts"),
-        `import { Wide } from "./Wide.cs";
+        `import { add as checkedAdd } from "common:checked";
+import { Wide } from "./Wide.cs";
 import { int128, uint128 } from "lang:numbers";
 import { checked } from "lang:arithmetic";
 import { attr, native } from "lang:attributes";
@@ -110,7 +114,7 @@ function classify(x: uint128): int32 {
     }
 }
 function overflow(n: uint128): boolean {
-    try { return checked(n + 1) !== 0; }
+    try { return checkedAdd(n, 1) !== 0; }
     catch { return true; }
 }
 export function main(): void {
@@ -128,11 +132,14 @@ export function main(): void {
         timeout: 60000,
     });
     execFileSync(process.execPath, [resolve(process.env.TSONIC_CSHARP_COMMAND), "build"], { cwd, timeout: 60000 });
-    execFileSync("dotnet", ["run", "--project", "Example.csproj", "--disable-build-servers"], { cwd, timeout: 30000 });
+    execFileSync("dotnet", ["run", "--project", "Example.csproj", "--disable-build-servers", ...sdkTargets(cwd)], {
+        cwd,
+        timeout: 30000,
+    });
 });
 
 test("closed packed classes retain logical fields, odd offsets and array strides", () => {
-    const cwd = mkdtempSync(join(tmpdir(), "csharp packed "));
+    const cwd = temporaryDirectory("csharp packed ");
     mkdirSync(join(cwd, "src"));
     application(cwd);
     writeFileSync(join(cwd, "tsonic.json"), JSON.stringify({ main: "src/main.ts", targets: ["csharp"] }));
@@ -175,5 +182,8 @@ export function main(): void {
     assert.match(types, /Size = 5, Pack = 1\)[^}]*FieldOffset\(1\)\]\s+internal uint length;/);
     assert.match(types, /Size = 6, Pack = 2\)[^}]*FieldOffset\(2\)\]\s+internal uint count;/);
     assert.match(types, /Size = 8, Pack = 4\)[^}]*FieldOffset\(4\)\]\s+internal byte tag;/);
-    execFileSync("dotnet", ["run", "--project", "Example.csproj", "--disable-build-servers"], { cwd, timeout: 30000 });
+    execFileSync("dotnet", ["run", "--project", "Example.csproj", "--disable-build-servers", ...sdkTargets(cwd)], {
+        cwd,
+        timeout: 30000,
+    });
 });

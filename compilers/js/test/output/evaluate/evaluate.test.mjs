@@ -66,7 +66,7 @@ test("random bodies give the same events, values and faults in the compiler and 
     t.diagnostic([...outcomes].join(" "));
     t.diagnostic([...kinds].join(" "));
     if (programs >= 60) {
-        for (const kind of ["produced", "caught", "escaped: Overflow", "escaped: Throw"]) {
+        for (const kind of ["produced", "caught", "escaped: ConversionRange", "escaped: Throw"]) {
             assert.ok(outcomes.get(kind) > 0, kind);
         }
         assert.equal(

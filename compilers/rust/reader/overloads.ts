@@ -3,20 +3,21 @@ import { Forms, inputText } from "./forms";
 import { Json } from "./json";
 import { Form, nameOf, parameter } from "./signatures";
 
+function sendOnce(input: Form): boolean {
+    return input.conversion === "FnOnce(direct)" && input.text === "() => void" && input.staticBound && input.sendBound;
+}
+
 function effects(item: mut<Item>, input: Form, position: uint32, subject: string, escapes: boolean): void {
     const conversion = input.conversion;
-    if (conversion === "job" || conversion === "fresh" || input.lock === "Guard") {
+    if (conversion === "job" || conversion === "fresh") {
         if (subject !== "input" || position !== 0 || escapes) {
             item.reason = "a bounded input must be the first parameter and cannot escape in the result";
         } else if (conversion === "job" && (!item.link.receiver || item.link.conversions[0] !== "&")) {
             item.reason = "a bounded job needs a shared receiver";
         } else if (conversion === "fresh" && item.link.immediate === "none") {
             item.reason = "a fresh call needs a failure result";
-        } else if (input.lock === "Guard") {
-            item.facts.add(new Fact(subject, position, "guard", "exclusive", ""));
-            item.facts.add(new Fact(subject, position, "escapes", "no", ""));
         } else {
-            item.facts.add(new Fact(subject, position, "region", conversion === "job" ? "receiver" : "fresh", ""));
+            item.facts.push(new Fact(subject, position, "region", conversion === "job" ? "receiver" : "fresh", ""));
         }
         return;
     }
@@ -28,22 +29,30 @@ function effects(item: mut<Item>, input: Form, position: uint32, subject: string
         conversion === "str" ||
         conversion === "ref-string"
     ) {
-        item.facts.add(new Fact(subject, position, "escapes", escapes ? "result" : "no", ""));
+        item.facts.push(new Fact(subject, position, "escapes", escapes ? "result" : "no", ""));
     } else if (inputText(input).startsWith("owned<")) {
         if (subject === "input" && !item.nativeFile) {
-            item.facts.add(new Fact(subject, position, "keeps", "yes", ""));
+            item.facts.push(new Fact(subject, position, "keeps", "yes", ""));
         }
         if (escapes) {
-            item.facts.add(new Fact(subject, position, "escapes", "result", ""));
+            item.facts.push(new Fact(subject, position, "escapes", "result", ""));
         }
     }
-    if (!input.callback.isEmpty) {
+    if (!input.callback.isEmpty()) {
         const once = input.conversion.startsWith("once(");
         if (once && (!input.sendBound || !input.staticBound || !inputText(input).startsWith("owned<"))) {
             item.reason = "a native single call needs an owned Send + 'static input";
             return;
         }
-        item.facts.add(new Fact(subject, position, "accepts", once ? "native" : "no", ""));
+        item.facts.push(
+            new Fact(
+                subject,
+                position,
+                "accepts",
+                once || sendOnce(input) || conversion === "boxed-once" ? "native" : "no",
+                "",
+            ),
+        );
         for (const how of ["during", "foreign", "later", "repeated", "overlapping"]) {
             if (how === "overlapping" && input.callback !== "Fn") {
                 continue;
@@ -51,7 +60,7 @@ function effects(item: mut<Item>, input: Form, position: uint32, subject: string
             if (how === "repeated" && input.callback === "FnOnce") {
                 continue;
             }
-            item.facts.add(new Fact(subject, position, "calls", how, ""));
+            item.facts.push(new Fact(subject, position, "calls", how, ""));
         }
     }
 }
@@ -59,24 +68,24 @@ function effects(item: mut<Item>, input: Form, position: uint32, subject: string
 function safety(item: mut<Item>, docs: string): void {
     item.link.unsafe = true;
     const parts = ("\n" + docs).split("\n# Safety\n");
-    const text = parts.count < 2 ? "" : parts[1].split("\n# ")[0].trim();
-    if (text.isEmpty) {
+    const text = parts.len() < 2 ? "" : parts[1].split("\n# ")[0].trim();
+    if (text.isEmpty()) {
         item.whole("requires", "required");
     } else {
-        item.facts.add(new Fact("whole", 0, "requires", "text", text));
+        item.facts.push(new Fact("whole", 0, "requires", "text", text));
     }
 }
 
 function carries(forms: Forms, result: Form, input: Form, receiver: boolean): boolean {
     const binder = result.binder;
-    if (input.conversion.startsWith("once(") && !input.binder.isEmpty) {
+    if (input.conversion.startsWith("once(") && !input.binder.isEmpty()) {
         for (const argument of result.typeArguments) {
             if (argument === input.binder) {
                 return true;
             }
         }
     }
-    if (binder.isEmpty || !result.origin.isEmpty || result.waits) {
+    if (binder.isEmpty() || !result.origin.isEmpty() || result.waits) {
         return false;
     }
     if (!receiver) {
@@ -100,14 +109,14 @@ function inputs(item: mut<Item>, forms: Forms, list: uint32, result: mut<Form>):
     let providers: string[] = [];
     let position: uint32 = 0;
     for (const pair of j.children(list)) {
-        const name = forms.scalarOwner && j.text(j.first(pair)) === "self" ? "arg0" : nameOf(j, pair, position);
+        const name = nameOf(j, pair, position, forms.scalarOwner);
         const receiver = name === "this";
-        if (!seen.add(name)) {
+        if (!seen.insert(name)) {
             item.reason = "duplicate input name " + name;
             return "";
         }
         const input = forms.argument(parameter(j, pair));
-        if (!input.error.isEmpty) {
+        if (!input.error.isEmpty()) {
             item.reason = input.error;
             return "";
         }
@@ -118,20 +127,23 @@ function inputs(item: mut<Item>, forms: Forms, list: uint32, result: mut<Form>):
         if (receiver) {
             item.link.receiver = true;
         }
+        if (!input.bindingOnly.isEmpty()) {
+            item.bindingOnly = input.bindingOnly;
+        }
         item.requiresForm(input);
         const text = inputText(input);
         if (!receiver || text !== forms.owner) {
-            args.add(name + ": " + text);
+            args.push(name + ": " + text);
         }
-        if (!input.callback.isEmpty && !input.staticBound) {
-            item.link.requiresDuring.add(item.link.inputs.count);
+        if (!input.callback.isEmpty() && !input.staticBound) {
+            item.link.requiresDuring.push(item.link.inputs.len());
         }
-        item.link.inputs.add(text);
-        item.link.names.add(name);
-        item.link.conversions.add(input.conversion);
+        item.link.inputs.push(text);
+        item.link.names.push(name);
+        item.link.conversions.push(sendOnce(input) ? "send-once" : input.conversion);
         const carried = carries(forms, result, input, receiver);
         if (carried) {
-            providers.add(name);
+            providers.push(name);
         }
         const raw = forms.doc.pointer(parameter(j, pair));
         if (raw !== 0) {
@@ -143,7 +155,7 @@ function inputs(item: mut<Item>, forms: Forms, list: uint32, result: mut<Form>):
             }
             if (j.field(raw, "is_mutable") === "true" && (!input.pointer || input.conversion === "raw-output")) {
                 const mode = input.conversion === "raw-write" ? "contents" : "replace";
-                item.facts.add(
+                item.facts.push(
                     new Fact(
                         receiver ? "receiver" : "input",
                         position,
@@ -165,7 +177,7 @@ function inputs(item: mut<Item>, forms: Forms, list: uint32, result: mut<Form>):
             position += 1;
         }
     }
-    if (providers.count !== 0 && item.link.inputs.count > 1) {
+    if (providers.len() !== 0 && item.link.inputs.len() > 1) {
         result.text = "origins<" + result.text + ", " + providers.join(" | ") + ">";
     }
     return args.join(", ");
@@ -201,18 +213,18 @@ function signature(forms: Forms, sig: uint32): InputShape[] | null {
             text === "float64";
         const primitive = j.field(parameter(j, pair), "primitive");
         const number = primitive === "i128" || primitive === "u128";
-        inputs.add(new InputShape(input.error.isEmpty && plain ? text : null, number ? "number" : null));
+        inputs.push(new InputShape(input.error.isEmpty() && plain ? text : null, number ? "number" : null));
     }
     return move(inputs);
 }
 
 function extra(item: mut<Item>, args: string, tail: string): string {
-    if (tail.isEmpty) {
+    if (tail.isEmpty()) {
         return args;
     }
     let expanded = args;
     for (const part of tail.split("+")) {
-        if (!expanded.isEmpty) {
+        if (!expanded.isEmpty()) {
             expanded += ", ";
         }
         expanded += promoted(item, part === "address");
@@ -224,21 +236,21 @@ function promoted(item: mut<Item>, address: boolean): string {
     let name = "extra";
     let names = new Set<string>();
     for (const input of item.link.names) {
-        names.add(input);
+        names.insert(input);
     }
-    while (names.has(name)) {
+    while (names.contains(name)) {
         name += "_";
     }
-    const position = item.link.inputs.count;
+    const position = item.link.inputs.len();
     const type = address ? "mut<T>" : "int32";
-    item.link.inputs.add(type);
-    item.link.names.add(name);
-    item.link.conversions.add(address ? "raw-variadic" : "direct");
+    item.link.inputs.push(type);
+    item.link.names.push(name);
+    item.link.conversions.push(address ? "raw-variadic" : "direct");
     if (address) {
-        item.link.parameters.add("T");
-        item.facts.add(new Fact("type", 0, "takes", "any", ""));
-        item.facts.add(new Fact("input", position, "escapes", "no", ""));
-        item.facts.add(
+        item.link.parameters.push("T");
+        item.facts.push(new Fact("type", 0, "takes", "any", ""));
+        item.facts.push(new Fact("input", position, "escapes", "no", ""));
+        item.facts.push(
             new Fact("input", position, "writes", "replace", item.link.immediate === "none" ? "none" : "replace"),
         );
     }
@@ -247,11 +259,11 @@ function promoted(item: mut<Item>, address: boolean): string {
 
 function boundedResult(item: mut<Item>, result: Form): boolean {
     for (const fact of item.facts) {
-        if (fact.name !== "region" && fact.name !== "guard") {
+        if (fact.name !== "region") {
             continue;
         }
         const count: uint32 = item.link.receiver ? 2 : 1;
-        if (item.link.inputs.count !== count || result.text !== "void" || result.waits) {
+        if (item.link.inputs.len() !== count || result.text !== "void" || result.waits) {
             item.reason = "a bounded call needs exactly one parameter and a synchronous void result";
             return false;
         }
@@ -268,19 +280,19 @@ export function overload(item: mut<Item>, forms: Forms, row: uint32, tail: strin
     item.signature = signature(forms, sig);
     if (
         j.field(sig, "is_c_variadic") === "true" &&
-        (!item.owner.isEmpty ||
-            !forms.bounds.declaration.isEmpty ||
+        (!item.owner.isEmpty() ||
+            !forms.bounds.declaration.isEmpty() ||
             j.get(j.get(header, "abi"), "C") === 0 ||
             j.field(header, "is_unsafe") !== "true")
     ) {
         item.reason = "unresolved variadic ABI";
         return;
     }
-    if (!forms.bounds.error.isEmpty) {
+    if (!forms.bounds.error.isEmpty()) {
         item.reason = forms.bounds.error;
         return;
     }
-    if (!forms.loans.error.isEmpty) {
+    if (!forms.loans.error.isEmpty()) {
         item.reason = forms.loans.error;
         return;
     }
@@ -291,11 +303,11 @@ export function overload(item: mut<Item>, forms: Forms, row: uint32, tail: strin
         item.reason = "missing Rust call safety";
         return;
     }
-    if (!item.reason.isEmpty) {
+    if (!item.reason.isEmpty()) {
         return;
     }
     let result = forms.read(j.get(sig, "output"), "result");
-    if (!result.error.isEmpty) {
+    if (!result.error.isEmpty()) {
         item.reason = result.error;
         return;
     }
@@ -310,35 +322,34 @@ export function overload(item: mut<Item>, forms: Forms, row: uint32, tail: strin
     item.link.immediate = result.waits ? result.immediate : result.failure;
     item.link.error = result.failure;
     item.link.waits = result.waits;
-    for (const line of j.field(row, "docs").split("\n")) {
-        if (line.trim() === "tsonic:loop") {
-            item.link.requiresLoop = true;
-        }
-    }
     item.requiresTypes(forms.bounds.dependencies);
     item.requiresForm(result);
     const fixed = inputs(item, forms, j.get(sig, "inputs"), result);
     item.link.result = result.text;
     const args = extra(item, fixed, tail);
-    if (!item.reason.isEmpty) {
+    if (!item.reason.isEmpty()) {
         return;
     }
     if (!boundedResult(item, result)) {
         return;
     }
-    item.link.conversions.add(forms.leaf(result));
+    item.link.conversions.push(forms.leaf(result));
     for (const fact of forms.bounds.proven) {
-        item.link.proven.add(fact);
+        item.link.proven.insert(fact);
     }
     for (const bound of forms.bounds.native) {
-        item.link.bounds.add(bound);
+        item.link.bounds.push(bound);
     }
-    for (let i: uint32 = 0; i < forms.bounds.names.count; i += 1) {
-        item.link.parameters.add(forms.bounds.names[i]);
-        item.facts.add(new Fact("type", i, "takes", "any", ""));
+    for (let i: uint32 = 0; i < forms.bounds.names.len(); i += 1) {
+        item.link.parameters.push(forms.bounds.names[i]);
+        item.facts.push(new Fact("type", i, "takes", "any", ""));
+    }
+    if (!item.bindingOnly.isEmpty()) {
+        item.reason = item.bindingOnly;
+        return;
     }
     item.operation(item.link.immediate !== "none");
-    if (!result.itemFailure.isEmpty) {
+    if (!result.itemFailure.isEmpty()) {
         item.whole("failslater", result.itemFailure === "none" ? "no" : "yes");
     }
     if (result.conversion === "never") {
@@ -346,9 +357,10 @@ export function overload(item: mut<Item>, forms: Forms, row: uint32, tail: strin
         result.text = "never";
     }
     const generic = tail === "address" ? "<T extends Plain>" : forms.bounds.declaration;
-    const member = !item.owner.isEmpty;
+    const member = !item.owner.isEmpty();
     const prefix = !member ? "export declare function " : item.link.receiver ? "" : "static ";
-    if (member && item.name === "new" && result.text === forms.owner && generic.isEmpty && !item.link.receiver) {
+    if (member && item.name === "new" && result.text === forms.owner && generic.isEmpty() && !item.link.receiver) {
+        item.constructs = true;
         item.text = "constructor(" + args + ");";
     } else {
         item.text = prefix + item.name + generic + "(" + args + "): " + result.text + ";";

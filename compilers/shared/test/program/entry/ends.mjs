@@ -64,6 +64,41 @@ export function retained(): () => int32 { const t = new Ticket(); return move(()
         assert.deepEqual(answer(["hook"], "other"), [false, true, false, true, true, false]);
     });
 
+    test("a drop that replaces a callback depends on the selected release of the old value", () => {
+        const api = client();
+        const program = compile({
+            "entry.ts": `
+            type Handler = () => int32;
+            class Saved {
+                handler: Handler | null;
+                constructor(handler: owned<Handler>) { this.handler = move(handler); }
+                @drop clear(this: mut<Saved>): void { this.handler = null; }
+            }
+            function end(saved: owned<Saved>): void {}
+            function one(): int32 { return 1; }
+            export function plain(): void { end(new Saved(one)); }
+            export function external(handler: owned<Handler>): void { end(new Saved(move(handler))); }
+        `,
+        });
+        const entries = [...api.programEntries(program)].map(row => row.name);
+        const all = range(api.instanceCount(program)).map(i => api.instanceText(program, i));
+        const end = all.indexOf("end");
+        for (const [name, fails] of [
+            ["plain", false],
+            ["external", true],
+        ]) {
+            const selection = api.reachOf(program, entries.indexOf(name));
+            assert.equal(api.selectedFailure(program, selection, end, "original"), true);
+            assert.equal(api.selectedFailure(program, selection, end, "entry"), fails, name);
+            assert.deepEqual(
+                [...api.selectedEnd(program, selection, end, false)],
+                [false, true, fails, true, true, fails],
+                name,
+            );
+            assert.equal(api.selectedHook(program, selection, end), fails, name);
+        }
+    });
+
     test("access at arrow construction is independent of moving its captures", () => {
         const api = client();
         const program = compile({

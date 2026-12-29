@@ -21,9 +21,9 @@ export class Type {
     native(): string {
         let types: string[] = [];
         for (const arg of this.args) {
-            types.add(arg.native());
+            types.push(arg.native());
         }
-        return (this.reference ? "&" : "") + this.name + (types.count === 0 ? "" : "<" + types.join(",") + ">");
+        return (this.reference ? "&" : "") + this.name + (types.len() === 0 ? "" : "<" + types.join(",") + ">");
     }
 }
 
@@ -62,7 +62,7 @@ export function decode(doc: Document, cursor: mut<Cursor>, depth: uint32): Type 
         "Double",
         "String",
     ];
-    if (tag > 0 && tag < primitive.count) {
+    if (tag > 0 && tag < primitive.len()) {
         return new Type("System." + primitive[tag]);
     }
     if (tag === 24 || tag === 25) {
@@ -79,7 +79,7 @@ export function decode(doc: Document, cursor: mut<Cursor>, depth: uint32): Type 
     // Decode pointers so an unavailable overload still has an arity.
     if (tag === 15) {
         let pointer = new Type("*");
-        pointer.args.add(decode(doc, cursor, depth + 1));
+        pointer.args.push(decode(doc, cursor, depth + 1));
         return move(pointer);
     }
     if (tag === 16) {
@@ -89,7 +89,7 @@ export function decode(doc: Document, cursor: mut<Cursor>, depth: uint32): Type 
     }
     if (tag === 29) {
         let array = new Type("Array");
-        array.args.add(decode(doc, cursor, depth + 1));
+        array.args.push(decode(doc, cursor, depth + 1));
         return move(array);
     }
     if (tag === 32) {
@@ -105,7 +105,7 @@ export function decode(doc: Document, cursor: mut<Cursor>, depth: uint32): Type 
     }
     const id = cursor.number();
     const name = named(doc, id);
-    if (name.isEmpty) {
+    if (name.isEmpty()) {
         throw new Error("Unsupported type specification");
     }
     let result = new Type(name);
@@ -114,17 +114,47 @@ export function decode(doc: Document, cursor: mut<Cursor>, depth: uint32): Type 
     if (tag === 21) {
         const count = cursor.number();
         for (let i: uint32 = 0; i < count; i += 1) {
-            result.args.add(decode(doc, cursor, depth + 1));
+            result.args.push(decode(doc, cursor, depth + 1));
         }
     }
     return move(result);
+}
+
+// Custom modifiers precede BYREF in a method result. A required
+// modifier elsewhere still belongs to the unsupported signature case.
+function readResult(doc: Document, cursor: mut<Cursor>): boolean {
+    let read = false;
+    while (cursor.at < cursor.end) {
+        const tag = cursor.bytes.byte(cursor.at);
+        if (tag !== 31 && tag !== 32) {
+            break;
+        }
+        cursor.take();
+        const id = cursor.number();
+        if (tag === 31) {
+            if (read || (id & 3) !== 1 || named(doc, id) !== "System.Runtime.InteropServices.InAttribute") {
+                throw new Error("Unsupported required result modifier");
+            }
+            read = true;
+        }
+    }
+    return read;
 }
 
 export class Signature {
     readonly convention: uint32;
     readonly generic: uint32;
     readonly result: Type;
+    readonly readResult: boolean;
     inputs: Type[];
+    native(): string {
+        let parameters: string[] = [];
+        for (const input of this.inputs) {
+            parameters.push(input.native());
+        }
+        return `${this.convention}/${this.generic}(${parameters.join(",")}):${this.readResult ? "readonly" : ""}${this.result.native()}`;
+    }
+
     constructor(doc: Document, method: uint32) {
         let cursor = doc.blob(doc.get(6, method, 4));
         this.convention = cursor.take();
@@ -133,10 +163,14 @@ export class Signature {
         }
         this.generic = (this.convention & 16) === 0 ? 0 : cursor.number();
         const count = cursor.number();
+        this.readResult = readResult(doc, cursor);
         this.result = decode(doc, cursor, 0);
+        if (this.readResult && !this.result.reference) {
+            throw new Error("InAttribute requires a byref result");
+        }
         this.inputs = [];
         for (let i: uint32 = 0; i < count; i += 1) {
-            this.inputs.add(decode(doc, cursor, 0));
+            this.inputs.push(decode(doc, cursor, 0));
         }
         if (cursor.at !== cursor.end) {
             throw new Error("Trailing method signature");

@@ -1,3 +1,4 @@
+import { inlineDeclarations } from "../../../../../shared/test/program/build.mjs";
 import assert from "node:assert/strict";
 import { createRequire } from "node:module";
 import { join } from "node:path";
@@ -132,8 +133,12 @@ async function describedProgram(source, text, rules) {
             source: (instance, module) => ({
                 instance,
                 module,
-                bytes: Buffer.from(text),
-                named: Object.entries(rules),
+                bytes: Buffer.from(
+                    inlineDeclarations(
+                        text,
+                        Object.entries(rules).map(([name, facts]) => ({ name, facts })),
+                    ),
+                ),
             }),
         }),
     );
@@ -147,11 +152,12 @@ function selected(program, names) {
     return prepared(api, program, choices);
 }
 
-// A TypeScript reader can simplify a union with unknown before the link is made. Supply the two links explicitly.
-test("the link distinguishes absence from a present Unknown holding null", async () => {
-    const types = ["Unknown", "string[]"];
+// Exercise both empty values on entry and the selected spelling on return.
+test("nullable handles and lists accept either empty value and return the declared spelling", async () => {
+    const types = ["Handle", "string[]"];
     const text =
-        'import { Unknown } from "lang:interop";\n' +
+        'import { attr, native } from "lang:attributes";\nimport { Copy } from "lang:capabilities";\n' +
+        'attr(native({ category: "handle", identity: true }));\nexport declare class Handle implements Copy {}\n' +
         types
             .flatMap((type, i) =>
                 ["wide", "thin"].flatMap(name => [
@@ -175,9 +181,8 @@ test("the link distinguishes absence from a present Unknown holding null", async
     const program = await describedProgram(source, text, rules);
     const options = api.createOptions(false);
     const request = selected(program, ["run0", "run1"]);
-    for (const { id } of api.externals(request)) {
-        const name = id.split("#")[1],
-            send = name.startsWith("see");
+    for (const { id, name } of api.externals(request)) {
+        const send = name.startsWith("see");
         api.linkFunction(options, id, "function", "./values.mjs", "named", name);
         if (!send) {
             api.linkValue(options, "same", 0);
@@ -192,8 +197,8 @@ test("the link distinguishes absence from a present Unknown holding null", async
         }
     }
     const native = `
-        export const wide0 = take => take ? null : undefined;
-        export const thin0 = take => take ? "x" : null;
+        export const wide0 = take => take ? "w" : null;
+        export const thin0 = take => take ? "x" : undefined;
         export const wide1 = take => take ? ["x"] : undefined;
         export const thin1 = take => take ? ["y"] : null;
         function classify(v) { return v === undefined ? "undefined" : v === null ? "null" : Array.isArray(v) ? v.join("") : typeof v; }
@@ -206,7 +211,7 @@ test("the link distinguishes absence from a present Unknown holding null", async
         { cwd, manifest: { exports: output.exports } },
         `
         assert.equal(api.run0(false), "undefined/null");
-        assert.equal(api.run0(true), "null/string");
+        assert.equal(api.run0(true), "string/string");
         assert.equal(api.run1(false), "undefined/null");
         assert.equal(api.run1(true), "x/y");
     `,

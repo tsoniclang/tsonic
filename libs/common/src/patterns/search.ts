@@ -1,22 +1,31 @@
 import { Arc } from "../arc";
+import { replace } from "../ownership";
 import { Position, start } from "../text/positions";
 import { Pattern } from "./program";
 import { Work } from "./work";
-import { unicode } from "./unicode";
 import { run } from "./machine";
 import { Hit } from "./hit";
 
-export type Prepared = Pattern | Arc<Pattern>;
+class Dynamic {
+    private readonly pattern: Pattern;
 
-export function shared(pattern: owned<Pattern>): Prepared {
-    return new Arc<Pattern>(move(pattern));
+    constructor(pattern: owned<Pattern>) {
+        this.pattern = move(pattern);
+    }
+
+    find(text: string, from: Position): Hit | null {
+        return search(this.pattern, text, from);
+    }
+
+    test(text: string): boolean {
+        return first(this.pattern, start(text)) !== null;
+    }
 }
 
-function program(source: Prepared): borrow<Pattern, source> {
-    if (is<Pattern>(source)) {
-        return source;
-    }
-    return source.value;
+export type Prepared = Pattern | Arc<Dynamic>;
+
+export function shared(pattern: owned<Pattern>): Prepared {
+    return new Arc<Dynamic>(new Dynamic(move(pattern)));
 }
 
 // A call owns only its cursor and pending alternatives.
@@ -24,7 +33,7 @@ function first(pattern: Pattern, from: Position): Work | null {
     let at = from;
     while (true) {
         let work = new Work(at, pattern.captures);
-        if (run(unicode, pattern, work)) {
+        if (run(pattern, work)) {
             return move(work);
         }
         const after = at.next();
@@ -35,18 +44,26 @@ function first(pattern: Pattern, from: Position): Work | null {
     }
 }
 
-export function find(source: Prepared, text: string, from: Position): Hit | null {
-    from.compare(start(text));
-    const pattern: borrow<Pattern> = program(source);
+function search(pattern: Pattern, text: string, from: Position): Hit | null {
     let work = first(pattern, from);
     if (work === null) {
         return null;
     }
-    const groups = move(work.captures);
-    work.captures = [];
+    const groups = replace(work.captures, []);
     return new Hit(pattern.names, text, move(groups));
 }
 
+export function find(source: Prepared, text: string, from: Position): Hit | null {
+    from.compare(start(text));
+    if (is<Pattern>(source)) {
+        return search(source, text, from);
+    }
+    return source.value.find(text, from);
+}
+
 export function test(source: Prepared, text: string): boolean {
-    return first(program(source), start(text)) !== null;
+    if (is<Pattern>(source)) {
+        return first(source, start(text)) !== null;
+    }
+    return source.value.test(text);
 }

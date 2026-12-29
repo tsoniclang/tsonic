@@ -37,34 +37,22 @@ internal sealed class Entry<T, Policy> where T : struct where Policy : struct, R
     private T Run()
     {
         var run = Interlocked.Exchange(ref operation, null) ?? throw new OperationCanceledException();
-        bool entered = false, owns = false;
-        Fault? jobFailure = null;
         T result = default;
-        try
+        Fault? failure = null;
+        try { result = run(); }
+        catch (Exception error) when (Fault.Capture(error, out var body)) { failure = body; }
+        try { end(); }
+        catch (Exception error) when (Fault.Capture(error, out var cleanup))
         {
-            Loop.Run(() =>
+            if (failure == null)
             {
-                entered = true;
-                // The caller owns a job failure. Do not dispatch it as
-                // an uncaught exception of the worker's background loop.
-                try { result = run(); owns = true; }
-                catch (Exception error) when (Fault.Capture(error, out var body)) { jobFailure = body; }
-                try { end(); }
-                catch (Exception error) when (Fault.Capture(error, out var cleanup)) { jobFailure ??= cleanup; }
-            });
-            if (jobFailure != null) throw jobFailure;
-            return result;
-        }
-        catch (Exception error) when (Fault.Capture(error, out var failure))
-        {
-            try
-            {
-                if (!entered) end();
-                if (owns) Policy.End(ref result);
+                try { default(Policy).Release(ref result); }
+                catch (Fault) { /* Preserve the earlier cleanup failure. */ }
+                throw cleanup;
             }
-            catch (Fault) { /* Preserve the failure that abandoned the result. */ }
-            throw jobFailure ?? failure;
         }
+        if (failure != null) { throw failure; }
+        return result;
     }
 }
 
@@ -79,12 +67,18 @@ internal sealed class Dedicated<T, Policy> : IDisposable
     private T value;
     private Fault? failure;
 
-    private Dedicated(Func<T> run) => worker = new Thread(() => Publish(run));
+    private readonly Action<Fault>? report;
 
-    internal static Dedicated<T, Policy> Start(Func<T> run, Action end) =>
-        Entry<T, Policy>.Start(run, end, static (invoke, _) =>
+    private Dedicated(Func<T> run, Action<Fault>? report)
+    {
+        this.report = report;
+        worker = new Thread(() => Publish(run));
+    }
+
+    internal static Dedicated<T, Policy> Start(Func<T> run, Action end, Action<Fault> report) =>
+        Entry<T, Policy>.Start(run, end, (invoke, _) =>
         {
-            var owner = new Dedicated<T, Policy>(invoke);
+            var owner = new Dedicated<T, Policy>(invoke, report);
             owner.worker.Start();
             return owner;
         });
@@ -92,7 +86,7 @@ internal sealed class Dedicated<T, Policy> : IDisposable
     internal static Action StartScoped(Func<T> run, Action end) =>
         Entry<T, Policy>.Start(run, end, static (invoke, _) =>
         {
-            var owner = new Dedicated<T, Policy>(invoke);
+            var owner = new Dedicated<T, Policy>(invoke, null);
             Action join = owner.JoinScoped;
             owner.worker.Start();
             return join;
@@ -161,9 +155,13 @@ internal sealed class Dedicated<T, Policy> : IDisposable
         Discard(result);
     }
 
-    private static void Discard(T result)
+    private void Discard(T result)
     {
-        try { Policy.End(ref result); }
-        catch (Exception error) when (Fault.Capture(error, out var failure)) { Uncaught.Print(failure); }
+        try { default(Policy).Release(ref result); }
+        catch (Exception error) when (Fault.Capture(error, out var failure))
+        {
+            if (report == null) { throw new InvalidOperationException("A scoped worker cannot detach"); }
+            report(failure);
+        }
     }
 }

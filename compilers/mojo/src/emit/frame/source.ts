@@ -11,7 +11,7 @@ import { nameCrossings } from "./projection.js";
 import { Fillers } from "@core/bodies/fillers";
 import { Call } from "@core/operations/call";
 import { Stays } from "@program/targets/control/stays";
-import { frameBody, makerOf } from "@program/targets/control/frames";
+import { frameBody, makerOf } from "@program/targets/selection/ready";
 import { Advance, Await, Choose, Element, Loop, Protect } from "@core/operations/control";
 import { taskForm, type BodyForm } from "@core/bodies/function";
 import { resultOf, returnedTo } from "@core/bodies/inputs";
@@ -128,7 +128,7 @@ export class Source {
         this.program = program;
         this.layout = layout;
         this.code = code;
-        this.handlers = new Handlers(code, layout.native);
+        this.handlers = new Handlers(program, layout.native, layout.selected, body);
         this.body = body;
         this.looped = layout.looped(body);
         this.running = false;
@@ -206,7 +206,7 @@ export class Source {
     returnPositions(this: mut<Source>): void {
         this.returnsPosition = true;
         for (let id = this.code.nextReached(0); id !== null; id = this.code.nextReached(id.position + 1)) {
-            const selected = returnedPosition(this.code, id);
+            const selected = returnedPosition(this.layout.selected, this.body, this.code, id);
             if (selected === null) {
                 continue;
             }
@@ -448,7 +448,7 @@ export class Source {
         return this.placements.nesting.spares(id);
     }
     fails(id: OperationId): boolean {
-        return this.code.fails(id) && !this.layout.native.infallible(this.code, id);
+        return this.layout.native.fails(this.program, this.layout.selected, this.body, id);
     }
     completes(id: OperationId): boolean {
         return this.code.completes(id);

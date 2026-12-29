@@ -39,7 +39,7 @@ fn main() {
 });
 
 const pending = `
-use tsonic_runtime::{Owned, TryRelease, task::{begin, Task}, native_future, fault};
+use tsonic_runtime::{Owned, TryRelease, task::{started, Task}, native_future, fault};
 use std::{cell::RefCell, rc::Rc};
 fn pending(ends: &Rc<RefCell<Vec<i32>>>, n: i32, fail: bool) -> Owned<Task<i32>> {
     let ends = ends.clone();
@@ -48,7 +48,7 @@ fn pending(ends: &Rc<RefCell<Vec<i32>>>, n: i32, fail: bool) -> Owned<Task<i32>>
         if !fail { return Ok(()); }
         if n == 0 { Err(fault::bounds("first")) } else { Err(fault::wrongorder("other")) }
     });
-    Owned::new(begin(wait, |_| Ok(()), "child").unwrap(), TryRelease::try_release)
+    Owned::new(started(wait, |_| Ok(())).unwrap(), TryRelease::try_release)
 }`;
 
 test("one release per owner on the common suffix of a fallible exit", context => {
@@ -67,7 +67,7 @@ test("one release per owner on the common suffix of a fallible exit", context =>
                 pending +
                     `
 fn main() {
-    tsonic_runtime::start::enter(|| {
+    library::case_driver::finish(async {
         let ends = Rc::new(RefCell::new(Vec::new()));
         let result = library::run(${ids.map(i => `pending(&ends, ${i}, true)`).join(", ")});
         assert_eq!(result.unwrap_err().place(), "first");
@@ -96,13 +96,13 @@ export function run(a: owned<Task<int32>>, b: owned<Task<int32>>, fail: boolean)
         pending +
             `
 fn main() {
-    tsonic_runtime::start::enter(|| {
+    library::case_driver::finish(async {
         let first = fault::bounds("first").message();
         let second = fault::wrongorder("other").message();
         for fail in [true, false] {
             for (a, b) in [(true, true), (false, true), (true, false), (false, false)] {
                 let ends = Rc::new(RefCell::new(Vec::new()));
-                let text = library::run(pending(&ends, 0, a), pending(&ends, 1, b), fail)?;
+                let text = library::run(pending(&ends, 0, a), pending(&ends, 1, b), fail);
                 let expected = if a { first.as_str() } else if b { second.as_str() }
                     else if fail { "body" } else { "ok" };
                 assert_eq!(text.as_str(), expected);
@@ -168,7 +168,8 @@ test("a conditionally moved plain owner needs only Rust's native drop flag", () 
 });
 
 test("a recursive hook precedes the right subtree and then the left subtree", () => {
-    const code = `
+    const code = `import { drop } from "lang:classes";
+
 import { print } from "./console.js";
 class Link {
     readonly index: int32;
@@ -194,7 +195,9 @@ export function main(): void {
 
 test("clearing saved shared handlers follows the selected suppliers of their environments", () => {
     for (const failing of [false, true]) {
-        const { project, diagnostic } = emit(`
+        const { project, diagnostic } = emit(`import { Arc } from "common:arc";
+import { Sequence } from "lang:sequences";
+
 type Handler = () => int32;
 function* values(): Sequence<int32> {
     try { yield 1; } finally { throw new Error("end"); }
@@ -209,9 +212,9 @@ class Entry {
     constructor(handler: owned<Handler>) { this.handler = move(handler); }
 }
 class List {
-    private saved: Shared<Shared<Entry>[]> | null;
+    private saved: Arc<Arc<Entry>[]> | null;
     constructor(handler: owned<Handler>) {
-        this.saved = new Shared<Shared<Entry>[]>([new Shared<Entry>(new Entry(move(handler)))]);
+        this.saved = new Arc<Arc<Entry>[]>([new Arc<Entry>(new Entry(move(handler)))]);
     }
     clear(this: mut<List>): void { this.saved = null; }
 }

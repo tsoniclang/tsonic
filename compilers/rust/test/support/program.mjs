@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
-import { appendFileSync, readFileSync } from "node:fs";
-import { join } from "node:path";
-import { shared, sourceProject } from "./adapter.mjs";
+import { readFileSync } from "node:fs";
+import { collect } from "../programs/applications/packages.mjs";
+import { emitClient, emitUniform } from "./boundary/frame.mjs";
+import { caseApi, sourceProject } from "./adapter.mjs";
 import * as api from "@tsonic/rust";
 import { application, build, execute } from "./build.mjs";
 
@@ -11,7 +12,7 @@ export function compile(text, path = "main.ts") {
     api.addRoot(source, "project", path);
     const checked = api.checkSource(source);
     assert.ok(checked.program, JSON.stringify(checked.diagnostics));
-    const result = api.emitRust(checked.program, api.createOptions());
+    const result = emitClient(checked.program, api.createOptions());
     assert.equal(result.diagnostic, null, JSON.stringify(result.diagnostic));
     return application(result.project);
 }
@@ -24,39 +25,65 @@ export function example() {
 export function assertFailure(result) {
     assert.equal(result.status, 1, result.stderr);
     assert.equal(result.stdout, "");
-    assert.equal(result.stderr, "Error: 14 is more than 10\n    at src/main.ts:19:26\n");
+    assert.equal(result.stderr, "Error: 14 is more than 10\n    at src/main.ts:23:26\n");
 }
 
-const { build: projectFrom } = await shared("current.mjs");
-const { limits } = await shared("read.mjs");
+const contract = `import { print as writeLine } from "./print.rs";
+import { attr, native } from "lang:attributes";
+attr(native({ binds: writeLine, thread: "program", requires: "nothing", fails: false, reenters: false }));
+`;
+const native = readFileSync(new URL("../programs/applications/print.rs", import.meta.url), "utf8");
 
-export function runProgram(files, inputs) {
-    const modules = Object.entries(files).map(([path, text]) => ({
-        instance: "app",
-        module: path.slice(0, -3),
-        path,
-        logical: path,
-        text,
-        bytes: Buffer.from(text),
-    }));
-    const facts = { fails: false, thread: "any", requires: "nothing", inputs: [{}] };
-    modules.find(row => row.path === "console.ts").named = [{ id: "print", name: "print", facts }];
-    const source = projectFrom(api, { modules, roots: [["app", "main"]], library: false, maps: [], limits });
-    const checked = api.checkSource(source);
-    assert.ok(checked.program, JSON.stringify(checked.diagnostics));
+function check(files, options, slash) {
+    const project = api.createProject(true);
+    api.limitSource(project, 4096, 64 * 1024 * 1024, 4_000_000, 100);
+    api.limitAnalysis(project, 512, 500_000_000, 100_000);
+    api.limitEvaluation(project, 10_000_000, 256, 32 * 1024 * 1024);
+    if (slash) {
+        api.useSlash(
+            project,
+            "app",
+            "common:pattern",
+            "literal",
+            "cfg/tsonic.json",
+            api.settingsSpan(11, 25),
+            api.settingsSpan(35, 42),
+        );
+    }
+    api.nativeEnding(project, ".rs");
+    for (const [name, source] of Object.entries(files)) {
+        const text = name === "console.ts" ? contract + source : source;
+        api.addModule(project, "app", name, Buffer.from(text));
+    }
+    api.addRoot(project, "app", "main.ts");
+    caseApi.installCaseDriver(project);
+    collect(project, options);
+    api.mapModule(project, "app", "./print.rs", "native", "print.rs");
+    api.describeModule(project, "native", "print.rs", "print.rs", native);
+    api.declareBinding(project, "console#print", null, "print", "function", 1);
+    const checked = api.checkSource(project);
+    assert.equal(checked.issue, null);
+    assert.equal(checked.limit, null);
+    assert.deepEqual(checked.diagnostics, []);
+    assert.ok(checked.program);
+    return { program: checked.program };
+}
+
+export function runProgram(files, args, slash = false, inspect) {
     const options = api.createOptions();
-    api.linkFunction(options, "print", "crate::print_line");
-    api.linkValue(options, "&");
+    const { program } = check(files, options, slash);
+    api.linkFunction(options, "console#print", "native::print");
+    api.linkValue(options, "str");
     api.linkValue(options, "direct");
     api.linkNeeds(options, "none", null, null, "safe");
-    const { project, diagnostic } = api.emitRust(checked.program, options);
-    assert.equal(diagnostic, null, JSON.stringify(diagnostic));
-    const folder = application(project);
-    appendFileSync(
-        join(folder, "out/rust/main.rs"),
-        '\nfn print_line(text: &tsonic_runtime::Text) { println!("{}", text.as_str()); }\n',
+    const { project, diagnostic } = emitUniform(program, options);
+    assert.equal(diagnostic, null);
+    inspect?.(project.files);
+    const sources = project.files.map(file =>
+        file.path === "main.rs" ? { ...file, text: file.text + "\nmod native;\n" } : file,
     );
-    const executable = build(folder, process.env.TSONIC_RUST_CASE_RELEASE === "1");
-    const child = execute(folder, executable, inputs);
+    sources.push({ path: "native.rs", text: native });
+    const folder = application({ ...project, files: sources });
+    const child = execute(folder, build(folder, false), args);
     return { code: child.status, output: child.stdout, errors: child.stderr };
 }

@@ -88,11 +88,12 @@ export function run(): Task<int32> {
         false,
     );
     assert.match(task.types, /Function<unsafe fn\(\*mut \(\)\) -> Result</);
-    assert.match(task.code, /call: \|_env\| tsonic_runtime::task::begin/);
+    assert.match(task.code, /call: \|_env\| tsonic_runtime::task::started/);
 });
 
 test("a private call keeps a failure from release at the end of its scope", () => {
-    const { project, types, code } = checked(`
+    const { project, types, code } = checked(`import { Sequence } from "lang:sequences";
+
 function* numbers(fail: owned<boolean>): Sequence<int32> {
     try { yield 2; yield 3; }
     finally { if (fail) throw new Error("end"); }
@@ -122,13 +123,15 @@ export function main(): void { if (outer() !== 1) throw new Error("outer"); }`);
     run(project);
 });
 
-test("a plain replacement callback adapts at the runtime call", () => {
+test("a plain replacement callback runs in the common pattern library", () => {
     const { project, code } = checked(`
+import { replaceAll } from "common:text";
+import { RegExp } from "common:pattern";
 export function main(): void {
     const text = "aa";
-    if (text.replaceAll(/a/, m => "b") !== "bb") throw new Error("pattern");
+    if (text.replaceAll(new RegExp("a"), m => "b") !== "bb") throw new Error("pattern");
 }`);
-    assert.match(code, /\|found\| Ok\(/);
+    assert.match(code, /::replaceAll\w*\(/);
     run(project);
 });
 
@@ -207,12 +210,15 @@ export function main(): void {
 
 test("a replacement and an ordinary call use the stored callback convention", () => {
     const { project, code } = checked(`
+import { replaceAll } from "common:text";
+import { RegExp } from "common:pattern";
 export function main(): void {
     const text = "aa";
     const choose = true;
-    if (text.replaceAll(/a/, m => choose ? "b" : "c") !== "bb") throw new Error("callback");
+    if (text.replaceAll(new RegExp("a"), m => choose ? "b" : "c") !== "bb") throw new Error("callback");
 }`);
-    assert.match(code, /\|found\| Ok\(\{ let function = by; function\.call\(found\)/);
+    assert.match(code, /::replaceAll\w*\(/);
+    assert.match(code, /\.call\(/);
     assert.doesNotMatch(code, /by\.environment\(\)/);
     run(project);
 });
@@ -274,7 +280,8 @@ export function main(): void {
 });
 
 test("an interface can drop its thread guarantee in the same box", () => {
-    const { project, types } = checked(`
+    const { project, types } = checked(`import { Send } from "lang:capabilities";
+
 interface Shape { area(): int32; }
 class Box implements Shape { area(): int32 { return 5; } }
 type Mobile = Shape & Send;

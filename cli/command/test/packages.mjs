@@ -45,7 +45,7 @@ function help(name, handbook) {
 > https://tsonic.org/handbook/${handbook}/build/`;
 }
 
-function runningScenarios(name, version, next, setup) {
+function runningScenarios(name, version, next, setup, preludeModules) {
     return `== the name of the program
 $ --version
 > tsonic-${name} ${version}
@@ -71,7 +71,7 @@ ${setup}
     "targets": ["${name}"]
 }
 $ check
-> Checked 1 modules
+> Checked ${preludeModules + 1} modules
 = 0
 $ build
 > Wrote out/${name}
@@ -100,7 +100,7 @@ $ build
 `;
 }
 
-function libraryAndFailureScenarios(name, next, setup) {
+function libraryAndFailureScenarios(name, next, setup, preludeModules) {
     return `
 == a new library is checked
 $ new --library acme
@@ -110,7 +110,7 @@ $ new --library acme
 ${setup}
 = 0
 $ check
-> Checked 1 modules
+> Checked ${preludeModules + 1} modules
 = 0
 $ build
 ! This package is a library. It is installed with its sources, so there is nothing to build. Use check.
@@ -131,5 +131,6 @@ $ @run
 `;
 }
 
-const scenarios = ({ name, version, handbook, next }, setup = help(name, handbook)) =>
-    runningScenarios(name, version, next, setup) + libraryAndFailureScenarios(name, next, setup);
+const scenarios = ({ name, version, handbook, next, preludeModules }, setup = help(name, handbook)) =>
+    runningScenarios(name, version, next, setup, preludeModules) +
+    libraryAndFailureScenarios(name, next, setup, preludeModules);

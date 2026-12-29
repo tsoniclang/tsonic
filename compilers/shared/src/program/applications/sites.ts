@@ -1,3 +1,4 @@
+import { OperatorBound } from "../../types/formation/bounds.js";
 import { MachineTarget, projection, ReplaceValue } from "../../core/operations/machine.js";
 import { boundReceiver } from "../../source/facts.js";
 import type { Arena } from "../../base/identity/arena.js";
@@ -72,7 +73,15 @@ import {
 } from "../../types/domains/domains.js";
 import { type Input, noArguments, ownedPassing, readPassing, type TypeId } from "../../types/rows/type-rows.js";
 import { unknownName } from "../../typing/places/missing.js";
-import { type Duty, type Evidence, LoanPosition, OriginPromise, type Placing } from "../../verify/state/evidence.js";
+import {
+    type Duty,
+    dutyFinish,
+    dutyRelease,
+    type Evidence,
+    LoanPosition,
+    OriginPromise,
+    type Placing,
+} from "../../verify/state/evidence.js";
 import { Contents } from "../types/contents.js";
 import { formOf } from "../types/declarations.js";
 import { supplies } from "./targets.js";
@@ -566,6 +575,9 @@ export class BodyEvidence implements Evidence {
             const element = this.element(access.type);
             return element === null || !this.isNever(element);
         }
+        if (is<OperatorBound>(target)) {
+            return !this.isNever(target.result);
+        }
         if (is<CopyTarget | EvaluationTarget | Id<InstanceKey>>(target)) {
             return true;
         }
@@ -613,6 +625,9 @@ export class BodyEvidence implements Evidence {
     }
 
     promiseCount(target: Target | null, callee: TypeId | null): uint32 {
+        if (is<OperatorBound>(target)) {
+            return 0;
+        }
         if (is<CopyTarget>(target)) {
             return this.loanCount(target.type);
         }
@@ -708,6 +723,11 @@ export class BodyEvidence implements Evidence {
     closeMayFail(external: ExternalId): boolean {
         return this.rules(external).effects.closeMayFail;
     }
+    externalName(external: ExternalId): string {
+        const declaration = this.demand.externals.at(external).declaration();
+        const bindings: borrow<Bindings> = this.demand.bindings;
+        return libraryName(this.syntax(), bindings.definition(declaration), bindings.nameNode(declaration));
+    }
     independent(external: ExternalId): boolean {
         return this.rules(external).effects.independent;
     }
@@ -773,13 +793,9 @@ export class BodyEvidence implements Evidence {
         return is<CallableConstant>(row) ? row.target : null;
     }
 
-    private contents(type: TypeId): Contents {
-        return new Contents(this.headers, this.demand.layouts, type, false);
-    }
-
     obliged(type: TypeId): Span | null {
         const types = this.headers.types();
-        const owing = new Contents(this.headers, this.demand.layouts, type, true);
+        const owing = new Contents(this.headers, this.demand.layouts, type, dutyFinish);
         for (let position: uint32 = 0; position < owing.count(); position += 1) {
             const part = owing.at(position);
             if (!types.kind(part).same(kindNominal)) {
@@ -808,7 +824,7 @@ export class BodyEvidence implements Evidence {
         if (!this.demand.layouts.releasesValue(type)) {
             return move(methods);
         }
-        const inside = this.contents(type);
+        const inside = new Contents(this.headers, this.demand.layouts, type, dutyRelease);
         for (let position: uint32 = 0; position < inside.count(); position += 1) {
             const part = inside.at(position);
             const hook = this.demand.layouts.hook(this.headers, part);
@@ -827,7 +843,7 @@ export class BodyEvidence implements Evidence {
     }
     excludesSuspension(type: TypeId): boolean {
         const types = this.headers.types();
-        const held = this.contents(type);
+        const held = new Contents(this.headers, this.demand.layouts, type, null);
         for (let i: uint32 = 0; i < held.count(); i += 1) {
             const item = held.at(i);
             if (types.kind(item).same(kindNominal) && types.bounds.excludesSuspension(types.nominalOwner(item))) {

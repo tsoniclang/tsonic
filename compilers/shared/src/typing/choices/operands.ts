@@ -12,6 +12,7 @@ import {
     Family,
     LocalValue,
     NamespaceValue,
+    NativeValue,
     QuotedValue,
 } from "../../names/declarations/symbol.js";
 import { SlashLiteral } from "../../syntax/nodes/pattern.js";
@@ -52,6 +53,7 @@ import { absenceTest } from "../values/patterns.js";
 import { ChoiceSite, condition, equality } from "./conditions.js";
 import { type Context, type Expectation } from "../context/context.js";
 import {
+    BoundCalculation,
     Calculation,
     Choice,
     Comparison,
@@ -227,7 +229,7 @@ export class Request implements ImplicitlyCopyable {
             reports.report(Finding.hinted(issueCODE01, syntax.span(this.node), null, calledOnly));
             return faulty(context, rows, this.node);
         }
-        if (is<CoreDeclaration | NamespaceValue>(value)) {
+        if (is<CoreDeclaration | NamespaceValue | NativeValue>(value)) {
             reports.report(Finding.expected(issueBODY05, syntax.span(this.node), null, "Callable"));
             return faulty(context, rows, this.node);
         }
@@ -474,6 +476,10 @@ export class Operands implements ImplicitlyCopyable {
         const operator = binaryOperator(role);
         if (operator === null) {
             throw new Error("Expected a numeric operator");
+        }
+        const bound = context.headers.operatorFor(first.type, operator, second.type);
+        if (bound !== null) {
+            return rows.expression(node, bound.result, new BoundCalculation(bound, this.left, this.right));
         }
         if (operator.same(opAdd) && joins(context, first, second)) {
             if (!sound(context, first, second, reports)) {

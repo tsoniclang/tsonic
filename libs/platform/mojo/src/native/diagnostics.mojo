@@ -55,30 +55,32 @@ def _kind(code: ErrNo) -> UInt32:
 
 @fieldwise_init
 struct Fault(Movable):
-    var _code: Optional[ErrNo]
+    var _kind_number: UInt32
+    var _code: Optional[Int32]
+    var _name: Optional[String]
 
     def kind(self) -> UInt32:
-        return _kind(self._code.value()) if self._code else 0
+        return self._kind_number
 
     def code(self) -> Optional[Int32]:
-        if self._code:
-            return Int32(self._code.value().value)
-        return None
+        return self._code
 
     def name(self) -> Optional[String]:
-        return None
+        return self._name.copy()
 
 
 def claim(mut error: Failure) -> Bool:
-    if error.offered:
-        return False
-    error.offered = True
-    return True
+    return error.claim()
 
 
 def fault(error: Failure) -> Optional[Fault]:
-    if error.number or error.cause:
-        return Fault(error.number.copy())
+    if error.kind:
+        return Fault(error.kind.value(), error.code, error.name.copy())
+    if error.number:
+        var number = error.number.value()
+        return Fault(_kind(number), Int32(number.value), None)
+    if error.cause:
+        return Fault(0, None, None)
     return None
 
 

@@ -1,7 +1,7 @@
 // The outputs of shared cases without Mojo.
 import { readdir } from "node:fs/promises";
 import * as api from "@tsonic/mojo";
-import { linkTurn, turn } from "./adapter.mjs";
+import { caseApi, driverSite, linkDriver } from "./adapter.mjs";
 import { linkBoundary, boundaryFiles } from "./boundary.mjs";
 import { targetFiles } from "./target.mjs";
 import { entryGroups } from "./entries.mjs";
@@ -15,26 +15,23 @@ const [{ build, outcomeOf }, { projectOf, readCases, readFileOfCases }] = await 
 export async function localCases() {
     const folder = new URL("../programs/cases/", import.meta.url);
     const files = (await readdir(folder, { recursive: true })).filter(path => path.endsWith(".json")).sort();
-    return (
-        await Promise.all(files.map(path => readFileOfCases(folder, path.slice(0, -5).replaceAll("\\", "/"))))
-    ).flat();
+    return (await Promise.all(files.map(path => readFileOfCases(folder, path.slice(0, -5).replaceAll("\\", "/")))))
+        .flat()
+        .map(({ name, content }) => ({ name, content: { ambient: { app: ["lang:all"] }, ...content } }));
 }
 
 // Links with invented names for the functions and classes without a body.
 function linkAll(options, program) {
-    const used = linkBoundary(program, options),
-        linked = new Set(used);
-    for (const { id, fails, declaringClass, constructs, name, inputs } of api.externals(program)) {
+    const linked = linkDriver(program, options);
+    const used = linkBoundary(program, options, linked);
+    for (const site of api.externals(program)) {
+        const { id, fails, declaringClass, constructs, name, inputs } = site;
         if (linked.has(id)) {
             continue;
         }
         linked.add(id);
-        if (id === turn) {
-            linkTurn(options);
-            continue;
-        }
         api.linkFunction(options, id, "native", declaringClass ?? "", constructs ? "__init__" : name);
-        api.linkNeeds(options, fails, false, "");
+        api.linkNeeds(options, fails);
         for (const [index, input] of inputs.entries()) {
             if (input.type === "DeviceCallback") {
                 api.linkCallback(options, index, "native", "DeviceCallback");
@@ -42,7 +39,7 @@ function linkAll(options, program) {
         }
     }
     for (const { id, name } of api.externalClasses(program)) {
-        if (!used.has(id)) {
+        if (!linked.has(id)) {
             api.linkClass(options, id, "native", name);
         }
     }
@@ -63,19 +60,24 @@ function emitted(program, positions) {
 }
 
 export function signatureOutcome(source) {
-    return outcomeOf(api, api.checkSource(build(api, projectOf({ source, library: true }))));
+    return outcomeOf(
+        api,
+        api.checkSource(build(caseApi, projectOf({ source, library: true, ambient: { app: ["lang:all"] } }))),
+    );
 }
 
 // The projects of an accepted case. A target refuses two functions with one name in one output, so the second one has an output of
 // its own.
 export function projectsOf(content) {
-    const source = targetFiles(projectOf(content));
-    const result = api.checkSource(build(api, source)),
+    const instances = content.modules?.map(row => row.instance) ?? ["app"];
+    const ambient = Object.fromEntries(instances.map(instance => [instance, ["lang:all"]]));
+    const source = targetFiles(projectOf({ ambient, ...content }));
+    const result = api.checkSource(build(caseApi, source)),
         { program } = result;
     if (program === null) {
-        throw new Error(
-            "The case is refused: " + JSON.stringify(outcomeOf(api, result).refused.map(row => [row.code, row.reason])),
-        );
+        const outcome = outcomeOf(api, result);
+        const details = outcome.refused?.map(row => [row.code, row.reason]) ?? outcome;
+        throw new Error("The case is refused: " + JSON.stringify(details));
     }
     // An application has its main. A library with no entries must refuse an empty selection.
     const entries = api.programEntries(program);
@@ -97,7 +99,16 @@ export function projectsOf(content) {
     const calls = new Set(content.calls?.map(row => row.call));
     const missing = entry => entry.root !== root || !calls.has(entry.name);
     const hold = projects.filter((_, i) => !content.calls || rounds[i].some(position => missing(entries[position])));
-    return { projects, hold, linked: outside.some(({ id }) => id !== turn && !id.startsWith("boundary#")) };
+    return {
+        projects,
+        hold,
+        linked: outside.some(
+            site =>
+                !driverSite(site) &&
+                !site.id.startsWith("boundary#") &&
+                !(site.instance === "app" && site.source === "boundary"),
+        ),
+    };
 }
 
 // Hold every export of an uncovered selection. Stand-in links allow emission only.

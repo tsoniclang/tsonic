@@ -632,7 +632,7 @@ function exerciseEntries(program, project, name) {
     try {
         chosen = selections(program);
     } catch (error) {
-        if (!["Missing driver executor", "Missing driver uncaught", "Missing driver start"].includes(error.message)) {
+        if (!["Missing driver executor", "Missing driver start", "Missing driver frame"].includes(error.message)) {
             throw error;
         }
         const checked = withDriver(api, build(api, project), name);

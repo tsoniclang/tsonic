@@ -1,10 +1,12 @@
 /** [lld]
  * Data and work: Collect declaration requirements and propagate demands through fields
+ * Provide the same immediate premises to signature checking and to publication of closed evidence.
+ * A null count leaves the nominal field schema, variable or terminal case to the caller.
  * Excludes: a second closed-type transfer algorithm
  */
 
 import { design } from "../../design.js";
-import { type borrow, type ImplicitlyCopyable, type mut, type owned } from "../../platform/core.js";
+import { type borrow, type ImplicitlyCopyable, type mut, type owned, type uint32 } from "../../platform/core.js";
 import { type ThreadCapability } from "../../names/declarations/standard.js";
 import type { Declaration } from "../../names/declarations/declaration.js";
 import { type TypeId } from "../../types/rows/type-rows.js";
@@ -22,6 +24,22 @@ export class ThreadClaim implements ImplicitlyCopyable {
     readonly capability: ThreadCapability;
 
     constructor(site: Span, type: TypeId, capability: ThreadCapability) {
+        design();
+    }
+}
+
+export class ThreadParts {
+    readonly count: uint32 | null;
+
+    constructor(types: Types, type: TypeId, capability: ThreadCapability) {
+        design();
+    }
+
+    part(index: uint32): TypeId {
+        design();
+    }
+
+    requires(index: uint32): ThreadCapability {
         design();
     }
 }
@@ -56,6 +74,9 @@ export class ThreadBounds {
         design();
     }
 
+    // A displaced class with omitted storage promises only the thread capabilities it states.
+    // Preserve each such promise. A target can offer a capability left unstated by that class.
+    // When storage is known the fields still determine the requirements on generic arguments.
     needs(claim: ThreadClaim, reports: mut<Reports>): ThreadNeeds {
         design();
     }

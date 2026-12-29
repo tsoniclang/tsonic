@@ -80,18 +80,20 @@ function action(job: owned<Job<void>>): Work<void> {
 }
 
 export class Thread<T extends Send> {
-    private handle: Handle;
-    private finish: Job<T>;
+    private pending: { handle: Handle; finish: Job<T> } | null;
 
     constructor(work: owned<Work<T>>) {
         const { run, finish } = move(work);
-        this.finish = move(finish);
-        this.handle = start(move(run));
+        this.pending = { handle: start(move(run)), finish: move(finish) };
     }
 
     join(this: owned<Thread<T>>): T {
-        move(this.handle).join();
-        const finish = move(this.finish);
+        const pending = replace(this.pending, null);
+        if (pending === null) {
+            throw new Error("Missing thread handle");
+        }
+        const { handle, finish } = move(pending);
+        move(handle).join();
         return finish();
     }
 }

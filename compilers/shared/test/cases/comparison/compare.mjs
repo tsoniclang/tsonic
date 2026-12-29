@@ -102,12 +102,13 @@ export function compare(project, content, outcome) {
         );
 }
 
-export function compareCalls(expected, found) {
+export function compareCalls(expected, found, target) {
     if (!Array.isArray(found) || found.length !== expected.length) {
         return [expected.length + " call results expected, found " + (found?.length ?? "none")];
     }
-    return expected.flatMap(({ call, with: inputs = [], gives, throws }, i) => {
-        const wanted = gives !== undefined ? { gives } : throws !== undefined ? { throws } : {};
+    return expected.flatMap(({ call, with: inputs = [], gives, throws, js }, i) => {
+        const common = gives !== undefined ? { gives } : throws !== undefined ? { throws } : {};
+        const wanted = target === "js" && js !== undefined ? js : common;
         return same(wanted, found[i])
             ? []
             : [

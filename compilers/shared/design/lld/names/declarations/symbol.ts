@@ -139,9 +139,23 @@ export class NamespaceValue implements ImplicitlyCopyable {
     }
 }
 
+export class NativeValue implements ImplicitlyCopyable {
+    readonly position: uint32;
+    constructor(position: uint32) {
+        design();
+    }
+}
+
 export type SourceValue = Family | ClassValue | ConstantValue;
 export type ValueBinding =
-    SourceValue | CoreDeclaration | LocalValue | ParameterValue | QuotedValue | BinderValue | NamespaceValue;
+    | SourceValue
+    | CoreDeclaration
+    | LocalValue
+    | ParameterValue
+    | QuotedValue
+    | BinderValue
+    | NamespaceValue
+    | NativeValue;
 
 export function firstSource(value: ValueBinding | null): DeclarationId | null {
     design();

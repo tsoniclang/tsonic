@@ -35,6 +35,8 @@ The dependency and unchecked-operation tests use the same roots. Require the two
 
 This is the dependency rule for the compiler, generated projects, runtime, build helpers and our libraries. Use the target owner's library first. For Mojo that is Modular's public standard library, including experimental modules, at the pinned toolchain version. The Node bootstrap may use Node builtins. For shared calculation compile our own ets source to the target. For a missing native service use the platform boundary below, with the common ets library built for Rust on Linux x64 and Apple silicon. Its Rust dependencies are limited to the standard library and crates maintained by the Rust project. A missing ets feature goes to core. No third-party package or direct call to a C library becomes acceptable through another dependency. A package chosen by a user for that user's program is outside this inventory.
 
+Only the host and JavaScript development tools may depend on TypeScript 6.0.3. The command ships none of it. Check the named common, platform, globals and service packages like every other internal dependency.
+
 The architecture test lists direct and indirect package edges, including development, optional and peer dependencies and linked-package lock records. Check the actual package identity. A similar name or scope is insufficient. Scan native modules, the command and generated files for imports. Include our package trees and native dependency manifests in the release check. Reject a missing required inventory, unknown module, unsupported dependency declaration or outside package. Check the foreign operations separately under the safety inventory. Compare every source runtime file with the following table in both directions. A file with no remaining consumer goes away with the use it served.
 
 The table gives the operation that prevents simple substitution and identifies the replaceable part when only a portion belongs in Mojo. A replacement described here gives no permission for an unchecked operation.
@@ -43,11 +45,12 @@ The test in `test/architecture/dependencies.test.mjs` reads the Runtime files ta
 
 ## Runtime files
 
-| Runtime file under `src/runtime` | Why a platform call alone does not suffice, and what belongs elsewhere |
+| Runtime file under `runtime` | Why a platform call alone does not suffice, and what belongs elsewhere |
 |---|---|
 | `fault.mojo` | Language failure carries source position, notification and original error through cleanup. Native Error alone loses these fields. |
-| `async/callback.mojo` | A native receiver owns a typed callable. Invocation and consumption have separate effects and grants. |
 | `async/frame.mojo` | Step, close, pending delivery and typed child storage follow the emitted continuation. A system future cannot supply the programmed cleanup edges. |
+| `async/inbox.mojo` | Provide the native lock and condition for worker notification. |
+| `async/pool.mojo` | Preserve transferred job ownership, thread-local state and join on every outcome. |
 | `async/producer.mojo` | Maps synchronous visitor returns and early stops to a producer close, including a failing end. |
 | `async/task.mojo` | Keep a single typed outcome and a revocable continuation until transfer or close. |
 | `collections/list.mojo` | UInt32 size limits, transfer of partially moved contents and reverse fallible ends remain after direct native operations. |
@@ -65,6 +68,8 @@ The test in `test/architecture/dependencies.test.mjs` reads the Runtime files ta
 ## Platform boundary
 
 Use the public standard library of the pinned Mojo toolchain, including its experimental modules. For shared calculations compile our ets source natively for both targets. Only a missing platform service may use the shared ets implementation built with tsonic-rust. Use normal Rust standard library bindings and fixed exported names with `attr(cname("…"))`. A missing ets capability goes to core. The Mojo runtime, its helpers and our native libraries never call C or a system symbol directly. An explicit user declaration of a foreign function still names that exact function under row 21. Calling convention and choice of library are separate.
+
+For the process hash seed, use the standard Mojo file API to read eight bytes from `/dev/urandom`. Close the file and combine the bytes in little-endian order. A short read or an I/O error leaves the seed absent. Never substitute a fixed seed.
 
 The shared library exposes individually listed operations. Give every input and result an exact width. Return explicit status and write outputs on success only. Prefer caller-owned buffers checked for size, range and aliasing. Borrow only until return. Use typed opaque handles for retained results. Check affinity, kind, generation and liveness on each operation. Close drains uses before freeing. Release each Rust owner once through its own library. No address as identity, foreign layout, unwind, entry into Mojo from a foreign worker or callback under a lock.
 

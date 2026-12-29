@@ -1,11 +1,11 @@
 import * as locations from "../support/locations.mjs";
 import assert from "node:assert/strict";
 import { execFileSync, spawnSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { temporaryDirectory } from "../support/temporary.mjs";
 import { join, resolve } from "node:path";
 import test from "node:test";
-import { application } from "../support/project.mjs";
+import { application, sdkTargets } from "../support/project.mjs";
 
 function command(cwd, action, expected = 0) {
     const entry = resolve(process.env.TSONIC_CSHARP_COMMAND);
@@ -19,7 +19,7 @@ function command(cwd, action, expected = 0) {
 }
 
 function library(names, source) {
-    const cwd = mkdtempSync(join(tmpdir(), "public forms "));
+    const cwd = temporaryDirectory("public forms ");
     command(cwd, "new");
     application(cwd);
     writeFileSync(
@@ -38,10 +38,9 @@ function run(cwd, caller) {
         join(cwd, "Probe.cs"),
         `using System;
 using Api = ${owner};
-${manifest.host ? "using CallerHost = " + manifest.host + ";" : ""}
 ${typeof caller === "function" ? caller(manifest) : caller}`,
     );
-    const report = execFileSync("dotnet", ["run", "--project", "Example.csproj", "-c", "Release"], {
+    const report = execFileSync("dotnet", ["run", "--project", "Example.csproj", "-c", "Release", ...sdkTargets(cwd)], {
         cwd,
         timeout: 90000,
         encoding: "utf8",
@@ -104,7 +103,8 @@ export function replaceWord(xs: mut<Slice<string>>): void { xs[0] = "after"; }`,
 test("reads of scalars and small records become CLR values", () => {
     const cwd = library(
         ["bit", "pair"],
-        `class Pair implements Copy {
+        `import { Copy } from "lang:capabilities";
+class Pair implements Copy {
     x: int32;
     y: int32;
     constructor(x:int32, y:int32) { this.x = x; this.y = y; }
@@ -124,32 +124,40 @@ export function pair(x: Pair): borrow<Pair, x> { return x; }`,
     );
 });
 
-test("maps and sets copy through the read-only CLR interfaces in enumeration order", () => {
+test("maps and sets cross the public boundary as their own class handles", () => {
     const cwd = library(
-        ["entries", "keys", "order"],
-        `
-export function entries(input: owned<Map<string,string>>): Map<string,string> { return move(input); }
-export function keys(input: owned<Set<int32>>): Set<int32> { return move(input); }
+        ["entries", "keys", "pass", "order", "contains"],
+        `import { Map, Set } from "common:collections";
+export function entries(): Map<string,int32> {
+    let data = new Map<string,int32>();
+    data.set("b", 2);
+    data.set("a", 1);
+    return move(data);
+}
+export function keys(): Set<int32> {
+    let data = new Set<int32>();
+    data.insert(9);
+    data.insert(3);
+    return move(data);
+}
+export function pass(input: owned<Map<string,int32>>): Map<string,int32> { return move(input); }
 export function order(input: Map<string,int32>): int32 {
     let n: int32 = 0;
-    for (const entry of input) n = n * 10 + entry.value;
+    for (const entry of input) { n = n * 10 + entry.value; }
     return n;
-}`,
+}
+export function contains(input: Set<int32>, key: int32): boolean { return input.contains(key); }`,
     );
     run(
         cwd,
-        `using System.Collections.Generic;
-class Probe {
+        `class Probe {
     static void Main() {
-        IReadOnlyDictionary<string,string> source = new Dictionary<string,string>{{"a","one"},{"b","two"}};
-        Dictionary<string,string> result = Api.entries(source);
-        result["a"] = "new";
-        if (source["a"] != "one" || result["b"] != "two") throw new Exception("aliases");
-        IReadOnlySet<int> keys = new SortedSet<int> { 9, 3 };
-        HashSet<int> copy = Api.keys(keys);
-        if (!copy.Remove(3) || !keys.Contains(3) || copy.Count != 1) throw new Exception("set");
-        var sorted = new SortedDictionary<string,int> { ["b"] = 2, ["a"] = 1 };
-        if (Api.order(sorted) != 12) throw new Exception("input order");
+        using var data = Api.entries();
+        if (!ReferenceEquals(data, Api.pass(data)) || Api.order(data) != 21) { throw new Exception("map"); }
+        using var keys = Api.keys();
+        if (!Api.contains(keys, 3) || Api.contains(keys, 5)) { throw new Exception("set"); }
+        keys.Dispose();
+        try { Api.contains(keys, 9); throw new Exception("disposed"); } catch (ObjectDisposedException) {}
     }
 }`,
     );
@@ -196,7 +204,8 @@ export function box(x:Box):int32 { return x.n; }`,
 test("reference handles preserve identity across transfer and release once", () => {
     const cwd = library(
         ["create", "read", "same", "consume", "write"],
-        `
+        `import { reference } from "lang:classes";
+
 @reference class Ticket {
     n:int32;
     constructor(n:int32){this.n=n;}
@@ -231,8 +240,11 @@ export function write(value:mut<Ticket>):void { value.n=13; }`,
 
 test("async reference results transfer their cleanup obligation to the caller", () => {
     const cwd = library(
-        ["open", "read"],
-        `import { mark } from "./Counter";
+        ["open", "read", "drain"],
+        `import { run } from "common:executor/loop";
+export function drain(): void { run(); }
+import { reference, drop } from "lang:classes";
+import { mark } from "./Counter";
 class Payload {
     n:int32;
     constructor(n:int32){ this.n=n; }
@@ -249,7 +261,8 @@ export function read(x:Resource):int32 { return x.payload.n; }`,
     writeFileSync(
         join(cwd, "src/Counter.ts"),
         `import { attr, native } from "lang:attributes";
-attr(native({thread:"any", requires:"nothing", fails:false}));
+import { Counter as ProviderApi } from "./Counter.cs";
+attr(native({binds:ProviderApi.mark,thread:"any", requires:"nothing", fails:false}));
 export declare function mark():void;`,
     );
     writeFileSync(
@@ -258,15 +271,20 @@ export declare function mark():void;`,
     );
     run(
         cwd,
-        `class Probe {
-    static void Main() => CallerHost.Run(async () => {
-        var x = await Api.open(17);
+        manifest => `class Probe {
+    static void Main() {
+        using var owner = new ${manifest.exports.find(row => row.name === "open").executor}();
+        owner.enter(caller => {
+        var pending = Api.open(caller, 17);
+        Api.drain(caller);
+        var x = pending.GetAwaiter().GetResult();
         if (Api.read(x) != 17) throw new Exception("lost owner");
         if (probe.Counter.Calls != 0) throw new Exception("early cleanup");
         x.Dispose();
         x.Dispose();
         if (probe.Counter.Calls != 1) throw new Exception("cleanup count");
-    });
+        });
+    }
 }`,
     );
 });
@@ -284,39 +302,49 @@ export async function update(x:mut<int32>):Task<void> { x=31; await pause(); }`,
 test("CLR cursors copy each item and dispose synchronous and asynchronous producers", () => {
     const cwd = library(
         ["numbers", "words"],
-        `
+        `import { Sequence, AsyncSequence } from "lang:sequences";
+
 export function* numbers(): Sequence<int32> { yield 2; yield 3; }
 export async function* words(): AsyncSequence<string> { yield "alpha"; yield "beta"; }`,
     );
     run(
         cwd,
-        `class Probe {
-    static void Main() => CallerHost.Run(async () => {
-        var values = Api.numbers();
+        manifest => `class Probe {
+    static void Main() {
+        using var owner = new global::Tsonic.Platform.Executor();
+        owner.enter(caller => Check(caller).GetAwaiter().GetResult());
+    }
+    static async System.Threading.Tasks.Task Check(global::Tsonic.Platform.Executor caller) {
+        var values = Api.numbers(${manifest.exports.find(row => row.name === "numbers").executor ? "caller" : ""});
         using (var e = values.GetEnumerator()) {
             if (!e.MoveNext() || e.Current != 2) throw new Exception("first");
         }
         try { values.GetEnumerator(); throw new Exception("second reader"); }
         catch (InvalidOperationException) {}
         var text = "";
-        await foreach (var s in Api.words()) text += s;
+        await foreach (var s in Api.words(${manifest.exports.find(row => row.name === "words").executor ? "caller" : ""})) text += s;
         if (text != "alphabeta") throw new Exception("all");
-        await using var early = Api.words().GetAsyncEnumerator();
+        await using var early = Api.words(${manifest.exports.find(row => row.name === "words").executor ? "caller" : ""}).GetAsyncEnumerator();
         if (!await early.MoveNextAsync() || early.Current != "alpha") throw new Exception("early");
-    });
+    }
 }`,
     );
 });
 
 test("foreign cursor input names the array alternative", () => {
-    const cwd = library(["consume"], `export function consume(input: owned<Sequence<int32>>): void {}`);
+    const cwd = library(
+        ["consume"],
+        `import { Sequence } from "lang:sequences";
+export function consume(input: owned<Sequence<int32>>): void {}`,
+    );
     assert.match(command(cwd, "check", 1), /CSHARP_EXPORT.*cursor.*array/);
 });
 
 test("module and class collisions qualify every declaration and closed application", () => {
     const cwd = library(
         ["score"],
-        `import type { Row } from "./shape";
+        `import { Clone } from "lang:capabilities";
+import type { Row } from "./shape";
 export type { Row } from "./shape";
 export class Cell<T extends Clone> {
     value:T;
@@ -360,7 +388,9 @@ export function read(v:Point):int32 { return v.x; }`,
 test("single owner handles move once and exclude callback and concurrent moves", () => {
     const cwd = library(
         ["make", "read", "hold", "write", "transfer", "fail"],
-        `import { mark, pause } from "./Events";
+        `import { Clone } from "lang:capabilities";
+import { drop } from "lang:classes";
+import { mark, pause } from "./Events";
 class Token<T extends Clone> {
     value:T;
     constructor(value:owned<T>){ this.value=move(value); }
@@ -377,9 +407,10 @@ export function fail(t:owned<Token<int32>>):void { throw new Error("failure mark
     writeFileSync(
         join(cwd, "src/Events.ts"),
         `import { attr, native } from "lang:attributes";
-attr(native({thread:"any", requires:"nothing", fails:false}));
+import { Events as Api } from "./Events.cs";
+attr(native({binds:Api.mark,thread:"any", requires:"nothing", fails:false}));
 export declare function mark():void;
-attr(native({thread:"any", requires:"nothing", fails:false}));
+attr(native({binds:Api.pause,thread:"any", requires:"nothing", fails:false}));
 export declare function pause():void;`,
     );
     writeFileSync(
@@ -433,7 +464,8 @@ class Probe {
 test("finish obligations cannot become public records", () => {
     const cwd = library(
         ["make"],
-        `class Work { @finish done(this:owned<Work>):void {} }
+        `import { finish } from "lang:classes";
+class Work { @finish done(this:owned<Work>):void {} }
 export function make():Work { return new Work(); }`,
     );
     assert.match(command(cwd, "check", 1), /CSHARP_EXPORT.*Work.*@finish.*wrapper/);
@@ -443,7 +475,8 @@ test("two libraries keep distinct owner types and release implementations", () =
     const roots = ["one", "two"].map((name, i) => {
         const cwd = library(
             ["make", "read"],
-            `class Resource {
+            `import { drop } from "lang:classes";
+class Resource {
     n:int32;
     constructor(n:int32) { this.n=n; }
     @drop end(this:mut<Resource>):void {}
@@ -464,7 +497,7 @@ export function read(x:Resource):int32 { return x.n; }`,
         const manifest = JSON.parse(readFileSync(join(cwd, "out/csharp/manifest.json")));
         return { project, owner: manifest.exports[0].type };
     });
-    const cwd = mkdtempSync(join(tmpdir(), "two libraries "));
+    const cwd = temporaryDirectory("two libraries ");
     application(cwd);
     const client = join(cwd, "Example.csproj");
     writeFileSync(
@@ -516,7 +549,8 @@ export function values(x:Slice<int32>):int32[] { return [x[0]]; }`,
 test("owners containing loans and nested finish obligations stay inside Tsonic", () => {
     const borrowed = library(
         ["read"],
-        `class View {
+        `import { drop } from "lang:classes";
+class View {
     n:borrow<int32,n>;
     constructor(n:int32){this.n=n;}
     @drop close(this:mut<View>):void {}
@@ -526,7 +560,8 @@ export function read(v:View):int32 {return v.n;}`,
     assert.match(command(borrowed, "check", 1), /CSHARP_EXPORT.*View.*retain a Tsonic loan/);
     const nested = library(
         ["open"],
-        `class Work { @finish done(this:owned<Work>):void {} }
+        `import { finish } from "lang:classes";
+class Work { @finish done(this:owned<Work>):void {} }
 export function open():Work|null {return new Work();}`,
     );
     assert.match(command(nested, "check", 1), /CSHARP_EXPORT.*Work.*@finish/);
@@ -535,7 +570,8 @@ export function open():Work|null {return new Work();}`,
 test("a finishing wrapper returns data and keeps the provider type internal", () => {
     const cwd = library(
         ["run"],
-        `import { Math } from "System";
+        `import { finish } from "lang:classes";
+import { Math } from "System";
 class Work { @finish done(this:owned<Work>):void {} }
 export function run(n:int32):int32 {
     const work = new Work();
@@ -544,9 +580,8 @@ export function run(n:int32):int32 {
     return pair.first;
 }`,
     );
-    execFileSync("dotnet", ["restore", "Example.csproj"], { cwd, timeout: 30000 });
     run(cwd, manifest => {
-        assert.equal(manifest.host, null);
+        assert.equal(manifest.exports[0].executor, null);
         return `class Probe { static void Main() { if(Api.run(17)!=3) throw new Exception(); } }`;
     });
 });
@@ -554,7 +589,9 @@ export function run(n:int32):int32 {
 test("private state stays inaccessible and owned fields release with their enclosing class", () => {
     const cwd = library(
         ["make", "add", "item", "read", "update"],
-        `
+        `import { Clone } from "lang:capabilities";
+import { drop } from "lang:classes";
+
 export class Counter implements Clone {
     private n:int32;
     constructor(n:int32){this.n=n;}
@@ -587,7 +624,7 @@ export function update(x:mut<Data>):void { x.n+=1; }`,
     });
     const probe = join(cwd, "Probe.cs");
     writeFileSync(probe, readFileSync(probe, "utf8").replace("var c = Api.make();", "var c = Api.make(); _ = c.n;"));
-    const denied = spawnSync("dotnet", ["build", "--no-restore", "-c", "Release"], {
+    const denied = spawnSync("dotnet", ["build", "--no-restore", "-c", "Release", ...sdkTargets(cwd)], {
         cwd,
         timeout: 60000,
         encoding: "utf8",
@@ -635,7 +672,8 @@ test("public ref arguments keep their original field and array element through c
     writeFileSync(
         join(cwd, "src/Events.ts"),
         `import { attr, native } from "lang:attributes";
-attr(native({thread:"any", requires:"nothing", fails:false}));
+import { Events as ProviderApi } from "./Events.cs";
+attr(native({binds:ProviderApi.pause,thread:"any", requires:"nothing", fails:false}));
 export declare function pause():void;`,
     );
     writeFileSync(join(cwd, "src/Events.cs"), locations.provider);
@@ -675,14 +713,13 @@ test("changing just an empty exit's destination breaks the client trace", () => 
         if (!step) {
             continue;
         }
-        assert.ok(text.includes(step[1] + "_done:"));
-        const modified = text.replace(step[0], "goto " + step[1] + "_done;");
+        const modified = text.replace(step[0], "break;");
         writeFileSync(full, modified);
         changed = true;
         break;
     }
     assert.ok(changed, "missing explicit continue");
-    const wrong = spawnSync("dotnet", ["run", "--project", "Example.csproj", "-c", "Release"], {
+    const wrong = spawnSync("dotnet", ["run", "--project", "Example.csproj", "-c", "Release", ...sdkTargets(cwd)], {
         cwd,
         timeout: 90000,
         encoding: "utf8",
@@ -706,6 +743,8 @@ attr(native({category:"owner",release:"platform"}));
 export declare class Holder<T> { private data: T[]; }`,
     );
     run(cwd, `class Probe { static void Main() { if (Api.run() != 42) throw new Exception(); } }`);
+    // Later SDK inspection must see a plain consumer without a dependency on generated exports.
+    writeFileSync(join(cwd, "Probe.cs"), "class Probe { static void Main() {} }");
     const select = name =>
         writeFileSync(
             join(cwd, "tsonic.json"),
@@ -713,17 +752,20 @@ export declare class Holder<T> { private data: T[]; }`,
         );
     for (const name of ["discarded", "reach"]) {
         select(name);
-        assert.match(
-            command(cwd, "build", 1),
-            /edge\.ts:1:.*CSHARP_LINK.*edge\.cs for Holder\. Add the matching native source/,
-        );
+        assert.match(command(cwd, "build", 1), /CSHARP_LINK.*No native binding for Holder.*\.cs file explicitly/);
     }
     writeFileSync(
         join(cwd, "src/edge.cs"),
         "namespace ProbeLibrary; public static class edge { public sealed class Holder<T> : System.IDisposable { public void Dispose() {} } }",
     );
-    assert.match(command(cwd, "build", 1), /edge\.ts:1:.*CSHARP_LINK.*edge\.cs.*name in package\.json/);
-    writeFileSync(join(cwd, "package.json"), JSON.stringify({ name: "ProbeLibrary" }));
+    assert.match(command(cwd, "build", 1), /CSHARP_LINK.*No native binding for Holder.*\.cs file explicitly/);
+    writeFileSync(
+        join(cwd, "src/edge.ts"),
+        `import { attr, native } from "lang:attributes";
+import { edge_Holder as NativeHolder } from "./edge.cs";
+attr(native({binds:NativeHolder,category:"owner",release:"platform"}));
+export declare class Holder<T> { private data: T[]; }`,
+    );
     // Binding succeeds now. Only the public signature exposes the opaque type.
     select("discarded");
     assert.match(command(cwd, "build", 1), /CSHARP_EXPORT.*discarded.*parameter x.*Holder/);

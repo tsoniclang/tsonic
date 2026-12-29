@@ -36,55 +36,174 @@ export function errorFrom(value, place = "") {
 // The function `made` stands for `value`, and with it for what `value` owns.
 export function keepRelease(made, value) {
     if (value.release !== void 0) {
-        made.release = () => value.release();
+        made.release = owner => value.release(owner);
     }
     return made;
 }
 
-// Throw outside the promise chain. A thread listener can handle the failure.
-export function uncaught(reason) {
-    const error = errorFrom(reason);
-    queueMicrotask(() => {
-        throw error;
-    });
-}
+// Only an installed subscription has an owning close action.
+export const closeWait = Symbol("closeWait");
 
-export function background(task, release = null) {
-    if (release === null) {
-        task.catch(uncaught);
-    } else {
-        task.then(release).catch(uncaught);
+// Only retained calls get a holder. Its frame observes readiness, never the
+// value. The same owner travels through moves, including moves of records.
+class RetainedTask {
+    constructor(promise, owner) {
+        this.promise = promise;
+        this.owner = owner;
     }
 }
 
-// Only a subscription created by this runtime supplies a close operation.
-export const closeWait = Symbol("closeWait");
-
-export function startBackground(task) {
-    background(task);
-    return () => {
-        const current = task;
-        task = null;
-        try {
-            current?.[closeWait]?.();
-        } catch (error) {
-            uncaught(error);
+export function retainTask(task, release, admit, owner) {
+    if (task instanceof RetainedTask) {
+        return task;
+    }
+    const held = new RetainedTask(task, owner);
+    let ready = false;
+    let wake;
+    function settled() {
+        ready = true;
+        if (held.stop !== undefined) {
+            wake();
         }
-    };
+    }
+    function end() {
+        const action = held.stop;
+        const signal = wake;
+        held.stop = undefined;
+        wake = undefined;
+        try {
+            signal?.release?.(owner);
+        } finally {
+            action?.release?.(owner);
+        }
+    }
+    try {
+        const rights = admit(() => ready, end, false, owner);
+        held.stop = rights.stop;
+        wake = rights.wake;
+    } catch (failure) {
+        try {
+            abandon(task, release, owner);
+        } catch (cleanup) {
+            failure = cleanup;
+        }
+        held.promise = observed(Promise.reject(failure));
+        return held;
+    }
+    task.then(settled, settled);
+    return held;
 }
 
-export function microtask(callback) {
-    try {
-        queueMicrotask(() => {
+// Disarm before stop, as stop can synchronously retire the observer.
+// A native await must see the original promise, without another turn.
+export function takeTask(task) {
+    if (!(task instanceof RetainedTask)) {
+        return task;
+    }
+    const action = task.stop;
+    if (action !== undefined) {
+        task.stop = undefined;
+        try {
+            action(task.owner);
+        } finally {
+            action.release?.(task.owner);
+        }
+    }
+    return task.promise;
+}
+
+// One observer transfers the result to the next poll. The package owns
+// admission and retirement. It never runs poll or end inside admit.
+export function background(input, release, admit, owner, transferStop = false) {
+    const task = takeTask(input);
+    let rights;
+    let retired = false;
+    let ready = false;
+    let pending = true;
+    let failed = false;
+    let outcome;
+
+    function consume() {
+        const value = outcome;
+        outcome = undefined;
+        ready = false;
+        if (failed) {
+            throw value;
+        }
+        if (release !== null) {
+            release(value, owner);
+        }
+    }
+
+    function publish(error, value) {
+        pending = false;
+        if (retired && error) {
+            return;
+        }
+        failed = error;
+        outcome = value;
+        ready = true;
+        if (!retired) {
+            rights.wake();
+            return;
+        }
+        // The retired ticket has no receiver. A late value still has an end.
+        try {
+            consume();
+        } catch (failure) {
+            // Offer a failed end through the ordinary package delivery.
             try {
-                callback();
-            } finally {
-                callback.release?.();
+                background(Promise.reject(failure), null, admit, owner);
+            } catch {
+                // An executor that has closed cannot accept another delivery.
             }
-        });
+        }
+    }
+
+    function poll() {
+        if (!ready) {
+            return false;
+        }
+        consume();
+        return true;
+    }
+
+    function end() {
+        if (retired) {
+            return;
+        }
+        retired = true;
+        const held = rights;
+        rights = undefined;
+        try {
+            if (ready) {
+                consume();
+            } else if (pending) {
+                task[closeWait]?.();
+            }
+        } finally {
+            try {
+                held?.wake.release?.(owner);
+            } finally {
+                if (!transferStop) {
+                    held?.stop.release?.(owner);
+                }
+            }
+        }
+    }
+
+    task.then(
+        value => publish(false, value),
+        error => publish(true, error),
+    );
+    try {
+        rights = admit(poll, end, false, owner);
     } catch (error) {
-        callback.release?.();
+        end();
         throw error;
+    }
+    if (transferStop) {
+        return rights.stop;
     }
 }
 
@@ -92,17 +211,23 @@ function ignore() {}
 
 // Observe an early rejection without changing what an eventual await receives.
 export function observed(task) {
-    task.catch(ignore);
+    if (!(task instanceof RetainedTask)) {
+        task.catch(ignore);
+    }
     return task;
 }
 
 // There is no receiver left for a late result or a failure of its cleanup.
-export function abandon(task, release) {
-    task[closeWait]?.();
-    if (release === null) {
-        task.catch(ignore);
-    } else {
-        task.then(release, ignore).catch(ignore);
+export function abandon(input, release, owner) {
+    const task = takeTask(input);
+    try {
+        task[closeWait]?.();
+    } finally {
+        if (release === null) {
+            task.catch(ignore);
+        } else {
+            task.then(value => release(value, owner), ignore).catch(ignore);
+        }
     }
 }
 

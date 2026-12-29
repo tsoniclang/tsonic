@@ -3,7 +3,7 @@ import { Id } from "@base/identity/id";
 import { IdList } from "@base/identity/list";
 import { Error, is, move, type mut, type uint32 } from "@platform/core";
 import { appendRow, createList, type List, rowAt, rowCount } from "@platform/list";
-import { UnsafeCell } from "@types/rows/carrier";
+import { carrierUnsafeCell } from "@types/rows/carrier";
 import { kindArray, kindList, produces } from "@types/domains/domains";
 import type { TypeId, TypeRow } from "@types/rows/type-rows";
 import { fieldAt, fieldRun, fieldName } from "../../layout/class.js";
@@ -245,7 +245,7 @@ function produced(step: mut<Step>): IdList<Statement> {
     let result = new IdList<Statement>();
     const place = step.place();
     const value = runtimeCall(step.link, runtimeTakefrom, place);
-    const end = releaseProducer(step.link, value, step.loop);
+    const end = releaseProducer(step.link, step.type, value, step.loop);
     step.call(result, end);
     return move(result);
 }
@@ -267,7 +267,7 @@ function content(step: mut<Step>): IdList<Statement> {
     }
     const carrier = step.link.program.types.carrier(step.type);
     if (carrier !== null) {
-        return is<UnsafeCell>(carrier.kind) ? inlinePayload(step) : whole(step);
+        return carrier.kind.same(carrierUnsafeCell) ? inlinePayload(step) : whole(step);
     }
     if (dispatched(step.link.program.types.kind(step.type))) {
         return hidden(step);

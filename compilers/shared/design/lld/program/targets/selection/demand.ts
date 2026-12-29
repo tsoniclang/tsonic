@@ -1,5 +1,7 @@
 /** [lld]
  * Owns: Close selected uses and keep their reasons, homes and first sites
+ *   and select the frame for retained starts and either form of background handoff
+ *   and request report only for a reached core Background statement
  * Excludes: Loading native providers
  */
 
@@ -12,6 +14,7 @@ import type { Entry } from "../../rows/boundary.js";
 import { Demand, DemandIndex } from "../../rows/demand.js";
 import type { KernelInstance, KernelLaunch } from "../../rows/kernels.js";
 import type { Program } from "../../rows/program.js";
+import type { Outside } from "../../types/outside.js";
 import type { Reached } from "./invocations.js";
 import { type Context, Requests } from "./cycles.js";
 
@@ -43,7 +46,7 @@ export class Discovery {
         design();
     }
 
-    driver(this: mut<Discovery>, context: Context, entries: List<Entry>, executor: Reached): boolean {
+    driver(this: mut<Discovery>, context: Context, entries: List<Entry>, executor: Reached, outside: Outside): boolean {
         design();
     }
 

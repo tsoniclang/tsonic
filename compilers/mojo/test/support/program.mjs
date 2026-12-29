@@ -3,13 +3,15 @@ import { cpSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "nod
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import * as api from "@tsonic/mojo";
+import { caseApi, linkDriver } from "./adapter.mjs";
 import { scratch } from "./build.mjs";
 
 // The cases and the descriptions belong to the repository of the shared compiler.
 const load = path => import(new URL(path, import.meta.resolve("@tsonic/host/build")));
-const [{ build, outcomeOf }, { limits }] = await Promise.all(
+const [{ build, outcomeOf }, { projectOf }] = await Promise.all(
     ["../test/cases/current.mjs", "../test/cases/read.mjs"].map(load),
 );
+const { inlineDeclarations } = await load("../bootstrap/statements.mjs");
 const runtime = fileURLToPath(new URL("../../dist/mojo/tsonic_runtime/", import.meta.url));
 
 export function write(folder, path, content) {
@@ -17,30 +19,43 @@ export function write(folder, path, content) {
     writeFileSync(join(folder, path), content);
 }
 
-// A described function carries reader facts and its ID. For an authored
-// declaration, match its module and exported name and bind the checked ID.
-// Native files are copied into the top of the output.
+// Place the reader facts on each test declaration before checking it.
+function described(file, module, source, functions) {
+    const declarations = [];
+    for (const row of functions) {
+        if (row.module !== module || !row.facts) {
+            continue;
+        }
+        const start = source.indexOf("export declare function " + row.name + "(");
+        if (start >= 0) {
+            declarations.push({ start, facts: row.facts, parameters: row.parameters });
+        }
+    }
+    if (!declarations.length) {
+        return source;
+    }
+    declarations.sort((a, b) => a.start - b.start);
+    return inlineDeclarations({ source: file, text: source, declarations }).text;
+}
+
 export function checkedProgram(source, { library = false, functions = [] } = {}) {
     const files = readdirSync(source);
     const modules = files
         .filter(file => file.endsWith(".ts"))
         .map(file => {
             const module = file.slice(0, -3),
-                text = readFileSync(join(source, file), "utf8");
-            const named = functions.filter(
-                row => row.facts && row.module === module && text.includes("declare function " + row.name + "("),
-            );
+                text = described(file, module, readFileSync(join(source, file), "utf8"), functions);
             return {
                 instance: "app",
                 module,
                 logical: file,
                 path: file,
-                bytes: Buffer.from(text),
                 text,
-                ...(named.length > 0 && { named }),
             };
         });
-    const result = api.checkSource(build(api, { modules, roots: [["app", "main"]], library, maps: [], limits }));
+    const result = api.checkSource(
+        build(caseApi, projectOf({ modules, roots: [["app", "main"]], library, ambient: { app: ["lang:all"] } })),
+    );
     if (result.program === null) {
         throw new Error(JSON.stringify(outcomeOf(api, result), null, 1));
     }
@@ -50,15 +65,17 @@ export function checkedProgram(source, { library = false, functions = [] } = {})
 export function compileFolder(source, { library = false, functions = [] } = {}) {
     const program = checkedProgram(source, { library, functions });
     const options = api.createOptions();
+    const linked = linkDriver(program, options);
     if (library) {
         api.programEntries(program).forEach((_, position) => api.selectEntry(options, position));
     }
     for (const { id, source, name } of api.externals(program)) {
-        const { link, looped } = functions.find(row =>
-            row.facts ? row.id === id : row.module === source && row.name === name,
-        );
+        if (linked.has(id)) {
+            continue;
+        }
+        const { link } = functions.find(row => row.module === source && row.name === name);
         api.linkFunction(options, id, ...link);
-        api.linkNeeds(options, false, looped, "");
+        api.linkNeeds(options, false);
     }
     const { project, diagnostic } = api.emitMojo(program, options);
     if (diagnostic !== null) {

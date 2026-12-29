@@ -7,6 +7,7 @@ import { application } from "./project.mjs";
 
 const runtime = process.env.TSONIC_CSHARP_RUNTIME ?? resolve("runtime");
 const caller = new URL("Caller.cs", import.meta.url);
+const frames = new URL("CaseFrames.cs", import.meta.url);
 const provider = readFileSync(new URL("CaseProvider.cs", import.meta.url), "utf8");
 const profile = out =>
     [...out.runtime].sort().join("/") + (out.files.some(f => f.path === "generated/Messages.cs") ? ":messages" : "");
@@ -75,9 +76,15 @@ function stage(cwd, row, group) {
         if (entries.length !== 1) {
             throw Error("Ambiguous entry " + row.name);
         }
-        return { owner: owner(entries[0].owner), name: entries[0].method, args: call.with ?? [] };
+        const entry = entries[0];
+        return {
+            owner: owner(entry.owner),
+            name: entry.method,
+            executor: entry.executor !== "",
+            args: call.with ?? [],
+        };
     });
-    const request = { host: out.host === null ? null : owner(out.host), inputs };
+    const request = { inputs };
     writeFileSync(join(folder, "calls.json"), JSON.stringify(request));
     return { id: row.id, thread: row.thread, ...request };
 }
@@ -156,6 +163,7 @@ function batch(rows, results, generated) {
     for (const group of profiles.values()) {
         batchSites(cwd, group);
     }
+    writeFileSync(join(cwd, "CaseFrames.cs"), readFileSync(frames));
     writeFileSync(join(cwd, "Caller.cs"), generated ? direct(programs) : readFileSync(caller));
     writeFileSync(join(cwd, "cases.json"), JSON.stringify(rows.map(({ id, name, space }) => ({ id, name, space }))));
     const log = aot

@@ -1,6 +1,7 @@
+import { frameModule } from "./boundary/frame.mjs";
+import { temporaryDirectory } from "./temporary.mjs";
 import assert from "node:assert/strict";
-import { writeFileSync, mkdirSync, mkdtempSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { writeFileSync, mkdirSync } from "node:fs";
 import { dirname, join, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { buildCalls, execute, runtime } from "./build.mjs";
@@ -82,6 +83,9 @@ function client(folder, row) {
             text += "\n#[allow(dead_code)]\nmod boundary {\n" + row.output.support + "\n}\n";
         }
         if (file.path === "lib.rs" && row.calls.length) {
+            if (!row.output.frame && row.output.manifest.exports.some(entry => entry.waits || entry.task)) {
+                text += frameModule;
+            }
             const warm = row.output.files
                 .flatMap(file => file.statics)
                 .map(name => `    std::sync::LazyLock::force(&crate::${name});`);
@@ -105,7 +109,7 @@ function client(folder, row) {
 }
 
 function batch(rows, release) {
-    const folder = mkdtempSync(join(tmpdir(), "tsonic-rust-calls-"));
+    const folder = temporaryDirectory("tsonic-rust-calls-");
     const checkOnly = rows.every(row => !row.calls.length);
     const dependencies = [];
     const lines = [];

@@ -4,13 +4,13 @@ import { replace } from "../ownership";
 import { Map, Set } from "../collections";
 import { operators } from "lang:arithmetic";
 import { Clone } from "lang:capabilities";
-import { Mutex } from "../mutex";
+import { Mutex, type MutexGuard } from "../mutex";
 import { type Endpoint, type Lease, acquire, descriptor, same } from "platform:io";
 import { slot, executor } from "../threads";
 import { damaged } from "../host-failure";
 import { suspend } from "../tasks";
 import { WaitSet } from "./wait";
-import { Port } from "./posts";
+import { PostQueue } from "./posts";
 
 type Resume = (error: owned<Error | null>) => void;
 
@@ -28,14 +28,19 @@ export class Wake implements Clone {
     }
 
     signal(): void {
-        try {
-            let gate = this.driver.value.lock();
-            if (gate.value !== null) {
-                gate.value.wake();
-            }
-        } catch {
-            damaged("Executor wake failed. The owner may be asleep with work pending.");
+        ring(this.driver);
+    }
+}
+
+function ring(driver: Arc<Mutex<WaitSet | null>>): void {
+    try {
+        let gate = driver.value.lock();
+        const current: borrow<WaitSet | null> = gate.value;
+        if (current !== null) {
+            current.wake();
         }
+    } catch {
+        damaged("Executor wake failed. The owner may be asleep with work pending.");
     }
 }
 
@@ -120,16 +125,9 @@ class Book {
 
     // Mark selected members with zero. Finish every change before taking
     // the first callback, so failure can still retire the entire book.
-    take(
-        this: mut<Book>,
-        set: WaitSet,
-        id: uint64,
-        port: Endpoint | null,
-        tokens: Slice<uint64>,
-        batch: mut<Ticket[]>,
-    ): void {
+    mark(this: mut<Book>, set: WaitSet, id: uint64, port: Endpoint | null, tokens: Slice<uint64>): uint32 {
         if (this.tickets.len() === 0) {
-            return;
+            return 0;
         }
         let reported = new Set<uint64>();
         for (const token of tokens) {
@@ -154,7 +152,6 @@ class Book {
             this.tickets[i].generation = 0;
             count += 1;
         }
-        batch.reserve(count);
         for (const fd of changed) {
             let input: uint64 = 0;
             let output: uint64 = 0;
@@ -180,33 +177,50 @@ class Book {
             }
             set.change(fd, input, output);
         }
-        for (let i = this.tickets.len(); i > 0; i -= 1) {
-            if (this.tickets[i - 1].generation === 0) {
-                batch.push(this.tickets.remove(i - 1));
-            }
-        }
-        if (!this.listening()) {
-            this.budget = 0;
+        return count;
+    }
+}
+
+// The guard remains held through marking and extraction. All registration
+// changes finish before the first ticket leaves its original owner.
+function take(
+    guard: owned<MutexGuard<Book>>,
+    set: WaitSet,
+    id: uint64,
+    port: Endpoint | null,
+    tokens: Slice<uint64>,
+): origins<Ticket[], never> {
+    let batch: Ticket[] = [];
+    const count = guard.value.mark(set, id, port, tokens);
+    batch.reserve(count);
+    for (let i = guard.value.tickets.len(); i > 0; i -= 1) {
+        if (guard.value.tickets[i - 1].generation === 0) {
+            batch.push(guard.value.tickets.remove(i - 1));
         }
     }
+    if (!guard.value.listening()) {
+        guard.value.budget = 0;
+    }
+    return move(batch);
 }
 
 class Broker {
     readonly driver: Arc<Mutex<WaitSet | null>>;
     readonly book: Mutex<Book>;
-    readonly posts: Port;
+    readonly posts: PostQueue;
 
     constructor() {
         const driver = new Arc<Mutex<WaitSet | null>>(new Mutex<WaitSet | null>(null));
-        this.posts = new Port(new Wake(driver));
+        this.posts = new PostQueue();
         this.book = new Mutex<Book>(new Book());
         this.driver = move(driver);
     }
 
     set(): WaitSet {
         let gate = this.driver.value.lock();
-        if (gate.value !== null) {
-            return gate.value.clone();
+        const current: borrow<WaitSet | null> = gate.value;
+        if (current !== null) {
+            return current.clone();
         }
         const set = new WaitSet();
         gate.value = set.clone();
@@ -215,8 +229,9 @@ class Broker {
 
     retire(keepPair: boolean): void {
         let gate = this.driver.value.lock();
-        if (keepPair && gate.value !== null) {
-            gate.value.discard();
+        const current: borrow<WaitSet | null> = gate.value;
+        if (keepPair && current !== null) {
+            current.discard();
             return;
         }
         const old = replace(gate.value, null);
@@ -289,8 +304,8 @@ function retire(broker: Broker, error: owned<Error | null>, ending: boolean): vo
         notifications = replace(guard.value.notifications, new Map<uint64, Resume>());
         guard.value.budget = 0;
     }
-    if (ending) {
-        broker.posts.retire(true);
+    if (ending && (broker.posts.retire(true) ?? false)) {
+        ring(broker.driver);
     }
     try {
         broker.retire(keepPair);
@@ -341,14 +356,14 @@ function register(broker: Broker, ticket: owned<Ticket>): void {
     }
 }
 
-function withdraw(broker: Broker, id: uint64, port: Endpoint | null, batch: mut<Ticket[]>): void {
+function withdraw(broker: Broker, id: uint64, port: Endpoint | null): origins<Ticket[], never> {
     try {
         let guard = broker.book.lock();
         if (guard.value.tickets.len() === 0) {
-            return;
+            return [];
         }
         const empty: uint64[] = [];
-        guard.value.take(broker.set(), id, port, empty.slice(0), batch);
+        return take(move(guard), broker.set(), id, port, empty.slice(0));
     } catch (error) {
         retire(broker, new Error(error.message), false);
         throw move(error);
@@ -357,16 +372,13 @@ function withdraw(broker: Broker, id: uint64, port: Endpoint | null, batch: mut<
 
 function detach(owner: Weak<Broker>, id: uint64, lease: Lease): void {
     const live = owner.upgrade();
-    let retired: Ticket[] = [];
     if (live !== null) {
-        withdraw(live.value, id, null, retired);
+        withdraw(live.value, id, null);
     }
 }
 
 // Resume actions stay in the book. Only this port and a non-reused id
 // are copied into the channel. The task owns its detach action.
-export type Posted = { port: Port; ticket: uint64; task: Task<void> };
-
 function removePost(broker: Broker, id: uint64): Resume | null {
     let guard = broker.book.lock();
     const action = guard.value.notifications.remove(id);
@@ -393,10 +405,11 @@ function registerPost(broker: Broker, id: uint64, resume: owned<Resume>): void {
     guard.value.notifications.set(id, move(resume));
 }
 
-export function posted(): Posted {
+export function posted(): { queue: PostQueue; writer: Wake; ticket: uint64; task: Task<void> } {
     const owner = slot<Broker>(executor, create);
     const weak = owner.downgrade();
-    const port = owner.value.posts.clone();
+    const queue = owner.value.posts.clone();
+    const writer = new Wake(owner.value.driver);
     const ticket = reserve(owner.value);
     const task = suspend(
         move((resume: owned<Resume>): void => {
@@ -406,7 +419,7 @@ export function posted(): Posted {
             detachPost(weak, ticket);
         }),
     );
-    return { port: move(port), ticket, task: move(task) };
+    return { queue: move(queue), writer: move(writer), ticket, task: move(task) };
 }
 
 function deliverPosts(broker: Broker): uint32 {
@@ -453,8 +466,7 @@ export function readyWhile(port: Endpoint, writing: boolean, referenced: owned<(
 
 export function cancel(port: Endpoint): void {
     const owner = slot<Broker>(executor, create);
-    let batch: Ticket[] = [];
-    withdraw(owner.value, 0, port, batch);
+    const batch = withdraw(owner.value, 0, port);
     deliver(batch, new Error("Endpoint closed"));
 }
 
@@ -495,10 +507,11 @@ export function wait(timeout: int32, readyDepth: uint32): boolean {
             const delta = set.elapsed();
             if (delta > 0) {
                 const limit: int64 = 9223372036854775807;
-                guard.value.idle = delta > limit - guard.value.idle ? limit : guard.value.idle + delta;
+                const idle = guard.value.idle;
+                guard.value.idle = delta > limit - idle ? limit : idle + delta;
             }
         }
-        guard.value.take(set, 0, null, tokens.slice(0), batch);
+        batch = take(move(guard), set, 0, null, tokens.slice(0));
     } catch (error) {
         if (armed) {
             retire(owner.value, new Error(error.message), false);

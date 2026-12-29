@@ -19,9 +19,9 @@ import type { Scopes } from "../control/scope.js";
 import type { Plan } from "../slots/plan.js";
 import { occupied } from "../slots/access.js";
 import { followed, movedOut, onward, still } from "../slots/moved.js";
-import { assign, forStorage, give, lendInput, taken, whole } from "../slots/operand.js";
+import { Argument, assign, forStorage, give, lendInput, taken, whole } from "../slots/operand.js";
 import { updatePart } from "../values/packed.js";
-import { lentSpot, placeSpot, placeUntil, Spot } from "../values/place.js";
+import { lentSpot, placeSpot, placeUntil, projection, Spot } from "../values/place.js";
 import type { Source } from "../frame/source.js";
 import { contentType } from "../types/typing.js";
 import type { Variables } from "../slots/variable.js";
@@ -88,7 +88,7 @@ function copyOf(link: mut<Link>, spot: Spot): ExpressionId {
     const form = loanForm(link.program, spot.type, false);
     if (spot.content.owned() || spot.content.mutable() || !form.whole) {
         // Only some of its arms can be copied.
-        if (!tagged(link.program, spot.type) || link.program.copies(spot.type)) {
+        if (!tagged(link.program, spot.type) || link.program.implicit(spot.type)) {
             return copied(link, spot.type, spot.value);
         }
         const lent = method0(link.tree, spot.value, "lent");
@@ -114,7 +114,7 @@ function write(frame: mut<Frame>, source: Source, variables: Variables, operatio
             return;
         }
         const row = source.slot(root);
-        const value = forStorage(frame, source, operation.value, row.type, row.content);
+        const value = forStorage(frame, source, new Argument(operation.value, row.type, row.content), root);
         // A capture is a slot behind a pointer. After the move there is no value for assignment to end.
         if (
             row.content.owned() &&
@@ -128,8 +128,18 @@ function write(frame: mut<Frame>, source: Source, variables: Variables, operatio
         const late = frame.late || literal(frame.link.tree, value);
         return give(frame, source, variables, root, new Result(value, late));
     }
-    const target = placeSpot(frame, source, operation.place);
-    const value = forStorage(frame, source, operation.value, target.type, target.content);
+    const destination = projection(frame, source, operation.place, place.steps.count);
+    const target = destination.spot;
+    const value = forStorage(frame, source, new Argument(operation.value, target.type, target.content), null);
+    if (destination.valid !== null) {
+        // A failed device bound suppresses only the store. Its right operand still runs once.
+        const type = contentType(frame.link, target.type, target.content);
+        const saved = frame.keep(value, type);
+        const start = frame.written();
+        put(frame, target, saved);
+        const statements = frame.cut(start);
+        return frame.when(destination.valid, statements);
+    }
     if (target.packed !== null) {
         return put(frame, target, value);
     }
@@ -244,7 +254,9 @@ function prepared(frame: mut<Frame>, source: Source, operation: Write): Statemen
         const target = placeSpot(frame, source, operation.place);
         // Mojo would release what it has in a place that it follows. It follows a variable and the object of a constructor.
         const known =
-            row.steps.count === 0 || (is<Id<Slot>>(root) && source.object !== null && root.same(source.object));
+            row.steps.count === 0 ||
+            (is<Id<Slot>>(root) &&
+                ((source.object !== null && root.same(source.object)) || frame.component(root, 0) !== null));
         store =
             known && followed(frame.link.tree, target.value)
                 ? new Assign(target.value, value)

@@ -13,6 +13,7 @@ before(async () => {
 });
 
 function emit(program, names) {
+    names = [...names, "handles"];
     const options = api.createOptions(false);
     const choices = api.createChoices();
     api.selectName(choices, 0, "run");
@@ -25,8 +26,8 @@ function emit(program, names) {
             .sort(),
         [...names].sort(),
     );
-    for (const name of names) {
-        api.linkFunction(options, name, "native", "../ticket.mjs", "named", name);
+    for (const { id, name } of api.externals(request)) {
+        api.linkFunction(options, id, "native", "../ticket.mjs", "named", name);
     }
     const output = api.emitJavaScript(request, options);
     assert.equal(output.internal, null);
@@ -42,6 +43,7 @@ function emit(program, names) {
 
 const provider = `
     export const events = [];
+    export function handles() { return {stop() {}, wake() {}}; }
     export const delivery = Promise.withResolvers();
     export function more() { events.push("more"); return events.length === 1; }
     export function check() {
@@ -90,6 +92,7 @@ test("the Ticket hook closes an unread sequence once and its failure supersedes 
         const path = await store(project, {
             "ticket.mjs": `
             export const events = [];
+    export function handles() { return {stop() {}, wake() {}}; }
             export function more() { events.push("more"); return ${fault === "both"}; }
             export function check() { events.push("check"); throw new Error("bad check"); }
             export function tick() { throw new Error("unexpected tick"); }

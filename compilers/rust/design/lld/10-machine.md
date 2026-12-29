@@ -6,7 +6,13 @@ Read `program.types.carrier(id)` for carrier types and the Storage, Interior and
 The fixture interns its types in the same shared table and uses the same
 query. Neither a class name nor a method name
 selects an instruction. A Call owns its ordered arguments, result and
-failure edge. Read its MachineTarget once. Check the shared shape and
+failure edge. Resolve each call through the selected demand index using the body number, operation id and original call.
+Read the operands of the original call in order through the body pool. Only a selected MachineTarget denotes
+an instruction. Collection methods, text walks and literal factories follow ordinary bodies and constants.
+Keep the family parameter on each run so the wrong storage pool is a compile error.
+Compare data-free method and carrier tags by identity. Narrow Resize before reading its clone, ReplaceValue
+before reading its view and CompareExchange before reading its failure order. Init has no order.
+Use the runtime role identity until an output boundary needs its key. Check the shared shape and
 word predicates before writing. Reject an absent required row.
 
 ## 1. Representation and operations
@@ -32,6 +38,12 @@ Equal starts in one allocation and zero lengths need no access.
 UnsafeCell lies inline. Enclose, Open and Exclusive use new, into_inner
 and get_mut. Access and Inspect borrow the content for change and reading respectively. Only these raw calls rely on the caller's
 exclusion proof. No dynamic borrow state is added.
+
+For Inspect apply the same read representation as for ordinary
+arguments. When the result slot holds a scalar, load it from the
+checked address exactly once before leaving the operation. Keep a
+pointer for a loan with a backing place. Never load through Access
+instead of passing its mutable address.
 
 Word lies inline as the standard atomic matching the closed integer,
 boolean or address. Init constructs it. Load, Store, Exchange, strong
@@ -73,9 +85,9 @@ Only an installation with `launch` admits a private driver module. Without it a 
 Selection.driver supplies the only reached identities. Enter start
 directly when present. It is a synchronous void wrapper. Otherwise enter
 the synchronous main. A library exposes its exported signatures and
-takes the caller executor only on entries with that demand. Resolve uncaught, host and claim by
-their external ids to report an unobserved
-failure, keep the original cause and consume an offer once respectively.
+takes the caller executor only on entries with that demand. Resolve host and claim
+by their external ids to keep the original cause and consume an offer
+once. The common frame offers the failure on its owning executor.
 Supply the hidden executor according to selection.needsExecutor on the
 body index, needsExecutorValue on a callable type, needsExecutorRequirement
 on a requirement id, needsExecutorRelease on a closed end type and the
@@ -171,7 +183,7 @@ message parser nor a registry owns native identity.
 
 ## 4. Machine call ownership
 
-Use `selection.index.target(body, operation, call)` on the selected call. An instance, external, callable or interface goes to [part 4](04-functions.md#5-calls-and-results). For a `MachineTarget`, `machine/call` prepares the ordered `Taken` inputs once. `machine/instruction` attaches the closed type, the optional old view only on ReplaceValue, the site, and the independent element end and growth obligations. `machine/write` prints that operation. `machine/driver` supplies the selected caller input. Static types and orders contribute no operand or evaluation.
+Use `selection.index.target(body, operation, call)` on the selected call. An instance, external, callable or interface goes to [part 4](04-functions.md#5-calls-and-results). For a `MachineTarget`, `emit/operations/machine` prepares the ordered `Taken` inputs once. `tree/instruction` attaches the closed type, the optional old view only on ReplaceValue, the site, and the independent element end and growth obligations. `printer/machine` prints that operation. `layout/driver` supplies the selected caller input. Static types and orders contribute no operand or evaluation.
 
 Use the closed kinds of `lang:storage`, `lang:cell` and `lang:atomic`. Keep the block allocator, alignment and element type across transfers. A block cannot end an outstanding completion obligation. Registration for each committed slot belongs to the raw author. Open consumes a cell without ending T. A cell that remains full propagates the selected end of T. A read of the enclosing value does not grant immutability of the cell contents. A live Inspect excludes writers and a live Access excludes all other accesses including callbacks and unwinding. Neither gives a thread proof. Each raw operation needs its own approval under [part 8](08-tests.md#safety-boundary).
 
@@ -205,3 +217,26 @@ Only `runtime/storage/machine.rs` may contain these operations. Each block conta
 | Inspect | one shared dereference of `get()` | The raw author excludes writers for the entire grant tied to this cell. Other readers may coexist. |
 
 For an empty range or a slide with equal starts do no access. After a move the source outside the destination consists of holes. Allocate with the checked slice constructor, use the stored capacity and `MaybeUninit::write` for Put. End uses Take then an ordinary end. Use `new`, `into_inner` and `get_mut` for Enclose, Open and Exclusive. The storage helper exposes no raw pointer to the caller.
+
+## Preserving a scalar suffix in a list update
+
+Each accepted scalar fill is the checked two-input list push. The call lowerer carries its operands in the
+machine Instruction. At that same step save the second operand in the prefix slot, using the first operand
+only to identify the original list. Reuse the saved value once at the selected write. Keep the ordering
+and alternative markers of the verified prefix. Check a spread from a returned slice followed by a
+conditional scalar, a field update with a spread, and a departure during preparation.
+
+### Clone and replacement operands
+
+Carry the same caller-loan contract on a selected growth clone as on a
+direct invocation. Restrict its unsafe access to the call on the retained
+fill loan. The loan covers the call and the checked result origins.
+Preserve every previous append on a later failure.
+
+At ReplaceValue, keep the selected place, including evaluated indices,
+and save the incoming value before activating the exclusive Rust reference.
+For `replace(x, x + 4)` the addition reads the original x. A replacement
+with a failing computation performs no write on failure.
+
+When a shared interior read returns an optional payload loan, project the present payload in place
+and keep absence unchanged. Copying the enclosing option would move a potentially noncopyable owner.

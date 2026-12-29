@@ -208,34 +208,38 @@ export class WaitSet implements Clone {
 
     change(fd: int32, input: uint64, output: uint64): void {
         let guard = this.state.value.table.lock();
-        if (guard.value === null) {
+        let current: mut<Interests | null> = guard.value;
+        if (current === null) {
             throw new Error("Wait set closed");
         }
-        guard.value.change(fd, input, output);
+        current.change(fd, input, output);
     }
 
     discard(): void {
         let guard = this.state.value.table.lock();
-        if (guard.value === null) {
+        let current: mut<Interests | null> = guard.value;
+        if (current === null) {
             throw new Error("Wait set closed");
         }
-        guard.value.discard();
+        current.discard();
     }
 
     arm(): void {
         let guard = this.state.value.table.lock();
-        if (guard.value === null) {
+        let current: mut<Interests | null> = guard.value;
+        if (current === null) {
             throw new Error("Wait set closed");
         }
-        guard.value.armed = true;
+        current.armed = true;
     }
 
     elapsed(): int64 {
         let guard = this.state.value.table.lock();
-        if (guard.value === null) {
+        const current: borrow<Interests | null> = guard.value;
+        if (current === null) {
             throw new Error("Wait set closed");
         }
-        return guard.value.elapsed;
+        return current.elapsed;
     }
 
     sleep(milliseconds: int32): uint64[] {

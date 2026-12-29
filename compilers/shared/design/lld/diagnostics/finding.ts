@@ -78,7 +78,13 @@ export class Finding {
         design();
     }
 
-    static explainedName(code: Code<Reference>, span: Span, spelling: string, reason: string): Finding {
+    static explainedName(
+        code: Code<Reference>,
+        span: Span,
+        spelling: string,
+        reason: string,
+        related: Span | null,
+    ): Finding {
         design();
     }
 
@@ -107,6 +113,10 @@ export class Finding {
     }
 
     static advised(advice: Advice, span: Span, related: Span | null): Finding {
+        design();
+    }
+
+    static thread(span: Span, related: Span | null, operation: string): Finding {
         design();
     }
 

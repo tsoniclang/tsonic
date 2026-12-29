@@ -5,10 +5,11 @@ import type { Program } from "@program/rows/program";
 import { Error, is, type mut, type uint32 } from "@platform/core";
 import type { Layout } from "../../layout/layout.js";
 import { runtimeUncopied } from "../../runtime/catalog.js";
-import { ArrayShape, ObjectShape, UnionShape } from "../../layout/model/shape.js";
+import { ArrayShape, HandleShape, ObjectShape, UnionShape } from "../../layout/model/shape.js";
 import { Binding } from "../../tree/binding.js";
 import { type Expression, FieldValue, ObjectBuild } from "../../tree/expression.js";
 import { FunctionItem } from "../../tree/module.js";
+import type { Run } from "../../tree/run.js";
 import { plainRoutine, Routine } from "../../tree/routine.js";
 import { Evaluate, If, Return, type Statement } from "../../tree/statement.js";
 import { Closed } from "../frame/closed.js";
@@ -22,7 +23,8 @@ import { writeRelease, writeStep } from "../releases/unwind.js";
 
 // Whether a copy can be the value itself.
 export function same(layout: Layout, type: TypeId): boolean {
-    return layout.fixed.fixed(type);
+    // Copying a native handle preserves identity even when its hidden payload changes.
+    return layout.fixed.fixed(type) || is<HandleShape>(layout.shapes.at(type));
 }
 
 // The function that copies a value which is not its own copy.
@@ -60,14 +62,13 @@ export function copied(link: mut<Link>, layout: Layout, type: TypeId, value: Exp
 }
 
 // A new object with the same fields. A loan in a field stays the same loan.
-function copyClass(
+function copyFields(
     link: mut<Link>,
     program: Program,
     layout: Layout,
-    type: TypeId,
     shape: ObjectShape,
     value: ExpressionId,
-): ExpressionId {
+): Run<FieldValue> {
     let fields = new IdList<FieldValue>();
     for (let position: uint32 = 0; position < shape.fields.count; position += 1) {
         const field = program.field(program.at(shape.fields, position));
@@ -78,8 +79,7 @@ function copyClass(
         const next = field.content.owned() ? copied(link, layout, field.type, old) : old;
         fields.append(link.tree.fields.add(new FieldValue(field.name, next)));
     }
-    const run = link.tree.fields.run(fields);
-    return link.tree.expressions.add(new ObjectBuild(run, layout.classes.maker(type) === null ? null : value));
+    return link.tree.fields.run(fields);
 }
 
 function taggedCopy(link: mut<Link>, layout: Layout, arm: TypeId, value: ExpressionId): ExpressionId {
@@ -120,7 +120,8 @@ function writeCopy(link: mut<Link>, program: Program, layout: Layout, type: Type
     let statements = new IdList<Statement>();
     let result = value;
     if (is<ObjectShape>(shape)) {
-        result = copyClass(link, program, layout, type, shape, value);
+        const fields = copyFields(link, program, layout, shape, value);
+        result = link.tree.expressions.add(new ObjectBuild(fields, layout.classes.maker(type) === null ? null : value));
     } else if (is<ArrayShape>(shape)) {
         result = copied(link, layout, type, value);
     } else if (is<UnionShape>(shape)) {
@@ -150,27 +151,27 @@ function writeNext(link: mut<Link>, program: Program, layout: Layout): boolean {
     }
     const release = link.nextRelease();
     if (release !== null) {
-        writeRelease(link, new Closed(program, layout), release);
+        writeRelease(link, new Closed(program, layout, null), release);
     }
     const step = link.nextStep();
     if (step !== null) {
-        writeStep(link, new Closed(program, layout), step);
+        writeStep(link, new Closed(program, layout, null), step);
     }
     const external = link.nextExternal();
     if (external !== null) {
-        writeLibrary(link, new Closed(program, layout), external);
+        writeLibrary(link, new Closed(program, layout, null), external);
     }
     const object = link.nextObject();
     if (object !== null) {
-        writeObject(link, new Closed(program, layout), object);
+        writeObject(link, new Closed(program, layout, null), object);
     }
     const given = link.nextRecord(false);
     if (given !== null) {
-        writeRecord(link, new Closed(program, layout), given, false);
+        writeRecord(link, new Closed(program, layout, null), given, false);
     }
     const received = link.nextRecord(true);
     if (received !== null) {
-        writeRecord(link, new Closed(program, layout), received, true);
+        writeRecord(link, new Closed(program, layout, null), received, true);
     }
     const view = link.nextView();
     if (view !== null) {

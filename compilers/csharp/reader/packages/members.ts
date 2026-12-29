@@ -14,7 +14,7 @@ export class Members {
         // MethodSemantics. A getter must be associated with a property.
         for (let row: uint32 = 1; row <= doc.count(24); row += 1) {
             if (doc.get(24, row, 0) === 2 && (doc.get(24, row, 2) & 1) === 1) {
-                this.getters.add(doc.get(24, row, 1));
+                this.getters.insert(doc.get(24, row, 1));
             }
         }
         for (let i: uint32 = 1; i <= doc.count(2); i += 1) {
@@ -23,8 +23,8 @@ export class Members {
                 this.parents.set(m, i);
             }
             const name = this.publicName(doc, i);
-            if (!name.isEmpty) {
-                this.paths.add(name);
+            if (!name.isEmpty()) {
+                this.paths.push(name);
                 this.names.set(name, i);
             }
         }

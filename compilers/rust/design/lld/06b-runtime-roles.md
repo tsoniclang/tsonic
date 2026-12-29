@@ -4,7 +4,7 @@
 
 Use one link for each demanded external application. Match the exact declaration, closed signature and selected native item. No import prefix, marker spelling or class name selects an operation. A conflicting recipe or missing implementation fails at the first reached site. The command and Rust API use the same selection.
 
-The checked external or type carries any instruction required by its representation. Part 9 owns device refusal. Use the packed layout for vectors, initialization evidence for unfilled memory and section 2 for pointer operations. For `task.suspend` and `task.uncaught` use [part 5](05-tasks-and-threads.md#15-stored-task-and-same-executor-suspension). Convert and claim the original failure via the external ids of the driver. Resolve `target.linux` under the selected build system.
+The checked external or type carries any instruction required by its representation. Part 9 owns device refusal. Use the packed layout for vectors, initialization evidence for unfilled memory and section 2 for pointer operations. For `task.suspend` use [part 5](05-tasks-and-threads.md#15-stored-task-and-same-executor-suspension). Convert and claim the original failure via the external ids of the driver. Resolve `target.linux` under the selected build system.
 
 All other services, including process and thread slots, waits, timers, diagnostics, descriptors, job submission, raw allocation and slice projections, are ordinary source methods and contracted native calls. Retain the actual backing for a projected slice. Check layout before allocation and free with the same allocator and layout. The caller proves exclusive access to writable ranges and valid initialization of every readable element.
 

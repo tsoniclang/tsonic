@@ -3,6 +3,10 @@
  */
 
 import { design } from "../../design.js";
+import type { PairIndex } from "../../base/identity/pair-index.js";
+import type { InstanceKey } from "../../core/storage/key.js";
+import type { GroupCode } from "../../instances/template.js";
+import type { TypeId } from "../../types/rows/type-rows.js";
 import { Arena } from "../../base/identity/arena.js";
 import { IdList } from "../../base/identity/list.js";
 import type { Body } from "../../core/bodies/body.js";
@@ -10,13 +14,41 @@ import type { Constant } from "../../core/storage/constant.js";
 import type { Reports } from "../../diagnostics/reports.js";
 import type { Declaration, DeclarationId } from "../../names/declarations/declaration.js";
 import type { Bindings } from "../../names/resolution/scopes.js";
-import { type borrow, type mut, type owned } from "../../platform/core.js";
+import { type borrow, type mut, type owned, type uint32 } from "../../platform/core.js";
 import { type List } from "../../platform/list.js";
 import type { Headers } from "../../signatures/contracts/completed.js";
 import type { Demand } from "../applications/demand.js";
 import { type Source } from "../applications/translation.js";
 
+// Keep the selections made during the actual publication of a body and its arrows.
+export class ObservedBody {
+    readonly instance: uint32;
+    readonly key: InstanceKey;
+    readonly signature: TypeId;
+    readonly relocation: PairIndex | null;
+    readonly calls: PairIndex;
+
+    constructor(
+        instance: uint32,
+        key: InstanceKey,
+        signature: TypeId,
+        relocation: owned<PairIndex | null>,
+        code: GroupCode,
+    ) {
+        design();
+    }
+}
+
 export class Sources {
+    applications: Arena<ObservedBody> | null;
+    // Only final translations outside the working cache. Never a new source for compilation.
+    retired: Arena<Source> | null;
+    retainedCount(): uint32 {
+        design();
+    }
+    retained(index: uint32): borrow<Source, this> {
+        design();
+    }
     saving: boolean;
     applied: boolean;
     settled: boolean;

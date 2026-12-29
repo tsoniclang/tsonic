@@ -13,13 +13,6 @@ Pin Rust futures before polling. Resume each wait with a typed outcome including
 | `runtime/async/task` | the block of a task: head, start, `Waker`, result, close | |
 | `runtime/async/sequence` | individual requests, `AsyncSequence`, the cell for an item | |
 | `runtime/async/traversal` | `Sequence`, unopened inputs, running and forwarding a round | |
-| `runtime/async/turns` | deliver a ready task on the supplied executor | scheduling policy |
-| `runtime/async/inbox` | what arrives from other threads | |
-| `runtime/async/poller` | descriptors, the wait of the system, idle time | |
-| `runtime/async/times` | platform deadline conversion | timer queue |
-| `runtime/async/pool` | single job handoff and outcome | worker policy |
-| `runtime/async/wait` | what a native file can wait for | |
-| `runtime/async/events` | native registrations | checked transfers |
 | `runtime/async/start` | an entry from its call to the exit code | |
 | `selection/exports`, `emit/module` | the functions in front of exported ones | |
 
@@ -74,6 +67,11 @@ Closed carries the outcome of ending the outstanding wait first. `close_with_own
 Background transfers the sole handle to this loop. End the result once. Deliver task or result-end failure via the thread listener and uncaught path of the results, outside the caller's catch.
 
 ## 4. Await
+
+For a call paired with an immediate await by the shared selection, bind the delivery at the call.
+Its scope ends with the pair. An enclosing loop cannot carry an earlier delivery into another poll.
+The future owns the selected executor. Lend that owner at each use. Keeping a reference into the
+same future across a wait would add a second field even for a zero-sized executor.
 
 Use `match wait(task).await` with the exact delivery or close route. Immediate readiness enters the same edge without a synthetic Suspend. Record a paused frame only on Pending. A delivered result stays in the wait until the owning thread actually takes it. One event wins even when close and a wake are both queued.
 
@@ -236,7 +234,7 @@ Keep a native future at a stable position with `pin!` in the surrounding wait. B
 
 Use part 6's panic guard and provider loans. Close a native future or iterator by dropping it in place under the guard. This is infallible. Use the provider’s immediate close operation first where it has other work or an error to deliver. Include unopened producers. Capture a provider error's text only on delivery under the foreign results.
 
-A selected external can return a native future or register a completion. Convert the result only at delivery. Keep the native owner, descriptor generation and cancellation token alive until completion or acknowledged retirement. A recycled descriptor must not receive an earlier registration's event. Expose a fallible deregistration through explicit close. Never invoke a user callback from Drop after its grants have ended.
+A selected external can return a native future or register a completion. Convert the result only at delivery. Even if the first poll completes immediately, keep the native answer in the same task slot until a wait or an explicit end consumes it. A detached task delivers at its executor turn. A completed native value with a converter uses one extra allocation to hold the answer and the converter together. Measure this separately from ordinary tasks. Keep the native owner, descriptor generation and cancellation token alive until completion or acknowledged retirement. A recycled descriptor must not receive an earlier registration's event. Expose a fallible deregistration through explicit close. Never invoke a user callback from Drop after its grants have ended.
 
 The wait implementation may use the approved platform descriptor boundary for interest changes, interruption and deadline delivery. See [part 8](08-tests.md#safety-boundary). Queue policy belongs to the package. Its clock, worker APIs, timers and storage are ordinary declarations with checked effects and no special call dispatch.
 
@@ -253,6 +251,13 @@ Enter `selection.driver.start` once if present. The checked wrapper supplies the
 Apply the allowed target differences and result rules. Drain after success or an accepted failure. On the first unhandled main, task or end error close pending main and remaining tasks. No later acceptance cancels shutdown. End remaining handlers. Repeat that policy for new work from any end until both sets are empty. Retire one registration at a time. Service work started by its end before retiring the next. Keep the uncaught hook until other work ends. Keep services live throughout. Explicit exit bypasses this loop.
 
 At a library boundary take a caller executor exactly when required. After eager polling a started handle can escape only if the incoming loans have ended. Give the host an explicit fallible close.
+
+When the library hands out a task root (`selection.outside.taskRoot()`), export
+`tsonic_driver::independent(task, &executor)`. The client may await in its own chain or give the
+owned task to this entry. The entry returns the task or a failure. Use the selected frame and
+the same retention operation as a stored call, with the independent flag set. Admit a pending
+root once. A ready task needs no registration. The same handle still owns completion and close.
+Emit private retention, background transfer and cancellation helpers only where called.
 
 If the checked frame needs an input loan after suspension, export a Rust future tied to its backing. Run the body only in the client's poll. A child started inside that poll inherits the same restriction. Record one owner link per affected registration. A ready child queues its id with that owner and wakes the client. Run ready children only in the client's next poll. A checked background transfer detaches its subtree. Independent work then runs on the loop.
 
@@ -281,7 +286,7 @@ Pin the native future before polling. Keep a single owned active frame and regis
 
 ## 14. Application and worker entry
 
-[Part 7](07-command.md#10-driver-inputs) supplies checked driver inputs. Use a direct call to the selected synchronous wrapper. The package drives main and background work. Preserve the checked native failure, mark an offer through the selected claim and route an unobserved failure once via uncaught. Close outstanding work on terminal failure. No generated scheduler or second shutdown pass.
+[Part 7](07-command.md#10-driver-inputs) supplies checked driver inputs. Use a direct call to the selected synchronous wrapper. The package drives main and background work. Preserve the checked native failure, mark an offer through the selected claim and let the common frame offer an unobserved failure once. Close outstanding work on terminal failure. No generated scheduler or second shutdown pass.
 
 The selected fresh input is already an owned job. Call it once after acceptance. The selected body determines whether it creates its own executor. A plain job is a direct transfer where there is no launch input. A library has no application start. Preserve declared ABI and hidden argument positions through every adapter.
 
@@ -290,6 +295,31 @@ The selected fresh input is already an owned job. Call it once after acceptance.
 Use Pin::as_mut(&mut future) at the initial poll as at resume.
 This borrows the pinned future alone. The installed suspension
 check locates that poll before admission to the executor.
+
+One [root](../../../shared/design/hld/writers.md#pending-frames)
+owns the selected frame registration. It holds the typed Rust future,
+the close path and the current result on its owner. Only the wake right
+can travel to a notifying thread. Poll each child through its parent's
+Context. A read of an already available child needs no admission.
+A pending leaf records readiness before it invokes wake. A poll returns
+true on completion, false on a local wait or null on a foreign wait.
+Report this anew on every poll. Register launched main and background
+without an independent claim. Register work escaping to an independent
+caller with a claim. Retire before ending and offer unread failure once.
+
+In `runtime/async/task.rs` keep one owner-local future, result and
+waiting parent waker. Use Rust's `Wake` for notification. The notifier
+contains only the checked Send action, serialized for concurrent wakes.
+Take it out on retirement. No reference to the owner, frame, executor
+or payload may reach a foreign thread. The package queues polls and
+owns cancellation. Poll and end return failures to the package for its
+single offer. Do not enter a second loop on call, wait, close or detach.
+
+A future that must keep the hidden caller executor across a wait
+holds a native reference to the same slot table, as in
+[platform part 10](../../../../libs/platform/rust/design/LLD.md#10-executor-roles-and-system-calls).
+Keep the reference on the owner. Do not extend an input lifetime or
+clone a source argument. Only the driver closes the executor.
 
 In an installed application, begin a stored task at Call as in §3.
 In printer/frame.ts pin the future once and poll immediately through
@@ -324,9 +354,51 @@ task running. A stop action holds no result or frame. It may end
 only its live registration, once. Use common's serialization with
 an active poll. Never reuse a ticket on another owner.
 
+Both an explicit `task.background` call and a Background statement take
+the same path. Before the handoff, retire an earlier retained root and
+revoke its wake. Keep its pinned child or completed outcome. Admit the
+detached root once with independent false. Move the selected frame's
+ordinary stop value back to the caller. A statement ends that value
+unused. Only a retained child needs to erase the stop into its own
+close path. Keep the wake right separate in both cases. A failed
+admission closes the child and a failing close takes precedence.
+
+In tree/driver, emit/adapters/driver and printer/driver, keep one local
+reference to the runtime slot in each poll, end and delivery action.
+An erased action allocates that reference once. Its call borrows the
+concrete value for this invocation and its release owns the same type.
+A stored future owns a clone of the local executor handle whenever its
+body takes the caller. Direct calls and adapters pass that clone. The
+async body lends it to ordinary calls and ends it with its frame.
+On refused admission of a bare statement report the final error with
+true through the selected report entry after cleanup.
+
+In the writer bind frame and install by their selected instances. Obtain
+the action types from their inputs and results, and stop and wake from
+the checked field positions. Generate only the selected adapters at crate
+scope. Use each callable's invocation and end conventions separately.
+A native completion maps only a delivered value. Propagate a failure or
+close without running that conversion. Use the same eager start and
+owner path for async calls through a function value or interface.
+
+At a reached Call returning an owned task use selection.index.retainsTask(body, operation).
+An immediate await, forwarding call or Background needs no extra admission at Call. If the call
+retains a pending task without a root, admit it once with independent false. On a later await,
+retire its notification and registration before polling the same pin with the parent's context.
+Retirement for transfer leaves the future alive. End it on close, including cancellation during
+a poll. Keep the separate subscription cancel right until delivery or close. Forwarding a task
+never replaces a root or calls a subscription a second time.
+
+In an installed application the owner slot carries either a pending pin, a pending delivery
+or an outcome. A detached ready outcome runs on a queued package turn. On a detached pending
+frame the same completion path owns disposal. On package shutdown revoke wake before the close
+poll. After completing a poll keep no mutable borrow while notifying a waiter or invoking an
+end. Test normal retirement, a wake posted during a poll, transfer to an awaiting parent,
+detaching both before and after completion, and cancelling an outstanding subscription.
+
 For each checked `task.suspend` external use its own id and caller effect. Move registration into the call once. Supply the optional predicate only where selected. The completion consumes its result into the owner slot. Store the stop action supplied by registration on the frame. Revoke on close before releasing the backing. A late signal has no right to deliver another result. If registration fails, run cleanup of transferred and pending inputs according to the checked route before propagating.
 
-Use `emit/control/suspend` for the checked wait and `printer/frame` for the typed pin and delivery. Invocation, release and failure use their own selection answers. `task.uncaught` uses the selected external. Preserve the same owner through the entire registration, including an immediate delivery.
+Use `emit/control/suspend` for the checked wait and `printer/frame` for the typed pin and delivery. Invocation, release and failure use their own selection answers. The package offers an unobserved failure when it retires the frame. Preserve the same owner through the entire registration, including an immediate delivery.
 
 Check both overloads, the reached driver entries and the generated
 delivery in test/command/host-graph.test.mjs. Run the six common
@@ -376,3 +448,171 @@ end displaces the result and runs its end before publishing the resulting failur
 An external worker call consumes the prepared once-only job at its checked input. Preserve the original outcome and release requirement, including for void. A failure before acceptance consumes the unused job through its end exactly once and never calls it. After acceptance the worker owns the invocation. A join consumes the handle and transfers the result once. Handle release without a join follows the library's checked detach path.
 
 Exercise rejection, completion before return from submission, late failure, cancellation and a job whose only demand for an executor comes from a captured end. The caller keeps no residual claim. Thread slots retire at thread exit and executor slots at executor shutdown, each in reverse publication order.
+
+The direct consumer and the cursor share the declarations chosen by
+Rounds.locals. In the cursor emit them inside the loop at the beginning
+of every round. A new item and its local copies are initialized once
+there, just as on entry to the consumer callback. Keep the sequence
+itself outside the loop.
+
+At a public waiting entry always convert delivery into a fallible task handle. The installed path
+uses the same initial poll and release policy as an internal start. Its hidden executor input is a
+loan at the public boundary. Retain the same executor inside a future that needs it. A native receiver
+callback takes the executor reference after source inputs and before the result conversion. Count and
+validate this reference separately from the arguments the source declared.
+
+Use the checked arrow form at a native callback too. Hold the concrete function in the native closure
+until its last use. A consuming adapter takes it once. An uncalled closure still releases its owner.
+A bare background statement can discard a task of any result type. The pending frame owns the release
+of that result. The driver does not convert it to a void future.
+
+### One executor for native clients
+
+There is one task representation. A public host entry needing an executor takes its caller's
+selected executor. A waiting entry eagerly polls the same pinned frame that an internal call uses.
+Transfer the frame on await and retire an existing registration before moving its poll right.
+When no call or end requires an executor, no hidden parameter is necessary. There is no ambient
+host loop, implicit current owner or alternative scheduling route. Process entry converts only the
+checked launch result to exit status. Tests own their native waits and drive the checked test frame.
+Keep traversal as the direct sequence protocol.
+
+## 17. Callable and concurrent owners
+
+This table completes the 1,852 openings measured in
+[part 3 §15](03-loans-and-releases.md#15-removing-raw-operations-from-ordinary-output).
+It accounts for 468. A change of signature removes the raw obligation
+from all its ordinary callers, including installations and cleanup.
+Keep library code, generated callers and runtime support under their
+own respective owners.
+
+| Current use | Blocks | Safe form or decision |
+| --- | ---: | --- |
+| Guard construction, dereference and mutable dereference | 166 | The granted guard owns the lock interval. Reborrow through the guard for the selected field. |
+| Mutex lock | 64 | Borrow the actual mutex. Return the typed guard tied to that borrow, preserving the selected failure and contention semantics. |
+| Local and atomic shared handles | 89 | Borrow from the live strong handle. Carry that borrow through results. Upgrade a weak right only at the selected operation. |
+| Function construction, environment, invocation | 44 | Use the typed cases below for ten constructions, nine capture accesses (one feeds a handle dereference) and twenty-five invocations. |
+| Allocation header, value, take and release | 92 | Preserve the separate header and payload lifetimes. Decide the exact allocation requirements below. |
+| Process or executor reservation and publication | 12 | Six typed reservations and six consuming publications. Bind the payload type and owner at reservation. |
+| Native lock leave | 1 | End the actual guard once at the prescribed release. |
+
+### Lowering and lifetime
+
+1. Use [part 4 §6](04-functions.md#6-function-values) for the whole
+   callable signature. A function without an environment uses a safe
+   `fn`. Pass a local closure with its actual lifetime and capture modes.
+   A stored callable owns its typed environment. Use an enum for closed
+   alternatives, or a typed trait object for the declared open interface.
+   The invocation takes the selected shared, exclusive or consuming
+   receiver. The environment and call function cannot be substituted
+   independently. Move prepared captures exactly once. Preserve both
+   the uncalled end and the body end under §16. A recursive group uses
+   the same owned walk as part 3. No erased environment pointer, unsafe
+   function type, raw end callback or independent release stack remains.
+2. Keep a movable pending handle separate from the pinned future. Use
+   `Box::pin` for an escaping future, a local pin for the proven local
+   interval and `Pin::as_mut` when polling. Keep suspended locals in
+   their owning future or in a typed frame. For a delayed place retain
+   the saved selection and backing from part 3. Do not introduce an
+   independent reference into the same movable frame. Deliver a pending
+   item by taking its typed slot. Keep the guarded take, wake withdrawal,
+   child close and failure precedence of §§6 and 15 on every route.
+3. For an ordinary mutex the standard guard travels with the protected
+   data. Transfer it through a condition wait and recover the guard on
+   return. Preserve the library's failure result and reentry policy.
+   Project the protected field through that guard. Do not store an
+   erased guard with an invented lifetime in the lock. A guard local
+   to one thread cannot become the wake right or cross a thread handoff.
+   When a guard has an external owner, tie it to that owner's actual
+   lifetime. When the handle owns its own backing, first try a scoped
+   borrow or the checked owner plus a saved selection. Preserve a lock
+   required across a wait. Dropping it and locking again changes the
+   observable exclusion interval.
+4. Use native `Rc`, `Arc` and their weak or unique operations only
+   where the library contract permits those representations. Keep the
+   library's allocation identity, count behavior, final strong end,
+   weak lifetime and observable allocation failure. A native
+   `try_unwrap` is suitable only for a proven last strong transfer with
+   the same semantics. Do not add a second counter to implement an
+   existing one. Require actual `Send` and `Sync` at the handoff for
+   the concrete fields, trait object and result. The only part sent for
+   a local task is its wake right. Derive bounds from storage. Remove
+   unconditional and conditional unsafe marker implementations.
+5. Keep an owner's registration as a typed occupied or vacant entry
+   through all transitions. Publish consumes the corresponding live
+   reservation. On refusal, release the unpublished owner once. A
+   duplicate or stale ticket cannot take a later occupant. An erased
+   process slot can use a checked type identity for an owned static
+   value. Keep nonstatic or thread-local payloads under their actual
+   owner. Never cast the same integer key to an unchecked payload type.
+
+### Cases to return to core
+
+The 92 allocation operations are 19 header reads, 25 payload reads,
+24 takes and 24 final releases. A copied address alone gives Rust no
+proof of either lifetime. If the required representation keeps a
+separately managed header live after taking the payload, give core one
+specific case per needed operation with the count transition, remaining
+loans, allocator and failure path. A copied identity is never an
+independent right to take or free. A reservation whose ABI must store a
+type-erased address needs a separate proof for publication and retirement.
+A lock that must retain a guard borrowing its own movable owner needs a
+concrete lifetime decision if a scoped safe representation cannot keep
+the full interval. Show which source observation rules out the safe
+alternative. Refer any remaining claim for a marker implementation to
+core with the concrete type and thread invariant. No new exception is
+granted here. Continue to admit the source operation. Never add a
+blanket implementation or a safe entry accepting unproved identities.
+
+### Order and completion
+
+Apply the changes by responsibility in one implementation batch.
+Before accepting a safe form that adds an allocation or measurable time
+on a hot path, report the two measurements for the same program and
+inputs under the same build settings. Use the measurement method in
+`rust-decisions.md` (rows 21, 10 and 13). Compare occupied and vacant
+entries separately, a saved index
+against an address, and a callable trait object against the current
+form. Record time and allocation counts for both sides and verify equal
+results, failure and cleanup order. A cost difference alone grants no
+permission to use an unsafe operation.
+
+1. Select the place, backing, lifetime, storage and callable forms
+   first. Change definitions and users together. Retire the printer's
+   broad unsafe flags for ordinary expressions, declarations and calls.
+2. Finish construction, replacement and release with the same forms.
+   Replace the erased recursive walk and callback storage. Then carry
+   the typed owners through suspension, invocation, close and transfer.
+3. Resolve the storage and native cases with the proof owner. Isolate
+   only the individually approved instructions as siblings. Every safe
+   generated and runtime tree starts with `#![forbid(unsafe_code)]`.
+   A wholly safe crate starts there too. Keep the permanent approvals
+   and the open inventory separate.
+4. Check the entire batch. In the reference output also account for 167
+   unsafe function occurrences (145 direct, seven closure bodies,
+   seven function types and eight release steps) and 21 unsafe impls
+   (eight steps, eight Send and five Sync). These are additional syntax
+   forms, not extra blocks. Check raw types and address expressions even
+   if the lint would allow them. In the same program the starting counts
+   are 1,092 const and 425 mutable pointer types and 594 const and 352
+   mutable raw borrows.
+
+The source inventory at this measurement has 312 open lines. Account
+for each line once. Runtime owns 193 (function 63, steps 52, space 19,
+slice 18, place 14, block 12, machine 12 and releases 3). The writer
+owns 65 (44 place, release and representation lines and 21 in routine,
+driver, frame, module and types). The reader packages own 22 (memory
+8 and pointers 14). Test fixtures and assertions own 32, including 16
+in the native callback fixture. Replace assertions for superseded forms
+with assertions on the corresponding safe form. Keep negative fixtures
+and their exact refusal. A row leaves the open list only with its use
+gone or a matching independent approval.
+
+Compile the actual safe trees including macro expansions in debug and
+release. Include the channel queue, its asynchronous, blocking and
+worker variants, atomic workers, broadcast, publication, mutex workers
+and scoped condition. Keep binding, packed and wide at zero. Exercise
+close while a grant is live, a failed installation, last-strong release
+with a surviving weak right, repeated and abandoned callbacks, and deep
+recursive release after failure. Verify order, counts, output and
+failure sites. An unlisted operation, a missing forbidden root or an
+attempt to weaken the lint fails the check.

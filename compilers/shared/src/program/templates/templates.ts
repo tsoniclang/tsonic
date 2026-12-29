@@ -1,3 +1,5 @@
+import type { DriverSource } from "../../source/project.js";
+import { wrapper } from "../applications/entries.js";
 import type { NodeId } from "../../syntax/nodes/node.js";
 import { Requests } from "./requests.js";
 import { Sources } from "./sources.js";
@@ -18,8 +20,7 @@ import type { Headers } from "../../signatures/contracts/completed.js";
 import type { Effects } from "../../verify/effects/effects.js";
 import { Demands } from "../../verify/places/demands.js";
 import { Callers } from "../../verify/effects/callers.js";
-import { Runner, Threads } from "../../verify/obligations/threads.js";
-import type { Span } from "../../source/span.js";
+import { Runner, Threads, type ThreadTie } from "../../verify/obligations/threads.js";
 import { Demand, demandProof } from "../applications/demand.js";
 import { contained, Groups } from "./groups.js";
 import { Expansion, Shared } from "../applications/instantiate.js";
@@ -41,10 +42,10 @@ class ProofWork {
 }
 
 export class Reach {
-    readonly reason: Span | null;
+    readonly reason: ThreadTie | null;
     readonly calls: IdList<InstanceKey>;
 
-    constructor(reason: Span | null, calls: owned<IdList<InstanceKey>>) {
+    constructor(reason: ThreadTie | null, calls: owned<IdList<InstanceKey>>) {
         this.reason = reason;
         this.calls = move(calls);
     }
@@ -86,7 +87,7 @@ export class Proof {
 
     // What ties this body, and the declared functions that it calls. The body of an arrow belongs to its function.
     reach(start: BodyId): Reach {
-        let reason: Span | null = null;
+        let reason: ThreadTie | null = null;
         let calls = new IdList<InstanceKey>();
         let seen = new PairIndex();
         let pending = createList<BodyId>();
@@ -286,11 +287,13 @@ export class Proof {
 }
 
 export class Templates {
+    private readonly driver: DriverSource | null;
     private groups: Arena<Proof>;
     private owners: PairIndex;
     sources: Sources;
 
-    constructor() {
+    constructor(driver: DriverSource | null) {
+        this.driver = driver;
         this.groups = new Arena<Proof>();
         this.owners = new PairIndex();
         this.sources = new Sources();
@@ -314,6 +317,16 @@ export class Templates {
     private verify(this: mut<Templates>, headers: mut<Headers>, group: mut<Demand>, reports: mut<Reports>): boolean {
         if (group.count() === 0) {
             return true;
+        }
+        // Instance numbers belong to one demand. Specialization relocates
+        // this ordinary call along with the other calls in the template.
+        const driver = this.driver;
+        if (driver !== null) {
+            const plain = wrapper(driver.key, "plain", headers, group, reports);
+            if (plain === null) {
+                return false;
+            }
+            group.plainJob = plain;
         }
         let proof = new Proof();
         let representatives = new ProofWork();

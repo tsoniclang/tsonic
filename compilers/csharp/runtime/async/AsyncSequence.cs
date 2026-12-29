@@ -14,7 +14,12 @@ internal class Producer<T, Policy> : Execution<Unit, PlainItems<Unit>>, Source<T
     public Flow Worker => this;
     internal override bool Available => offered || Ready;
 
-    internal Producer() => park = new Park(this);
+    private readonly Policy policy;
+    internal Producer(Policy policy = default)
+    {
+        this.policy = policy;
+        park = new Park(this);
+    }
 
     internal Cursor<T> Start(Task<Unit> body)
     {
@@ -53,7 +58,6 @@ internal class Producer<T, Policy> : Execution<Unit, PlainItems<Unit>>, Source<T
         internal Park(Producer<T, Policy> producer) : base(producer) => this.producer = producer;
         public Park GetAwaiter() => this;
         public bool IsCompleted => false;
-        protected override void Register() {}
 
         public void GetResult()
         {
@@ -63,7 +67,7 @@ internal class Producer<T, Policy> : Execution<Unit, PlainItems<Unit>>, Source<T
                 producer.offered = false;
                 var unread = producer.item;
                 producer.item = default;
-                try { Policy.End(ref unread); }
+                try { producer.policy.Release(ref unread); }
                 catch (Fault error) { throw new Closed(error); }
             }
             throw new Closed();
@@ -164,7 +168,7 @@ internal sealed class Advance<T> : Gate where T : struct
 
     public Advance<T> GetAwaiter() => this;
     public bool IsCompleted => child.Available;
-    protected override void Register() => child.Listen(Signal);
+    internal override Flow Child => child;
 
     protected override Flow TakeOutstanding()
     {

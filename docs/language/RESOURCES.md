@@ -89,8 +89,12 @@ When a closure owns a view whose hook may read its backing, releasing
 the environment also needs that backing. Preserve this requirement through
 later moves of the closure and replacement of the owning slot.
 
-A chain of any length can be released: the release of a type that can
-contain itself uses no native stack that grows with the depth. Order, exactly
+A chain of any length through fields, list elements, unions, interface values
+and captures can be released: these releases use no native stack that grows
+with the depth. A `@drop` method is ordinary code. When it ends an owner whose
+own `@drop` does the same, each level is a nested call and the depth is limited
+by the stack of the platform. This applies to a class of a library as to any
+other class, for example to `Rc` and `Map` from `common:`. Order, exactly
 once and errors are those of nested releases. Closing a task or a sequence is
 a call: a chain of tasks in which each one waits for the next is as long as the
 stack allows. What happens to the program beyond that belongs to the platform.
@@ -485,7 +489,7 @@ owns any result that was prepared but not delivered.
 
 At every possible suspension, including an await that may complete immediately:
 
-1. Determine continuation and cleanup liveness. Reject live synchronous guards and unprotected loans, including those in captures and views. A dead trivial view needs no frame slot. A guard remains live until released. Apply the [four conditions for a predicate wait](LANGUAGE.md#waiting-for-a-predicate) to every incoming grant. Keep the backing and required rights through every resume and close, including cleanup-only uses.
+1. Determine continuation and cleanup liveness. Reject live synchronous guards and unprotected loans, including those in captures and views. A dead trivial view needs no frame slot. A guard remains live until released. Apply the [four conditions for loans across suspension](OWNERSHIP.md#loans-across-suspension) to every incoming grant. Keep the backing and required rights through every resume and close, including cleanup-only uses.
    A completed left operand can still be needed by a binary operation
    whose right operand suspends. A scalar observation is a value. An
    identity comparison needs the observed object to remain live.

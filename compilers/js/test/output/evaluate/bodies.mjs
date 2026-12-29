@@ -7,6 +7,7 @@ const variable = type => "v" + type;
 const width = type => Number(type.match(/\d+/)[0]);
 
 const common = `
+    import { reference, drop } from "lang:classes";
     class Log {
         stop:int32; counted:int32; items:int32[4096];
         longCount:int32; longs:uint64[512]; floatCount:int32; floats:float64[512];
@@ -36,7 +37,7 @@ const common = `
         @drop end(this:mut<Owner>):void {this.number=0;}
     }
     type Pair={first:Owner,second:Owner};
-    function consume(it:owned<Owner>, n:int32):int32 { return checked(it.number+n); }
+    function consume(it:owned<Owner>, n:int32):int32 { return it.number+n; }
     class Reporter {
         destination:mut<int32>; n:int32;
         constructor(d:mut<int32>, n:int32) {this.destination=d;this.n=n;}
@@ -94,10 +95,6 @@ class Mixed extends Writer {
     count(name) {
         this.used.set(name, (this.used.get(name) ?? 0) + 1);
     }
-    checked(value) {
-        return this.pick(2) ? "checked(" + value + ")" : value;
-    }
-
     number(type) {
         if (floats.includes(type)) {
             const f = this.one([
@@ -127,7 +124,7 @@ class Mixed extends Writer {
         return (
             fields.join("\n") +
             `
-            let p:Point={x:i,y:j}; let line=copy(shape); let word:string="雪";
+            let p:Point={x:i,y:j}; let line=shape.clone(); let word:string="雪";
             let small=comptime(known); let large=comptime(zeros); let chosen:Choice=null;
             let a=new Node(l); let b=new Node(k); let truth:boolean=i===j;
         `
@@ -169,17 +166,7 @@ class Mixed extends Writer {
         const op = this.one(["+", "-", "*", "/", "%", ...(whole ? ["&", "|", "^", "<<", ">>"] : [])]);
         const right = op.length === 2 ? "vuint32" : "right";
         const value = left + " " + op + " " + right;
-        return (
-            "const right:" +
-            type +
-            "=" +
-            this.number(type) +
-            ";" +
-            left +
-            "=" +
-            (whole && ["+", "-", "*", "/", "%"].includes(op) ? this.checked(value) : value) +
-            ";"
-        );
+        return "const right:" + type + "=" + this.number(type) + ";" + left + "=" + value + ";";
     }
 
     update() {
@@ -191,15 +178,14 @@ class Mixed extends Writer {
         const type = this.one(numbers),
             name = variable(type);
         const op = this.one(floats.includes(type) ? ["+", "-"] : ["+", "-", "~"]);
-        return name + "=" + (integers.includes(type) && op === "-" ? this.checked(op + name) : op + name) + ";";
+        return name + "=" + op + name + ";";
     }
 
     conversion() {
         const to = this.one(numbers),
             from = this.one(numbers),
             value = to + "(" + this.operand(from) + ")";
-        const checked = to !== from && integers.includes(to) && integers.includes(from);
-        return variable(to) + "=" + (checked ? this.checked(value) : value) + ";";
+        return variable(to) + "=" + value + ";";
     }
 
     comparison() {
@@ -212,7 +198,7 @@ class Mixed extends Writer {
     }
 
     objects() {
-        return "p=copy(line.from); line.from.x+=1; line.to=copy(p); note(log,p.x);";
+        return "p=line.from.clone(); line.from.x+=1; line.to=p.clone(); note(log,p.x);";
     }
     loan() {
         return "let v:mut<int32>=at(small,vuint32%5); v+=vint32; note(log,v);";
@@ -229,7 +215,7 @@ class Mixed extends Writer {
         return "chosen=" + this.one(["i", "word", "null"]) + "; note(log,choice(chosen));";
     }
     constants() {
-        return "small=comptime(known); large=comptime(zeros); line=copy(shape); note(log,large[11]);";
+        return "small=comptime(known); large=comptime(zeros); line=shape.clone(); note(log,large[11]);";
     }
     texts() {
         return 'word=word+"ß";truth=word==="雪ß";note(log,truth?1:2);';
@@ -244,7 +230,9 @@ class Mixed extends Writer {
         const op = this.one(["+", "-", "*"]);
         return (
             "let act=(n:int32):int32=>{vint32=" +
-            this.checked("vint32" + op + "n") +
+            "vint32" +
+            op +
+            "n" +
             ";note(log,vint32);return vint32;};act(i);act(j);"
         );
     }
@@ -283,7 +271,7 @@ class Mixed extends Writer {
         return (
             "let mark:int32=0;try{const r=new Reporter(mark," +
             ++this.tick +
-            ");checked(i+2147483647);}finally{note(log,mark);}"
+            ");const result:int32=1/(i>0?0:1);}finally{note(log,mark);}"
         );
     }
     acquire(name) {

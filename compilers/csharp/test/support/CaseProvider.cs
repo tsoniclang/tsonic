@@ -11,7 +11,12 @@ internal static class CaseProvider
     private static readonly List<int> log = new();
     private static readonly Dictionary<string, object?> values = new();
 
-    internal static async Task later() => await Task.Yield();
+    internal static Task later()
+    {
+        var turn = new TaskCompletionSource();
+        CaseFrames.Next(turn.SetResult);
+        return turn.Task;
+    }
     internal struct Tx { internal int id; }
     internal static void reset(ref Tx tx) => tx.id++;
     internal static (int, string?) point(int x) => (x, null);

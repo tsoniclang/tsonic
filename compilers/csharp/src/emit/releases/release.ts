@@ -66,7 +66,8 @@ function remaining(plan: Plan, work: EndRemaining, routine: mut<Routine>): void 
         if (!is<Call>(op)) {
             throw new Error("Range needs a collection call");
         }
-        let step = call(plan.shapes, rows, op, routine, plan.choices);
+        const target = plan.shapes.selected.index.target(routine.method, live.bounds, op);
+        let step = call(plan, op, target, routine);
         if (step === null) {
             throw new Error("Missing detached collection operation");
         }
@@ -93,7 +94,7 @@ export function performs(plan: Plan, id: ActionId, routine: Routine): boolean {
         return false;
     }
     const root = base(plan.code.body, step.place);
-    if (root !== null && routine.lent.has(root.position)) {
+    if (root !== null && routine.lent.contains(root.position)) {
         return false;
     }
     const slot = whole(plan.code.body, step.place);
@@ -101,7 +102,7 @@ export function performs(plan: Plan, id: ActionId, routine: Routine): boolean {
         return true;
     }
     const home = routine.slots[slot.position].type;
-    return home.listForm.isEmpty && !home.plainCollection();
+    return home.listForm.isEmpty() && !home.plainCollection();
 }
 
 function workAt(plan: Plan, id: ActionId, replace: StartId | null, routine: mut<Routine>): void {
@@ -117,7 +118,7 @@ function workAt(plan: Plan, id: ActionId, replace: StartId | null, routine: mut<
         if (place === null) {
             throw new Error("A release needs an address");
         }
-        if (!place.constant && routine.lent.has(place.slot)) {
+        if (!place.constant && routine.lent.contains(place.slot)) {
             return;
         }
         stepRelease(steps, step.type, place, routine, null);
@@ -129,7 +130,7 @@ function workAt(plan: Plan, id: ActionId, replace: StartId | null, routine: mut<
             stepRelease(steps, result.type, new Reference(result.slot.position), routine, null);
         }
     } else if (is<Install>(work)) {
-        if (plan.placement.stores.has(work.write.position)) {
+        if (plan.placement.stores.contains(work.write.position)) {
             return;
         }
         if (plan.prefixes.install(plan.shapes, plan.code, work, routine)) {

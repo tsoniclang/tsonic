@@ -10,7 +10,7 @@ import {
     type uint32,
 } from "../../platform/core.js";
 import { routineMethod } from "../../syntax/tokens/declaration-roles.js";
-import { Routine, Field } from "../../syntax/nodes/declaration.js";
+import { Contract, Routine, Field } from "../../syntax/nodes/declaration.js";
 import { chargeRelation } from "../../diagnostics/dimensions.js";
 import {
     kindChar,
@@ -66,6 +66,58 @@ export class ThreadClaim implements ImplicitlyCopyable {
         this.site = site;
         this.type = type;
         this.capability = capability;
+    }
+}
+
+// The premises fixed by the type itself. Only a structural class still needs
+// a field schema during checking or its instantiated layout during publication.
+export class ThreadParts {
+    readonly count: uint32 | null;
+    private readonly types: borrow<Types, types>;
+    private readonly type: TypeId;
+    private readonly capability: ThreadCapability;
+    private readonly promise: borrow<ThreadPromise | null, types>;
+
+    constructor(types: Types, type: TypeId, capability: ThreadCapability) {
+        this.types = types;
+        this.type = type;
+        this.capability = capability;
+        const kind = types.kind(type);
+        const owner = kind.same(kindNominal) ? types.nominalOwner(type) : null;
+        const promise: borrow<ThreadPromise | null> = types.bounds.promise(owner, capability);
+        this.promise = promise;
+        if (promise !== null) {
+            this.count = promise.count();
+        } else if (kind.same(kindUnion) || kind.same(kindRecord)) {
+            this.count = types.partCount(type);
+        } else if (kind.same(kindArray)) {
+            this.count = types.emptyExtent(types.extent(type)) ? 0 : 1;
+        } else if (lengthVaries(kind) || kind.same(kindBlock) || kind.same(kindUnsafeCell)) {
+            this.count = 1;
+        } else {
+            this.count = null;
+        }
+    }
+
+    part(index: uint32): TypeId {
+        const types: borrow<Types> = this.types;
+        const promise: borrow<ThreadPromise | null> = this.promise;
+        if (promise !== null) {
+            return types.argument(this.type, promise.parameter(index));
+        }
+        const kind = types.kind(this.type);
+        return kind.same(kindUnion) || kind.same(kindRecord)
+            ? types.part(this.type, index)
+            : types.argument(this.type, index);
+    }
+
+    requires(index: uint32): ThreadCapability {
+        const promise: borrow<ThreadPromise | null> = this.promise;
+        if (promise !== null) {
+            return promise.capability(index);
+        }
+        const read = this.types.kind(this.type).same(kindRecord) && this.types.fieldAccess(this.type, index).read();
+        return read ? shareable : this.capability;
     }
 }
 
@@ -189,7 +241,9 @@ export class ThreadBounds {
         return move(methods);
     }
 
-    // The type is a class with its own parameters as arguments.
+    // A displaced class with omitted storage promises only the thread capabilities it states.
+    // Preserve each such promise. A target can offer a capability left unstated by that class.
+    // When storage is known the fields still determine the requirements on generic arguments.
     needs(claim: ThreadClaim, reports: mut<Reports>): ThreadNeeds {
         let methods = new IdList<Declaration>();
         let derivation = new Derivation(this.types.nominalOwner(claim.type));
@@ -274,24 +328,16 @@ class Derivation {
         const syntax: borrow<Syntax> = bounds.syntax;
         const annotations: borrow<Annotations> = bounds.annotations;
         const target = types.nominalOwner(demand.type);
-        if (types.bounds.threadBoundClass(target)) {
-            return false;
-        }
-        const promise: borrow<ThreadPromise | null> = types.bounds.promise(target, demand.capability);
-        if (promise !== null) {
-            if (!reports.admitWork(chargeRelation, promise.count(), site)) {
-                return false;
-            }
-            for (let i: uint32 = 0; i < promise.count(); i += 1) {
-                this.demand(demand.receiver, types.argument(demand.type, promise.parameter(i)), promise.capability(i));
-            }
-            return true;
-        }
         const declared = syntax.definition(target.position);
         const contract = syntax.production(declared);
-        if (externalClass(contract) && syntax.outlined(declared)) {
-            this.stated = false;
-            return true;
+        if (syntax.outlined(declared)) {
+            if (types.bounds.statesThread(target, demand.capability)) {
+                return true;
+            }
+            if (externalClass(contract) || (is<Contract>(contract) && contract.hiddenStorage)) {
+                this.stated = false;
+                return true;
+            }
         }
         const stated = crosses(syntax, syntax.definition(target.position), demand.capability);
         if (stated !== null) {
@@ -398,7 +444,25 @@ class Derivation {
             const receiver = demand.receiver;
             const capability = demand.capability;
             const kind = types.kind(type);
-            if (kind.same(kindNominal)) {
+            if (kind.same(kindNominal) && types.bounds.threadBoundClass(types.nominalOwner(type))) {
+                return false;
+            }
+            if (kind.same(kindUnsafeCell) && !capability.send) {
+                return false;
+            }
+            const parts = new ThreadParts(types, type, capability);
+            const count = parts.count;
+            if (count !== null) {
+                if (
+                    (kind.same(kindNominal) || kind.same(kindUnion) || kind.same(kindRecord)) &&
+                    !reports.admitWork(chargeRelation, count, site)
+                ) {
+                    return false;
+                }
+                for (let index: uint32 = 0; index < count; index += 1) {
+                    this.demand(receiver, parts.part(index), parts.requires(index));
+                }
+            } else if (kind.same(kindNominal)) {
                 if (!this.project(bounds, demand, methods, reports, site)) {
                     return false;
                 }
@@ -406,24 +470,6 @@ class Derivation {
                 if (!this.need(types, demand, reports, site)) {
                     return false;
                 }
-            } else if (kind.same(kindUnion) || kind.same(kindRecord)) {
-                const count = types.partCount(type);
-                if (!reports.admitWork(chargeRelation, count, site)) {
-                    return false;
-                }
-                for (let index: uint32 = 0; index < count; index += 1) {
-                    const read = kind.same(kindRecord) && types.fieldAccess(type, index).read();
-                    this.demand(receiver, types.part(type, index), read ? shareable : capability);
-                }
-            } else if (kind.same(kindArray)) {
-                if (!types.emptyExtent(types.extent(type))) {
-                    this.demand(receiver, types.argument(type, 0), capability);
-                }
-            } else if (lengthVaries(kind) || kind.same(kindBlock) || kind.same(kindUnsafeCell)) {
-                if (kind.same(kindUnsafeCell) && !capability.send) {
-                    return false;
-                }
-                this.demand(receiver, types.argument(type, 0), capability);
             } else if (kind.same(kindCallable) || kind.same(kindInterface)) {
                 if (!types.threadQualified(type, capability)) {
                     return false;

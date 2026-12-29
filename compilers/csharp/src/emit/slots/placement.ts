@@ -1,6 +1,6 @@
-import { MachineTarget, machineFails, ErrorAction, NativeError } from "@core/operations/machine";
+import { MachineTarget, ErrorAction, errorNativeError } from "@core/operations/machine";
 import { Id } from "@base/identity/id";
-import { BuiltInTarget, Call } from "@core/operations/call";
+import { Call } from "@core/operations/call";
 import { Arithmetic, Bound } from "@core/operations/compute";
 import { Choose } from "@core/operations/control";
 import type { OperationId } from "@core/operations/operation";
@@ -9,7 +9,7 @@ import { Write } from "@core/operations/transfer";
 import { isResult, type Slot } from "@core/storage/slot";
 import { opPower } from "@syntax/tokens/operators";
 import { floating } from "@types/domains/domains";
-import { Binary, Cast, Invoke, NumericCall, Reference, type Expression } from "../../tree/expression.js";
+import { Cast, Invoke, NumericCall, Reference, type Expression } from "../../tree/expression.js";
 import { Assign, Line } from "../../tree/statement.js";
 import type { Routine } from "../../tree/routine.js";
 import { transfer } from "../operations/transfer.js";
@@ -19,11 +19,16 @@ import type { Plan } from "./plan.js";
 export function location(plan: Plan, id: OperationId): Line {
     const site = plan.program.site(plan.code.body.row(id).origin);
     const module = plan.program.module(site.module);
-    if (module.language()) {
+    const driver = plan.program.driverRoots;
+    const entry = driver.start ?? driver.install ?? driver.frame ?? driver.report;
+    if (
+        module.language() ||
+        (entry !== null && site.module.position === plan.program.instance(entry).module.position)
+    ) {
         return new Line("", 1, 1, id.position);
     }
     const root = plan.sourceRoot;
-    const path = root.isEmpty ? "" : module.path.startsWith("/") ? module.path : root + module.path;
+    const path = root.isEmpty() ? "" : module.path.startsWith("/") ? module.path : root + module.path;
     const position = plan.program.position(site.module, site.start);
     return new Line(path, position.line + 1, position.column + 1, id.position);
 }
@@ -47,7 +52,7 @@ export function predicate(plan: Plan, id: OperationId, choice: Choose): Expressi
 
 // A propagated failure has no local site. A checked operation does, even
 // when its only failing path is enabled by the target's test setting.
-function checks(plan: Plan, id: OperationId, value: Expression): boolean {
+function checks(plan: Plan, body: uint32, id: OperationId, value: Expression): boolean {
     const op = plan.code.body.row(id).operation;
     if (is<Bound>(op)) {
         return op.check(plan.test);
@@ -56,18 +61,15 @@ function checks(plan: Plan, id: OperationId, value: Expression): boolean {
         return op.fails;
     }
     if (is<Call>(op)) {
-        const target = op.target;
+        const target = plan.shapes.selected.index.target(body, id, op);
         if (is<MachineTarget>(target)) {
             const action = target.operation;
-            return machineFails(action, op.inputs.count) || (is<ErrorAction>(action) && is<NativeError>(action.action));
+            return plan.code.fails(id) || (is<ErrorAction>(action) && errorNativeError.same(action.action));
         }
-        return is<BuiltInTarget>(target) && target.operation.fails(op.inputs.count);
+        return false;
     }
     if (is<Cast>(value)) {
-        return value.exact;
-    }
-    if (is<Binary>(value)) {
-        return value.exact || value.position;
+        return value.truncating;
     }
     return is<NumericCall>(value) && is<Arithmetic>(op) && !(op.operator.same(opPower) && floating(op.domain));
 }
@@ -80,11 +82,14 @@ export function emitValue(plan: Plan, id: OperationId, routine: mut<Routine>, it
     }
     if (is<Invoke>(item.value)) {
         item.value.operation = id.position;
+        if (is<Call>(plan.code.body.row(id).operation)) {
+            item.value.retainsTask = plan.shapes.selected.index.retainsTask(routine.method, id);
+        }
     }
     item.fails = plan.code.fails(id);
-    if (checks(plan, id, item.value)) {
-        item.site = routine.sites.count;
-        routine.sites.add(location(plan, id));
+    if (checks(plan, routine.method, id, item.value)) {
+        item.site = routine.sites.len();
+        routine.sites.push(location(plan, id));
     }
     routine.add(move(item));
 }

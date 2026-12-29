@@ -45,7 +45,6 @@ import { infallible } from "../releases/handler.js";
 import type { Plan } from "../slots/plan.js";
 import { outstanding, release, throwsNative } from "../releases/release.js";
 import type { Source } from "../frame/source.js";
-import { typeOf1 } from "../types/typing.js";
 
 // The alternatives of one site. A suspension selects its own close, including its outstanding child.
 function departures(code: Verified, operation: OperationId, way: EdgeWay | null): IdList<Start> {
@@ -776,7 +775,7 @@ function wayVariable(frame: mut<Frame>, lasting: boolean): ExpressionId {
 
 function errorVariable(frame: mut<Frame>, lasting: boolean): ExpressionId {
     const failed = frame.link.runtimeType(runtimeFailure);
-    const type = typeOf1(frame.link, intrinsicOptional, failed);
+    const type = frame.link.typeOf1(intrinsicOptional, failed);
     const none = frame.link.tree.expressions.add(absent);
     const field = lasting ? frame.field("error", type, none) : null;
     const row = frame.link.tree.bindings.add(new Binding("error"));

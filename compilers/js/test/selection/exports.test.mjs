@@ -242,5 +242,7 @@ test("an alias selected by name and id is refused on the second request in eithe
         const { request, issue } = api.prepareJavaScript(program, choices);
         assert.equal(request, null);
         assert.deepEqual([issue.position, issue.reason], [1, "Repeated"]);
+        assert.equal(issue.site, null);
+        assert.equal(issue.related, null);
     }
 });

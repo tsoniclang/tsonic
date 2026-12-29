@@ -1,4 +1,5 @@
 // The package and the names that the target has to describe.
+import type { Package } from "../package/files";
 
 // `folder` is that of the package that asks for the name.
 export class Use {
@@ -28,10 +29,24 @@ export class Library {
     }
 }
 
+export class SourceType implements Copy {
+    readonly instance: string;
+    readonly module: string;
+    readonly exported: string;
+
+    constructor(instance: string, module: string, exported: string) {
+        this.instance = instance;
+        this.module = module;
+        this.exported = exported;
+    }
+}
+
 export class Question {
+    private readonly types: borrow<Map<string, SourceType>, types>;
     // The package of the command. A library has neither main nor platform entries.
     readonly folder: string;
     readonly library: boolean;
+    readonly build: boolean;
     readonly uses: Use[];
     // Every name that stands behind a point in the sources.
     readonly members: string[];
@@ -39,16 +54,26 @@ export class Question {
     readonly libraries: Library[];
 
     constructor(
-        folder: string,
-        library: boolean,
+        root: Package,
+        build: boolean,
+        types: Map<string, SourceType>,
         uses: owned<Use[]>,
         members: owned<string[]>,
         libraries: owned<Library[]>,
     ) {
-        this.folder = folder;
-        this.library = library;
+        this.folder = root.folder;
+        this.library = root.library;
+        this.build = build;
+        this.types = types;
         this.uses = move(uses);
         this.members = move(members);
         this.libraries = move(libraries);
+    }
+
+    sourceType(key: string): SourceType {
+        if (!this.types.containsKey(key)) {
+            throw new Error(`Unknown source type request ${key}`);
+        }
+        return this.types[key];
     }
 }

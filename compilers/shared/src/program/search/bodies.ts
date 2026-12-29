@@ -1,3 +1,4 @@
+import type { DriverSource } from "../../source/project.js";
 import type { IdList } from "../../base/identity/list.js";
 import type { Declaration, DeclarationId } from "../../names/declarations/declaration.js";
 import type { Activations } from "./activations.js";
@@ -9,7 +10,7 @@ import { type Roots, type Progress, type Waiting, waitingIn } from "./waiting.js
 import { Arena } from "../../base/identity/arena.js";
 import { Id } from "../../base/identity/id.js";
 import type { Constant } from "../../core/storage/constant.js";
-import { InstanceKey } from "../../core/storage/key.js";
+import { ClosureKey, InstanceKey } from "../../core/storage/key.js";
 import type { Reports } from "../../diagnostics/reports.js";
 import type { GroupCode } from "../../instances/template.js";
 import type { Bindings } from "../../names/resolution/scopes.js";
@@ -24,9 +25,10 @@ import { Bonds } from "../templates/bonds.js";
 import { Demand } from "../applications/demand.js";
 import { contained, Groups } from "../templates/groups.js";
 import { ProgramRows } from "../rows/program.js";
-import { direct, Facts, Pending } from "../applications/pending.js";
+import { direct, Facts, type Group, Pending } from "../applications/pending.js";
 import { Expansion } from "../applications/instantiate.js";
 import { checkRefused } from "../templates/remaining.js";
+import { Sources, ObservedBody } from "../templates/sources.js";
 import { Templates } from "../templates/templates.js";
 import { Workers } from "./workers.js";
 
@@ -57,6 +59,18 @@ function deliver(
 }
 
 export class Bodies {
+    observe(this: mut<Bodies>): void {
+        this.templates.sources.retired = new Arena<Source>();
+        this.templates.sources.applications = new Arena<ObservedBody>();
+    }
+
+    intoSources(this: owned<Bodies>): Sources {
+        const empty = new Sources();
+        const retained = move(this.templates.sources);
+        this.templates.sources = move(empty);
+        return move(retained);
+    }
+
     private pending: Pending;
     // The constants of bodies that are only checked.
     private hidden: Arena<Constant>;
@@ -67,10 +81,10 @@ export class Bodies {
     // The functions and applications that were found wrong. Another group says nothing more about them.
     private wrong: Keys;
 
-    constructor() {
+    constructor(driver: DriverSource | null) {
         this.pending = new Pending();
         this.hidden = new Arena<Constant>();
-        this.templates = new Templates();
+        this.templates = new Templates(driver);
         this.bonds = new Bonds();
         this.evaluated = createList<Applied>();
         this.wrong = new Keys();
@@ -123,6 +137,11 @@ export class Bodies {
                 return false;
             }
             this.blame(key, before, reports);
+            // A failed projection can leave some of the caller's layouts without loan positions.
+            // Collect other requests, but do not publish or verify an incomplete group.
+            if (bodies === null) {
+                sound = false;
+            }
             this.pending.add(first, move(bodies));
         }
         return sound;
@@ -433,17 +452,29 @@ export class Bodies {
         let threads = new Threads();
         this.bonds.apply(threads);
         for (let i: uint32 = 0; i < demand.count(); i += 1) {
-            const open = this.pending.take(i);
-            if (open === null) {
+            const taken = this.pending.take(i);
+            if (taken === null) {
                 continue;
             }
+            let open: Group = move(taken);
             const published = i < this.pending.published;
+            const relocation = move(open.projected.relocation);
+            open.projected.relocation = null;
             const code = groups.check(move(open), published ? rows.constants : this.hidden, demands, threads, reports);
             if (reports.stopped()) {
                 return false;
             }
             if (code === null || !published || reports.findingCount() !== before) {
                 continue;
+            }
+            if (
+                reports.inspecting &&
+                !demand.early &&
+                !demand.key(i).made() &&
+                this.templates.sources.applications !== null
+            ) {
+                const observed = new ObservedBody(i, demand.key(i), demand.header(i).signature, move(relocation), code);
+                this.templates.sources.applications.add(move(observed));
             }
             deliver(bindings, facts, i, move(code), rows);
         }
@@ -455,6 +486,22 @@ export class Bodies {
                 return false;
             }
         }
-        return demands.solve(reports) && threads.solve(reports);
+        if (!demands.solve(reports) || !threads.solve(reports)) {
+            return false;
+        }
+        // Verification also visits unpublished template instances.
+        // Publish only the restrictions on bodies of the checked program.
+        const instances = rows.instances.count();
+        for (let i: uint32 = 0; i < instances; i += 1) {
+            if (threads.reason(new Id<InstanceKey>(i)) !== null) {
+                rows.programThread.append(i);
+            }
+        }
+        for (let i: uint32 = 0; i < rows.closures.count(); i += 1) {
+            if (threads.reason(new Id<ClosureKey>(i)) !== null) {
+                rows.programThread.append(instances + i);
+            }
+        }
+        return true;
     }
 }

@@ -1,4 +1,25 @@
-import type { ConditionEvidence } from "@source/conditions";
+// A source export can be described without projecting its CLR signature
+// into an ordinary source declaration. Keep the defining metadata token.
+export class SourceBinding {
+    readonly id: string;
+    readonly owner: string | null;
+    readonly name: string;
+    readonly form: string;
+    readonly arity: uint32;
+    readonly link: Link;
+    alternatives: Link[];
+    fields: Map<string, string>;
+    constructor(owner: string | null, name: string, form: string, arity: uint32, link: owned<Link>) {
+        this.id = link.bindingId();
+        this.alternatives = [];
+        this.fields = new Map<string, string>();
+        this.owner = owner;
+        this.name = name;
+        this.form = form;
+        this.arity = arity;
+        this.link = move(link);
+    }
+}
 
 export class Fact {
     readonly subject: string;
@@ -32,7 +53,13 @@ export class Link {
     instance: boolean;
     exclusive: boolean;
     raw: boolean;
+    requiresUnsafe: boolean;
+    unmanaged: string;
     defaults: uint32;
+    bindingId(): string {
+        const suffix = this.method === 0 ? "" : `#${this.method}`;
+        return `${this.assembly}::${this.owner}::binding${suffix}`;
+    }
     constructor(assembly: string, owner: string, name: string, method: uint32) {
         this.assembly = assembly;
         this.owner = owner;
@@ -50,6 +77,8 @@ export class Link {
         this.instance = false;
         this.exclusive = false;
         this.raw = false;
+        this.requiresUnsafe = false;
+        this.unmanaged = "never";
         this.defaults = 0;
     }
 }
@@ -66,7 +95,6 @@ export class Item {
     rank: uint32;
     vectors: boolean;
     type: boolean;
-    condition: ConditionEvidence | null;
     facts: Fact[];
     link: Link;
     reason: string;
@@ -83,11 +111,10 @@ export class Item {
         this.rank = 0;
         this.vectors = false;
         this.type = false;
-        this.condition = null;
         this.facts = [];
         this.reason = "";
     }
     whole(this: mut<Item>, name: string, value: string): void {
-        this.facts.add(new Fact("whole", 0, name, value, ""));
+        this.facts.push(new Fact("whole", 0, name, value, ""));
     }
 }

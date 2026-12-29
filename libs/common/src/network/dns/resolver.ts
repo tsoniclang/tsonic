@@ -218,8 +218,9 @@ export class ResolverState implements Clone {
     private addresses(): Rc<Address[]> {
         {
             let guard = this.settings.value.lock();
-            if (guard.value.servers !== null) {
-                return guard.value.servers.clone();
+            const servers: borrow<Rc<Address[]> | null> = guard.value.servers;
+            if (servers !== null) {
+                return servers.clone();
             }
         }
         return new Rc<Address[]>(systemServers());

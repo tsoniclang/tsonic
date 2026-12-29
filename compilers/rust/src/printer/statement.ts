@@ -1,9 +1,10 @@
-import { endCall, endTail } from "./step.js";
+import { enqueue } from "./release/work.js";
+import { endCall, endTail } from "./release/header.js";
 import { opening, jump, stepLabel, openConsumer, closeConsumer } from "./loop.js";
 import { pinned } from "./frame.js";
 import { Literal } from "../tree/literal.js";
 import { Error, is, type mut, type uint32 } from "@platform/core";
-import { decimal } from "../platform/format.js";
+import { concat, decimal } from "../platform/format.js";
 import type { Block } from "../tree/block.js";
 import {
     collecting,
@@ -28,7 +29,6 @@ import {
     Group,
     CatchError,
     Installed,
-    FilledObject,
     Offer,
     Request,
     Delivery,
@@ -68,19 +68,12 @@ import { parameter } from "./types.js";
 import { expression, printExpression } from "./code.js";
 import { binding, bindingAttributes, keyPattern } from "./names.js";
 import type { Writer } from "./writer.js";
-import { RuntimeOperation } from "../tree/expression.js";
-function single(out: mut<Writer>, tree: Tree, row: Statement): void {
-    let part = out.statement();
-    statement(part, tree, row);
-    out.appendStatement(part, is<Hold | ErrorValue | Declare | Finalized | ReadNext>(row));
-}
-
 export function block(out: mut<Writer>, tree: Tree, body: Block): void {
     out.text("{");
     out.depth += 1;
     for (let i: uint32 = 0; i < body.count; i += 1) {
         out.line();
-        single(out, tree, tree.statement(body, i));
+        statement(out, tree, tree.statement(body, i));
     }
     out.depth -= 1;
     out.line();
@@ -146,14 +139,10 @@ export function statement(out: mut<Writer>, tree: Tree, row: Statement): void {
         return;
     }
     if (is<Defer>(row)) {
-        out.text("unsafe { steps.");
-        out.text(row.method);
-        out.text("(&raw mut (*at).field");
-        out.text(decimal(row.position));
-        out.text(") }");
+        enqueue(out, tree, row.job, concat("self.", row.field));
     } else if (is<Attempt>(row)) {
         collecting(out, tree, row);
-    } else if (is<Installed | FilledObject>(row)) {
+    } else if (is<Installed>(row)) {
         install(out, tree, row);
     } else if (is<Decompose>(row)) {
         decompose(out, tree, row);
@@ -178,14 +167,11 @@ export function statement(out: mut<Writer>, tree: Tree, row: Statement): void {
             return setFlag(out, tree, row);
         }
         const manual = tree.bindings.at(row.target).manual;
-        if (manual) {
-            out.text("unsafe { ");
-        }
         out.text(binding(tree, row.target));
-        out.text(manual ? ".write(" : " = ");
+        out.text(manual ? " = Some(" : " = ");
         expression(out, tree, row.value);
         if (manual) {
-            out.text(") }");
+            out.text(")");
         }
     } else if (is<Evaluate>(row)) {
         evaluate(out, tree, row);
@@ -194,7 +180,7 @@ export function statement(out: mut<Writer>, tree: Tree, row: Statement): void {
     } else if (is<Branch | Choice>(row)) {
         return branch(out, tree, row);
     } else if (is<Repeat>(row)) {
-        return repeat(out, tree, row);
+        return repeat(out, tree, row, null);
     } else if (is<Jump>(row)) {
         jump(out, row);
     }
@@ -203,7 +189,7 @@ export function statement(out: mut<Writer>, tree: Tree, row: Statement): void {
 
 export function sequence(out: mut<Writer>, tree: Tree, rows: Block): void {
     for (let i: uint32 = 0; i < rows.count; i += 1) {
-        single(out, tree, tree.statement(rows, i));
+        statement(out, tree, tree.statement(rows, i));
         out.line();
     }
 }
@@ -218,11 +204,8 @@ function guarded(out: mut<Writer>, tree: Tree, row: Guarded): void {
         pair(out, tree, action);
     }
     if (row.completes && is<Assign>(action)) {
-        if (manual) {
-            out.text("unsafe { ");
-        }
         out.text(binding(tree, action.target));
-        out.text(manual ? ".write(" : " = ");
+        out.text(manual ? " = Some(" : " = ");
     }
     const failed = row.failed;
     if (failed !== null) {
@@ -235,13 +218,13 @@ function guarded(out: mut<Writer>, tree: Tree, row: Guarded): void {
         false,
     );
     if (failed === null) {
-        return out.text(manual ? "?) };" : "?;");
+        return out.text(manual ? "?);" : "?;");
     }
     out.text(
         row.completes ? " { Ok(value) => value, Err(ts0_error) => " : " { Ok(_) => unreachable!(), Err(ts0_error) => ",
     );
     block(out, tree, failed);
-    out.text(manual ? " }) };" : " };");
+    out.text(manual ? " });" : " };");
 }
 
 function readNext(out: mut<Writer>, tree: Tree, row: ReadNext): void {
@@ -277,7 +260,7 @@ function readNext(out: mut<Writer>, tree: Tree, row: ReadNext): void {
     }
 }
 
-function repeat(out: mut<Writer>, tree: Tree, row: Repeat): void {
+function repeat(out: mut<Writer>, tree: Tree, row: Repeat, locals: Block | null): void {
     opening(out, tree, row);
     const test = row.head.test;
     if (test !== null) {
@@ -295,12 +278,15 @@ function repeat(out: mut<Writer>, tree: Tree, row: Repeat): void {
         }
         out.text(" ");
     }
-    if (!row.head.step && row.step.count === 0) {
+    if (!row.head.step && row.step.count === 0 && locals === null) {
         return block(out, tree, row.body);
     }
     out.text("{");
     out.depth += 1;
     out.line();
+    if (locals !== null) {
+        sequence(out, tree, locals);
+    }
     if (row.head.step) {
         stepLabel(out, row);
     }
@@ -350,12 +336,6 @@ function handled(out: mut<Writer>, tree: Tree, row: Handled): void {
 }
 function returned(out: mut<Writer>, tree: Tree, row: Return): void {
     const value = row.value;
-    if (value !== null) {
-        const action = tree.expressions.at(value);
-        if (is<RuntimeOperation>(action) && action.key === "failure.damaged") {
-            return expression(out, tree, value);
-        }
-    }
     out.text("return");
     if (row.failure) {
         out.text(" Err(");
@@ -379,9 +359,9 @@ function returned(out: mut<Writer>, tree: Tree, row: Return): void {
 
 function finalized(out: mut<Writer>, tree: Tree, row: Finalized): void {
     const label = decimal(row.label);
-    out.text("let (ts0_route");
+    out.text("let (_ts0_route");
     out.text(label);
-    out.text(", ts0_pending");
+    out.text(", _ts0_pending");
     out.text(label);
     out.text("): (u32, Option<tsonic_runtime::Failure>) = 'finish");
     out.text(label);
@@ -394,7 +374,7 @@ function finalized(out: mut<Writer>, tree: Tree, row: Finalized): void {
 
 function cases(out: mut<Writer>, tree: Tree, row: Cases): void {
     const label = decimal(row.label);
-    out.text("match ts0_route");
+    out.text("match _ts0_route");
     out.text(label);
     out.text(" {");
     out.depth += 1;
@@ -407,7 +387,7 @@ function cases(out: mut<Writer>, tree: Tree, row: Cases): void {
         out.text(decimal(arm.number));
         out.text(" => { ");
         if (arm.error) {
-            out.text("let ts0_error = ts0_pending");
+            out.text("let ts0_error = _ts0_pending");
             out.text(label);
             out.text('.expect("waiting error"); ');
         }
@@ -458,7 +438,7 @@ function end(out: mut<Writer>, tree: Tree, row: End): void {
     } else {
         out.text(endCall(true, row.executor));
         expression(out, tree, value);
-        out.text(endTail(row.executor));
+        endTail(out, row.executor);
     }
     if (failed === null) {
         out.text('.expect("infallible end");');
@@ -533,11 +513,8 @@ function request(out: mut<Writer>, tree: Tree, row: Request): void {
     out.text(" = Some(rest);");
     out.line();
     const held = tree.bindings.at(row.target).manual;
-    if (held) {
-        out.text("unsafe { ");
-    }
     out.text(target);
-    out.text(held ? ".write(ts0_item) };" : " = ts0_item;");
+    out.text(held ? " = Some(ts0_item);" : " = ts0_item;");
     out.depth -= 1;
     out.line();
     out.text("},");
@@ -565,11 +542,8 @@ function delivery(out: mut<Writer>, tree: Tree, row: Delivery): void {
     const target = row.target;
     const manual = target !== null && tree.bindings.at(target).manual;
     if (target !== null) {
-        if (manual) {
-            out.text("unsafe { ");
-        }
         out.text(binding(tree, target));
-        out.text(manual ? ".write(" : " = ");
+        out.text(manual ? " = Some(" : " = ");
     }
     out.text("match ");
     expression(out, tree, row.task);
@@ -590,7 +564,7 @@ function delivery(out: mut<Writer>, tree: Tree, row: Delivery): void {
     failureExit(out, tree, row.closed);
     out.depth -= 1;
     out.line();
-    out.text(manual ? "}) };" : "};");
+    out.text(manual ? "});" : "};");
 }
 
 function pair(out: mut<Writer>, tree: Tree, row: Pair): void {
@@ -693,8 +667,7 @@ function give(out: mut<Writer>, tree: Tree, row: Offer): void {
 // callback, so the checked end block can transfer to its enclosing loop.
 function visit(out: mut<Writer>, tree: Tree, row: Visit): void {
     if (row.request.mode !== walkRound && !out.direct) {
-        sequence(out, tree, row.locals);
-        return repeat(out, tree, row.loop);
+        return repeat(out, tree, row.loop, row.locals);
     }
     const forwarded = row.relay;
     if (forwarded !== null) {
@@ -713,11 +686,8 @@ function visit(out: mut<Writer>, tree: Tree, row: Visit): void {
     out.line();
     sequence(out, tree, row.locals);
     const manual = tree.bindings.at(request.target).manual;
-    if (manual) {
-        out.text("unsafe { ");
-    }
     out.text(binding(tree, request.target));
-    out.text(manual ? ".write(ts0_item) };" : " = ts0_item;");
+    out.text(manual ? " = Some(ts0_item);" : " = ts0_item;");
     out.line();
     const exit = tree.consumerExit(row);
     if (exit) {

@@ -6,7 +6,7 @@ import type { ScopeId } from "@core/storage/marks";
 import { type borrow, move, type mut, type uint32 } from "@platform/core";
 import type { Projection } from "@program/targets/control/releases";
 import { Binding } from "../../tree/binding.js";
-import { type Expression, Variable } from "../../tree/expression.js";
+import type { Expression } from "../../tree/expression.js";
 import { smallLiteral } from "../../tree/literal.js";
 import { Assign, Branch, Declare, type Statement } from "../../tree/statement.js";
 import type { Tree } from "../../tree/tree.js";
@@ -20,7 +20,7 @@ export class Flags {
         this.code = code;
         let names = new IdList<Binding>();
         for (let i: uint32 = 0; i < code.flagCount(); i += 1) {
-            names.append(tree.bindings.add(new Binding(0, "live", false, null)));
+            names.append(tree.bindings.add(new Binding(null, "live", false, null)));
         }
         this.names = move(names);
     }
@@ -37,7 +37,7 @@ export class Flags {
     }
 
     value(tree: mut<Tree>, flag: FlagId): Id<Expression> {
-        return tree.expressions.add(new Variable(this.names.at(flag.position)));
+        return tree.read(this.names.at(flag.position));
     }
 
     private set(tree: mut<Tree>, flag: FlagId, value: boolean): Id<Statement> {

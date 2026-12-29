@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { run } from "../../../support/source.mjs";
-import { compile, exercise, text } from "../../../support/project.mjs";
+import { exercise, installed, text } from "../../../support/project.mjs";
 
 const owners = `
     declare function record(number: int32): void;
@@ -83,8 +83,8 @@ test("a class that has only a hook is released by the hook", async () => {
         seen(() => api.discard(file(5))),
         [5],
     );
-    // The common end takes an owner. The hook takes a writable receiver.
-    assert.equal(text.match(/^ +close\(\w+, 0\);/gm)?.length, 1);
+    // This hook only reads a field, so its receiver needs no writable location.
+    assert.equal(text.match(/^ +close\(value\);/gm)?.length, 1);
 });
 
 test("an array releases the last element first, also if some fail", async () => {
@@ -140,18 +140,29 @@ test("a union releases the active arm, with and without a tag", async () => {
     );
 });
 
-test("the last owner of a shared value releases what is inside", async () => {
-    const { api, seen } = await host("export function consume(it: owned<Shared<File>>): void {}");
-    const value = { value: file(6), owners: 2 };
-    assert.deepEqual(
-        seen(() => api.consume(value)),
-        [],
+test("the last owner of a shared value releases what is inside", () => {
+    const output = installed(
+        `
+        import { Arc } from "common:arc";
+        import { Atomic } from "common:atomic";
+        class File {
+            readonly log: Arc<Atomic<int32>>;
+            constructor(log: Arc<Atomic<int32>>) { this.log = log.clone(); }
+            @drop close(this: mut<File>): void { this.log.value.fetchAdd(6); }
+        }
+        function discard(it: owned<Arc<File>>): void {}
+        export function run(): int32 {
+            const log = new Arc<Atomic<int32>>(new Atomic<int32>(0));
+            const first = new Arc<File>(new File(log));
+            const last = first.clone();
+            discard(move(first));
+            if (log.value.load() !== 0) throw new Error("early release");
+            discard(move(last));
+            return log.value.load();
+        }`,
+        ["run"],
     );
-    assert.deepEqual(
-        seen(() => api.consume(value)),
-        [6],
-    );
-    assert.equal(value.owners, 0);
+    exercise(output, "assert.equal(api.run(), 6);");
 });
 
 test("an interface value is released if its class has something to release", async () => {
@@ -193,16 +204,23 @@ test("a hook cannot replace the whole object but leaves a new field to be releas
     }
 });
 
-test("a guard writes its value back and lets the next one in", async () => {
-    const { api } = await run(`
-        export function make(n: int32): Mutex<int32> { return new Mutex<int32>(n); }
-        export function touch(it: Mutex<int32>): int32 {
-            using g = it.lock();
+test("a guard writes its value back and lets the next one in", () => {
+    const output = installed(
+        `
+        import { Mutex } from "common:mutex";
+        function touch(it: Mutex<int32>): int32 {
+            let g = it.lock();
             g.value += 1;
             return g.value;
-        }`);
-    const value = api.make(4);
-    assert.deepEqual([api.touch(value), api.touch(value)], [5, 6]);
+        }
+        export function run(): int32 {
+            const value = new Mutex<int32>(4);
+            const first = touch(value);
+            return first * 10 + touch(value);
+        }`,
+        ["run"],
+    );
+    exercise(output, "assert.equal(api.run(), 56);");
 });
 
 test("an owner that is taken out of one union and put into another one keeps its release", async () => {
@@ -262,7 +280,7 @@ test("the root scope releases like any other scope", async () => {
     const { api, text, seen, job } = await host(`
         export function keep(a: owned<File>, b: owned<Job>, stop: int32): File {
             if (stop === 1) throw new Error("stopped");
-            checked(stop + 1);
+            if (stop === 2147483647) throw new Error("overflow");
             return move(a);
         }`);
     assert.deepEqual(
@@ -286,8 +304,7 @@ test("the root scope releases like any other scope", async () => {
         [2, 1, "stopped"],
     );
     const failed = seen(() => api.keep(file(1), job(2), 0x7fffffff));
-    assert.deepEqual(failed.slice(0, 2), [2, 1]);
-    assert.equal(failed.length, 3);
+    assert.deepEqual(failed, [2, 1, "overflow"]);
 });
 
 test("a flag is clear again in each round of a loop", async () => {
@@ -364,15 +381,21 @@ test("a change of a flag can depend on another flag", async () => {
     );
 });
 
-test("a task delivers an owned result and a synchronous sequence uses a plain generator", async () => {
+test("a task delivers an owned result and both counted and ordinary sequences preserve iteration", async () => {
     const { api, text, seen } = await host(`
         export async function give(it: owned<File>): Task<File> { return move(it); }
         export async function wait(child: owned<Task<int32>>): Task<int32> { await move(child); return 2; }
+        export function* pair(): Sequence<int32> { yield 1; yield 2; }
         export function* count(limit: owned<int32>): Sequence<int32> {
             for (let i = 0; i < limit; i += 1) yield i;
         }`);
     assert.deepEqual([...api.count(3)], [0, 1, 2]);
-    assert.match(text, /function\* count\(/);
+    const steps = api.count(3);
+    assert.deepEqual(steps.next(), { value: 0, done: false });
+    assert.deepEqual(steps.return(7), { value: 7, done: true });
+    assert.equal(steps.next().done, true);
+    assert.deepEqual([...api.pair()], [1, 2]);
+    assert.match(text, /function\* pair\(/);
     const it = await api.give(file(9));
     assert.equal(it.number, 9);
     assert.deepEqual(
@@ -462,7 +485,7 @@ for (const way of ["break", "continue"]) {
                     try { const child = replace(first, empty()); yield 1; }
                     finally { const other = replace(second, empty()); ${way}; }
                 } while (false);
-                checked(most + 1);
+                if (most === 2147483647) throw new Error("overflow");
             } catch (error) { record(9); }
         }`);
         const close = (a, b) => {
@@ -543,21 +566,22 @@ test("a result is released once, after the root scope, if a release fails while 
 });
 
 test("small fixed arrays release their elements once in reverse order at every exit", () => {
-    const output = compile(
-        {
-            "main.ts": `
+    const output = installed(
+        `
+        import { Arc } from "common:arc";
+        import { Atomic } from "common:atomic";
         class Item {
-            log: Shared<Atomic<int32>>;
+            log: Arc<Atomic<int32>>;
             id: int32;
-            constructor(log: Shared<Atomic<int32>>, id: int32) {
-                this.log = copy(log);
+            constructor(log: Arc<Atomic<int32>>, id: int32) {
+                this.log = log.clone();
                 this.id = id;
             }
             @drop end(this: mut<Item>): void {
                 this.log.value.store(this.log.value.load() * 10 + this.id);
             }
         }
-        function visit(log: Shared<Atomic<int32>>, mode: int32): void {
+        function visit(log: Arc<Atomic<int32>>, mode: int32): void {
             outer: for (let i = 0; i < 2; i += 1) {
                 const items = [new Item(log, 1), new Item(log, 2)];
                 if (mode === 1) return;
@@ -568,18 +592,17 @@ test("small fixed arrays release their elements once in reverse order at every e
             }
         }
         export function run(mode: int32): int32 {
-            const log = new Shared<Atomic<int32>>(new Atomic<int32>(0));
+            const log = new Arc<Atomic<int32>>(new Atomic<int32>(0));
             try { visit(log, mode); }
             catch (error) { if (error.message !== "stop") throw move(error); }
             return log.value.load();
         }
         export function read(index: uint32): int32 {
-            const pair = [new Shared<int32>(2), new Shared<int32>(5)];
+            const pair = [new Arc<int32>(2), new Arc<int32>(5)];
             return pair[index].value;
         }
     `,
-        },
-        { names: ["run", "read"] },
+        ["run", "read"],
     );
     const code = text(output, output.manifest.exports[0].module);
     assert.match(code, /release\w*\(pair\[1\]\);\s+release\w*\(pair\[0\]\);/);

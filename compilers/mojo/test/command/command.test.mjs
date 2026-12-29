@@ -3,7 +3,6 @@ import assert from "node:assert/strict";
 import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import test from "node:test";
-import { commandSources, onMojo } from "../../build/command-package.mjs";
 import { entryTests } from "./entry.mjs";
 import { limited, limitedAsync, memoryCheck } from "../support/build.mjs";
 import { environment } from "../support/environment.mjs";
@@ -43,14 +42,12 @@ test("a package is checked, built, and the printed line builds its program", () 
         output = join(at, "out/mojo/tsonic_runtime");
     assert.deepEqual(readdirSync(output).sort(), readdirSync(source).sort());
     for (const name of readdirSync(source)) {
-        if (name !== "fault.mojo") {
-            assert.deepEqual(readFileSync(join(output, name)), readFileSync(join(source, name)), name);
-        }
+        assert.deepEqual(readFileSync(join(output, name)), readFileSync(join(source, name)), name);
     }
-    const fault = readFileSync(join(output, "fault.mojo"), "utf8");
-    assert.match(fault, /import Problem\b/);
-    assert.match(fault, /return problem\(/);
-    assert.equal(manifest.files.filter(name => name === "tsonic_runtime/fault.mojo").length, 1);
+    const modules = readdirSync(join(at, "out/mojo"), { recursive: true })
+        .filter(name => name.endsWith(".mojo") && !name.startsWith("tsonic_runtime/"))
+        .sort();
+    assert.deepEqual(manifest.files.toSorted(), modules);
 });
 
 test("only the active system needs a native name", () => {
@@ -147,7 +144,7 @@ for (const [title, path, change, wanted] of [
         "src/clock.mojo",
         text =>
             text.replace("Span[UInt8, MutUnsafeAnyOrigin]", "Span[UInt8, _]").replace("buffer[1] = 9", "_ = buffer[1]"),
-        /main\.ts:82:5 MOJO_LINK .*another change/,
+        /main\.ts:98:5 MOJO_LINK .*another change/,
     ],
     [
         "a read-only span",
@@ -156,34 +153,34 @@ for (const [title, path, change, wanted] of [
             text
                 .replace("Span[UInt8, MutUnsafeAnyOrigin]", "Span[UInt8, ImmUnsafeAnyOrigin]")
                 .replace("buffer[1] = 9", "_ = buffer[1]"),
-        /main\.ts:82:5 MOJO_LINK .*another change/,
+        /main\.ts:98:5 MOJO_LINK .*another change/,
     ],
     [
         "a mutable binding",
         "src/clock.mojo",
         text => text.replace("def change(buffer", "def change(mut buffer"),
-        /main\.ts:82:5 MOJO_LINK .*another change/,
+        /main\.ts:98:5 MOJO_LINK .*another change/,
     ],
     [
         "another type",
         "src/clock.mojo",
-        text => text.replace("ms: UInt32", "ms: UInt64"),
-        /src\/main\.ts:59:11 MOJO_LINK .*another sleep\. The declaration needs sleep\(UInt32\) -> Pending\[NoneType\]/,
+        text => text.replace("ms: UInt32", "ms: UInt64").replace("return ms", "return UInt32(ms)"),
+        /src\/clock\.ts:41:.* MOJO_LINK .*another delay\. The declaration needs delay\(UInt32\) -> UInt32/,
     ],
     [
         "another convention",
         "src/clock.mojo",
         text => text.replace("def parse(text", "def parse(mut text"),
-        /src\/main\.ts:76:30 MOJO_LINK .*another parse/,
+        /src\/main\.ts:88:30 MOJO_LINK .*another parse/,
     ],
     [
         "an input too many",
         "src/clock.mojo",
         text => text.replace("def reset(mut meter", "def reset(mut counts: Counts, mut more: Counts, mut meter"),
-        /has another reset/,
+        /src\/clock\.ts:65:22 EXTERNAL02 What is stated about this function does not fit its type[^\n]*\n  related src\/clock\.ts:68:25/,
     ],
     [
-        "a state after the inputs",
+        "a misplaced explicit owner",
         "src/clock.mojo",
         text =>
             text.replace(
@@ -195,8 +192,8 @@ for (const [title, path, change, wanted] of [
     [
         "a missing function",
         "src/clock.mojo",
-        text => text.replace("def parse(", "def read(").replace("raises -> Int32", "raises -> Int32"),
-        /has no parse/,
+        text => text.replace("def parse(", "def read("),
+        /src\/clock\.ts:7:5 LINK03 "parse" The selected module does not export this name\./,
     ],
     [
         "an error that the rules exclude",
@@ -208,9 +205,14 @@ for (const [title, path, change, wanted] of [
         "a mistake in the file",
         "src/clock.mojo",
         text => text + "\nnonsense nonsense\n",
-        /Mojo cannot read the native files of this package/,
+        /src\/clock\.ts:14:8 LINK07 "\.\/clock\.mojo" .*Mojo cannot read \.\/clock\.mojo\.[\s\S]*src\/clock\.mojo:84:1: error: expressions must not appear at file scope; move this into a function body/,
     ],
-    ["a missing struct", "src/clock.mojo", text => text.replaceAll("Meter", "Metre"), /has no struct Meter/],
+    [
+        "a missing struct",
+        "src/clock.mojo",
+        text => text.replaceAll("Meter", "Metre"),
+        /src\/clock\.ts:9:5 LINK03 "Meter" The selected module does not export this name\./,
+    ],
 ]) {
     test("a native file with " + title, () => {
         const { code, errors } = run(
@@ -252,23 +254,17 @@ test("another version of Mojo is refused with both versions", () => {
     assert.match(errors, /Run pixi add mojo==1\.3\.0\. See https:\/\/tsonic\.org\/handbook\/mojo\/build\//);
 });
 
-for (const [kind, hidden, raises] of [
-    ["loop", "mut loop: Loop, ", ""],
-    ["state", "mut counts: Counts, ", " raises"],
-]) {
-    for (const order of ["first", "last"]) {
-        test(`ambiguous native mark with a hidden ${kind} ${order}`, () => {
-            const changed = text => {
-                const plain = "def mark(text: String):\n    print(text)";
-                const extra = `def mark(${hidden}text: String)${raises}:\n    print(text)`;
-                return text.replace(plain, (order === "first" ? [extra, plain] : [plain, extra]).join("\n\n\n"));
-            };
-            const at = placed(`mark-${kind}-${order}`, "test/command/natives", [greeter], "src/clock.mojo", changed);
-            const { code, errors } = run(at, "check");
-            assert.equal(code, 1, errors);
-            assert.match(errors, /src\/main\.ts:32:9 MOJO_LINK .*has several implementations of mark\(String\)/);
-        });
-    }
+for (const order of ["first", "last"]) {
+    test("a native overload with an additional owner is distinct when " + order, () => {
+        const changed = text => {
+            const plain = "def mark(text: String):\n    print(text)";
+            const extra = "def mark(mut counts: Counts, text: String) raises:\n    print(text)";
+            return text.replace(plain, (order === "first" ? [extra, plain] : [plain, extra]).join("\n\n\n"));
+        };
+        const at = placed("mark-" + order, "test/command/natives", [greeter], "src/clock.mojo", changed);
+        const { code, errors } = run(at, "check");
+        assert.equal(code, 0, errors);
+    });
 }
 
 for (const [title, script, message] of [
@@ -309,13 +305,23 @@ test("the version check also supplies the version of std", () => {
         [],
         "src/main.ts",
         () =>
-            'import { exp } from "std.math";\nexport function main(): void { if (unsafe(() => exp(0.0)) !== 1.0) throw new Error("exp"); }\n',
+            'import { unsafe } from "lang:unsafe";\nimport { exp } from "std.math";\nexport function main(): void { if (unsafe(() => exp(0.0)) !== 1.0) throw new Error("exp"); }\n',
     );
     const path = join(at, ".pixi/envs/default/bin/mojo");
-    writeFileSync(path, readFileSync(path, "utf8").replace("exec ", 'echo "$1" >> queries\nexec '));
+    const log = 'for last do true; done\nprintf "%s %s\\n" "$1" "$last" >> queries\n';
+    writeFileSync(path, readFileSync(path, "utf8").replace("exec ", log + "exec "));
     const { code, errors } = run(at, "check");
     assert.equal(code, 0, errors);
-    assert.equal(readFileSync(join(at, "queries"), "utf8"), "--version\ndoc\n");
+    const queries = readFileSync(join(at, "queries"), "utf8").trimEnd().split("\n");
+    assert.equal(queries.shift(), "--version --version");
+    assert.equal(new Set(queries).size, queries.length);
+    const standard = "doc " + join(at, ".pixi/envs/default/lib/mojo/std.mojoc");
+    assert.ok(queries.includes(standard));
+    for (const query of queries) {
+        if (query !== standard) {
+            assert.match(query, /^doc .+\.mojo$/);
+        }
+    }
 });
 
 test("a client with no input reads EOF", async () => {
@@ -357,16 +363,17 @@ test("an installed client inside the provider distinguishes an exit from a faile
     assert.match(refused.errors, /missing/);
 });
 
-test("native callbacks read, reenter, fail, cancel or end at shutdown", () => {
+test("native callbacks read, reenter, fail and release after a timer", () => {
     const at = placed("callbacks", "test/command/callbacks", []);
     const { code, out, errors } = builtBy(at, memoryCheck());
     assert.equal(code, 0, errors);
-    assert.equal(out, "5\n6\n9\n8\n7\nstate\n");
+    assert.equal(out, "5\n6\n9\n8\n7\nstate 1\n");
 });
 
-test("a native failure crosses a user catch with its place and reaches a listener only once", () => {
+test("a native failure crosses a user catch with its place", () => {
     const at = placed("forward", "test/command/callbacks", [], "src/main.ts", () =>
         [
+            'import { endsWith } from "common:text";',
             'import { opaque, signal } from "./problems";',
             'import { log } from "./edge";',
             "export function main(): void {",
@@ -380,7 +387,7 @@ test("a native failure crosses a user catch with its place and reaches a listene
     );
     const { code, out, errors } = builtBy(at, memoryCheck());
     assert.equal(code, 1, errors);
-    assert.equal(out, "1\noffered listener\n2\n");
+    assert.equal(out, "1\n2\n");
     assert.equal(errors, "Error: hook\n    at library.ts:4:9\n");
 });
 
@@ -401,7 +408,7 @@ test("native loans, owners and optional results preserve the original error", ()
     );
     const { code, out, errors } = builtBy(at, memoryCheck());
     assert.equal(code, 1, errors);
-    assert.equal(out, "none\noffered listener\nhook library.ts:4:9 True\nhook library.ts:4:9 True\n");
+    assert.equal(out, "none\nhook library.ts:4:9 False\nhook library.ts:4:9 False\n");
     assert.equal(errors, "Error: hook\n    at library.ts:4:9\n");
 });
 
@@ -417,9 +424,9 @@ test("a native listener can register the same type during a call and during rele
     assert.equal(types.match(/var releaseFunction_[a-f0-9]{8}(?:[a-f0-9]{8})?: def\(/g)?.length, 1);
 });
 
-test("native callback bounds must refine the runtime trait", () => {
+test("native callback bounds require an invoke method", () => {
     const at = placed("unrelated", "test/command/callbacks", [], "src/edge.mojo", text =>
-        text.replace("MapOne(Callback)", "MapOne(Movable)"),
+        text.replace("def invoke(self, n:", "def unrelated(self, n:").replace("f.invoke(n)", "f.unrelated(n)"),
     );
     const { code, errors } = run(at, "build");
     assert.notEqual(code, 0);
@@ -428,24 +435,27 @@ test("native callback bounds must refine the runtime trait", () => {
 
 test("Mojo checks the signature of a native callback", () => {
     const at = placed("signature", "test/command/callbacks", [], "src/edge.mojo", text =>
-        text.replace("Loop, n: Int32)", "Loop, n: Int64)").replace("f.invoke(loop, n)", "f.invoke(loop, Int64(n))"),
+        text.replace("invoke(self, n: Int32)", "invoke(self, n: Int64)").replace("f.invoke(n)", "f.invoke(Int64(n))"),
     );
     assert.throws(() => builtBy(at), /does not conform|does not implement|conformance|signature mismatch/);
 });
 
-test("a failing native callback end leaves all handlers and library states cleaned up before reporting", () => {
+test("a failing native end releases both handlers and the registry before reporting", () => {
     const at = placed("failed-end", "test/command/callbacks", [], "src/edge.mojo", text =>
-        text.replace("_ = loop.call(0, Job[F](f^, False))", "_ = loop.call(0, Job[F](f^, True))"),
+        text.replace(
+            "registry.count += 1\n    f^.end()",
+            'registry.count += 1\n    f^.end()\n    raise Failure("end failed", "edge.mojo")',
+        ),
     );
     const { code, out, errors } = builtBy(at);
     assert.equal(code, 1, errors);
-    assert.equal(out, "5\n6\n9\n8\n7\nstate\n");
+    assert.equal(out, "5\n6\n9\n8\n7\nstate 1\n");
     assert.equal(errors, "Error: end failed\n    at edge.mojo\n");
 });
 
 test("a native callback owning a drop cannot be abandoned by the native file", () => {
     const at = placed("abandon", "test/command/callbacks", [], "src/edge.mojo", text =>
-        text.replace("self.f^.end(loop)", "pass"),
+        text.replace("f^.end()", "pass"),
     );
     assert.throws(() => builtBy(at), /abandoned without being explicitly destroyed|not deinit|not released/);
 });
@@ -455,8 +465,9 @@ test("a native callback cannot require a generated class in the native trait", (
     writeFileSync(
         join(at, "src/edge.ts"),
         `import { attr, native } from "lang:attributes";
+import { cancel as nativeCancel } from "./edge.mojo";
 export class Box {}
-attr(native({ fails: false, reenters: false, thread: "program", requires: "nothing" }),
+attr(native({ binds: nativeCancel, fails: true, reenters: true, thread: "program", requires: "nothing" }),
     { f: native({ keeps: true, calls: ["later"], accepts: "native" }) });
 export declare function cancel(f: owned<(b: Box) => void>): void;
 `,
@@ -476,7 +487,7 @@ test("a native callback leaves class, union, list, capture and record values of 
     );
     const { code, out, errors } = builtBy(at, memoryCheck());
     assert.equal(code, 0, errors);
-    assert.equal(out, "1\n2\n3\n4\n5\nstate\n");
+    assert.equal(out, "1\n2\n3\n4\n5\nstate 1\n");
 });
 
 test("a native generic class keeps its parameters across modules, method arguments, loans and handle comparisons", () => {
@@ -490,17 +501,17 @@ test("a native generic can return the caller's records inside an asynchronous li
     writeFileSync(
         join(at, "src/box.ts"),
         `import { attr, native } from "lang:attributes";
-attr(native({ types: [{ takes: "any" }], fails: false, thread: "program", requires: "nothing" }),
-    { items: native({ keeps: true }) });
-export declare function back<T>(items: owned<T[]>): Task<T[]>;
+import { back as nativeBack } from "./box.mojo";
+attr(native({ binds: nativeBack, types: [{ takes: "any" }], fails: false, thread: "program", requires: "nothing" }),
+    { items: native({ keeps: false, escapes: "result", calls: [] }) });
+export declare function returned<T>(items: owned<T[]>): origins<T[], items>;
+export async function back<T>(items: owned<T[]>): Task<T[]> { return returned<T>(move(items)); }
 `,
     );
     writeFileSync(
         join(at, "src/box.mojo"),
-        `from tsonic_runtime.task import Pending
-
-def back[T: Movable & Deinitable, //](var items: List[T]) -> Pending[List[T]]:
-    return Pending[List[T]](items^)
+        `def back[T: Movable & Deinitable, //](var items: List[T]) -> List[T]:
+    return items^
 `,
     );
     writeFileSync(
@@ -527,7 +538,7 @@ test("a native generic class accepts an argument with its own documented trait",
 export function main(): void {
     const key = new Key(7);
     let box = new Box<Key>();
-    box.push(copy(key));
+    box.push(key.clone());
     if (box.read() !== key) throw new Error("handle changed");
 }
 `,
@@ -546,7 +557,9 @@ for (const [what, path, change, message] of [
     [
         "planned release",
         "model.ts",
-        text => text.replace("readonly n", "@drop end(this: mut<Camera>): void {}\n    readonly n"),
+        text =>
+            'import { drop } from "lang:classes";\n' +
+            text.replace("readonly n", "@drop end(this: mut<Camera>): void {}\n    readonly n"),
         /MOJO_LINK .*Camera.*planned release/,
     ],
     [
@@ -572,6 +585,9 @@ for (const [what, declaration, call, column, advice] of [
 ]) {
     test("a native " + what + " signature with no Mojo form points to the target file", () => {
         const at = placed(what, "test/command/callbacks", []);
+        if (what !== "list") {
+            writeFileSync(join(at, "src/edge.mojo"), "def request():\n    pass\n");
+        }
         const inputs =
             what === "list"
                 ? ', { items: native({ keeps: false, calls: ["during"], accepts: "native", escapes: "no" }) }'
@@ -579,7 +595,8 @@ for (const [what, declaration, call, column, advice] of [
         writeFileSync(
             join(at, "src/edge.ts"),
             `import { attr, native } from "lang:attributes";
-attr(native({ fails: false, requires: "nothing", thread: "program" })${inputs});
+import { ${what === "list" ? "log" : "request"} as nativeRequest } from "./edge.mojo";
+attr(native({ binds: nativeRequest, fails: false, requires: "nothing", thread: "program" })${inputs});
 export declare function request${declaration};
 `,
         );
@@ -599,14 +616,14 @@ for (const [what, definition, type, value] of [
     ["task", "async function tick(): Task<int32> { return 1; }", "Task<int32>", "holder.push(tick());"],
     [
         "owned capture",
-        "function saved(): () => int32 { const x = new Shared<int32>(2); return move((): int32 => x.value); }",
+        "function saved(): () => int32 { const x = new Arc<int32>(2); return move((): int32 => x.value); }",
         "() => int32",
         "const callback = saved(); callback();",
     ],
 ]) {
     test("a native generic class reports a " + what + " needing the release plan", () => {
         const main = [
-            'import { Box } from "./box";',
+            'import { Box } from "./box"; import { drop } from "lang:classes";',
             definition,
             "export function main(): void {",
             "    let holder = new Box<" + type + ">();",
@@ -623,7 +640,7 @@ for (const [what, definition, type, value] of [
 test("the compiler platform checks row positions before growing the list and ends each owner once", () => {
     const at = placed("rows", "test/command/callbacks", []);
     cpSync("test/command/rows.ts", join(at, "src/main.ts"));
-    cpSync("platform/list.ts", join(at, "src/rows.ts"));
+    cpSync("host/list.ts", join(at, "src/rows.ts"));
     const { code, out, errors } = builtBy(at);
     assert.equal(code, 0, errors);
     assert.equal(out, "2\n3\n4\n5\n1\n6\n");
@@ -635,7 +652,8 @@ function genericFunction(name, bound, definition, body) {
     put(
         "edge.ts",
         `import { attr, native } from "lang:attributes";
-attr(native({ fails: false, requires: "nothing", thread: "program" }),
+import { inspect as nativeInspect } from "./edge.mojo";
+attr(native({ binds: nativeInspect, types: [{ takes: "any" }], fails: false, requires: "nothing", thread: "program" }),
     { items: native({ escapes: "no", calls: [] }) });
 export declare function inspect<T>(items: T[]): uint32;`,
     );
@@ -643,7 +661,7 @@ export declare function inspect<T>(items: T[]): uint32;`,
     put(
         "main.ts",
         [
-            'import { inspect } from "./edge";',
+            'import { inspect } from "./edge"; import { drop } from "lang:classes";',
             definition,
             "export function main(): void {",
             '    if (inspect<string>(["one"]) !== 1) throw new Error("wrong count");',
@@ -745,9 +763,9 @@ for (const [reason, names, wanted] of [
     });
 }
 
-for (const [title, present, diagnostic] of [
-    ["missing native file", false, /MOJO_LINK .*no native file .*twice\.mojo for twice/],
-    ["native file outside a package", true, /MOJO_LINK .*needs a file __init__\.mojo/],
+for (const [title, present] of [
+    ["missing native file", false],
+    ["stand-alone native file without a package initializer", true],
 ]) {
     test(title, () => {
         const at = placed(
@@ -756,16 +774,23 @@ for (const [title, present, diagnostic] of [
             [],
             "src/twice.ts",
             () => `import { attr, native } from "lang:attributes";
-attr(native({ fails: false, requires: "nothing", thread: "program" }));
+import { twice as nativeTwice } from "./twice.mojo";
+attr(native({ binds: nativeTwice, fails: false, requires: "nothing", thread: "program" }));
 export declare function twice(n: int32): int32;
 `,
         );
         if (present) {
             writeFileSync(join(at, "src/twice.mojo"), "def twice(n: Int32) -> Int32:\n    return n * 2\n");
+            const app = builtBy(at);
+            assert.equal(app.code, 0, app.errors);
+            return;
         }
         const { code, errors } = run(at, "check");
         assert.equal(code, 1, errors);
-        assert.match(errors, diagnostic);
+        assert.match(
+            errors,
+            /src\/twice\.ts:2:38 LINK07 "\.\/twice\.mojo" .*There is no native source file at src\/twice\.mojo\./,
+        );
     });
 }
 
@@ -817,25 +842,30 @@ test("a library manifest preserves a quote and control codes in a file name", ()
     assert.ok(manifest.files.includes("tsonic_program/project/" + stem + ".mojo"));
 });
 
-test("a native class outside a Mojo package names the missing package file", () => {
-    const at = placed(
-        "no-type-package",
-        "test/command/hello",
-        [],
-        "src/main.ts",
-        () => 'import { Meter } from "./clock";\nexport function main(): void { const m = new Meter(1); }\n',
+test("a stand-alone native class runs without a package initializer", () => {
+    const at = placed("no-type-package", "test/command/hello", [], "src/main.ts", () =>
+        [
+            'import { attr, native } from "lang:attributes";',
+            'import { Meter as NativeMeter } from "./clock.mojo";',
+            'attr(native({ binds: NativeMeter, category: "owner", release: "platform" }), {',
+            '    constructor: native({ fails: false, requires: "nothing", thread: "program" }),',
+            "});",
+            "export declare class Meter { constructor(start: uint32); }",
+            "export function main(): void { const m = new Meter(1); }",
+        ].join("\n"),
     );
-    for (const name of ["clock.ts", "clock.mojo"]) {
-        cpSync(join("test/command/natives/src", name), join(at, "src", name));
-    }
-    const { code, errors } = run(at, "check");
-    assert.equal(code, 1, errors);
-    assert.match(errors, /MOJO_LINK .*clock\.mojo.*needs a file __init__\.mojo/);
+    const clock = readFileSync("test/command/natives/src/clock.mojo", "utf8");
+    writeFileSync(join(at, "src/clock.mojo"), clock.slice(clock.indexOf("struct Meter("), clock.indexOf("def reset(")));
+    const app = builtBy(at);
+    assert.equal(app.code, 0, app.errors);
+    assert.equal(app.out, "end of 1\n");
 });
 
 test("only the acknowledged index loses its check, including in an instance", () => {
     const at = placed("one-bound", "test/command/hello", [], "src/main.ts", () =>
         [
+            'import { unsafe } from "lang:unsafe";',
+            'import { Copy } from "lang:capabilities";',
             "function get<T extends Copy>(xs:T[], i:uint32):T { return unsafe(()=>xs[i]); }",
             "function inc(xs:mut<int32[]>, ys:int32[], i:uint32):int32 {",
             "    unsafe(()=>xs[i] = ys[i]);",
@@ -862,7 +892,7 @@ test("only the acknowledged index loses its check, including in an instance", ()
     assert.deepEqual(guards(), ["checkindex(", "checkindex("]);
     assert.match(
         readFileSync(join(at, "out/mojo/tsonic_program/project/main.mojo"), "utf8"),
-        /checkindex\(\w+, UInt32\(len\(xs\)\), "[^"]*main.ts:6:31"/,
+        /checkindex\(\w+, UInt32\(len\(xs\)\), "[^"]*main.ts:8:31"/,
     );
     const checked = run(at, "build", "--diagnostics", "2", "--test");
     assert.equal(checked.code, 0, checked.errors);
@@ -872,6 +902,8 @@ test("only the acknowledged index loses its check, including in an instance", ()
 test("an acknowledged invalid store fails before its right side under --test", () => {
     const at = placed("test-store", "test/command/hello", [], "src/main.ts", () =>
         [
+            'import { unsafe } from "lang:unsafe";',
+            'import { contains } from "common:text";',
             'function right():int32 { throw new Error("right side ran"); }',
             "export function main():void {",
             "    let xs:int32[]=[7];",
@@ -907,708 +939,4 @@ test("a shared library exports the source C name", () => {
 });
 entryTests();
 
-test("a selected process slot reports the missing process owner at its use", () => {
-    const at = placed("process-slot", "test/command/hello", []);
-    writeFileSync(
-        join(at, "src/store.ts"),
-        `import { attr, native } from "lang:attributes";
-import { Send, Sync } from "lang:capabilities";
-attr(native({ runtime: "process.slot", callsThroughResult: "none", types: [{ takes: "any" }],
-    fails: true, reenters: true, thread: "any", requires: "nothing" }),
-    { make: native({ keeps: false, calls: ["during"], accepts: "passes" }) });
-export declare function keep<T extends Send & Sync>(make: owned<() => T>): Shared<T>;
-`,
-    );
-    const check = active => {
-        const source = `import { keep } from "./store";
-class State { readonly index: int32; constructor() { this.index = 1; } }
-function make(): State { return new State(); }
-function value(): int32 { const owner = keep<State>(make); return owner.value.index; }
-export function main(): void { ${active ? "value();" : ""} }
-`;
-        writeFileSync(join(at, "src/main.ts"), source);
-        return run(at, "check");
-    };
-    const unused = check(false);
-    assert.equal(unused.code, 0, unused.errors);
-    const used = check(true);
-    assert.notEqual(used.code, 0);
-    assert.match(used.errors, /src\/main\.ts:4:\d+ MOJO_LINK this target has no safe value for the whole process/);
-    assert.equal(existsSync(join(at, "out/mojo/start.mojo")), false);
-});
-
-test("a checked pointer cast uses the closed element and preserves the address", () => {
-    const at = placed("address-cast", "test/command/hello", []);
-    writeFileSync(
-        join(at, "src/address.ts"),
-        `import { attr, native } from "lang:attributes";
-import { Plain, Copy } from "lang:capabilities";
-attr(native({ runtime: "pointer.Pointer", category: "handle", identity: true, types: [{ takes: "any" }] }), {
-    asType: native({ fails: false, reenters: false, thread: "any", receiver: {}, runtime: "pointer.cast",
-        types: [{ takes: "any" }], requires: "nothing" }),
-    next: native({ fails: false, reenters: false, thread: "any", receiver: {}, runtime: "pointer.offset",
-        requires: { text: "Stay within one block or at its end." } }),
-    fetch: native({ fails: false, reenters: false, thread: "any", receiver: {}, runtime: "pointer.read",
-        requires: { text: "Read one aligned live initialized element." } })
-});
-export declare class Address<T extends Plain> implements Copy {
-    asType<U extends Plain>(): Address<U>;
-    next(n: int64): Address<T>;
-    fetch(): T;
-}
-`,
-    );
-    const source = `import { Address } from "./address";
-import { unsafe } from "lang:unsafe";
-function end(first: Address<uint32> | null): Address<uint32> | null {
-    if (first === null) return null;
-    const bytes = first.asType<uint8>();
-    const past = unsafe(() => bytes.next(4));
-    return past.asType<uint32>();
-}
-export function main(): void { if (end(null) !== null) throw new Error("unexpected address"); }
-`;
-    const entry = join(at, "src/main.ts");
-    writeFileSync(entry, source);
-    const result = builtBy(at);
-    assert.equal(result.code, 0, result.errors);
-    const output = readFileSync(join(at, "out/mojo/tsonic_program/project/main.mojo"), "utf8");
-    assert.deepEqual(
-        [...output.matchAll(/\.unsafe_bitcast\[(\w+)\]\(\)|\.unsafe_offset\(/g)].map(m => m[1] ?? "offset"),
-        ["UInt8", "offset", "UInt32"],
-    );
-    assert.doesNotMatch(output, /unsafe_origin_cast|unsafe_from_address|unsafe_take_pointee|unsafe_write/);
-    writeFileSync(
-        entry,
-        source.replace("return past.asType<uint32>();", "past.fetch(); return past.asType<uint32>();"),
-    );
-    const denied = run(at, "check");
-    assert.notEqual(denied.code, 0);
-    assert.match(denied.errors, /UNSAFE01/);
-});
-
-test("slice addresses keep the offset, the original storage and the access premise", () => {
-    const at = placed("slice-address", "test/command/hello", []);
-    writeFileSync(
-        join(at, "src/address.ts"),
-        `import { attr, native } from "lang:attributes";
-import { Plain, Copy } from "lang:capabilities";
-attr(native({ runtime: "pointer.Pointer", category: "handle", identity: true, types: [{ takes: "any" }] }), {
-    fetch: native({ fails: false, reenters: false, thread: "any", receiver: {}, runtime: "pointer.read",
-        requires: { text: "Read an initialized element." } }),
-    store: [native({ fails: false, reenters: false, thread: "any", receiver: {}, runtime: "pointer.write",
-        requires: { text: "Write one live element exclusively." } }), { value: native({ escapes: "no" }) }]
-});
-export declare class Address<T extends Plain> implements Copy {
-    fetch(): T;
-    store(value: T): void;
-}
-attr(native({ fails: false, reenters: false, thread: "any", types: [{ takes: "any" }],
-    runtime: "pointer.address", requires: { text: "Keep the view live and read only." } }),
-    { view: native({ escapes: "no" }) });
-export declare function first<T extends Plain>(view: Slice<T>): Address<T>;
-attr(native({ fails: false, reenters: false, thread: "any", types: [{ takes: "any" }],
-    runtime: "pointer.address", requires: { text: "Keep the view live and respect its bounds." } }),
-    { view: native({ escapes: "no", writes: ["none", "none"] }) });
-export declare function edit<T extends Plain>(view: mut<Slice<T>>): Address<T>;
-`,
-    );
-    const source = `import { first, edit } from "./address";
-import { unsafe } from "lang:unsafe";
-function read(xs: Slice<int32>): int32 {
-    const at = unsafe(() => first<int32>(xs));
-    return unsafe(() => at.fetch());
-}
-export function main(): void {
-    let xs: int32[] = [3, 7, 11];
-    if (read(xs.slice(1)) !== 7) throw new Error("offset");
-    const p = unsafe(() => edit<int32>(xs.slice(2)));
-    unsafe(() => p.store(19));
-    if (xs[0] !== 3 || xs[1] !== 7 || xs[2] !== 19) throw new Error("storage");
-    const end = unsafe(() => first<int32>(xs.slice(3)));
-}
-`;
-    const entry = join(at, "src/main.ts");
-    writeFileSync(entry, source);
-    const made = builtBy(at);
-    assert.equal(made.code, 0, made.errors);
-    for (const call of ["first<int32>(xs)", "edit<int32>(xs.slice(2))"]) {
-        writeFileSync(entry, source.replace("unsafe(() => " + call + ")", call));
-        const denied = run(at, "check");
-        assert.notEqual(denied.code, 0);
-        assert.match(denied.errors, /UNSAFE01/);
-    }
-});
-
-test("an immediate main enters the checked private driver and shares its poll type with an ordinary supplier", () => {
-    const at = placed("private-driver", "test/command/hello", []);
-    const file = join(at, "src/main.ts");
-    for (const failing of [false, true]) {
-        writeFileSync(
-            file,
-            `
-function check(f: () => boolean): boolean { return f(); }
-export async function main(): Task<void> {
-    if (!check(() => true)) throw new Error("ordinary supplier");
-    ${failing ? 'throw new Error("driver rejected");' : ""}
-}
-`,
-        );
-        const result = builtBy(at);
-        assert.equal(result.code, failing ? 1 : 0, result.errors);
-        if (failing) {
-            assert.equal(result.errors.split("driver rejected").length, 2, result.errors);
-        }
-        const start = readFileSync(join(at, "out/mojo/start.mojo"), "utf8");
-        assert.match(start, /import drive_main as program/);
-        const manifest = JSON.parse(readFileSync(join(at, "out/mojo/manifest.json"), "utf8"));
-        const text = manifest.files
-            .filter(p => p.endsWith(".mojo") && !p.startsWith("tsonic_runtime/"))
-            .map(p => readFileSync(join(at, "out/mojo", p), "utf8"))
-            .join("\n");
-        for (const name of ["submit", "halt", "inbox", "publish", "drain"]) {
-            assert.ok(text.includes(`def ${name}(`), name);
-        }
-        assert.doesNotMatch(JSON.stringify(manifest.exports), /submit|halt|inbox|publish|drain/);
-    }
-});
-
-test("a checked subscription carries its own answer through the private entry driver", () => {
-    const at = placed("private-subscription", "test/command/hello", []);
-    writeFileSync(
-        join(at, "src/wait.ts"),
-        `import { attr, native } from "lang:attributes";
-type Delivered = (error: owned<Error | null>) => void;
-type Register = (resume: owned<Delivered>) => void;
-attr(native({ runtime: "task.suspend", thread: "program", requires: "nothing",
-    reenters: true, fails: true, failslater: true, failsclose: true }), {
-    register: native({ keeps: false, calls: ["during"], accepts: "native" }),
-    detach: native({ keeps: true, calls: ["later"], accepts: "native" })
-});
-export declare function wait(register: owned<Register>, detach: owned<() => void>): Task<void>;
-`,
-    );
-    writeFileSync(
-        join(at, "src/main.ts"),
-        `
-import { wait } from "./wait.js";
-function register(resume: owned<(error: owned<Error | null>) => void>): void { resume(null); }
-function detach(): void {}
-export async function main(): Task<void> {
-    await wait(register, detach);
-    await wait(register, detach);
-    throw new Error("observed both answers");
-}
-`,
-    );
-    const app = builtBy(at);
-    assert.equal(app.code, 1, app.errors);
-    assert.equal(app.errors.split("observed both answers").length, 2, app.errors);
-    const manifest = JSON.parse(readFileSync(join(at, "out/mojo/manifest.json"), "utf8"));
-    const text = manifest.files
-        .filter(p => p.endsWith(".mojo") && !p.startsWith("tsonic_runtime/"))
-        .map(p => readFileSync(join(at, "out/mojo", p), "utf8"))
-        .join("\n");
-    assert.match(text, /struct SubscriptionTask/);
-    assert.match(text, /\.join\(/);
-    assert.match(text, /def listen\(/);
-    assert.match(text, /answer_key/);
-});
-
-test("claim marks a complete caught failure once and the mark survives a rethrow", () => {
-    const at = placed("claim-report", "test/command/hello", []);
-    writeFileSync(
-        join(at, "src/offers.ts"),
-        `import { attr, native } from "lang:attributes";
-attr(native({ runtime: "failure.claim", fails: false, reenters: false, thread: "any", requires: "nothing" }),
-    { report: native({ escapes: "no", writes: ["contents", "none"] }) });
-export declare function mark(report: mut<Error>): boolean;
-`,
-    );
-    writeFileSync(
-        join(at, "src/main.ts"),
-        `import { mark } from "./offers";
-function first(problem: owned<Error>): void {
-    let report = move(problem);
-    if (!mark(report)) throw new Error("already claimed");
-    throw move(report);
-}
-export function main(): void {
-    try { first(new Error("saved")); }
-    catch (failure) {
-        let report = move(failure);
-        if (mark(report) || report.message !== "saved") throw new Error("lost report");
-    }
-}
-`,
-    );
-    const result = builtBy(at);
-    assert.equal(result.code, 0, result.errors);
-});
-
-test("the idle role selects the broker function without a separate native counter", () => {
-    const at = placed("idle-broker", "test/command/hello", []);
-    writeFileSync(
-        join(at, "src/timing.ts"),
-        `import { attr, native } from "lang:attributes";
-attr(native({ runtime: "loop.idle", fails: true, reenters: false, thread: "program", requires: "nothing" }));
-export declare function count(): int64;
-`,
-    );
-    writeFileSync(
-        join(at, "src/main.ts"),
-        `import { count } from "./timing";
-export function main(): void { if (count() !== 73) throw new Error("counter"); }
-`,
-    );
-    const result = builtBy(at);
-    assert.equal(result.code, 0, result.errors);
-    const main = readFileSync(join(at, "out/mojo/tsonic_program/project/main.mojo"), "utf8");
-    assert.match(main, /elapsed\(/);
-    assert.doesNotMatch(main, /measureidle|idletime|drive_main/);
-});
-
-test("a static query accepts defaulted struct parameters and keeps the method premise", () => {
-    const at = placed("static-query", "test/command/hello", []);
-    const entry = join(at, "src/main.ts");
-    writeFileSync(
-        entry,
-        `import { CompilationTarget } from "std.sys.info";
-export function main(): void { const intel = CompilationTarget.is_x86(); }
-`,
-    );
-    const found = run(at, "check");
-    assert.notEqual(found.code, 0);
-    assert.match(found.errors, /UNSAFE01.*CompilationTarget\.is_x86/);
-    assert.doesNotMatch(found.errors, /LINK10/);
-    writeFileSync(
-        entry,
-        `import { Array as Fixed } from "std.collections.array";
-export function main(): void { const name = Fixed.get_type_name(); }
-`,
-    );
-    const missing = run(at, "check");
-    assert.notEqual(missing.code, 0);
-    assert.match(missing.errors, /LINK10.*Array/);
-});
-
-test("the scalar bitcast copies all bits and refuses a result of another width", () => {
-    const at = placed("scalar-cast", "test/command/hello", []);
-    const entry = join(at, "src/main.ts");
-    writeFileSync(
-        entry,
-        `import { bitcast } from "std.memory";
-export function main(): void {
-    const one: int8 = -1;
-    const two: uint16 = 65535;
-    const zero: uint32 = 0x80000000;
-    const payload: uint64 = 0x7ff8000000000042;
-    if (bitcast<uint8>(one) !== 255 || bitcast<int16>(two) !== -1) throw new Error("sign");
-    if (bitcast<uint32>(bitcast<float32>(zero)) !== zero) throw new Error("negative zero");
-    if (bitcast<uint64>(bitcast<float64>(payload)) !== payload) throw new Error("payload");
-}
-`,
-    );
-    const result = run(at, "build");
-    assert.equal(result.code, 0, result.errors);
-    for (const options of [["-O0"], ["-O3"], ["-O3", "-D", "ASSERT=none"]]) {
-        const app = runBuilt(at, result.out, options);
-        assert.equal(app.code, 0, app.errors);
-    }
-    for (const type of ["float64", "string", "int32 | uint32"]) {
-        writeFileSync(
-            entry,
-            `import { bitcast } from "std.memory";
-export function main(): void {
-    const value: uint32 = 1;
-    const converted = bitcast<${type}>(value);
-}
-`,
-        );
-        const invalid = run(at, "build");
-        assert.notEqual(invalid.code, 0, type);
-        assert.doesNotMatch(invalid.out, /Wrote out/);
-    }
-});
-
-function slotClient(name) {
-    const at = placed(name, "test/command/callbacks", []);
-    writeFileSync(
-        join(at, "src/store.ts"),
-        `import { attr, native } from "lang:attributes";
-attr(native({ runtime: "loop.slot", callsThroughResult: "none", types: [{ takes: "any" }],
-    fails: true, reenters: true, thread: "program", requires: "nothing" }),
-    { make: native({ keeps: false, calls: ["during"], accepts: "passes" }) });
-export declare function slot<T>(make: owned<() => T>): Shared<T>;
-`,
-    );
-    return at;
-}
-
-test("an executor slot retries its factory and ends its one stored claim after the caller", () => {
-    const at = slotClient("slot-owner");
-    writeFileSync(
-        join(at, "src/main.ts"),
-        `import { slot } from "./store";
-import { log } from "./edge";
-class State {
-    readonly n: int32;
-    constructor(n: int32) { this.n = n; }
-    @drop end(this: mut<State>): void { log(this.n); }
-}
-function bad(): State { throw new Error("retry"); }
-function good(): State { return new State(81); }
-function check(): void {
-    const first = slot<State>(good);
-    const again = slot<State>(bad);
-    if (first.value.n !== 81 || again.value.n !== 81) throw new Error("hit");
-}
-export function main(): void {
-    try { slot<State>(bad); } catch (error) { log(1); }
-    check();
-    log(2);
-}
-`,
-    );
-    const app = builtBy(at, memoryCheck());
-    assert.equal(app.code, 0, app.errors);
-    assert.equal(app.out, "1\n2\n81\n");
-});
-
-test("an executor retires every live slot once and reports the last failure", () => {
-    const at = slotClient("slot-ends");
-    for (const file of ["clock.ts", "clock.mojo", "marks.mojo"]) {
-        cpSync(join("test/command/natives/src", file), join(at, "src", file));
-    }
-    writeFileSync(
-        join(at, "src/main.ts"),
-        `import { slot } from "./store";
-import { log } from "./edge";
-import { sleep } from "./clock";
-async function pending(text: string): Task<void> {
-    try { await sleep(100); } finally { throw new Error(text); }
-}
-class First {
-    @drop end(this: mut<First>): void {
-        log(11);
-        try { slot<First>(first); } catch (error) { log(12); }
-        const t = pending("first end");
-    }
-}
-class Second {
-    @drop end(this: mut<Second>): void { log(21); const t = pending("second end"); }
-}
-class Unused {
-    @drop end(this: mut<Unused>): void { log(31); const t = pending("unexpected end"); }
-}
-function first(): First { return new First(); }
-function second(): Second { return new Second(); }
-function unused(): Unused { log(32); return new Unused(); }
-function prepare(other: boolean): void {
-    slot<First>(first);
-    slot<Second>(second);
-    if (other) slot<Unused>(unused);
-}
-export function main(): void {
-    prepare(false);
-    throw new Error("incoming");
-}
-`,
-    );
-    const app = builtBy(at);
-    assert.equal(app.code, 1, app.errors);
-    assert.match(app.out, /^(?:11\n12\n21|21\n11\n12)\n$/);
-    assert.match(app.errors, app.out.endsWith("21\n") ? /second end/ : /first end/);
-    assert.doesNotMatch(app.errors, /incoming|unexpected end/);
-});
-
-test("explicit Mojo files keep their directory, overload and acknowledgement through re-export", () => {
-    const at = placed("explicit-mojo", "test/command/hello", []);
-    const src = join(at, "src");
-    for (const [dir, module] of [
-        ["a", "numbers"],
-        ["b", "text"],
-    ]) {
-        mkdirSync(join(src, dir));
-        cpSync(join("test/reader/acme", module + ".mojo"), join(src, dir, "unit.mojo"));
-    }
-    writeFileSync(join(src, "a/public.ts"), 'export { flip as inverted } from "./unit.mojo";\n');
-    const entry = join(src, "main.ts");
-    const main = `
-import { unsafe } from "lang:unsafe";
-import { inverted } from "./a/public";
-import { flip, half } from "./a/unit.mojo";
-import { repeat } from "./b/unit.mojo";
-export function main(): void {
-    if (unsafe(() => inverted(true))) throw new Error("re-export");
-    if (!unsafe(() => flip(false))) throw new Error("direct");
-    if (unsafe(() => half(8.0)) !== 4.0) throw new Error("overload");
-    if (unsafe(() => repeat("a")) !== "aa") throw new Error("owner");
-}
-`;
-    writeFileSync(entry, main);
-    const result = builtBy(at);
-    assert.equal(result.code, 0, result.errors);
-    for (const dir of ["a", "b"]) {
-        assert.ok(existsSync(join(at, "out/mojo/tsonic_sources/p0", dir, "unit.mojo")));
-    }
-    writeFileSync(entry, main.replace("unsafe(() => inverted(true))", "inverted(true)"));
-    const denied = run(at, "check");
-    assert.notEqual(denied.code, 0);
-    assert.match(denied.errors, /UNSAFE01/);
-    writeFileSync(
-        entry,
-        'import { unsafe } from "lang:unsafe"; import { many } from "./a/unit.mojo";\nexport function main(): void { unsafe(() => many(1)); }\n',
-    );
-    const missing = run(at, "check");
-    assert.notEqual(missing.code, 0);
-    assert.match(missing.errors, /variadic|variable number|variadic input|many/i);
-    cpSync(entry, join(src, "b/unit.mojo"));
-    writeFileSync(entry, main);
-    const broken = run(at, "check");
-    assert.notEqual(broken.code, 0);
-    assert.match(broken.errors, /Mojo cannot read .*b\/unit\.mojo/);
-});
-
-test("the reviewed scalar math overloads work on another thread and retain their preconditions", () => {
-    const at = placed("math-worker", "test/command/callbacks", []);
-    const entry = join(at, "src/main.ts");
-    writeFileSync(
-        join(at, "src/listener.ts"),
-        `import { attr, native } from "lang:attributes";
-attr(native({ fails: true, reenters: true, thread: "program", requires: "nothing" }),
-    { f: native({ keeps: true, calls: ["during", "foreign"], accepts: "native" }) });
-export declare function listen(f: owned<() => void>): void;
-`,
-    );
-    const functions = [
-        "sqrt",
-        "cbrt",
-        "exp",
-        "log",
-        "log2",
-        "log10",
-        "sin",
-        "cos",
-        "tan",
-        "asin",
-        "acos",
-        "atan",
-        "atan2",
-        "sinh",
-        "cosh",
-        "tanh",
-        "acosh",
-        "asinh",
-        "atanh",
-        "expm1",
-        "log1p",
-    ];
-    const check = (module, names, body) => {
-        writeFileSync(
-            entry,
-            `
-import { listen } from "./listener";
-import { unsafe } from "lang:unsafe";
-import { ${names.join(", ")} } from "${module}";
-function run(): void {
-    ${body}
-}
-export function main(): void { listen(run); }
-`,
-        );
-        return run(at, "check");
-    };
-    const calls = functions
-        .map(name => `const value_${name} = unsafe(() => ${name}(${name === "atan2" ? "0.5, 1.0" : "1.0"}));`)
-        .join("\n");
-    for (const module of ["std.math", "std.math.math"]) {
-        const accepted = check(module, functions, calls);
-        assert.equal(accepted.code, 0, accepted.errors);
-    }
-    const unacknowledged = check("std.math", ["sqrt"], "const value = sqrt(1.0);");
-    assert.match(unacknowledged.errors, /UNSAFE01/);
-    const denied = check("std.os", ["isatty"], "const value = unsafe(() => isatty(1));");
-    assert.notEqual(denied.code, 0);
-    assert.match(denied.errors, /SEND01/);
-});
-
-async function compilerSources(at) {
-    const sources = await commandSources();
-    await onMojo(sources);
-    const src = join(at, "src");
-    const files = ["strings", "units", "ieee", "bitcast", "core", "bits", "wide"].map(
-        name => "frontend/platform/" + name + ".ts",
-    );
-    for (const path of [...files, "backend/src/platform/format.ts"]) {
-        const { text } = sources.get(path);
-        assert.doesNotMatch(text, /\bdeclare\s+function\b/, path);
-        mkdirSync(dirname(join(src, path)), { recursive: true });
-        writeFileSync(join(src, path), text);
-    }
-    return src;
-}
-
-test("the compiler uses ordinary text positions and equal-width casts in Mojo", async () => {
-    const at = placed("compiler-operations", "test/command/hello", []);
-    const src = await compilerSources(at);
-    writeFileSync(
-        join(src, "main.ts"),
-        `
-import { validLabel, unitLength, scalarAt, sliceUnits, findUnits, lastUnits, startsAt } from "./frontend/platform/strings";
-import { packFloat, unpackFloat, createFloatCodec } from "./frontend/platform/ieee";
-import { concat, decimal, binaryDigits, integerDigits } from "./backend/src/platform/format";
-export function main(): void {
-    const s = "a😀b😀";
-    if (!validLabel(s) || validLabel("") || unitLength(s) !== 10) throw new Error("units");
-    if (scalarAt(s, 2) !== null || scalarAt(s, 10) !== null || (scalarAt(s, 1) ?? 0) !== 128512) throw new Error("scalar");
-    if (sliceUnits(s, 2, 5) !== null || sliceUnits(s, 1, 4) !== null || sliceUnits(s, 6, 5) !== null) throw new Error("range");
-    if ((sliceUnits(s, 5, 10) ?? "") !== "b😀") throw new Error("slice");
-    if (!startsAt(s, 2, "") || startsAt(s, 2, "b") || !startsAt(s, 5, "b")) throw new Error("prefix");
-    if ((findUnits(s, "b", 3) ?? 0) !== 5 || (lastUnits(s, "😀") ?? 0) !== 6) throw new Error("search");
-    if (findUnits(s, "", 0) !== null || lastUnits(s, "") !== null || findUnits(s, "b", 6) !== null) throw new Error("absent");
-    let codec = createFloatCodec();
-    const single = packFloat(codec, -0.0, true);
-    const negative = unpackFloat(codec, single, true);
-    const both = packFloat(codec, negative, false);
-    if (single.low !== 2147483648 || both.high !== 2147483648 || both.low !== 0) throw new Error("sign");
-    const fraction = packFloat(codec, 0.1, false);
-    if (fraction.high !== 1069128089 || fraction.low !== 2576980378) throw new Error("words");
-    if (binaryDigits(0, 1036831949, true) !== "0.10000000149011612") throw new Error("widen");
-    if (binaryDigits(fraction.high, fraction.low, false) !== "0.1") throw new Error("double");
-    if (concat("-", decimal(4294967295)) !== "-4294967295") throw new Error("decimal");
-    if (integerDigits(4294967295, 4294967295, true) !== "-1") throw new Error("signed");
-    if (integerDigits(4294967295, 4294967295, false) !== "18446744073709551615") throw new Error("unsigned");
-}
-`,
-    );
-    const result = builtBy(at);
-    assert.equal(result.code, 0, result.errors);
-});
-
-test("compiler Wide arithmetic preserves signed results across complete words", async () => {
-    const at = placed("compiler-wide", "test/command/hello", []);
-    const src = await compilerSources(at);
-    const cases = [];
-    const base = 1n << 32n;
-    const divisor = (1n << 95n) + 1n;
-    // At shift one the top words agree but the low word of the
-    // dividend is smaller. The estimate must be corrected by add-back.
-    for (const [a, b] of [
-        [0n, 17n],
-        [-(base ** 2n), 3n],
-        [base ** 2n - 1n, -base],
-        [-17n, -13n],
-        [divisor * base - 1n, divisor],
-        [base ** 7n - base - 1n, base ** 3n + 7n],
-        [-(base ** 5n + 73n), base ** 2n + 9n],
-        [base ** 3n, -(base ** 2n - 1n)],
-    ]) {
-        const values = [
-            a,
-            b,
-            a + b,
-            a - b,
-            a * b,
-            a / b,
-            a % b,
-            a & b,
-            a | b,
-            a ^ b,
-            ~a,
-            a >> 37n,
-            a << 65n,
-            a >> 300n,
-            BigInt.asUintN(35, a),
-            BigInt.asIntN(33, a),
-            BigInt.asUintN(64, a),
-        ];
-        const width = a === 0n ? 0 : (a < 0n ? -a : a).toString(2).length;
-        cases.push(`sample(${JSON.stringify(values.map(String))}, ${width});`);
-    }
-    writeFileSync(
-        join(src, "main.ts"),
-        `
-import { type Wide, wideWord, wideInteger, wideBits, wideLength, compareWide, appendDigit, addWide, subtractWide,
-    multiplyWide, quotientWide, remainderWide, andWide, orWide, xorWide, invertWide, negateWide,
-    shiftLeftWide, shiftRightWide, signedWide, unsignedWide, lowWord, truncateWide } from "./frontend/platform/wide";
-import { unpackFloat, createFloatCodec } from "./frontend/platform/ieee";
-import { NumericBits } from "./frontend/platform/bits";
-
-function num(text: string): Wide {
-    let value = wideWord(0);
-    for (const c of text) if (c !== 45) appendDigit(value, 10, c - 48);
-    if ((text.start.code ?? 0) === 45) return negateWide(value);
-    return move(value);
-}
-function check(a: Wide, b: Wide, op: string): void {
-    if (compareWide(a, b) !== 0) throw new Error(op);
-}
-function truncated(value: float64, text: string): void {
-    const result = truncateWide(value);
-    if (result === null) throw new Error("absent");
-    check(result, num(text), "truncated");
-}
-function sample(values: string[], width: uint32): void {
-    const a = num(values[0]);
-    const b = num(values[1]);
-    check(addWide(a, b), num(values[2]), "add");
-    check(subtractWide(a, b), num(values[3]), "subtract");
-    check(multiplyWide(a, b), num(values[4]), "multiply");
-    check(quotientWide(a, b), num(values[5]), "quotient");
-    check(remainderWide(a, b), num(values[6]), "remainder");
-    check(andWide(a, b), num(values[7]), "and");
-    check(orWide(a, b), num(values[8]), "or");
-    check(xorWide(a, b), num(values[9]), "xor");
-    check(invertWide(a), num(values[10]), "invert");
-    check(shiftRightWide(a, 37), num(values[11]), "right");
-    check(shiftLeftWide(a, 65), num(values[12]), "left");
-    check(shiftRightWide(a, 300), num(values[13]), "sign");
-    check(unsignedWide(a, 35), num(values[14]), "unsigned");
-    check(signedWide(a, 33), num(values[15]), "signed");
-    check(wideInteger(wideBits(a)), num(values[16]), "bits");
-    if (wideLength(a) !== width) throw new Error("width");
-}
-export function main(): void {
-    ${cases.join("\n")}
-    check(signedWide(wideWord(7), 0), wideWord(0), "zero width");
-    if (lowWord(negateWide(wideWord(1))) !== 4294967295) throw new Error("low");
-    truncated(-3.99, "-3");
-    truncated(0.00001, "0");
-    truncated(1e100, "${BigInt(1e100)}");
-    let codec = createFloatCodec();
-    if (truncateWide(unpackFloat(codec, new NumericBits(2146435072, 0), false)) !== null) throw new Error("infinite");
-    if (truncateWide(unpackFloat(codec, new NumericBits(2146959360, 0), false)) !== null) throw new Error("nan");
-    try { const value = quotientWide(wideWord(1), wideWord(0)); }
-    catch (e) { return; }
-    throw new Error("zero divisor");
-}
-`,
-    );
-    const result = builtBy(at);
-    assert.equal(result.code, 0, result.errors);
-});
-
-test("the pinned scalar keep call survives both import paths without a user condition", () => {
-    const at = placed("scalar-keep", "test/command/hello", []);
-    writeFileSync(
-        join(at, "src/main.ts"),
-        `
-import { keep } from "std.benchmark.compiler";
-import { keep as again } from "std.benchmark";
-export function main(): void {
-    const value: uint32 = 127;
-    keep(value);
-    again(value);
-    keep(true);
-    keep(float64(3.5));
-    if (value !== 127) throw new Error("keep");
-}
-`,
-    );
-    const result = builtBy(at);
-    assert.equal(result.code, 0, result.errors);
-    const text = readFileSync(join(at, "out/mojo/tsonic_program/project/main.mojo"), "utf8");
-    assert.match(text, /from std\.benchmark\.compiler import keep/);
-    assert.match(text, /keep(?:_\d+)?\(value\)/);
-});
+await import("./providers.mjs");

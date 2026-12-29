@@ -61,7 +61,7 @@ import {
     Suspend,
     Waiting,
 } from "../../../src/core/bodies/release.js";
-import { cleanupAction, data, saved, ticketDriver } from "./ticket-uses.tsonic.js";
+import { cleanupAction, data, saved, ticketDriver } from "./ticket/uses.tsonic.js";
 import {
     Facts,
     OperationFacts,
@@ -487,7 +487,7 @@ function imported(rows: mut<ProgramRows>, types: Types, index: uint32, name: str
         new Failures(index === 1, index === 2, false),
         true,
         false,
-        new OperationSupport(null, null, null, false),
+        new OperationSupport(false, null, null, null, false),
         new OperationPlatform(null, null, false, false),
     );
     const inputs = new InputRules(createList<ParameterRule>(), createList<PlaceRule>());

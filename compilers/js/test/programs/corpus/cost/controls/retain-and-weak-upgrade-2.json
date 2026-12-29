@@ -6,8 +6,9 @@
   "files": {
     "launch1.mjs": "import { Worker } from \"node:worker_threads\";\nnew Worker(new URL(\"./run1.mjs\", import.meta.url));\n",
     "run1.mjs": "import assert from \"node:assert/strict\";\nimport * as api from \"./out/@entry\";\n\n            assert.equal(api.retain(100), 100);\n            assert.equal(api.upgrade(100), 100);\n        ",
-    "shared.ts": "\n\nfunction closeCopy(s: owned<Shared<Atomic<int32>>>): int32 { return s.value.load(); }\n\nexport function retain(n: uint32): int32 {\n    const handle = new Shared<Atomic<int32>>(new Atomic<int32>(1));\n    let sum: int32 = 0;\n    for (let i: uint32 = 0; i < n; i += 1) sum += closeCopy(copy(handle));\n    return sum;\n}\n\nexport function upgrade(n: uint32): int32 {\n    const handle = new Shared<Atomic<int32>>(new Atomic<int32>(1));\n    const weak = handle.weak();\n    let sum: int32 = 0;\n    for (let i: uint32 = 0; i < n; i += 1) {\n        const live = weak.upgrade();\n        if (live !== null) sum += live.value.load();\n    }\n    return sum;\n}\n",
-    "tsonic.json": "{\"targets\":{\"js\":{\"worker\":true,\"exports\":{\"shared.ts\":[\"retain\",\"upgrade\"]}}},\"source\":\".\",\"output\":\"out\"}"
+    "shared.ts": "import { Arc } from \"common:arc\";\nimport { Atomic } from \"common:atomic\";\n\n\nfunction closeCopy(s: owned<Arc<Atomic<int32>>>): int32 { return s.value.load(); }\n\nexport function retain(n: uint32): int32 {\n    const handle = new Arc<Atomic<int32>>(new Atomic<int32>(1));\n    let sum: int32 = 0;\n    for (let i: uint32 = 0; i < n; i += 1) sum += closeCopy(handle.clone());\n    return sum;\n}\n\nexport function upgrade(n: uint32): int32 {\n    const handle = new Arc<Atomic<int32>>(new Atomic<int32>(1));\n    const weak = handle.downgrade();\n    let sum: int32 = 0;\n    for (let i: uint32 = 0; i < n; i += 1) {\n        const live = weak.upgrade();\n        if (live !== null) sum += live.value.load();\n    }\n    return sum;\n}\n",
+    "tsonic.json": "{\"targets\":{\"js\":{\"worker\":true,\"exports\":{\"shared.ts\":[\"retain\",\"upgrade\"]}}},\"source\":\".\",\"output\":\"out\"}",
+    "package.json": "{\"type\":\"module\",\"private\":true,\"dependencies\":{\"@tsonic/common\":\"*\"}}"
   },
   "runs": [
     {
@@ -46,7 +47,13 @@
           "takeBack": []
         }
       ],
-      "bindings": []
+      "bindings": [
+        {
+          "id": "ee50444cadf53fe4afa2ca1d8a7839a4",
+          "name": "constructor",
+          "specifier": "@tsonic/platform-js/src/native/allocation.js"
+        }
+      ]
     },
     "runs": [
       {

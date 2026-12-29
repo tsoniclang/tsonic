@@ -19,112 +19,103 @@ export function needsFault(used: Runtime): boolean {
 export function runtimeFiles(used: Runtime): string[] {
     let files: string[] = [];
     if (used.blocks) {
-        files.add("storage/Block.cs");
+        files.push("storage/Block.cs");
     }
     if (used.interiors) {
-        files.add("storage/Interior.cs");
+        files.push("storage/Interior.cs");
     }
     if (used.words) {
-        files.add("storage/Word.cs");
+        files.push("storage/Word.cs");
     }
     if (used.scalarUnits) {
-        files.add("numbers/Scalar.cs");
+        files.push("numbers/Scalar.cs");
     }
     if (used.place) {
-        files.add("storage/Place.cs");
+        files.push("storage/Place.cs");
     }
     if (used.managed) {
-        files.add("storage/Managed.cs");
-    }
-    if (used.endpoints) {
-        files.add("storage/Endpoint.cs");
+        files.push("storage/Managed.cs");
     }
     if (used.foreign) {
-        files.add("storage/Foreign.cs");
+        files.push("storage/Foreign.cs");
     }
     arrays(used, files);
     tasks(used, files);
     const faults = needsFault(used);
     if (faults) {
-        files.add("Fault.cs");
-        files.add("text/Text.cs");
-        files.add("text/Boundary.cs");
+        files.push("Fault.cs");
+        files.push("text/Text.cs");
+        files.push("text/Boundary.cs");
     }
     if (used.numbers) {
-        files.add("numbers/Number.cs");
+        files.push("numbers/Number.cs");
     }
     if (used.message || used.tasks) {
-        files.add("text/Message.cs");
+        files.push("text/Message.cs");
     }
     if (used.small) {
-        files.add("numbers/SmallFloat.cs");
+        files.push("numbers/SmallFloat.cs");
     }
     if (used.tasks || used.addresses || used.bindings || used.objects || used.records || used.foreign) {
-        files.add("storage/Loan.cs");
+        files.push("storage/Loan.cs");
     }
-    if (used.bindings) {
-        files.add("storage/Binding.cs");
+    if (used.bindings || used.tasks) {
+        files.push("storage/Binding.cs");
     }
-    if (used.pending || used.bindings) {
-        files.add("storage/Pending.cs");
+    if (used.pending || used.bindings || used.tasks) {
+        files.push("storage/Pending.cs");
     }
     if (used.format) {
-        files.add("text/Format.cs");
-        files.add("numbers/NumberText.cs");
+        files.push("text/Format.cs");
+        files.push("numbers/NumberText.cs");
     }
     if (used.policies || used.managed || used.message || used.tasks || used.records || used.collections) {
-        files.add("collections/Items.cs");
-    }
-    if (used.bounded) {
-        files.add("sharing/Bounded.cs");
+        files.push("collections/Items.cs");
     }
     if (used.blocks || used.collections) {
-        files.add("storage/Capacity.cs");
+        files.push("storage/Capacity.cs");
     }
     if (used.collections) {
-        files.add("collections/Fixed.cs");
-        files.add("collections/List.cs");
-        files.add("collections/Slice.cs");
+        files.push("collections/Fixed.cs");
+        files.push("collections/List.cs");
+        files.push("collections/Slice.cs");
     }
     return move(files);
 }
 
 function tasks(used: Runtime, files: mut<string[]>): void {
     if (used.workers) {
-        files.add("sharing/Entry.cs");
-    }
-    if (used.alarms) {
-        files.add("async/Alarm.cs");
+        files.push("sharing/Entry.cs");
     }
     if (used.imports) {
-        files.add("async/Imports.cs");
-        files.add("async/Native.cs");
+        files.push("async/Imports.cs");
+        files.push("async/Native.cs");
     }
     if (used.sequences) {
-        files.add("async/Sequence.cs");
-        files.add("async/AsyncSequence.cs");
+        files.push("async/Sequence.cs");
+        files.push("async/AsyncSequence.cs");
+    }
+    if (used.publications) {
+        files.push("async/Publication.cs");
     }
     if (used.tasks) {
-        files.add("async/Closed.cs");
-        files.add("async/Events.cs");
-        files.add("async/Loop.cs");
-        files.add("async/Registration.cs");
-        files.add("async/Wait.cs");
-        files.add("async/Outcome.cs");
-        files.add("async/Task.cs");
-        files.add("async/Background.cs");
-        files.add("sharing/Uncaught.cs");
+        files.push("async/Closed.cs");
+        files.push("async/Registration.cs");
+        files.push("async/Wait.cs");
+        files.push("async/Outcome.cs");
+        files.push("async/Task.cs");
+        files.push("async/Background.cs");
     }
 }
 
 function arrays(used: Runtime, files: mut<string[]>): void {
     if (used.managedArrays) {
-        files.add("collections/ManagedArrays.cs");
+        files.push("collections/ManagedArrays.cs");
     }
     if (used.arrays) {
-        files.add("collections/Arrays.cs");
+        files.push("collections/Arrays.cs");
     }
     if (used.textArrays) {
-        files.add("collections/TextArrays.cs");
+        files.push("collections/TextArrays.cs");
     }
 }

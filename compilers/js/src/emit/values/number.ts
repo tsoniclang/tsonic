@@ -1,3 +1,4 @@
+import { convertPreserve } from "@types/domains/domains";
 import type { Link } from "../frame/link.js";
 import type { Arithmetic, Convert, Unary } from "@core/operations/compute";
 import { IdList } from "@base/identity/list";
@@ -29,9 +30,8 @@ import {
 } from "@syntax/tokens/operators";
 import { floating } from "@types/domains/domains";
 import { NumericBits } from "@platform/bits";
-import { signedInteger, within } from "@types/domains/numbers";
+import { signedInteger } from "@types/domains/numbers";
 import {
-    modeChecked,
     type Relation,
     relationEqual,
     relationGreater,
@@ -45,9 +45,6 @@ import {
     runtimeRequire128,
     runtimeConversion,
     runtimeDivisor,
-    runtimeExactPower,
-    runtimeExactPowerWide,
-    runtimeOverflow,
     runtimePower,
     runtimePowerWide,
     runtimeRoundBFloat,
@@ -147,7 +144,7 @@ export function appendLimits(tree: mut<Tree>, domain: NumericDomain, inputs: mut
     inputs.append(integer(tree, largest));
 }
 
-function symbol(operator: NumericOperator): BinaryOperator {
+export function symbol(operator: NumericOperator): BinaryOperator {
     if (operator.same(opAdd)) {
         return operatorAdd;
     }
@@ -213,18 +210,6 @@ export function wrap(tree: mut<Tree>, domain: NumericDomain, value: ExpressionId
     return binary(tree, operatorShiftRight, high, count);
 }
 
-// Fails unless the exact value has the type. A value that is too large, or NaN, differs from its wrapped value.
-function check(frame: mut<Frame>, domain: NumericDomain, value: ExpressionId, site: FaultSite | null): ExpressionId {
-    if (site === null) {
-        return value;
-    }
-    const kept = frame.keep(value, null);
-    const wrapped = wrap(frame.link.tree, domain, kept);
-    const differs = binary(frame.link.tree, operatorNotEqual, kept, wrapped);
-    frame.fault(differs, runtimeOverflow, site);
-    return kept;
-}
-
 // The operand of a check. The other operand was computed before it, so it gets its name first.
 function divisor(frame: mut<Frame>, domain: NumericDomain, value: ExpressionId, site: FaultSite | null): void {
     if (site === null || constantOther(frame.link.tree, value)) {
@@ -277,15 +262,7 @@ function divide(
     if (!signed(domain)) {
         return wide(domain) ? value : wrap(frame.link.tree, domain, value);
     }
-    if (!operation.policy.same(modeChecked)) {
-        return wrap(frame.link.tree, domain, value);
-    }
-    if (wide(domain)) {
-        return check(frame, domain, value, site);
-    }
-    const whole = intrinsic1(frame.link.tree, intrinsicTrunc, value);
-    const exact = zeroSign(frame.link.tree, whole);
-    return check(frame, domain, exact, site);
+    return wrap(frame.link.tree, domain, value);
 }
 
 // -0 + 0 is 0.
@@ -334,51 +311,23 @@ function shifted(
         const value = binary(frame.link.tree, large ? operatorShiftRight : operatorShiftUnsigned, bits, amount);
         return wrap(frame.link.tree, domain, value);
     }
-    const checked = operation.policy.same(modeChecked);
-    if (!checked || large) {
-        const value = binary(frame.link.tree, operatorShiftLeft, left, amount);
-        return checked ? check(frame, domain, value, site) : wrap(frame.link.tree, domain, value);
-    }
-    // The shift of a number would drop the bits that the check looks for.
-    const two = integer(frame.link.tree, 2);
-    const factor = binary(frame.link.tree, operatorPower, two, amount);
-    const exact = binary(frame.link.tree, operatorMultiply, left, factor);
-    return check(frame, domain, exact, site);
+    const value = binary(frame.link.tree, operatorShiftLeft, left, amount);
+    return wrap(frame.link.tree, domain, value);
 }
 
-function multiply(
-    frame: mut<Frame>,
-    operation: Arithmetic,
-    left: ExpressionId,
-    right: ExpressionId,
-    site: FaultSite | null,
-): ExpressionId {
+function multiply(frame: mut<Frame>, operation: Arithmetic, left: ExpressionId, right: ExpressionId): ExpressionId {
     const domain = operation.domain;
-    const checked = operation.policy.same(modeChecked);
-    if (!checked && width(domain) === 32) {
+    if (width(domain) === 32) {
         const value = intrinsic2(frame.link.tree, intrinsicImul, left, right);
         return signed(domain) ? value : wrap(frame.link.tree, domain, value);
     }
     const value = binary(frame.link.tree, operatorMultiply, left, right);
-    if (!checked) {
-        return wrap(frame.link.tree, domain, value);
-    }
-    // A product of zero and a negative number is -0.
-    const exact = signed(domain) && !wide(domain) ? zeroSign(frame.link.tree, value) : value;
-    return check(frame, domain, exact, site);
+    return wrap(frame.link.tree, domain, value);
 }
 
-function raised(
-    frame: mut<Frame>,
-    operation: Arithmetic,
-    base: ExpressionId,
-    exponent: ExpressionId,
-    site: FaultSite | null,
-): ExpressionId {
+function raised(frame: mut<Frame>, operation: Arithmetic, base: ExpressionId, exponent: ExpressionId): ExpressionId {
     const domain = operation.domain;
     const large = wide(domain);
-    const checked = operation.policy.same(modeChecked);
-    const exact = large ? runtimeExactPowerWide : runtimeExactPower;
     const low = large ? runtimePowerWide : runtimePower;
     let inputs = new IdList<Expression>();
     inputs.append(base);
@@ -386,10 +335,7 @@ function raised(
     if (large) {
         inputs.append(integer(frame.link.tree, width(domain)));
     }
-    const value = frame.link.invoke(checked ? exact : low, inputs);
-    if (checked) {
-        return check(frame, domain, value, site);
-    }
+    const value = frame.link.invoke(low, inputs);
     return domain.same(domainInt32) ? value : wrap(frame.link.tree, domain, value);
 }
 
@@ -404,13 +350,9 @@ export function arithmetic(
     left: ExpressionId,
     right: ExpressionId,
     site: FaultSite | null,
-    reducedBySum: boolean,
 ): ExpressionId {
     const domain = operation.domain;
     const operator = operation.operator;
-    if (reducedBySum) {
-        return binary(frame.link.tree, symbol(operator), left, right);
-    }
     if (floating(domain)) {
         const value = binary(frame.link.tree, symbol(operator), left, right);
         if (domain.same(domainFloat16)) {
@@ -428,27 +370,20 @@ export function arithmetic(
         return divide(frame, operation, left, right, site);
     }
     if (operator.same(opPower)) {
-        return raised(frame, operation, left, right, site);
+        return raised(frame, operation, left, right);
     }
     if (operator.same(opMultiply)) {
-        return multiply(frame, operation, left, right, site);
+        return multiply(frame, operation, left, right);
     }
     const value = binary(frame.link.tree, symbol(operator), left, right);
     if (bitwise(operator)) {
         // Bit operations on a uint32 give a signed number. Every other type keeps its range.
         return width(domain) === 32 && !signed(domain) ? wrap(frame.link.tree, domain, value) : value;
     }
-    return operation.policy.same(modeChecked)
-        ? check(frame, domain, value, site)
-        : wrap(frame.link.tree, domain, value);
+    return wrap(frame.link.tree, domain, value);
 }
 
-export function single(
-    frame: mut<Frame>,
-    operation: Unary,
-    operand: ExpressionId,
-    site: FaultSite | null,
-): ExpressionId {
+export function single(frame: mut<Frame>, operation: Unary, operand: ExpressionId): ExpressionId {
     const domain = operation.domain;
     if (operation.operator.same(opPositive)) {
         return operand;
@@ -463,18 +398,8 @@ export function single(
     if (floating(domain)) {
         return unary(frame.link.tree, operatorNegate, operand);
     }
-    if (!operation.policy.same(modeChecked)) {
-        const value = unary(frame.link.tree, operatorNegate, operand);
-        return wrap(frame.link.tree, domain, value);
-    }
-    if (wide(domain)) {
-        const exact = unary(frame.link.tree, operatorNegate, operand);
-        return check(frame, domain, exact, site);
-    }
-    // 0 - 0 is 0, and -(0) is -0.
-    const zero = integer(frame.link.tree, 0);
-    const exact = binary(frame.link.tree, operatorSubtract, zero, operand);
-    return check(frame, domain, exact, site);
+    const value = unary(frame.link.tree, operatorNegate, operand);
+    return wrap(frame.link.tree, domain, value);
 }
 
 function toFloat(frame: mut<Frame>, from: NumericDomain, to: NumericDomain, value: ExpressionId): ExpressionId {
@@ -537,27 +462,6 @@ function lowBits(tree: mut<Tree>, to: NumericDomain, value: ExpressionId): Expre
     return intrinsic2(tree, signed(to) ? intrinsicAsIntN : intrinsicAsUintN, bits, value);
 }
 
-function narrow(
-    frame: mut<Frame>,
-    to: NumericDomain,
-    checked: boolean,
-    value: ExpressionId,
-    site: FaultSite | null,
-): ExpressionId {
-    if (!checked) {
-        const kept = lowBits(frame.link.tree, to, value);
-        return intrinsic1(frame.link.tree, intrinsicNumber, kept);
-    }
-    if (site === null) {
-        return intrinsic1(frame.link.tree, intrinsicNumber, value);
-    }
-    const source = frame.keep(value, null);
-    const low = lowBits(frame.link.tree, to, source);
-    const differs = binary(frame.link.tree, operatorNotEqual, source, low);
-    frame.fault(differs, runtimeOverflow, site);
-    return intrinsic1(frame.link.tree, intrinsicNumber, source);
-}
-
 export function convert(
     frame: mut<Frame>,
     conversion: Convert,
@@ -566,7 +470,7 @@ export function convert(
 ): ExpressionId {
     const from = conversion.from;
     const to = conversion.to;
-    if (from.same(to)) {
+    if (conversion.rule.same(convertPreserve)) {
         return value;
     }
     if (floating(to)) {
@@ -575,13 +479,10 @@ export function convert(
     if (floating(from)) {
         return truncate(frame, to, value, site);
     }
-    const checked = conversion.policy.same(modeChecked);
     if (wide(from) && !wide(to)) {
-        return narrow(frame, to, checked, value, site);
+        const kept = lowBits(frame.link.tree, to, value);
+        return intrinsic1(frame.link.tree, intrinsicNumber, kept);
     }
     const input = !wide(from) && wide(to) ? intrinsic1(frame.link.tree, intrinsicBigInt, value) : value;
-    if (within(from, to)) {
-        return input;
-    }
-    return checked ? check(frame, to, input, site) : wrap(frame.link.tree, to, input);
+    return wrap(frame.link.tree, to, input);
 }

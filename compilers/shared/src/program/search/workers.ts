@@ -12,7 +12,7 @@ import type { OperationId, OperationRow } from "../../core/operations/operation.
 import { CallableConstant, type Constant } from "../../core/storage/constant.js";
 import type { DeliveryKey, ExternalKey, InstanceKey } from "../../core/storage/key.js";
 import type { Taken } from "../../core/storage/place.js";
-import { CaptureSlot, InputSlot, type Slot } from "../../core/storage/slot.js";
+import { CaptureSlot, InputSlot, type Slot, type SlotId } from "../../core/storage/slot.js";
 import { issueSEND01 } from "../../diagnostics/codes.js";
 import { chargePublication } from "../../diagnostics/dimensions.js";
 import { Finding } from "../../diagnostics/finding.js";
@@ -172,7 +172,7 @@ export class Workers {
     private index(
         this: mut<Workers>,
         pending: Pending,
-        rows: ProgramRows,
+        rows: mut<ProgramRows>,
         syntax: Syntax,
         callers: mut<Callers>,
     ): boolean {
@@ -207,13 +207,25 @@ export class Workers {
                             const site = syntax.span(row.origin.node);
                             if (
                                 contract.sends &&
-                                !this.closure(syntax, new Supply(owner, op.result, site, sendable, false), body, op)
+                                !this.closure(
+                                    rows,
+                                    syntax,
+                                    new Supply(owner, op.result, site, sendable, false),
+                                    body,
+                                    op,
+                                )
                             ) {
                                 return false;
                             }
                             if (
                                 contract.shares &&
-                                !this.closure(syntax, new Supply(owner, op.result, site, shareable, false), body, op)
+                                !this.closure(
+                                    rows,
+                                    syntax,
+                                    new Supply(owner, op.result, site, shareable, false),
+                                    body,
+                                    op,
+                                )
                             ) {
                                 return false;
                             }
@@ -301,7 +313,14 @@ export class Workers {
         return true;
     }
 
-    private closure(this: mut<Workers>, syntax: Syntax, supply: Supply, body: BodyRows, build: ClosureBuild): boolean {
+    private closure(
+        this: mut<Workers>,
+        rows: mut<ProgramRows>,
+        syntax: Syntax,
+        supply: Supply,
+        body: BodyRows,
+        build: ClosureBuild,
+    ): boolean {
         if (this.arrows.insert(build.body.position, supply.key(), 0) !== null) {
             return true;
         }
@@ -325,6 +344,7 @@ export class Workers {
             if (!this.headers.requireThread(syntax, claim, this.reports)) {
                 return this.refuse(supply.transfer, site);
             }
+            rows.requestBound(claim.type, claim.capability);
         }
         return true;
     }
@@ -332,7 +352,7 @@ export class Workers {
     private check(
         this: mut<Workers>,
         pending: Pending,
-        rows: ProgramRows,
+        rows: mut<ProgramRows>,
         syntax: Syntax,
         callers: Callers,
         supply: Supply,
@@ -347,12 +367,15 @@ export class Workers {
         ) {
             return false;
         }
+        const types = this.headers.types();
+        const capability = supply.capability;
+        const qualified = (slot: SlotId): boolean => types.threadQualified(body.slots.at(slot).type, capability);
         const value = supply.value;
-        if (is<Id<Slot>>(value) && this.headers.types().threadQualified(body.slots.at(value).type, supply.capability)) {
+        if (is<Id<Slot>>(value) && qualified(value)) {
             return true;
         }
         const fillers = new Fillers(body);
-        const source = functionSource(rows, body, fillers, supply.value);
+        const source = functionSource(rows, body, fillers, value, qualified);
         if (is<Id<InstanceKey>>(source)) {
             if (this.functions.insert(source.position, 0, 0) === null) {
                 this.bonds.worker(supply.transfer, source);
@@ -360,9 +383,12 @@ export class Workers {
             return true;
         }
         if (is<Id<OperationRow>>(source)) {
-            return this.closure(syntax, supply, body, buildAt(body, source));
+            return this.closure(rows, syntax, supply, body, buildAt(body, source));
         }
         if (is<Id<Slot>>(source)) {
+            if (qualified(source)) {
+                return true;
+            }
             const role = body.slots.at(source).role;
             if (is<InputSlot>(role)) {
                 return this.forward(pending, callers, supply, role.position);
@@ -390,7 +416,9 @@ export class Workers {
         return false;
     }
 
-    prove(this: mut<Workers>, pending: Pending, rows: ProgramRows, demand: Demand): boolean {
+    // Record the thread capability proved for each closed capture, including
+    // environments reached through forwarded and nested callables.
+    prove(this: mut<Workers>, pending: Pending, rows: mut<ProgramRows>, demand: Demand): boolean {
         const syntax = demand.bindings.syntax();
         if (!this.needed(rows)) {
             return true;
@@ -413,7 +441,9 @@ export class Workers {
             } else {
                 const external = rows.externals.at(target);
                 if (!external.rules.effects.independent) {
-                    return this.refuse(syntax.span(external.origin.node), null);
+                    const site = syntax.span(external.origin.node);
+                    this.reports.report(Finding.thread(site, null, external.name));
+                    return false;
                 }
             }
         }

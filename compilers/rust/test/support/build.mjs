@@ -1,7 +1,9 @@
+import { frameModule } from "./boundary/frame.mjs";
+import { stagePlatform } from "../programs/applications/packages.mjs";
+import { temporaryDirectory } from "./temporary.mjs";
 import assert from "node:assert/strict";
 import { execFile, spawnSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, realpathSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { mkdirSync, realpathSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -14,7 +16,7 @@ export const runtime =
 // This manifest belongs to the test client. The backend emits only source.
 export function application(project) {
     assert.equal(project.manifest.start, true);
-    const folder = mkdtempSync(join(tmpdir(), "tsonic-rust-client-"));
+    const folder = temporaryDirectory("tsonic-rust-client-");
     const root = join(folder, "out", "rust");
     const paths = new Set();
     for (const file of project.files) {
@@ -45,6 +47,9 @@ tsonic_runtime = { path = ${JSON.stringify(runtime)} }
 panic = "abort"
 `,
     );
+    if (project.files.some(file => file.text.includes("platform_rust::"))) {
+        stagePlatform(folder, runtime);
+    }
     return folder;
 }
 
@@ -139,14 +144,15 @@ export function buildCalls(folder, release, checkOnly) {
 }
 
 export function runClient(project, client, release = false) {
-    const dir = mkdtempSync(join(tmpdir(), "rust-public-"));
+    const dir = temporaryDirectory("rust-public-");
     function write(name, text) {
         const file = join(dir, name);
         mkdirSync(dirname(file), { recursive: true });
         writeFileSync(file, text);
     }
     for (const file of project.files) {
-        write("library/" + file.path, file.text);
+        const driver = file.path === "lib.rs" && !project.frame && client.includes("library::case_driver::");
+        write("library/" + file.path, file.text + (driver ? frameModule : ""));
     }
     const dependency = `tsonic_runtime = { path = ${JSON.stringify(runtime)} }`;
     write(
@@ -172,6 +178,9 @@ library = { path = "library" }
 ${dependency}
 `,
     );
+    if (project.files.some(file => file.text.includes("platform_rust::"))) {
+        stagePlatform(join(dir, "library"), runtime);
+    }
     write("src/main.rs", client);
     const result = execute(dir, build(dir, release, "public_client"), []);
     assert.equal(result.status, 0, result.stderr);

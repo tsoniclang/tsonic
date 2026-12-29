@@ -2,6 +2,7 @@
 declare const handle: unique symbol;
 type Handle<Name extends string> = { readonly [handle]: Name };
 export type SourceProject = Handle<"SourceProject">;
+export type NativeSlots = Handle<"NativeSlots">;
 export type SettingsSpan = Handle<"SettingsSpan">;
 export type Program = Handle<"Program">;
 
@@ -45,6 +46,11 @@ export interface DiagnosticRow {
     readonly applications: readonly ApplicationRow[];
 }
 
+export interface IssueSiteRow {
+    readonly site: SiteRow;
+    readonly value: string | null;
+}
+
 export interface IssueRow {
     readonly code: string;
     readonly field: string;
@@ -53,6 +59,8 @@ export interface IssueRow {
     readonly path: string | null;
     readonly item: string | null;
     readonly native: string | null;
+    readonly site: IssueSiteRow | null;
+    readonly related: IssueSiteRow | null;
 }
 
 export interface TrailRow {
@@ -106,6 +114,7 @@ export interface Wanted {
 }
 
 export function createProject(application: boolean): SourceProject;
+export function nativeSlots(project: SourceProject, slots: NativeSlots | null): void;
 export function limitSource(project: SourceProject, modules: number, bytes: number, nodes: number, diagnostics: number): void;
 export function limitAnalysis(project: SourceProject, depth: number, work: number, instances: number): void;
 export function limitEvaluation(project: SourceProject, steps: number, frames: number, bytes: number): void;
@@ -114,6 +123,7 @@ export function addForm(project: SourceProject, instance: string, module: string
 export function nameModule(project: SourceProject, logical: string, physical: string, diagnostic: string): void;
 export function shareModule(project: SourceProject): void;
 export function addRoot(project: SourceProject, instance: string, module: string): void;
+export function includeModule(project: SourceProject, instance: string, module: string): void;
 export function addDriver(project: SourceProject, slot: string, instance: string, module: string, exported: string): void;
 export function reservedLibraryReason(name: string): string | null;
 export function nativeEnding(project: SourceProject, extension: string): void;
@@ -122,7 +132,9 @@ export function settingsSpan(start: number, end: number): SettingsSpan;
 export function useSlash(project: SourceProject, instance: string, specifier: string, exported: string, path: string, moduleSpan: SettingsSpan, nameSpan: SettingsSpan): void;
 export function beginAutoImports(project: SourceProject, instance: string, path: string, start: number, end: number): void;
 export function useAmbient(project: SourceProject, instance: string, specifier: string, path: string, start: number, end: number): void;
-export function restrictModule(project: SourceProject, instance: string, module: string): void;
+export function useTarget(project: SourceProject, instance: string, module: string, target: string): void;
+export function offerTarget(project: SourceProject, instance: string, text: string, library: boolean, target: string): void;
+export function answerUnavailable(project: SourceProject, instance: string, text: string, library: boolean, reason: string): void;
 export function wantedModules(project: SourceProject): Wanted;
 export function activeModules(project: SourceProject, linux: boolean): Wanted;
 export function spelledMembers(project: SourceProject): readonly string[];
@@ -130,6 +142,7 @@ export function answerMissing(project: SourceProject, instance: string, path: st
 export function answerUnknown(project: SourceProject, instance: string, specifier: string, reason: string): void;
 export function answerSeveral(project: SourceProject, instance: string, specifier: string, reason: string): void;
 export function describeModule(project: SourceProject, instance: string, module: string, native: string, content: string): void;
+export function declareBinding(project: SourceProject, id: string, owner: string | null, name: string, form: string, arity: number): void;
 export function declareItem(project: SourceProject, id: string, name: string, native: string, text: string): void;
 export function declareType(project: SourceProject, id: string, name: string, native: string, head: string): void;
 export function declareMember(project: SourceProject, id: string, native: string, text: string): void;

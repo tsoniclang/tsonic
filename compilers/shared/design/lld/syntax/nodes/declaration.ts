@@ -77,7 +77,16 @@ export class Contract implements ImplicitlyCopyable {
     readonly members: Siblings;
     readonly exported: boolean;
 
-    constructor(role: ContractRole, header: ContractHeader, members: Siblings, exported: boolean) {
+    // A displaced private field depends on an import outside the public contract.
+    readonly hiddenStorage: boolean;
+
+    constructor(
+        role: ContractRole,
+        header: ContractHeader,
+        members: Siblings,
+        exported: boolean,
+        hiddenStorage: boolean,
+    ) {
         design();
     }
 }

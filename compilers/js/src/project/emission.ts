@@ -20,7 +20,8 @@ import { type JavaScriptOptions, type Profile, profileWorker } from "../selectio
 import type { JavaScriptRequest } from "../selection/request.js";
 import { JavaScriptFile } from "./files.js";
 import { bindingRows, exportRows, type JavaScriptBinding, type JavaScriptExport } from "./manifest.js";
-import { checkDriver, startModule, startPath } from "./start.js";
+import { checkDriver } from "../selection/failure.js";
+import { startModule, startPath } from "./start.js";
 
 export { JavaScriptFile } from "./files.js";
 
@@ -174,7 +175,7 @@ export function emitProject(request: JavaScriptRequest, options: JavaScriptOptio
         appendRow(files, startModule(entry.module, entry.name, waits));
     }
     const startup = new Startup(options.profile, application ? startPath : null);
-    const bindings = bindingRows(program, request.externals, links.functions.rows);
+    const bindings = bindingRows(program, request.externals, links.functions);
     let project = new JavaScriptProject(move(files), runtimeNames(runtime), startup, move(exports), move(bindings));
     if (!application) {
         project.declarations = declarations(program, layout, links.modules, request.selection, project.exports);

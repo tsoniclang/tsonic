@@ -1,5 +1,6 @@
-import { mkdir, mkdtemp, readFile } from "node:fs/promises";
-import { join, resolve } from "node:path";
+import { mkdir, mkdtemp, readdir, readFile } from "node:fs/promises";
+import { pathToFileURL } from "node:url";
+import { join, posix, resolve } from "node:path";
 import { spawnSync } from "node:child_process";
 import { assemble, runtimeSources } from "./target.mjs";
 import { commandPackage, dependency, host } from "./command-package.mjs";
@@ -7,6 +8,12 @@ import { commandPackage, dependency, host } from "./command-package.mjs";
 const action = process.argv[2];
 if (!["check", "build"].includes(action)) {
     throw new Error("Expected check or build");
+}
+// The Node package exposes the shared frontend. The separate command build needs the SDK providers.
+if (action === "build" && process.argv[3] === "--package") {
+    const { build } = await import(pathToFileURL(join(host, "bootstrap/build.mjs")));
+    await build({ roots: [join(host, "src"), join(host, "bootstrap"), "build", "package.json"] });
+    process.exit(0);
 }
 const platformCheck = action === "check" && process.argv[3] === "--platform";
 if (platformCheck) {
@@ -18,7 +25,7 @@ if (platformCheck) {
     const stage = await mkdtemp(resolve(".temp/catalog-"));
     const cwd = join(stage, "command");
     const runtime = join(stage, "runtime");
-    await assemble(cwd, dependency("node-csharp", "libs/modules/node/native"));
+    await assemble(cwd, process.env.TSONIC_NODE_NATIVE ?? dependency("node-native", "libs/modules/node/native"));
     await runtimeSources(runtime);
     const env = { ...process.env, TSONIC_CSHARP_RUNTIME: runtime };
     for (const [command, ...args] of [
@@ -39,18 +46,18 @@ const { sources, links } = await commandPackage(false);
 const cases = process.argv[3] === "--cases";
 const fixtures = new Map();
 if (cases) {
-    for (const [unit, name] of [
-        ["ticket-uses", null],
-        ["ticket", "ticketProgram"],
-        ["ending", "failingTicketProgram"],
-    ]) {
-        const path = "test/program/ownership/" + unit + ".tsonic.ts";
-        const text = await readFile(join(host, path), "utf8");
-        sources.set(path, text.replaceAll('from "../../../src/', 'from "../../../frontend/'));
-        if (name !== null) {
-            fixtures.set("src/" + path, [name]);
+    for (const folder of ["test/program/ownership", "test/evaluate/client"]) {
+        for (const file of await readdir(join(host, folder), { recursive: true })) {
+            if (file.endsWith(".tsonic.ts")) {
+                const path = posix.join(folder, file.replaceAll("\\", "/"));
+                const prefix = posix.relative(posix.dirname(path), ".");
+                const text = await readFile(join(host, path), "utf8");
+                sources.set(path, text.replaceAll(`from "${prefix}/src/`, `from "${prefix}/frontend/`));
+            }
         }
     }
+    fixtures.set("src/test/program/ownership/ticket.tsonic.ts", ["ticketProgram"]);
+    fixtures.set("src/test/program/ownership/ending.tsonic.ts", ["failingTicketProgram"]);
 }
 await mkdir(".temp", { recursive: true });
 const cwd = await mkdtemp(resolve(".temp/csharp-"));

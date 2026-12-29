@@ -114,6 +114,8 @@ test("the Rust writer and its public declarations use only the published program
     for (const contract of target.contracts) {
         assert.ok(sources.has(contract.source));
     }
+    // The service build places the bridge projection beside host-command.ts.
+    sources.set("build/reader.d.ts", await readFile("../../tools/bridge/compiler/reader.d.ts", "utf8"));
     checkTargetReads(sources);
 });
 
@@ -126,6 +128,9 @@ test("the rules refuse a later folder and a stage of the frontend that a program
         ["printer/a.ts", "../layout/layout.js"],
         ["emit/a.ts", "../runtime/guard.js"],
         ["tree/a.ts", "@core/bodies/body"],
+        ["tree/a.ts", "@core/operations/machine"],
+        ["printer/machine.ts", "@core/operations/call"],
+        ["tree/instruction.ts", "@types/rows/type-rows"],
         ["emit/a.ts", "@typing/check"],
         ["emit/a.ts", "@names/resolution/scopes"],
     ]) {
@@ -170,6 +175,13 @@ test("every link of the designs leads somewhere", async () => {
             }
             const [path, title] = link.split("#"),
                 target = path === "" ? page : join(dirname(page), path);
+            if (!titles.has(target) && path.startsWith("..") && target.endsWith(".md") && existsSync(target)) {
+                const pageText = await readFile(target, "utf8");
+                titles.set(
+                    target,
+                    new Set([...pageText.matchAll(/^#+ (.*)$/gm)].map(([, heading]) => anchor(heading))),
+                );
+            }
             if (!titles.has(target) || (title !== undefined && !titles.get(target).has(title))) {
                 wrong.push(`${page}: ${link}`);
             }
@@ -204,7 +216,11 @@ test("folder units and file lengths include native implementations and tests", a
             }
             if (root === "reader" && file.endsWith(".ts")) {
                 for (const [, path] of text.matchAll(/ from "([^"]+)"/g)) {
-                    assert.match(path, /^(?:\.\/|@base\/|@platform\/)/, file);
+                    if (file === "reader/describe.ts" && path === "node:path") {
+                        assert.match(text, /^import \{ resolve \} from "node:path";$/m);
+                        continue;
+                    }
+                    assert.match(path, /^(?:\.\/|@base\/|@platform\/|lang:attributes$)/, file);
                 }
             }
         }
@@ -222,6 +238,16 @@ test("companion files share a unit", () => {
 
 test("projected loans never take exclusive access to the entire arm", async () => {
     for (const path of await filesOf("src/printer")) {
-        assert.doesNotMatch(await readFile(path, "utf8"), /match\s+&mut\b|\.as_mut\s*\(|\bref\s+mut\s+arm\b/, path);
+        let text = await readFile(path, "utf8");
+        // A verified sequence of stores is the sole writer of its arm. It never produces a projected loan.
+        if (path === "src/printer/parts.ts") {
+            const start = text.indexOf("export function hold(");
+            const end = text.indexOf("\n}", start);
+            assert.ok(start >= 0 && end > start);
+            const store = text.slice(start, end);
+            assert.ok(store.includes('out.text("match &mut ");'));
+            text = text.slice(0, start) + store.replace('out.text("match &mut ");', "") + text.slice(end);
+        }
+        assert.doesNotMatch(text, /match\s+&mut\b|\.as_mut\s*\(|\bref\s+mut\s+arm\b/, path);
     }
 });

@@ -16,10 +16,11 @@ import type {
     ModuleConstantId,
 } from "../../core/storage/key.js";
 import type { Origin } from "../../core/storage/origin.js";
-import { type ImplicitlyCopyable, is, type mut, type uint32 } from "../../platform/core.js";
+import { Error, type borrow, type ImplicitlyCopyable, is, type mut, type uint32 } from "../../platform/core.js";
 import { type List, rowAt, rowCount } from "../../platform/list.js";
 import type { ModuleId } from "../../source/project.js";
 import type { TypeId, TypeRow } from "../../types/rows/type-rows.js";
+import type { DriverBodies } from "./driver.js";
 import type { BodyList } from "./body-list.js";
 import type { Entry, ExportedAlias } from "./boundary.js";
 import type { Program } from "./program.js";
@@ -79,9 +80,23 @@ export class Demand implements ImplicitlyCopyable {
     }
 }
 
+// The selected entries and their first-demand edges always belong to one program.
+export class DemandGraph {
+    readonly program: borrow<Program, program>;
+    readonly entries: borrow<List<Entry>, entries>;
+    readonly rows: borrow<List<Demand>, rows>;
+
+    constructor(program: Program, entries: List<Entry>, rows: List<Demand>) {
+        this.program = program;
+        this.entries = entries;
+        this.rows = rows;
+    }
+}
+
 // A dense index of selected rows. Keep body numbers and provider ids in the original program.
 export class DemandIndex {
     private jobs: PairIndex;
+    private retained: PairIndex;
     private code: Uint32Vector;
     private exposed: Uint32Vector;
     private providers: Uint32Vector;
@@ -89,17 +104,24 @@ export class DemandIndex {
     private deliveries: Uint32Vector;
     private releases: Uint32Vector;
 
-    readonly install: InstanceId | null;
+    readonly driver: DriverBodies;
 
-    constructor(
-        program: Program,
-        bodies: BodyList,
-        entries: List<Entry>,
-        demand: List<Demand>,
-        install: InstanceId | null,
-    ) {
-        this.install = install;
+    constructor(graph: DemandGraph, bodies: BodyList, driver: DriverBodies, retained: List<UseSite>) {
+        const program: borrow<Program> = graph.program;
+        const entries: borrow<List<Entry>> = graph.entries;
+        const demand: borrow<List<Demand>> = graph.rows;
+        this.driver = driver;
         this.jobs = new PairIndex();
+        this.retained = new PairIndex();
+        for (let i: uint32 = 0; i < rowCount(retained); i += 1) {
+            const site = rowAt(retained, i);
+            const body = site.body;
+            const operation = site.operation;
+            if (body === null || operation === null) {
+                throw new Error("Missing retained task call");
+            }
+            this.retained.insert(body, operation.position, 0);
+        }
         this.code = zeros(bodies.count);
         this.exposed = zeros(bodies.instances);
         this.providers = zeros(program.externals());
@@ -113,9 +135,9 @@ export class DemandIndex {
             const row = rowAt(demand, i);
             const id = row.subject;
             if (is<Id<InstanceKey>>(id) && row.reason === "Code") {
-                this.code.replace(bodies.instance(id), 1);
+                this.code.replace(bodies.instance(id), i + 1);
             } else if (is<Id<ClosureKey>>(id) && row.reason === "Code") {
-                this.code.replace(bodies.closure(id), 1);
+                this.code.replace(bodies.closure(id), i + 1);
             } else if (is<Id<ExternalKey>>(id) && row.reason === "External") {
                 this.providers.replace(id.position, 1);
             } else if (is<Id<Constant>>(id)) {
@@ -132,6 +154,11 @@ export class DemandIndex {
         }
     }
 
+    // A pending task from this call needs an owner until awaited, transferred or closed.
+    retainsTask(body: uint32, operation: OperationId): boolean {
+        return this.retained.lookup(body, operation.position) !== null;
+    }
+
     choose(this: mut<DemandIndex>, body: uint32, operation: OperationId, target: InstanceId): void {
         this.jobs.insert(body, operation.position, target.position);
     }
@@ -143,6 +170,12 @@ export class DemandIndex {
 
     call(body: uint32, operation: OperationId, row: Call): Call {
         return new Call(row.result, this.target(body, operation, row), row.inputs);
+    }
+
+    // First Code demand for a body. Its requester precedes it in discovery order.
+    cause(number: uint32): uint32 | null {
+        const row = this.code.at(number);
+        return row === 0 ? null : row - 1;
     }
 
     body(number: uint32): boolean {

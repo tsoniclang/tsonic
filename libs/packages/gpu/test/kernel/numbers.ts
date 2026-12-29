@@ -47,6 +47,26 @@ function ordinary(x: float32): boolean {
     );
 }
 
+function doublePrecision(x: float64): boolean {
+    return (
+        sqrt(x) === 4 &&
+        rsqrt(x) === 0.25 &&
+        exp(x - 16) === 1 &&
+        exp2(x - 12) === 16 &&
+        abs(log(x - 15)) < 1e-12 &&
+        abs(log2(x) - 4) < 1e-12 &&
+        abs(log10(x + 84) - 2) < 1e-12 &&
+        sin(x - 16) === 0 &&
+        cos(x - 16) === 1 &&
+        abs(tanh(x / 16) - 0.7615941559557649) < 1e-12 &&
+        abs(pow(x, 0.5) - 4) < 1e-12 &&
+        fma(x, 2, -1) === 31 &&
+        floor(x - 0.000000001) === 15 &&
+        ceil(x + 0.000000001) === 17 &&
+        trunc(-x + 0.000000001) === -15
+    );
+}
+
 function packing(bits: uint8): boolean {
     const pair = new Int4x2(bits);
     const low = pair.low();
@@ -84,7 +104,7 @@ function cpu(): void {
     if (!ordinary(4) || min(int32(5), -1) !== -1 || abs(int8(-7)) !== 7) {
         throw new Error("arithmetic");
     }
-    if (abs(log(float64(1))) > 0.0000001 || sqrt(float64(16)) !== 4) {
+    if (!doublePrecision(16)) {
         throw new Error("double precision");
     }
 }
@@ -97,7 +117,7 @@ export async function main(): Task<void> {
     }
     const values = gpu.empty<uint32>(256);
     gpu.each(values.count, at => {
-        const ok = packing(uint8(at.index)) && ordinary(4);
+        const ok = packing(uint8(at.index)) && ordinary(4) && doublePrecision(16);
         at.set(values, ok ? uint32(1) : uint32(0));
     });
     const observed = await values.read();

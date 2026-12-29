@@ -18,15 +18,17 @@ export class Entry {
 }
 
 // Each private import is resolved from the installed wrapper.
-export class DriverInput {
+export class WrapperImport {
     readonly wrapper: string;
-    readonly slot: string;
+    readonly key: string;
+    readonly driver: boolean;
     readonly specifier: string;
     readonly exported: string;
 
-    constructor(wrapper: string, slot: string, specifier: string, exported: string) {
+    constructor(wrapper: string, key: string, specifier: string, exported: string, driver: boolean) {
         this.wrapper = wrapper;
-        this.slot = slot;
+        this.key = key;
+        this.driver = driver;
         this.specifier = specifier;
         this.exported = exported;
     }
@@ -49,20 +51,22 @@ export class Plan implements Entries {
     // The folder of the output. It need not exist yet.
     readonly output: string;
     readonly test: boolean;
+    readonly build: boolean;
     entries: Entry[];
-    drivers: DriverInput[];
+    imports: WrapperImport[];
     linux: boolean | null;
     // The places of entries whose path is no module in the folder of the sources. The command refuses them.
     strays: Span[];
     private packages: Map<string, PackagePaths>;
 
-    constructor(folder: string, source: string, output: string, test: boolean) {
+    constructor(folder: string, source: string, output: string, test: boolean, build: boolean) {
         this.test = test;
+        this.build = build;
         this.folder = folder;
         this.source = source;
         this.output = output;
         this.entries = [];
-        this.drivers = [];
+        this.imports = [];
         this.linux = null;
         this.strays = [];
         this.packages = new Map<string, PackagePaths>();
@@ -72,9 +76,9 @@ export class Plan implements Entries {
     entry(this: mut<Plan>, path: TextValue, name: string): void {
         const module = moduleIn(this.source, path.text);
         if (module === null) {
-            this.strays.add(path.at);
+            this.strays.push(path.at);
         } else {
-            this.entries.add(new Entry(module, path.at, name));
+            this.entries.push(new Entry(module, path.at, name));
         }
     }
 
@@ -91,7 +95,11 @@ export class Plan implements Entries {
     }
 
     driver(this: mut<Plan>, wrapper: string, slot: string, specifier: string, exported: string): void {
-        this.drivers.add(new DriverInput(wrapper, slot, specifier, exported));
+        this.imports.push(new WrapperImport(wrapper, slot, specifier, exported, true));
+    }
+
+    sourceType(this: mut<Plan>, wrapper: string, key: string, specifier: string, exported: string): void {
+        this.imports.push(new WrapperImport(wrapper, key, specifier, exported, false));
     }
 
     packagePaths(this: mut<Plan>, instance: string, folder: string, source: string): void {
@@ -99,7 +107,7 @@ export class Plan implements Entries {
     }
 
     private paths(instance: string): borrow<PackagePaths, this> {
-        if (!this.packages.has(instance)) {
+        if (!this.packages.containsKey(instance)) {
             throw new Error(`Unknown package instance ${instance}`);
         }
         return this.packages[instance];

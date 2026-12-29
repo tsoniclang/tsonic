@@ -1,7 +1,9 @@
 // The target `js`.
+import type { NativeSlots } from "@index";
 import type { InputBytes } from "@platform/input";
 import { List, rowAt, rowCount } from "@platform/list";
-import type { FailurePlan } from "@program/targets/selection/failure";
+import { Refusal } from "@program/targets/refusal";
+import { codeProvider } from "../src/selection/diagnostic";
 import type { Program } from "@program/rows/program";
 import { Id } from "@base/identity/id";
 import type { ModuleKey } from "@source/project";
@@ -16,7 +18,15 @@ import { installed } from "@command/package/npm";
 import { Installed, Target } from "@command/target";
 import { join } from "node:path";
 import type { JavaScriptRequest } from "../src/selection/request";
-import { createChoices, createOptions, emitJavaScript, prepareJavaScript, selectEntry, selectName } from "../src/index";
+import {
+    createChoices,
+    createOptions,
+    emitJavaScript,
+    javaScriptSlots,
+    prepareJavaScript,
+    selectEntry,
+    selectName,
+} from "../src/index";
 import { JavaScriptFile, JavaScriptProject } from "../src/project/emission";
 import type { InternalError } from "../src/selection/diagnostic";
 import { describe } from "./describe";
@@ -44,6 +54,9 @@ export class JavaScript implements Target {
     sourceEnding(): string {
         return ".js";
     }
+    slots(): NativeSlots | null {
+        return javaScriptSlots();
+    }
     input(content: owned<uint8[]>): InputBytes {
         return input(move(content));
     }
@@ -63,11 +76,7 @@ export class JavaScript implements Target {
         let options = createOptions(this.worker);
         options.test = plan.test;
         let choices = createChoices();
-        const failure: borrow<FailurePlan | null> = plan.failure;
-        if (failure !== null) {
-            choices.report.plan(failure);
-        }
-        if (plan.entries.count === 0 && program.main === null) {
+        if (plan.entries.len() === 0 && program.main === null) {
             for (let i: uint32 = 0; i < program.entries(); i += 1) {
                 selectEntry(choices, i);
             }
@@ -79,8 +88,14 @@ export class JavaScript implements Target {
         const preparation = prepareJavaScript(program, choices);
         const issue = preparation.issue;
         if (issue !== null) {
+            if (issue.site !== null) {
+                let failure = new Refusal(codeProvider, issue.reason, issue.site);
+                failure.related = issue.related;
+                output.refusals.push(failure);
+                return;
+            }
             const at = issue.position;
-            if (at !== null && at < plan.entries.count) {
+            if (at !== null && at < plan.entries.len()) {
                 const entry: borrow<Entry> = plan.entries[at];
                 output.refuse("JS_EXPORT", `${issue.reason} concrete function export ${entry.name} in ${entry.module}`);
             } else {
@@ -93,7 +108,7 @@ export class JavaScript implements Target {
             throw new Error("Missing prepared selection");
         }
         link(request, plan, options, this.reader, output);
-        if (output.refusals.count > 0) {
+        if (output.refusals.len() > 0) {
             return;
         }
         const emission = emitJavaScript(request, options);
@@ -104,16 +119,7 @@ export class JavaScript implements Target {
         }
         const refused = emission.diagnostic;
         if (refused !== null) {
-            const site = refused.site;
-            if (site === null) {
-                output.refuse(refused.code, refused.message);
-            } else {
-                output.refuseAt(site.instance, site.source, site.start, refused.code, refused.message);
-                const related = refused.related;
-                if (related !== null && related.instance === site.instance && related.source === site.source) {
-                    output.relate(related.start);
-                }
-            }
+            output.refusals.push(refused);
             return;
         }
         const project: borrow<JavaScriptProject | null> = emission.project;

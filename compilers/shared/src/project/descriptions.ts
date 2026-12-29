@@ -437,6 +437,7 @@ export function admitDescriptions(
     reports: mut<Reports>,
 ): Items {
     let items = new Items();
+    items.slots = input.slots;
     const count = rowCount(input.descriptions);
     let batch = new Batch(catalog.count(), input.descriptions);
     if (!problems.admitRows(rowCount(input.statements), reports)) {
@@ -538,14 +539,20 @@ function follow(
         const begins = item.place.start;
         const member = item.place.form.same(itemMember);
         const placed = begins !== null && syntax.span(node).start() === begins && member === (owner !== null);
-        if (!placed || (!member && spelling(syntax, definitionName(syntax, node)) !== item.name)) {
+        if (!placed || !matches(syntax, node, item)) {
             return invalid(row, id, "declaration");
         }
-        if (!matches(syntax, node, item)) {
-            return invalid(row, id, "declaration");
-        }
-        if (item.place.form.same(itemType)) {
-            head = position;
+        if (!member) {
+            const local = spelling(syntax, definitionName(syntax, node));
+            const published = item.name;
+            if (item.place.form.same(itemType)) {
+                if (!syntax.items.nameType(file, published, local)) {
+                    return invalid(row, id, "declaration");
+                }
+                head = position;
+            } else if (local !== published) {
+                return invalid(row, id, "declaration");
+            }
         }
         syntax.items.place(node.position, start + next);
         next += 1;
@@ -585,6 +592,12 @@ export function placeItems(input: ProjectInput, syntax: mut<Syntax>): InputIssue
         }
         if (!syntax.file(file).parsed.complete()) {
             return invalid(row, null, "text");
+        }
+        for (let index: uint32 = 0; index < rowCount(row.bindings); index += 1) {
+            const symbol = rowAt(row.bindings, index);
+            if (!validLabel(symbol.id) || !validLabel(symbol.name) || !syntax.items.bind(file, symbol)) {
+                return invalid(row, symbol.id, "native binding");
+            }
         }
         const aliases = aliasCount(syntax.items, row);
         const issue = follow(syntax, file, row, start, aliases);

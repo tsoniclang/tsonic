@@ -2,8 +2,9 @@ import { is, type mut } from "@platform/core";
 import type { Program } from "@program/rows/program";
 import type { TypeId } from "@types/rows/type-rows";
 import { plainType } from "../../layout/shape.js";
-import { runtimeTakefrom } from "../../runtime/catalog.js";
+import { runtimeForget, runtimeTakefrom } from "../../runtime/catalog.js";
 import { type Expression, Member, Receiver, Reference } from "../../tree/expression.js";
+import { Evaluate } from "../../tree/statement.js";
 import type { Tree } from "../../tree/tree.js";
 import { runtimeCall } from "../adapters/apply.js";
 import { type ExpressionId, take, temporaryName } from "../frame/expression.js";
@@ -29,6 +30,13 @@ export function movedOut(link: mut<Link>, type: TypeId, place: ExpressionId): Ex
         return place;
     }
     return followed(link.tree, place) ? take(link.tree, place) : runtimeCall(link, runtimeTakefrom, place);
+}
+
+// All fields have already gone to their new owners, including register values.
+export function emptiedRecord(link: mut<Link>, type: TypeId, place: ExpressionId): Evaluate {
+    const gone = movedOut(link, type, place);
+    const end = runtimeCall(link, runtimeForget, gone);
+    return new Evaluate(end, true);
 }
 
 // An open expression goes on to what takes it over. If it got a name on the way, this is the last use of it.

@@ -2,20 +2,21 @@ import { PairIndex } from "@base/identity/pair-index";
 import { IdList } from "@base/identity/list";
 import { Call } from "@core/operations/call";
 import type { OperationId, OperationRow } from "@core/operations/operation";
-import { frameBody } from "@program/targets/control/frames";
+import { frameBody } from "@program/targets/selection/ready";
 import { Graph } from "@base/order/graph";
 import type { BodyList } from "@program/rows/body-list";
 import { Id } from "@base/identity/id";
 import { type Uint32Vector, zeros } from "@base/identity/uint32-vector";
-import type { ClosureKey, ExternalId, InstanceKey } from "@core/storage/key";
+import type { ClosureKey, InstanceKey } from "@core/storage/key";
 import { type borrow, Error, type ImplicitlyCopyable, is, move, type mut, type uint32 } from "@platform/core";
 import { appendRow, createList, type List, rowAt, rowCount } from "@platform/list";
 import { Advance, Loop, Produce } from "@core/operations/control";
+import { taskForm } from "@core/bodies/function";
 import type { Program } from "@program/rows/program";
 import type { OutputOrder } from "./exports.js";
 import type { ModuleId } from "@source/project";
-import { kindSequence, kindTask } from "@types/domains/domains";
-import type { TypeId } from "@types/rows/type-rows";
+import { kindSequence, produces } from "@types/domains/domains";
+import type { TypeId, TypeRow } from "@types/rows/type-rows";
 import type { Layout } from "../layout/layout.js";
 import { concat } from "../platform/format.js";
 import type { HostInstances } from "./kernels.js";
@@ -46,20 +47,6 @@ export class FrameName implements ImplicitlyCopyable {
         this.run = null;
         this.inputs = null;
         this.result = result;
-    }
-}
-
-// A function of native code whose result comes later. Its task has a frame of the runtime.
-export class AnswerName implements ImplicitlyCopyable {
-    readonly external: ExternalId;
-    // The task that a call gives.
-    readonly result: TypeId;
-    readonly number: uint32;
-
-    constructor(external: ExternalId, result: TypeId, number: uint32) {
-        this.external = external;
-        this.result = result;
-        this.number = number;
     }
 }
 
@@ -177,7 +164,6 @@ export class FrameOrigins {
 // The frames of the program, with a number for each.
 export class FrameNames {
     origins: FrameOrigins;
-    readonly answers: List<AnswerName>;
     readonly rounds: Rounds;
     private rows: List<FrameName>;
     private sources: Uint32Vector;
@@ -229,38 +215,13 @@ export class FrameNames {
             }
         }
         this.sources = zeros(program.types.count());
-        let answers = createList<AnswerName>();
         for (let position: uint32 = 0; position < order.externals.count(); position += 1) {
             const id = order.externals.at(position);
-            const role = program.external(id).rules.effects.runtime;
-            if (
-                role !== null &&
-                (role === "task.suspend" || role === "task.spawn" || role === "thread.spawn" || role === "thread.join")
-            ) {
-                continue;
-            }
             const result = program.external(id).signature.result;
             if (program.types.kind(result).same(kindSequence)) {
                 this.sources.replace(result.position, 1);
             }
-            if (!program.types.kind(result).same(kindTask)) {
-                continue;
-            }
-            const number = rowCount(this.rows) + rowCount(answers) + 1;
-            appendRow(answers, new AnswerName(id, result, number));
         }
-        this.answers = move(answers);
-    }
-
-    // The number of the frame for the result of a function of native code, or null if it gives no task.
-    answer(id: ExternalId): uint32 | null {
-        for (let position: uint32 = 0; position < rowCount(this.answers); position += 1) {
-            const row = rowAt(this.answers, position);
-            if (row.external.same(id)) {
-                return row.number;
-            }
-        }
-        return null;
     }
 
     count(): uint32 {
@@ -290,17 +251,39 @@ export class FrameNames {
         return number;
     }
 
-    // Whether the loop has a frame to step.
-    stepped(layout: Layout): boolean {
-        if (rowCount(this.answers) !== 0) {
-            return true;
-        }
-        for (let position: uint32 = 0; position < this.count(); position += 1) {
-            if (layout.looped(this.row(position).body)) {
+    // Every task publishes an answer. Only a synchronous sequence has its own entry.
+    dispatched(program: Program, layout: Layout, position: uint32): boolean {
+        const body = this.row(position).body;
+        return layout.looped(body) || layout.bodies.form(program, body).same(taskForm);
+    }
+
+    // An empty optional or an input can require a typed close without any local producer.
+    closesInline(program: Program, layout: Layout): boolean {
+        for (let i: uint32 = 0; i < program.types.count(); i += 1) {
+            const type = new Id<TypeRow>(i);
+            const kind = program.types.kind(type);
+            if (
+                produces(kind) &&
+                !kind.same(kindSequence) &&
+                layout.demand.release(type) &&
+                !layout.releaseLooped(type)
+            ) {
                 return true;
             }
         }
         return false;
+    }
+
+    stepped(program: Program, layout: Layout): boolean {
+        if (layout.selected.driver.install !== null) {
+            return true;
+        }
+        for (let position: uint32 = 0; position < this.count(); position += 1) {
+            if (this.dispatched(program, layout, position)) {
+                return true;
+            }
+        }
+        return this.closesInline(program, layout);
     }
 
     nativeSource(type: TypeId): boolean {

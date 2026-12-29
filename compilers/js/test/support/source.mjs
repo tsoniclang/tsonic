@@ -1,12 +1,20 @@
 import * as api from "@tsonic/javascript";
-import { accepted, collect, emitted, prepared, providers } from "../../build/project.mjs";
+import { accepted, emitted, prepared, providers } from "../../build/project.mjs";
 import { store } from "./build.mjs";
 
+import { caseAPI } from "./adapter.mjs";
+
+const tests = new URL("../test/", import.meta.resolve("@tsonic/host/build"));
+const { inlineDeclarations } = await import(new URL("program/build.mjs", tests));
+const { projectOf } = await import(new URL("cases/read.mjs", tests));
+const { build } = await import(new URL("cases/current.mjs", tests));
+
 // A single library root. Only declared functions are supplied by the test.
-export async function checked(text, rules) {
-    const named = rules ? Object.entries(rules) : null;
-    const root = { instance: "app", module: "main.ts", bytes: Buffer.from(text), named };
-    return accepted(api, await collect(api, false, [root], {}));
+export async function checked(text, rules = {}, limits) {
+    const entries = Object.entries(rules).map(([name, facts]) => ({ name, facts }));
+    const source = inlineDeclarations(text, entries);
+    const project = projectOf({ source, limits, library: true, ambient: { app: ["lang:all"] } });
+    return accepted(api, build(caseAPI, project));
 }
 
 export function selected(program, names) {

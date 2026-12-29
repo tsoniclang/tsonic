@@ -7,6 +7,7 @@ import { fileURLToPath } from "node:url";
 export const frontend = join(fileURLToPath(import.meta.resolve("@tsonic/host/build")), "../..");
 export const nodeLibrary = realpathSync(new URL("../../node_modules/@tsonic/node-js", import.meta.url));
 export const common = realpathSync(new URL("../../node_modules/@tsonic/common", import.meta.url));
+export const platform = realpathSync(new URL("../../node_modules/@tsonic/platform-js", import.meta.url));
 export const inputs = [
     "package.json",
     "src",
@@ -18,4 +19,6 @@ export const inputs = [
     join(nodeLibrary, "src"),
     join(nodeLibrary, "node-types"),
     join(common, "src"),
+    join(platform, "src"),
+    join(platform, "node-types"),
 ];

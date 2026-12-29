@@ -1,9 +1,8 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import * as api from "@tsonic/javascript";
-import { emit } from "../../../support/adapter.mjs";
+import { engine, generated } from "../../../support/generated.mjs";
 import { run } from "../../../support/source.mjs";
-import { compile, exercise, text } from "../../../support/project.mjs";
+import { compile, exercise, installed, text } from "../../../support/project.mjs";
 
 test("an object that never changes is one constant of the module, any other is new at each use", async () => {
     const { text, api } = await run(`
@@ -39,7 +38,7 @@ test("constants of every kind", async () => {
         type Action = (n: int32) => int32;
         function increment(n: int32): int32 { return n + 1; }
         declare function double(n: int32): int32;
-        class All implements Clone {
+        class All implements Copy {
             readonly wide: Wide; readonly word: Wide; readonly none: Wide; readonly plain: int32 | string | null;
             readonly truth: boolean;
             constructor() {
@@ -52,7 +51,7 @@ test("constants of every kind", async () => {
         export function row(): int32[3] { return comptime(data); }
         export function call(): Action { return increment; }
         export function other(): Action { return double; }
-        export function get(): All { return copy(table); }
+        export function get(): All { return table; }
         export function apply(): int32 { const f: Action = increment; return f(1); }`,
         {
             rules: { double: { fails: false, reenters: false, requires: "nothing", thread: "any", inputs: [{}] } },
@@ -152,10 +151,8 @@ test("a constant of a class has the name of the class in front", () => {
 });
 
 test("choices of constants survive another call and a wait", async context => {
-    const cases = new URL("../test/cases/", import.meta.resolve("@tsonic/host/build"));
-    const { compiler } = await import(new URL("current.mjs", cases));
-    const { compareConstants } = await import(new URL("generated/constants.mjs", cases));
-    context.diagnostic(JSON.stringify(await compareConstants(compiler(api, emit))));
+    const { compareConstants } = await generated("constants");
+    context.diagnostic(JSON.stringify(await compareConstants(engine)));
 });
 
 test("a filled array and a callable keep their distinct arms when a constant is returned directly", async () => {
@@ -196,10 +193,15 @@ test("an unused loan from either of two places does not consume either input", a
 
 test("an optional regular expression constant still tests the caller's text", () => {
     const source = `
+        import { RegExp, literal } from "common:pattern";
         const pattern: RegExp | null = /a/;
-        export function find(text: string): boolean { const p = pattern; return p !== null && p.test(text); }
+        function matches(p: RegExp | null, text: string): boolean {
+            if (p === null) return false;
+            return p.test(text);
+        }
+        export function find(text: string): boolean { return matches(pattern, text); }
     `;
-    const output = compile({ "main.ts": source }, { names: ["find"] });
+    const output = installed(source, ["find"], { slash: { module: "common:pattern", export: "literal" } });
     exercise(
         output,
         'assert.deepEqual([api.find("cat"), api.find("cat"), api.find("dog"), api.find("cat")], [true, true, false, true]);',

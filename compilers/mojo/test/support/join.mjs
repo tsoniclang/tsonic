@@ -1,6 +1,6 @@
 // Runs the calls of many cases in one program of Mojo. Every output has its own folder in it.
 import assert from "node:assert/strict";
-import { cpSync } from "node:fs";
+import { cpSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { buildMojo, limited, memoryCheck, scratch } from "./build.mjs";
@@ -17,18 +17,53 @@ const floats = {
     "-0": ["0x80000000", "0x8000000000000000"],
 };
 
-const support = `
+const frames = readFileSync(new URL("./frames.mojo", import.meta.url), "utf8");
+const support = `${frames}
 from std.ffi import external_call
-from std.os import abort
 from std.memory import bitcast
-from tsonic_runtime.fault import Failure
-from tsonic_runtime.loop import Loop
-from tsonic_runtime.task import Pending
+from tsonic_runtime.frame import Task, StepFrame, CloseFrame, pollframe, endframe, taketask
 from tsonic_runtime.place import Planned
 
 
-def later(mut loop: Loop) -> Pending[NoneType]:
-    return loop.sleep(0)
+def finish[E: AnyType, //, T: Movable](
+    var task: Task[T], executor: E,
+    step: StepFrame[E], close: CloseFrame[E],
+) raises Failure -> T:
+    var root = task^.takeover(executor, close)
+    try:
+        while not pollframe(root, executor, step):
+            comptime if E == Executor:
+                if not stepCase(True, rebind[Executor](executor)):
+                    raise Failure("unresolved test suspension", "join")
+            else:
+                abort("a task with no executor suspended")
+    except failure:
+        endframe(root, executor, close)
+        raise failure^
+    return taketask[T](root, executor, close)
+
+
+def drainFrames(executor: Executor):
+    try:
+        while stepCase(False, executor):
+            pass
+    except failure:
+        thrown(failure)
+    var ticket = lastTicket()
+    while ticket:
+        try:
+            stopFrame(ticket.take(), executor)
+        except failure:
+            thrown(failure)
+        ticket = lastTicket()
+
+
+def retire(mut executor: Executor):
+    drainFrames(executor)
+    try:
+        executor.close()
+    except failure:
+        thrown(failure)
 
 
 def unexpected[T: Movable](var value: T):
@@ -36,6 +71,7 @@ def unexpected[T: Movable](var value: T):
 
 
 def blocks() -> Int:
+    prepareFrames()
     return external_call["tsonic_blocks_open", Int]()
 
 
@@ -210,24 +246,46 @@ function signature(files, module, symbol) {
     return { name: found[1], mutable, types, result: found[3] === undefined ? null : outside(found[3]) };
 }
 
-// The arms of each union of an output, with their numbers.
+// Match only the owner. A read companion names its owner's fields in a different form.
 function unionsOf(files, position) {
     const text = files.find(row => row.path === "tsonic_types.mojo")?.text ?? "";
-    return [...text.matchAll(/^struct (Union_[a-f0-9]{8}(?:[a-f0-9]{8})?)[^]*?(?=^struct |^def |(?![^]))/gm)].map(
-        ([body, name]) => ({
-            name,
-            alias: name + "_of_" + position,
-            arms: [...body.matchAll(/\b(?:if|elif) self\.tag == (\d+):\n\s+return armloan.*unionarm\[(\w+)\]/g)].map(
-                ([, tag, type]) => ({ tag, type }),
-            ),
-        }),
-    );
+    const owners = /^struct (Union_(?:[a-f0-9]{8}){1,2})\b[^]*?(?=^struct |^def |(?![^]))/gm;
+    return [...text.matchAll(owners)].map(([body, name]) => {
+        const payload = /^    var payload: Variant\[(.+)\]$/m.exec(body)?.[1];
+        const arms = [...body.matchAll(/\b(?:if|elif) self\.tag == (\d+):\n\s+return armloan.*unionarm\[(\w+)\]/g)].map(
+            ([, tag, type]) => ({ tag, type }),
+        );
+        return { name, alias: name + "_of_" + position, arms, payload };
+    });
+}
+
+// A reader borrows from an owner kept alive until this single call returns.
+function variantInput(union, type, value, name) {
+    const arms = union.payload.split(", ");
+    const own = value === null ? "NoneType" : (typeOf(value) ?? arms.find(arm => /^(?:U?Int|Float)\d+$/.test(arm)));
+    if (!arms.includes(own)) {
+        throw new Error("No matching arm of " + union.name + " for " + JSON.stringify(value));
+    }
+    const item =
+        own === "NoneType"
+            ? "NoneType()"
+            : own === "String"
+              ? "String(" + literal(value, own) + ")"
+              : literal(value, own);
+    const make = union.alias + "(Variant[" + union.payload + "](" + item + "))";
+    return type === union.name
+        ? { before: "", input: make, union }
+        : { before: "var " + name + " = " + make, input: name + ".lent()", union };
 }
 
 const typeOf = value => (typeof value === "string" ? "String" : typeof value === "boolean" ? "Bool" : null);
 
 // The statements that a call needs before it, and its input.
 function given(value, type, name, unions) {
+    const variant = unions.find(row => row.payload && (type === row.name || type.split("[")[0] === row.name + "Read"));
+    if (variant) {
+        return variantInput(variant, type, value, name);
+    }
     if (value === null || !/^(?:UnionLoan|Optional\[Pointer)/.test(type)) {
         return {
             before: "",
@@ -258,6 +316,19 @@ function given(value, type, name, unions) {
 
 // Prints the arm that is there.
 function shown(union, name) {
+    if (union.payload) {
+        const lines = ["", "", "def " + name + "(value: " + union.alias + "):"];
+        for (const arm of union.payload.split(", ")) {
+            lines.push("    if value.payload.isa[" + arm + "]():");
+            if (arm === "NoneType") {
+                lines.push('        print("none", flush=True)', "        return");
+            } else {
+                lines.push("        return show(value.payload[" + arm + "])");
+            }
+        }
+        lines.push('    abort("Missing variant arm in the joined caller")', "");
+        return lines.join("\n");
+    }
     const arms = union.arms.map(
         ({ tag, type }) =>
             "    if value.tag == " + tag + ":\n        return show(unionarm[" + type + "](value.words))\n",
@@ -276,20 +347,21 @@ function writeCall({ files, exports }, folder, row, position, shared) {
     const waits = type?.startsWith("Task[") ?? false,
         inner = waits ? type.slice(5, -1) : type,
         result = inner === "NoneType" ? null : inner;
-    const frames = files.some(row => row.path === "tsonic_frames.mojo"),
-        maker = frames ? "newloop_" + position : "Loop";
-    // A function that can start a task, or that reads what the loop keeps, has the loop as its first input.
-    const loop =
-            types[0] === "Loop"
-                ? [{ before: shared ? "" : "var loop = " + maker + "()", input: "loop", union: null }]
-                : [],
-        own = types.slice(loop.length);
+    const executor = types[0] === "Executor";
+    const dispatchLoan =
+        waits &&
+        files.some(
+            file =>
+                file.path === "tsonic_types.mojo" && /^def stepframes\(at: Address, loop: Executor\):/m.test(file.text),
+        );
+    const owned = executor || dispatchLoan;
+    const own = types.slice(Number(executor));
     const inputs = [
-        ...loop,
+        ...(executor ? [{ input: "executor", union: null }] : []),
         ...(row.with ?? []).map((value, i) => {
             const key = "input_" + i,
                 type = own[i];
-            if (!mutable[i + loop.length]) {
+            if (!mutable[i + Number(executor)]) {
                 return given(value, type, key, unions);
             }
             const element = /^List\[(\w+)\]$/.exec(type)?.[1];
@@ -309,8 +381,11 @@ function writeCall({ files, exports }, folder, row, position, shared) {
         printer = union === undefined ? "show" : "show_" + position;
     const used = new Set([...inputs.map(input => input.union), union].filter(Boolean));
     const started = alias + "(" + inputs.map(input => input.input).join(", ") + ")",
-        run = waits ? "finish(" + started + ', loop, "test")' : started;
+        run = waits
+            ? `finish(${started}, ${dispatchLoan ? "executor" : "empty"}, poll_${position}, close_${position})`
+            : started;
     const lines = [
+        ...(waits && !dispatchLoan ? ["var empty: NoneType = None"] : []),
         ...inputs.map(input => input.before).filter(Boolean),
         result === null ? (waits ? "_ = " : "") + run : printer + "(" + run + ")",
     ];
@@ -320,17 +395,25 @@ function writeCall({ files, exports }, folder, row, position, shared) {
             .filter(Boolean)
             .reverse(),
     );
-    const init = loop.length !== 0 && !shared ? "    " + lines.shift() + "\n" : "";
+    const init = owned && !shared ? "    var executor = Executor()\n" : "";
     const body =
         fails || waits
             ? "    try:\n" +
               lines.map(line => "        " + line + "\n").join("") +
               "    except failure:\n        thrown(failure)\n"
             : lines.map(line => "    " + line + "\n").join("");
-    const external = shared && loop.length !== 0;
+    const external = shared && owned;
+    const boundary = files.find(file => file.path === "tsonic_program/boundary.mojo");
+    const saved = boundary?.text.includes("def releaseSaved(");
+    const release = boundary ? "reset_boundary_" + position : null;
+    const cleanup = saved ? "release_saved_" + position : null;
     return {
-        maker: external ? maker : null,
+        executor: external,
+        release,
+        cleanup,
         head:
+            (release ? "from " + folder + ".boundary import notes as " + release + "\n" : "") +
+            (cleanup ? "from " + folder + ".boundary import releaseSaved as " + cleanup + "\n" : "") +
             inputs.map(input => input.head ?? "").join("") +
             "from " +
             placed(module, folder) +
@@ -339,7 +422,9 @@ function writeCall({ files, exports }, folder, row, position, shared) {
             " as " +
             alias +
             "\n" +
-            (frames && loop.length !== 0 ? "from " + folder + "_frames import newloop as " + maker + "\n" : "") +
+            (waits
+                ? `from ${folder}_types import stepframes as poll_${position}, closeframes as close_${position}\n`
+                : "") +
             [...used]
                 .map(type => "from " + folder + "_types import " + type.name + " as " + type.alias + "\n")
                 .join(""),
@@ -347,14 +432,14 @@ function writeCall({ files, exports }, folder, row, position, shared) {
             (union === undefined ? "" : shown(union, printer)) +
             "\n\ndef run_" +
             position +
-            (external ? "(mut loop: Loop)" : "()") +
+            (external ? "(executor: Executor)" : "()") +
             ":\n    begin(" +
             position +
             ")\n" +
             init +
             body +
-            (init ? "    endprogram(loop^)\n" : ""),
-        line: "    run_" + position + (external ? "(loop)\n" : "()\n"),
+            (init ? "    retire(executor)\n" : ""),
+        line: "    run_" + position + (external ? "(executor)\n" : "()\n"),
     };
 }
 
@@ -419,11 +504,13 @@ function valueOf(line) {
 }
 
 const start =
-    "from std.memory import bitcast\nfrom std.sys import argv\nfrom support import begin, blocks, hold, left, show, thrown, unexpected\nfrom tsonic_runtime.arm import UnionLoan, armof, unionarm\nfrom tsonic_runtime.frame import finish\nfrom tsonic_runtime.loop import Loop, endprogram\nfrom tsonic_runtime.place import lend\n";
+    "from std.memory import bitcast\nfrom std.utils import Variant\nfrom std.os import abort\nfrom std.sys import argv\nfrom support import begin, blocks, hold, left, show, thrown, unexpected\nfrom tsonic_runtime.arm import UnionLoan, armof, unionarm\nfrom support import finish, retire, finishFrames\nfrom native.loop import Executor\nfrom tsonic_runtime.place import lend\n";
 
 // A call of the same program can read the state left by an earlier one.
 function together(rows) {
-    let result = "";
+    // notes creates the shared boundary counter on first use. Its lifetime is the executable's.
+    const notes = rows.find(row => row.release)?.release;
+    let result = notes ? "    _ = " + notes + "()\n" : "";
     for (let at = 0; at < rows.length;) {
         const row = rows[at++];
         result += "    if first <= " + row.position + ":\n        open = blocks()\n";
@@ -433,17 +520,26 @@ function together(rows) {
                 last++;
             }
             const group = rows.slice(at - 1, last),
-                maker = group.find(call => call.maker)?.maker;
-            if (maker) {
-                result += "        var loop = " + maker + "()\n";
+                executor = group.some(call => call.executor);
+            if (executor) {
+                result += "        var executor = Executor()\n";
             }
             result += group.map(call => "    " + call.line).join("");
-            if (maker) {
-                result += "        endprogram(loop^)\n";
+            if (executor) {
+                result += "        retire(executor)\n";
             }
             at = last;
         } else {
             result += "    " + row.line;
+        }
+        if (row.cleanup) {
+            result +=
+                "        try:\n            " +
+                row.cleanup +
+                "()\n        except failure:\n            thrown(failure)\n";
+        }
+        if (row.release) {
+            result += "        _ = " + row.release + "()\n";
         }
         result += "        left(open)\n";
     }
@@ -463,7 +559,8 @@ function builtWithout(folder, rows, refused, options, outputs = []) {
                 used.map(row => row.head).join("") +
                 used.map(row => row.body).join("") +
                 "\n\ndef main() raises:\n    var first = Int(argv()[1])\n    var open = blocks()\n" +
-                lines,
+                lines +
+                "    finishFrames()\n",
         );
         try {
             const expected = outputs.flatMap(({ warnings }, i) =>
@@ -477,7 +574,7 @@ function builtWithout(folder, rows, refused, options, outputs = []) {
         } catch (failure) {
             const before = refused.size;
             for (const [, i, text] of (failure.output ?? "").matchAll(
-                /\/case_(\d+)(?:_(?:types|frames)\.mojo|\/).*? (?:error|warning): (.*)/g,
+                /\/case_(\d+)(?:_(?:types|frames|constants)\.mojo|\/).*? (?:error|warning): (.*)/g,
             )) {
                 if (!refused.has(Number(i))) {
                     refused.set(Number(i), "Mojo refuses it: " + text);
@@ -535,7 +632,7 @@ function placeOutput(folder, i, files) {
     for (const file of files) {
         const own = file.path.startsWith("tsonic_program/")
             ? file.path.replace("tsonic_program", "case_" + i)
-            : /^tsonic_(?:types|frames)\.mojo$/.test(file.path)
+            : /^tsonic_(?:types|frames|constants)\.mojo$/.test(file.path)
               ? file.path.replace("tsonic", "case_" + i)
               : null;
         if (own !== null) {
@@ -544,7 +641,7 @@ function placeOutput(folder, i, files) {
                 own,
                 file.text
                     .replaceAll(/^from tsonic_program\./gm, "from case_" + i + ".")
-                    .replaceAll(/^from tsonic_(types|frames) import/gm, "from case_" + i + "_$1 import"),
+                    .replaceAll(/^from tsonic_(types|frames|constants) import/gm, "from case_" + i + "_$1 import"),
             );
         }
     }
@@ -553,6 +650,11 @@ function placeOutput(folder, i, files) {
 function joinedFolder(name) {
     const folder = scratch(name);
     cpSync(runtime, join(folder, "tsonic_runtime"), { recursive: true, filter: path => !path.endsWith(".ts") });
+    const native = fileURLToPath(new URL("../../../../libs/platform/mojo/src/native/", import.meta.url));
+    cpSync(native, join(folder, "native"), {
+        recursive: true,
+        filter: path => !path.endsWith(".mojo") || !path.includes("/gpu_"),
+    });
     write(folder, "support.mojo", support);
     assert.equal(limited("cc", ["-O2", "-c", "test/support/blocks.c", "-o", join(folder, "blocks.o")]).code, 0);
     return folder;
@@ -624,6 +726,3 @@ export async function runJoined(outputs) {
     }
     return answers;
 }
-
-// The same pending turn used by single-program output checks.
-export { support as turnSupport };

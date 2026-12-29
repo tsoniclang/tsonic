@@ -20,25 +20,29 @@ function describe(row: Item, names: mut<OutputNames>, known: mut<Set<string>>): 
         names.declarations.set(row.id, row.link.owner);
         return;
     }
-    if (row.link.sites !== 0 || !known.add(row.id)) {
+    if (row.link.sites !== 0 || !known.insert(row.id)) {
         return;
     }
-    names.suppliers.add(assemblySupplier(row, row.id));
+    names.suppliers.push(assemblySupplier(row, row.id));
 }
 
 export function assemblySupplier(row: Item, id: string): Supplier {
-    const link: borrow<Link> = row.link;
+    return supplied(row.link, row.name, id);
+}
+
+function supplied(link: Link, exported: string, id: string): Supplier {
     const property = link.access === "read" || link.access === "write";
     const array = link.result.startsWith("array:");
     const create = link.name === ".ctor";
-    const member = property ? row.name : link.name;
+    const member = property ? exported : link.name;
     const name = create ? "" : qualified(member);
     const supported = name !== null && (array || create || link.method !== 0 || link.field !== 0);
     let supplier = new Supplier(id, name ?? "", link.assembly, link.signature, supported);
     supplier.raw = link.raw;
+    supplier.requiresUnsafe = link.requiresUnsafe;
     supplier.instance = link.instance;
     supplier.exclusive = link.exclusive;
-    if (link.result.startsWith("tuple(") && link.outputs.count === 0) {
+    if (link.result.startsWith("tuple(") && link.outputs.len() === 0) {
         supplier.tuple = tupleFields();
     }
     supplier.owner = link.owner;
@@ -46,17 +50,17 @@ export function assemblySupplier(row: Item, id: string): Supplier {
     supplier.access = link.access === "enum" ? "enum" : array ? link.result : create ? "constructor" : link.access;
     supplier.resultForm = link.result;
     if (link.instance) {
-        supplier.forms.add("");
+        supplier.forms.push("");
     }
     for (const output of link.outputs) {
-        supplier.outputs.add(output);
+        supplier.outputs.push(output);
     }
-    for (let i: uint32 = 0; i < link.conversions.count; i += 1) {
+    for (let i: uint32 = 0; i < link.conversions.len(); i += 1) {
         const form = link.conversions[i];
         if (form.startsWith("out:")) {
-            supplier.positions.add(i);
+            supplier.positions.push(i);
         } else {
-            supplier.forms.add(form);
+            supplier.forms.push(form);
         }
         if (form.startsWith("params:")) {
             supplier.expansion = form.split(":")[1];
@@ -65,9 +69,51 @@ export function assemblySupplier(row: Item, id: string): Supplier {
     return move(supplier);
 }
 
+function candidate(module: Library, projected: Map<string, uint32>, link: Link, name: string, id: string): Supplier {
+    const index = projected.get(link.bindingId());
+    let supplier =
+        index === null || link.result === "GenericPointer"
+            ? supplied(link, name, id)
+            : assemblySupplier(module.items[index], id);
+    supplier.raw = link.raw;
+    supplier.requiresUnsafe = link.requiresUnsafe;
+    return move(supplier);
+}
+
+// A method's typed offer can be absent, for example a borrowed generic
+// field. In that case its physical metadata must still match the call.
+function sourceBindings(module: Library, names: mut<OutputNames>, known: mut<Set<string>>): void {
+    if (module.bindings.len() === 0) {
+        return;
+    }
+    let projected = new Map<string, uint32>();
+    for (let i: uint32 = 0; i < module.items.len(); i += 1) {
+        const typed: borrow<Link> = module.items[i].link;
+        if (typed.method !== 0 && typed.defaults === 0 && typed.access === "method" && !module.items[i].vectors) {
+            projected.set(typed.bindingId(), i);
+        }
+    }
+    for (const binding of module.bindings) {
+        if (binding.owner === null) {
+            names.declarations.set(binding.id, binding.link.owner);
+            names.sourceStorage.set(binding.id, binding.link.unmanaged);
+            for (const field of binding.fields) {
+                names.sourceFields.set(binding.id + "\u0000" + field.key, field.value);
+            }
+        } else if (known.insert(binding.id)) {
+            let supplier = candidate(module, projected, binding.link, binding.name, binding.id);
+            for (const other of binding.alternatives) {
+                supplier.alternatives.push(candidate(module, projected, other, binding.name, binding.id));
+            }
+            names.suppliers.push(move(supplier));
+        }
+    }
+}
+
 export function metadata(modules: Library[], names: mut<OutputNames>): void {
     let known = new Set<string>();
     for (const module of modules) {
+        sourceBindings(module, names, known);
         for (const row of module.items) {
             describe(row, names, known);
         }
@@ -89,7 +135,7 @@ export function local(
     let hasExternal = false;
     let described = new Set<string>();
     for (const supplier of names.suppliers) {
-        described.add(supplier.id);
+        described.insert(supplier.id);
     }
     for (let i: uint32 = 0; i < rowCount(selected.demand); i += 1) {
         const need = rowAt(selected.demand, i);
@@ -118,7 +164,7 @@ export function local(
             continue;
         }
         hasExternal = true;
-        if (row.rules.described || described.has(row.rules.id)) {
+        if (row.rules.described || described.contains(row.rules.id)) {
             continue;
         }
         const at = siteOf(program, need.origin);
@@ -131,7 +177,7 @@ export function local(
         );
         return false;
     }
-    if (providers.parts.count > 1 || hasExternal) {
+    if (providers.parts.len() > 1 || hasExternal) {
         try {
             providers.dependencies();
         } catch (error) {

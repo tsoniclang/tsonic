@@ -23,6 +23,7 @@ class RuntimeFunction implements ImplicitlyCopyable {
 
 export type { RuntimeFile, RuntimeFunction };
 
+const entryFile = new RuntimeFile("entry.mjs", null);
 const faultFile = new RuntimeFile("fault.mjs", null);
 const roundFile = new RuntimeFile("round.mjs", null);
 const wideFile = new RuntimeFile("wide.mjs", null);
@@ -39,61 +40,24 @@ const libraryFile = new RuntimeFile("library.mjs", faultFile.name);
 const suspensionFile = new RuntimeFile("suspension.mjs", libraryFile.name);
 const iterableFile = new RuntimeFile("iterable.mjs", libraryFile.name);
 
+export const runtimeLibraryExecutor = new RuntimeFunction(entryFile, "libraryExecutor");
+
 // What a file needs that another one needs.
 export function needsOf(name: string): string | null {
     return name === libraryFile.name ? libraryFile.needs : null;
 }
 
-const detail = new RuntimeFunction(faultFile, "failureDetail");
-const claim = new RuntimeFunction(faultFile, "claimFailure");
-const suspend = new RuntimeFunction(suspensionFile, "suspend");
-const startBackground = new RuntimeFunction(libraryFile, "startBackground");
-const uncaught = new RuntimeFunction(libraryFile, "uncaught");
-const microtask = new RuntimeFunction(libraryFile, "microtask");
+export const runtimeHost = new RuntimeFunction(faultFile, "raiseFailure");
+export const runtimeClaim = new RuntimeFunction(faultFile, "claimFailure");
+export const runtimeSuspend = new RuntimeFunction(suspensionFile, "suspend");
 
-const copyLanes = new RuntimeFunction(arrayFile, "copyLanes");
-const storeLanes = new RuntimeFunction(arrayFile, "storeLanes");
+export const runtimeCopyLanes = new RuntimeFunction(arrayFile, "copyLanes");
+export const runtimeStoreLanes = new RuntimeFunction(arrayFile, "storeLanes");
 export const runtimeLoadLanes = new RuntimeFunction(arrayFile, "loadLanes");
 export const runtimeGatherLanes = new RuntimeFunction(arrayFile, "gatherLanes");
 
-// These operations allocate storage of the closed result shape.
-export function allocatesResult(key: string): boolean {
-    return key === "memory.list" || key === "memory.array" || key === "simd.load" || key === "simd.gather";
-}
-
-// The command and the emitter both use the checked operation key.
-export function provided(key: string): RuntimeFunction | null {
-    if (key === "simd.pack" || key === "simd.lanes") {
-        return copyLanes;
-    }
-    if (key === "simd.store") {
-        return storeLanes;
-    }
-    if (key === "failure.detail") {
-        return detail;
-    }
-    if (key === "failure.claim") {
-        return claim;
-    }
-    if (key === "task.suspend") {
-        return suspend;
-    }
-    if (key === "task.background") {
-        return startBackground;
-    }
-    if (key === "task.uncaught") {
-        return uncaught;
-    }
-    if (key === "task.microtask") {
-        return microtask;
-    }
-    return null;
-}
-
-export const runtimeInstallFailure = new RuntimeFunction(faultFile, "installFailure");
 export const runtimeFailure = new RuntimeFunction(faultFile, "Failure");
 export const runtimeDivisor = new RuntimeFunction(faultFile, "divisor");
-export const runtimeOverflow = new RuntimeFunction(faultFile, "overflow");
 export const runtimeShift = new RuntimeFunction(faultFile, "shift");
 export const runtimeConversion = new RuntimeFunction(faultFile, "conversion");
 export const runtimeBounds = new RuntimeFunction(faultFile, "bounds");
@@ -103,8 +67,6 @@ export const runtimeRound32 = new RuntimeFunction(roundFile, "round32");
 export const runtimeRequire128 = new RuntimeFunction(wideFile, "require128");
 export const runtimePower = new RuntimeFunction(powerFile, "power");
 export const runtimePowerWide = new RuntimeFunction(powerFile, "powerWide");
-export const runtimeExactPower = new RuntimeFunction(powerFile, "exactPower");
-export const runtimeExactPowerWide = new RuntimeFunction(powerFile, "exactPowerWide");
 export const runtimeTypedArray = new RuntimeFunction(arrayFile, "typedArray");
 export const runtimeListFrom = new RuntimeFunction(arrayFile, "listFrom");
 export const runtimeChange = new RuntimeFunction(arrayFile, "change");
@@ -144,6 +106,8 @@ export const runtimeTextFrom = new RuntimeFunction(libraryFile, "textFrom");
 export const runtimeErrorFrom = new RuntimeFunction(libraryFile, "errorFrom");
 export const runtimeKeepRelease = new RuntimeFunction(libraryFile, "keepRelease");
 export const runtimeBackground = new RuntimeFunction(libraryFile, "background");
+export const runtimeRetainTask = new RuntimeFunction(libraryFile, "retainTask");
+export const runtimeTakeTask = new RuntimeFunction(libraryFile, "takeTask");
 export const runtimeObserved = new RuntimeFunction(libraryFile, "observed");
 export const runtimeAbandon = new RuntimeFunction(libraryFile, "abandon");
 export const runtimeReturnIterator = new RuntimeFunction(libraryFile, "returnIterator");
@@ -161,8 +125,6 @@ export const machineEnd = new RuntimeFunction(blockFile, "end");
 export const machineTransfer = new RuntimeFunction(blockFile, "transfer");
 export const machineSlide = new RuntimeFunction(blockFile, "slide");
 export const machineFree = new RuntimeFunction(blockFile, "free");
-export const machineInline = new RuntimeFunction(placeFile, "inline");
-export const machineProjectPlace = new RuntimeFunction(placeFile, "projectPlace");
 export const machineLoadPlace = new RuntimeFunction(placeFile, "loadPlace");
 export const machineStorePlace = new RuntimeFunction(placeFile, "storePlace");
 export const machineReplacePlace = new RuntimeFunction(placeFile, "replacePlace");
@@ -183,16 +145,12 @@ export const machineAddWord = new RuntimeFunction(atomicFile, "addWord");
 export const machineLoadBit = new RuntimeFunction(atomicFile, "loadBit");
 export const machineExchangeBit = new RuntimeFunction(atomicFile, "exchangeBit");
 export const machineCompareBit = new RuntimeFunction(atomicFile, "compareBit");
-export const machineLengthOf = new RuntimeFunction(arrayFile, "lengthOf");
 export const machinePushItem = new RuntimeFunction(arrayFile, "pushItem");
 export const machineInsertItem = new RuntimeFunction(arrayFile, "insertItem");
 export const machinePopItem = new RuntimeFunction(arrayFile, "popItem");
 export const machineReserveItems = new RuntimeFunction(arrayFile, "reserveItems");
 export const machineClearItems = new RuntimeFunction(arrayFile, "clearItems");
-export const machineLiveCount = new RuntimeFunction(bytesFile, "liveCount");
 export const machineReserveAdditional = new RuntimeFunction(bytesFile, "reserveAdditional");
-export const machineRemoveItem = new RuntimeFunction(sliceFile, "removeItem");
-export const machineSubrange = new RuntimeFunction(sliceFile, "subrange");
 export const machineCode8 = new RuntimeFunction(faultFile, "code8");
 export const machineCode16 = new RuntimeFunction(faultFile, "code16");
 export const machineCharacter = new RuntimeFunction(faultFile, "character");

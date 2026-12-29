@@ -26,6 +26,7 @@ import {
     subjectWhole,
     sameKind,
     type Statement,
+    type NativeSlots,
 } from "./facts.js";
 import type { ModuleKey } from "./project.js";
 
@@ -320,9 +321,47 @@ class TextPart {
     }
 }
 
+export class BindingForm implements ImplicitlyCopyable {
+    private readonly label: string;
+    constructor(label: string) {
+        this.label = label;
+    }
+    same(other: BindingForm): boolean {
+        return this.label === other.label;
+    }
+}
+
+export const bindingFunction = new BindingForm("function");
+export const bindingClass = new BindingForm("class");
+export const bindingConstructor = new BindingForm("constructor");
+export const bindingMethod = new BindingForm("method");
+export const bindingStatic = new BindingForm("static");
+
+export class NativeBinding implements ImplicitlyCopyable {
+    readonly id: string;
+    readonly owner: string | null;
+    readonly name: string;
+    readonly kind: BindingForm;
+    readonly arity: uint32;
+    constructor(id: string, owner: string | null, name: string, form: string, arity: uint32) {
+        this.id = id;
+        this.owner = owner;
+        this.name = name;
+        this.kind = new BindingForm(form);
+        this.arity = arity;
+    }
+}
+
 export class Items {
+    slots: NativeSlots | null;
+    private nativeNames: TextIndex;
+    private nativeExports: PairIndex;
+    private nativeMembers: PairIndex;
+    private nativeForms: PairIndex;
+    private typeNames: PairIndex;
+    private bindings: List<NativeBinding>;
     private ids: TextIndex;
-    // For each id, twice the position of its item, or one more than twice the position of its omission.
+    // Three times the row position plus 0 for items, 1 for omissions or 2 for native bindings.
     private places: List<uint32>;
     private rows: List<Item>;
     private omissions: List<Omission>;
@@ -339,7 +378,14 @@ export class Items {
     private parts: List<TextPart>;
 
     constructor() {
+        this.slots = null;
         this.ids = new TextIndex(0xffff_ffff);
+        this.nativeNames = new TextIndex(0xffff_ffff);
+        this.nativeExports = new PairIndex();
+        this.nativeMembers = new PairIndex();
+        this.nativeForms = new PairIndex();
+        this.typeNames = new PairIndex();
+        this.bindings = createList<NativeBinding>();
         this.places = createList<uint32>();
         this.rows = createList<Item>();
         this.omissions = createList<Omission>();
@@ -378,9 +424,101 @@ export class Items {
         return true;
     }
 
+    bind(this: mut<Items>, file: uint32, entry: NativeBinding): boolean {
+        const position = rowCount(this.bindings);
+        if (!this.claim(entry.id, 3 * position + 2)) {
+            return false;
+        }
+        const name = this.nativeNames.intern(entry.name);
+        if (name === null) {
+            return false;
+        }
+        const owner = entry.owner;
+        let first: uint32 | null = null;
+        if (owner === null) {
+            if (!entry.kind.same(bindingFunction) && (!entry.kind.same(bindingClass) || entry.arity !== 0)) {
+                return false;
+            }
+            first = this.nativeExports.insert(file, name, position);
+        } else {
+            const home = this.nativeExport(file, owner);
+            if (home === null || !this.binding(home).kind.same(bindingClass)) {
+                return false;
+            }
+            const kind = entry.kind;
+            if (
+                !kind.same(bindingMethod) &&
+                !kind.same(bindingStatic) &&
+                (!kind.same(bindingConstructor) || entry.name !== "constructor")
+            ) {
+                return false;
+            }
+            const side: uint32 = kind.same(bindingStatic) ? 1 : 0;
+            first = this.nativeMembers.insert(2 * home + side, name, position);
+        }
+        if (first !== null && !this.binding(first).kind.same(entry.kind)) {
+            return false;
+        }
+        // Imports bind the group. Only a fully checked signature can choose a form.
+        if (this.nativeForms.insert(first ?? position, entry.arity, position) !== null) {
+            return false;
+        }
+        appendRow(this.bindings, entry);
+        return true;
+    }
+
+    nativeExport(file: uint32, name: string): uint32 | null {
+        const word = this.nativeNames.lookup(name);
+        return word === null ? null : this.nativeExports.lookup(file, word);
+    }
+
+    nativeMember(owner: uint32, name: string, shared: boolean): uint32 | null {
+        const word = this.nativeNames.lookup(name);
+        const side: uint32 = shared ? 1 : 0;
+        return word === null ? null : this.nativeMembers.lookup(2 * owner + side, word);
+    }
+
+    nativeForm(group: uint32, arity: uint32): uint32 | null {
+        return this.nativeForms.lookup(group, arity);
+    }
+
+    // Public and local names are separate namespaces. A local spelling can
+    // also be the public spelling of a different type in the same module.
+    nameType(this: mut<Items>, file: uint32, published: string, local: string): boolean {
+        const name = this.nativeNames.intern(published);
+        const key = this.nativeNames.intern(local);
+        if (name === null || key === null) {
+            return false;
+        }
+        const previous = this.typeNames.insert(2 * file, name, key);
+        if (previous !== null && previous !== key) {
+            return false;
+        }
+        if (name !== key) {
+            this.typeNames.insert(2 * file + 1, key, name);
+        }
+        return true;
+    }
+
+    importedName(file: uint32, published: string): string | null {
+        const name = this.nativeNames.lookup(published);
+        if (name === null) {
+            return published;
+        }
+        const local = this.typeNames.lookup(2 * file, name);
+        if (local !== null) {
+            return this.nativeNames.key(local);
+        }
+        return this.typeNames.lookup(2 * file + 1, name) === null ? published : null;
+    }
+
+    binding(position: uint32): NativeBinding {
+        return rowAt(this.bindings, position);
+    }
+
     add(this: mut<Items>, item: owned<Item>): boolean {
         const position = this.count();
-        if (!this.claim(item.id, 2 * position)) {
+        if (!this.claim(item.id, 3 * position)) {
             return false;
         }
         appendRow(this.rows, move(item));
@@ -389,7 +527,7 @@ export class Items {
 
     omit(this: mut<Items>, omission: owned<Omission>): boolean {
         const position = this.omissionCount();
-        if (!this.claim(omission.id, 2 * position + 1)) {
+        if (!this.claim(omission.id, 3 * position + 1)) {
             return false;
         }
         const known = this.names.count();
@@ -414,12 +552,12 @@ export class Items {
 
     find(id: string): uint32 | null {
         const entry = this.entry(id);
-        return entry === null || entry % 2 !== 0 ? null : entry / 2;
+        return entry === null || entry % 3 !== 0 ? null : entry / 3;
     }
 
     findOmission(id: string): uint32 | null {
         const entry = this.entry(id);
-        return entry === null || entry % 2 === 0 ? null : (entry - 1) / 2;
+        return entry === null || entry % 3 !== 1 ? null : (entry - 1) / 3;
     }
 
     edit(this: mut<Items>, position: uint32): mut<Item, this> {

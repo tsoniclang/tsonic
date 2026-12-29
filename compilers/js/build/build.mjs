@@ -1,7 +1,6 @@
 import { copyFile, cp, mkdir, rename, writeFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
-import { pathToFileURL } from "node:url";
-import { build } from "@tsonic/host/build";
+import { build, loadCompiler } from "@tsonic/host/build";
 import { firstCommand, startText } from "./first-command.mjs";
 import { compilerIndex } from "./load-compiler.mjs";
 import { runtimeFiles } from "./project.mjs";
@@ -17,8 +16,8 @@ async function compiled(api, directory) {
     for (const name of ["platform.mjs", "platform"]) {
         await cp(join(first, name), join(whole, name), { recursive: true });
     }
-    await writeFile(join(directory, "index.js"), compilerIndex(entries));
     await writeFile(join(directory, "start.mjs"), startText(entries, "./compiler"));
+    return { entries, source: compilerIndex(entries) };
 }
 
 await build({
@@ -30,12 +29,12 @@ await build({
         for (const [name, file] of await runtimeFiles()) {
             await copyFile(file, join(runtime, name));
         }
-        const api = await import(pathToFileURL(join(directory, "index.js")));
+        const api = await loadCompiler(join(directory, "compiler"));
         // The output contains the frontend, whose repository has its own notice.
         await copyFile(
             new URL("../LICENSE.md", import.meta.resolve("@tsonic/host/build")),
             join(directory, "LICENSE-tsonic.md"),
         );
-        await compiled(api, directory);
+        return compiled(api, directory);
     },
 });

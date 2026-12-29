@@ -1,8 +1,5 @@
 import { positionType } from "../values/position.js";
-import { beginName, ownerForm } from "../adapters/mixed.js";
-import { waitType } from "../adapters/subscription.js";
 import { Graph } from "@base/order/graph";
-import { writeDriver } from "./driver.js";
 import { ClosureBuild } from "@core/operations/build";
 import { Call } from "@core/operations/call";
 import { childOf } from "../frame/placement.js";
@@ -40,10 +37,19 @@ import {
 import { Binding } from "../../tree/binding.js";
 import { absent } from "../../tree/literal.js";
 import { type Expression, receiver } from "../../tree/expression.js";
-import { copyNever, FunctionItem, Method, StructEnd, StructField, StructForm, StructItem } from "../../tree/item.js";
+import {
+    copyNever,
+    ElementTrait,
+    FunctionItem,
+    Method,
+    StructEnd,
+    StructField,
+    StructForm,
+    StructItem,
+} from "../../tree/item.js";
 import { Routine } from "../../tree/routine.js";
 import { Evaluate, If, Return, type Statement, Variable } from "../../tree/statement.js";
-import { intrinsicOptional } from "../../tree/intrinsic.js";
+import { intrinsicNoneType, intrinsicOptional } from "../../tree/intrinsic.js";
 import { Parameter, conventionChange, conventionEnd, conventionRead, Outcome, Type } from "../../tree/type.js";
 import { applied, applied2, runtimeCall, runtimeCall3 } from "../adapters/apply.js";
 import { ending } from "../releases/ending.js";
@@ -55,13 +61,11 @@ import {
     invoke0,
     invoke1,
     invoke2,
-    load,
     member,
     method0,
     method1,
     named,
     reference,
-    take,
     typeValue,
 } from "../frame/expression.js";
 import type { FrameFields } from "../slots/field.js";
@@ -78,12 +82,14 @@ import {
     changesLoans,
     contentType,
     frameType,
+    frameParameter,
     inputsType,
     pointerTo,
+    closeLoan,
+    frameInput,
     loopParameter,
     readsLoans,
     storeType,
-    typeOf1,
     usesOrigin,
     valueType,
 } from "./typing.js";
@@ -189,7 +195,7 @@ function slotFields(frame: mut<Frame>, source: Source, plan: Plan): void {
         const landing = frame.link.names.elements.positions.landing(source.body, slot);
         if (landing !== null) {
             const width = positionType(frame.link, landing.paths);
-            const optional = typeOf1(frame.link, intrinsicOptional, width);
+            const optional = frame.link.typeOf1(intrinsicOptional, width);
             const none = frame.link.tree.expressions.add(absent);
             const saved = frame.field(inputName(source.wanted(slot)) ?? "position", optional, none);
             if (saved === null) {
@@ -224,10 +230,12 @@ function framePlace(link: mut<Link>, body: uint32): ExpressionId {
     return link.tree.types.at(form).inputs.count === 0 ? self : applied(link, runtimePlaceas, form, self);
 }
 
-// def step(mut self, mut loop: Loop) raises Failure -> Step: return load_step(self, loop)
-function stepping(link: mut<Link>, body: uint32, inlined: boolean): Method {
+// def step(mut self, loop: Self.Executor) raises Failure -> Step: return load_step(self, loop)
+function stepping(link: mut<Link>, source: Source, inlined: boolean): Method {
+    const body = source.body;
     let inputs = new IdList<Parameter>();
-    const loop = link.layout.looped(body) ? loopParameter(link, inputs) : null;
+    const argument = source.looped || source.form.same(taskForm) ? frameParameter(link, inputs, source.looped) : null;
+    const loop = source.looped ? argument : null;
     const whole = framePlace(link, body);
     const binding = link.step(body);
     const callee = reference(link.tree, binding);
@@ -245,15 +253,16 @@ function stepping(link: mut<Link>, body: uint32, inlined: boolean): Method {
     );
 }
 
-// def drop(mut self, mut loop: Loop) raises Failure: the unread answer of an ended task. A producer closes its item at IfReady.
+// def drop(mut self, loop: Self.Executor) raises Failure: the unread answer of an ended task. A producer closes its item at IfReady.
 function dropping(link: mut<Link>, body: uint32, type: TypeId): Method {
     let inputs = new IdList<Parameter>();
-    const loop = loopParameter(link, inputs);
+    const demanding = closeLoan(link, body);
+    const loop = frameParameter(link, inputs, demanding);
     const self = framePlace(link, body);
     const base = member(link.tree, self, "base");
     const kept = member(link.tree, base, "value");
     const value = method0(link.tree, kept, "take");
-    const statement = ending(link, type, value, loop);
+    const statement = ending(link, type, value, demanding ? loop : null);
     let inside = new IdList<Statement>();
     inside.append(link.tree.addStatement(statement));
     const again = member(link.tree, base, "value");
@@ -294,24 +303,28 @@ function writeFrame(link: mut<Link>, source: Source, fields: FrameFields, inner:
     const value = valueType(link, inner);
     link.inside = false;
     const base = link.runtime(runtimeBase);
-    const first = typeOf1(link, base, value);
+    const first = link.typeOf1(base, value);
     rows.append(link.tree.fields.add(new StructField("base", first)));
-    if (link.names.functions.mixed && source.form.same(taskForm)) {
-        const waiting = waitType(link);
-        rows.append(link.tree.fields.add(new StructField("awaited", waiting)));
-    }
     for (let position: uint32 = 0; position < fields.count(); position += 1) {
         const field = fields.row(position);
         rows.append(link.tree.fields.add(new StructField(field.name, field.type)));
     }
     let methods = new IdList<Method>();
-    const step = stepping(link, source.body, innermost(source));
+    const step = stepping(link, source, innermost(source));
     methods.append(link.tree.methods.add(step));
     if (source.form.same(taskForm) && link.layout.releasing.has(inner)) {
         const drop = dropping(link, source.body, inner);
         methods.append(link.tree.methods.add(drop));
     }
-    const trait = link.runtime(source.looped ? runtimeSuspended : runtimeStepped);
+    const suspended = source.looped || source.form.same(taskForm);
+    const bindingTrait = link.runtime(suspended ? runtimeSuspended : runtimeStepped);
+    let trait: ElementTrait | Id<Binding> = bindingTrait;
+    if (suspended) {
+        const loan = closeLoan(link, source.body);
+        const owner = frameInput(link, loan).type;
+        const stepInput = source.looped ? owner : link.plain(intrinsicNoneType);
+        trait = new ElementTrait(bindingTrait, stepInput, "StepInput", owner);
+    }
     const form = new StructForm(
         link.names.frames.origins.reading(source.body, false),
         link.names.frames.origins.changing(source.body, false),
@@ -332,21 +345,14 @@ function emptyFrame(
     form: Id<Type>,
     inner: TypeId,
     saved: ExpressionId | null,
-    mixed: boolean,
 ): ExpressionId {
     const value = valueType(link, inner);
     const binding = link.runtime(runtimeBase);
-    const type = typeOf1(link, binding, value);
+    const type = link.typeOf1(binding, value);
     const base = typeValue(link.tree, type);
     let inputs = new IdList<Expression>();
     const empty = invoke0(link.tree, base);
     inputs.append(named(link.tree, "base", empty));
-    if (mixed) {
-        const task = waitType(link);
-        const constructor = typeValue(link.tree, task);
-        const waiting = invoke0(link.tree, constructor);
-        inputs.append(named(link.tree, "awaited", waiting));
-    }
     for (let position: uint32 = 0; position < fields.count(); position += 1) {
         const field = fields.row(position);
         const value = position === 0 && saved !== null ? saved : field.value;
@@ -370,7 +376,7 @@ function argument(link: mut<Link>, source: Source, incoming: Incoming, position:
 }
 
 function optionalCell(link: mut<Link>, incoming: mut<Incoming>, name: string, type: Id<Type>): ExpressionId {
-    const optional = typeOf1(link, intrinsicOptional, type);
+    const optional = link.typeOf1(intrinsicOptional, type);
     const home = link.tree.bindings.add(new Binding(name));
     let parameter = new Parameter(conventionRead, home, optional);
     parameter.defaultNone = true;
@@ -394,7 +400,9 @@ function captured(link: Link, source: Source): boolean {
 // request and Start.closed enter the same frame with those inputs.
 function start(link: mut<Link>, source: Source, fields: FrameFields, incoming: mut<Incoming>): Method {
     let parameters = new IdList<Parameter>();
-    const loop = loopParameter(link, parameters);
+    const type = link.layout.result(link.program, source.body);
+    const loan = link.layout.releaseLooped(type);
+    const loop = frameParameter(link, parameters, loan);
     const body = beginFrame(link, source, fields, incoming, loop);
     const address = link.runtimeType(runtimeAddress);
     const routine = new Routine(
@@ -418,7 +426,7 @@ function unopened(link: mut<Link>, source: Source, fields: FrameFields, incoming
     const head = typeValue(link.tree, header);
     args.append(invoke0(link.tree, head));
     const address = link.runtimeType(runtimeAddress);
-    const home = typeOf1(link, intrinsicOptional, address);
+    const home = link.typeOf1(intrinsicOptional, address);
     rows.append(link.tree.fields.add(new StructField("home", home)));
     args.append(optionalCell(link, incoming, "home", address));
     if (captured(link, source)) {
@@ -441,7 +449,10 @@ function unopened(link: mut<Link>, source: Source, fields: FrameFields, incoming
     let methods = new IdList<Method>();
     const open = start(link, source, fields, incoming);
     methods.append(link.tree.methods.add(open));
-    const trait = link.runtime(runtimeUnopened);
+    const unopened = link.runtime(runtimeUnopened);
+    const loan = link.layout.releaseLooped(link.names.frames.row(index).result);
+    const input = frameInput(link, loan);
+    const trait = new ElementTrait(unopened, input.type, "Executor", null);
     const shape = new StructForm(
         link.names.frames.origins.reading(body, true),
         link.names.frames.origins.changing(body, true),
@@ -466,42 +477,6 @@ function unopened(link: mut<Link>, source: Source, fields: FrameFields, incoming
     return move(statements);
 }
 
-function beginMixed(
-    link: mut<Link>,
-    source: Source,
-    fields: FrameFields,
-    incoming: Incoming,
-    empty: ExpressionId,
-): IdList<Statement> {
-    let body = new IdList<Statement>();
-    const loop = incoming.loop;
-    if (loop === null) {
-        throw new Error("A mixed coroutine needs its owner loop");
-    }
-    const form = frameType(link, source.body);
-    const type = ownerForm(link, form);
-    const constructor = typeValue(link.tree, type);
-    const created = invoke1(link.tree, constructor, empty);
-    const binding = link.tree.bindings.add(new Binding("frame"));
-    body.append(link.tree.addStatement(new Variable(binding, type, created)));
-    const owner = reference(link.tree, binding);
-    const frame = load(link.tree, owner, null);
-    for (let i: uint32 = 0; i < incoming.bindings.count(); i += 1) {
-        const id = inputSlot(source, i);
-        const value = argument(link, source, incoming, i);
-        const field = member(link.tree, frame, fields.slot(id));
-        const fill = method1(link.tree, field, "fill", value);
-        body.append(link.tree.addStatement(new Evaluate(fill, true)));
-    }
-    const index = link.names.frames.number(source.body, link.gpu.host) - 1;
-    const name = link.common(beginName(index));
-    const begin = reference(link.tree, name);
-    const moved = take(link.tree, owner);
-    const result = invoke2(link.tree, begin, loop, moved);
-    body.append(link.tree.addStatement(new Return(result)));
-    return move(body);
-}
-
 // Construct the request frame at the checked call, or from a record taken
 // on the first request. A saved cell can only be used by its own producer.
 function beginFrame(
@@ -517,11 +492,7 @@ function beginFrame(
     const form = frameType(link, source.body);
     const self = link.tree.expressions.add(receiver);
     const capture = opened !== null && captured(link, source) ? member(link.tree, self, "captured") : null;
-    const mixed = link.names.functions.mixed && source.form.same(taskForm);
-    const empty = emptyFrame(link, fields, form, inner, capture, mixed);
-    if (mixed) {
-        return beginMixed(link, source, fields, incoming, empty);
-    }
+    const empty = emptyFrame(link, fields, form, inner, capture);
     const number = integer(link.tree, link.names.frames.number(source.body, link.gpu.host));
     let cell: ExpressionId;
     if (opened === null) {
@@ -557,7 +528,11 @@ function beginFrame(
         statements.append(link.tree.addStatement(new Evaluate(filled, true)));
     }
     const pointer = reference(link.tree, at);
-    const loop = source.looped ? (opened ?? incoming.loop) : null;
+    const loop = source.looped
+        ? (opened ?? incoming.loop)
+        : source.form.same(taskForm)
+          ? link.tree.expressions.add(absent)
+          : null;
     const run =
         loop === null
             ? applied(link, runtimeBeginsequence, form, pointer)
@@ -621,12 +596,6 @@ export function activation(link: mut<Link>, program: Program, layout: Layout, bo
         ? unopened(frame.link, source, frame.fields, incoming)
         : beginFrame(frame.link, source, frame.fields, incoming, null);
     writeFrame(frame.link, source, frame.fields, inner);
-    const driver = frame.link.names.driver;
-    if (driver !== null && body === driver.main.position) {
-        const mixed = frame.link.names.functions.mixed;
-        const fresh = emptyFrame(frame.link, frame.fields, form, inner, null, mixed);
-        writeDriver(frame.link, driver, form, fresh);
-    }
     const step = frame.link.runtimeType(runtimeStep);
     const error = frame.link.runtimeType(runtimeFailure);
     const routine = new Routine(

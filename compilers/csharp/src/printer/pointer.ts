@@ -1,5 +1,4 @@
 import { typeName } from "./types.js";
-import type { Addressed } from "../layout/address.js";
 import type { Adapter, PlainRow } from "../tree/binding.js";
 
 // Part 6 §21 keeps the native pointer signature in the isolated unit.
@@ -8,22 +7,12 @@ export function rawSource(adapters: Adapter[], layouts: PlainRow[], compare: boo
     let roles = new Set<string>();
     for (const row of adapters) {
         if (row.access === "runtime") {
-            roles.add(row.name);
+            roles.insert(row.operation);
         }
     }
     let methods: string[] = [];
-    if (roles.has("pointer.heapAllocate")) {
-        methods.add(
-            "    public static nint Allocate(nuint bytes) => (nint)global::System.Runtime.InteropServices.NativeMemory.Alloc(bytes);",
-        );
-    }
-    if (roles.has("pointer.freeBlock")) {
-        methods.add(
-            "    public static void Free(nint address) => global::System.Runtime.InteropServices.NativeMemory.Free((void*)address);",
-        );
-    }
-    if (roles.has("pointer.copyPrefix")) {
-        methods.add(
+    if (roles.contains("CopyPrefix")) {
+        methods.push(
             "    public static void Copy(nint source, nint target, nuint bytes) => global::System.Runtime.InteropServices.NativeMemory.Copy((void*)source, (void*)target, bytes);",
         );
     }
@@ -38,260 +27,334 @@ export function rawSource(adapters: Adapter[], layouts: PlainRow[], compare: boo
         }
     }
     if (read) {
-        methods.add("    public static T Load<T>(nint address) where T : unmanaged => *(T*)address;");
+        methods.push("    public static T Load<T>(nint address) where T : unmanaged => *(T*)address;");
     }
     if (write) {
-        methods.add(
+        methods.push(
             "    public static void Store<T>(nint address, T value) where T : unmanaged => *(T*)address = value;",
         );
     }
     let native = false;
+    let ranges = false;
+    let retained = false;
     for (const row of adapters) {
         if (row.access === "raw") {
             native = true;
+            ranges = ranges || row.pointerOrigin === "Range";
+            retained = retained || row.retainedRange;
         }
     }
-    if (roles.has("pointer.address") && (compare || read || write || native || roles.has("pointer.copyPrefix"))) {
-        methods.add("    public static nint Address(global::System.Buffers.MemoryHandle pin) => (nint)pin.Pointer;");
+    if (roles.contains("Pin") && (compare || read || write || native || roles.contains("CopyPrefix"))) {
+        methods.push("    public static nint Address(global::System.Buffers.MemoryHandle pin) => (nint)pin.Pointer;");
+    }
+    if (ranges) {
+        methods.push(originTemplate());
+    }
+    if (retained) {
+        methods.push(heapTemplate());
+        if (ranges) {
+            methods.push(recastTemplate());
+        }
     }
     for (const row of adapters) {
         if (row.access === "raw") {
-            methods.add(rawBridge(row));
+            methods.push(rawBridge(row));
         }
     }
-    if (roles.has("pointer.view") || roles.has("pointer.edit")) {
-        methods.add(rawRegion());
-        if (roles.has("pointer.address")) {
-            methods.add(rawOrigin());
-            methods.add(rawWindow());
-        }
-    }
-    if (methods.count === 0) {
+    if (methods.len() === 0) {
         return "";
     }
     return "namespace Tsonic.Generated;\npublic static unsafe class RawStorage\n{\n" + methods.join("\n") + "\n}\n";
 }
 
-// LLD 10 §7. These complete templates are pinned along with the leaf
-// primitives. Only the allocator owns the allocation.
-function rawRegion(): string {
-    return `    public static global::System.Memory<T> View<T>(nint at, int count, nuint stride, uint alignment) where T : unmanaged
-    {
-        if (count == 0) return default;
-        if (count < 0 || at == 0 || (nuint)sizeof(T) != stride || (nuint)at % alignment != 0)
-            throw new global::System.ArgumentOutOfRangeException();
-        _ = checked(at + (nint)count * sizeof(T));
-        return new Region<T>(at, count).Memory;
-    }
-
-    private sealed class Region<T>(nint at, int count) : global::System.Buffers.MemoryManager<T> where T : unmanaged
-    {
-        public override global::System.Span<T> GetSpan() => new((void*)at, count);
-        public override global::System.Buffers.MemoryHandle Pin(int elementIndex = 0)
-        {
-            if ((uint)elementIndex > (uint)count) throw new global::System.ArgumentOutOfRangeException();
-            return new((void*)checked(at + (nint)elementIndex * sizeof(T)));
-        }
-        public override void Unpin() {}
-        protected override void Dispose(bool disposing) {}
-    }`;
+function originTemplate(): string {
+    const rows: string[] = [
+        "    public abstract class Source",
+        "    {",
+        "        private protected Source() { }",
+        "        public abstract global::System.Buffers.MemoryHandle Pin();",
+        "        internal abstract nint ByteLength { get; }",
+        "        internal abstract global::System.Span<U> Window<U>(nint offset, int length) where U : unmanaged;",
+        "    }",
+        "    private sealed class Original<T>(global::System.Memory<T> memory) : Source where T : unmanaged",
+        "    {",
+        "        internal readonly global::System.Memory<T> Values = memory;",
+        "        public override global::System.Buffers.MemoryHandle Pin() => Values.Pin();",
+        "        internal override nint ByteLength => checked((nint)Values.Length * sizeof(T));",
+        "        internal override global::System.Span<U> Window<U>(nint offset, int length)",
+        "        {",
+        "            int first = checked((int)(offset / sizeof(T)));",
+        "            int rest = (int)(offset % sizeof(T));",
+        "            nint size = checked((nint)length * sizeof(U));",
+        "            int last = checked((int)((offset + size - 1) / sizeof(T)) + 1);",
+        "            var window = Values.Span.Slice(first, last - first);",
+        "            if (rest % sizeof(U) == 0)",
+        "            {",
+        "                return global::System.Runtime.InteropServices.MemoryMarshal.Cast<T, U>(window).Slice(rest / sizeof(U), length);",
+        "            }",
+        "            var bytes = global::System.Runtime.InteropServices.MemoryMarshal.AsBytes(window).Slice(rest, checked((int)size));",
+        "            return global::System.Runtime.InteropServices.MemoryMarshal.Cast<byte, U>(bytes);",
+        "        }",
+        "    }",
+        "    public static Source Keep<T>(global::System.Memory<T> memory) where T : unmanaged => new Original<T>(memory);",
+        "    private static int Length<T>(Source owner, nint offset, uint count) where T : unmanaged",
+        "    {",
+        "        nint extent = owner.ByteLength;",
+        "        if (offset < 0 || offset > extent || checked((nint)count * sizeof(T)) > extent - offset)",
+        "        {",
+        "            throw new global::System.ArgumentOutOfRangeException(nameof(count));",
+        "        }",
+        "        return checked((int)count);",
+        "    }",
+        "    public static global::System.Span<T> Project<T>(Source owner, nint offset, uint count) where T : unmanaged",
+        "    {",
+        "        int length = Length<T>(owner, offset, count);",
+        "        if (length == 0) { return default; }",
+        "        if (owner is Original<T> source && offset % sizeof(T) == 0)",
+        "        {",
+        "            return source.Values.Span.Slice(checked((int)(offset / sizeof(T))), length);",
+        "        }",
+        "        return owner.Window<T>(offset, length);",
+        "    }",
+    ];
+    return rows.join("\n");
 }
 
-// Each pin has its own lease. Copies of MemoryHandle share that lease.
-function rawOrigin(): string {
-    return `    public abstract class Origin
-    {
-        public abstract global::System.Buffers.MemoryHandle Pin();
-        internal abstract global::System.Span<byte> Bytes();
-
-        internal global::System.Buffers.MemoryHandle Hold(nint offset)
-        {
-            var handle = Pin();
-            try { return new Lease(handle).At(offset); }
-            catch { handle.Dispose(); throw; }
-        }
-
-        private sealed class Lease(global::System.Buffers.MemoryHandle handle) : global::System.Buffers.IPinnable
-        {
-            private int released;
-            internal global::System.Buffers.MemoryHandle At(nint offset) =>
-                new((void*)checked((nint)handle.Pointer + offset), default, this);
-            public global::System.Buffers.MemoryHandle Pin(int elementIndex) => throw new global::System.NotSupportedException();
-            public void Unpin()
-            {
-                if (global::System.Threading.Interlocked.Exchange(ref released, 1) == 0) handle.Dispose();
-            }
-        }
-    }
-
-    public sealed class Managed<S>(global::System.Memory<S> memory) : Origin where S : unmanaged
-    {
-        public override global::System.Buffers.MemoryHandle Pin() => memory.Pin();
-        internal override global::System.Span<byte> Bytes() =>
-            global::System.Runtime.InteropServices.MemoryMarshal.AsBytes(memory.Span);
-    }`;
+function heapTemplate(): string {
+    const rows: string[] = [
+        "    private sealed class Borrowed<T>(nint address, int length) : global::System.Buffers.MemoryManager<T> where T : unmanaged",
+        "    {",
+        "        public override global::System.Span<T> GetSpan() => new((void*)address, length);",
+        "        public override global::System.Buffers.MemoryHandle Pin(int index = 0)",
+        "        {",
+        "            if (index < 0 || index > length) { throw new global::System.ArgumentOutOfRangeException(nameof(index)); }",
+        "            return new((void*)checked(address + (nint)index * sizeof(T)));",
+        "        }",
+        "        public override void Unpin() { }",
+        "        protected override void Dispose(bool disposing) { }",
+        "    }",
+        "    public static global::System.Memory<T> Heap<T>(nint address, int length) where T : unmanaged",
+        "    {",
+        "        _ = checked(address + (nint)length * sizeof(T));",
+        "        return new Borrowed<T>(address, length).Memory;",
+        "    }",
+    ];
+    return rows.join("\n");
 }
 
-function rawWindow(): string {
-    return `    public static global::System.Memory<T> View<T>(nint at, int count, nuint stride, uint alignment, Origin? source) where T : unmanaged
-    {
-        if (source is null) return View<T>(at, count, stride, alignment);
-        if (count == 0) return default;
-        int start = checked((int)at);
-        if (count < 0 || start < 0 || (nuint)sizeof(T) != stride || (uint)start % alignment != 0)
-            throw new global::System.ArgumentOutOfRangeException();
-        int size = checked(count * sizeof(T));
-        if (checked(start + size) > source.Bytes().Length) throw new global::System.ArgumentOutOfRangeException();
-        return new Window<T>(source, start, size).Memory;
-    }
-
-    private sealed class Window<T>(Origin source, int start, int size) : global::System.Buffers.MemoryManager<T> where T : unmanaged
-    {
-        public override global::System.Span<T> GetSpan() =>
-            global::System.Runtime.InteropServices.MemoryMarshal.Cast<byte,T>(source.Bytes().Slice(start, size));
-        public override global::System.Buffers.MemoryHandle Pin(int elementIndex = 0)
-        {
-            if ((uint)elementIndex > (uint)(size / sizeof(T))) throw new global::System.ArgumentOutOfRangeException();
-            return source.Hold(checked(start + elementIndex * sizeof(T)));
-        }
-        public override void Unpin() {}
-        protected override void Dispose(bool disposing) {}
-    }`;
+function recastTemplate(): string {
+    const rows: string[] = [
+        "    private sealed class Lease : global::System.Buffers.IPinnable",
+        "    {",
+        "        private global::System.Buffers.MemoryHandle original;",
+        "        private int released;",
+        "        public global::System.Buffers.MemoryHandle Pin(int elementIndex) => throw new global::System.NotSupportedException();",
+        "        internal global::System.Buffers.MemoryHandle Acquire(Source owner, nint offset)",
+        "        {",
+        "            original = owner.Pin();",
+        "            try",
+        "            {",
+        "                return new((void*)checked((nint)original.Pointer + offset), default, this);",
+        "            }",
+        "            catch",
+        "            {",
+        "                Unpin();",
+        "                throw;",
+        "            }",
+        "        }",
+        "        public void Unpin()",
+        "        {",
+        "            if (global::System.Threading.Interlocked.Exchange(ref released, 1) == 0) { original.Dispose(); }",
+        "        }",
+        "    }",
+        "    private sealed class Recast<T>(Source owner, nint offset, uint count) : global::System.Buffers.MemoryManager<T> where T : unmanaged",
+        "    {",
+        "        public override global::System.Span<T> GetSpan() => Project<T>(owner, offset, count);",
+        "        public override global::System.Buffers.MemoryHandle Pin(int index = 0)",
+        "        {",
+        "            if (index < 0 || (uint)index > count) { throw new global::System.ArgumentOutOfRangeException(nameof(index)); }",
+        "            return new Lease().Acquire(owner, checked(offset + (nint)index * sizeof(T)));",
+        "        }",
+        "        public override void Unpin() { }",
+        "        protected override void Dispose(bool disposing) { }",
+        "    }",
+        "    public static global::System.Memory<T> Managed<T>(Source owner, nint offset, uint count) where T : unmanaged",
+        "    {",
+        "        int length = Length<T>(owner, offset, count);",
+        "        if (owner is Original<T> source && offset % sizeof(T) == 0)",
+        "        {",
+        "            return source.Values.Slice(checked((int)(offset / sizeof(T))), length);",
+        "        }",
+        "        return new Recast<T>(owner, offset, count).Memory;",
+        "    }",
+    ];
+    return rows.join("\n");
 }
 
 function pin(lines: mut<string[]>, operand: string, index: uint32): void {
-    lines.add(`        using var pin${index} = ${operand}Pin();`);
+    lines.push(`        using var pin${index} = ${operand}Pin();`);
 }
 
 function location(operand: string, index: uint32): string {
     return `checked(RawStorage.Address(pin${index}) + ${operand}Address)`;
 }
 
-export function addressType(lines: mut<string[]>, access: Addressed, compare: boolean): void {
-    const views = access.elements.count !== 0;
+export function addressType(lines: mut<string[]>, origin: string, compare: boolean): void {
+    const views = !origin.isEmpty();
     const pinType =
-        access.origin === "Memory" ? "RawStorage.Origin?" : "global::System.Func<global::System.Buffers.MemoryHandle>?";
+        origin === "Range" ? "RawStorage.Source?" : "global::System.Func<global::System.Buffers.MemoryHandle>?";
     const input = views ? `, ${pinType} pin = null` : "";
-    lines.add(`internal readonly struct RawAddress<T>(global::System.IntPtr address${input})`);
-    lines.add("{");
-    lines.add("    internal readonly global::System.IntPtr Address = address;");
+    lines.push(`internal readonly struct RawAddress<T>(global::System.IntPtr address${input})`);
+    lines.push("{");
+    lines.push("    internal readonly global::System.IntPtr Address = address;");
     if (views) {
-        lines.add(`    internal readonly ${pinType} Source = pin;`);
-        const acquire = access.origin === "Memory" ? "Pin" : "Invoke";
-        lines.add(`    internal global::System.Buffers.MemoryHandle Pin() => Source?.${acquire}() ?? default;`);
+        lines.push(`    internal readonly ${pinType} Source = pin;`);
+
+        const invoke = origin === "Range" ? "Pin" : "Invoke";
+        lines.push(`    internal global::System.Buffers.MemoryHandle Pin() => Source?.${invoke}() ?? default;`);
     }
     if (!views) {
-        lines.add("    internal bool Same(RawAddress<T> other) => Address == other.Address;");
+        lines.push("    internal bool Same(RawAddress<T> other) => Address == other.Address;");
     } else if (compare) {
-        lines.add("    internal bool Same(RawAddress<T> other)");
-        lines.add("    {");
+        lines.push("    internal bool Same(RawAddress<T> other)");
+        lines.push("    {");
         pin(lines, "", 0);
         pin(lines, "other.", 1);
-        lines.add(`        return ${location("", 0)} == ${location("other.", 1)};`);
-        lines.add("    }");
+        lines.push(`        return ${location("", 0)} == ${location("other.", 1)};`);
+        lines.push("    }");
     }
-    lines.add("}");
+    lines.push("}");
 }
 
 export function printPointer(lines: mut<string[]>, row: Adapter): void {
-    if (row.name === "pointer.address") {
-        if (row.pointerOrigin === "Memory") {
-            const element = row.inputs[0].type.viewItem;
-            lines.add(`        return new(0, new RawStorage.Managed<${element}>(a0.Range()));`);
-        } else {
-            lines.add("        return new(0, a0.Range().Pin);");
-        }
+    if (row.operation === "Pin") {
+        const keep = row.pointerOrigin === "Range" ? "RawStorage.Keep(a0.Range())" : "a0.Range().Pin";
+        lines.push(`        return new(0, ${keep});`);
         return;
     }
-    const origin = !row.pointerOrigin.isEmpty ? ", a0.Source" : "";
-    if (row.name === "pointer.cast") {
-        lines.add(`        return new(a0.Address${origin});`);
+    const origin = !row.pointerOrigin.isEmpty() ? ", a0.Source" : "";
+    if (row.operation === "CastAddress") {
+        lines.push(`        return new(a0.Address${origin});`);
         return;
     }
     const layout = `RawLayouts.L${row.values[0]}`;
-    if (row.name === "pointer.view" || row.name === "pointer.edit") {
-        const count = row.name === "pointer.view" ? "a1" : "a2";
-        const at =
-            row.name === "pointer.view" ? "a0.Address" : `checked(a0.Address + (nint)a1 * (nint)${layout}.Stride)`;
-        const result = row.result.type;
-        lines.add(`        if (${count} == 0) return default;`);
-        lines.add(
-            `        var range = RawStorage.View<${result.viewItem}>(${at}, checked((int)${count}), ${layout}.Stride, ${layout}.Alignment${origin});`,
-        );
-        lines.add(`        return ${result.keyword}.Restore(range);`);
-    } else if (row.name === "pointer.heapAllocate") {
-        lines.add("        if (a0 == 0) return default;");
-        lines.add(`        try { return new(RawStorage.Allocate(checked(a0 * ${layout}.Stride))); }`);
-        lines.add('        catch (global::System.OverflowException) { throw new Fault("Allocation size overflow"); }');
-        lines.add('        catch (global::System.OutOfMemoryException) { throw new Fault("Allocation failed"); }');
-    } else if (row.name === "pointer.freeBlock") {
-        lines.add("        if (a1 != 0) RawStorage.Free(a0.Address);");
-    } else if (row.name === "pointer.copyPrefix") {
-        lines.add("        if (a2 == 0) return;");
-        if (!row.pointerOrigin.isEmpty) {
+    if (row.operation === "CopyPrefix") {
+        lines.push("        if (a2 == 0) return;");
+        if (!row.pointerOrigin.isEmpty()) {
             pin(lines, "a0.", 0);
             pin(lines, "a1.", 1);
         }
-        const source = !row.pointerOrigin.isEmpty ? location("a1.", 1) : "a1.Address";
-        const target = !row.pointerOrigin.isEmpty ? location("a0.", 0) : "a0.Address";
-        lines.add(`        RawStorage.Copy(${source}, ${target}, checked(a2 * ${layout}.Stride));`);
-    } else if (row.name === "pointer.offset") {
-        lines.add("        if (a1 == 0) return a0;");
-        lines.add(`        return new(checked(a0.Address + (nint)a1 * (nint)${layout}.Stride)${origin});`);
-    } else if (row.name === "pointer.read" || row.name === "pointer.write") {
-        if (!row.pointerOrigin.isEmpty) {
+        const source = !row.pointerOrigin.isEmpty() ? location("a1.", 1) : "a1.Address";
+        const target = !row.pointerOrigin.isEmpty() ? location("a0.", 0) : "a0.Address";
+        lines.push(`        RawStorage.Copy(${source}, ${target}, checked(a2 * ${layout}.Stride));`);
+    } else if (row.operation === "Offset") {
+        lines.push("        if (a1 == 0) return a0;");
+        lines.push(`        return new(checked(a0.Address + (nint)a1 * (nint)${layout}.Stride)${origin});`);
+    } else if (row.operation === "Load" || row.operation === "Store") {
+        if (!row.pointerOrigin.isEmpty()) {
             pin(lines, "a0.", 0);
         }
-        const at = !row.pointerOrigin.isEmpty ? location("a0.", 0) : "a0.Address";
-        if (row.name === "pointer.read") {
-            lines.add(`        return ${layout}.Read(${at});`);
+        const at = !row.pointerOrigin.isEmpty() ? location("a0.", 0) : "a0.Address";
+        if (row.operation === "Load") {
+            lines.push(`        return ${layout}.Read(${at});`);
         } else {
-            lines.add(`        ${layout}.Write(${at}, a1);`);
+            lines.push(`        ${layout}.Write(${at}, a1);`);
         }
     } else {
         throw new Error("Missing pointer projection");
     }
 }
 
+function genericBridge(row: Adapter): string {
+    const allocate = row.operation === "Allocate";
+    const output = allocate
+        ? "nint"
+        : row.operation === "Free"
+          ? "void"
+          : row.operation === "Edit"
+            ? "global::System.Span<T>"
+            : "global::System.ReadOnlySpan<T>";
+    const parameters = allocate ? "uint a0" : "nint a0, uint a1";
+    const args = allocate ? "a0" : "(T*)a0, a1";
+    const cast = allocate ? "(nint)" : "";
+    return `    public static ${output} Call${row.id}<T>(${parameters}) where T : unmanaged => ${cast}${row.name}<T>(${args});`;
+}
+
 function rawBridge(row: Adapter): string {
+    if (row.values.len() !== 0) {
+        return genericBridge(row);
+    }
     let parameters: string[] = [];
     let inputs: string[] = [];
-    for (let i: uint32 = 0; i < row.inputs.count; i += 1) {
+    for (let i: uint32 = 0; i < row.inputs.len(); i += 1) {
         const value = row.inputs[i];
         const scalar = value.scalar.keyword;
-        parameters.add((value.conversion === "Pointer" ? "nint" : scalar) + ` a${i}`);
-        inputs.add(value.conversion === "Pointer" ? `(${scalar}*)a${i}` : `a${i}`);
+        parameters.push((value.conversion === "Pointer" ? "nint" : scalar) + ` a${i}`);
+        inputs.push(value.conversion === "Pointer" ? `(${scalar}*)a${i}` : `a${i}`);
     }
     const output = row.result.conversion === "Pointer" ? "nint" : row.result.scalar.keyword;
     const cast = row.result.conversion === "Pointer" ? "(nint)" : "";
     return `    public static ${output} Call${row.id}(${parameters.join(", ")}) => ${cast}${row.name}(${inputs.join(", ")});`;
 }
 
+function printRange(lines: mut<string[]>, row: Adapter, parameters: string): void {
+    const element = row.result.scalar.keyword;
+    const wrapper = typeName(row.result.type);
+    const span = row.operation === "Edit" ? "Span" : "ReadOnlySpan";
+    const output = row.retainedRange ? wrapper : `global::System.${span}<${element}>`;
+    lines.push(`    private static ${output} N${row.id}(${parameters})`);
+    lines.push("    {");
+    if (!row.pointerOrigin.isEmpty()) {
+        lines.push("        if (a0.Source is { } origin)");
+        lines.push("        {");
+        if (row.retainedRange) {
+            lines.push(
+                `            return ${wrapper}.Restore(RawStorage.Managed<${element}>(origin, a0.Address, a1));`,
+            );
+        } else {
+            lines.push(`            return RawStorage.Project<${element}>(origin, a0.Address, a1);`);
+        }
+        lines.push("        }");
+    }
+    const call = `RawStorage.Call${row.id}<${element}>(a0.Address, a1)`;
+    if (row.retainedRange) {
+        lines.push(`        int length = ${call}.Length;`);
+        lines.push(`        return ${wrapper}.Restore(RawStorage.Heap<${element}>(a0.Address, length));`);
+    } else {
+        lines.push(`        return ${call};`);
+    }
+    lines.push("    }");
+}
+
 export function printRawCall(lines: mut<string[]>, row: Adapter): void {
     let parameters: string[] = [];
     let inputs: string[] = [];
     let pins: string[] = [];
-    for (let i: uint32 = 0; i < row.inputs.count; i += 1) {
+    for (let i: uint32 = 0; i < row.inputs.len(); i += 1) {
         const value = row.inputs[i];
-        parameters.add(`${value.mode}${typeName(value.type)} a${i}`);
+        parameters.push(`${value.mode}${typeName(value.type)} a${i}`);
         const operand = `a${i}.`;
         if (value.conversion !== "Pointer") {
-            inputs.add(`a${i}`);
-        } else if (row.pointerOrigin.isEmpty) {
-            inputs.add(operand + "Address");
+            inputs.push(`a${i}`);
+        } else if (row.pointerOrigin.isEmpty() || row.values.len() !== 0) {
+            inputs.push(operand + "Address");
         } else {
             pin(pins, operand, i);
-            inputs.add(location(operand, i));
+            inputs.push(location(operand, i));
         }
     }
-    const output = typeName(row.result.type);
-    lines.add(`    private static ${output} N${row.id}(${parameters.join(", ")})`);
-    lines.add("    {");
-    for (const line of pins) {
-        lines.add(line);
+    if (row.operation === "View" || row.operation === "Edit") {
+        return printRange(lines, row, parameters.join(", "));
     }
-    const call = `RawStorage.Call${row.id}(${inputs.join(", ")})`;
+    const output = typeName(row.result.type);
+    lines.push(`    private static ${output} N${row.id}(${parameters.join(", ")})`);
+    lines.push("    {");
+    for (const line of pins) {
+        lines.push(line);
+    }
+    const arg = row.values.len() === 0 ? "" : `<${row.result.scalar.keyword}>`;
+    const call = `RawStorage.Call${row.id}${arg}(${inputs.join(", ")})`;
     const expression = row.result.conversion === "Pointer" ? `new(${call})` : call;
-    lines.add("        " + (output === "void" ? "" : "return ") + expression + ";");
-    lines.add("    }");
+    lines.push("        " + (output === "void" ? "" : "return ") + expression + ";");
+    lines.push("    }");
 }

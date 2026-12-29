@@ -1,4 +1,5 @@
-import { type ClassLayout, laidOut } from "@core/storage/layout";
+import { rolePointer } from "@source/facts";
+import type { ClassLayout } from "@core/storage/layout";
 import { is, move, type borrow, type mut, type owned, type uint32 } from "@platform/core";
 import { appendRow, createList, type List, rowAt, rowCount } from "@platform/list";
 import type { External } from "@program/rows/boundary";
@@ -6,9 +7,11 @@ import type { Program } from "@program/rows/program";
 import type { Providers } from "./links.js";
 import { Refusal, siteOf } from "@program/targets/refusal";
 import { kindSlice, kindStaticValue } from "@types/domains/domains";
-import type { TypeId } from "@types/rows/type-rows";
+import { zeros } from "@base/identity/uint32-vector";
+import { IdList } from "@base/identity/list";
+import type { TypeId, TypeRow } from "@types/rows/type-rows";
 import type { Layout } from "../layout/layout.js";
-import { bindingType, type TypeContents } from "@program/types/type-contents";
+import { bindingType, copiedHandle, type TypeContents } from "@program/types/type-contents";
 import { concat, decimal } from "../platform/format.js";
 import type { OutputStructs } from "./structs.js";
 
@@ -101,43 +104,26 @@ function cloneable(program: Program, layout: Layout, type: TypeId, id: string, b
     return conditional;
 }
 
-function satisfies(program: Program, layout: Layout, type: TypeId, trait: string, bounds: Bounds): boolean {
+export function satisfies(program: Program, layout: Layout, type: TypeId, trait: string, bounds: Bounds): boolean {
     const kind = program.types.kind(type);
     if (kind.same(kindStaticValue)) {
         return false;
     }
     const row: borrow<ClassLayout | null> = program.classLayout(type);
     const id = row === null ? null : row.form.external;
-    const role = row === null ? "" : (row.form.runtime ?? "");
+    const role = row === null ? null : row.form.runtime;
     if ((trait === "core::marker::Send" || trait === "core::marker::Sync") && program.threadBound(type)) {
         return false;
     }
-    if (role === "io.endpoint" || role === "io.lease" || role === "thread.handle") {
-        if (trait === "core::marker::Send") {
-            return program.sendable(type);
-        }
-        if (trait === "core::marker::Sync") {
-            return program.shareable(type);
-        }
-        if (trait === "core::marker::Sized" || trait === "'static") {
-            return true;
-        }
-        return (
-            role === "io.endpoint" &&
-            (trait === "core::cmp::PartialEq" || (trait === "core::clone::Clone" && program.copies(type)))
-        );
-    }
-    if (role === "pointer.Pointer") {
+    if (rolePointer.same(role)) {
         if (trait === "core::marker::Copy" || trait === "core::clone::Clone") {
-            return program.copies(type);
+            return program.implicit(type);
         }
         return trait === "core::cmp::PartialEq" || trait === "core::marker::Sized" || trait === "'static";
     }
     if (id !== null && (trait === "core::marker::Copy" || trait === "core::clone::Clone")) {
-        const allowed = program.copies(type);
         return (
-            allowed !== null &&
-            allowed &&
+            program.implicit(type) &&
             (trait === "core::clone::Clone" ? cloneable(program, layout, type, id, bounds) : bounds.conforms(id, trait))
         );
     }
@@ -156,14 +142,42 @@ function satisfies(program: Program, layout: Layout, type: TypeId, trait: string
         return layout.bitwise(type);
     }
     if (trait === "core::clone::Clone") {
-        if (laidOut(kind)) {
-            const allowed = program.copies(type);
-            return allowed !== null && allowed;
-        }
-        return program.copies(type);
+        return program.implicit(type);
     }
     if (trait === "'static") {
         return layout.independent(type);
+    }
+    return false;
+}
+
+// A trait can constrain a witness that never arrives as a value.
+// Follow the owned parts of the call, stopping at copied identities.
+function transfers(program: Program, layout: Layout, row: External, type: TypeId): boolean {
+    const inputs = row.signature.inputs;
+    let work = new IdList<TypeRow>();
+    for (let i: uint32 = 0; i < inputs.count; i += 1) {
+        const input = program.input(program.at(inputs, i));
+        if (input.content.owned()) {
+            work.append(input.type);
+        }
+    }
+    const contents: borrow<TypeContents> = layout.selection.contents;
+    let seen = zeros(program.types.count());
+    for (let i: uint32 = 0; i < work.count(); i += 1) {
+        const next = work.at(i);
+        if (seen.at(next.position) !== 0 || copiedHandle(program, next)) {
+            continue;
+        }
+        if (next.same(type)) {
+            return true;
+        }
+        seen.replace(next.position, 1);
+        for (let j = contents.first(next); j !== 0; j = contents.next(j)) {
+            const edge = contents.edge(j);
+            if (edge.owned) {
+                work.append(edge.type);
+            }
+        }
     }
     return false;
 }
@@ -187,9 +201,6 @@ function problem(
 ): string | null {
     if (type === null) {
         return concat("Missing native parameter ", decimal(bound.position));
-    }
-    if (bound.actual && layout.selection.endWork(type)) {
-        return releaseProblem(bound.position);
     }
     if (satisfies(program, layout, type, bound.trait, bounds)) {
         return null;
@@ -238,14 +249,14 @@ export function checkArguments(
         }
         // An explicit native declaration supplies the semantics of the
         // copy. The representation must also implement the operation.
-        if (program.copies(type) && !satisfies(program, layout, type, "core::clone::Clone", bounds)) {
+        if (program.implicit(type) && !satisfies(program, layout, type, "core::clone::Clone", bounds)) {
             return new Refusal(
                 "RUST_LINK",
                 concat(row.name, " requires Rust Clone for its copy contract"),
                 siteOf(program, row.origin),
             );
         }
-        if (retained(layout, type)) {
+        if (!copiedHandle(program, type) && retained(layout, type)) {
             const reason = concat(row.name, ": Rust Drop cannot perform the planned release of a retained item");
             return providers.classProblem(program, layout.selection, type, reason);
         }
@@ -272,7 +283,11 @@ export function checkArguments(
             if (!is<uint32>(id) || id !== key.position) {
                 continue;
             }
-            const issue = problem(program, layout, argument(program, row, bound), bound, bounds);
+            const part = argument(program, row, bound);
+            const issue =
+                bound.actual && part !== null && layout.selection.endWork(part) && transfers(program, layout, row, part)
+                    ? releaseProblem(bound.position)
+                    : problem(program, layout, part, bound, bounds);
             if (issue !== null) {
                 return new Refusal("RUST_LINK", issue, siteOf(program, rowAt(providers.origins, i)));
             }

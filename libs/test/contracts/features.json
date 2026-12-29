@@ -13,13 +13,29 @@
         "entry": "values/layout.ts",
         "expect": "pass",
         "timeoutMs": 10000,
-        "js": "LINK07",
+        "js": "LINK09",
         "files": {
             "all": {
                 "headers.ts": "values/headers.ts"
+            },
+            "rust": {
+                "address.ts": "values/address/rust.ts",
+                "address.rs": "values/address/address.rs"
+            },
+            "csharp": {
+                "address.ts": "values/address/csharp.ts",
+                "Address.cs": "values/address/Address.cs"
+            },
+            "mojo": {
+                "address.ts": "values/address/mojo.ts",
+                "address.mojo": "values/address/address.mojo",
+                "__init__.mojo": "values/address/__init__.mojo"
+            },
+            "js": {
+                "address.ts": "values/address/js.ts"
             }
         },
-        "jsMessage": "The library @tsonic/pointers@0.3.0 is not made for js."
+        "jsMessage": "This module is unavailable on a required target. Available targets: csharp, rust, mojo"
     },
     {
         "entry": "values/wide.ts",
@@ -30,14 +46,14 @@
         "entry": "values/words.ts",
         "expect": "pass",
         "timeoutMs": 10000,
-        "js": "LINK07",
-        "jsMessage": "The library @tsonic/pointers@0.3.0 is not made for js."
+        "js": "LINK09",
+        "jsMessage": "This module is unavailable on a required target. Available targets: csharp, rust, mojo"
     },
     {
         "entry": "values/mapped.ts",
         "expect": "pass",
         "timeoutMs": 10000,
-        "js": "LINK07",
+        "js": "LINK09",
         "files": {
             "rust": {
                 "address.ts": "values/address/rust.ts",
@@ -56,7 +72,7 @@
                 "address.ts": "values/address/js.ts"
             }
         },
-        "jsMessage": "The library @tsonic/pointers@0.3.0 is not made for js."
+        "jsMessage": "This module is unavailable on a required target. Available targets: csharp, rust, mojo"
     },
     {
         "entry": "values/binding.ts",
@@ -114,15 +130,20 @@
         "js": "JS_PROVIDER"
     },
     {
-        "entry": "threads/channel-async.ts",
+        "entry": "threads/channel-queue.ts",
         "expect": "pass",
         "timeoutMs": 15000
     },
     {
-        "entry": "threads/channel-blocking.ts",
+        "entry": "threads/channel-async.ts",
         "expect": "pass",
         "timeoutMs": 15000,
-        "js": "JS_PROVIDER"
+        "js": "JS_ASYNC01"
+    },
+    {
+        "entry": "threads/channel-blocking.ts",
+        "expect": "pass",
+        "timeoutMs": 15000
     },
     {
         "entry": "threads/channel-worker.ts",
@@ -133,7 +154,8 @@
     {
         "entry": "threads/channel-drops.ts",
         "expect": "pass",
-        "timeoutMs": 15000
+        "timeoutMs": 15000,
+        "js": "JS_ASYNC01"
     },
     {
         "entry": "threads/scope-failures.ts",
@@ -151,7 +173,7 @@
         "entry": "threads/slot-release.ts",
         "expect": "pass",
         "timeoutMs": 15000,
-        "js": "JS_PROVIDER",
+        "js": "SEND01",
         "stdout": "retired\n"
     },
     {
@@ -278,9 +300,8 @@
     },
     {
         "entry": "refusals/fence.ts",
-        "expect": "pass",
-        "timeoutMs": 15000,
-        "js": "JS_PROVIDER"
+        "expect": "CALL03",
+        "timeoutMs": 15000
     },
     {
         "entry": "refusals/group.ts",

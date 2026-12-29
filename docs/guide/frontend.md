@@ -36,7 +36,8 @@ The other functions add to the project from top to bottom:
 | --- | --- |
 | `addModule(project, instance, module, bytes)` | A module: its package, its name in the package, and its text in UTF-8. Do not change the bytes before `checkSource` returns. |
 | `nameModule(project, logical, physical, diagnostic)` | Paths for the last module. The logical path identifies the module across targets. Relative imports start from the physical path. Diagnostics show the diagnostic path. All three default to the module name. |
-| `addRoot(project, instance, module)` | A root |
+| `addRoot(project, instance, module)` | A public root |
+| `includeModule(project, instance, module)` | Include an existing source and follow its dependencies without exposing an entry. Register it before the first source question. Repeated inclusion of the same module has no further effect. |
 | `reservedLibraryReason(name)` | Why `tsonic`, `tsonic/…` and `tsonic:…` cannot name a library, or `null` for other names. The compiler reports LINK07 for these imports without asking for them. A mapping for a reserved name is IN10. |
 | `mapModule(project, owner, specifier, instance, module)` | What an import without a relative path means in the package `owner` |
 
@@ -70,13 +71,26 @@ shapes src/square.ts src/square.ts
 
 ### Files for one target
 
-If a module has a file for this target beside the file for all targets, the first one is added with `addModule` and the other one with `addForm`. Both get the same logical path with `nameModule`. The compiler compares what they offer and does not read the bodies of the second one. `restrictModule` says that a module exists for this target only.
+If a module has a file for this target beside the file for all targets, the first one is added with `addModule` and the other one with `addForm`. Both get the same logical path with `nameModule`. The compiler compares what they offer and does not read the bodies of the second one. Give `useTarget` the file key and each target on which the file is used. Give `offerTarget` the importing instance, logical path or library name, the library flag and each target on which the address resolves. Use the same sets for automatic imports and re-exports. Supply each target once. If the selected target is absent but another target supplies the module, pass the offered targets and `answerUnavailable` with the explanation. A host without target annotations makes no target distinction.
+
+For a displaced form, request only the dependencies of the public contract
+and exported constant values. A private helper type used by an exported
+signature still needs an answer. An import used only for a private field
+of that implementation does not. Check the private field and its import
+on each target that selects the implementation.
 
 Call `shareModule(project)` immediately after adding a source or form
 that supplies a public contract across targets. Register the extension
 of a native source with `nativeEnding(project, extension)`. A command
 can ask `activeModules(project, linux)` for the requests that remain
 on the selected platform.
+
+A native reader may need a type from a Tsonic library the application
+does not import. Add its source and call `includeModule` using the
+installation and logical module chosen for the reader. Resolve all
+source questions before describing the native module. Use `referSource`
+in the description to bind the type to the selected export. The
+inclusion itself selects no export or runtime operation.
 
 Use `addDriver(project, slot, instance, module, exported)` to provide
 a driver root. It has no effect on the list of user exports.
@@ -154,7 +168,7 @@ Call `wantedModules(project)` after adding the roots and after each batch of ans
 | `answerUnknown(project, instance, specifier, reason)` | No library supplies the name (`LINK07`). |
 | `answerSeveral(project, instance, specifier, reason)` | More than one library supplies the name (`LINK02`). |
 
-Resolve all files before describing libraries. A new file can introduce more imports or use more members. Send the remaining requests and `spelledMembers(project)`, the names written after a dot in the sources, to the target together. Give the resulting descriptions in one batch.
+Resolve all files before describing libraries. A new file can introduce more imports or use more members. Send the remaining requests and `spelledMembers(project)`, the sorted names used after a dot or declared as members of a source `declare class` (including members with no callers), to the target together. Give the resulting descriptions in one batch.
 
 ### Libraries without a source
 
@@ -191,6 +205,8 @@ LINK10: it needs a class that has no form here
 | Function | Meaning |
 | --- | --- |
 | `describeModule(project, instance, module, native, content)` | Begins a module. `native` is its name for messages, `content` the state of the library that was read. |
+| `nativeSlots(project, slots)` | Supply the target's location key convention before collecting modules. For JavaScript use `api.javaScriptSlots()`. Shared adds the caller's executor when required. |
+| `declareBinding(project, id, owner, name, form, arity)` | Record a native implementation for an authored binding. Count the actual formal parameters, excluding an implicit receiver. |
 | `declareItem(project, id, name, native, text)` | One function, constant or alias, with its text |
 | `declareType(project, id, name, native, head)` | A class or an interface. `head` is its text without the braces. |
 | `declareMember(project, id, native, text)` | A member of the type that was declared last |

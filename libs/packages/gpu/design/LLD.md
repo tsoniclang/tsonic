@@ -46,6 +46,11 @@ required device facility lacks an approved safe form, leave that binding
 open. No fallback to CPU kernel execution or silent loss of acceleration.
 
 The device page owns the inventories for device and math.
+
+Bind the thirty scalar operations in `scalar.mojo.ts` to the matching
+single and double functions in `math.mojo`. Each signature permits device
+execution and calls on any host thread. The leaf takes only numbers and
+cannot retain, fail or reenter. Keep conversions in `math.ts`.
 `README.md` gives installation and an example. The structure check enforces
 1,050 lines per source file, 120 lines per function, five inputs and 20 units
 per folder, with a companion set counted once. The six coordinates of the
@@ -152,7 +157,7 @@ an available adapter. Open only device zero for first. New queues use
 the selected physical id. A caller cannot manufacture an owning device
 handle from that number. Use opaque handles for stream, allocation,
 staging storage, event and graph. Keep them local to the program thread.
-Only a claimed completion with owned storage may enter a blocking worker.
+Only an owned event wait may enter a blocking worker.
 
 One stream has one identity. Its device number remains available for
 same-device checks. Derive capability names from the driver family,
@@ -179,8 +184,8 @@ subsequent store detaches just that owner's storage when necessary.
 
 Record the event before starting a worker wait. Keep ordered fault
 snapshots through the claimed event and leave later snapshots for the
-next observation. A dropped waiter must leave the worker in charge of
-the event and its storage. Neither a borrowed address nor a queue handle
+next observation. On abandonment the owner drains the event before
+releasing host storage. Neither a borrowed address nor a queue handle
 enters the worker. Deliver a read into the same owned list or pinned
 owner only after completion. Reject backwards timestamps and mismatched
 devices. For replay on a different stream of the same device preserve
@@ -229,9 +234,10 @@ No package path chooses a launch, an intrinsic or a layout.
   failure. A public staging owner has one home and one capacity. Copy an
   issued pin before a store. Validate a staging read before submission.
 * completion.ts takes a checkpoint after a read or preceding work.
-  Claim its snapshots once at submission. Move only the owned claim to
-  blocking. The wait synchronizes this one event, even if delivery is
-  abandoned. Map the first nonzero code and the corresponding source
+  Claim its snapshots once at submission. Keep Entries on the owner.
+  Send only Pending, the event wait, to the common worker pool. Inspect
+  the entries on the owner with the matching completion. The pool
+  subscription owns delivery. Map the first nonzero code and source
   place in common. Deliver the list, existing destination or pin after
   success. A submitted copy owns its pin until safe even if recording
   the event fails. No worker writes through a loan.
@@ -283,9 +289,15 @@ release.
 | `algorithms/linear.ts` | Mapping, zipping, reduction and scan | core, math |
 | `algorithms/matrix.ts` | Dense and tiled matrix operations | core, algorithms/linear |
 | `algorithms/order.ts` | Filtering and sorting | core, algorithms/linear |
-| `memory.mojo` | MAX context, allocation and device layout | none |
-| `transfer.mojo` | MAX pinned storage and device copy operations | memory |
-| `schedule.mojo` | MAX event, clock, fault and graph operations | memory |
+
+The following files live under `platform/mojo/src/native`. The Tsonic
+contract in `platform/mojo/src/gpu.ts` assembles the returned records.
+
+| Files | Owner | Imports within the platform |
+| --- | --- | --- |
+| `gpu_memory.mojo` | MAX context, allocation, launch coordinates, device layout and operations | none |
+| `gpu_transfer.mojo` | MAX pinned storage and device copy operations | gpu_memory |
+| `gpu_schedule.mojo` | MAX event, clock, fault and graph operations | gpu_memory |
 
 ### 3.3 Opaque handle observations
 
@@ -300,7 +312,9 @@ immutable host metadata. They never submit work.
 
 Pin is an owner of typed storage. Keep its element ownership private.
 Mark.until starts both observations before it moves each task to await.
-The pool owns both pending events even if the first observation fails.
+The pool can hold both wait rights even if the first observation fails.
+Each Point serializes repeated waits. The owner retains the event and
+snapshots through completion or abandonment.
 Check with opaque declarations and both same-stream and cross-stream
 code reachable. Do not relax the external class or ownership checks.
 
@@ -313,7 +327,7 @@ device errors. Keep ordinary MAX functions for review until the target
 can project each binding. Do not add a runtime key. Use typed fields
 for the physical results. The writer must check their shapes.
 
-* memory.mojo supplies deviceCount, openQueue, properties, canReach,
+* gpu_memory.mojo supplies deviceCount, openQueue, properties, canReach,
   capacity, room, subview, allocate, zero and viewRange. Cache physical
   attributes at open. Keep the real stream and allocation identities
   through a part. The count is in elements. Do no pointer arithmetic
@@ -321,7 +335,7 @@ for the physical results. The writer must check their shapes.
   Retain foreign submitting contexts until storage retirement. A
   recorded operand stays with its graph. Device Note, View and Room
   carry only kernel arguments.
-* transfer.mojo supplies pin, clonePin, snapshot, pinnedLoad, pinnedStore,
+* gpu_transfer.mojo supplies pin, clonePin, snapshot, pinnedLoad, pinnedStore,
   materialize, materializeInto, sendPin, readPin, enablePeer, order,
   blit and repeat. Keep one typed length with pinned bytes. Access an
   element only inside the pin. Copy back only after observation. Use
@@ -329,17 +343,23 @@ for the physical results. The writer must check their shapes.
   when a later checkpoint fails. Freeze a recorded upload once into
   device storage. Use a byte kernel for a recorded copy or repeated
   element. Use device memset for a single byte where possible.
-* schedule.mojo supplies recording, checkpoint, pointInfo, depend,
-  claim, synchronize, capture, graphHome, replayGraph, transferFaults
+* gpu_schedule.mojo supplies recording, checkpoint, pointInfo, depend,
+  claim, synchronize, inspect, capture, graphHome, replayGraph, transferFaults
   and clearFaults. At checkpoint record a device event after the
   optional hardware timestamp and pending fault transfer. Keep the
   ordered snapshots and submitted pins in the stream until claim.
-  Detach only the prefix through this point. The worker owns the
-  event, completed bytes and source names. Never send a program handle.
-  Synchronize an abandoned claim before freeing storage. Return the
+  Publish the fault snapshot only after both copy and reset have
+  succeeded. On either failure drain the attempted copy, keep issued
+  owners and retry from the dirty slot. Keep clock storage and replays
+  with issued pins through event completion even if recording fails
+  or a point or graph is dropped. A retained replay holds the device
+  graph and operands without a reference back to the queue.
+  Detach only the prefix through this point. Keep its bytes and names
+  on the owner. Drain abandoned entries before freeing them. Return the
   raw first code, text of its place and optional timestamp. The scoped
-  builder calls the closure once and clears its context on either
-  exit. Propagate the original closure failure. Keep captured storage
+  builder calls the closure once without an executor parameter. The
+  closed adapter lends any required executor only for that call.
+  Clear the recording context on either exit. Propagate the original closure failure. Keep captured storage
   and the graph through replay. Transfer the raw fault slot and source
   places only when requested by the shared replay sequence.
 
@@ -395,11 +415,10 @@ Transfers use the staging area on its own stream.
 
 `gpu.done()` waits for the work already submitted. A mark or read
 waits through its place in the stream. Host waits record an event
-at submission, then transfer that event and all required owned
-storage to the runtime worker pool. A worker synchronizes the event.
-No polling, dedicated thread or device-wide synchronization is needed.
-Dropping a waiter leaves the worker responsible for the transfer
-and release. Its completion cannot write into a departed caller.
+at submission. The worker synchronizes that event and returns its
+completion. The owner keeps all host storage through inspection, even
+when submission fails or a waiter departs. No completion can write
+into a departed caller.
 
 A mark records the device event and an ordinal. Errors between marks
 occupy successive snapshots only when there have been launches. Taking
@@ -549,6 +568,11 @@ took 70–79 µs. The package took 87–91 µs. Compare matching waits.
 | Sort | 1.110 | 1.30 | The two cleared buffers and the checked comparison reads remain on every merge. |
 
 ## Tests
+
+`test/native/checkpoint.mojo` runs on the CPU. Compile the queue's
+checkpoint and claim partition against a context that fails copy, reset
+or event recording. Retry, check each fault once in order and verify
+the pins, clocks and recorded graphs remain owned.
 
 `test/support/install.mjs` prepares a fresh project root. It installs
 the published files in `node_modules/@tsonic/gpu` for both targets.

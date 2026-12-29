@@ -39,7 +39,7 @@ import { writeStatements } from "../routine.js";
 import { inputName, inputSlot } from "../slots/incoming.js";
 import { planBody } from "../slots/plan.js";
 import { captureCount, environmentPointer, settleCaptures } from "./environment.js";
-import { contentType, inputsType, loopInput, loopParameter, valueType } from "./typing.js";
+import { contentType, inputsType, frameInput, frameParameter, valueType } from "./typing.js";
 
 export function inputField(position: uint32): string {
     return concat("input_", decimal(position));
@@ -72,8 +72,8 @@ function open(frame: mut<Frame>, source: Source, parameters: mut<IdList<Paramete
 
 // A relay passes through the same typed callback and loop, even if this
 // particular producer would not otherwise need the loop.
-function visitor(link: mut<Link>, item: Id<Type>, result: Id<Type>): Id<Type> {
-    const first = loopInput(link);
+function visitor(link: mut<Link>, item: Id<Type>, result: Id<Type>, loan: boolean): Id<Type> {
+    const first = frameInput(link, loan);
     let tail = new IdList<Parameter>();
     const name = link.tree.bindings.add(new Binding("item"));
     tail.append(link.tree.parameters.add(new Parameter(conventionOwn, name, item)));
@@ -89,10 +89,10 @@ export class Consumer {
     readonly visit: ExpressionId;
     readonly stopped: ExpressionId;
 
-    constructor(link: mut<Link>, parameters: mut<IdList<Parameter>>, item: Id<Type>) {
-        this.loop = loopParameter(link, parameters);
+    constructor(link: mut<Link>, parameters: mut<IdList<Parameter>>, item: Id<Type>, loan: boolean) {
+        this.loop = frameParameter(link, parameters, loan);
         const result = link.plain(intrinsicBool);
-        const bound = visitor(link, item, result);
+        const bound = visitor(link, item, result, loan);
         const generic = link.tree.bindings.add(new Binding("Visit"));
         this.generic = new Parameter(conventionRead, generic, bound);
         const action = link.plain(generic);
@@ -150,7 +150,8 @@ export function traversal(
     frame.statement(new Evaluate(forget, true));
     const plan = planBody(source, frame.link);
     const item = valueType(frame.link, innerType(source));
-    const consumer = new Consumer(frame.link, parameters, item);
+    const result = layout.result(program, body);
+    const consumer = new Consumer(frame.link, parameters, item, layout.releaseLooped(result));
     frame.loop = consumer.loop;
     frame.visitor = consumer.visit;
     frame.reads.append(consumer.binding);

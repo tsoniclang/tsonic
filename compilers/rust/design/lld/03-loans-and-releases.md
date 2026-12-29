@@ -117,6 +117,11 @@ fallible signature. Also build and run the installed js:abort example.
 
 Use `cleanup(type)` from the checked program. NoEnd has no release action. Native claims such as Text handles still drop once. Storage has plain=true. Free the allocation without language cleanup. Cleanup has plain=false. Invoke its optional hook with `&mut self` and render parts in the given order. FieldPart projects a field, ArmPart matches the actual arm, ElementsPart walks the owned storage backwards, PayloadPart enters the held value. Dispatch erased cleanups through their owner. Never reverse an already ordered plan.
 
+A recursive group can include a block or copied handle through its type arguments. Ask the selection whether the
+payload is empty at release before marking the group for Rust work. An empty block frees storage by ordinary drop.
+A copied handle never visits its referent. Preserve any independent work of the representation, such as an erased
+callable, and the checked release of an element taken out of a block.
+
 At RunEnd, Always takes unconditionally. ByFlag samples its named bit. IfReady takes the Yield item directly from `Frame.ready` as in part 5. Use the slot or place `end` proof for a function's release only. None retains the full effect. Some with no closure has no environment. Some with a closure uses that nonthrowing environment end. For a hook consult its verified body effect, including release failure.
 
 Use FunctionEnd only for its occupant. Use the action guard and LiveParts for occupancy, Frame.live for suspension and replaced(start) at a write. Close the producer once. Its own state selects the unopened inputs or the closed route.
@@ -220,6 +225,11 @@ A native panic is outside source failure. Use the panic policy of part 6. No pan
 
 ## 8. Releases that fail
 
+A protected block saves the route and possible error before entering
+its finalizer. A single continuation can leave either or both values
+unused. Give those two compiler temporaries leading underscores. Retain
+the checked dispatch and read the error only on the raising arms.
+
 For each action retain the old waiting and closing context until the selected arrival. A false guard follows success without executing the end. On actual error, save the new error in place of the old and follow this action's failure answer. Never append the original suffix after the supplied failure route. Respect Install and Lose on either path. A missing required failure route stops emission.
 
 Write a common suffix once. Each failing action in the chain must name exactly its normal next action as the first action of its failure route. All such failures must have one Rust destination and surviving context. Keep the last error, applying each FailedEnd start's changes only on that failure. After the suffix take the supplied error destination if an error was saved. Otherwise take the original destination. Do not join across a Select arm boundary.
@@ -229,6 +239,17 @@ For Clear detach the live prefix before any end, keeping capacity. For a shrinki
 ### Native failures
 
 Follow [part 10](10-machine.md#2-selection-and-evidence) for the selected host conversion and claim. Preserve the failure object and its original site on rethrow. A native I/O error supplies its native category and optional code before formatting. The package constructs its own detail, including absence and embedded zeros, by ordinary calls. Reading the message neither reports nor acknowledges an offer. A replacement error has a distinct identity.
+
+Keep literal reports static. An owned report keeps the place as text,
+so a failure crossing a service boundary retains its original dynamic
+location. Retain either the I/O cause or the restored kind and native
+code. Absence, a signed number and a name are distinct. The two-word
+failure holds the report and the per-throw offered flag as before.
+
+For `failure.host`, return a failure built by `Failure::from_host`. Use the checked loan form of the code union.
+Copy a number, retain a read of the name through the existing loan conversion and map absence to the unit variant.
+Retain the message and the place once each. A damaged installation uses the platform binding like any other
+nonreturning function. It has no private runtime role.
 
 ## 9. Deep structures
 
@@ -289,6 +310,7 @@ permission from one occurrence to another.
 | owners of a library in a local, a list and a class, whose last use is before the end of their scope | command |
 | a weak owner that sees the end of the last owner | programs: `weak` |
 | 300,000 nested values reached through fields, lists, unions, interfaces and captures | memory |
+| 1,000 nested Rc, Arc or Map owners | Let each library hook release its content by ordinary nested calls. Keep the step walk for fields, lists, unions, interfaces and captures. |
 | a function with many owners: the size of the output grows linearly | output |
 
 ### Public result references
@@ -302,7 +324,7 @@ uses `tsonic_runtime::Owned<T>`. Store the value and its release function
 together. The adapter validates the required caller context before transferring an input, even
 for the first poll of an async entry. Until then the caller's wrapper
 retains the obligation. A successful result receives the release policy
-of its closed payload. Explicit release takes the value and reports its error. At a host boundary only, accidental abandonment of an ordinary owner reports an otherwise unhandled release error through the loop. Generated code always takes the checked route.
+of its closed payload. Explicit release takes the value and reports its error. If a native client abandons an ordinary owner and its Drop fails, there is no observer for the error. Print that failure once to standard error and abort the process. Never look up an ambient executor. Generated code always takes the checked route.
 A value with requiresFinish requires explicit consumption. There is no automatic finish on Drop. For `make(): Work` with an @finish method, emit `#[must_use = "Finish this value exactly once by passing it to a consuming operation."]` on the Rust struct when TypeContents.finish holds. This gives callers a diagnostic even through a re-export. Test an ignored result and a consuming call. Never make Rust memory safety depend on Drop running.
 An empty wrapper has no remaining duty. Captures held by native code obey the same transfer and release rules.
 
@@ -471,3 +493,126 @@ An empty wrapper has no remaining duty. Captures held by native code obey the sa
 | `Retained.PlaceId` | `p.x` | project on checked actions and flags | `drop(a.x)` |
 | `Retained.RemainingPartsId` | `xs.clear()` | project on checked actions and flags | `tail.rev()` |
 | `Retained.ActionId` | `x=y` | project on checked actions and flags | `x.try_release()` |
+
+### Recursive typed jobs and cells
+
+If a stored consuming job can own another job of the same release group, its typed enum participates in the
+group walk. Give its bound environments, including leaf captures, the same step convention. The step takes
+the enum once. A bound variant transfers its environment to the existing work stack, which keeps its allocation
+alive through the last child. A recursive supplier joins that walk. A plain or spent variant has no captured
+work. Keep the executor, reverse capture order and failure precedence of the enclosing walk. A chain of jobs
+must use bounded native stack even when discarded without invocation.
+
+The sole owner of an UnsafeCell releases its payload through safe `into_inner`, preserving the selected Release,
+TryRelease or executor-taking form. This grants no access through a shared reference and no thread capability.
+
+### Nested fixed indices and conditional receiver ends
+
+For nested fixed index paths group equal prefixes within the same grant.
+At each level split distinct constant indices once in first-use order.
+Descend within each group until the resulting references are the checked
+operands. Preserve the original argument order.
+
+The constructor representation in selection/constructors must account
+for a release reached under Select as well as a guard on RunEnd. A flag
+can prove that a complete receiver exists even when Rust cannot prove
+initialization of its separate locals. Keep contiguous guarded storage
+for that receiver. A partially initialized object never runs its hook.
+
+## 15. Removing raw operations from ordinary output
+
+Use the rights in §14 to choose a Rust place once, before emitting a
+type, its producer or any of its users. Keep the same choice through
+arguments, results, cleanup and suspension. The printer receives the
+place and its access. It has no permission to recover a missing right
+from a pointer type or to surround an expression with a safety block
+because a descendant requires one.
+
+The reference measurement is the installed library program
+`contracts-threads-channel-queue-ts`, including every emitted Rust file.
+Its 51 files have 34,368 lines. Count each opening `unsafe {` once, even
+inside another expression. The table accounts for 1,384 openings and
+[part 5 §17](05-tasks-and-threads.md#17-callable-and-concurrent-owners)
+accounts for 468. These are counts to remove from the ordinary tree,
+not allowances. Several uses can share one repaired producer. Resolve
+a machine or native operation first, then a callable, release step or
+direct call, then the remaining place operation. Count a selected arm
+before a plain loan. Keep declaration counts separate.
+
+| Current use | Blocks | Required representation |
+| --- | ---: | --- |
+| Immediate read or exclusive borrow | 511 | Use the exact referent, `&x.f` or `&mut x.f`. Reborrow an existing reference for the child interval. |
+| Address saved for later projection | 29 | Keep the supporting loan or owner plus the selected path and saved operands from §3. Form the reference only at the granted activation. |
+| Value read | 117 | Read a Copy field or test the current tag directly. An owned delivery moves the field. |
+| Ordinary update | 66 | Assign through the selected mutable place. Keep old read, computation and activation distinct. |
+| Explicit clone of a selected field | 7 | Borrow the field for the already selected clone. Preserve the call and its failure or end. |
+| Pointer read consuming a place | 166 | Move a local or owned field. For a conditional duty use `Option::take` at the action, before calling the end. |
+| Pointer write or installation | 34 | Initialize the binding or field once. A replacement uses §6, including the install on a failed old end. |
+| Variant projection or widening | 92 | Match by value, `as_ref` or `as_mut`. Rebuild the selected variant with its reference or owner. A recursive arm owns a typed `Box`. |
+| List to range | 3 | Borrow the selected slice with `as_slice` or `as_mut_slice`. Use the original checked bounds and split disjoint ranges once. |
+| Fixed constant | 1 | Use a Rust constant or immutable static with the actual type's bounds. A lazily initialized value must satisfy the corresponding safe static contract. |
+| Recursive end | 8 | Pass the owner to the typed walk in §9. Seven child actions and one value extraction need no pointer to the parent. |
+| Other direct calls through raw signatures | 144 | Change the selected definition and all matching callers together. Carry the input lifetimes into borrowed results, iterators and held fields. |
+| Storage read, edit, take, transfer | 70 + 55 + 23 + 21 | Use the storage contract below. Preserve the exact raw author's duty. |
+| Cell access and inspect | 15 + 14 | Project exclusively or through a live guard where available. A bare shared cell supplies neither proof. |
+| Zeroed foreign record | 2 | Construct the checked scalar fields of `timespec` and `pollfd` explicitly. Preserve their external layout. |
+| Declared C entry | 6 | Apply the exact boundary decision independently to write, pwrite, clock_gettime, poll, read and pread. |
+
+Of the 166 consuming reads, 142 are the release form
+`(&raw const (*v)).read()`, 21 take a replaced destination and three
+take other temporaries. When the slot itself is an owner, deliver it by
+value. When an input is only a loan, pass the granted reference and end
+the duty at the owner. Never move out of an ordinary reference. If a
+conditionally occupied field needs a hole, let the physical owner carry
+that state. Use separate construction locals while only some fields
+exist. Join them at full initialization. A failing constructor releases
+the initialized subset in checked order. Preserve the public layout of
+external, packed and addressable storage. An internal occupancy flag
+cannot change their size or stride.
+
+An owner which moves while a contained loan remains live carries the
+original backing and the saved selection. Borrow from that backing at
+use. Do not move a box while a reference into it remains active in Rust.
+Retain a live reference to external backing for a result which actually
+escapes. A saved index alone cannot keep an input alive. For a recursive
+end the work item owns its next alternative, iterator or still-needed
+allocation. The selected end can report failure. Pop or advance before
+calling it, continue the remaining walk and preserve the last failure.
+No recursive drop of the unvisited tail may run on an error return.
+
+### Where core must decide
+
+[Part 10 §5](10-machine.md#5-storage-safety) describes exact primitives.
+It does not grant a caller an extra unsafe operation. The 198 storage
+and cell calls above are uses, not 198 new exceptions. Prefer a safe
+move for a whole initialized owner, or a disjoint slice operation where
+it preserves all slot states. Preserve the required single bulk move
+and the empty-slot representation. Under the specified representation
+Rust's safe surface cannot turn an arbitrary `MaybeUninit<T>` into a
+live `T`, read or edit an unproved live slot, or derive an exclusive
+reference from `&UnsafeCell<T>`. A bounds check proves none of these.
+A public safe function accepting only a block and an integer, or just
+a shared cell, would lose the proof.
+
+For each case without a safe expression, send core the operation, the
+checked selection and source site, who supplies initialization or
+exclusion, and the exact instruction and lifetime needed. Distinguish
+the seven Read, Edit, Take, Transfer, Slide, Access and Inspect sites.
+Slide has zero uses in this sample. Check the exact part 10 site and
+the authority to invoke it separately. If a required proof cannot be
+carried to the isolated operation, request a decision on that specific
+boundary before emitting it. Do not turn an unsafe precondition into
+a safe wrapper with unchecked public inputs. The same rule applies to
+an address with externally fixed identity or layout, and to a reference
+that must escape an owner which can move. Supply a minimal Rust example
+and the rejected safe construction. A borrow error by itself grants
+no exception. A source program keeps its original rights.
+
+For an authorized address or foreign invocation select only the
+approved instruction. Evaluate and validate all operands in the safe
+caller in their original order. Keep the isolated sibling in
+[part 8](08-tests.md#safety-boundary) specific to that checked entry.
+No declaration authorizes other calls with a similar name. Keep the
+guard or allocation alive until the last use. Return a checked result
+or failure before any later action. Do not promote a native library
+implementation to a user-authored call by changing its declaration.

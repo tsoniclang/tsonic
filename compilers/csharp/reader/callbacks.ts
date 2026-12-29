@@ -20,19 +20,12 @@ export function callback(type: Type): boolean {
     return false;
 }
 
-import { Spellings } from "./packages/identity";
+import { Scope } from "./find";
 import { Nulls } from "./packages/attributes";
 import { annotated } from "./forms";
 import { Item, Fact } from "./links";
 
-export function delegate(
-    type: Type,
-    flags: mut<Nulls>,
-    item: mut<Item>,
-    slot: uint32,
-    names: Spellings,
-    authored: boolean,
-): string {
+export function delegate(type: Type, flags: mut<Nulls>, item: mut<Item>, slot: uint32, scope: Scope): string {
     const name = type.name;
     const action = name === "System.Action" || name.startsWith("System.Action\u0060");
     const result = name.startsWith("System.Func\u0060");
@@ -47,33 +40,33 @@ export function delegate(
     let args: string[] = [];
     let conversions: string[] = [];
     let returns = predicate ? "boolean" : comparison ? "int32" : "void";
-    for (let i: uint32 = 0; i < type.args.count; i += 1) {
+    for (let i: uint32 = 0; i < type.args.len(); i += 1) {
         const arg: borrow<Type> = type.args[i];
         if (callback(arg) || arg.reference) {
             throw new Error("Nested or by-reference delegate");
         }
-        const last = result && i + 1 === type.args.count;
-        const form = annotated(arg, !last, flags, false, names);
+        const last = result && i + 1 === type.args.len();
+        const form = annotated(arg, !last, flags, false, scope.names);
         if (form.conversion === "span") {
             throw new Error("Delegate exposes borrowed storage");
         }
         if (last) {
             returns = form.text;
         } else {
-            args.add(`arg${i}: ${form.text}`);
+            args.push(`arg${i}: ${form.text}`);
             if (comparison) {
-                args.add("arg1: " + form.text);
+                args.push("arg1: " + form.text);
             }
         }
-        conversions.add(form.conversion);
+        conversions.push(form.conversion);
     }
-    if (!authored) {
+    if (!scope.source.project) {
         for (const mode of ["during", "later", "foreign", "repeated", "overlapping"]) {
-            item.facts.add(new Fact("input", slot, "calls", mode, ""));
+            item.facts.push(new Fact("input", slot, "calls", mode, ""));
         }
-        item.facts.add(new Fact("input", slot, "keeps", "yes", ""));
+        item.facts.push(new Fact("input", slot, "keeps", "yes", ""));
     }
-    item.facts.add(new Fact("input", slot, "accepts", "native", ""));
-    item.link.conversions.add("delegate(" + conversions.join(",") + ")");
+    item.facts.push(new Fact("input", slot, "accepts", "native", ""));
+    item.link.conversions.push("delegate(" + conversions.join(",") + ")");
     return "owned<(" + args.join(", ") + ") => " + returns + ">";
 }

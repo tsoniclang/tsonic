@@ -1,3 +1,5 @@
+import { build } from "../../cases/current.mjs";
+import { projectOf, readFileOfCases } from "../../cases/read.mjs";
 import { addLaunch, freshJobTests, workerTests } from "./jobs.mjs";
 import { addExecutor } from "./executor.mjs";
 import { platformContracts } from "./platform-contracts.mjs";
@@ -13,12 +15,31 @@ before(async () => {
     api = await compileClient("test/program/entry/externals.tsonic.ts", { roots: ["src/index.ts"] });
 });
 
+test("a clone of a described owner calls the declared operation", async () => {
+    const rows = await readFileOfCases(new URL("../../cases/corpus/", import.meta.url), "modules/classes/interfaces");
+    const example = rows.find(row => row.name === "modules/classes/interfaces:copied");
+    const result = api.checkSource(build(api, projectOf(example.content)));
+    assert.ok(result.program, JSON.stringify(result.diagnostics));
+    const links = range(api.externalCount(result.program)).map(index => api.externalLink(result.program, index));
+    assert.equal(links.filter(link => link === "B.clone").length, 1);
+});
+
 const range = count => Array.from({ length: count }, (_, i) => i);
 const whole = { fails: false, thread: "any", requires: "nothing" };
 
 function compile(
     entry,
-    { native, named, refused = [], linux = null, extra = null, publicNative = false, executor = false, launch = false },
+    {
+        native,
+        named,
+        refused = [],
+        reason = null,
+        linux = null,
+        extra = null,
+        publicNative = false,
+        executor = false,
+        launch = false,
+    },
 ) {
     const project = api.createProject(false);
     api.limitSource(project, 10, 1000000, 100000, 100);
@@ -52,6 +73,9 @@ function compile(
             refused,
         );
         assert.equal(result.program, null);
+        if (reason !== null) {
+            assert.equal([...result.diagnostics][0].reason, reason);
+        }
         return null;
     }
     assert.deepEqual(
@@ -206,11 +230,58 @@ test("promises apply to the class independently of native requests", () => {
         const type = api.closedType(program, name);
         assert.equal(api.classConditions(program, type, true), send);
         assert.equal(api.classConditions(program, type, false), share);
-        assert.deepEqual(proofs(program, name), [name === "A<int32>", false]);
+        assert.deepEqual(proofs(program, name), [name === "A<int32>" || name === "C", name === "B" || name === "C"]);
     }
 });
 
-test("an external operation asks only for its explicit bounds, including forwarded ones", () => {
+test("a closed class publishes its stated proofs without a native use, never an unstated structural capability", () => {
+    const program = compile(
+        `class Both implements Send, Sync {}
+class OnlySend implements Send {}
+class OnlySync implements Unsafe<Sync> {}
+class Derived {}
+export function run(a: Both, b: OnlySend, c: OnlySync, d: Derived): void {}`,
+        { native: "", named: [] },
+    );
+    assert.deepEqual(proofs(program, "Both"), [true, true]);
+    assert.deepEqual(proofs(program, "OnlySend"), [true, false]);
+    assert.deepEqual(proofs(program, "OnlySync"), [false, true]);
+    assert.deepEqual(proofs(program, "Derived"), [false, false]);
+});
+
+test("a checked service publishes each stated capability through fields up to the trusted owner", () => {
+    const program = compile(
+        `class State implements Unsafe<Send>, Unsafe<Sync> {
+            readonly data: UnsafeCell<int32>;
+            constructor(value: int32) { this.data = enclose(value); }
+        }
+        class Wrapper {
+            readonly state: State;
+            constructor(state: owned<State>) { this.state = move(state); }
+        }
+        class Service implements Send, Sync {
+            readonly wrapper: Wrapper;
+            constructor(wrapper: owned<Wrapper>) { this.wrapper = move(wrapper); }
+        }
+        class Transfer<T extends Send> implements Send {
+            readonly value: T;
+            constructor(value: owned<T>) { this.value = move(value); }
+        }
+        class Payload {}
+        class Unstated {}
+        export function start(s: Service, t: Transfer<Payload>, u: Unstated): void {}`,
+        { native: "", named: [] },
+    );
+    for (const name of ["Service", "Wrapper", "State"]) {
+        assert.deepEqual(proofs(program, name), [true, true], name);
+    }
+    assert.deepEqual(proofs(program, "UnsafeCell<int32>"), [false, false]);
+    assert.deepEqual(proofs(program, "Transfer<Payload>"), [true, false]);
+    assert.deepEqual(proofs(program, "Payload"), [true, false]);
+    assert.deepEqual(proofs(program, "Unstated"), [false, false]);
+});
+
+test("an external operation publishes the premises of exactly its declared bounds, including forwarded ones", () => {
     for (const [bound, expected] of [
         [" extends Send", [true, false]],
         [" extends Sync", [false, true]],
@@ -226,9 +297,106 @@ export function run(x: P[]): void { pass<P[]>(x); }`,
             { native, named: [use] },
         );
         assert.deepEqual(proofs(program, "P[]"), expected, bound);
-        assert.deepEqual(proofs(program, "P"), [false, false]);
+        assert.deepEqual(proofs(program, "P"), expected, bound);
         assert.equal(api.instanceCount(program), 2);
     }
+});
+
+test("native proofs follow closed fields and each premise of a trusted conditional promise", () => {
+    const native = "export declare function use<T extends Send>(x: T): void;";
+    const program = compile(
+        `import { use } from "./native";
+class Data {}
+class Local implements ThreadBound {}
+class Lock<T> implements Unsafe<Sync, Send<T>> {
+    readonly data: UnsafeCell<T>;
+    constructor(value: owned<T>) { this.data = enclose(move(value)); }
+}
+class Shared<T> implements Unsafe<Send, Sync<T>> {}
+class Signals<T> {
+    readonly item: T;
+    constructor(item: owned<T>) { this.item = move(item); }
+}
+export function run(s: Shared<Signals<Lock<Data>>>, unused: Lock<Local>): void {
+    use<Shared<Signals<Lock<Data>>>>(s);
+}`,
+        { native, named: [use] },
+    );
+    assert.deepEqual(proofs(program, "Shared<Signals<Lock<Data>>>"), [true, false]);
+    assert.deepEqual(proofs(program, "Signals<Lock<Data>>"), [false, true]);
+    assert.deepEqual(proofs(program, "Lock<Data>"), [false, true]);
+    assert.deepEqual(proofs(program, "Data"), [true, false]);
+    assert.deepEqual(proofs(program, "UnsafeCell<Data>"), [false, false]);
+    assert.deepEqual(proofs(program, "Lock<Local>"), [false, false]);
+    assert.deepEqual(proofs(program, "Local"), [false, false]);
+});
+
+test("a Send closure publishes each capture and the exact conditional premises without a native type argument", () => {
+    const program = compile(
+        `class Data {}
+class Other {}
+class Local implements ThreadBound {}
+class Lock<T> implements Unsafe<Sync, Send<T>> {
+    readonly data: UnsafeCell<T>;
+    constructor(value: owned<T>) { this.data = enclose(move(value)); }
+}
+class Shared<T> implements Unsafe<Send, Sync<T>> {
+    readonly item: T;
+    constructor(item: owned<T>) { this.item = move(item); }
+}
+function see<T>(value: T): void {}
+export function make(s: owned<Shared<Lock<Data>>>, second: owned<Other>, unused: Lock<Local>): once<() => void> & Send {
+    return move((): void => { see(s); see(second); });
+}`,
+        { native: "", named: [] },
+    );
+    assert.deepEqual(proofs(program, "Shared<Lock<Data>>"), [true, false]);
+    assert.deepEqual(proofs(program, "Lock<Data>"), [false, true]);
+    assert.deepEqual(proofs(program, "Data"), [true, false]);
+    assert.deepEqual(proofs(program, "Other"), [true, false]);
+    assert.deepEqual(proofs(program, "UnsafeCell<Data>"), [false, false]);
+    assert.deepEqual(proofs(program, "Lock<Local>"), [false, false]);
+    assert.deepEqual(proofs(program, "Local"), [false, false]);
+});
+
+test("a shared callable publishes Sync for its environment but an ordinary capture publishes neither bound", () => {
+    const program = compile(
+        `class Visible {}
+class Private {}
+function see<T>(value: T): void {}
+export function shared(value: owned<Visible>): (() => void) & Sync {
+    return move((): void => { see(value); });
+}
+export function local(value: owned<Private>): () => void {
+    return move((): void => { see(value); });
+}`,
+        { native: "", named: [] },
+    );
+    assert.deepEqual(proofs(program, "Visible"), [false, true]);
+    assert.deepEqual(proofs(program, "Private"), [false, false]);
+});
+
+test("the closure of a native class bound terminates on recursive fields and skips empty arrays", () => {
+    const native = "export declare class Holder<T extends Sync> { private items: T[]; }";
+    const program = compile(
+        `import { Holder } from "./native";
+class Item {}
+class Empty {}
+class Chain {
+    next: Chain[];
+    rest: { item: Item | null; absent: Empty[0] };
+    constructor(next: owned<Chain[]>, rest: owned<{ item: Item | null; absent: Empty[0] }>) {
+        this.next = move(next);
+        this.rest = move(rest);
+    }
+}
+export function run(h: Holder<Chain>): void {}`,
+        { native, named: [holder] },
+    );
+    assert.deepEqual(proofs(program, "Chain"), [false, true]);
+    assert.deepEqual(proofs(program, "Chain[]"), [false, true]);
+    assert.deepEqual(proofs(program, "Item"), [false, true]);
+    assert.deepEqual(proofs(program, "Empty"), [false, false]);
 });
 
 test("native class bounds use the declared position, also in a signature without a call", () => {
@@ -420,7 +588,7 @@ function forward<T extends Send>(op: owned<() => T>): Task<T> { return start(mov
         if (b) return forward(safe);
         return forward(tied);
     }`,
-        { native, named, refused: ["SEND01"] },
+        { native, named, refused: ["SEND01"], reason: "The thread restriction comes from local." },
     );
     compile(source + "export function run(op: owned<() => void>): Task<void> { return forward(move(op)); }", {
         native,
@@ -488,6 +656,47 @@ export function run(pid: int32): int32 {
         entry.replace("=> pid", "=> { const task = tick(); return pid; }") + " async function tick(): Task<void> {}",
         true,
     );
+});
+
+test("closed native calls keep stated requires independent of the residual condition", () => {
+    for (const [clause, stated, residual] of [
+        ["", false, "Check the native preconditions"],
+        [', requires: "nothing"', true, null],
+        [', requires: { text: "Keep the owner alive." }', true, "Keep the owner alive."],
+    ]) {
+        const call = residual === null ? "fetchValue<int32>()" : "unsafe(() => fetchValue<int32>())";
+        const program = compile(
+            `attr(native({ thread: "any", fails: false, reenters: false${clause} }));
+            declare function fetchValue<T>(): T;
+            export function use(): int32 { return ${call}; }`,
+            { native: "", named: [] },
+        );
+        assert.equal(api.externalCount(program), 1);
+        assert.equal(api.statedRequires(program, 0), stated);
+        assert.equal(api.residualCondition(program, 0), residual);
+    }
+});
+
+test("program thread requirements reach callers through calls and cleanup independently of executor loans", () => {
+    const native = "export declare function get(): int32;";
+    for (const thread of ["any", "program"]) {
+        const named = [{ name: "get", facts: { ...whole, thread, reenters: false } }];
+        for (const entry of [
+            "function inner(): int32 { return get(); } export function read(): int32 { return inner(); }",
+            "class File { @drop close(this: mut<File>): void { get(); } } export function read(): void { const f = new File(); }",
+        ]) {
+            const program = compile('import { get } from "./native.ts"; ' + entry, { native, named });
+            assert.equal(api.needsProgramThread(program), thread === "program", entry);
+            assert.equal(api.needsExecutor(program), false);
+        }
+    }
+    const loan = compile('import { get } from "./native.ts"; export function read(): int32 { return get(); }', {
+        native,
+        named: [{ name: "get", facts: { ...whole, executor: "caller", reenters: false } }],
+        executor: true,
+    });
+    assert.equal(api.needsExecutor(loan), true);
+    assert.equal(api.needsProgramThread(loan), false);
 });
 
 test("a library query asks for the caller executor through its declaration", () => {

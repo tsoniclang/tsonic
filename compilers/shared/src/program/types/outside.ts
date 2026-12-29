@@ -8,7 +8,7 @@ import type { Requirement } from "../../core/storage/layout.js";
 import type { CallSignature } from "../../core/storage/signature.js";
 import type { Slot } from "../../core/storage/slot.js";
 import { type borrow, is, type mut, type uint32 } from "../../platform/core.js";
-import { kindCallable, produces } from "../../types/domains/domains.js";
+import { kindAsyncSequence, kindCallable, kindTask, produces } from "../../types/domains/domains.js";
 import type { TypeId, TypeRow } from "../../types/rows/type-rows.js";
 import type { DemandIndex } from "../rows/demand.js";
 import type { BodyList } from "../rows/body-list.js";
@@ -21,10 +21,12 @@ export class Outside {
     private marks: Uint32Vector;
     private kept: Uint32Vector;
     private readonly types: uint32;
+    private independent: boolean;
 
     constructor(program: Program, bodies: BodyList, contents: TypeContents, selected: DemandIndex | null) {
         const types = program.types.count();
         this.types = types;
+        this.independent = false;
         this.graph = new Graph(types * 2);
         this.marks = zeros(types * 2);
         this.kept = zeros(types * 2);
@@ -58,10 +60,14 @@ export class Outside {
                 this.begin(program, program.instance(id).signature, types);
             }
         }
-        // The adapter supplies a native delivery callback and owns the returned stop action.
-        const install = selected === null ? program.driverRoots.install : selected.install;
+        // The adapter supplies callbacks and owns the returned rights in both handoffs.
+        const install = selected === null ? program.driverRoots.install : selected.driver.install;
         if (install !== null) {
             this.begin(program, program.instance(install).signature, types);
+        }
+        const frame = selected === null ? program.driverRoots.frame : selected.driver.frame;
+        if (frame !== null) {
+            this.begin(program, program.instance(frame).signature, types);
         }
         this.graph.spread(this.marks);
         this.retention(program);
@@ -77,8 +83,11 @@ export class Outside {
                 continue;
             }
             const type = new Id<TypeRow>(position);
-            if (program.types.kind(type).same(kindCallable)) {
+            const kind = program.types.kind(type);
+            if (kind.same(kindCallable)) {
                 this.kept.replace(program.types.resultType(type).position, 1);
+            } else if (kind.same(kindTask) || kind.same(kindAsyncSequence)) {
+                this.independent = true;
             }
         }
         for (let i: uint32 = 0; i < program.rows.requirements.count(); i += 1) {
@@ -89,6 +98,12 @@ export class Outside {
             }
         }
         this.graph.spread(this.kept);
+    }
+
+    // An outside caller can drive a task or cursor returned to it, including
+    // one nested in another result. A child awaited locally never crosses.
+    taskRoot(): boolean {
+        return this.independent;
     }
 
     retained(type: TypeId): boolean {

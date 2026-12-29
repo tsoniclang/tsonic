@@ -8,6 +8,14 @@ import { joined } from "./build.mjs";
 const root = new URL("../../", import.meta.url);
 const runtime = process.env.TSONIC_CSHARP_RUNTIME ?? fileURLToPath(new URL("runtime/", root));
 // The host and the target share the same Program implementation.
+const { withCaseDriver, caseFrame } = await import(
+    new URL("../test/program/entry/executor.mjs", import.meta.resolve("@tsonic/host/build"))
+);
+
+export async function caseEngine() {
+    return withCaseDriver(await engine(), caseFrame);
+}
+
 export async function engine() {
     const command = fileURLToPath(new URL("../../build/build.mjs", import.meta.url));
     const manifest =
@@ -52,11 +60,32 @@ export function adapter(api) {
         const options = api.createOptions();
         options.identity = "case";
         options.internalOnly = internalOnly;
-        for (const id of api.externalIds(program)) {
-            if (!id.startsWith("boundary#") && id !== "turn#later") {
+        for (const type of api.externalTypes(program)) {
+            if (type.instance === "driver" && type.source === "executor.ts" && type.name === "Executor") {
+                api.supplySourceClass(options, type.id, "CaseExecutor");
+            }
+        }
+        for (const site of api.externals(program)) {
+            const { id, instance, source, constructs } = site;
+            if (instance === "driver" && source === "executor.ts") {
+                api.supplySerialSource(program, options, id, "CaseExecutor", constructs ? "constructor" : site.name);
                 continue;
             }
-            const name = id.split("#")[1].split("(")[0].split(".").at(-1);
+            if (instance === "driver" && source === "frame.ts") {
+                api.supplySerialSource(program, options, id, "CaseFrames", site.name);
+                continue;
+            }
+            const described = id.startsWith("boundary#");
+            const authored =
+                instance === "app" && (source === "boundary" || (source === "turn" && site.name === "later"));
+            if (!described && !authored) {
+                continue;
+            }
+            const name = described
+                ? id.slice("boundary#".length).split("(")[0].split(".").at(-1)
+                : constructs
+                  ? "constructor"
+                  : site.name;
             api.supplySerialSource(program, options, id, "CaseProvider", name);
         }
         return options;

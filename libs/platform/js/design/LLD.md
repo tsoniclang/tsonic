@@ -69,6 +69,20 @@ needed. Process entries live until exit. Process storage requires one
 isolate for the program. Never substitute isolate state for shared state
 between workers.
 
+A launch starts work synchronously on the selected executor. Its close
+requests retirement. Keep the slots through the last turn. Each executor
+owns a monotonically increasing ticket space, pending roots and waits.
+Use Node microtasks for the initial poll, wake and subscribed delivery.
+Coalesce wakes and defer stop during a poll. Track a foreign producer only
+until the next poll. A wake port gives access to notification alone.
+Retire a ticket before its end or detach. Registration failure retires
+without detach. Keep the first signal and release every accepted callback
+once. Main and an independent frame hold a live claim. A background frame
+alone has none. Recheck live questions on idle and close unreferenced waits.
+Observe a failing main after retirement. Timers use Node's one-shot timers
+with the declared reference. Test stale and repeated notifications,
+reentrant stop, synchronous delivery, failed admission and slot retirement.
+
 Claim a vacant key before running its factory. Reject recursive entry.
 Release of the unpublished reservation removes its claim for retry.
 Publication keeps the allocation identity. Link thread and executor
@@ -90,20 +104,45 @@ unapproved until both reviewers have read and recorded it.
 The target binds the headers in this package to the same-named JavaScript
 files. An allocation keeps a header and a payload. Aliases retain the
 same identity. Take clears the payload once. Release then returns the
-header once. Neither operation invokes user code. KeyIndex stores only
+header once. Follow the [common ownership contract](../../../common/design/LLD.md#public-value-ownership-and-service-libraries).
+Neither operation invokes user code. KeyIndex stores only
 the association between the checked key and the numeric slot. The
-common ordered table owns iteration and cleanup. A sequentially
-consistent operation on a shared word supplies each requested fence.
+common ordered table owns iteration and cleanup. The exclusive owner
+can move because its private Map stores only scalar keys and numeric
+rows. Shared calls read only size or perform a lookup. They cannot
+invoke user code or expose the Map, an iterator or a stored reference.
+Insertion, removal and clear require the exclusive receiver. These
+properties justify Send and Sync for the index.
+
+A sequentially consistent operation on a shared word supplies each requested fence.
 
 The text boundary uses UTF-16 offsets. Interior surrogates have no scalar.
 Slicing receives checked half-open ranges. A dynamic pattern owns two
 engines, without indices for boolean tests and with indices for spans.
 Use a FIFO of at most 256 spelling and flag pairs on the literal path.
-The search takes a boundary, resets lastIndex on both exits and returns
-a flat snapshot. Execute no callback while an engine is in use.
+The checked flags i, m and s leave the boolean test without a cursor.
+A search sets lastIndex to the requested boundary and clears it in
+finally after a hit, a miss or a failure. Return a fresh flat snapshot.
+Keep both engines private. Each operation runs synchronously on one
+isolate without invoking a callback. No operation transfers an engine
+between isolates. These guarantees allow the owner to move and shared
+readers to take turns on that isolate (Send and Sync). Test a fresh
+search after each of the three exits.
 
 Read fault facts at delivery from a retained native cause or an existing
 detail. Preserve the raw code and classify it using the numeric table
 in common/LLD-text-and-graphs.md. A message is never a classifier.
 Keep the single delivery flag on the original report. Host handles
 retain their underlying identity on explicit clone.
+
+### Host turns
+
+Use a notification handle for the caller executor. Its only public
+operation queues a turn on Node. Clear its callback at retirement.
+There is one common drive callback per executor. Call it on the owner
+with the idle flag and its executor. A false result ends the watch.
+Use a single one-shot Node timer for a positive timeout. Otherwise
+a beforeExit listener lets the drive retire remaining work. Set exit
+status 13 when the drive reports an unfinished main. Do not manufacture
+a live handle for an indefinite wait. Keep no ticket, subscription or task state in the host.
+Use the monotonic clock in nanoseconds for deadlines.

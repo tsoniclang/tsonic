@@ -173,7 +173,8 @@ export class Writer {
         return block.count === 0 || this.ends(block, block.count - 1);
     }
     private take(this: mut<Writer>, operation: Operation): void {
-        const native = is<Call>(operation) && nativeHandler(this.frame.link, operation);
+        const native =
+            is<Call>(operation) && nativeHandler(this.frame.link, this.source, this.frame.current, operation);
         takeInputs(this.frame, this.source, native);
     }
     private operation(this: mut<Writer>, id: OperationId): void {
@@ -241,7 +242,7 @@ export class Writer {
             this.frame.current = id;
             append(this.frame, this.source, operation.place, join);
         } else {
-            if (is<Complete>(operation)) {
+            if (is<Complete>(operation) && this.plan.literals.has(id)) {
                 this.frame.take(fieldRun(this.source.program, this.source.slot(operation.object).type).count);
             } else {
                 this.take(operation);
@@ -755,7 +756,7 @@ export class Writer {
         const part = headPart(this.frame, "closing");
         this.frame.when(part, closing);
         if (waits) {
-            wait(this.frame, source, number, discard, is<Await>(operation));
+            wait(this.frame, number, discard);
         }
         if (this.plan.testsAfter(this.source, id)) {
             this.resume.write(this.frame, 0);

@@ -4,9 +4,9 @@ import { createList, rowAt, rowCount } from "@platform/list";
 import type { ModuleRow } from "@public/program";
 import { type Choice, select, Selection } from "@program/targets/selection/selection";
 import type { Program } from "@program/rows/program";
-import { programModules } from "@index";
+import { type NativeSlots, programModules } from "@index";
 import { existsSync, readFileSync } from "node:fs";
-import { join } from "node:path";
+import { join as joinPath } from "node:path";
 import { shown } from "../package/sources";
 import { Output } from "../output/output";
 import { Answer, OmittedInput, OmittedType } from "../project/answer";
@@ -21,6 +21,8 @@ const library = "lib@1";
 export class Invented<Backend extends Target> implements Target {
     private readonly backend: Backend;
     private flag: boolean;
+    private notices: boolean;
+    private build: boolean;
     private suffix: string;
     private unavailable: boolean;
     // Link each installation that supplied an explicitly imported file once.
@@ -37,6 +39,8 @@ export class Invented<Backend extends Target> implements Target {
     constructor(backend: owned<Backend>) {
         this.backend = move(backend);
         this.flag = false;
+        this.notices = false;
+        this.build = false;
         this.suffix = ".native";
         this.unavailable = false;
         this.links = false;
@@ -56,11 +60,17 @@ export class Invented<Backend extends Target> implements Target {
     sourceEnding(): string {
         return this.suffix;
     }
+    slots(): NativeSlots | null {
+        return null;
+    }
     input(content: owned<uint8[]>): InputBytes {
         return this.backend.input(move(content));
     }
 
     configure(this: mut<Invented<Backend>>, own: mut<Fields>, plan: mut<Plan>): void {
+        this.build = plan.build;
+        const notices = own.truth("notices");
+        this.notices = notices !== null && notices.value;
         const suffix = own.text("suffix");
         if (suffix !== null) {
             this.suffix = suffix.text;
@@ -80,7 +90,7 @@ export class Invented<Backend extends Target> implements Target {
             this.reads = reads.text;
         }
         for (const request of own.texts("archives")) {
-            this.requests.add(request.text);
+            this.requests.push(request.text);
         }
         const system = own.text("system");
         if (system !== null) {
@@ -89,6 +99,11 @@ export class Invented<Backend extends Target> implements Target {
         const wrapper = own.text("driver");
         if (wrapper !== null) {
             plan.driver(wrapper.text, "launch", "reports:driver", "startLoop");
+            plan.driver(wrapper.text, "frame", "reports:driver", "frame");
+        }
+        const types = own.text("types");
+        if (types !== null) {
+            plan.sourceType(types.text, "address", "types:pointer", "Pointer");
         }
         readExports(own, plan);
         const entry = own.text("entry");
@@ -100,14 +115,14 @@ export class Invented<Backend extends Target> implements Target {
     // Each line of the file `installed` has the instance and the folder of a package.
     installed(folder: string, application: boolean): Installed[] {
         let rows: Installed[] = [];
-        const path = join(folder, "installed");
+        const path = joinPath(folder, "installed");
         if (!existsSync(path)) {
             return this.backend.installed(folder, application);
         }
         for (const line of readFileSync(path, "utf8").split("\n")) {
             const words = line.split(" ");
-            if (words.count === 2) {
-                rows.add(new Installed(words[0], join(folder, words[1])));
+            if (words.len() === 2) {
+                rows.push(new Installed(words[0], joinPath(folder, words[1])));
             }
         }
         return move(rows);
@@ -115,6 +130,9 @@ export class Invented<Backend extends Target> implements Target {
 
     // The library `lib:math` has `twice`, `choose`, which is left out for a text, and `never`, which cannot be used.
     describe(this: mut<Invented<Backend>>, question: Question, answer: mut<Answer>): void {
+        if (question.build !== this.build) {
+            throw new Error("Question changed the command");
+        }
         this.asked += 1;
         if (this.unavailable) {
             const reason = question.library
@@ -129,7 +147,7 @@ export class Invented<Backend extends Target> implements Target {
             if (path !== null) {
                 const name = readFileSync(path, "utf8").trim();
                 if (this.links) {
-                    this.linked.add(use.instance);
+                    this.linked.insert(use.instance);
                 }
                 const instance = `file@${use.instance}`;
                 const id = `${instance}/${use.specifier}`;
@@ -137,6 +155,13 @@ export class Invented<Backend extends Target> implements Target {
                 answer.item(id, name, name, `export declare function ${name}(): int32;`);
                 operation(answer, id);
                 answer.found(row, instance, use.specifier);
+            } else if (use.specifier === "lib:raw") {
+                const pointer = question.sourceType("address");
+                answer.module(library, "raw", "lib:raw", "1");
+                answer.referSource("Address", pointer.instance, pointer.module, pointer.exported);
+                answer.item("get", "Get", "Get", "export declare function Get(input: Address<int32>): int32;");
+                operation(answer, "get");
+                answer.found(row, library, "raw");
             } else if (use.specifier === "lib:math") {
                 if (!known) {
                     math(answer);
@@ -151,13 +176,17 @@ export class Invented<Backend extends Target> implements Target {
     }
 
     emit(this: mut<Invented<Backend>>, program: Program, plan: Plan, output: mut<Output>): void {
-        if (plan.drivers.count !== 0) {
+        for (const request of plan.imports) {
+            if (!request.driver) {
+                continue;
+            }
             const selected = select(program, createList<Choice>());
             if (!is<Selection>(selected)) {
                 output.fail(selected.reason);
                 return;
             }
             output.text("driver.txt", selected.driver.start === null ? "unused" : "selected");
+            break;
         }
         for (const request of this.requests) {
             const parts = request.split(" ");
@@ -170,7 +199,7 @@ export class Invented<Backend extends Target> implements Target {
         let lines: string[] = [];
         for (let position: uint32 = 0; position < rowCount(rows); position += 1) {
             const row: borrow<ModuleRow> = rowAt(rows, position);
-            lines.add(`${row.instance} ${row.module} ${row.path}`);
+            lines.push(`${row.instance} ${row.module} ${row.path}`);
             if (row.module === "broken.ts") {
                 output.text("partial.txt", "partial");
                 output.fail("The test emitter failed.");
@@ -184,23 +213,31 @@ export class Invented<Backend extends Target> implements Target {
             output.link(`native/${instance}`, instance);
         }
         for (const entry of plan.entries) {
-            lines.add(`entry ${entry.module} ${entry.name}`);
+            lines.push(`entry ${entry.module} ${entry.name}`);
         }
-        lines.add(`flag ${this.flag}`);
-        lines.add(`asked ${this.asked}`);
+        lines.push(`flag ${this.flag}`);
+        lines.push(`asked ${this.asked}`);
         output.text("modules.txt", `${lines.join("\n")}\n`);
         let bytes: uint8[] = [];
-        bytes.add(65);
-        bytes.add(10);
+        bytes.push(65);
+        bytes.push(10);
         output.bytes("deep/bytes.bin", move(bytes));
-        output.copy("copied.txt", join(plan.folder, "tsonic.json"));
+        output.copy("copied.txt", joinPath(plan.folder, "tsonic.json"));
         const more = this.more;
         if (more !== null) {
             output.text(more, "more\n");
         }
         const reads = this.reads;
         if (reads !== null) {
-            output.uses(join(plan.folder, reads));
+            output.uses(joinPath(plan.folder, reads));
+        }
+        if (this.notices) {
+            if (plan.build !== this.build) {
+                throw new Error("Emission changed the command");
+            }
+            output.notice("First notice.");
+            output.notice("Second notice.");
+            output.next(plan.build ? "Build complete." : "Unexpected build.");
         }
         output.next("Start it with x.");
     }
@@ -220,9 +257,9 @@ function operation(answer: mut<Answer>, id: string): void {
 
 function inputOf(text: string | null, kind: string): OmittedInput {
     let kinds: string[] = [];
-    kinds.add(kind);
+    kinds.push(kind);
     let types: OmittedType[] = [];
-    types.add(new OmittedType(text, [], move(kinds)));
+    types.push(new OmittedType(text, [], move(kinds)));
     return new OmittedInput(move(types));
 }
 
@@ -230,7 +267,7 @@ function eitherOf(texts: string[], kinds: string[]): OmittedInput {
     let types: OmittedType[] = [];
     let position: uint32 = 0;
     for (const text of texts) {
-        types.add(new OmittedType(text, [], [kinds[position]]));
+        types.push(new OmittedType(text, [], [kinds[position]]));
         position += 1;
     }
     return new OmittedInput(move(types));
@@ -243,26 +280,21 @@ function math(answer: mut<Answer>): void {
     answer.item("choose", "choose", "choose", "export declare function choose(value: float64): float64;");
     operation(answer, "choose");
     let inputs: OmittedInput[] = [];
-    inputs.add(inputOf("string", "text"));
+    inputs.push(inputOf("string", "text"));
     answer.omitCall("choose.text", null, "choose", inputs, "A text cannot be chosen.");
     answer.item("pick", "pick", "pick", "export declare function pick(value: boolean): float64;");
     operation(answer, "pick");
     // Each of three inputs can have three types. That is more than 16 forms, so only their kinds are told.
     let wide: OmittedInput[] = [];
     for (let position: uint32 = 0; position < 3; position += 1) {
-        wide.add(eitherOf(["string", "float64", "boolean"], ["text", "number", "truth"]));
+        wide.push(eitherOf(["string", "float64", "boolean"], ["text", "number", "truth"]));
     }
     answer.omitCall("pick.wide", null, "pick", wide, "Three values cannot be picked.");
     let pair: OmittedInput[] = [];
-    pair.add(eitherOf(["string", "float64"], ["text", "number"]));
-    pair.add(inputOf(null, "function"));
+    pair.push(eitherOf(["string", "float64"], ["text", "number"]));
+    pair.push(inputOf(null, "function"));
     answer.omitCall("pick.pair", null, "pick", pair, "A function cannot pick.");
     answer.omit("never", null, "never", "It has no form in Tsonic.");
-    answer.type(
-        "NativeThing",
-        "NativeThing",
-        "NativeThing",
-        "export declare class NativeThing implements ImplicitlyCopyable",
-    );
+    answer.type("NativeThing", "NativeThing", "NativeThing", "export declare class NativeThing implements Copy");
     answer.fact("NativeThing", "whole", 0, "category", "handle");
 }

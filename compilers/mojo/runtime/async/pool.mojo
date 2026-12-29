@@ -1,4 +1,5 @@
-# Threads for work that blocks. The pool is a block that lives as long as the loop or one of its threads.
+# Dedicated thread outcomes, pool submissions and thread retirement.
+
 
 from std.atomic import Atomic
 from std.ffi import _Global, _get_global_or_null, external_call
@@ -9,7 +10,7 @@ from std.os import abort
 
 from .inbox import Condition, Drop, Lock, Raw
 from .fault import Failure, report
-from .task import Outcome, Sender, Transfer, Work
+from .task import Outcome, Transfer
 
 
 comptime most = 4
@@ -18,24 +19,6 @@ comptime most = 4
 trait FinishedJob(Deinitable, Movable):
     def finish(deinit self, worker: Bool):
         ...
-
-
-struct Job[W: Work](FinishedJob):
-    var work: Self.W
-    var sender: Sender[Self.W.Result]
-
-    def __init__(out self, var work: Self.W, var sender: Sender[Self.W.Result]):
-        self.work = work^
-        self.sender = sender^
-
-    def finish(deinit self, worker: Bool):
-        if not worker:
-            self.sender^.fail("The system has no thread left")
-            return
-        try:
-            self.sender^.send(self.work^.run())
-        except error:
-            self.sender^.fail(String(error))
 
 
 def _pack[J: FinishedJob](var job: J) -> Raw:
@@ -101,51 +84,17 @@ def _start[J: FinishedJob](var job: J) -> Bool:
     return True
 
 
-struct Publication[T: Deinitable & Movable](Movable):
-    """One worker writes one outcome. The owner polls or waits for it."""
+struct _Completion[T: Deinitable & Movable](Movable):
+    """One worker publishes under the lock. Only the join right can take the outcome."""
 
     var lock: Lock
+    var changed: Condition
     var ready: Optional[Outcome[Self.T]]
 
     def __init__(out self):
         self.lock = Lock()
-        self.ready = None
-
-    def publish(self, var outcome: Outcome[Self.T]):
-        self.lock.enter()
-        # All access to the slot is under this lock. No loan escapes it.
-        var slot = Pointer(to=self.ready).unsafe_mut_cast[True]()
-        slot[] = outcome^
-        self.lock.leave()
-
-    def poll(self) -> Optional[Outcome[Self.T]]:
-        self.lock.enter()
-        var result = Optional[Outcome[Self.T]]()
-        if self.ready:
-            # The owner alone may remove the outcome, under the same lock.
-            var slot = Pointer(to=self.ready).unsafe_mut_cast[True]()
-            result = slot[].take()
-        self.lock.leave()
-        return result^
-
-    def wait(self, changed: Condition) -> Outcome[Self.T]:
-        self.lock.enter()
-        while not self.ready:
-            _ = changed.wait(self.lock)
-        # The sole joiner observed a ready slot while holding the lock.
-        var slot = Pointer(to=self.ready).unsafe_mut_cast[True]()
-        var result = slot[].take()
-        self.lock.leave()
-        return result^
-
-
-struct _Completion[T: Deinitable & Movable](Movable):
-    var cell: Publication[Self.T]
-    var changed: Condition
-
-    def __init__(out self):
-        self.cell = Publication[Self.T]()
         self.changed = Condition()
+        self.ready = None
 
 
 @fieldwise_init
@@ -155,8 +104,13 @@ struct Thread[T: Deinitable & Movable](Movable):
     var state: ArcPointer[_Completion[Self.T]]
 
     def join(deinit self, place: StaticString) raises Failure -> Self.T:
-        var block = self.state.ptr()
-        var result = block[].cell.wait(block[].changed)
+        # No read loan of the slot spans a wait. The worker writes under this same lock.
+        var block = self.state.ptr().unsafe_mut_cast[True]()
+        block[].lock.enter()
+        while not block[].ready:
+            _ = block[].changed.wait(block[].lock)
+        var result = block[].ready.take()
+        block[].lock.leave()
         _ = self.state^
         return result^.open(place)
 
@@ -173,8 +127,11 @@ struct _Dedicated[W: Transfer](FinishedJob):
         var failure = retirethread()
         if failure:
             outcome = Outcome[Self.W.Result](failure=failure.take())
-        var block = self.state.ptr()
-        block[].cell.publish(outcome^)
+        # This worker alone publishes. The joiner reads only after reacquiring the lock.
+        var block = self.state.ptr().unsafe_mut_cast[True]()
+        block[].lock.enter()
+        block[].ready = outcome^
+        block[].lock.leave()
         block[].changed.one()
         _ = self.state^
 
@@ -270,9 +227,6 @@ struct PoolShare(FinishedJob):
             # Only the owning handle destroys the pool after workers leave.
             self.at.unsafe_deinit_pointee()
             self.at.unsafe_free()
-
-    def add[W: Work](self, var work: W, var sender: Sender[W.Result]):
-        self.submit(Job[W](work^, sender^))
 
     def submit[J: FinishedJob](self, var job: J):
         var order = Order(job^)

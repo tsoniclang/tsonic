@@ -94,15 +94,17 @@ export class StructEnd implements ImplicitlyCopyable {
     }
 }
 
-// A conformance with its associated element type.
+// Walking and Suspended bind the executor along with the element or step input.
 export class ElementTrait implements ImplicitlyCopyable {
     readonly name: Id<Binding>;
     readonly element: Id<Type>;
     readonly associated: string;
+    readonly executor: Id<Type> | null;
 
-    constructor(name: Id<Binding>, element: Id<Type>, associated: string) {
+    constructor(name: Id<Binding>, element: Id<Type>, associated: string, executor: Id<Type> | null) {
         this.name = name;
         this.associated = associated;
+        this.executor = executor;
         this.element = element;
     }
 }

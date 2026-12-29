@@ -1,13 +1,29 @@
 import assert from "node:assert/strict";
-import { spawnSync } from "node:child_process";
+import { execFileSync, spawnSync } from "node:child_process";
 import { installExecutor } from "./executor.mjs";
 import { inspectOutput } from "../architecture/managed.mjs";
-import { copyFileSync, cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { copyFileSync, cpSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { temporaryDirectory } from "./temporary.mjs";
 import { join, resolve } from "node:path";
 
-export function application(cwd) {
+export function application(cwd, { restore = true } = {}) {
     installExecutor(cwd);
+    sdkProject(cwd);
+    if (restore) {
+        execFileSync("dotnet", ["restore", "Example.csproj", "--disable-build-servers", "-m:1"], {
+            cwd,
+            timeout: 60000,
+        });
+    }
+}
+
+// Use the build argument from the command only for projects that produced targets.
+export function sdkTargets(cwd) {
+    const file = join(cwd, "out/csharp/Tsonic.targets");
+    return existsSync(file) ? ["-p:CustomAfterMicrosoftCommonTargets=" + file] : [];
+}
+
+export function sdkProject(cwd) {
     writeFileSync(
         join(cwd, "Example.csproj"),
         `<Project Sdk="Microsoft.NET.Sdk">
@@ -26,7 +42,7 @@ export function application(cwd) {
 }
 
 // Source methods and common helpers are partial declarations of M0.
-export function moduleSource(cwd) {
+export function moduleSource(cwd, expectedSymbol) {
     const out = join(cwd, "out/csharp");
     const { files } = JSON.parse(readFileSync(join(out, "manifest.json"), "utf8"));
     if (!files.includes("generated/M0.cs")) {
@@ -34,7 +50,7 @@ export function moduleSource(cwd) {
     }
     for (const file of files) {
         if (file.startsWith("generated/") && file.endsWith(".cs")) {
-            inspectOutput(file, readFileSync(join(out, file), "utf8"));
+            inspectOutput(file, readFileSync(join(out, file), "utf8"), expectedSymbol);
         }
     }
     return files
@@ -50,14 +66,16 @@ function stage(folder, name, common) {
     if (existsSync(join(common, "runtimes"))) {
         cpSync(join(common, "runtimes"), join(provider, "runtimes"), { recursive: true });
     }
-    for (const file of ["package.json", "tsonic.json", name + ".csproj"]) {
+    for (const file of ["package.json", "tsonic.json"]) {
         copyFileSync(join(common, file), join(provider, file));
     }
-    return "@tsonic/" + name;
+    const key = "@tsonic/" + name;
+    assert.equal(JSON.parse(readFileSync(join(provider, "package.json"), "utf8")).name, key);
+    return key;
 }
 
 export function providerProject(source, providers) {
-    const folder = mkdtempSync(join(tmpdir(), "tsonic providers "));
+    const folder = temporaryDirectory("tsonic providers ");
     mkdirSync(join(folder, "src"));
     writeFileSync(join(folder, "src/main.ts"), source);
     installProviders(folder, providers);
@@ -67,19 +85,16 @@ export function providerProject(source, providers) {
 export function installProviders(folder, providers) {
     application(folder);
     const keys = providers.map(([name, common]) => stage(folder, name, common));
-    const dependencies = Object.fromEntries(keys.map(key => [key, "*"]));
-    writeFileSync(join(folder, "package.json"), JSON.stringify({ private: true, dependencies }));
+    const file = join(folder, "package.json");
+    const manifest = JSON.parse(readFileSync(file, "utf8"));
+    manifest.dependencies = { ...manifest.dependencies, ...Object.fromEntries(keys.map(key => [key, "*"])) };
+    writeFileSync(file, JSON.stringify(manifest));
     writeFileSync(join(folder, "tsonic.json"), JSON.stringify({ main: "src/main.ts", targets: ["csharp"] }));
-    const project = join(folder, "Example.csproj");
-    const reference = keys
-        .map(key => `<ProjectReference Include="node_modules/${key}/${key.split("/")[1]}.csproj" />`)
-        .join("\n");
-    writeFileSync(project, readFileSync(project, "utf8").replace("</ItemGroup>", reference + "</ItemGroup>"));
 }
 
-export function project(settings) {
-    const cwd = mkdtempSync(join(tmpdir(), "csharp metadata "));
-    application(cwd);
+export function project(settings, options) {
+    const cwd = temporaryDirectory("csharp metadata ");
+    application(cwd, options);
     mkdirSync(join(cwd, "src"));
     writeFileSync(join(cwd, "tsonic.json"), JSON.stringify(settings));
     return cwd;

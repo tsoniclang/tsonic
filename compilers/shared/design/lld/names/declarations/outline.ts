@@ -37,6 +37,12 @@ export class Outline {
         design();
     }
 
+    // Count public uses before following imports of a displaced file. Keep private fields as local
+    // representation evidence unless their type needs an import used only by private members.
+    displace(file: mut<ParsedFile>): void {
+        design();
+    }
+
     keep(this: mut<Outline>, file: ParsedFile, node: uint32, data: ModuleList, before: Outline | null): void {
         design();
     }

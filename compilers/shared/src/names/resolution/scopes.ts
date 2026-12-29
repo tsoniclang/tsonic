@@ -34,6 +34,7 @@ import {
     DeclaredType,
     Family,
     NamespaceValue,
+    NativeValue,
     firstSource,
     type InputSource,
     type StaticInput,
@@ -208,11 +209,31 @@ export class Bindings {
         return this.providers.count() !== 0;
     }
     importedValue(site: NodeId): ValueBinding | null {
-        return this.symbols.importedValue(nameId(this.tree, site));
+        const value = this.symbols.importedValue(nameId(this.tree, site));
+        // Only binds comes here. Follow the declared export through local aliases and re-exports.
+        const source = firstSource(value);
+        if (source === null) {
+            return value;
+        }
+        // A reader may give the declaration a private spelling that is also
+        // the published name of a different type. Resolve by definition first.
+        const node = this.definition(source);
+        const placed = this.tree.items.placed(node.position);
+        const name = placed === null ? spelling(this.tree, this.nameNode(source)) : this.tree.items.at(placed).name;
+        const shape = this.tree.items.nativeExport(this.tree.fileOf(node).position, name);
+        return shape === null ? value : new NativeValue(shape);
     }
     nativeReference(id: DeclarationId): NodeId | null {
         const site = this.providers.lookup(id.position, 0);
         return site === null ? null : new Id<Node>(site);
+    }
+
+    bindNative(this: mut<Bindings>, id: DeclarationId, position: uint32): void {
+        this.providers.insert(id.position, 2, position);
+    }
+
+    boundNative(id: DeclarationId): uint32 | null {
+        return this.providers.lookup(id.position, 2);
     }
 
     provide(this: mut<Bindings>, id: DeclarationId, source: DeclarationId): void {

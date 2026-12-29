@@ -1,4 +1,4 @@
-import { roleTaskUncaught, roleFailureHost, roleFailureClaim } from "../../source/facts.js";
+import { roleFailureHost, roleFailureClaim } from "../../source/facts.js";
 import { Asked } from "../../signatures/descriptions/described.js";
 import { Selected } from "../../typing/rows/targets.js";
 import { Driver, DriverBodies, EntryPoints } from "../rows/driver.js";
@@ -398,16 +398,18 @@ function launchInput(bindings: Bindings, headers: Headers, id: DeclarationId): T
 export class DriverBindings {
     private start: InstanceId | null;
     private install: InstanceId | null;
+    private frame: InstanceId | null;
+    private report: InstanceId | null;
     private executor: TypeId | null;
-    private uncaught: ExternalId | null;
     private host: ExternalId | null;
     private claim: ExternalId | null;
 
     constructor() {
         this.start = null;
         this.install = null;
+        this.frame = null;
+        this.report = null;
         this.executor = null;
-        this.uncaught = null;
         this.host = null;
         this.claim = null;
     }
@@ -475,6 +477,20 @@ export class DriverBindings {
             this.install = demand.reserveDefinition(headers, id, reports);
             return this.install !== null;
         }
+        if (input.slot === "frame") {
+            if (!headers.canFrame(demand.bindings, id)) {
+                return false;
+            }
+            this.frame = demand.reserveDefinition(headers, id, reports);
+            return this.frame !== null;
+        }
+        if (input.slot === "report") {
+            if (!headers.canReport(demand.bindings, id)) {
+                return false;
+            }
+            this.report = demand.reserveDefinition(headers, id, reports);
+            return this.report !== null;
+        }
         const header = headers.at(id);
         if (
             !is<CallableHeader>(header) ||
@@ -484,8 +500,7 @@ export class DriverBindings {
         ) {
             return false;
         }
-        const role =
-            input.slot === "uncaught" ? roleTaskUncaught : input.slot === "host" ? roleFailureHost : roleFailureClaim;
+        const role = input.slot === "host" ? roleFailureHost : roleFailureClaim;
         const runtime = headers.rules(header.external).effects.runtime;
         if (!role.same(runtime)) {
             return false;
@@ -496,9 +511,7 @@ export class DriverBindings {
         if (external === null) {
             return false;
         }
-        if (input.slot === "uncaught") {
-            this.uncaught = external;
-        } else if (input.slot === "host") {
+        if (input.slot === "host") {
             this.host = external;
         } else {
             this.claim = external;
@@ -549,12 +562,12 @@ export class DriverBindings {
     }
 
     points(main: InstanceId | null): EntryPoints {
-        const bodies = new DriverBodies(this.start, this.install);
-        return new EntryPoints(main, new Driver(bodies, this.executor, this.uncaught, this.host, this.claim));
+        const bodies = new DriverBodies(this.start, this.install, this.frame, this.report);
+        return new EntryPoints(main, new Driver(bodies, this.executor, this.host, this.claim));
     }
 }
 
-function wrapper(
+export function wrapper(
     key: ModuleKey,
     name: string,
     headers: Headers,

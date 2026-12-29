@@ -2,10 +2,19 @@
 import { listed, quoted } from "@command/output/json";
 import { run } from "@command/run";
 import { List, rowAt, rowCount } from "@platform/list";
-import type { FailurePlan } from "@program/targets/selection/failure";
 import type { Program } from "@program/rows/program";
 import { argv, exit } from "node:process";
-import { checkedAliases, checkedOperations, checkedShape, NamedShape, Operation, Part, Shape } from "./reader";
+import {
+    checkedAliases,
+    checkedOperations,
+    checkedRoles,
+    checkedShape,
+    CheckedRole,
+    NamedShape,
+    Operation,
+    Part,
+    Shape,
+} from "./reader";
 import { Rust } from "./target";
 
 class Graph {
@@ -18,14 +27,25 @@ class Graph {
     }
 
     include(this: mut<Graph>, id: uint32): void {
-        if (this.seen.add(id)) {
-            this.queue.add(id);
+        if (this.seen.insert(id)) {
+            this.queue.push(id);
         }
     }
 
     alias(this: mut<Graph>, value: NamedShape): string {
         this.include(value.type);
         return `{"instance":${quoted(value.instance)},"module":${quoted(value.module)},"name":${quoted(value.name)},"type":${value.type}}`;
+    }
+
+    role(this: mut<Graph>, value: CheckedRole): string {
+        let inputs: string[] = [];
+        for (let i: uint32 = 0; i < rowCount(value.inputs); i += 1) {
+            const id = rowAt(value.inputs, i);
+            this.include(id);
+            inputs.push(`${id}`);
+        }
+        this.include(value.result);
+        return `{"key":${quoted(value.key)},"inputs":${listed(inputs)},"result":${value.result}}`;
     }
 
     private part(this: mut<Graph>, value: Part): string {
@@ -36,7 +56,7 @@ class Graph {
     private parts(this: mut<Graph>, values: List<Part>): string {
         let parts: string[] = [];
         for (let i: uint32 = 0; i < rowCount(values); i += 1) {
-            parts.add(this.part(rowAt(values, i)));
+            parts.push(this.part(rowAt(values, i)));
         }
         return listed(parts);
     }
@@ -58,42 +78,30 @@ class Graph {
     }
 }
 
-function failureOf(graph: mut<Graph>, plan: FailurePlan | null): string {
-    if (plan === null) {
-        return "null";
-    }
-    graph.include(plan.report.position);
-    graph.include(plan.detail.position);
-    let kinds: string[] = [];
-    for (let i: uint32 = 0; i < plan.count(); i += 1) {
-        const id = plan.kind(i).position;
-        graph.include(id);
-        kinds.add(`{"id":${id},"name":${quoted(plan.name(i))}}`);
-    }
-    const ids = `"factory":${plan.factory.position},"report":${plan.report.position},"detail":${plan.detail.position}`;
-    return `{${ids},"kinds":${listed(kinds)}}`;
-}
-
-function project(program: Program, failure: FailurePlan | null): string {
+function project(program: Program): string {
     const entries = checkedOperations(program);
     let graph = new Graph();
     let operations: string[] = [];
     for (let i: uint32 = 0; i < rowCount(entries); i += 1) {
-        operations.add(graph.operation(rowAt(entries, i)));
+        operations.push(graph.operation(rowAt(entries, i)));
     }
     const names = checkedAliases(program);
     let aliases: string[] = [];
     for (let i: uint32 = 0; i < rowCount(names); i += 1) {
-        aliases.add(graph.alias(rowAt(names, i)));
+        aliases.push(graph.alias(rowAt(names, i)));
     }
-    const plan = failureOf(graph, failure);
+    const selected = checkedRoles(program);
+    let roles: string[] = [];
+    for (let i: uint32 = 0; i < rowCount(selected); i += 1) {
+        roles.push(graph.role(rowAt(selected, i)));
+    }
     let shapes: string[] = [];
-    for (let i: uint32 = 0; i < graph.queue.count; i += 1) {
+    for (let i: uint32 = 0; i < graph.queue.len(); i += 1) {
         const id = graph.queue[i];
         const shape = checkedShape(program, id);
-        shapes.add(graph.shape(shape));
+        shapes.push(graph.shape(shape));
     }
-    return `{"operations":${listed(operations)},"aliases":${listed(aliases)},"failurePlan":${plan},"shapes":${listed(shapes)}}\n`;
+    return `{"operations":${listed(operations)},"aliases":${listed(aliases)},"roles":${listed(roles)},"shapes":${listed(shapes)}}\n`;
 }
 
 export function main(): void {
