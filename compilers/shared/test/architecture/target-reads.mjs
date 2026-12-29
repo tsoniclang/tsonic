@@ -233,13 +233,14 @@ allow(
     `Host Device Domain Ordinary Task SequenceBody AsyncSequence ConstructorBody Form Definition Result
     Executor Environment Implicit ReturnConvention Signature DispatchSlot Callable Target
     CallbackSupplier Invocation Statement Forward Submissions Expression Storage Binding TaskLoss
-    SelectedBody`,
+    SelectedBody Emission Signal Disposition signalCompleted signalFailed signalLeft signalYes signalNo
+    signalExhausted signalClosed signalReplacement writtenSignal nativeSignal impossibleSignal`,
 );
 allow(
     "program/targets/control/cleanup",
     `PassOn EnterCleanup Handler Failure NoWork OrderedStart GeneralRef StepRef Arrive Entry Guarded
     EndValue InstallValue EndRange EndOffer ReleaseStorage End Install Work Action Step InitialFlag
-    OrderedEnd Ordered General Region Cleanup`,
+    OrderedEnd Ordered General Region Cleanup NativeGroup`,
 );
 
 allow("program/rows/program", "Assembly Program SourceSite");
@@ -304,6 +305,9 @@ const fields = new Map([
     ["LoanFlow", words("crossings")],
     ["Assembly", words("program")],
     ["Selection", words("facts body")],
+    ["Emission", words("handle check")],
+    ["Signal", words("")],
+    ["Disposition", words("")],
     ["Dispatch", words("count callable callableCount supplierType seenType")],
     ["CallableLink", words("type supplier")],
     ["Supply", words("at repeated")],
@@ -674,6 +678,7 @@ function checkMember(checker, node, expr, key, fail) {
         } else if (
             declared &&
             ts.isMethodDeclaration(declared) &&
+            !(path === "program/targets/control/bodies" && name === "Emission" && key === "handle") &&
             declared.parameters.some(p => p.name.getText() === "this" && p.type?.getText().startsWith("mut<"))
         ) {
             fail(node, "write through " + label);

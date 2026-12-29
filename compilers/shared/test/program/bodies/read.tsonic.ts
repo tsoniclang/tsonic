@@ -7,6 +7,19 @@ import { type List, appendRow, createList, rowAt, rowCount } from "../../../src/
 import type { Assembly } from "../../../src/program/rows/program.js";
 import {
     type Binding,
+    type Emission,
+    type Signal,
+    signalCompleted,
+    signalFailed,
+    signalLeft,
+    signalYes,
+    signalNo,
+    signalExhausted,
+    signalClosed,
+    signalReplacement,
+    writtenSignal,
+    nativeSignal,
+    impossibleSignal,
     type Expression,
     Host,
     type SelectedBody,
@@ -112,6 +125,59 @@ export function eventIndex(event: Event, active: Context): uint32 {
 
 export function nativeGroups(cleanup: Cleanup, event: Event): List<NativeGroup> {
     return cleanup.nativeGroups(event);
+}
+
+export function openEmission(body: SelectedBody): Emission {
+    return body.emission();
+}
+
+function emissionSignal(name: string): Signal {
+    if (name === "completed") {
+        return signalCompleted;
+    }
+    if (name === "failed") {
+        return signalFailed;
+    }
+    if (name === "left") {
+        return signalLeft;
+    }
+    if (name === "yes") {
+        return signalYes;
+    }
+    if (name === "no") {
+        return signalNo;
+    }
+    if (name === "exhausted") {
+        return signalExhausted;
+    }
+    if (name === "closed") {
+        return signalClosed;
+    }
+    if (name === "replacement") {
+        return signalReplacement;
+    }
+    throw new Error("Unknown test signal");
+}
+
+export function emissionHandle(
+    record: mut<Emission>,
+    event: Event,
+    index: uint32,
+    group: NativeGroup | null,
+    name: string,
+    how: string,
+): void {
+    const signal = emissionSignal(name);
+    const disposition = how === "written" ? writtenSignal : how === "native" ? nativeSignal : impossibleSignal;
+    if (group !== null) {
+        record.handle(event, group, signal, disposition);
+    } else {
+        record.handle(event, index, signal, disposition);
+    }
+}
+
+export function checkEmission(record: Emission): void {
+    record.check();
 }
 
 export function textCleanup(body: SelectedBody): Cleanup {
