@@ -17,7 +17,7 @@ import {
     ScopeRef,
     StatementRef,
 } from "../core/bodies/structure.js";
-import { Coalesce, Conditional, Construct, FieldGroup, Read, ShortCircuit } from "../core/bodies/expressions.js";
+import { Coalesce, Conditional, Construct, FieldGroup, Read, ShortCircuit, Start } from "../core/bodies/expressions.js";
 import {
     Branch,
     Choose,
@@ -204,6 +204,18 @@ export class Retained {
             if (is<ExpressionRef>(node)) {
                 checked(this.owner, node, values.count());
                 mark(values, node.position, state);
+                if (state === 2) {
+                    // The linked transfer was visited and erased. Keep its operand
+                    // only if the walk from the root reaches this expression.
+                    const op: borrow<ExpressionKind<Child, Target, Pause> | OpenScalar | OpenQuotation> = rowAt(
+                        source.expressions,
+                        node.position,
+                    ).kind;
+                    if (is<Start<Child>>(op) && op.task.take.phase === point.phase) {
+                        const result = checked(this.owner, op.task.expression, values.count());
+                        this.expressions.replace(node.position, result + 2);
+                    }
+                }
             } else {
                 checked(this.owner, node, blocks.count());
                 mark(blocks, node.position, state);
@@ -234,10 +246,15 @@ export class Retained {
             this.statements.replace(id.position, 1);
         } else {
             checked(this.owner, id, this.expressions.count());
-            if (this.expressions.at(id.position) !== 0) {
+            const next = resolve(this.expressions, id.position);
+            if (this.expressions.at(next) !== 0) {
                 return;
             }
-            this.expressions.replace(id.position, 1);
+            this.expressions.replace(next, 1);
+            if (next !== id.position) {
+                appendRow<Occurrence>(waiting, new ExpressionRef(this.owner, next));
+                return;
+            }
         }
         appendRow(waiting, id);
     }
