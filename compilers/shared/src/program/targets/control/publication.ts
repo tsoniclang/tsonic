@@ -381,6 +381,31 @@ function construct(view: Observations, value: Construct<Child>): Construct<Use> 
     return new Construct<Use>(binding(view, value.receiver), move(parts), view.point(value.complete));
 }
 
+// The device checker has already followed the single definition and
+// whole transfers. Only the checked argument receives that identity.
+function deviceText(view: Observations, id: ExpressionRef): Literal | null {
+    if (!is<Device>(view.domain)) {
+        return null;
+    }
+    const parent = view.points.parent(id);
+    if (!is<ExpressionRef>(parent)) {
+        return null;
+    }
+    const tree = view.code.body.structure();
+    const kind: borrow<SourceExpression> = rowAt(tree.expressions, parent.position).kind;
+    if (!is<InvocationNode<Child, ProofTarget>>(kind) || view.points.count(kind.invoke) !== 1) {
+        return null;
+    }
+    const count = rowCount(kind.inputs);
+    if (count === 0 || rowAt(kind.inputs, count - 1).expression.position !== id.position) {
+        return null;
+    }
+    const index = view.selected.kernels.devices.at(view.selectedNumber);
+    const device = rowAt(view.program.kernels.devices, index.position);
+    const constant = device.checks.literal(view.points.operation(kind.invoke, 0));
+    return constant === null ? null : new Literal(constant);
+}
+
 function expression(
     exits: Departures,
     id: ExpressionRef,
@@ -390,6 +415,10 @@ function expression(
     const view: borrow<Observations> = exits.view;
     if (is<OpenQuotation | OpenScalar>(op)) {
         return null;
+    }
+    const text = deviceText(view, id);
+    if (text !== null) {
+        return text;
     }
     if (is<Literal>(op)) {
         return new Literal(op.constant);
