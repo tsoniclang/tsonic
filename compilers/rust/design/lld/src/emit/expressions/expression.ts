@@ -28,7 +28,7 @@ import type {
 } from "@core/bodies/expressions";
 import type { Arm } from "@core/bodies/statements";
 import type { ExpressionRef, Point } from "@core/bodies/structure";
-import type { mut } from "@platform/core";
+import type { mut, uint32 } from "@platform/core";
 import type { Invocation } from "@program/targets/control/bodies";
 import type { Suspension, Use } from "@program/targets/control/events";
 import type { ExpressionId, Frame } from "../frame/frame.js";
