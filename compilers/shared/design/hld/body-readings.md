@@ -26,7 +26,7 @@ Use the [positive element sum](body-examples.md#2-a-loop). Read the following va
 | --- | --- |
 | Selected body | Ordinary, parameters [xs], result int32, fails false, initial null. Root children [declare, traverse, return]. |
 | Declare | Binding total, mutable true, int32. Initial Literal 0. Scope has no cleanup. |
-| Traversal | Source Read xs, Lend, readPassing. Protocol Elements with index null. Item x is an int32 value. Read deliver.sourceUnchanged true, deliver.access CopyValue and deliver.point for the acquisition event. No wait and no close. Continue goes to request, exhaustion to the statement after traversal. |
+| Traversal | Source Read xs, Lend, readPassing. Protocol Elements with index null. Item x is a read loan of int32. Read deliver.sourceUnchanged true, deliver.access Lend and deliver.point for the acquisition event. The item has Storage.addressRequired and Storage.escapes both false. No wait and no close. Continue goes to request, exhaustion to the statement after traversal. |
 | Branch | Compare with relationGreater, signed int32, CopyValue x and Literal 0. Yes enters update. No else. |
 | Update | SelectOnly total, old read at old, CopyValue x at right, numeric addition on signed 32-bit integers with modeWrapping at compute. Replacement and installation have no work. |
 | ReturnValue | CopyValue total, last true, return to Finish. No save, cell or selector for any of the scalar reads. |
@@ -34,7 +34,7 @@ Use the [positive element sum](body-examples.md#2-a-loop). Read the following va
 ```text
 Rust writer
   emit let mut total = 0i32                       // Declare, binding.type and mutable
-  emit for &x in xs                               // Elements, read source, value item, no index
+  emit for &x in xs                               // Elements, stable read loan represented by value, no index
     emit if x > 0                                 // Compare and Branch.yes
       emit total = total.wrapping_add(x)          // Update.operation.policy
   emit total                                      // native tail result
@@ -47,7 +47,7 @@ C# writer
   emit return total
 ```
 
-Both read sourceUnchanged before using a native iterator that requires stability. Neither writer inspects the loop body to decide whether the index is needed. If the index is present, the same visit binds it. If the access is a loan, copying a value into the item would be wrong.
+Both writers use sourceUnchanged to check iterator stability. The comparison and addition copy the observed integer. The item needs neither an address nor an escaping loan, so the native binding can hold that integer. Returning a loan of the same element would require keeping its backing. Elements.index alone determines whether this visit also binds an index.
 
 ## 2. Two arguments
 

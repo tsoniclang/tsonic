@@ -4,6 +4,7 @@
  */
 
 import { design } from "../../design.js";
+import type { Pause } from "../../core/bodies/links.js";
 import type { Taken } from "../../core/storage/place.js";
 import type { SlotId } from "../../core/storage/slot.js";
 import type { mut } from "../../platform/core.js";
@@ -31,7 +32,7 @@ export function own(frame: mut<Frame>, locals: Locals): void {
  * Keep the task child and its suspend, resume and close points. Immediate
  * delivery and resumed delivery continue after the same evaluated prefix.
  */
-export function wait(frame: mut<Frame>, row: TypedExpression, task: Taken | null): SlotId | null {
+export function wait(frame: mut<Frame>, row: TypedExpression, task: Taken | null, waiting: Pause): SlotId | null {
     design();
 }
 
@@ -39,6 +40,6 @@ export function wait(frame: mut<Frame>, row: TypedExpression, task: Taken | null
  * Attach the offered child to its transfer and pause. The producer retains
  * the offer until acceptance, including on failed delivery and close.
  */
-export function give(frame: mut<Frame>, rows: TypedRows, node: NodeId, action: Yielding, given: Taken | null): void {
+export function give(frame: mut<Frame>, rows: TypedRows, node: NodeId, action: Yielding, given: Taken | null): Pause {
     design();
 }

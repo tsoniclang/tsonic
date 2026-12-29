@@ -52,6 +52,14 @@ export class Occurrences {
     }
 
     /** [lld]
+     * A checked element and its proof Bound use this one phase on the
+     * current access. Allocate it on first demand, including a static bound.
+     */
+    bounds(this: mut<Occurrences>, builder: mut<Builder>): Point {
+        design();
+    }
+
+    /** [lld]
      * Attach the next result at the exact point where the parent accepts it.
      * For a selecting test the decision may be that point. A place selection,
      * observation or conversion on the child need not be its parent's take.

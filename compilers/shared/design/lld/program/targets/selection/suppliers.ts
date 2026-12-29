@@ -40,6 +40,11 @@ export class Suppliers {
         design();
     }
 
+    /** [lld]
+     * Return an empty list for proved absence and null for unknown supply.
+     * A single unresolved alternative makes the entire input unresolved.
+     * Keep operation and capture evidence private to shared.
+     */
     input(
         program: Program,
         selection: Facts,

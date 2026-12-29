@@ -3,6 +3,7 @@
  * Excludes: Selection of a source arm
  */
 
+import type { Point } from "../../core/bodies/structure.js";
 import { design } from "../../design.js";
 import type { PlaceId, Taken } from "../../core/storage/place.js";
 import { type mut } from "../../platform/core.js";
@@ -29,7 +30,13 @@ export function widen(
 }
 
 /** [lld] Keep the selected type set and the observed subject of this type test. */
-export function test(frame: mut<Frame>, subject: TypedExpression, check: Tested, place: PlaceId): Taken {
+export function test(
+    frame: mut<Frame>,
+    subject: TypedExpression,
+    check: Tested,
+    place: PlaceId,
+    observation: Point,
+): Taken {
     design();
 }
 
