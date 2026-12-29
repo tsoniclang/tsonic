@@ -30,7 +30,7 @@ for (const exposed of [false, true]) {
             `
 ${heap}
 fn main() {
-    tsonic_runtime::start::enter(|| {
+    library::case_driver::finish(async {
         let before = heap::REQUESTED.load(Relaxed);
         assert_eq!(library::read(4, false)?, 4321);
         assert_eq!(library::read(4, true)?, 4);
@@ -71,7 +71,7 @@ test("recursive changed items keep a finite Rust consumer type", () => {
         project,
         `
 fn main() {
-    tsonic_runtime::start::enter(|| {
+    library::case_driver::finish(async {
         assert_eq!(library::read(7)?, 8);
         Ok(())
     }).unwrap();
@@ -104,7 +104,7 @@ test("an infallible async advance still routes close through finally", () => {
         project,
         `
 fn main() {
-    tsonic_runtime::start::finish(async {
+    library::case_driver::finish(async {
         let value = library::sum()?.wait().await;
         assert!(matches!(value, tsonic_runtime::task::Delivery::Delivered(2)));
         Ok(())
@@ -129,7 +129,7 @@ test("an early return routes release failure to the catch enclosing the released
         `
 use tsonic_runtime::{fault, Owned, TryRelease, task::Delivery::*, sequence::async_sequence};
 fn main() {
-    tsonic_runtime::start::finish(async {
+    library::case_driver::finish(async {
         for stop in [true, false] {
             let stream = async_sequence(|items| async move {
                 if let Closed(_) = items.start().await {
@@ -206,7 +206,7 @@ export function retry(n: int32): int32 {
         project,
         `
 fn main() {
-    tsonic_runtime::start::enter(|| {
+    library::case_driver::finish(async {
         assert_eq!(library::retry(0)?, 0);
         assert_eq!(library::retry(7)?, 7);
         assert_eq!(library::retry(-1).unwrap_err().message().as_str(), "close");
@@ -240,7 +240,7 @@ test("a conditional yield uses the same producer from inside and outside the mod
         `
 ${heap}
 fn main() {
-    tsonic_runtime::start::enter(|| {
+    library::case_driver::finish(async {
         let before = heap::REQUESTED.load(Relaxed);
         assert_eq!(library::sum(1000)?, 332667);
         assert_eq!(heap::REQUESTED.load(Relaxed), before);
@@ -300,7 +300,7 @@ export async function run(bad: boolean): Task<int32> {
         project,
         `
 fn main() {
-    tsonic_runtime::start::finish(async {
+    library::case_driver::finish(async {
         for (bad, expected) in [(false, 4), (true, 5)] {
             let value = library::run(bad)?.wait().await;
             assert!(matches!(value, tsonic_runtime::task::Delivery::Delivered(n) if n == expected));
@@ -336,7 +336,7 @@ test("direct traversal keeps both yields and a failing finalizer at early close"
         project,
         `
 fn main() {
-    tsonic_runtime::start::enter(|| {
+    library::case_driver::finish(async {
         for stop in [true, false] {
             for fail in [true, false] {
                 let n = if stop { 7 } else { 18 };
@@ -403,7 +403,7 @@ import { drop } from "lang:classes";
         project,
         `
 fn main() {
-    tsonic_runtime::start::enter(|| {
+    library::case_driver::finish(async {
         assert_eq!(library::run(0, false)?, 123);
         assert_eq!(library::run(0, true)?, 1235);
         assert_eq!(library::run(1, false)?, 26);
@@ -443,7 +443,7 @@ test("a consuming round relays only an unchanged item and continues at the first
 use std::cell::Cell;
 use tsonic_runtime::{Owned, TryRelease, sequence::{sequence, Advance}, task::Delivery::*};
 fn main() {
-    tsonic_runtime::start::enter(|| {
+    library::case_driver::finish(async {
         for changed in [false, true] {
             for (stop, fail) in [(false, false), (true, false), (true, true)] {
                 let events = std::rc::Rc::new(Cell::new(0));
@@ -495,7 +495,7 @@ test("a nested immediate task delivers once at each await including failure", ()
         project,
         `
 fn main() {
-    tsonic_runtime::start::finish(async {
+    library::case_driver::finish(async {
         for (bad, expected) in [(false, 4), (true, 5)] {
             let result = library::run(bad)?.wait().await;
             assert!(matches!(result, tsonic_runtime::task::Delivery::Delivered(n) if n == expected));

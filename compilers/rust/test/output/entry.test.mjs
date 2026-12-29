@@ -1,6 +1,6 @@
 import { emitText } from "./source.mjs";
 import { caseApi } from "../support/adapter.mjs";
-import { emitClient } from "../support/boundary/frame.mjs";
+import { emitClient, frameModule } from "../support/boundary/frame.mjs";
 import { temporaryDirectory } from "../support/temporary.mjs";
 import * as api from "@tsonic/rust";
 import { sourceProject } from "../support/adapter.mjs";
@@ -81,7 +81,7 @@ impl Sink for Value {
     fn end(self: Box<Self>) -> Result<(), Failure> { Ok(()) }
 }
 fn main() -> std::process::ExitCode {
-    tsonic_runtime::start::run(|| {
+    tsonic_runtime::start::plain(|| {
         let input = Row::new(41);
         let output: Label = library::weigh(&input);
         assert_eq!(*output.get_grams(), 41);
@@ -323,7 +323,7 @@ test("an exported task finishes its initial read at call and stays on its loop t
     for (const file of project.files) {
         const path = join(dir, file.path);
         mkdirSync(dirname(path), { recursive: true });
-        writeFileSync(path, file.text);
+        writeFileSync(path, file.text + (file.path === "lib.rs" && !project.frame ? frameModule : ""));
     }
     writeFileSync(
         join(dir, "Cargo.toml"),
@@ -348,8 +348,7 @@ tsonic_runtime = { path = ${JSON.stringify(runtime)} }
         `
 fn main() {
     let s = tsonic_runtime::Text::from("a😀");
-    assert!(exports::bytes(&s).is_err());
-    tsonic_runtime::start::finish(async {
+    exports::case_driver::finish(async {
         use tsonic_runtime::task::Delivery;
         assert!(matches!(exports::bytes(&s)?.wait().await, Delivery::Delivered(5)));
         Ok(())
@@ -361,7 +360,7 @@ fn main() {
     const released = client(
         `
 fn main() {
-    tsonic_runtime::start::finish(async {
+    exports::case_driver::finish(async {
         use tsonic_runtime::task::Delivery;
         let handle = { let s = tsonic_runtime::Text::from("local"); exports::bytes(&s)? };
         assert!(matches!(handle.wait().await, Delivery::Delivered(5)));
@@ -654,7 +653,7 @@ impl Part for Value {
     fn end(self: Box<Self>) -> Result<(), Failure> { Ok(()) }
 }
 fn main() {
-    tsonic_runtime::start::enter(|| {
+    library::case_driver::finish(async {
         assert_eq!(library::read(&Value)?, 41);
         assert_eq!(library::run()?, 2);
         Ok(())

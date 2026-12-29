@@ -24,6 +24,15 @@ export function links(request, options) {
         api.linkValue(options, "task", 1);
         api.linkValue(options, "same", 0);
     }
+    // The retention control forwards its owned input unchanged.
+    const forward = functions.find(
+        site =>
+            site.id === "entry#foreign" ||
+            (site.instance === "app" && site.source === "entry" && site.name === "foreign"),
+    );
+    if (forward) {
+        api.linkFunction(options, forward.id, "native", "./boundary.mjs", "named", "same");
+    }
     const native = functions.filter(
         site => site.id.startsWith("boundary#") || (site.instance === "app" && site.source === "boundary"),
     );
@@ -45,7 +54,7 @@ export function links(request, options) {
             symbol,
         );
     }
-    return native.length !== 0;
+    return forward !== undefined || native.length !== 0;
 }
 
 export async function emit(program, root, names) {

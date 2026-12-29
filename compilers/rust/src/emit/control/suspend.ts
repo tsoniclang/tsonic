@@ -19,7 +19,6 @@ import type { InstanceKey } from "@core/storage/key";
 import type { Slot } from "@core/storage/slot";
 import { Error, is, move, type borrow, type mut, type uint32 } from "@platform/core";
 import type { Program } from "@program/rows/program";
-import { placeText } from "../frame/link.js";
 import { taken } from "../slots/operand.js";
 import { Launch } from "../../tree/expression.js";
 import {
@@ -54,10 +53,11 @@ export function launch(
     const selected: borrow<Selection> = ending.frame.layout.selection;
     const body = ending.frame.uses.body;
     const action = startCall(tree, ending, program, id, statement);
-    if (!tree.installed || !selected.index.retainsTask(body, id) || !is<Assign>(action)) {
+    if (!selected.index.retainsTask(body, id) || !is<Assign>(action)) {
         return action;
     }
-    const retained = new Launch(action.value, placeText(program, row.origin), 0, "retain", null);
+    tree.usage.invoke("crate::tsonic_driver::retain");
+    const retained = new Launch(action.value, 0, "retain", null);
     return new Assign(action.target, tree.expressions.add(retained));
 }
 
@@ -94,7 +94,7 @@ function startCall(
     if (local > 1) {
         return new PinnedFrame(statement.target, statement.value, release, local);
     }
-    const task = new Launch(statement.value, placeText(program, row.origin), release, "start", null);
+    const task = new Launch(statement.value, release, "start", null);
     return new Assign(statement.target, tree.expressions.add(task));
 }
 
@@ -235,5 +235,5 @@ export function detach(tree: mut<Tree>, ending: Ending, program: Program, id: Op
     if (value === null) {
         return null;
     }
-    return new Evaluate(tree.expressions.add(new Launch(value, placeText(program, row.origin), 0, "detach", null)));
+    return new Evaluate(tree.expressions.add(new Launch(value, 0, "detach", null)));
 }

@@ -144,7 +144,7 @@ function line(group, entry) {
     if (turns[name] !== undefined) {
         const expected = turns[name];
         const drive = call => `|| {
-            let sum = tsonic_runtime::start::finish(async { Ok(${call}) }).unwrap();
+            let sum = frame::finish(async { Ok(${call}) }).unwrap();
             assert_eq!(generated::clock::take_turns(), ${expected});
             assert_eq!(sum, 3333266667i64);
             sum
@@ -198,12 +198,13 @@ lto = "off"
         `#![allow(dead_code, unused_variables)]
 #[path = ${JSON.stringify(file(group + "/hand.rs"))}] mod hand;
 #[path = ${JSON.stringify(file("measure.rs"))}] mod measure;
+${group === "waits" ? `#[path = ${JSON.stringify(file("../support/boundary/frame.rs"))}] mod frame;` : ""}
 #[cfg(feature = "allocations")]
 #[path = ${JSON.stringify(file("../support/heap.rs"))}] mod heap;
 use std::hint::black_box;
 use tsonic_runtime::Text;
 fn main() {
-    tsonic_runtime::start::enter(|| { compare(); Ok(()) }).unwrap();
+    compare();
 ${project.manifest.exports
     .filter(e => turns[e.name] !== undefined)
     .map(e => emit(group, e))
@@ -299,9 +300,9 @@ for (const group of Object.keys(pairs)) {
 test("the nested async frame stays within 1.5 times the handwritten frame", context => {
     const project = compile("waits", ["nested"]);
     // The public Result<Task<_>, _> contains a handle. Inspect the future
-    // passed to begin before the runtime pins and polls it.
+    // passed to started before the runtime pins and polls it.
     const root = project.files.find(file => file.path === "lib.rs");
-    const maker = root.text.match(/task::begin\((crate::\w+::\w+)\(a0\),/);
+    const maker = root.text.match(/task::started\((crate::\w+::\w+)\(a0\),/);
     assert.ok(maker, root.text);
     root.text += `\npub fn frame_size(n: i32) -> usize { std::mem::size_of_val(&${maker[1]}(n)) }\n`;
     const folder = client("waits", project, (_, entry) => {

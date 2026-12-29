@@ -48,6 +48,25 @@
           ]
         }
       ]
+    },
+    {
+      "rule": "A closed word must fit an atomic width even when it is a private field of a generic class",
+      "cases": [
+        {
+          "name": "closed-word",
+          "library": true,
+          "refused": [
+            {
+              "code": "RESOURCE01",
+              "at": "run",
+              "start": 216,
+              "end": 219,
+              "related": [],
+              "reason": "A word requires an integer, boolean or native pointer."
+            }
+          ]
+        }
+      ]
     }
   ]
 }

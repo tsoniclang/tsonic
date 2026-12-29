@@ -123,6 +123,11 @@ export class Bodies {
                 return false;
             }
             this.blame(key, before, reports);
+            // A failed projection can leave some of the caller's layouts without loan positions.
+            // Collect other requests, but do not publish or verify an incomplete group.
+            if (bodies === null) {
+                sound = false;
+            }
             this.pending.add(first, move(bodies));
         }
         return sound;

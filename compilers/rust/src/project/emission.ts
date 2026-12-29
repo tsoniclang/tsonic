@@ -113,7 +113,6 @@ export function emitSelected(program: Program, options: RustOptions, output: mut
     let files = createList<RustFile>();
     let manifest = new RustManifest(program.main !== null, createList<string>(), createList<RustExport>());
     let root = new Tree();
-    root.installed = selection.driver.executor !== null;
     const missingDriver = driverCalls(root, new Forms(program, layout));
     if (missingDriver !== null) {
         return refused(missingDriver);

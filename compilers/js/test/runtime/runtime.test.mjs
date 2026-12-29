@@ -57,7 +57,6 @@ test("the catalog lists every function and every import of the files", async () 
                 "library.mjs": ["closeInputs", "closeWait"],
                 "fault.mjs": ["order"],
                 "round.mjs": ["expandBFloat", "packBFloat"],
-                "bytes.mjs": ["reserveBytes"],
             }[name] ?? [];
         assert.deepEqual(
             [...functions, ...internal].sort(),

@@ -107,7 +107,7 @@ function routine(out: mut<Writer>, tree: Tree, row: Routine): void {
     if (row.effects.yields) {
         producer(out, tree, row);
     } else {
-        out.text(row.holdsExecutor ? " { let ts0_executor = &ts0_executor; " : " ");
+        out.text(row.holdsExecutor ? " { #[allow(unused_variables)] let ts0_executor = &ts0_executor; " : " ");
         block(out, tree, row.body);
         if (row.holdsExecutor) {
             out.text(" }");
@@ -354,7 +354,6 @@ function exported(out: mut<Writer>, tree: Tree, item: Export, name: string): voi
         return;
     }
     const gate = row.gate;
-    const site = gate.site;
     const fails = gate.waits || row.fails;
     functionSpelling(out, name);
     out.text("pub fn ");
@@ -392,13 +391,8 @@ function exported(out: mut<Writer>, tree: Tree, item: Export, name: string): voi
         out.text(", tsonic_runtime::Failure>");
     }
     out.text(" { ");
-    if (site !== null) {
-        out.text("tsonic_runtime::start::require(");
-        quote(out, site);
-        out.text(")?; ");
-    }
     if (gate.waits) {
-        out.text(site === null ? "tsonic_runtime::task::started(" : "tsonic_runtime::task::begin(");
+        out.text("tsonic_runtime::task::started(");
     } else {
         out.text("let result = ");
     }
@@ -410,7 +404,7 @@ function exported(out: mut<Writer>, tree: Tree, item: Export, name: string): voi
         out.text(" }");
     }
     if (gate.waits) {
-        taskResult(out, gate.release, site, site === null);
+        taskResult(out, gate.release, false);
         out.text(" }");
         return;
     }

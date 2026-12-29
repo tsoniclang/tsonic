@@ -25,7 +25,7 @@ export function checkClient(project, body) {
 fn main() {
     #[allow(unused_imports)]
     use tsonic_runtime::Text;
-    tsonic_runtime::start::finish(async {
+    library::case_driver::finish(async {
         ${body}
         Ok(())
     }).unwrap();
