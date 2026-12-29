@@ -165,7 +165,7 @@ An edge goes from a loan to what comes from it. It says three things.
 
 `same` says that the edge gives on the very same loan: what a program does through the loan at the end, it does to what the loan at the beginning refers to, as a whole. Without `same` a new loan begins at the edge, of the place or of a part. Then a write to the whole of the new loan is only a change of a part of the old one.
 
-`place` is the place that a `Borrow` or the plan of a release in a body lends: the body, the place, and `steps`, the number of the last steps of the place that belong to the edge. Count from the origin node of the loan. A `TargetStep` reaches the referent that the node already denotes, so count only the steps after it. A guard node denotes the loan of the mutex, so count the guard payload step itself and the steps after it. Use the last such starting point in the place. With neither, count all steps. Such an edge is never `same`, also if the place is a whole variable, because the loan begins there.
+`place` records the body and place lent by a `Borrow` or a release plan, and `steps` counts the final steps belonging to the edge. The last `TargetStep` reaches the referent that the origin node already denotes. Count only the steps after it. If there is no `TargetStep`, count all steps. The loan begins here, so this edge is never `same`, even for a whole variable.
 
 An edge without a place comes from an operation that names no place. It is `same`, or it leads to a part:
 
@@ -180,7 +180,8 @@ An edge without a place comes from an operation that names no place. It is `same
 | `InterfaceBuild` with a loan | the slot with the result | `view` | `same` |
 | a function that is a value; a class behind an interface | its inputs and its result | those of the type or of the interface | `same`, in both directions |
 | a class behind an interface | `view` | the receiver of each function | `same` |
-| a collection call that releases elements | the collection | `released` of the collection type | `same`, once at the call. Its `EndRemaining(Range)` performs this disposal and introduces no second loan. |
+| a list call that releases elements | the list | `released` of the list type | `same`, once at the call. Its `EndRemaining(Range)` performs this disposal and introduces no second loan. |
+| `Storage.End` of a live slot | the block | `released` of the element type | a part, once at the call. Ending the empty block releases no element. |
 | `EndRemaining(Whole)` or `Lose` of an owned value | the source or pending result slot | `released` of its type | a part |
 | the hook of a type | `released` | the receiver of the hook | `same` |
 | a machine projection | input zero (slice source, block or cell) | the slot with the result | a part |
@@ -211,7 +212,9 @@ For each operation project checked origin, access, capture, retention and result
 
 `InterfaceBuild` with a value that is no loan makes no edge, because nothing is lent: the value of the interface has its object itself from then on. `owned(view)` says that there is at least one such value. A borrowed object reaches the view through the result slot of its own `InterfaceBuild` so the origin of that slot is available to later operations. A `view` is one node for all values of its interface and can have both: in `send(d, p); const other: Pick = new Reader();` the first value of `Pick` is a loan of `d`, and the second has its object itself. So a backend that asks what a view can show takes what the edges say and what `owned` says together, and never one instead of the other. A function of the interface gets the object in both cases as one that is lent.
 
-`crosses` is true if the edge goes into another object: a field of a `@reference` object, an element of a list, a value of a map, or the value in a `Arc` or in a guard. A field, an element of an array, an element of a slice and an arm stay in the same object. The part of a list or a map crosses, that of an array or a slice does not. An edge that is `same` never crosses. A target that stores an array apart from its owner adds its own edges to those that cross.
+An edge crosses when the value lies in a different object from its owner. Set `crosses` for a field of an `@reference` object, an element of a list, a slot in the allocation owned by a `Block` and an object owned by an interface value. For a field common to several alternatives, count a crossing if any of the alternatives stores the field in an `@reference` object.
+
+An ordinary value field, an array or slice element, a union arm and the inline payload of an `UnsafeCell` stay in the same object. Use the same rule for projections and releases. A block slot crosses on `read`, `edit` and `end`. A cell payload stays inline on `exclusive`, `access`, `inspect` and release. An edge marked `same` never crosses. A target that stores an array apart from its owner adds its own crossing for that storage.
 
 `towardsOrigins(marks, stops)` spreads marks from each use to its origins. It skips an edge marked in `stops`. `crossings()` is the usual start for `stops`. The loan test follows the outgoing edges of a node to compare the set of uses with the inverse of the origin relation.
 
