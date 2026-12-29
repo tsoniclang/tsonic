@@ -1,5 +1,7 @@
 /** [lld]
- * Owns: reading the operations, function types, interfaces and releases of a program for the edges and uses
+ * Owns: reading the operations, function types, interfaces and releases of a program for the edges and uses.
+ * Unpack transfers each borrowed field's loan unchanged to its own result slot in layout order.
+ * Include the slots for fields that the pattern leaves unnamed.
  */
 
 import { design } from "../../design.js";

@@ -493,3 +493,15 @@ An empty wrapper has no remaining duty. Captures held by native code obey the sa
 | `Retained.PlaceId` | `p.x` | project on checked actions and flags | `drop(a.x)` |
 | `Retained.RemainingPartsId` | `xs.clear()` | project on checked actions and flags | `tail.rev()` |
 | `Retained.ActionId` | `x=y` | project on checked actions and flags | `x.try_release()` |
+
+### Recursive typed jobs and cells
+
+If a stored consuming job can own another job of the same release group, its typed enum participates in the
+group walk. Give its bound environments, including leaf captures, the same step convention. The step takes
+the enum once. A bound variant transfers its environment to the existing work stack, which keeps its allocation
+alive through the last child. A recursive supplier joins that walk. A plain or spent variant has no captured
+work. Keep the executor, reverse capture order and failure precedence of the enclosing walk. A chain of jobs
+must use bounded native stack even when discarded without invocation.
+
+The sole owner of an UnsafeCell releases its payload through safe `into_inner`, preserving the selected Release,
+TryRelease or executor-taking form. This grants no access through a shared reference and no thread capability.

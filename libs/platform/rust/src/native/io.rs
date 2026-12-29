@@ -21,8 +21,10 @@ impl Endpoint {
         let handle = self.0.lock().unwrap_or_else(|e| e.into_inner());
         handle.as_ref().cloned().map(Lease).ok_or_else(closed)
     }
+}
 
-    pub fn same(&self, other: &Self) -> bool { Arc::ptr_eq(&self.0, &other.0) }
+impl PartialEq for Endpoint {
+    fn eq(&self, other: &Self) -> bool { Arc::ptr_eq(&self.0, &other.0) }
 }
 
 fn closed() -> io::Error { io::Error::from_raw_os_error(libc::EBADF) }
@@ -54,4 +56,24 @@ pub fn close(port: &Endpoint) -> io::Result<()> {
     let owner = port.0.lock().unwrap_or_else(|e| e.into_inner()).take();
     drop(owner.ok_or_else(closed)?);
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn identity_is_the_shared_registration_even_after_close() {
+        let first = standard(1).unwrap();
+        let copy = first.clone();
+        let second = standard(1).unwrap();
+        assert!(first == copy);
+        assert!(first != second);
+        close(&first).unwrap();
+        assert!(copy.acquire().is_err());
+        assert!(second.acquire().is_ok());
+        close(&second).unwrap();
+        assert!(first == copy);
+        assert!(first != second);
+    }
 }

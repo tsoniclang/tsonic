@@ -303,7 +303,7 @@ test("only the native invocation receives the UTF-8 premise", () => {
     const checked = api.checkSource(edgeProject(entry, edge, false));
     assert.ok(checked.program, JSON.stringify(checked.diagnostics));
     const options = api.createOptions();
-    api.linkFunction(options, "edge#textOf", "std::str::from_utf8_unchecked");
+    api.linkFunction(options, "edge#textOf", "alloc::str::from_utf8_unchecked");
     api.linkValue(options, "&");
     api.linkValue(options, "copy-str");
     api.linkNeeds(options, "none", null, null, "unsafe");
@@ -314,7 +314,8 @@ test("only the native invocation receives the UTF-8 premise", () => {
         text,
         /match \([^)]*,\) \{ \(input0,\) => \/\/ SAFETY: source caller acknowledges "The input is valid UTF-8\."/,
     );
-    assert.match(text, /unsafe \{ std::str::from_utf8_unchecked\(input0\) \}/);
+    assert.match(text, /extern crate alloc;/);
+    assert.match(text, /unsafe \{ alloc::str::from_utf8_unchecked\(input0\) \}/);
     assert.doesNotMatch(text, /pub use ts0_native_|unsafe fn external_/);
     const folder = application(project);
     const result = execute(folder, compile(folder, false), []);
@@ -410,16 +411,35 @@ function workerProject(worker = "worker") {
                 note(2);
             }
         }
-        function launch(work: owned<Work>): void {
+        ${
+            local
+                ? `
+        function chain(inner: owned<Job>): Job {
+            const wrapped: Job = move((): void => { inner(); });
+            return move(wrapped);
+        }`
+                : ""
+        }
+        function launch(work: owned<Work>, deep: boolean): void {
             const { run } = move(work);
-            submit(move(run));
+            ${
+                local
+                    ? `
+            let pending = move(run);
+            const count: uint32 = deep ? 50000 : 1;
+            for (let index: uint32 = 0; index < count; index += 1) {
+                pending = chain(move(pending));
+            }
+            submit(move(pending));`
+                    : "submit(move(run));"
+            }
         }
         export function run(fail: boolean): void {
             const ticket = new Ticket(fail);
             launch({ run: move((): void => {
                 note(1);
                 if (!ticket.fail) { throw new Error("call"); }
-            }) });
+            }) }, fail);
         }`,
     );
     const job = local
@@ -499,7 +519,7 @@ test("an ordinary native closure has no outcome path for a stored consuming job"
     assert.equal(diagnostic.code, "RUST_LINK");
 });
 
-test("a boxed action keeps its failure on invocation and releases its captures on discard", () => {
+test("a boxed action preserves failure and discards 50000 nested jobs on one release stack", () => {
     const { project, diagnostic } = workerProject("boxed-once");
     assert.equal(diagnostic, null, JSON.stringify(diagnostic));
     project.files.find(file => file.path === "lib.rs").text += `
@@ -524,7 +544,7 @@ use library::native::SEEN;
 use std::sync::atomic::Ordering::SeqCst;
 fn main() {
     SEEN.store(-10, SeqCst);
-    library::run(false).unwrap();
+    library::run(true).unwrap();
     assert_eq!(SEEN.load(SeqCst), -8);
     SEEN.store(0, SeqCst);
     assert_eq!(library::run(false).unwrap_err().message().as_str(), "call");
@@ -584,4 +604,42 @@ test("a bound on a type witness transfers no release duty until an owned value c
             assert.equal(diagnostic, null, mode);
         }
     }
+});
+
+test("a native Copy argument reads the value once and raw path segments keep their identity", () => {
+    const edge = [
+        nativeClass("Token", "Token implements Copy", { category: "value" }),
+        {
+            name: "peek",
+            id: "edge#peek",
+            text: "export declare function peek(item: Token): int32;",
+            facts: { fails: false, thread: "any", requires: "nothing", inputs: [{ escapes: "no" }] },
+        },
+    ];
+    const entry = input(
+        "entry",
+        'import { Token, peek } from "edge"; export function run(t: Token): int32 { return peek(t); }',
+    );
+    const checked = api.checkSource(edgeProject(entry, edge));
+    assert.ok(checked.program, JSON.stringify(checked.issue ?? checked.diagnostics));
+    const options = api.createOptions();
+    api.selectEntry(options, 0);
+    api.linkClass(options, "edge#Token", "crate::native::loop::Token");
+    api.linkTrait(options, "edge#Token", "core::marker::Copy");
+    api.linkFunction(options, "edge#peek", "crate::native::loop::match");
+    api.linkValue(options, "direct");
+    api.linkValue(options, "direct");
+    api.linkNeeds(options, "none", null, null, "safe");
+    const { project, diagnostic } = api.emitRust(checked.program, options);
+    assert.equal(diagnostic, null, JSON.stringify(diagnostic));
+    const root = project.files.find(file => file.path === "lib.rs");
+    assert.doesNotMatch(root.text, /extern crate alloc/);
+    root.text += `
+pub mod native {
+    pub mod r#loop {
+        #[derive(Clone, Copy)] pub struct Token(pub i32);
+        pub fn r#match(item: Token) -> i32 { item.0 }
+    }
+}`;
+    runClient(project, "fn main() { assert_eq!(library::run(&library::native::r#loop::Token(27)), 27); }");
 });

@@ -242,9 +242,26 @@ function supply(
             }
         }
     }
+    const external = program.external(key);
+    const count = external.signature.inputs.count;
+    const caller = external.rules.effects.needsExecutor;
+    if (caller && (link.conversions.len() !== count + 2 || link.conversions[count] !== "&")) {
+        const origin = siteOf(program, external.origin);
+        output.refuseAt(
+            origin.instance,
+            origin.source,
+            origin.start,
+            "RUST_LINK",
+            "The caller executor must be the last shared reference before the result",
+        );
+        return;
+    }
     linkApplication(options, program, key.position, link.path);
-    for (const value of link.conversions) {
-        linkValue(options, value);
+    // The adapter adds the caller's executor after the last declared input.
+    for (let input: uint32 = 0; input < link.conversions.len(); input += 1) {
+        if (!caller || input !== count) {
+            linkValue(options, link.conversions[input]);
+        }
     }
     linkNeeds(options, link.immediate, link.waits ? link.error : null, null, link.unsafe ? "unsafe" : "safe");
 }
