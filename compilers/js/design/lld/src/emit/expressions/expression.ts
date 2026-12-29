@@ -37,7 +37,7 @@ export function writeExpression(frame: mut<Frame>, source: Source, id: Expressio
     design();
 }
 
-/** [lld] Visit the expression once at this child position. Preserve the acquired result across a Read or Projection Acquire transfer before observation. Observe a fresh task call with no retained root on acquisition before subsequent work, without observing copies of an existing handle. Observe with the supplied access and activation, preserving selectors, saves and handoff. Materialize before any change or non-silent completion of the observation. SelectOnly never fetches the occupant. */
+/** [lld] Visit the expression once at this child position. Preserve the acquired result across a Read or Projection Acquire transfer before observation. Observe a fresh task call with no retained root on acquisition before subsequent work, without observing copies of an existing handle. Observe with the supplied access and activation, preserving selectors, saves and handoff. Materialize before any change or non-silent completion of the observation. SelectOnly never fetches the occupant. A never operand has only its evaluation and failure, with no produced home or key. */
 export function writeUse(frame: mut<Frame>, source: Source, use: Use): Stored {
     design();
 }
@@ -104,7 +104,7 @@ export function writePrefix(
     design();
 }
 
-/** [lld] Write the test once. Keep each value and any statements inside its own arm. Use the conditional operator where both arms fit. */
+/** [lld] Write the test once. Keep each value and any statements inside its own arm. Use the conditional operator where both arms fit. Reserve a companion if either evaluated arm can deliver a key. A never arm throws before any assignment. */
 export function writeConditional(
     frame: mut<Frame>,
     source: Source,
@@ -234,7 +234,7 @@ function callInput(frame: mut<Frame>, source: Source, invocation: Invocation, us
     design();
 }
 
-/** [lld] Deliver the already observed operand to the closed target type after its use or transfer convention. Adapt an arm to a tagged union at that operand, retaining a single evaluation and the selected location ABI. */
+/** [lld] Deliver the already observed operand to the closed target type after its use or transfer convention. Adapt an arm to a tagged union at that operand, retaining a single evaluation and the selected location ABI. A never expression has no value to convert. */
 export function writeAs(frame: mut<Frame>, source: Source, use: Use, target: TypeId, value: Stored): Stored {
     design();
 }
