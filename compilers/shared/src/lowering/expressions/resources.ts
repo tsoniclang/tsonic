@@ -1,3 +1,4 @@
+import { Call } from "../../core/operations/call.js";
 import { invocation, type Invoked } from "../frame/invocation.js";
 import { Check as CheckPhase, type Point } from "../../core/bodies/structure.js";
 import type { InstanceId } from "../../core/storage/key.js";
@@ -246,5 +247,5 @@ export function operate(
     const result = run === null ? null : resultOfExpression(frame, row.type, mode);
     const target = resourceTarget(call, call.operation.same(builtResize) ? frame.targets.resize(call.type) : null);
     const origin = new Origin(row.node, rows.acknowledged(id) ? roleAcknowledged : roleWritten);
-    return invocation(frame, origin, target, result, run, bounds);
+    return invocation(frame, origin, run === null ? target : new Call(result, target, run), bounds);
 }

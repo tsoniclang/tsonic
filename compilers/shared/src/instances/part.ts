@@ -66,7 +66,7 @@ import type { TypeId, TypeRow } from "../types/rows/type-rows.js";
 import { active } from "./active.js";
 import type { Kept } from "./retention/kept.js";
 import type { Question } from "./question.js";
-import { trim } from "./tidy.js";
+import { PredicateLiterals, tidy } from "./tidy.js";
 import { Uses } from "./retention/uses.js";
 
 // What a body calls, and where. The place is null for a function that is used as a value.
@@ -404,24 +404,6 @@ class Trimmed {
 }
 
 // What is left of each body, or null for an arrow that nothing builds any more.
-function predicateLiteral(
-    constants: Arena<Constant>,
-    range: Run<Constant, DirectRows>,
-    marks: mut<Uint32Vector>,
-    answer: boolean,
-): Id<Constant> {
-    for (let i: uint32 = 0; i < range.count; i += 1) {
-        const id = new Id<Constant>(range.first + i);
-        const literal = constants.at(id);
-        const flag = is<ScalarConstant>(literal) ? literal.value.booleanValue() : null;
-        if (flag !== null && flag === answer) {
-            marks.replace(i, 1);
-            return id;
-        }
-    }
-    throw new Error("Missing boolean constant for a retained predicate");
-}
-
 export class Selection {
     private bodies: List<Trimmed | null>;
     // Whether something is gone.
@@ -444,20 +426,14 @@ export class Selection {
         let arrows = new IdList<ClosureKey>();
         let references = new References();
         let marks = zeros(range.count);
-        let yes: Id<Constant> | null = null;
-        let no: Id<Constant> | null = null;
+        let literals = new PredicateLiterals();
         for (let i: uint32 = 0; i < codes.count(); i += 1) {
             const row: borrow<Trimmed | null> = rowAt(this.bodies, i);
             if (row === null) {
                 continue;
             }
-            if (yes === null && row.uses.retained().needsLiteral(true)) {
-                yes = predicateLiteral(constants, range, marks, true);
-            }
-            if (no === null && row.uses.retained().needsLiteral(false)) {
-                no = predicateLiteral(constants, range, marks, false);
-            }
-            const body = trim(codes.body(i), row.kept, row.uses, stamps, yes, no);
+            literals.require(row.uses, constants, range, marks);
+            const body = tidy(codes.body(i), row.kept, row.uses, stamps, literals);
             references.collect(body);
             let ways = new Ways();
             row.kept.project(codes.ways(i), ways);

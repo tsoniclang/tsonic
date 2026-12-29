@@ -7,6 +7,7 @@ import { type ExpressionKind, FunctionValue, Literal, Read } from "../../src/cor
 import { Child, type Pause, type OpenScalar, type OpenQuotation } from "../../src/core/bodies/links.js";
 import {
     Arm,
+    ArmRoute,
     Choose as Switch,
     Branch,
     Evaluate,
@@ -256,7 +257,7 @@ export function quiet(cleanup: boolean): boolean {
         return false;
     }
     const uses = new Uses(code.body, kept);
-    const body = tidy(code.body, kept, uses, stamps);
+    const body = tidy(code.body, kept, uses, stamps, null);
     const tree = body.structure();
     const root: borrow<StatementKind<Child, Pause, Point>> = rowAt(tree.statements, 0).kind;
     if (!is<Sequence>(root) || rowCount(root.children) !== 1 || rowAt(root.children, 0).position !== 1) {
@@ -349,9 +350,12 @@ function labels(
         let constants = createList<ConstantId>();
         appendRow(constants, key);
         appendRow(constants, flag);
-        appendRow(arms, new Arm<Child>(move(keys), null, body, move(constants), createList<Point>(), null));
+        appendRow(
+            arms,
+            new Arm<Child>(move(keys), null, new ArmRoute(null, body), move(constants), createList<Point>()),
+        );
     } else {
-        appendRow(arms, new Arm<Child>(move(keys), guard ? last : null, body, null, null, null));
+        appendRow(arms, new Arm<Child>(move(keys), guard ? last : null, new ArmRoute(null, body), null, null));
     }
     builder.endStatement(statement, new Switch<Child>(subject, move(arms), miss));
     let children = createList<StatementRef>();
@@ -553,7 +557,7 @@ export function conditionalStore(presence: boolean, when: boolean, answer: boole
     const code = guardedStore(stamps, presence, when);
     const kept = recorded(code, when, answer);
     const uses = new Uses(code.body, kept);
-    const body = tidy(code.body, kept, uses, stamps);
+    const body = tidy(code.body, kept, uses, stamps, null);
     const tree = body.structure();
     const bound: borrow<StatementKind<Child, Pause, Point>> = rowAt(tree.statements, 1).kind;
     if (

@@ -6,12 +6,11 @@
 import { design } from "../../design.js";
 import type { Call as CallExpression } from "../../core/bodies/expressions.js";
 import type { Point } from "../../core/bodies/structure.js";
-import type { Target } from "../../core/operations/call.js";
+import type { Call, Target } from "../../core/operations/call.js";
 import type { Origin } from "../../core/storage/origin.js";
 import type { ImplicitlyCopyable, mut, uint32 } from "../../platform/core.js";
 import type { Child } from "../../core/bodies/links.js";
 import type { Taken } from "../../core/storage/place.js";
-import type { Run, BodyPool } from "../../core/storage/run.js";
 import type { SlotId } from "../../core/storage/slot.js";
 import type { Frame } from "./frame.js";
 
@@ -43,16 +42,10 @@ export class Invoked implements ImplicitlyCopyable {
 
 /** [lld]
  * Reserve the handoff and invocation once for an ordinary or implicit call.
- * A nonreturning input leaves no proof call but keeps the written selection.
+ * A completed argument list supplies the proof Call, including a possibly void result.
+ * A nonreturning input supplies only the selected target. Neither case loses the bounds point.
  */
-export function invocation(
-    frame: mut<Frame>,
-    origin: Origin,
-    target: Target,
-    result: SlotId | null,
-    inputs: Run<Taken, BodyPool> | null,
-    bounds: Point | null,
-): Invoked {
+export function invocation(frame: mut<Frame>, origin: Origin, call: Call | Target, bounds: Point | null): Invoked {
     design();
 }
 
