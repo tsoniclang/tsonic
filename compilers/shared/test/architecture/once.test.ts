@@ -5,7 +5,7 @@ import ts from "typescript";
 
 // Section 10 of the LLD about `code` has each function that asks for the number of all rows of a table of the project.
 // Such a function looks like a check that runs once, and a function out of a text comes later than that.
-const design = readFileSync("spec/current/lld/23-code.md", "utf8");
+const design = readFileSync("design/lld/23-code.md", "utf8");
 const folders = ["names", "signatures", "typing", "program"];
 const asks = [
     /(?:^|\.)bindings(?:\(\))?\.count\(\)$/, /(?:^|\.)(?:syntax(?:\(\))?|tree)\.count\(\)$/,

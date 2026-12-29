@@ -4,7 +4,7 @@ import { dirname, join, relative } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 
-import { applications, applicationFiles } from "../applications/run.mjs";
+import { applications, applicationFiles } from "../../../../tests/programs/applications/run.mjs";
 import { graphFiles } from "../project/graph-schema.mjs";
 import { host } from "./inventory.ts";
 import { checkTestImports } from "./rules.ts";
@@ -13,23 +13,24 @@ test("all relative test imports resolve to actual inputs of the test runners", (
     const supplied = new Set(host.map(file => "src/" + file));
     for (const [file] of graphFiles) supplied.add("test/project/reader/" + file);
     for (const name of applications) {
-        for (const file of Object.keys(applicationFiles(name))) supplied.add("test/applications/" + name + "/" + file);
+        for (const file of Object.keys(applicationFiles(name))) supplied.add("../../tests/programs/applications/" + name + "/" + file);
     }
-    const paths = readdirSync("test", { recursive: true });
+    const paths = ["test", "../../cli/command/test", "../../cli/launcher/test", "../../tests"].flatMap(folder =>
+        readdirSync(folder, { recursive: true }).map(path => folder + "/" + path.replaceAll("\\", "/")));
     // The imports of a case belong to its project.
-    checkTestImports(paths.map(path => "test/" + path.replaceAll("\\", "/")).filter(path => !path.startsWith("test/cases/corpus/")), supplied);
+    checkTestImports(paths.filter(path => !path.startsWith("test/cases/corpus/")), supplied);
 });
 
-const root = fileURLToPath(new URL("../../", import.meta.url));
-const pages = ["spec", "docs", "launcher/readmes"].flatMap(folder => readdirSync(join(root, folder), { recursive: true }).map(file => join(folder, file)))
-    .concat("README.md", "launcher/README.md", "test/comparisons/libraries/README.md").filter(file => file.endsWith(".md"));
+const root = fileURLToPath(new URL("../../../../", import.meta.url));
+const pages = ["compilers/shared/design", "cli/command/design", "docs", "cli/launcher/readmes"].flatMap(folder => readdirSync(join(root, folder), { recursive: true }).map(file => join(folder, file)))
+    .concat("README.md", "compilers/shared/LICENSE.md", "tests/TESTING.md", "cli/launcher/README.md", "tests/programs/comparisons/libraries/README.md").filter(file => file.endsWith(".md"));
 const textOf = page => readFileSync(join(root, page), "utf8").replace(/^```[\s\S]*?^```/gm, "");
 
 test("the compiler guide quotes the source files it links to", () => {
     const page = "docs/guide/compiler-source.md";
     const guide = readFileSync(join(root, page), "utf8");
     const compact = text => text.trim().replace(/\s+/g, " ");
-    const files = [...guide.matchAll(/\]\((\.\.\/\.\.\/src\/[^)]+\.ts)\)/g)];
+    const files = [...guide.matchAll(/\]\((\.\.\/\.\.\/compilers\/shared\/src\/[^)]+\.ts)\)/g)];
     const sources = files.map(([, file]) => compact(readFileSync(join(root, dirname(page), file), "utf8")));
     const examples = [...guide.matchAll(/^```ts\n([\s\S]*?)^```/gm)];
     assert.ok(examples.length > 0);
@@ -78,14 +79,14 @@ test("retired names occur on no page", () => {
 });
 
 const lanePages = new Set([
-    join("spec", "current", "GPU.md"),
-    join("spec", "current", "lld", "25-kernels.md"),
+    join("docs", "language", "GPU.md"),
+    join("compilers", "shared", "design", "lld", "25-kernels.md"),
     join("docs", "handbook", "gpu", "groups.md"),
     join("docs", "handbook", "gpu", "values.md"),
 ]);
 
 const vectorPages = new Set([
-    join("spec", "current", "lld", "target-access", "29-simd.md"),
+    join("compilers", "shared", "design", "lld", "target-access", "29-simd.md"),
     join("docs", "handbook", "collections", "simd.md"),
 ]);
 
@@ -127,8 +128,8 @@ test("no page tells how the work on it was done", () => {
 });
 
 test("the shared case inventory names every corpus file once", () => {
-    const folder = join(root, "test", "cases", "corpus");
-    const design = readFileSync(join(root, "spec", "current", "lld", "12-cases.md"), "utf8");
+    const folder = join(root, "compilers/shared/test", "cases", "corpus");
+    const design = readFileSync(join(root, "compilers", "shared", "design", "lld", "12-cases.md"), "utf8");
     const table = design.split("| Group and subject | Files |")[1].split("\n\n")[0];
     const named = table.split("\n").filter(line => line.startsWith("| `")).flatMap(line => {
         const [group, ...files] = [...line.matchAll(/`([^`]+)`/g)].map(match => match[1]);
@@ -138,22 +139,30 @@ test("the shared case inventory names every corpus file once", () => {
     assert.deepEqual(named.toSorted(), actual.toSorted());
 });
 
-// The tables of files in parts 10, 12 and 13, and in part 12 the one of `test/comparisons`. The files of `src` and `command` have tests of their own,
+// The tables of files in parts 10, 12 and 13, and in part 12 the one of `tests/programs/comparisons`. The files of `src` and `command` have tests of their own,
 // and what is in the corpus stands in the part whose rules it shows.
 test("the design names every file of the build, the launcher and the comparisons, and no other", () => {
-    const lld = join("spec", "current", "lld"), part = file => readFileSync(join(root, lld, file), "utf8");
+    const lld = join("compilers", "shared", "design", "lld"), part = file => readFileSync(join(root, lld, file), "utf8");
     const named = (text, folder) => text.split("\n").filter(line => /^\| `[^`|]+\.\w+`/.test(line)).filter(line => !line.includes("` in `tsonic-js` |"))
         .flatMap(line => [...line.split(" | ")[0].matchAll(/`([^`]+)`/g)].map(name => folder + name[1])).filter(name => !/[*<]/.test(name));
-    const build = named(part("10-self-build.md"), "").filter(name => /^(bootstrap|scripts)\//.test(name));
+    const local = name => /^(bootstrap|scripts|test)\//.test(name) ? "compilers/shared/" + name : name;
+    const build = named(part("10-self-build.md"), "").filter(name =>
+        /^(bootstrap|scripts|tools\/release|tests\/handbook)\//.test(name)).map(local);
     const [cases, projects] = part("12-cases.md").split("### Files");
-    const launcher = part("13-modules.md").split("\n").filter(line => line.startsWith("| `launcher/")).flatMap(line => [...line.split(" | ")[0].matchAll(/`([^`]+)`/g)].map(name => name[1]));
-    const filesInLauncher = readdirSync(join(root, "launcher"), { recursive: true, withFileTypes: true })
-        .filter(entry => entry.isFile())
-        .map(entry => relative(root, join(entry.parentPath, entry.name)).replaceAll("\\", "/"));
-    assert.deepEqual(launcher.toSorted(), filesInLauncher.toSorted());
-    const list = [...build, ...named(cases, "").filter(name => name.startsWith("test/cases/") || name.startsWith("test/cost/")), ...named(projects.split("###")[0], "test/comparisons/")];
-    const files = ["bootstrap", "scripts", "test/cases", "test/comparisons", "test/cost"].flatMap(folder => readdirSync(join(root, folder), { recursive: true })
-        .map(file => folder + "/" + file.replaceAll("\\", "/"))).filter(file => /\.(mjs|mts|ts|md)$|^(?:bootstrap\/.*|test\/cost\/.*|test\/comparisons\/closure-results)\.json$/.test(file) && !file.startsWith("test/cases/corpus/"));
+    const launch = named(part("13-modules.md"), "").filter(name => /^(cli\/launcher|tools\/release|tests\/release)\//.test(name));
+    const list = [...build, ...launch, ...named(cases, "").filter(name =>
+        /^(test\/cases|tests\/cost|cli\/command\/test)\//.test(name)).map(local), ...named(projects.split("###")[0], "tests/programs/comparisons/")];
+    const files = ["compilers/shared/bootstrap", "compilers/shared/scripts", "compilers/shared/test/cases",
+        "cli/command/test", "tests/programs/comparisons", "tests/cost", "tools/release/src", "tests/release"].flatMap(folder =>
+        readdirSync(join(root, folder), { recursive: true }).map(file => folder + "/" + file.replaceAll("\\", "/")))
+        .filter(file => /\.(mjs|mts|ts|md)$|^(?:compilers\/shared\/bootstrap\/.*|tests\/cost\/.*|tests\/programs\/comparisons\/closure-results)\.json$/.test(file)
+            && !file.startsWith("compilers/shared/test/cases/corpus/"));
+    for (const entry of readdirSync(join(root, "cli/launcher"), { recursive: true, withFileTypes: true })) {
+        if (entry.isFile()) files.push(relative(root, join(entry.parentPath, entry.name)).replaceAll("\\", "/"));
+    }
+    for (const name of readdirSync(join(root, "tests/handbook"))) {
+        if (name.endsWith(".mjs") && !name.endsWith(".test.mjs")) files.push("tests/handbook/" + name);
+    }
     assert.deepEqual(list.toSorted(), files.toSorted());
 });
 
@@ -191,8 +200,8 @@ function specifiedCodes(documents) {
     return found;
 }
 
-const declarations = readFileSync(join(root, "src/diagnostics/codes.ts"), "utf8");
-const inputIssues = readFileSync(join(root, "src/diagnostics/input.ts"), "utf8");
+const declarations = readFileSync(join(root, "compilers/shared/src/diagnostics/codes.ts"), "utf8");
+const inputIssues = readFileSync(join(root, "compilers/shared/src/diagnostics/input.ts"), "utf8");
 const handbook = readFileSync(join(root, "docs/handbook/reference/errors.md"), "utf8");
 const handbookCodes = [...handbook.matchAll(/^\| `([A-Z]+\d+)` \| /gm)].map(row => row[1]);
 
@@ -205,12 +214,12 @@ function compilerCodes() {
 }
 
 test("every compiler and command diagnostic agrees with the current specification in both directions", () => {
-    const current = pages.filter(page => page.startsWith(join("spec", "current") + "/"));
+    const current = pages.filter(page => /^(compilers\/shared\/design|cli\/command\/design|docs\/language)\//.test(page) || page === "tests/TESTING.md" || page === "docs/architecture/portability-study.md");
     const specified = specifiedCodes(current.map(page => readFileSync(join(root, page), "utf8")));
     const command = new Set();
-    for (const file of readdirSync(join(root, "command"), { recursive: true })) {
+    for (const file of readdirSync(join(root, "cli/command/src"), { recursive: true })) {
         if (!file.endsWith(".ts")) continue;
-        const source = readFileSync(join(root, "command", file), "utf8");
+        const source = readFileSync(join(root, "cli/command/src", file), "utf8");
         for (const [, code] of source.matchAll(/"((?:SET|FILE)\d{2})"/g)) command.add(code);
     }
     assert.ok(command.size, "missing command diagnostics");
@@ -235,6 +244,6 @@ test("diagnostic coverage rejects missing and extra codes, a shortened range and
 });
 
 test("the command has a sentence for every code in the handbook, and no other", () => {
-    const sentences = [...readFileSync("command/output/messages.ts", "utf8").matchAll(/^    "([A-Z]+\d+)", "[^"]/gm)].map(row => row[1]);
+    const sentences = [...readFileSync("../../cli/command/src/output/messages.ts", "utf8").matchAll(/^    "([A-Z]+\d+)", "[^"]/gm)].map(row => row[1]);
     assert.deepEqual(sentences.toSorted(), handbookCodes.toSorted());
 });

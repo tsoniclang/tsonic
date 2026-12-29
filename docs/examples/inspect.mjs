@@ -1,10 +1,10 @@
 import { readFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
-import { compileClient } from "@tsonic/host/build";
+import { compileClient } from "../../compilers/shared/bootstrap/build.mjs";
 
 // Compile the reader together with the frontend. A tool does this once and keeps the result.
 process.chdir(fileURLToPath(new URL("../../", import.meta.url)));
-const api = await compileClient("docs/examples/inspect.ts", { roots: ["src/index.ts"] });
+const api = await compileClient("docs/examples/inspect.ts", { roots: ["compilers/shared/src/index.ts"] });
 
 const project = api.createProject(true);
 api.limitSource(project, 8, 65536, 10000, 20);

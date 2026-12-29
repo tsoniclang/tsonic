@@ -1,5 +1,5 @@
-import { readCases } from "../cases/read.mjs";
-import { compare, compareCalls } from "../cases/comparison/compare.mjs";
+import { readCases } from "../../../compilers/shared/test/cases/read.mjs";
+import { compare, compareCalls } from "../../../compilers/shared/test/cases/comparison/compare.mjs";
 import { caseProject } from "./cases.mjs";
 
 function answers(calls, runs) {

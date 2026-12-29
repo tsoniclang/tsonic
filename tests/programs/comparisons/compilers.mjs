@@ -1,9 +1,9 @@
 import { readdir, readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
-import { frontend } from "../../bootstrap/project.mjs";
-import { inlineDeclarations, namesOf } from "../../bootstrap/statements.mjs";
-import { limits } from "../cases/read.mjs";
+import { frontend } from "../../../compilers/shared/bootstrap/project.mjs";
+import { inlineDeclarations, namesOf } from "../../../compilers/shared/bootstrap/statements.mjs";
+import { limits } from "../../../compilers/shared/test/cases/read.mjs";
 
 const host = "@tsonic/host";
 

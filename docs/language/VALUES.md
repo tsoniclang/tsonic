@@ -17,7 +17,7 @@ exact sequences without normalization, and do not assume a code-unit width.
 No other value becomes a string by itself, and a string never becomes
 another value by itself. There is no order by `<`, no length and no
 index: `compare` orders by characters, and a `Position` is a place in
-one text. [Text](lld/18-text-and-maps.md) has the operations and their
+one text. [Text](../../compilers/shared/design/lld/18-text-and-maps.md) has the operations and their
 exact results.
 
 ## From token to number
@@ -51,7 +51,7 @@ classify over/underflow against the requested format or report a resource error.
   an operator. This includes signs and parentheses. Nested choices resolve
   from the inside out. Two literal arms keep their usual defaults. Both
   arms must fit, even when the test is known.
-- Integer width W is 8, 16, 32, 64 or [128](lld/details/01-wide-and-packed.md#1-integer-domains). Signed range is −2^(W−1) through
+- Integer width W is 8, 16, 32, 64 or [128](../../compilers/shared/design/lld/details/01-wide-and-packed.md#1-integer-domains). Signed range is −2^(W−1) through
   2^(W−1)−1, unsigned 0 through 2^W−1. Widths are fixed, never platform
   pointer widths. Exact integer magnitudes never take a binary64 detour.
 - `float16` is IEEE binary16 with five exponent bits and ten fraction bits.
@@ -98,7 +98,7 @@ an error in an unexecuted branch simply because operands are literals.
 | `< <= > >=` | Same numeric type | Boolean; all ordered comparisons with NaN false. No silent signed or float conversion. |
 | Boolean logic | `boolean` | `!` negates; logical AND and OR are conditional, not overloads. |
 
-Use [explicit checked functions](lld/details/library-surface.md#1-explicit-arithmetic-and-values)
+Use [explicit checked functions](../../compilers/shared/design/lld/details/library-surface.md#1-explicit-arithmetic-and-values)
 at each operation requiring overflow detection. Function arguments use
 ordinary arithmetic. Each inner checked call completes before the next.
 Zero divisors, invalid shifts, bounds and floating conversions keep
@@ -125,7 +125,7 @@ or `await` directly before the left side is refused, as in TypeScript: write
 
 ## Explicit numeric conversions
 
-The [vector library](lld/target-access/29-simd.md) applies these conversions
+The [vector library](../../compilers/shared/design/lld/target-access/29-simd.md) applies these conversions
 to each element of a cast. Part 29 specifies reduction order, saturation and
 when a floating multiply and add may fuse.
 

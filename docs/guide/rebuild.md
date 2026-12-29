@@ -16,7 +16,7 @@ In the frontend checkout, run `node scripts/build.mjs`. With
 [0.2.0 tarball](https://registry.npmjs.org/@tsonic/javascript/-/javascript-0.2.0.tgz)
 directly from npm. It keeps the file in `.temp/bootstrap` and checks it each
 time, so a second build and the tests do not download it again. The
-frontend build needs no npm install or target checkout. The [lock](../../bootstrap/lock.json) pins its 437,603 bytes,
+frontend build needs no npm install or target checkout. The [lock](../../compilers/shared/bootstrap/lock.json) pins its 437,603 bytes,
 SHA-512 integrity, source revisions and host. To build offline, save the
 same tarball outside `dist` and select it explicitly.
 
@@ -28,15 +28,15 @@ node scripts/build.mjs
 Run `node scripts/bootstrap.mjs` to check the starting compiler and
 platform on their own. Both commands check the compressed bytes before
 expansion and validate all 238 paths in memory. Only 227 regular files
-from `package/dist/compiler/` are written. The [reader](../../bootstrap/tar.mjs)
+from `package/dist/compiler/` are written. The [reader](../../compilers/shared/bootstrap/tar.mjs)
 accepts the short ustar paths of this release. Missing, extra, repeated
 or linked entries fail. An unavailable download or a bad local file
 stops the build and leaves the previous `dist` intact. The two sources
 never substitute for each other.
 
-The builder checks sources from the [ordered inventory](../../bootstrap/sources.mjs)
-and [host contracts](../../bootstrap/declarations.mjs). It verifies the
-Node operations, including the current [provider entry](../../bootstrap/node.mjs),
+The builder checks sources from the [ordered inventory](../../compilers/shared/bootstrap/sources.mjs)
+and [host contracts](../../compilers/shared/bootstrap/declarations.mjs). It verifies the
+Node operations, including the current [provider entry](../../compilers/shared/bootstrap/node.mjs),
 before emitting the package. After a successful build `dist/index.js`
 exports the public calls and `dist/compiler/` contains the emitted files,
 their manifest and the Node providers. The build stages fresh files under
@@ -119,12 +119,12 @@ node --test test/program/entry/sources.test.mjs
 ```
 
 The first test checks the sources of the frontend with the compiler in `dist`. The second one changes one return
-expression in a copy of [`base/order/range.ts`](../../src/base/order/range.ts). The compiler must refuse it with `BODY02` at this
+expression in a copy of [`base/order/range.ts`](../../compilers/shared/src/base/order/range.ts). The compiler must refuse it with `BODY02` at this
 expression, and with nothing else.
 
 ## Build the compiler with itself
 
-The [low-level design](../../spec/current/lld/10-self-build.md) says which generations there are and which must be equal.
+The [low-level design](../../compilers/shared/design/lld/10-self-build.md) says which generations there are and which must be equal.
 Put `tsonic`, `tsonic-js` and [`libs`](https://github.com/tsoniclang/libs) side by side and start in `tsonic`.
 
 ```sh
@@ -144,11 +144,11 @@ diff -qr .temp/first .temp/second
 diff -qr .temp/second .temp/third
 ```
 
-`npm run build` in `tsonic-js` also builds the command: the frontend, [`command`](../../command) and the backend as one
+`npm run build` in `tsonic-js` also builds the command: the frontend, [`command`](../../cli/command/src) and the backend as one
 program in `dist/compiler`, which `dist/start.mjs` starts. The command can build itself from the same sources. The
 [guide of the backend](https://github.com/tsoniclang/tsonic-js/blob/main/docs/rebuild.md#the-command) has the commands.
 
-The [exporter](../../scripts/frontend-project.mjs) writes the sources of the frontend and the declarations of its external
+The [exporter](../../compilers/shared/scripts/frontend-project.mjs) writes the sources of the frontend and the declarations of its external
 functions. Use new folders for each run. The backend has a [list of the files](https://github.com/tsoniclang/tsonic-js/blob/main/docs/rebuild.md#without-a-checkout)
 for a rebuild without the repositories and without any installed package.
 

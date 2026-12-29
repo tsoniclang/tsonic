@@ -216,7 +216,7 @@ At an exclusive argument, first check whether the value fits the written paramet
 - A bare number on the right is a `uint32` for an integer on the left, and has the type of the left side for a float. A bare number on the left takes the type that the place expects, or that of a float on the right, and is otherwise an `int32`: `const r: float64 = 2 ** 0.5` is right, and `const r = 2 ** 0.5` is NUM01 at `0.5`, whose text proposes `2.0`. `2 ** -1` for an integer is NUM01 at `-1`. A variable of another type on the right is BODY03, as for a shift.
 - With a type parameter on the left, its bound has only integer types or only float types. Otherwise it is BODY03, because the type of the exponent would depend on the type argument.
 - No class can define it: the operators of a class stay `+ - * / %`.
-- For integers each target brings a small function that squares and multiplies. The number of multiplications depends on the bits of the exponent and not on its size. The interpreter does the same in `types/domains/arithmetic`. A float power has no known value ([Values](../VALUES.md#operator-table)).
+- For integers each target brings a small function that squares and multiplies. The number of multiplications depends on the bits of the exponent and not on its size. The interpreter does the same in `types/domains/arithmetic`. A float power has no known value ([Values](../../../../docs/language/VALUES.md#operator-table)).
 
 **`>>>`.** For a signed type `NumericOperator` gets `ShiftRightUnsigned`. For an unsigned one it is the operator `>>`, so core has the new one only where the two differ. The count has the rules of every shift. .NET has it as `>>>` and `shr.un`. JavaScript wraps the result back into the type, and Mojo converts to the unsigned type and back.
 

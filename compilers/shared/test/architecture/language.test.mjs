@@ -7,7 +7,7 @@ const root = join(import.meta.dirname, "../..");
 const read = path => readFileSync(join(root, path), "utf8");
 
 function languageNames() {
-    const section = read("spec/current/LANGUAGE.md").split("\n## ").find(part => part.startsWith("Names of the language\n"));
+    const section = read("../../docs/language/LANGUAGE.md").split("\n## ").find(part => part.startsWith("Names of the language\n"));
     const rows = section.split("| Kind and home module | Canonical spelling and meaning |\n")[1].split("\n\n")[0];
     return rows.split("\n").slice(1).flatMap(line => {
         const [, home, names] = line.split("|");

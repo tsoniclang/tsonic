@@ -1,7 +1,7 @@
-import { projectOf } from "../cases/read.mjs";
-import { requests } from "../cases/comparison/judge.mjs";
+import { projectOf } from "../../../compilers/shared/test/cases/read.mjs";
+import { requests } from "../../../compilers/shared/test/cases/comparison/judge.mjs";
 
-const emitted = new URL("../cases/emitted.mjs", import.meta.url).href;
+const emitted = new URL("../../../compilers/shared/test/cases/emitted.mjs", import.meta.url).href;
 
 function client(calls) {
     return `import { readFileSync } from "node:fs";

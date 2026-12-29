@@ -1,4 +1,4 @@
 .analysis/
 .temp/
-/node_modules/
-/dist/
+node_modules/
+/compilers/shared/dist/

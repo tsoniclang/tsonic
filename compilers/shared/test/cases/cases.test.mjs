@@ -5,7 +5,7 @@ import * as host from "@tsonic/host";
 import { describedAttribute } from "./attributes.mjs";
 import { compiler as using, current, outcomeOf } from "./current.mjs";
 import { judge } from "./comparison/judge.mjs";
-import { applicationRules, applications } from "../applications/run.mjs";
+import { applicationRules, applications } from "../../../../tests/programs/applications/run.mjs";
 import { corpusRules, limits } from "./read.mjs";
 import { calledCases, everyOutput, runCalls } from "./runner.mjs";
 

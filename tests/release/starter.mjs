@@ -1,12 +1,12 @@
-// node launcher/starter.mjs PACKAGES js|mojo|rust|csharp|all [LOCK]
+// node tests/release/starter.mjs PACKAGES js|mojo|rust|csharp|all [LOCK]
 // "all" consumes the two-host inventory. Preserve its printed lock for the other host.
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, relative } from "node:path";
-import { executable, hosts, installed, machine, runtimeDependency, runtimeFor, suffix, targets } from "./program.mjs";
-import { archiveName, commonPackage, packageNames, platformPackage, providerSuffix, readInventory, runtimePackages, servicePackage, serviceTargets } from "./release.mjs";
+import { executable, hosts, installed, machine, runtimeDependency, runtimeFor, suffix, targets } from "../../cli/launcher/src/program.mjs";
+import { archiveName, commonPackage, packageNames, platformPackage, providerSuffix, readInventory, runtimePackages, servicePackage, serviceTargets } from "../../tools/release/src/release.mjs";
 
 const [directory, target, lock] = process.argv.slice(2);
 const all = target === "all";
@@ -14,7 +14,7 @@ assert.ok(directory && (all || targets.has(target)), "Expected package directory
 const keys = all ? [...targets.keys()] : [target];
 assert.ok(process.argv.length <= 5 && (all || !lock));
 const archives = realpathSync(directory);
-const version = JSON.parse(readFileSync(new URL("package.json", import.meta.url))).version;
+const version = JSON.parse(readFileSync(new URL("../../cli/launcher/package.json", import.meta.url))).version;
 const host = machine(), platforms = all ? hosts : [host];
 const work = mkdtempSync(join(tmpdir(), "tsonic-install-"));
 console.log("Clean installation in", work);

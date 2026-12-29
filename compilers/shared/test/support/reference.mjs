@@ -1,6 +1,6 @@
-// node test/support/reference.mjs SIBLINGS OUT [--against OLD] [--target js|mojo|rust|csharp] [--set shared|generated|libraries]
+// node test/support/reference.mjs REPOSITORY OUT [--against OLD] [--target js|mojo|rust|csharp] [--set shared|generated|libraries]
 // node test/support/reference.mjs --saved NEW REPORT --against OLD    compares two captures without loading any compiler.
-// Use built compiler APIs and commands in SIBLINGS. OUT must be outside the repositories.
+// Use built compiler APIs and commands in REPOSITORY. OUT must be outside the repository.
 // For library clients set TSONIC_{MOJO,RUST,CSHARP}_COMMAND to each JS-hosted command and TSONIC_MOJO
 // to the Mojo installation's executable. Supply the prepared C# runtime via TSONIC_CSHARP_RUNTIME.
 // npm dependencies, Cargo's offline cache and the .NET SDK must already be available.
@@ -17,10 +17,10 @@ import { gzipSync, gunzipSync } from "node:zlib";
 const { values, positionals } = parseArgs({ allowPositionals: true, options: {
     target: { type: "string" }, set: { type: "string" }, against: { type: "string" }, saved: { type: "boolean" },
 } });
-assert.equal(positionals.length, 2, "Give the directory of sibling repositories and an output directory");
+assert.equal(positionals.length, 2, "Give the repository root and an output directory");
 const [root, out] = positionals.map(path => resolve(path));
 const load = (...parts) => import(pathToFileURL(join(root, ...parts)));
-const cases = file => load("tsonic", "test/cases", file + ".mjs");
+const cases = file => load("compilers/shared", "test/cases", file + ".mjs");
 if (values.saved) assert.ok(values.against, "--saved needs --against OLD");
 const digest = bytes => createHash("sha256").update(bytes).digest("hex");
 const json = value => JSON.stringify(value, (_, v) => typeof v === "bigint" ? String(v) : v);
@@ -149,7 +149,7 @@ function record(project, output) {
 
 async function backend(target) {
     const { compiler } = await cases("current");
-    const repo = "tsonic-" + target;
+    const repo = "compilers/" + target;
     const support = name => load(repo, "test/support", name + ".mjs");
     const adapter = await support("adapter");
     const api = target === "csharp" ? await adapter.engine() : await load(repo, "dist/index.js");
@@ -297,7 +297,7 @@ async function otherGenerators(group) {
 }
 
 function rustClient(folder, id) {
-    const runtime = process.env.TSONIC_RUST_RUNTIME ?? join(root, "tsonic-rust/dist/runtime");
+    const runtime = process.env.TSONIC_RUST_RUNTIME ?? join(root, "compilers/rust/dist/runtime");
     cpSync(runtime, join(folder, "node_modules/@tsonic/rust/runtime"), { recursive: true });
     const crate = id.endsWith("-native") ? id : "tsonic-" + id;
     const features = {
@@ -343,7 +343,7 @@ async function install(folder, target, provider) {
     mkdirSync(join(folder, "src"), { recursive: true });
     write(join(folder, "tsonic.json"), json({ main: "src/main.ts", targets: [target] }));
     if (target === "mojo") {
-        const { environment } = await load("tsonic-mojo/test/support/environment.mjs");
+        const { environment } = await load("compilers/mojo/test/support/environment.mjs");
         environment(folder, [{ name, version, tsonic: provider, fixture: true }]);
         return;
     }
@@ -357,10 +357,15 @@ async function install(folder, target, provider) {
     if (target === "csharp") csharpClient(folder, id);
 }
 
+function libraryRoot(name) {
+    if (name === "globals") return join(root, "libs/modules/js");
+    if (name === "node") return join(root, "libs/modules/node");
+    return join(root, "libs/packages", name);
+}
+
 function libraryCases(name) {
-    const common = name === "globals" || name === "node";
-    const source = common ? join(root, "libs", name + "-js/contract/cases") : join(root, "libs", name, "test/cases");
-    if (name === "simd") return ["lanes.ts", "values.ts"].map(file => [file, read(join(root, "libs/simd/test", file))]);
+    const source = join(libraryRoot(name), "test/cases");
+    if (name === "simd") return ["lanes.ts", "values.ts"].map(file => [file, read(join(root, "libs/packages/simd/test", file))]);
     return readdirSync(source, { recursive: true }).filter(file => file.endsWith(".ts")).sort()
         .map(file => [file, read(join(source, file))]);
 }
@@ -381,12 +386,13 @@ function emitClient(folder, target, command, source) {
 }
 
 async function libraries(target, log, folder) {
-    const command = target === "js" ? join(root, "tsonic-js/dist/start.mjs") :
+    const command = target === "js" ? join(root, "compilers/js/dist/start.mjs") :
         process.env["TSONIC_" + target.toUpperCase() + "_COMMAND"];
     assert.ok(command && existsSync(command), "Set the absolute command path for " + target);
     for (const name of ["globals", "node", "json", "memory", "pointers", "simd"]) {
-        const packagePath = name === "globals" || name === "node" ? "libs/" + name + (target === "js" ? "-js" : "-native") : "libs/" + name;
-        const provider = join(root, packagePath), client = join(folder, "clients", name);
+        const module = name === "globals" || name === "node";
+        const provider = module ? join(libraryRoot(name), target === "js" ? "js" : "native") : libraryRoot(name);
+        const client = join(folder, "clients", name);
         const config = JSON.parse(read(join(provider, "tsonic.json")));
         const programs = libraryCases(name), supported = config.targets.includes(target);
         assert.ok(programs.length);

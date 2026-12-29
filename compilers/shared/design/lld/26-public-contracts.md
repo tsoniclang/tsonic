@@ -1,6 +1,6 @@
 # 26. Public contracts
 
-[Design index](README.md) · [Language names](../LANGUAGE.md#names-of-the-language) · [Binding](13-modules.md) · [Native contracts](14-descriptions.md)
+[Design index](README.md) · [Language names](../../../../docs/language/LANGUAGE.md#names-of-the-language) · [Binding](13-modules.md) · [Native contracts](14-descriptions.md)
 
 A package may supply these operations without registration. The checker sees a
 primitive declaration, a method selected by a computed key, a lexical binding
@@ -70,7 +70,7 @@ alias is installed by the compiler.
 
 ## Binding a primitive
 
-Import an ordinary declaration from the [catalog](../LANGUAGE.md#names-of-the-language).
+Import an ordinary declaration from the [catalog](../../../../docs/language/LANGUAGE.md#names-of-the-language).
 Every carrier and operation has one identity. Follow aliases and re-exports
 to that identity. An independent package uses the same declaration, with
 the same rights and costs. There is no declaration matching, native

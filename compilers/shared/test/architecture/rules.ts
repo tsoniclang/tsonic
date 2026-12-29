@@ -151,7 +151,7 @@ export function directUnits(files: readonly string[]): Map<string, Set<string>> 
 
 // Resolve paths in the test harness, without inspecting source text in test inputs.
 function testPath(file: string, base: string, name: string): void {
-    const path = posix.join(base, name.replaceAll("\\", "/"));
+    const path = posix.join("compilers/shared", base, name.replaceAll("\\", "/"));
     assert.ok(!name.startsWith("/") && path !== ".." && !path.startsWith("../"),
         file + " reads outside this repository through " + name);
 }

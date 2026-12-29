@@ -2,7 +2,7 @@
 
 The [high-level design](../HLD.md) says what the compiler consists of. These files describe the shared compiler. The JavaScript, Mojo, C# and Rust backends each have a separate design in their target repository. A file is written before the code of its part.
 
-See [target coverage](../../../docs/handbook/reference/targets.md#which-features-can-i-use) for supported features and provider requirements.
+See [target coverage](../../../../docs/handbook/reference/targets.md#which-features-can-i-use) for supported features and provider requirements.
 
 ## Reading order
 
@@ -40,7 +40,7 @@ A promise or an answer read by another stage belongs to the contract even when i
 | 18 | text, maps and sets | [18-text-and-maps.md](18-text-and-maps.md) |
 | 19 | regular expressions | [19-regular-expressions.md](19-regular-expressions.md) |
 | 20 | records, shapes, `switch`, destructuring, inferred results | [20-records-and-patterns.md](20-records-and-patterns.md) |
-| 21 | the command line | [21-command.md](21-command.md) |
+| 21 | the command line | [21-command.md](../../../../cli/command/design/21-command.md) |
 | 22 | code as data: `ast`, its classes, where they can be | [22-ast.md](22-ast.md) |
 | 23 | code from a text: `code`, rounds, made functions | [23-code.md](23-code.md) |
 | 24 | what a native target gets: answers about a program | [24-native-targets.md](24-native-targets.md) |

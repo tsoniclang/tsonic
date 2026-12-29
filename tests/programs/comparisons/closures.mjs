@@ -1,5 +1,5 @@
 import answers from "./closure-results.json" with { type: "json" };
-import { limits } from "../cases/read.mjs";
+import { limits } from "../../../compilers/shared/test/cases/read.mjs";
 
 // Programs with closures that a number selects. The same number always gives the same program.
 // The table gives run(1, true), run(1, false), run(6, true), run(6, false), or null for a refusal.

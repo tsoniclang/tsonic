@@ -7,7 +7,7 @@ import { fileURLToPath } from "node:url";
 import ts from "typescript";
 
 const shared = fileURLToPath(new URL("../../src", import.meta.url));
-const command = resolve(shared, "../command");
+const command = resolve(shared, "../../../cli/command/src");
 const words = text => new Set(text.split(/\s+/).filter(Boolean));
 const modules = new Map();
 function allow(path, names) {

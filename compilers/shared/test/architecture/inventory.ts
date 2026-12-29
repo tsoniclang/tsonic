@@ -1,5 +1,5 @@
 // These roots have independent dependency and native source inventories.
-const projects = ["libs", "targets/csharp", "targets/js", "targets/mojo", "targets/rust"];
+const projects = ["libs", "compilers/csharp", "compilers/js", "compilers/mojo", "compilers/rust"];
 
 export function separateProject(path: string): boolean {
     return projects.some(root => path === root || path.startsWith(root + "/"));

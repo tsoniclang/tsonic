@@ -2,7 +2,7 @@
 
 [Design index](../README.md) · [Declarations and conditions](../14-descriptions.md) · [Lists](../17-arrays.md) · [Index checks](28-access.md)
 
-See [target coverage](../../../../docs/handbook/reference/targets.md#which-features-can-i-use) for platform support.
+See [target coverage](../../../../../docs/handbook/reference/targets.md#which-features-can-i-use) for platform support.
 
 ## 1. Two libraries
 

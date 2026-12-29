@@ -49,7 +49,7 @@ distinguish signatures. Imports of the same declaration do not add candidates.
    is eligible only if that expression can supply the exact writable place.
    A constant binding or a computed integer cannot do so. A writable local
    can, as can its writable field and a mutable result loan. For a mutable
-   slice, apply [part 17](lld/17-arrays.md) to the source of a whole
+   slice, apply [part 17](../../compilers/shared/design/lld/17-arrays.md) to the source of a whole
    array, list or written slice chain. Preserve the ordinary rules for
    directly supplied arrows. Being writable gives no better grade. For example, with
    `f(x: int32)` and `f<T extends Plain>(x: mut<T>)`, `f(n | 1)` selects
@@ -66,12 +66,12 @@ distinguish signatures. Imports of the same declaration do not add candidates.
    literal is without a place. Those two tie, so a call that only they
    distinguish is ambiguous. It can become accepted later. A preference that
    changed later would give existing programs another meaning. The arguments
-   of an [input for the remaining arguments](lld/17-arrays.md#10-an-input-for-the-remaining-arguments)
+   of an [input for the remaining arguments](../../compilers/shared/design/lld/17-arrays.md#10-an-input-for-the-remaining-arguments)
    are compared one by one, and the form of its array does not count: the call
    has no literal. So `f(1, 2)` is ambiguous between `int32[2]` and
    `Slice<int32>` there.
    If none of the functions fits, those with an
-   [input for the remaining arguments](lld/17-arrays.md#10-an-input-for-the-remaining-arguments)
+   [input for the remaining arguments](../../compilers/shared/design/lld/17-arrays.md#10-an-input-for-the-remaining-arguments)
    are asked in the same way. One surviving nondominated
    candidate is required. A generic does not lose merely for being generic.
 5. Only then enforce the actual selection's move, conflicting access, loan, safety and
@@ -151,7 +151,7 @@ from it as a call chooses from the functions with one name.
   [defaults](GENERICS.md#default-types) fix the class, and no argument of `new` changes
   it. A constructor has no type parameters of its own. So nothing has to be
   found, and a claim is never needed for the choice itself. An
-  [input for the remaining arguments](lld/17-arrays.md#10-an-input-for-the-remaining-arguments)
+  [input for the remaining arguments](../../compilers/shared/design/lld/17-arrays.md#10-an-input-for-the-remaining-arguments)
   counts as in a function.
 - Two constructors with the same inputs are BIND01, by the same comparison as
   for functions.

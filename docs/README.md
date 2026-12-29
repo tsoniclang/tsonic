@@ -6,7 +6,7 @@
 | [Installation](handbook/start/install.md) | Install the command and one or more backends |
 | [Targets](handbook/reference/targets.md) | JavaScript, Mojo, C# and Rust |
 | [GPU programming](handbook/gpu/first.md) | Launch a kernel and read its result |
-| [Specification](../spec/current/README.md) | The exact rules, and the decisions behind them |
+| [Specification](language/README.md) | The exact rules, and the decisions behind them |
 
 ## Working on the compiler
 
@@ -16,7 +16,7 @@
 | [Example](examples/README.md) | A small program that calls the API |
 | [Rebuilding](guide/rebuild.md) | Building the compiler with itself, and recovering the starting compiler |
 | [Tsonic in the compiler](guide/compiler-source.md) | How the source uses the language |
-| [Design of the compiler](../spec/current/HLD.md) | The stages, their folders and what each may use |
+| [Design of the compiler](../compilers/shared/design/HLD.md) | The stages, their folders and what each may use |
 | [Checking](guide/verification.md) | The checks of the compiler and what each can show |
 | [Policy](architecture/workspace-agent-policy.md) | The rules for work in these repositories |
 

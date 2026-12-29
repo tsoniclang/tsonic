@@ -2,7 +2,7 @@
 
 [Design index](../README.md) · [Arrays, lists and slices](../17-arrays.md) · [Acknowledgements](../09-concurrency.md) · [Kernels](../25-kernels.md)
 
-See [target coverage](../../../../docs/handbook/reference/targets.md#which-features-can-i-use) for platform support.
+See [target coverage](../../../../../docs/handbook/reference/targets.md#which-features-can-i-use) for platform support.
 
 ## 1. Owners
 
@@ -69,7 +69,7 @@ depends on the build mode. Compile-time evaluation keeps the check.
 `Bound.check(test)` returns `fails && (test || !acknowledged)`. A target
 uses that decision once at its normal bound emission site. Test mode is
 an explicit option of emission, false by default, supplied by `Plan.test`
-for [the command](../21-command.md). It keeps the same failure, source,
+for [the command](../../../../../cli/command/design/21-command.md). It keeps the same failure, source,
 handler and cleanup as for ordinary indexing, including device fault
 reporting and suppression of an invalid store.
 

@@ -8,7 +8,7 @@ const source = /\.(?:cs|csx|rs|mojo|🔥|c|h)$/i;
 const forbidden = /\.(?:c|h)$/i;
 
 function nativeSource(path) {
-    return source.test(path) || (path.startsWith("platform-js/src/") && path.endsWith(".js"));
+    return source.test(path) || (path.startsWith("platform/js/src/") && path.endsWith(".js"));
 }
 
 // A release source snapshot can arrive without Git metadata.

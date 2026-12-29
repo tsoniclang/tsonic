@@ -350,7 +350,7 @@ S8 begins when S6 has taken out the library types. It adds no capability.
   `BuiltInTarget`. A template keeps orders that are still open in the
   atomic action itself.
 * `lang:` declares exactly the 80 names of the
-  [language](../../LANGUAGE.md). Delete the operations `checked` and `copy`
+  [language](../../../../../docs/language/LANGUAGE.md). Delete the operations `checked` and `copy`
   with their typing, rows and diagnostics. Checked arithmetic that answers
   or throws is a function of `common:checked`. So no operation of the
   program has the mode Checked. Delete `modeChecked`, `faultOverflow` and

@@ -1,7 +1,7 @@
 import { readFile } from "node:fs/promises";
-import { projectOf } from "../cases/read.mjs";
+import { projectOf } from "../../../compilers/shared/test/cases/read.mjs";
 
-const root = new URL("../../", import.meta.url);
+const root = new URL("../../../", import.meta.url);
 const textOf = path => readFile(new URL(path, root), "utf8");
 
 async function example() {

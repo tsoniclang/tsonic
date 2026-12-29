@@ -2,7 +2,7 @@
 
 [Design index](README.md) · [Text and maps](18-text-and-maps.md) · [Libraries of ours](16-our-libraries.md)
 
-The compiler finds the literal and calls the function that the package names (section 6). Everything else on this page is the contract of `common:pattern`. See [target coverage](../../../docs/handbook/reference/targets.md#which-features-can-i-use).
+The compiler finds the literal and calls the function that the package names (section 6). Everything else on this page is the contract of `common:pattern`. See [target coverage](../../../../docs/handbook/reference/targets.md#which-features-can-i-use).
 
 ## 1. What a program writes
 

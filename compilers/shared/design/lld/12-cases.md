@@ -12,7 +12,7 @@ Run shared cases through the same adapter on each implemented target. Keep one e
 
 ## 1. Files
 
-The [source tree](../../../docs/architecture/structure.md) gives the component roots.
+The [source tree](../../../../docs/architecture/structure.md) gives the component roots.
 Compiler-local paths in this part start at `compilers/shared/`. Paths starting
 with `cli/`, `tests/`, `tools/`, `docs/`, `compilers/` or `libs/` start at
 the repository root.
@@ -61,7 +61,7 @@ the repository root.
 | `test/cases/evidence/reached.tsonic.ts` | the operations, exits, conversions, statements and value types of the invoked bodies | which alternatives are required |
 | `test/cases/evidence/check.mjs` | the exact set of called cases, comparison with the definitions and controls against false marks | executing the calls |
 | `test/cases/runner.mjs` | [all cases with a target](#all-cases-with-a-target) | what the target writes and how it runs |
-| `test/support/owners.mjs` | [generated owner fixtures](#what-the-shared-tests-may-read) in ordinary source. A second place reads the same value while its owner lives. The owner releases it last. A scoped guard lends a place for change. A container ends its items from last to first under [Resources](../RESOURCES.md#values-with-many-elements). A reference log owns the counters. When a value moves into unrelated storage it carries only its number. Its release calls `record` and the program reads `notes` in order at the case boundary. | independent handles released in arbitrary order (tested with `common:allocation` in libs), native bindings and target code |
+| `test/support/owners.mjs` | [generated owner fixtures](#what-the-shared-tests-may-read) in ordinary source. A second place reads the same value while its owner lives. The owner releases it last. A scoped guard lends a place for change. A container ends its items from last to first under [Resources](../../../../docs/language/RESOURCES.md#values-with-many-elements). A reference log owns the counters. When a value moves into unrelated storage it carries only its number. Its release calls `record` and the program reads `notes` in order at the case boundary. | independent handles released in arbitrary order (tested with `common:allocation` in libs), native bindings and target code |
 | `test/support/reference.mjs` | [all cases with a target](#all-cases-with-a-target) | save and compare emitted files for shared cases, generated programs and library clients without running them |
 | `test/cases/emitted.mjs` | the folder for the output of a case, and running calls with the functions of an output | who made the output |
 | `test/cases/uses.tsonic.ts` | [declarations used by a library client](#declarations-used-by-a-library-client) in its checked program | deciding which declarations the library promises |
@@ -240,7 +240,7 @@ at the end. Require one end for each birth, including each fresh Held made
 by an explicit clone under part 26 §3. Check the running number and
 the release counts with an independent model of the event stream.
 
-Makers take no input. They return fresh values with [no loan source](../OWNERSHIP.md#no-source).
+Makers take no input. They return fresh values with [no loan source](../../../../docs/language/OWNERSHIP.md#no-source).
 Declare `f(): origins<T, never>` and `fresh(): origins<MakerView<T>, never>`
 on the interface, each adapter and each concrete maker. Keep this promise
 on callbacks that return the produced value. The caller can then release
@@ -261,7 +261,7 @@ The files by subject are:
 
 - `test/cases/generated/run.mjs` schedules the sets and uses `runner.mjs`. `bodies.mjs`, `pairs.mjs`, `given-away.mjs`, `known-arms.mjs`, `conditions.mjs`, and `number-bounds.mjs` select the examples of section 5.
 - In the same folder `releases.mjs` generates nested releases, `chains.mjs` chains and trees, and `written.mjs` generic functions paired with their written instances. `forms/bodies.mjs`, `forms/programs.mjs` and `forms/values.mjs` make the bodies, four forms, and types of another comparison of generic functions. `unions.mjs`, `inputs.mjs` and `numeric.mjs` cover uses of unions, inputs against constant evaluation and exact arithmetic.
-- `tests/programs/applications/run.mjs` supplies each application's source files both to the target and to the structure test. The application sees `console.tsonic.ts` as `console.ts` and its own `NAME.tsonic.ts` files as `NAME.ts`. `cli/command/test/cases.mjs` reads and executes the steps of a command case, `tree.mjs` compares folders, and `faults.mjs` supplies faults for the file operations. [Part 21](21-command.md#10-tests) specifies what they prove.
+- `tests/programs/applications/run.mjs` supplies each application's source files both to the target and to the structure test. The application sees `console.tsonic.ts` as `console.ts` and its own `NAME.tsonic.ts` files as `NAME.ts`. `cli/command/test/cases.mjs` reads and executes the steps of a command case, `tree.mjs` compares folders, and `faults.mjs` supplies faults for the file operations. [Part 21](../../../../cli/command/design/21-command.md#10-tests) specifies what they prove.
 
 Each target fixes a reproducible ordinary sample and provides the larger run for a release. Measure a set on a target before choosing its size. Count programs, calls and refusals per group before and after a move. Account for every difference and check that a deliberate mistake at the owning compiler operation fails the corresponding test.
 
@@ -273,7 +273,7 @@ The following checks are independent. An accepted source by itself proves that t
 
    The map `applicationRules` in `tests/programs/applications/run.mjs` associates an application with the names of the accepted cases it exercises. Only an application in the set that all targets run can occur in the map. The comparison is by path and case name, independent of position or wording of a rule.
 2. **Forms.** The same shared test for every backend compares the forms in the checked programs reached from the called entries with the compiler's closed sets of operations, statements, exits, conversions and types. Follow the bodies and the types used by those entries, including indirect calls and concrete instances. An unused declaration, an uncalled entry or an emitted file alone cannot give a mark. Derive the sets from the compiler's definitions. Adding an alternative must make the test fail until there is a program that exercises it. Do not keep a second list of alternatives in the test. A reached type must be closed. Check this before passing over type arguments such as a static value or a type constructor. An open `StaticCalculation` must fail that check. Its closed array supplies the evidence for the value type.
-3. An unexecuted place is no defect by itself, and tests follow the [rule for required observations](../TESTING.md).
+3. An unexecuted place is no defect by itself, and tests follow the [rule for required observations](../../../../tests/TESTING.md).
 
 **Internal errors.** A throw names the required state in its message. A state that a source, project, platform or limit can cause has its own outcome and a case. Treat a capacity that an input can exhaust as a limit. Never add a throw to avoid a case.
 
@@ -631,7 +631,7 @@ These four groups run only when named. Neither the ordinary case reader nor `npm
 | `variants` | Add a comment with a non-BMP character and a CRLF to a single source. Shift expected source ranges in UTF-16 units, keep ranges inside generated text unchanged and use the ordinary byte budget for both texts. For a project with several modules, reverse their enumeration and leave names, roots, maps and contracts unchanged. |
 | `budgets` | Give each changed single source one byte less. The first admission request must fail with the exact byte count, even for a source with a syntax error. |
 | `interactions` | Check equivalent forms of calls, constants, narrowing and imports, and field restoration on different paths. |
-| `libraries` | Run the examples and the bounded clients described in [the library inventory](../../../tests/programs/comparisons/libraries/README.md), including sequence closure at every prefix. |
+| `libraries` | Run the examples and the bounded clients described in [the library inventory](../../../../tests/programs/comparisons/libraries/README.md), including sequence closure at every prefix. |
 
 A variant is made only from a case without its own limits, cuts or input errors. A prefix would change an initial byte order mark or hashbang, so such sources are left alone. A variant inherits the expectation of its original case with the specified changes of position. The one-byte-short project has its own expectation.
 
@@ -682,7 +682,7 @@ For [prefix permission](program/checked-program.md#prefix-links) check the publi
 
 For a true answer measure work across doubled lengths with unique storage and one initially shared buffer. Check at most one detachment for that sharing, an unchanged alias, geometric capacity where controlled and linear total growth work. For false check ordinary native behavior without imposing a growth bound.
 
-**Providers.** Stage the shared compiler from `compilers/shared` and each target from its own directory under `compilers` at the same revision. Stage every library from `libs` at the same revision for a comparison, including the JavaScript and native pairs in [part 21](21-command.md#release-archives). Compare installed package identities and inputs independently of repository names.
+**Providers.** Stage the shared compiler from `compilers/shared` and each target from its own directory under `compilers` at the same revision. Stage every library from `libs` at the same revision for a comparison, including the JavaScript and native pairs in [part 21](../../../../cli/command/design/21-command.md#release-archives). Compare installed package identities and inputs independently of repository names.
 
 **Inventory boundaries.** The shared checks for npm dependencies and native sources cover the compiler, its tools and the launcher. Count the entire source tree except the independent project roots listed in `test/architecture/inventory.ts`. The libraries own `libs/`. Each target owns its exact root under `compilers/`. The shared checks include the bridge under `tools/bridge/`, including its dependency on the shared compiler and its example manifest. Match those paths from the repository root, including their descendants. A similar name, a new unassigned folder or a nested occurrence inside shared stays in scope. Apply the same boundary in Git and in a source snapshot. Each independent project checks its own inventory in full.
 

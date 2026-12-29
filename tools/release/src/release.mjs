@@ -5,7 +5,9 @@ import { execFileSync } from "node:child_process";
 import { chmodSync, copyFileSync, mkdirSync, readdirSync, readFileSync, writeFileSync, existsSync } from "node:fs";
 import { createRequire } from "node:module";
 import { dirname, join, relative, resolve } from "node:path";
-import { hosts, machine, suffix, targets } from "./program.mjs";
+import { hosts, machine, suffix, targets } from "../../../cli/launcher/src/program.mjs";
+
+const launcher = resolve(import.meta.dirname, "../../../cli/launcher");
 
 function base(target, version) {
     const name = targets.get(target);
@@ -23,7 +25,7 @@ export function stageBackend(folder, target, version) {
     const data = base(target, version);
     const optionalDependencies = Object.fromEntries(hosts.map(host => [data.name + "-" + suffix(host), version]));
     mkdirSync(folder);
-    for (const name of ["program.mjs", "LICENSE"]) copyFileSync(join(import.meta.dirname, name), join(folder, name));
+    for (const name of ["program.mjs", "LICENSE"]) copyFileSync(join(launcher, name === "program.mjs" ? "src" : "", name), join(folder, name));
     const dependencies = { [commonPackage]: version };
     const runtime = {
         package: commonPackage, platform: platformPackage(target),
@@ -77,13 +79,13 @@ export function files(directory) {
 export function runtimeSources(key, source, input) {
     assert.ok(key === "rust" || key === "csharp");
     const rust = key === "rust";
-    const project = join(source, rust ? "runtime" : "src/runtime");
+    const project = join(source, "runtime");
     const names = files(project).filter(file => file.endsWith(rust ? ".rs" : ".cs"));
     if (rust) names.push("Cargo.toml");
     for (const file of names) {
         let expected = readFileSync(join(project, file));
         if (rust && file === "lib.rs") {
-            const { stagedRoot } = createRequire(import.meta.url)(resolve(source, "scripts/pattern-reader.mjs"));
+            const { stagedRoot } = createRequire(import.meta.url)(resolve(source, "build/pattern-reader.mjs"));
             expected = Buffer.from(stagedRoot(expected.toString("utf8")));
         }
         assert.ok(expected.equals(readFileSync(join(input, file))), file);
@@ -121,7 +123,7 @@ function copyRuntime(key, source, input, output) {
 // A complete snapshot and either target's local command use the same inventory.
 export function stageNative(key, source, installation, notices, work) {
     assert.ok(key === "rust" || key === "csharp");
-    const launcher = import.meta.dirname, host = machine();
+    const host = machine();
     const { version } = manifest(launcher);
     const program = "tsonic-" + key;
     assert.equal(manifest(source).version, version);
@@ -146,7 +148,7 @@ export function stageNative(key, source, installation, notices, work) {
         assert.ok(readFileSync(join(notices, file),"utf8").trim());
         copyFileSync(join(notices, file), join(binary, file));
     }
-    copyFileSync(join(launcher, "../spec/LICENSE.md"), join(binary, "NOTICE-frontend.md"));
+    copyFileSync(join(launcher, "../../compilers/shared/LICENSE.md"), join(binary, "NOTICE-frontend.md"));
     stageBinary(binary, key, version, host);
     const descriptions = join(launcher, "readmes", key);
     copyFileSync(join(descriptions, "backend.md"), join(backend, "README.md"));
@@ -163,7 +165,17 @@ export function nativeArchives(key, source, args) {
 }
 
 // Make an archive from the exact file list used at installation.
+export function stageLauncher(source, folder) {
+    mkdirSync(folder, { recursive: true });
+    for (const file of ["package.json", "README.md", "LICENSE"]) copyFileSync(join(source, file), join(folder, file));
+    for (const file of ["start.mjs", "program.mjs", "settings.mjs"]) copyFileSync(join(source, "src", file), join(folder, file));
+    mkdirSync(join(folder, "types"));
+    copyFileSync(join(source, "types/index.d.ts"), join(folder, "types/index.d.ts"));
+    return folder;
+}
+
 export function pack(source, destination) {
+    if (source === launcher) source = stageLauncher(source, join(destination, "launcher"));
     const result = execFileSync("npm", ["pack", "--ignore-scripts", "--offline", "--json", "--pack-destination", destination], {
         cwd: source, encoding: "utf8", maxBuffer: 16 * 1024 * 1024,
     });

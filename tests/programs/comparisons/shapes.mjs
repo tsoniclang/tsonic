@@ -1,4 +1,4 @@
-import { limits } from "../cases/read.mjs";
+import { limits } from "../../../compilers/shared/test/cases/read.mjs";
 
 // Programs of any size. Each one grows in one dimension. The first number is the size that takes some milliseconds.
 const rows = (n, text) => Array.from({ length: n }, (_, i) => text(i)).join("\n");

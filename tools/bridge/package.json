@@ -11,6 +11,6 @@
         "build": "node scripts/build.mjs"
     },
     "devDependencies": {
-        "@tsonic/host": "file:../../tsonic"
+        "@tsonic/host": "file:../../compilers/shared"
     }
 }

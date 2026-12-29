@@ -72,8 +72,8 @@ test("the limits count explicit inputs and the complete function", () => {
 });
 
 test("no source, test, script or file of cases has more than 600 lines", () => {
-    checkFolders(["test", "scripts", "bootstrap", "command", "launcher", "spec/current/lld", "docs/handbook"]);
-    const files = ["src", "test", "scripts", "bootstrap"].flatMap(folder =>
+    checkFolders(["test", "scripts", "bootstrap", "../../cli/command", "../../cli/launcher", "design/lld", "../../docs/handbook", "../../tests", "../../tools/release"]);
+    const files = ["src", "test", "scripts", "bootstrap", "../../cli/command/test", "../../cli/launcher/test", "../../tests", "../../tools/release"].flatMap(folder =>
         readdirSync(folder, { recursive: true, encoding: "utf8" }).map(name => folder + "/" + name));
     const code = files.filter(file => /\.(?:ts|mts|mjs|js)$|^test\/cases\/corpus\/.*\.json$/.test(file));
     assert.ok(code.includes("src/index.ts") && code.includes("test/owners/client.d.mts") && code.includes("test/architecture/rules.ts")

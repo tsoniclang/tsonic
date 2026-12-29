@@ -9,7 +9,7 @@ import { casesOf, exercise } from "./cases.mjs";
 import { treeOf } from "./tree.mjs";
 import { checkDriver } from "./executor.mjs";
 
-const contract = fileURLToPath(new URL("../../../command/contract", import.meta.url));
+const contract = fileURLToPath(new URL("../src/contract", import.meta.url));
 const faults = new URL("./faults.mjs", import.meta.url).href;
 
 export async function write(root, files) {

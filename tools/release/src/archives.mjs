@@ -6,11 +6,11 @@ import { execFileSync, spawnSync } from "node:child_process";
 import { copyFileSync, cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, statSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { basename, dirname, join, resolve } from "node:path";
-import { hosts, machine, suffix, targets } from "./program.mjs";
+import { hosts, machine, suffix, targets } from "../../../cli/launcher/src/program.mjs";
 import { archiveName, binaryLicense, checkLibrary, distribution, files, includeDistribution, libraries, packageNames, readInventory, runtimeSources, stageNative, stageBackend, stageBinary, verifyDistribution } from "./release.mjs";
 
 function combine(inputs, output) {
-    const { version } = JSON.parse(readFileSync(new URL("package.json", import.meta.url), "utf8"));
+    const { version } = JSON.parse(readFileSync(new URL("../../../cli/launcher/package.json", import.meta.url), "utf8"));
     const combined = new Map();
     for (const [index, host] of hosts.entries()) {
         const rows = readInventory(realpathSync(inputs[index]), version, packageNames([host]));

@@ -46,7 +46,7 @@ does so requires a binding implementation which supplies the stronger
 semantics, not a false annotation. Reject a provider with no such path.
 Do not generate ceremonial adapters around already compatible declarations.
 
-A [whole-operation condition](lld/14-descriptions.md) can apply to a
+A [whole-operation condition](../../compilers/shared/design/lld/14-descriptions.md) can apply to a
 Tsonic function, method or constructor with a body, or to an interface
 method. Only `requires.text` is permitted there. The compiler checks the
 body normally. The call must meet the condition of the declaration it
@@ -80,7 +80,7 @@ runtime closure, permission object, extra call or dynamic scope. The
 acknowledgement itself does not test the stated precondition.
 
 - An acknowledgement on a [group barrier](GPU.md#waiting-for-the-group) asserts that every thread of that group reaches that barrier. It applies only to the named operation.
-- An acknowledgement on [one index or assignment to an index](lld/target-access/28-access.md) asserts the range of that access alone. A test build checks it.
+- An acknowledgement on [one index or assignment to an index](../../compilers/shared/design/lld/target-access/28-access.md) asserts the range of that access alone. A test build checks it.
 - A plain call of an unsafe operation is rejected even when the particular
   value looks harmless. A local function named `unsafe` is just a function.
   An unsafe overload does not contaminate other overloads.
@@ -134,7 +134,7 @@ What an installed library of the platform, such as an npm package, does while
 it is loaded is outside the promises of the language, because no package states
 it. It is loaded before `main`, and an import of types alone does not load it. It
 cannot reach the program then, and an error while loading ends the program
-before `main`. ([Part 14, section 12](lld/14-descriptions.md#12-loading-errors-and-measurements))
+before `main`. ([Part 14, section 12](../../compilers/shared/design/lld/14-descriptions.md#12-loading-errors-and-measurements))
 
 The author of a native file must guarantee this for the selected implementation, version,
 dependencies and execution profile. Require corresponding conformance
@@ -161,5 +161,5 @@ executes arbitrary provider code to infer trust during compilation.
   extension. No runtime discovery, native library downloader, marshalling
   framework, generated unsafe pointer casts or automatic platform fallback.
 
-See the [study](STUDY.md) for local probes of boundaries and the
-[required observations](TESTING.md) for the adverse cases.
+See the [study](../architecture/portability-study.md) for local probes of boundaries and the
+[required observations](../../tests/TESTING.md) for the adverse cases.

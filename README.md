@@ -74,12 +74,12 @@ The frontend reads a program, checks it and gives the result to a target. It is 
 | --- | --- |
 | [`docs/handbook`](docs/handbook/README.md) | the handbook |
 | [`docs/guide`](docs/README.md) | working on the compiler and calling it from a program |
-| [`spec/current`](spec/current/README.md) | the specification and its decisions |
-| [`src`](src/) | the source |
-| [`command`](command/) | the command line of every target |
-| [`launcher`](launcher/README.md) | the npm package `tsonic`, which starts the command of a target |
-| [`bootstrap`](bootstrap/) | the compiler that builds the first version of this one |
-| [`test`](test/) | the tests |
+| [`spec/current`](docs/language/README.md) | the specification and its decisions |
+| [`src`](compilers/shared/src/) | the source |
+| [`command`](cli/command/src/) | the command line of every target |
+| [`launcher`](cli/launcher/README.md) | the npm package `tsonic`, which starts the command of a target |
+| [`bootstrap`](compilers/shared/bootstrap/) | the compiler that builds the first version of this one |
+| [`test`](compilers/shared/test/) | the tests |
 
 ## Build and test
 
@@ -101,4 +101,4 @@ TSONIC_MOJO="$(command -v mojo)" node scripts/handbook.mjs --target=mojo
 
 ## License
 
-See [LICENSE](spec/LICENSE.md).
+See [LICENSE](compilers/shared/LICENSE.md).

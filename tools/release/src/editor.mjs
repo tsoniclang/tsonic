@@ -3,7 +3,8 @@
 import { mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { dirname, join, relative, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
-import ts from "typescript";
+import { createRequire } from "node:module";
+const ts = createRequire(new URL("../../../compilers/shared/package.json", import.meta.url))("typescript");
 
 function isPublic(row) {
     return !row.modifiers?.some(m => m.kind === ts.SyntaxKind.PrivateKeyword || m.kind === ts.SyntaxKind.ProtectedKeyword);

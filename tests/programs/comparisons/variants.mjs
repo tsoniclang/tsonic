@@ -1,5 +1,5 @@
-import { readCases } from "../cases/read.mjs";
-import { textOf } from "../cases/text.mjs";
+import { readCases } from "../../../compilers/shared/test/cases/read.mjs";
+import { textOf } from "../../../compilers/shared/test/cases/text.mjs";
 import { observed } from "./observations.mjs";
 
 // A non-BMP character and a CRLF distinguish UTF-16 offsets from byte, code point and normalized line counts.

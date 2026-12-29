@@ -7,7 +7,7 @@ import { test } from "node:test";
 import { reportsFor, syntaxFor, unitOf } from "../fixtures/unit.ts";
 
 // The section "Syntax boundary" of the specification says that it has every form of the language.
-const page = readFileSync(join(import.meta.dirname, "../../spec/current/LANGUAGE.md"), "utf8");
+const page = readFileSync(join(import.meta.dirname, "../../../../docs/language/LANGUAGE.md"), "utf8");
 const section = (name: string) => page.split(/^###? /m).find(part => part.startsWith(name + "\n")) ?? assert.fail(name);
 const blocks = (text: string) => [...text.matchAll(/^```ts.*\n([^]*?)^```/gm)].map(found => found[1] ?? "");
 
@@ -46,18 +46,18 @@ test("the reader refuses every form that the specification leaves out", () => {
 });
 
 const read = (file: string) => readFileSync(join(import.meta.dirname, "../..", file), "utf8");
-const index = read("docs/handbook/README.md");
+const index = read("../../docs/handbook/README.md");
 const chapters = new Set([...index.matchAll(/^- \[[^\]]+\]\(([^)]+\.md)\)$/gm)].map(match => match[1]));
 type Entries = [string, string][];
 const coverage: { forms: Entries, refused: Entries, names: Entries, diagnostics: Entries } =
-    JSON.parse(read("test/handbook/coverage.json"));
+    JSON.parse(read("../../tests/handbook/coverage.json"));
 
 function checkPages(entries: Entries, expected: string[], check: (text: string, key: string) => boolean): void {
     assert.deepEqual(entries.map(([key]) => key), expected);
     const pages = new Map<string, string>();
     for (const [key, path] of entries) {
         assert.ok(chapters.has(path), key + " needs a chapter in the handbook contents");
-        const text = pages.get(path) ?? read("docs/handbook/" + path);
+        const text = pages.get(path) ?? read("../../docs/handbook/" + path);
         pages.set(path, text);
         assert.ok(check(text, key), key + " in " + path);
     }

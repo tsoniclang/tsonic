@@ -1,4 +1,4 @@
-import { readFileOfCases } from "../cases/read.mjs";
+import { readFileOfCases } from "../../../compilers/shared/test/cases/read.mjs";
 import { closures } from "./closures.mjs";
 import { compilers } from "./compilers.mjs";
 import { libraries } from "./libraries.mjs";

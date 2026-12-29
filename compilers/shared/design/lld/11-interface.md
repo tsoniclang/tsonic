@@ -4,7 +4,7 @@
 
 What a caller of the compiler can do: describe a project, check it, and read the result. The caller is a program in JavaScript, for example a command line, or a test written in Tsonic. Both use the same project type.
 
-See [target coverage](../../../docs/handbook/reference/targets.md#which-features-can-i-use) for platform support.
+See [target coverage](../../../../docs/handbook/reference/targets.md#which-features-can-i-use) for platform support.
 
 ## 1. Files
 
@@ -265,7 +265,7 @@ Descriptions can name ids that come later; unknown ids are looked for when the a
 | `omittedInput(project, id, position, type)` | what is known of an input of something omitted: a type in Tsonic. An input without a row of this or the next function is unknown. |
 | `omittedKind(project, id, position, name)` | the same for an input that has no type in Tsonic: one kind that it can take. Several rows mean one of them. The kinds are `"text"`, `"number"`, `"truth"`, `"list"`, `"function"`, `"object"` and `"null"`. |
 
-- **`referSource`** is a type-only import from a source module, for example `answer.referSource("Pointer", platform, "pointers.ts", "Pointer")` for a field `next: Pointer<ifaddrs> | null` of a native record. The reader names the module, and nothing is searched. The module is in the project before the description, through an ordinary import or because the target asked for it when it [collected](21-command.md#6-collecting). A module that the project does not have is IN10 at the reference. A missing export, a value instead of a type and a re-export follow the ordinary rules of imports, and a finding is IN10 with its code. So every package can supply such a type, and there is one declaration of it.
+- **`referSource`** is a type-only import from a source module, for example `answer.referSource("Pointer", platform, "pointers.ts", "Pointer")` for a field `next: Pointer<ifaddrs> | null` of a native record. The reader names the module, and nothing is searched. The module is in the project before the description, through an ordinary import or because the target asked for it when it [collected](../../../../cli/command/design/21-command.md#6-collecting). A module that the project does not have is IN10 at the reference. A missing export, a value instead of a type and a re-export follow the ordinary rules of imports, and a finding is IN10 with its code. So every package can supply such a type, and there is one declaration of it.
 - **`referTo`** is a type-only import that is bound to the id. All ids of the project are collected first, so two modules can refer to each other, in either order. The name is an ordinary name of the module: it can collide (BIND01), and the declaration behind it has to be exported by its module. Nothing is searched, no ambient name is tried and nothing is loaded at run time. So it cannot reach another copy of the library.
 - **Omitted overloads.** A call that no given overload and no omitted one fits is an ordinary error. An omitted overload is ruled out by the number of inputs, or by one input whose known type, with its `values`, cannot take the argument. If it is not ruled out, the call is LINK10 with the reason, also if a given overload fits. An unknown input rules nothing out. The omission stands in the module that declares the given overloads.
 - **Kinds** are about arguments that a program can write, with every conversion of the language: a fixed array or a list for a slice is `"list"`, a class or a handle `"object"`. They only rule out, and only if no arm of the argument's type can have one of the kinds. An open type parameter and `Unknown` can have every kind. For example, a supplied `f(x: Unknown)` and an omission for text give LINK10 at `f(v)` when `v` has type `Unknown`. A known boolean rules out that omission. Kinds never choose or rank an overload.
@@ -291,7 +291,7 @@ use `stateFact` with subject `"whole"`, position zero and the fact
 supplies the positional input types. For a checked body or interface method
 use `stateRequires(project, id, "whole", 0, "text", condition)`. This id
 can state the condition without requiring a native link. The [editor
-declarations](21-command.md) supply none of these inputs.
+declarations](../../../../cli/command/design/21-command.md) supply none of these inputs.
 
 In the compiler each fact that is built is one class of the union `Fact`. A name that is not known, a fact that does not fit its subject, a double row and an impossible combination are IN10, reported by `checkSource`.
 

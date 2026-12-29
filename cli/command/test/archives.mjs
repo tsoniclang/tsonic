@@ -54,7 +54,7 @@ function archive(...objects) {
 
 export function archives(command, folder, contract, write) {
     test("the handbook binds the documented archive and system query through an installed package", async () => {
-        const page = await readFile(join(contract, "../../docs/handbook/modules/platform-bindings.md"), "utf8");
+        const page = await readFile(join(contract, "../../../../docs/handbook/modules/platform-bindings.md"), "utf8");
         const blocks = kind => [...page.matchAll(new RegExp("^```" + kind + "\\n([^]*?)^```", "gm"))].map(m => m[1]);
         const [declaration, caller, query] = blocks("ts sketch");
         const [settings] = blocks("json").map(text => JSON.parse(text));

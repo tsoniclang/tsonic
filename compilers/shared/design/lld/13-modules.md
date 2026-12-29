@@ -1,8 +1,8 @@
 # 13. Modules, libraries and targets
 
-[Design index](README.md) · [Compiler stages](../HLD.md) · [Language](../LANGUAGE.md) · [External declarations](../BOUNDARIES.md)
+[Design index](README.md) · [Compiler stages](../HLD.md) · [Language](../../../../docs/language/LANGUAGE.md) · [External declarations](../../../../docs/language/BOUNDARIES.md)
 
-Modules, libraries and target packages share the rules below. See [target coverage](../../../docs/handbook/reference/targets.md#which-features-can-i-use) for platform support.
+Modules, libraries and target packages share the rules below. See [target coverage](../../../../docs/handbook/reference/targets.md#which-features-can-i-use) for platform support.
 
 How an import finds its module, and how one program has different files for different targets. What a target tells the checker about a library is in [part 14](14-descriptions.md). The rules hold for every target and every library. No library and no target has a rule of its own.
 
@@ -126,7 +126,7 @@ What is compared:
 | Export | Has to be the same |
 | --- | --- |
 | function | the number of functions with the name. For each: type parameters with their kinds and bounds, inputs with their access, whether the last one takes the [remaining arguments](17-arrays.md#10-an-input-for-the-remaining-arguments), result with its origins. Names of inputs can differ. |
-| class | the declaration itself, see below; type parameters, also whether an argument can be `void`, and their [defaults](../GENERICS.md#default-types); public fields in their order, with type, access and `readonly`; public methods, static functions and operators, each like a function; whether and how a program can construct it: its public constructors like the functions of one name, in any order, and the names of their inputs; `@reference`; copying; the interfaces that it implements; the loans that a value has inside, by the names of the fields that hold them; `@drop` and `@finish`; for which type arguments a value can go to another thread or be read there |
+| class | the declaration itself, see below; type parameters, also whether an argument can be `void`, and their [defaults](../../../../docs/language/GENERICS.md#default-types); public fields in their order, with type, access and `readonly`; public methods, static functions and operators, each like a function; whether and how a program can construct it: its public constructors like the functions of one name, in any order, and the names of their inputs; `@reference`; copying; the interfaces that it implements; the loans that a value has inside, by the names of the fields that hold them; `@drop` and `@finish`; for which type arguments a value can go to another thread or be read there |
 | interface | type parameters with their defaults, and requirements |
 | alias | type parameters with their defaults, and the type |
 | constant | the type and the value. The same for a public constant of a class that is exported |
@@ -183,7 +183,7 @@ Select the module before resolving the implementations of its declarations. A pr
 }
 ```
 
-Only an operation of the declaring package can reference that table. Require a nonempty key and at least one supported system with a package-relative path for each entry. An active use requires the selected system and architecture. Resolve against the actual installed package instance. The [shared command](21-command.md#6-collecting) checks the selected file.
+Only an operation of the declaring package can reference that table. Require a nonempty key and at least one supported system with a package-relative path for each entry. An active use requires the selected system and architecture. Resolve against the actual installed package instance. The [shared command](../../../../cli/command/design/21-command.md#6-collecting) checks the selected file.
 
 **Editors and tools of the platforms:**
 
@@ -194,7 +194,7 @@ Only an operation of the declaring package can reference that table. Require a n
 | Mojo | `src` as a folder for imports |
 | Rust | the output in `out/rust` refers to native files of the package with `#[path]`. Native files of a dependency are modules of its own crate |
 
-The user creates the platform project. `tsonic new` writes only `tsonic.json`, the starter source and `tsconfig.json` as in [part 21](21-command.md#8-new). Additional editor configurations belong to the user. TypeScript does not know the rules of Tsonic nor a name such as `"System.IO"`. An editor shows these correctly only with a language server for Tsonic. Such a server uses the stage of section 7.
+The user creates the platform project. `tsonic new` writes only `tsonic.json`, the starter source and `tsconfig.json` as in [part 21](../../../../cli/command/design/21-command.md#8-new). Additional editor configurations belong to the user. TypeScript does not know the rules of Tsonic nor a name such as `"System.IO"`. An editor shows these correctly only with a language server for Tsonic. Such a server uses the stage of section 7.
 
 ## 5. Imports
 
@@ -297,7 +297,7 @@ This is the common mechanism, and it is in the compiler. No target has to know a
 - **After the owner is found, it stays.** If it does not have the module, is not made for the target or lacks the export, that is the error. The target is not asked then.
 - The rule is the same for all targets. The answer can differ, because the installed libraries differ. **One name has one meaning:** a target says which names are its own, and none of them belongs to a library of ours. For every other name the import is LINK07 with what has to be installed. So `node:fs` is the library that covers `node:` on every target, JavaScript included, and `"fs"` is Node's own module, on JavaScript only.
 
-**The language.** [LANGUAGE.md](../LANGUAGE.md#names-of-the-language) defines the home of each name and the two re-export lists. Only the compiler can supply a `lang:` module. Resolve the exact specifier in the language catalog before asking for a library. An unknown `lang:` module gives LINK07 at the request. Reject a package claim, route or outside description for this prefix. Never ask the filesystem, the package manager or a target to satisfy it.
+**The language.** [LANGUAGE.md](../../../../docs/language/LANGUAGE.md#names-of-the-language) defines the home of each name and the two re-export lists. Only the compiler can supply a `lang:` module. Resolve the exact specifier in the language catalog before asking for a library. An unknown `lang:` module gives LINK07 at the request. Reject a package claim, route or outside description for this prefix. Never ask the filesystem, the package manager or a target to satisfy it.
 
 - Treat the catalog as modules of exported bindings. The entry for a name points to the existing core identity or to the public primitive or syntax contract it denotes. Resolve explicit imports, type-only imports, aliases, namespace members, re-exports and [automatic imports](16-our-libraries.md#3-ambient-modules) through the same links as for other modules. A re-export preserves the type and value facets supplied by the edge. A package cannot alter the catalog.
 - Establish the complete catalog once, independently of which names a file can see. A written name has no fallback to the catalog. Bind by identity in every position, including decorators, directives, access modes, capability bounds and generated text. A type-only link cannot grant a value operation. The private source resolves its own dependencies independently of the consumer's settings.
@@ -317,7 +317,7 @@ An import without an owner is LINK07 with the reason, for example "no installed 
 
 **Direct dependencies.** The shared command reads `dependencies`, `optionalDependencies` and `peerDependencies` of the requesting package, plus `devDependencies` for the project itself. For each name, take its first installation under `node_modules` in that folder or its ancestors. Use the real folder and its package name and version. A hoisted library still needs a direct dependency. A package without `tsonic.json` supplies no Tsonic modules.
 
-**Installed packages on Mojo.** Pixi supplies Mojo and its native libraries. A Tsonic library names its native dependencies in its own `pixi.toml`. The target checks the installed versions in the application environment for all reached libraries and reports missing or incompatible packages together, with one `pixi add` command. Mojo reads the native files in their installed npm folders through the relative links of [part 21](21-command.md#5-what-a-target-gives). Read an imported platform module’s types with `mojo doc`.
+**Installed packages on Mojo.** Pixi supplies Mojo and its native libraries. A Tsonic library names its native dependencies in its own `pixi.toml`. The target checks the installed versions in the application environment for all reached libraries and reports missing or incompatible packages together, with one `pixi add` command. Mojo reads the native files in their installed npm folders through the relative links of [part 21](../../../../cli/command/design/21-command.md#5-what-a-target-gives). Read an imported platform module’s types with `mojo doc`.
 
 **Installed packages on JavaScript.** The JavaScript backend reads the types of an installed npm package. A program can import the package directly. It can use every declaration that the reader can express in Tsonic. At the use of a declaration it cannot express, the compiler reports `LINK10` with the reason. A native file can wrap that operation. The name `fs` asks for the platform module. The name `node:fs` asks for a Tsonic library that supplies `node:`, normally `@tsonic/node-js`. The same distinction holds for all `node:` names.
 
@@ -422,7 +422,7 @@ The user installs Tsonic packages through npm and prepares the platform dependen
 | B8 | The user supplies the SDK project and restored dependencies. Inspect current metadata of imported assemblies. Compile local C# and generated sources together without requiring a prebuilt local assembly. Diagnose missing restore data and missing or stale assemblies with the affected input and corrective command specified by the C# writer in chapter 07. The manifest records the identity and digest of every checked reference. |
 | B9 | For JavaScript, the output imports a native file of the package itself by its path from the output. A native file of an installed library is imported by the name of its npm package and its path in it: `@tsonic/node-js/src/process.js`. So the output finds it wherever npm has put the library, also when the program is installed as a package of its own. The build asks Node for exactly this text from the folder of the output, with the lookup of an `import` and its default conditions, and compares the real paths. Types beside the file and the options of the process that builds have no influence, and no code of a package runs. If Node finds another file or none, because the library lies inside of another library or its `exports` leave the file out or lead elsewhere, the path is used. Such an output works where it was built. |
 
-**The compiler on each platform.** Each backend combines the same frontend and commands with one code generator and a reader for its platform. A build for several targets invokes the backends separately. The [npm installation section](21-command.md#12-installation-with-npm) defines package names, platform selection, the order of calls and error handling. `tsonic build` takes its targets from the project.
+**The compiler on each platform.** Each backend combines the same frontend and commands with one code generator and a reader for its platform. A build for several targets invokes the backends separately. The [npm installation section](../../../../cli/command/design/21-command.md#12-installation-with-npm) defines package names, platform selection, the order of calls and error handling. `tsonic build` takes its targets from the project.
 
 For .NET the user creates the application or library project and includes the generated `.cs` files. Local native files belong to the same project. The user adds references to native package projects by path. Tsonic emits no SDK files.
 
@@ -454,32 +454,33 @@ Every key of an external declaration contains the package, because two packages 
 
 **tsonic/command.** The command line of every backend, written in Tsonic. It uses our libraries `node:` and `js:` and nothing else, so it can be compiled for every platform that has them. Nothing in `src` imports it.
 
-The files stand in the folder `command`, beside `src` and not in it. [Part 21](21-command.md) has their list, the commands `new`, `help`, `check` and `build`, the interface of a target, exit codes and messages.
+The files stand in the folder `command`, beside `src` and not in it. [Part 21](../../../../cli/command/design/21-command.md) has their list, the commands `new`, `help`, `check` and `build`, the interface of a target, exit codes and messages.
 
 What stays in a backend: its settings, reading its libraries, the runtime, what its output has to fulfil, and starting it. For JavaScript a small entry gives `command` the arguments and the files of the computer. There is one way through `command` and no second search for modules.
 
 **tsonic/src/platform**: the frontend needs a few things that a language of a platform has to supply: lists, text, UTF-8, wide numbers and the bits of a float. `platform/catalog` has the declarations of these 11 modules with all their rules in one list in Tsonic. The code for a target is in the repository of its backend. The build of that backend puts the list and the code together into one private part of the compiler, with the place where each file came from. This part needs no library, no command line and no finished compiler. It is not found by name and no program can import it. The list with its loans and owners is the first test that a native file can say everything that the compiler relies on. The released compiler that builds the first generation keeps its own form of input.
 
-**tsonic/launcher.** [Part 21](21-command.md#12-installation-with-npm) specifies command selection, packaging and local installation.
+**tsonic/launcher.** [Part 21](../../../../cli/command/design/21-command.md#12-installation-with-npm) specifies command selection, packaging and local installation.
 
 | File | Owns | Excludes |
 | --- | --- | --- |
-| `launcher/start.mjs` | help, version and target selection for `new`, `help`, `check` and `build` | package search |
-| `launcher/settings.mjs` | bounded reader for the target names, order and positions in `tsonic.json` | checking backend settings |
-| `launcher/program.mjs` | the target and platform tables, installed packages, executable selection, child process, signals and exit status | target settings |
-| `launcher/release.mjs` | prepare backend and binary manifests, pack local test packages, include and verify runtime libraries and notices | publication |
-| `launcher/archives.mjs` | stage native installations and library sources, run editor declaration generation, verify local archives against npm inventories and combine matching host sets | building compilers and publishing packages |
-| `launcher/starter.mjs` | install local archives offline, verify host selection and installed files, check the new project and its setup instructions | platform build and publication |
-| `launcher/types/index.d.ts` | language declarations for editors | executing the compiler |
-| `launcher/package.json`, `launcher/README.md`, `launcher/LICENSE` | the package | |
-| `launcher/readmes/javascript/backend.md`, `launcher/readmes/mojo/backend.md` | installation and use of the JavaScript and Mojo packages | |
-| `launcher/readmes/csharp/backend.md`, `launcher/readmes/rust/backend.md` | installation and use of the C# and Rust packages | |
-| `launcher/readmes/csharp/linux-x64.md`, `launcher/readmes/csharp/darwin-arm64.md` | C# command packages | |
-| `launcher/readmes/rust/linux-x64.md`, `launcher/readmes/rust/darwin-arm64.md` | Rust command packages | |
-| `launcher/readmes/javascript/linux-x64.md`, `launcher/readmes/javascript/darwin-arm64.md` | JavaScript command packages and notices | |
-| `launcher/readmes/mojo/linux-x64.md`, `launcher/readmes/mojo/darwin-arm64.md` | Mojo command packages and notices | |
+| `cli/launcher/src/start.mjs` | help, version and target selection for `new`, `help`, `check` and `build` | package search |
+| `cli/launcher/src/settings.mjs` | bounded reader for the target names, order and positions in `tsonic.json` | checking backend settings |
+| `cli/launcher/src/program.mjs` | the target and platform tables, installed packages, executable selection, child process, signals and exit status | target settings |
+| `tools/release/src/release.mjs` | prepare backend and binary manifests, pack local test packages, include and verify runtime libraries and notices | publication |
+| `tools/release/src/archives.mjs` | stage native installations and library sources, run editor declaration generation, verify local archives against npm inventories and combine matching host sets | building compilers and publishing packages |
+| `tests/release/starter.mjs` | install local archives offline, verify host selection and installed files, check the new project and its setup instructions | platform build and publication |
+| `cli/launcher/test/launcher.test.mjs` | Check installed selection, settings and release packages | Publishing |
+| `cli/launcher/types/index.d.ts` | language declarations for editors | executing the compiler |
+| `cli/launcher/package.json`, `cli/launcher/README.md`, `cli/launcher/LICENSE` | the package | |
+| `cli/launcher/readmes/javascript/backend.md`, `cli/launcher/readmes/mojo/backend.md` | installation and use of the JavaScript and Mojo packages | |
+| `cli/launcher/readmes/csharp/backend.md`, `cli/launcher/readmes/rust/backend.md` | installation and use of the C# and Rust packages | |
+| `cli/launcher/readmes/csharp/linux-x64.md`, `cli/launcher/readmes/csharp/darwin-arm64.md` | C# command packages | |
+| `cli/launcher/readmes/rust/linux-x64.md`, `cli/launcher/readmes/rust/darwin-arm64.md` | Rust command packages | |
+| `cli/launcher/readmes/javascript/linux-x64.md`, `cli/launcher/readmes/javascript/darwin-arm64.md` | JavaScript command packages and notices | |
+| `cli/launcher/readmes/mojo/linux-x64.md`, `cli/launcher/readmes/mojo/darwin-arm64.md` | Mojo command packages and notices | |
 
-`test/architecture/launcher.test.mjs` packs the launcher and installs local backend and executable packages. It exercises both forms of settings, ordering, detection of absent or mismatched packages before the first command starts, forwarding of arguments, environment, streams, signals and exit status, and host selection.
+`cli/launcher/test/launcher.test.mjs` packs the launcher and installs local backend and executable packages. It exercises both forms of settings, ordering, detection of absent or mismatched packages before the first command starts, forwarding of arguments, environment, streams, signals and exit status, and host selection.
 
 **A backend** adds a folder `libraries` beside `src`: `describe` and the readers for its platform. It imports nothing from `src`, and `src` nothing from it. A reader runs on its own platform and may use its tools: the reader for npm uses the compiler of TypeScript. That part is a native file in the sense of section 4. The reader for .NET reads the metadata itself and is written in Tsonic, so that one program runs on Node and as a native program. What it finds becomes a description in Tsonic code: `packages` finds a library, `forms` translates, `links` makes the links.
 

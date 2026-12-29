@@ -2,7 +2,7 @@
 
 [Arrays, lists and slices](../17-arrays.md) · [Kernels](../25-kernels.md)
 
-See [target coverage](../../../../docs/handbook/reference/targets.md#which-features-can-i-use) for platform support.
+See [target coverage](../../../../../docs/handbook/reference/targets.md#which-features-can-i-use) for platform support.
 
 ## 1. One pair of types
 
@@ -49,7 +49,7 @@ applies to the language subscript itself.
 | `a.multiplyAdd(b, c)` | The product of a and b plus c. Integers wrap at the lane width. As in `gpu:math`, floating operations may fuse. JavaScript rounds the product and the sum to the lane type. The bfloat16 fallback rounds the product and the sum. |
 | `sum()`, `dot(other)` | Add in increasing lane order starting from zero. Dot first multiplies corresponding lanes. |
 | `min()`, `max()` | Start at lane zero and take each strict improvement or NaN. On an empty vector the read of lane zero fails. |
-| `cast<U>()` | Apply the ordinary [numeric conversion](../../VALUES.md) to every lane. |
+| `cast<U>()` | Apply the ordinary [numeric conversion](../../../../../docs/language/VALUES.md) to every lane. |
 
 All binary vector inputs have the same shape and element type. The
 ordinary type checker enforces this. A comparison returns a mask of

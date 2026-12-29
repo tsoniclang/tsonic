@@ -3,7 +3,7 @@ import { readFile } from "node:fs/promises";
 import { link } from "./providers.mjs";
 import { join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
-import { build, outcomeOf } from "../cases/current.mjs";
+import { build, outcomeOf } from "../../../compilers/shared/test/cases/current.mjs";
 
 function select(api, program, choices, { roots, exports }) {
     const modules = api.programModules(program);

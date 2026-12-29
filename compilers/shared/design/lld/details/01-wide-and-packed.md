@@ -1,6 +1,6 @@
 # Fixed 128-bit integers and packed storage
 
-[Values](../../VALUES.md) owns arithmetic. [Records](../20-records-and-patterns.md)
+[Values](../../../../../docs/language/VALUES.md) owns arithmetic. [Records](../20-records-and-patterns.md)
 owns field identity. [Attributes](../target-access/27-attributes.md) owns
 marker binding. This part specifies how the shared compiler carries the
 two integer domains and the storage promises to each writer.

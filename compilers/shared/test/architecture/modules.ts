@@ -17,7 +17,7 @@ function words(value: string): string[] {
 
 function readMap(): Map<string, Module> {
     const map = new Map<string, Module>();
-    const text = readFileSync("spec/current/lld/README.md", "utf8");
+    const text = readFileSync("design/lld/README.md", "utf8");
     const start = text.indexOf("| Folder | Owns | May import | Public files | Private files | Parts | Tests |");
     assert.ok(start >= 0, "Missing compiler module map");
     for (const row of text.slice(start).split("\n\n")[0]!.split("\n").slice(2)) {
@@ -84,8 +84,8 @@ export function checkFolders(roots: string[]): void {
             byFolder.set(folder, files);
         }
     }
-    for (const [folder, files] of byFolder) subject(folder, files, folder === "spec/current/lld" ? 30 : 20);
-    subject("test/comparisons/libraries", new Set(["one.json", "one.LICENSE"]), 1);
+    for (const [folder, files] of byFolder) subject(folder, files, folder === "design/lld" ? 30 : 20);
+    subject("tests/programs/comparisons/libraries", new Set(["one.json", "one.LICENSE"]), 1);
     assert.throws(() => subject("test", new Set(["a.test.mjs"])), /needs a subject/);
 }
 
@@ -93,7 +93,7 @@ export function checkFolders(roots: string[]): void {
 export function checkMap(owners: ReadonlyMap<string, string>): void {
     const directories = new Set<string>();
     const listed = new Set<string>();
-    const order = readFileSync("spec/current/HLD.md", "utf8").split("## 2. Folders")[1]!.split("Beside")[0]!;
+    const order = readFileSync("design/HLD.md", "utf8").split("## 2. Folders")[1]!.split("Beside")[0]!;
     assert.deepEqual([...order.matchAll(/^\| ([a-z]+) \|/gm)].map(row => row[1]), frontend.folders);
     for (const [folder, mod] of modules) {
         assert.ok(mod.files.size, "Empty module " + folder);

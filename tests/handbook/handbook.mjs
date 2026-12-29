@@ -1,7 +1,8 @@
-// TSONIC_JS=.../dist/start.mjs node scripts/handbook.mjs [--target=js|mojo|csharp|rust] [--write] [PAGE_OR_FOLDER]
+// TSONIC_JS=.../dist/start.mjs node tests/handbook/handbook.mjs [--target=js|mojo|csharp|rust] [--write] [PAGE_OR_FOLDER]
 // A project belongs to one page. The source of each file is the complete code block.
 // --write replaces the diagnostic blocks once the expected codes have been checked.
-import ts from "typescript";
+import { createRequire } from "node:module";
+const ts = createRequire(new URL("../../compilers/shared/package.json", import.meta.url))("typescript");
 import { application, nativeDriver } from "./handbook-native.mjs";
 import { execFile } from "node:child_process";
 import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, statSync, writeFileSync } from "node:fs";
@@ -9,14 +10,14 @@ import { availableParallelism } from "node:os";
 import { dirname, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
-const root = join(dirname(fileURLToPath(import.meta.url)), "..");
+const root = join(dirname(fileURLToPath(import.meta.url)), "../..");
 const book = join(root, "docs/handbook");
 const input = resolve(process.argv.slice(2).find(argument => !argument.startsWith("--")) ?? book);
 const write = process.argv.includes("--write");
 const flags = process.argv.slice(2).filter(word => word.startsWith("--") && word !== "--write");
 const targets = new Map([
     ["js", { jobs: 8, load: () => null }],
-    ["mojo", { jobs: 6, load: () => import(resolve(process.env.TSONIC_MOJO_DRIVER ?? join(root, "../tsonic-mojo/test/support/handbook.mjs"))) }],
+    ["mojo", { jobs: 6, load: () => import(resolve(process.env.TSONIC_MOJO_DRIVER ?? join(root, "compilers/mojo/test/support/handbook.mjs"))) }],
     ["csharp", { jobs: 2, load: () => nativeDriver("csharp") }],
     ["rust", { jobs: 1, load: () => nativeDriver("rust") }],
 ]);
@@ -167,11 +168,11 @@ else assert.deepStrictEqual(await invoke(), await new Function("return (" + outc
 `;
 
 function libraryFolder(field, folder) {
-    return resolve(process.env["TSONIC_" + field] ?? join(root, "..", folder));
+    return resolve(process.env["TSONIC_" + field] ?? join(root, folder));
 }
 
 function checkGpuSetup(text) {
-    const readme = readFileSync(join(libraryFolder("GPU", "libs/gpu"), "README.md"), "utf8");
+    const readme = readFileSync(join(libraryFolder("GPU", "libs/packages/gpu"), "README.md"), "utf8");
     const version = /^max-core\s*=\s*"(==[\d.]+)"$/m.exec(readme)?.[1];
     if (!version) failures.push("Missing max-core version in the GPU package README");
     else if (!text.split("\n").includes(`pixi add "max-core${version}"`)) {
@@ -187,13 +188,13 @@ function libraries(sources) {
     const imports = [...sources].filter(([name]) => name.endsWith(".ts"))
         .flatMap(([, text]) => ts.preProcessFile(text).importedFiles.map(file => file.fileName));
     for (const [prefix, field, folder] of [
-        ["node:", "NODE_" + target.toUpperCase(), "libs/node-" + suffix],
-        ["js:", "GLOBALS_" + target.toUpperCase(), "libs/globals-" + suffix],
-        ["@tsonic/json", "JSON", "libs/json"],
-        ["gpu:", "GPU", "libs/gpu"],
-        ["@tsonic/simd", "SIMD", "libs/simd"],
-        ["@tsonic/memory", "MEMORY", "libs/memory"],
-        ["@tsonic/pointers", "POINTERS", "libs/pointers"],
+        ["node:", "NODE_" + target.toUpperCase(), "libs/modules/node/" + suffix],
+        ["js:", "GLOBALS_" + target.toUpperCase(), "libs/modules/js/" + suffix],
+        ["@tsonic/json", "JSON", "libs/packages/json"],
+        ["gpu:", "GPU", "libs/packages/gpu"],
+        ["@tsonic/simd", "SIMD", "libs/packages/simd"],
+        ["@tsonic/memory", "MEMORY", "libs/packages/memory"],
+        ["@tsonic/pointers", "POINTERS", "libs/packages/pointers"],
     ]) {
         if (prefix === "gpu:" && !javascript && !mojo) continue;
         const direct = imports.some(module => prefix.endsWith(":") ? module.startsWith(prefix) : module === prefix || module.startsWith(prefix + "/"));

@@ -1,1 +1,1 @@
-test/cases/corpus/** -text
+compilers/shared/test/cases/corpus/** -text

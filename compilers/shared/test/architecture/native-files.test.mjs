@@ -10,7 +10,7 @@ const approved = [];
 const remaining = [];
 
 test("the shared compiler and its tools have no native sources", () => {
-    checkNativeFiles(process.cwd(), approved, remaining, separateProject);
+    checkNativeFiles(join(import.meta.dirname, "../../../.."), approved, remaining, separateProject);
 });
 
 function snapshot() {
@@ -20,8 +20,8 @@ function snapshot() {
 
 test("shared and independent native inventories keep the same boundary with and without Git", () => {
     const root = snapshot();
-    const shared = ["src/libs", "targets/jsx", "targets/new", "test/targets/rust"];
-    const separate = ["libs/common", "targets/csharp", "targets/js", "targets/mojo", "targets/rust"];
+    const shared = ["compilers/jsx", "compilers/new", "src/libs", "test/compilers/rust"];
+    const separate = ["libs/common", "compilers/csharp", "compilers/js", "compilers/mojo", "compilers/rust"];
     for (const folder of [...shared, ...separate]) {
         mkdirSync(join(root, folder), { recursive: true });
         writeFileSync(join(root, folder, "file.rs"), "");
@@ -29,8 +29,8 @@ test("shared and independent native inventories keep the same boundary with and 
     function check() {
         assert.deepEqual(nativeFiles(root, separateProject).map(row => row[0]), shared.map(folder => folder + "/file.rs"));
         assert.equal(nativeFiles(root).length, shared.length + separate.length);
-        assert.throws(() => checkNativeFiles(root, [], [], separateProject), /Unlisted native file src\/libs/);
-        assert.throws(() => checkNativeFiles(join(root, "targets/js"), [], []), /Unlisted native file file.rs/);
+        assert.throws(() => checkNativeFiles(root, [], [], separateProject), /Unlisted native file compilers\/jsx/);
+        assert.throws(() => checkNativeFiles(join(root, "compilers/js"), [], []), /Unlisted native file file.rs/);
     }
     check();
     execFileSync("git", ["init", "--quiet"], { cwd: root });
@@ -62,8 +62,8 @@ test("source snapshots count empty and unterminated files and check the exact co
 
 test("platform JavaScript is counted in source snapshots and Git checkouts", () => {
     const root = snapshot();
-    mkdirSync(join(root, "platform-js/src/native"), { recursive: true });
-    const paths = ["platform-js/src/native/body.js", "platform-js/src/other.js"];
+    mkdirSync(join(root, "platform/js/src/native"), { recursive: true });
+    const paths = ["platform/js/src/native/body.js", "platform/js/src/other.js"];
     for (const path of [...paths, "tool.js"]) writeFileSync(join(root, path), "export {};");
     assert.deepEqual(nativeFiles(root).map(row => row[0]), paths);
     assert.throws(() => checkNativeFiles(root, [], []), /Unlisted native file/);

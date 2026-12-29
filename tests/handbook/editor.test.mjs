@@ -5,14 +5,15 @@ import assert from "node:assert/strict";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, symlinkSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { test } from "node:test";
-import ts from "typescript";
-import { declarations } from "../../scripts/editor.mjs";
+import { createRequire } from "node:module";
+const ts = createRequire(new URL("../../compilers/shared/package.json", import.meta.url))("typescript");
+import { declarations } from "../../tools/release/src/editor.mjs";
 
 const root = resolve(import.meta.dirname, "../..");
 const book = join(root, "docs/handbook");
 
 function settings(target, paths) {
-    const source = readFileSync(join(root, "command/output/create.ts"), "utf8");
+    const source = readFileSync(join(root, "cli/command/src/output/create.ts"), "utf8");
     const template = source.split("write(folder, path, `")[1].split("`")[0];
     const entries = JSON.stringify(paths).slice(1, -1);
     return JSON.parse(template.replace("${paths(folder, target)}", () => entries)
@@ -26,15 +27,16 @@ function put(path, contents) {
 
 function install(folder, target) {
     const modules = join(folder, "node_modules");
-    const home = resolve(process.env.TSONIC_LIBRARIES ?? join(root, ".."));
+    const home = resolve(process.env.TSONIC_LIBRARIES ?? join(root, "libs"));
+    const provider = target === "js" ? "js" : "native";
     const sources = [
-        ["node-" + target, "node-" + target],
-        ["globals-" + target, "globals-" + target],
-        ["gpu", "libs/gpu"], ["json", "libs/json"], ["simd", "libs/simd"],
-        ["memory", "libs/memory"], ...(target === "mojo" ? [["pointers", "libs/pointers"]] : [])
+        ["node-" + provider, "modules/node/" + provider],
+        ["globals-" + provider, "modules/js/" + provider],
+        ["gpu", "packages/gpu"], ["json", "packages/json"], ["simd", "packages/simd"],
+        ["memory", "packages/memory"], ...(target === "mojo" ? [["pointers", "packages/pointers"]] : [])
     ];
     mkdirSync(join(modules, "@tsonic"), {recursive: true});
-    symlinkSync(join(root, "launcher"), join(modules, "tsonic"), "dir");
+    symlinkSync(join(root, "cli/launcher"), join(modules, "tsonic"), "dir");
     const paths = {};
     for (const [pkg, path] of sources) {
         const source = join(home, path);

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
-import { readFileOfCases } from "../cases/read.mjs";
+import { readFileOfCases } from "../../../compilers/shared/test/cases/read.mjs";
 import { libraryDomains } from "./libraries/domains.mjs";
 import { observe, sequenceDomains } from "./libraries/sequences.mjs";
 import { observed } from "./observations.mjs";

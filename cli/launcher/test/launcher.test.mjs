@@ -4,12 +4,12 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, renameS
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, test } from "node:test";
-import { hosts, machine, runtimeFor, select, suffix, targets } from "../../launcher/program.mjs";
-import { checkLibrary, libraries, packageNames, pack, runtimePackages, runtimeSources, stageBackend, stageBinary } from "../../launcher/release.mjs";
+import { hosts, machine, runtimeFor, select, suffix, targets } from "../src/program.mjs";
+import { checkLibrary, libraries, packageNames, pack, runtimePackages, runtimeSources, stageBackend, stageBinary } from "../../../tools/release/src/release.mjs";
 
 const work = realpathSync(mkdtempSync(join(tmpdir(), "tsonic launcher ")));
 after(() => rmSync(work, { recursive: true }));
-const launcher = join(import.meta.dirname, "../../launcher");
+const launcher = join(import.meta.dirname, "..");
 const read = file => readFileSync(file, "utf8");
 const version = JSON.parse(read(join(launcher, "package.json"))).version;
 const host = machine(), archive = pack(launcher, work);
@@ -186,7 +186,7 @@ function reports(result) {
 test("C# archives require the prepared SDK inspector alongside its source", () => {
     const source = mkdtempSync(join(work, "csharp source "));
     const input = mkdtempSync(join(work, "csharp install "));
-    for (const folder of [join(source, "src/runtime"), input]) {
+    for (const folder of [join(source, "runtime"), input]) {
         mkdirSync(join(folder, "inspection"), { recursive: true });
         writeFileSync(join(folder, "inspection/Fields.cs"), "class Fields {}");
     }
@@ -208,9 +208,9 @@ test("Rust archives require the exact root staged by the target and only the dec
     const runtime = join(source, "runtime");
     const input = mkdtempSync(join(work, "rust install "));
     mkdirSync(runtime);
-    mkdirSync(join(source, "scripts"));
+    mkdirSync(join(source, "build"));
     writeFileSync(join(source, "package.json"), JSON.stringify({ version }));
-    writeFileSync(join(source, "scripts/pattern-reader.mjs"), 'export const stagedRoot = text => text + "// staged";');
+    writeFileSync(join(source, "build/pattern-reader.mjs"), 'export const stagedRoot = text => text + "// staged";');
     const root = "pub mod text;\n";
     for (const folder of [runtime, input]) {
         writeFileSync(join(folder, "Cargo.toml"), `[package]\nname = "tsonic_runtime"\nversion = "${version}"\n`);

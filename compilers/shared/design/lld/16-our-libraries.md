@@ -2,7 +2,7 @@
 
 [Design index](README.md) · [Modules and targets](13-modules.md) · [Descriptions](14-descriptions.md) · [Text and maps](18-text-and-maps.md)
 
-The JavaScript packages define the public contracts of `js:` and `node:` modules. Providers implement those contracts for the selected target. Ambient modules use the same compiler rules across targets. See [target coverage](../../../docs/handbook/reference/targets.md#which-features-can-i-use).
+The JavaScript packages define the public contracts of `js:` and `node:` modules. Providers implement those contracts for the selected target. Ambient modules use the same compiler rules across targets. See [target coverage](../../../../docs/handbook/reference/targets.md#which-features-can-i-use).
 
 ## 1. Three layers
 
@@ -14,7 +14,7 @@ The JavaScript packages define the public contracts of `js:` and `node:` modules
 
 The familiar `js:` and `node:` names cover platform services. Our other packages
 use the same [library lookup](13-modules.md#6-finding-a-library-name).
-See the [package list](21-command.md#12-installation-with-npm) for the distribution
+See the [package list](../../../../cli/command/design/21-command.md#12-installation-with-npm) for the distribution
 and [parts 29](target-access/29-simd.md) and [30](target-access/30-memory.md)
 for CPU vectors, storage and addresses.
 
@@ -127,7 +127,7 @@ Keep every package ordinary. Resolve runtime bindings by the checked role and cl
 | `host/` | Generate all eligible Rust exports and the C# and Mojo imports together from the checked contracts. Build the complete Rust platform library once per system and architecture. |
 | Each package’s `test/` | Check package identity, selected dependencies, boundary behavior and common traces. Each target checks installation and measures the implementation in its native build. |
 
-Use the [two native packages](21-command.md#release-archives) for C#, Rust and Mojo. Default to shared source and rules. Normalize representation differences in the platform binding. Keep system bindings out of common, node-native and globals-native. Do not widen a contract to merge two implementations.
+Use the [two native packages](../../../../cli/command/design/21-command.md#release-archives) for C#, Rust and Mojo. Default to shared source and rules. Normalize representation differences in the platform binding. Keep system bindings out of common, node-native and globals-native. Do not widen a contract to merge two implementations.
 
 **Files for one target.** [Part 13 P6](13-modules.md#3-form-of-a-package) applies to every library. In our own multi-target libraries, require core team approval for each target file, measurements justifying the choice and the same behavior tests for both implementations. The architecture check in `libs` lists approved source paths with their decision, measurements and shared tests. Match each package's configured source folder, targets and file pattern. Reject unlisted target files and stale approvals. Start with an empty list. This policy adds no restriction to another author's package.
 
@@ -137,7 +137,7 @@ All four targets share common and use their own platform package. JavaScript nee
 
 **Private imports.** For example, a file operation in `common` can write `import { rename } from "platform:fs";`. Resolve it by [part 13 section 6](13-modules.md#6-finding-a-library-name). The packages that import the prefix declare the suppliers as direct dependencies with disjoint target sets. Select exactly one for this target. The prefix has no special meaning to the compiler. The binding exports to its dependents, so marking that module `internal` would also exclude its direct callers. Keep the suppliers transitive for applications. Neither public family forwards a binding or makes it ambient.
 
-Each backend wrapper and both native libraries pin the same common package under [part 21](21-command.md#release-archives). Common pins all four platform packages. The target selects one. Keep shared operations that use the system in common, with direct calls to that platform. Avoid service arguments and forwarding modules. A platform package and `host` never import common. Put the plain types needed by an operation in its platform module. The host generator supplies the typed status and result readers in each consuming platform. The compiler constructs the failure report at the origin using [typed provisions](24-native-targets.md#runtime-providers). Keep the contract data in the repository for checking suppliers. Check the signature and facts of each implementation against the one contract in `libs/common`. Do not duplicate the declarations in a second module of that name.
+Each backend wrapper and both native libraries pin the same common package under [part 21](../../../../cli/command/design/21-command.md#release-archives). Common pins all four platform packages. The target selects one. Keep shared operations that use the system in common, with direct calls to that platform. Avoid service arguments and forwarding modules. A platform package and `host` never import common. Put the plain types needed by an operation in its platform module. The host generator supplies the typed status and result readers in each consuming platform. The compiler constructs the failure report at the origin using [typed provisions](24-native-targets.md#runtime-providers). Keep the contract data in the repository for checking suppliers. Check the signature and facts of each implementation against the one contract in `libs/common`. Do not duplicate the declarations in a second module of that name.
 
 Use the target's description and link only when they express the required operation, including its errors. A C# binding can import `File` from `System.IO` and a Rust binding a described function from `std::fs`. Check the semantics as well as the signature. For example, `File.Move` can copy between volumes, so it cannot implement a rename that must fail across devices. C# and Mojo use the exact local operation when available. Otherwise use the generated binding below. Rust uses its own implementation directly. A prefix cannot by itself provide a conversion or a host link. A missing operation needs review under the same rules as any other leaf.
 

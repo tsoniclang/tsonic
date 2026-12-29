@@ -1,8 +1,8 @@
 # 17. Arrays, lists and slices
 
-[Design index](README.md) · [Iteration](15-iteration-and-async.md) · [Descriptions](14-descriptions.md) · [Ownership](../OWNERSHIP.md)
+[Design index](README.md) · [Iteration](15-iteration-and-async.md) · [Descriptions](14-descriptions.md) · [Ownership](../../../../docs/language/OWNERSHIP.md)
 
-Arrays, lists and slices share the rules below. See [target coverage](../../../docs/handbook/reference/targets.md#which-features-can-i-use) for platform support.
+Arrays, lists and slices share the rules below. See [target coverage](../../../../docs/handbook/reference/targets.md#which-features-can-i-use) for platform support.
 
 ## 1. Three forms
 
@@ -85,7 +85,7 @@ A fixed array has one owner and cannot be copied, even as a field of a record or
 - `a.swap(i, j)` is `swap(this: mut<Slice<T>>, first: uint32, second: uint32): void` for an array, list or slice. Evaluation precedes the [two checks](program/checked-program.md#results), so `second()` runs even in `a.swap(bad, second())`. No element needs copy permission.
 - They are operations of the language with the rules of these signatures. So `a.push(a.len())` is accepted as for any method, and `a.push(a.pop() ?? 0)` is ACCESS03: the list can be read until the call begins, and not changed.
 - `pop` does not exist if `T` can be `null`, because the two would be mixed up. In generic code each instance is checked ([part 18](18-text-and-maps.md#5-how-the-frontend-does-it)).
-- What is released, and in which order, is in [Resources](../RESOURCES.md#values-with-many-elements). `push`, `reserve` and `resize` do not fail by themselves. A smaller `resize` can fail by the release of an element.
+- What is released, and in which order, is in [Resources](../../../../docs/language/RESOURCES.md#values-with-many-elements). `push`, `reserve` and `resize` do not fail by themselves. A smaller `resize` can fail by the release of an element.
 - A list has one owner and cannot be copied. It is not `Clone`, because a copy of a list costs a block and a copy of each element. For implicitly copyable elements, [`[...a]`](#11-elements-of-another-list) makes this cost explicit.
 - `a[i]` reads the count, checks the index and gives the place of the element, as for an array. It can be read, lent, changed and assigned. `move(a[i])` is refused, because it would leave a hole.
 - A class can contain a list of itself (`children: Node[]`), because the elements are not in the object.

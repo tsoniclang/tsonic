@@ -5,9 +5,9 @@ import { test } from "node:test";
 import ts from "typescript";
 import { checkFunctions, checkLength } from "./rules.ts";
 
-const design = readFileSync("spec/current/lld/21-command.md", "utf8");
-const files = readdirSync("command", { recursive: true, encoding: "utf8" }).map(path => path.replaceAll("\\", sep)).filter(path => path.endsWith(".ts"));
-const sources = new Map(files.filter(path => !path.startsWith("contract/")).sort().map(path => [path, readFileSync(join("command", path), "utf8")]));
+const design = readFileSync("../../cli/command/design/21-command.md", "utf8");
+const files = readdirSync("../../cli/command/src", { recursive: true, encoding: "utf8" }).map(path => path.replaceAll("\\", sep)).filter(path => path.endsWith(".ts"));
+const sources = new Map(files.filter(path => !path.startsWith("contract/")).sort().map(path => [path, readFileSync(join("../../cli/command/src", path), "utf8")]));
 
 // What the command can use besides its own files: the interface of the frontend, and three libraries.
 const outside = [/^@index$/, /^@public\/[a-z-]+$/, /^@program\/rows\/program$/, /^@project\/project$/, /^@platform\/(input|list|text|vocabulary)$/,
@@ -43,7 +43,7 @@ function textsOf(file: string, source: string): string[] {
 }
 
 test("the files of the command are those of the design", () => {
-    const table = design.slice(design.indexOf("| File in `command` |"), design.indexOf("**Imports.**"));
+    const table = design.slice(design.indexOf("| File in `cli/command/src` |"), design.indexOf("**Imports.**"));
     const planned = [...table.matchAll(/^\| `([a-z/]+)` \|/gm)].map(([, name]) => name + ".ts");
     assert.deepEqual([...sources.keys()], planned.sort());
 });
@@ -81,7 +81,7 @@ test("the command names no target and no library", () => {
 });
 
 test("every code of the frontend has a sentence", () => {
-    const codes = [...readFileSync("docs/handbook/reference/errors.md", "utf8").matchAll(/^\| `([A-Z]+\d+)` \|/gm)].map(([, code]) => code);
+    const codes = [...readFileSync("../../docs/handbook/reference/errors.md", "utf8").matchAll(/^\| `([A-Z]+\d+)` \|/gm)].map(([, code]) => code);
     const said = new Set([...(sources.get("output/messages.ts") ?? "").matchAll(/^    "([A-Z]+\d+)", "/gm)].map(([, code]) => code));
     assert.ok(codes.length > 50);
     assert.deepEqual(codes.filter(code => !said.has(code)), []);

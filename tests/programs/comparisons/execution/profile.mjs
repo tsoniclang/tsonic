@@ -4,7 +4,7 @@ import { Session } from "node:inspector/promises";
 import { basename, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
-const frontend = fileURLToPath(new URL("../../../src/", import.meta.url));
+const frontend = fileURLToPath(new URL("../../../../compilers/shared/src/", import.meta.url));
 // Their time counts to the stage that calls them.
 const shared = new Set(["base", "platform", "types", "core", "diagnostics", "backend tree", "backend runtime"]);
 const collector = "garbage collection";

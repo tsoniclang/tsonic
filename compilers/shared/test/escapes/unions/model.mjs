@@ -1,4 +1,4 @@
-// What a program does by the rules of the language: `spec/current/RESOURCES.md`, and part 8 of the low-level design. It walks over the
+// What a program does by the rules of the language: `docs/language/RESOURCES.md`, and part 8 of the low-level design. It walks over the
 // source as it is written and shares nothing with the compiler, so it also finds a mistake that all forms of a program have in
 // common. It knows the part of the language that the programs of this folder use, and throws for everything else. It does not
 // check anything: the program has to be a right one.

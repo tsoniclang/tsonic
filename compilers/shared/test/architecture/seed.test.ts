@@ -93,6 +93,10 @@ function chapters(directory: string): Map<string, string> {
     const files = readdirSync(directory, { recursive: true, encoding: "utf8" })
         .filter(name => name.endsWith(".md") && name !== "README.md")
         .map(name => name.replaceAll(sep, "/"));
+    const command = "../../../../cli/command/design/";
+    for (const file of readdirSync(join(directory, command), { recursive: true, encoding: "utf8" })) {
+        if (file.endsWith(".md")) files.push(command + file);
+    }
     assert.deepEqual([...parts.keys()].sort(), files.sort());
     return parts;
 }
@@ -104,8 +108,8 @@ function filesOf(folder: string): string[] {
 }
 
 test("the command tree and its responsibility table each name exactly the command sources", () => {
-    const design = readFileSync("spec/current/lld/21-command.md", "utf8");
-    const tree = design.split("\n    command/\n")[1]!.split("\n\n")[0]!;
+    const design = readFileSync("../../cli/command/design/21-command.md", "utf8");
+    const tree = design.split("\n    cli/command/src/\n")[1]!.split("\n\n")[0]!;
     const names: string[] = [];
     const folders: string[] = [];
     let folder = "";
@@ -123,16 +127,16 @@ test("the command tree and its responsibility table each name exactly the comman
             names.push((nested ? folder : "") + name);
         }
     }
-    const table = design.split("| File in `command` | Owns | Excludes |\n")[1]!.split("\n\n")[0]!;
+    const table = design.split("| File in `cli/command/src` | Owns | Excludes |\n")[1]!.split("\n\n")[0]!;
     const rows = table.split("\n").slice(1).map(line => {
         const match = /^\| `([\w/-]+)` \|/.exec(line);
         assert.ok(match, line);
         return match[1] + ".ts";
     });
-    const directories = readdirSync("command", { withFileTypes: true }).filter(entry => entry.isDirectory());
+    const directories = readdirSync("../../cli/command/src", { withFileTypes: true }).filter(entry => entry.isDirectory());
     assert.deepEqual(folders.sort(), directories.map(entry => entry.name + "/").sort(), "command folders");
     // Part 21 lists the contract programs as one folder. Its file table covers only command sources.
-    const files = filesOf("command").filter(name => !name.startsWith("contract/"));
+    const files = filesOf("../../cli/command/src").filter(name => !name.startsWith("contract/"));
     assert.deepEqual(names.sort(), files, "command tree");
     assert.deepEqual(rows.sort(), files, "command responsibilities");
 });
@@ -141,7 +145,7 @@ test("the written files of each stage match the low-level design", () => {
     const planned = new Set<string>();
     const written = new Set<string>();
     const owners = new Map<string, string>();
-    const directory = "spec/current/lld";
+    const directory = "design/lld";
     for (const [file, part] of chapters(directory)) {
         const text = readFileSync(join(directory, file), "utf8");
         for (const line of text.split("\n")) {

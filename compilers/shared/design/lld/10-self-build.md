@@ -1,6 +1,6 @@
 # Self build
 
-The compiler and the JavaScript backend are Tsonic projects. The compiler checks and emits its own sources, and the result does the same again. This file says which steps there are, what is compared, and what is measured. Commands are in the rebuild guides of [the frontend](../../../docs/guide/rebuild.md) and of the backend.
+The compiler and the JavaScript backend are Tsonic projects. The compiler checks and emits its own sources, and the result does the same again. This file says which steps there are, what is compared, and what is measured. Commands are in the rebuild guides of [the frontend](../../../../docs/guide/rebuild.md) and of the backend.
 
 ## Native commands
 
@@ -8,7 +8,7 @@ The 0.3.0 release includes four native compilers and their libraries on
 Linux x64 and Apple silicon. The Mojo toolchain builds the JavaScript and
 Mojo commands from Mojo output. The .NET 11 SDK builds the C# command
 with NativeAOT. Rust 1.98 builds the Rust command with Cargo.
-The npm [launcher](21-command.md#12-installation-with-npm) remains a script.
+The npm [launcher](../../../../cli/command/design/21-command.md#12-installation-with-npm) remains a script.
 The compiler's build route does not select the target of a user's program.
 
 The [C# compiler project](https://github.com/tsoniclang/tsonic-csharp/blob/main/docs/design/lld/01-output.md#3-names-and-source-locations)
@@ -17,7 +17,7 @@ single-file analyzers and retains the IL checks at publication.
 
 Each compiler must reproduce its own output from the same sources as
 its bootstrap before release. Compare the complete generated tree,
-including the manifest. See [release archives](21-command.md#release-archives)
+including the manifest. See [release archives](../../../../cli/command/design/21-command.md#release-archives)
 for the installation and host checks.
 
 ## 1. Files
@@ -30,7 +30,7 @@ No stage of the compiler knows about the self build. There is no option and no b
 
 | File | Owns | Does not |
 | --- | --- | --- |
-| `scripts/editor.mjs` | turn staged library sources into editor declarations, preserving overloads (part 21) | compiler lookup and runtime execution |
+| `tools/release/src/editor.mjs` | turn staged library sources into editor declarations, preserving overloads (part 21) | compiler lookup and runtime execution |
 | `scripts/frontend-project.mjs` | writes the project of the frontend: sources, contracts of the platform modules | compile |
 | `scripts/platform/verify.mjs` in `tsonic-js` | compares the platform files with their recorded digests and exported names | build a project |
 | `scripts/compiler/build-frontend.mjs`, `scripts/compiler/check-frontend.mjs` in `tsonic-js` | one step: a given compiler checks a project and writes it | compare generations |
@@ -60,8 +60,8 @@ No stage of the compiler knows about the self build. There is no option and no b
 | `scripts/letters.mjs` | writes `src/syntax/tokens/name-rows.ts`, the letters that a name may have | |
 | `scripts/unicode.mjs` | the data of Unicode for the engines and the letters of a target ([part 24](24-native-targets.md#11-tables-of-unicode)) | the form in which a target writes them |
 | `test/program/entry/sources.test.mjs` | the compiler of `dist` accepts its own sources, and refuses one changed expression in them at its place | |
-| `scripts/handbook.mjs` | selects examples and drivers, checks outcomes and diagnostics | platform build commands |
-| `scripts/handbook-native.mjs` | shared Tsonic caller for native targets, local C# and Rust projects, builds and execution | selecting examples or expected outcomes |
+| `tests/handbook/handbook.mjs` | selects examples and drivers, checks outcomes and diagnostics | platform build commands |
+| `tests/handbook/handbook-native.mjs` | shared Tsonic caller for native targets, local C# and Rust projects, builds and execution | selecting examples or expected outcomes |
 | `test/comparisons/compilers.mjs`, registered by `test/comparisons/catalog.mjs` | the two projects `compilers/frontend` and `compilers/backend` of the comparison ([cases](12-cases.md), section 6) | have a list of files of its own |
 
 The path of a compiler file follows the [module map](README.md#compiler-modules). A move preserves the order of roots, including those not reached from the host interface. The build uses the full path below `src` as the module name. Imports of the compiler by the command and a target use the same path after `@`, without the extension.
@@ -150,9 +150,9 @@ For a native example call an exported function by name. Use literal arguments an
 
 For a command example, the outcome is a `sh` block with the same `{project="shop"}`. The commands run in order in that package and must succeed. The example gives its own settings. Files in `js`, `mojo`, `csharp`, `rust` and `json` blocks with the same project have paths relative to the package folder. Mark a JavaScript file or `package.json` for JavaScript, a Mojo file for Mojo, a C# file for C# and a Rust file for Rust. They can supply native files and rules for any example, but only command projects supply their own `tsonic.json` and `package.json`. TypeScript files stay relative to `src`.
 
-`scripts/handbook.mjs` checks a page, a folder or the whole handbook. `--target=js` is the default. `--target=mojo` uses the Mojo driver. `--target=csharp` and `--target=rust` use the same `scripts/handbook-native.mjs` driver with the selected compiler. Each run reports the number of examples checked, the number for other targets alone, commands run and failures. The JavaScript run checks the printed diagnostics and `--write` updates them. All runs check the codes in order. A `ts sketch` fence is allowed only when the text explains why the example cannot be checked. Shell commands and native examples run where possible. Every page shows its own files, including those of packages it supplies for a command example.
+`tests/handbook/handbook.mjs` checks a page, a folder or the whole handbook. `--target=js` is the default. `--target=mojo` uses the Mojo driver. `--target=csharp` and `--target=rust` use the same `tests/handbook/handbook-native.mjs` driver with the selected compiler. Each run reports the number of examples checked, the number for other targets alone, commands run and failures. The JavaScript run checks the printed diagnostics and `--write` updates them. All runs check the codes in order. A `ts sketch` fence is allowed only when the text explains why the example cannot be checked. Shell commands and native examples run where possible. Every page shows its own files, including those of packages it supplies for a command example.
 
-An example sees only imported libraries. For each target suffix `JS`, `MOJO`, `CSHARP` or `RUST`, read `TSONIC_NODE_<suffix>` and `TSONIC_GLOBALS_<suffix>`. The defaults are `libs/node-js` and `libs/globals-js` for JavaScript, `libs/node-native` and `libs/globals-native` for C#, Rust and Mojo. The other packages in `libs` use `TSONIC_JSON`, `TSONIC_GPU`, `TSONIC_SIMD`, `TSONIC_MEMORY` and `TSONIC_POINTERS`. By default, a package uses the corresponding lowercase folder, for example `libs/simd`. A GPU import brings its SIMD dependency too. Check [target coverage](../../../docs/handbook/reference/targets.md#which-features-can-i-use) before selecting a provider. Report a missing library by name. No downloaded code is needed.
+An example sees only imported libraries. For each target suffix `JS`, `MOJO`, `CSHARP` or `RUST`, read `TSONIC_NODE_<suffix>` and `TSONIC_GLOBALS_<suffix>`. The defaults are `libs/node-js` and `libs/globals-js` for JavaScript, `libs/node-native` and `libs/globals-native` for C#, Rust and Mojo. The other packages in `libs` use `TSONIC_JSON`, `TSONIC_GPU`, `TSONIC_SIMD`, `TSONIC_MEMORY` and `TSONIC_POINTERS`. By default, a package uses the corresponding lowercase folder, for example `libs/simd`. A GPU import brings its SIMD dependency too. Check [target coverage](../../../../docs/handbook/reference/targets.md#which-features-can-i-use) before selecting a provider. Report a missing library by name. No downloaded code is needed.
 
 For C# and Rust the driver uses the corresponding `TSONIC_CSHARP_COMMAND` or
 `TSONIC_RUST_COMMAND`. Set `TSONIC_CSHARP_RUNTIME` for the bootstrap command and
@@ -168,7 +168,7 @@ Each JavaScript call runs in a new process. For native targets, put the calls of
 
 ### Coverage
 
-Every name of the closed list in [Language](../LANGUAGE.md) and every diagnostic code has an explanation in the handbook. `test/handbook/coverage.json` maps each form in “Every form” and each refused form to a page. A test compares the entries with the language description and checks that their pages exist. The web site checks the navigation, links, search entries and redirects from old chapter addresses.
+Every name of the closed list in [Language](../../../../docs/language/LANGUAGE.md) and every diagnostic code has an explanation in the handbook. `test/handbook/coverage.json` maps each form in “Every form” and each refused form to a page. A test compares the entries with the language description and checks that their pages exist. The web site checks the navigation, links, search entries and redirects from old chapter addresses.
 
 ## Regression checks
 

@@ -1,8 +1,8 @@
 # 15. Loops over values, async methods, async generators, errors, unknown values
 
-[Design index](README.md) · [Tasks and sequences](09-concurrency.md) · [Resources](../RESOURCES.md) · [Ownership](../OWNERSHIP.md)
+[Design index](README.md) · [Tasks and sequences](09-concurrency.md) · [Resources](../../../../docs/language/RESOURCES.md) · [Ownership](../../../../docs/language/OWNERSHIP.md)
 
-Iteration, asynchronous functions and generators share the rules below. See [target coverage](../../../docs/handbook/reference/targets.md#which-features-can-i-use) for platform support.
+Iteration, asynchronous functions and generators share the rules below. See [target coverage](../../../../docs/handbook/reference/targets.md#which-features-can-i-use) for platform support.
 
 ## 1. `for…of`
 
@@ -19,7 +19,7 @@ Do not generate interface witnesses for primitive types.
 ## 2. Async methods and arrows
 
 - Instance methods, static methods and arrows can be `async`. The result is `Task<T>`, and the rules are those of an async function.
-- A receiver, a capture and an input that are lent can be used up to the first `await`. A use after it is SUSPEND03. An input that is [copied](../OWNERSHIP.md#inputs-that-are-copied) can be used after it too. A method can take its receiver `owned`. What an arrow has captured belongs to the arrow and not to the task, also after a move. So an arrow makes a copy of its own before the first `await`, also for what only cleanup needs. A copy containing loans needs proof for each carried grant.
+- A receiver, a capture and an input that are lent can be used up to the first `await`. A use after it is SUSPEND03. An input that is [copied](../../../../docs/language/OWNERSHIP.md#inputs-that-are-copied) can be used after it too. A method can take its receiver `owned`. What an arrow has captured belongs to the arrow and not to the task, also after a move. So an arrow makes a copy of its own before the first `await`, also for what only cleanup needs. A copy containing loans needs proof for each carried grant.
 - Each call of an async arrow leaves its captures whole, so two tasks of one arrow can run at the same time.
 - A generator method `*items(this: owned<Bag>)` needs an owned receiver, like the inputs of every generator.
 - Constructors, `@drop` and `@finish` cannot be `async`. Arrows cannot be generators.

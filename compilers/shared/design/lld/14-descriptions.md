@@ -1,8 +1,8 @@
 # 14. What a target tells the checker
 
-[Design index](README.md) · [Modules and targets](13-modules.md) · [External declarations](../BOUNDARIES.md) · [Ownership](../OWNERSHIP.md)
+[Design index](README.md) · [Modules and targets](13-modules.md) · [External declarations](../../../../docs/language/BOUNDARIES.md) · [Ownership](../../../../docs/language/OWNERSHIP.md)
 
-Every library reader supplies the same contract. [Section 11](#11-what-is-built-and-what-a-target-needs) describes the boundary between shared checks and each reader. See [target coverage](../../../docs/handbook/reference/targets.md#which-features-can-i-use).
+Every library reader supplies the same contract. [Section 11](#11-what-is-built-and-what-a-target-needs) describes the boundary between shared checks and each reader. See [target coverage](../../../../docs/handbook/reference/targets.md#which-features-can-i-use).
 
 A program uses a library of a platform that has no Tsonic source. The target reads the library and tells the checker everything that the checker needs. This part says what that is, for .NET, Rust, Mojo and JavaScript, in one form. It is about what the checker has to know. For building and connecting, the [second condition](../HLD.md#second-condition-the-tools-of-the-platform-build) of the design holds.
 
@@ -64,7 +64,7 @@ A test compares the selected with the full description: the same program has the
 | --- | --- | --- |
 | names | is a name a type, a value, a module, static, a constructor, hidden, omitted or absent | text, omissions |
 | names | the same type under another name | text: re-export |
-| types | type parameters, static parameters, bounds, [defaults](../GENERICS.md#default-types). The types of a [numeric bound](../GENERICS.md#bounds-of-numeric-types) are written in their fixed order. | text |
+| types | type parameters, static parameters, bounds, [defaults](../../../../docs/language/GENERICS.md#default-types). The types of a [numeric bound](../../../../docs/language/GENERICS.md#bounds-of-numeric-types) are written in their fixed order. | text |
 | types | visible fields; which can be written; exact numeric type; absence | text |
 | types | value of a constant | text |
 | types | **category**: value, owner, handle | fact `category` |
@@ -254,7 +254,7 @@ Give an export name and one [package archive key](13-modules.md#4-the-file-of-a-
 }
 ```
 
-- Submit the archive key and exact symbol through the ordinary facts interface. No archive paths repeat on operations. There is one supported calling convention, so the author need not select an ABI. Do not accept shell fragments or search paths. Reject an unbound archive key. Keep package identity when two versions have the same spelling. See [part 21](21-command.md#6-collecting) for the common archive check.
+- Submit the archive key and exact symbol through the ordinary facts interface. No archive paths repeat on operations. There is one supported calling convention, so the author need not select an ABI. Do not accept shell fragments or search paths. Reject an unbound archive key. Keep package identity when two versions have the same spelling. See [part 21](../../../../cli/command/design/21-command.md#6-collecting) for the common archive check.
 - Require an explicit `thread` of `program` or `any` on an archive entry. Preserve it on the checked operation. A program-thread entry is valid on that thread. A worker reaching it directly, through a method or through cleanup fails the part 9 proof with SEND01. Reject affinity to an input at the declaration (EXTERNAL02). This choice grants no permission to call without the independent unsafe acknowledgement.
 - For the initial archive ABI use the system C calling convention with an exact nonempty ASCII identifier, fixed-width 8, 16, 32 or 64 bit integers, float32 and float64, the [byte ranges above](#foreign-calls), and a scalar or void result. Keep declared argument order. No type parameters, receiver, callbacks, unwinding, retention or reentry. Require explicit unsafe acknowledgement. Rust, C# and Mojo consume this same contract for archives from any producing language. JavaScript diagnoses a selected archive at its use with the missing capability. An ordinary native file remains available on that target.
 - A read slice supplies initialized bytes. A mutable slice supplies exclusive initialized bytes and permits content writes only. The count is capacity, including for an empty range with no required address. Never construct a native reference to invalid or uninitialized memory. Retain no pin or address after return. A nonthrowing call returns its declared result normally. If it represents a status, ordinary library code checks the status and the complete initialized payload extent before use. The compiler knows no status scheme, ticket, generator or producing language.
@@ -911,7 +911,7 @@ A path of steps, such as `["result", "input", 2]`, was the alternative. It needs
 | `S.get<T>(): T` of a handle | `"result"` for the receiver | with `int32`, a text or a handle for `T` the result holds nothing. With a type that would hold a loan the application is LINK10, because a handle is copied and lends nothing. |
 | `S.reader(): () => string` of a handle | `"result"` for the receiver | the result does not outlive the variable with the handle |
 
-**A result without a source.** A function that comes back is bound to an input also if the library keeps nothing of it. `origins<() => string, never>` says that it is bound to none ([no source](../OWNERSHIP.md#no-source)). Then every input and the receiver need `escapes: "no"`, and `"result"` is EXTERNAL02. Without `never`, `escapes: "no"` is EXTERNAL02 for such a result. So these three are refused with `log(name: string): () => string` and a handle with `reader(): () => string`, and right with `origins<() => string, never>`:
+**A result without a source.** A function that comes back is bound to an input also if the library keeps nothing of it. `origins<() => string, never>` says that it is bound to none ([no source](../../../../docs/language/OWNERSHIP.md#no-source)). Then every input and the receiver need `escapes: "no"`, and `"result"` is EXTERNAL02. Without `never`, `escapes: "no"` is EXTERNAL02 for such a result. So these three are refused with `log(name: string): () => string` and a handle with `reader(): () => string`, and right with `origins<() => string, never>`:
 
     function named(a: string): () => string { const b = a.trim(); return log(b); }      // ORIGIN02: a local text
     function reader(): () => string { const s = open(); return s.reader(); }             // ORIGIN02: a local handle

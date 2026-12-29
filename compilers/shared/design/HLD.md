@@ -20,7 +20,7 @@ The checker propagates facts for individual places, including a pair where the r
 
 Use a primitive only for a representation, proof or instruction which
 ordinary code cannot express. The language surface is the [closed
-catalog](LANGUAGE.md#names-of-the-language). [Part 26](lld/26-public-contracts.md)
+catalog](../../../docs/language/LANGUAGE.md#names-of-the-language). [Part 26](lld/26-public-contracts.md)
 owns the eight public abilities, including their refusals. A package writes
 its algorithms in ets and binds only the necessary machine operations.
 The shared compiler checks those bindings exactly as it checks a stranger's.
@@ -207,7 +207,7 @@ Sets without data (punctuation, operators, numeric domains) are not unions of em
 **A library of a platform** is a module like every other one after collecting: text, one contract for each external operation, and a link for the backend. No stage asks where a module came from. A question that a stage has about a declaration has a place in the description, and a missing answer is either a careful value that only forbids more, or the declaration is left out with a reason. ([Descriptions](lld/14-descriptions.md))
 
 **Names of the language** have one home each in the compiler's `lang:` modules.
-The [catalog](LANGUAGE.md#names-of-the-language) also supplies two ordinary
+The [catalog](../../../docs/language/LANGUAGE.md#names-of-the-language) also supplies two ordinary
 re-export modules, `lang:defaults` and `lang:all`. Look up a written name
 in its lexical scopes, then in declarations and imports of the file, then
 in the [automatic imports](lld/16-our-libraries.md#3-ambient-modules) of the
@@ -222,7 +222,7 @@ Input: a syntax body, signatures. Output: `TypedBody`, its own tree. A `TypedExp
 - One file per feature: literals, operators, calls, members, indexing, closures, conditionals, assignment, loops, failure, suspension, construction, static.
 - **Expected type** is an input (`Expectation`: none, a type, a type with binders), not state.
 - **Candidates.** An `Attempt` is an overlay: its own substitution, findings, typed nodes and fact changes, on top of the unchanged outer state. It copies nothing. The winner is appended once, the others are dropped. The work they used stays charged. Findings that explain a failed selection are part of the result of the attempt.
-- **Inference order.** Equations come from written type arguments, then from arguments that are not arrows and from the written parts of arrows, then the default types of numbers. Before and after the defaults, an arrow whose inputs are known and whose result is still needed gives it from its body, in rounds that do not depend on the order in the source. If no candidate fits, a second choice also reads what a class says that it implements ([Generics](OVERLOADS.md#types-from-claims)). ([Inferred results](lld/20-records-and-patterns.md#the-order-of-a-call-with-arrows))
+- **Inference order.** Equations come from written type arguments, then from arguments that are not arrows and from the written parts of arrows, then the default types of numbers. Before and after the defaults, an arrow whose inputs are known and whose result is still needed gives it from its body, in rounds that do not depend on the order in the source. If no candidate fits, a second choice also reads what a class says that it implements ([Generics](../../../docs/language/OVERLOADS.md#types-from-claims)). ([Inferred results](lld/20-records-and-patterns.md#the-order-of-a-call-with-arrows))
 - **Narrowing** is an analysis inside typing: which union arms are possible for a stable place, and whether a point can be reached. A test narrows, a possible write or exclusive use of an overlapping place widens. It knows nothing about ownership.
 - **Loops.** Each fact that enters a loop is provisional. The body is checked again with weaker facts until they are stable. If the candidates of a selection in the loop have different effects, the loop is also checked under two bounds: once with only the effects that all open selections have in common, and once with all effects that they can have. A selection that is the same under both is settled. Selections that stay open depend on themselves and are LOOP02, each related to the call that caused it. A stable answer that a left-to-right pass happens to find does not count, because another order would give another program. ([Generics](lld/05-generics.md), section 4)
 - **Static inputs.** An array extent or a static value argument requests evaluation. A named immutable initializer supplies one answer for all reads. The check of the place still sees a move or a join that ended the value (LOCAL01). Typing keeps optional scalar facts for indices and shifts. Only a required evaluation can run a function to obtain a static input. A [class constant](lld/13-modules.md#constants-of-a-class) that depends on static class parameters supplies one value per closed class application. The compiler resolves it before comparing closed signatures or laying out fields.
@@ -251,7 +251,7 @@ Record logical occupancy even when there is no observable hook. Keep the conditi
 
 **Pending exits.** Each running `finally` remembers why the body was leaving, what it was carrying and where it was going. An error caught inside that `finally` leaves the exit intact. If a new exit replaces it, end only the value that can no longer be delivered, as soon as it is lost. Closing skips the handlers around the wait or yield even when cleanup fails.
 
-**Arguments.** Prepare arguments in order. Until `Call` takes them, the caller remains responsible for its temporaries and ends them on failure. At the call the callee takes the owned inputs. An implicitly copied reading input is lent from its temporary. An input named by an origin of the result is lent from its own place ([Ownership](OWNERSHIP.md#inputs-that-are-copied)).
+**Arguments.** Prepare arguments in order. Until `Call` takes them, the caller remains responsible for its temporaries and ends them on failure. At the call the callee takes the owned inputs. An implicitly copied reading input is lent from its temporary. An input named by an origin of the result is lent from its own place ([Ownership](../../../docs/language/OWNERSHIP.md#inputs-that-are-copied)).
 
 The [operation rules](lld/program/checked-program.md#3-operations) define the possible outcomes. Verification applies them with the selected call effects and publishes `Verified.fails` for the operation. A later cleanup failure has its own departure. Every operation has an `Origin` with its syntax node and role for diagnostics.
 
@@ -332,19 +332,19 @@ and consult the vocabulary without copying a row.
 
 The shared compiler binds [attributes](lld/target-access/27-attributes.md) once. `Program.attributes` gives each target the subject, declaration identity and constant arguments. The target must implement the request or report why it cannot at the marker. A target uses [`Bound.check(test)`](lld/target-access/28-access.md) for each bound. Only emission takes the build's test mode. Verification and compile-time evaluation keep the same obligations.
 
-[Call conditions](lld/14-descriptions.md) belong to the selected operation, including a checked body or an interface method. They do not turn a checked body into a foreign function. [Vectors](lld/target-access/29-simd.md) and [storage and addresses](lld/target-access/30-memory.md) use ordinary library declarations and target implementations. The [editor declarations](lld/21-command.md#editor-declarations) are a packaging output. Only Tsonic sources and facts enter the checker.
+[Call conditions](lld/14-descriptions.md) belong to the selected operation, including a checked body or an interface method. They do not turn a checked body into a foreign function. [Vectors](lld/target-access/29-simd.md) and [storage and addresses](lld/target-access/30-memory.md) use ordinary library declarations and target implementations. The [editor declarations](../../../cli/command/design/21-command.md#editor-declarations) are a packaging output. Only Tsonic sources and facts enter the checker.
 
 An operation’s `Origin` names its syntax node and role. The body containing the operation identifies the instance or closure. `Program.site` maps the origin to a source location. Several instances can share one syntax node, so a syntax node alone cannot identify a closed operation.
 
 ## 9. Backends
 
 Each backend has its own repository and native executable. The public
-[`tsonic` script](lld/21-command.md#12-installation-with-npm) starts the selected
+[`tsonic` script](../../../cli/command/design/21-command.md#12-installation-with-npm) starts the selected
 compiler, or the configured compilers in project order. The [compiler build](lld/10-self-build.md#native-commands)
-is independent of the language of the generated files. All use the same frontend and [command](lld/21-command.md). The backend reads [`Program`](lld/program/checked-program.md) and uses the general data structures of `base`. Decisions that are the same on every target belong to the shared compiler.
+is independent of the language of the generated files. All use the same frontend and [command](../../../cli/command/design/21-command.md). The backend reads [`Program`](lld/program/checked-program.md) and uses the general data structures of `base`. Decisions that are the same on every target belong to the shared compiler.
 
-All four native commands use the [same input and output rules](lld/21-command.md#7-writing-the-output).
-The [release](lld/21-command.md#release-archives) contains 26 packages across the two hosts.
+All four native commands use the [same input and output rules](../../../cli/command/design/21-command.md#7-writing-the-output).
+The [release](../../../cli/command/design/21-command.md#release-archives) contains 26 packages across the two hosts.
 A library records its selected export names. Targets that generate types
 use the [shared names](lld/24-native-targets.md#15-public-type-names)
 for native callers.
@@ -382,7 +382,7 @@ The target owns the forms of platform names, the location and description of a p
 7. Use only portable language features in the compiler.
 8. Comments say why. Names are whole words.
 
-For example, [coalescing](../../src/lowering/expressions/coalesce.ts) keeps the decision to retain a read loan in `retained`. The operation that moves a present value and widens it belongs to `takePresent`.
+For example, [coalescing](../src/lowering/expressions/coalesce.ts) keeps the decision to retain a read loan in `retained`. The operation that moves a present value and widens it belongs to `takePresent`.
 
 ## 11. Proof
 
@@ -397,6 +397,6 @@ Exercise every operation outcome, including an empty action and an absent requir
 5. Time and memory of a build are measured and acceptable. Work that nobody needs is removed. The design is not changed for speed: no second path, no special case, and no copy of data without a clear owner.
 6. The architecture test passes: order of the folders, no cycles, size and inputs of functions, no strings or numbers as kinds, no import, local or private member without a use.
 7. Specification, guides, READMEs and examples describe this structure. A rule stands on one page of `spec/current`, and other pages and repositories refer to it. A test checks the links.
-8. Everything about libraries and targets is tested with an invented target and invented libraries, without a backend. So a rule for one library or one target cannot hide in the frontend. One of these cases has an installed library that [imports another one](../../test/cases/corpus/modules/projects/modules.json), in another version than the program does.
+8. Everything about libraries and targets is tested with an invented target and invented libraries, without a backend. So a rule for one library or one target cannot hide in the frontend. One of these cases has an installed library that [imports another one](../test/cases/corpus/modules/projects/modules.json), in another version than the program does.
 9. The forms of arrays, lists, slices, text and maps are [measured against a program written by hand](lld/12-cases.md#cost-on-each-target) for the platform. This includes a loop over a map from which most entries were removed.
 10. Repeat the library builds and suites on every target with renamed packages and prefixes, using the same unmodified compilers and tools. Require the same results and refusals under [part 16 §5](lld/16-our-libraries.md#5-common-source).

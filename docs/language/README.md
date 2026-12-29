@@ -11,7 +11,7 @@ These pages are the only specification of the language and the only design of wh
 | rules of the language, shared design | here | |
 | what only one target decides: forms of values, output, reading its libraries | `docs/design` of the repository of the target | repeat a rule from here. It refers to it. |
 | what one of our libraries offers | the repository of the library | |
-| explanation with examples, for users | the [handbook](../../docs/handbook/README.md), the [guides](../../docs/README.md) and the website | state a rule that is not here |
+| explanation with examples, for users | the [handbook](../handbook/README.md), the [guides](../README.md) and the website | state a rule that is not here |
 
 A statement stands on one page, and other pages refer to it. If two pages differ, the page that owns the subject is right and the other one is corrected.
 
@@ -27,19 +27,19 @@ A statement stands on one page, and other pages refer to it. If two pages differ
 
 ## Compiler
 
-- [High-level design](HLD.md)
-- [Low-level design, by part](lld/README.md)
-- Target access covers [attributes](lld/target-access/27-attributes.md), [one index](lld/target-access/28-access.md), [vectors](lld/target-access/29-simd.md) and [storage and addresses](lld/target-access/30-memory.md).
+- [High-level design](../../compilers/shared/design/HLD.md)
+- [Low-level design, by part](../../compilers/shared/design/lld/README.md)
+- Target access covers [attributes](../../compilers/shared/design/lld/target-access/27-attributes.md), [one index](../../compilers/shared/design/lld/target-access/28-access.md), [vectors](../../compilers/shared/design/lld/target-access/29-simd.md) and [storage and addresses](../../compilers/shared/design/lld/target-access/30-memory.md).
 
 ## Evidence
 
-- [Required observations](TESTING.md) for the decisions below
-- [Design study](STUDY.md): experiments with Rust, .NET, Mojo and Node, before the first implementation
-- [Workspace policy](../../docs/architecture/workspace-agent-policy.md)
+- [Required observations](../../tests/TESTING.md) for the decisions below
+- [Design study](../architecture/portability-study.md): experiments with Rust, .NET, Mojo and Node, before the first implementation
+- [Workspace policy](../architecture/workspace-agent-policy.md)
 
 ## Decision index
 
-Each owner is the page of that name. The case IDs name rows of [Required observations](TESTING.md).
+Each owner is the page of that name. The case IDs name rows of [Required observations](../../tests/TESTING.md).
 
 | # | Decision | Owner | Cases |
 | ---: | --- | --- | --- |
@@ -118,7 +118,7 @@ Each owner is the page of that name. The case IDs name rows of [Required observa
 | 6 | Fix ordinary selections at definition; fulfill dependent requirements at specialization | Generics | B06, B07, C02 |
 | 7 | Closed constant forms; explicit requests for arbitrary compile-time computation | Generics | B03, C04, C06, D04 |
 | 8 | No escaping error or suspension in drop; no general termination proof | Resources | E03, C07 |
-| 9 | The compiler is written in its own language and compiles itself reproducibly | [Self build](lld/10-self-build.md) | |
+| 9 | The compiler is written in its own language and compiles itself reproducibly | [Self build](../../compilers/shared/design/lld/10-self-build.md) | |
 | 10 | Portable module resolution; no observable startup through native files | Language, Boundaries | A03, A05, F03, F05 |
 
 Use the rule pages for meaning, not this index or an example's incidental
