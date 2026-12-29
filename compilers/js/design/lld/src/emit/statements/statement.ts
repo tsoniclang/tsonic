@@ -30,12 +30,12 @@ import type { ItemDelivery, Suspension, Use } from "@program/targets/control/eve
 import type { Frame } from "../frame/frame.js";
 import type { Source } from "../frame/source.js";
 
-/** [lld] Read body.statement(id) once at the visit. Dispatch by its closed kind. Keep the parent site and pending context across each child. */
+/** [lld] Read body.statement(id) once at the visit. Skip an unreachable row before entering its scope. Omit a handler or finalizer whose statement has no selected entry. Dispatch by its closed kind. Keep the parent site and pending context across each child. */
 export function writeStatement(frame: mut<Frame>, source: Source, id: StatementRef): void {
     design();
 }
 
-/** [lld] Enter the named scope even if empty. Initialize its guards, emit children in order and transfer at fallthrough. Do not open a new native interval after the last child. Its end stays on the fallthrough. Leave a resumesWaiting fallthrough to native finally. */
+/** [lld] Enter the named scope even if empty. Initialize its guards, emit children in order and transfer at fallthrough. Open native intervals only between reachable children. Its end stays on the fallthrough. Leave a resumesWaiting fallthrough to native finally. */
 export function writeSequence(frame: mut<Frame>, source: Source, id: StatementRef, node: Sequence): void {
     design();
 }
