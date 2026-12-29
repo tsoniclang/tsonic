@@ -31,7 +31,14 @@ export class Initializations {
     }
 }
 
-/** [lld] Place each guard change at its supplied completion or its own separate start or action. */
+/** [lld]
+ * Flags owns the answer for every target. Retain the initial value of
+ * each sampled guard. Publish a change only for a retained guard and
+ * only if verification has not proved that write unobserved. Place it
+ * once at its supplied completion or its separate start or action.
+ * The snapshot precedes the changes it guards. A final clear cannot
+ * justify itself by the test that selected its end.
+ */
 export class Flags {
     constructor(code: Verified, actions: Actions, initial: Initializations) {
         design();
