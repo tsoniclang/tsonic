@@ -209,13 +209,18 @@ function outputAccess(checker, node, expr, key, fail) {
         return;
     }
     if (key && !ts.isBindingElement(node)) {
-        if (
-            method &&
-            ts.isCallExpression(parent.parent) &&
-            parent.parent.expression === parent &&
-            (buildMethods.has(method) || lookups.has(method))
-        ) {
-            return;
+        if (method && ts.isCallExpression(parent.parent) && parent.parent.expression === parent) {
+            if (buildMethods.has(method) || lookups.has(method)) {
+                return;
+            }
+            // The same field name can hold an index of numeric ids instead
+            // of output rows. Resolve the index declaration before allowing it.
+            if (
+                (method === "lookup" || method === "insert") &&
+                owners(checker, node).some(o => o.path === "base/identity/pair-index" && o.name === "PairIndex")
+            ) {
+                return;
+            }
         }
         if (
             assigned(node) &&
