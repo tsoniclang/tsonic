@@ -20,6 +20,8 @@ import {
     captureWrites,
     narrowedAddress,
     mutableAddresses,
+    retainedAddresses,
+    returnedAddresses,
     capturedAddress,
     closureUses,
     compileBodyClient,
@@ -114,6 +116,8 @@ test("every admitted root publishes both cleanup projections in each reached dom
     await context.test("forward whole writes and stop at fields", () => inputReplacement(api));
     await context.test("carry writes through a moved closure home", () => captureWrites(api));
     await context.test("preserve whole replacement across union narrowing", () => narrowedAddress(api));
+    await context.test("follow whole replacements through a retained loan field", () => retainedAddresses(api));
+    await context.test("keep returned loan backing separate from replacement", () => returnedAddresses(api));
     await context.test("require mutable argument addresses only for replacement", () => mutableAddresses(api));
     await context.test("separate lexical capture from a retained address", () => capturedAddress(api));
     await context.test("initialize owned input homes once before suspension", () => entryHomes(api));

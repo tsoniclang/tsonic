@@ -1,5 +1,5 @@
 import { Cursor, Elements, Producer, Scalars, Sequence, Traversal } from "../../../src/core/bodies/statements.js";
-import { Deliver, StatementRef } from "../../../src/core/bodies/structure.js";
+import { BindingRef, Deliver, StatementRef } from "../../../src/core/bodies/structure.js";
 import { Error, is, type uint32 } from "../../../src/platform/core.js";
 import { rowAt, rowCount } from "../../../src/platform/list.js";
 import type { SelectedBody } from "../../../src/program/targets/control/bodies.js";
@@ -18,8 +18,10 @@ export class Delivery {
     readonly access: string;
     readonly unchanged: boolean;
     readonly requiresBacking: boolean;
+    readonly addressRequired: boolean;
 
-    constructor(loop: Walk, requiresBacking: boolean) {
+    constructor(loop: Walk, requiresBacking: boolean, addressRequired: boolean) {
+        this.addressRequired = addressRequired;
         this.requiresBacking = requiresBacking;
         const answer = loop.deliver;
         if (is<Elements>(loop.protocol)) {
@@ -64,7 +66,16 @@ export function delivery(body: SelectedBody): Delivery {
         if (item.scope.owner.serial !== body.owner.serial) {
             throw new Error("Item binding belongs to a different body");
         }
-        return new Delivery(statement.kind, item.storage.addressRequired || item.storage.escapes);
+        // A returned element loan keeps the source alive through support.
+        // No address of the iteration binding is needed for that.
+        let backingEscapes = false;
+        for (let j: uint32 = 0; j < rowCount(item.storage.support); j += 1) {
+            const origin = rowAt(item.storage.support, j).backing.root;
+            if (is<BindingRef>(origin) && body.binding(origin).storage.escapes) {
+                backingEscapes = true;
+            }
+        }
+        return new Delivery(statement.kind, backingEscapes, item.storage.addressRequired);
     }
     throw new Error("Expected a root traversal");
 }

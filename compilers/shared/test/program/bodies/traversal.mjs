@@ -131,6 +131,7 @@ export function checkTraversal(api, { name, source, protocol, access, unchanged,
     assert.equal(actual.access, access, name);
     if (requiresBacking !== undefined) {
         assert.equal(actual.requiresBacking, requiresBacking, name);
+        assert.equal(actual.addressRequired, false, name);
     }
     if (unchanged !== undefined) {
         assert.equal(actual.unchanged, unchanged, name);
