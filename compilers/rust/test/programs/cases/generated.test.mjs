@@ -34,10 +34,10 @@ const tasks = {
     modules: { turn: true },
     source: `import { later as none } from "./turn";
 async function fail(id: owned<int32>): Task<void> { try { await none(); } finally { throw new Error(\`\${id}\`); } }
-async function wait(log: owned<Shared<Log>>, id: owned<int32>, bad: owned<boolean>): Task<void> {
-    try { await none(); } finally { note(log, id); if (bad) throw new Error(\`\${id}\`); }
+async function wait(id: owned<int32>, bad: owned<boolean>): Task<void> {
+    try { await none(); } finally { record(id); if (bad) throw new Error(\`\${id}\`); }
 }
-class Wait { task: Task<void>; constructor(log: owned<Shared<Log>>, id: int32, bad: boolean) { this.task = wait(move(log), id, bad); } }`,
+class Wait { task: Task<void>; constructor(id: int32, bad: boolean) { this.task = wait(id, bad); } }`,
 };
 
 // The failing release cancels the jump. The outer owner must still be
@@ -46,25 +46,24 @@ function resumed(jump, nested, mode) {
     const task = mode === "task",
         generator = mode === "generator";
     const action = jump === "return" ? "return 3;" : jump + ";";
-    const inner = `try { const bad = new Hook(copy(log), 2, true); if (go) ${action} } finally { note(log, 5); }`;
-    const body = nested ? `try { ${inner} } finally { note(log, 7); }` : inner;
-    const caught = `try { ${body} } catch (error) { note(log, 6); }`;
+    const inner = `try { const bad = new Hook(2, true); if (go) ${action} } finally { record(5); }`;
+    const body = nested ? `try { ${inner} } finally { record(7); }` : inner;
+    const caught = `try { ${body} } catch (error) { record(6); }`;
     const declaration = task ? "async function" : generator ? "function*" : "function";
     const type = task ? "Task<int32>" : generator ? "Sequence<int32>" : "int32";
     const invoke = generator
-        ? "for (const item of work(copy(log), true)) note(log, item);"
-        : `const value = ${task ? "await " : ""}work(copy(log), true); note(log, value);`;
+        ? "for (const item of work(true)) record(item);"
+        : `const value = ${task ? "await " : ""}work(true); record(value);`;
     const source = `${base(sequences)}
-${declaration} work(log: owned<Shared<Log>>, go: owned<boolean>): ${type} {
-    const outer = new Hook(copy(log), 1, false);
+${declaration} work(go: owned<boolean>): ${type} {
+    const outer = new Hook(1, false);
     ${generator ? "yield 4;" : ""}
     ${jump === "return" ? caught : `for (let i: int32 = 0; i < 1; i += 1) { ${caught} }`}
     ${generator ? "" : "return 8;"}
 }
 export ${task ? "async " : ""}function run(): ${task ? "Task<int32>" : "int32"} {
-    const log = new Shared<Log>(new Log());
     ${invoke}
-    return log.value.n.load();
+    return trace();
 }`;
     const order = [...(generator ? [4] : []), 2, 5, ...(nested ? [7] : []), 6, 1, ...(generator ? [] : [8])];
     return {

@@ -4,10 +4,10 @@ import { boundaryFiles, linkBoundary } from "./boundary.mjs";
 import { targetFiles } from "./target.mjs";
 import { runJoined } from "./join.mjs";
 
-export const turn = "turn#later";
+export const turn = site => site.instance === "app" && site.source === "turn" && site.name === "later";
 
-export function linkTurn(options) {
-    api.linkFunction(options, turn, "support", "", "later");
+export function linkTurn(options, id) {
+    api.linkFunction(options, id, "support", "", "later");
     api.linkNeeds(options, false, true, "");
 }
 
@@ -16,8 +16,9 @@ export function emit(program, root, names) {
     for (const name of names) {
         api.selectName(options, root, name);
     }
-    if (api.externals(program).some(({ id }) => id === turn)) {
-        linkTurn(options);
+    const later = api.externals(program).find(turn);
+    if (later) {
+        linkTurn(options, later.id);
     }
     const used = linkBoundary(program, options);
     const { project, diagnostic } = api.emitMojo(program, options);
@@ -31,7 +32,17 @@ export const runAll = (rows, warnings) =>
 
 const { compiler } = await import(new URL("../test/cases/current.mjs", import.meta.resolve("@tsonic/host/build")));
 
+const { addFrame, addExecutor } = await import(
+    new URL("../test/program/entry/executor.mjs", import.meta.resolve("@tsonic/host/build"))
+);
+
+export function checkWithDriver(project) {
+    addFrame(api, project);
+    addExecutor(api, project);
+    return api.checkSource(project);
+}
+
 export function engine() {
-    const current = compiler(api, emit);
+    const current = compiler({ ...api, checkSource: checkWithDriver }, emit);
     return { ...current, prepare: project => current.prepare(targetFiles(project)) };
 }

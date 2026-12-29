@@ -175,10 +175,10 @@ const tasks = {
     modules: { turn: true },
     source: `import { later as none } from "./turn";
 async function fail(id: owned<int32>): Task<void> { try { await none(); } finally { throw new Error(\`\${id}\`); } }
-async function wait(log: owned<Shared<Log>>, id: owned<int32>, bad: owned<boolean>): Task<void> {
-    try { await none(); } finally { note(log, id); if (bad) throw new Error(\`\${id}\`); }
+async function wait(id: owned<int32>, bad: owned<boolean>): Task<void> {
+    try { await none(); } finally { record(id); if (bad) throw new Error(\`\${id}\`); }
 }
-class Wait { task: Task<void>; constructor(log: owned<Shared<Log>>, id: int32, bad: boolean) { this.task = wait(move(log), id, bad); } }`,
+class Wait { task: Task<void>; constructor(id: int32, bad: boolean) { this.task = wait(id, bad); } }`,
 };
 
 for (const [kind, fixture] of [["sequence"], ["task", tasks]]) {
@@ -208,6 +208,8 @@ test("choices of constants survive another call and a wait", async context => {
 test("two early returns sharing a producer end execute its visible tail once", async () => {
     const source = [
         'import { record, notes } from "./boundary";',
+        'import { drop } from "lang:classes";',
+        'import { Sequence } from "lang:sequences";',
         "class Owner { @drop end(this: mut<Owner>): void { record(3); } }",
         "function* numbers(): Sequence<int32> { try { yield 1; } finally { record(2); } }",
         "function read(first: boolean): void {",
@@ -247,6 +249,7 @@ test("awaiting a completed task continues in this turn", async () => {
 test("an applied array extent is a number with no runtime call", () => {
     const source = [
         "function twice(n: uint32): uint32 { return n * 2; }",
+        'import { comptime } from "lang:comptime";',
         "function make<N extends comptime<uint32>>(): void { const width = twice(N); new int32[width](); }",
         "export function run(): void { make<4>(); }",
     ];
@@ -259,6 +262,7 @@ test("an applied array extent is a number with no runtime call", () => {
 test("a class constant supplies the array extent with no runtime call", () => {
     const source = [
         "function twice(n: uint32): uint32 { return n * 2; }",
+        'import { comptime } from "lang:comptime";',
         "class Ring<N extends comptime<uint32>> {",
         "    static readonly size = twice(N);",
         "    make(): int32[Ring.size] { return new int32[Ring.size](); }",
@@ -273,6 +277,7 @@ test("a class constant supplies the array extent with no runtime call", () => {
 
 test("two methods of one application read one array constant", () => {
     const source = [
+        'import { comptime } from "lang:comptime";',
         "class Table<N extends comptime<uint32>> {",
         "    static readonly items: uint32[2] = [N, N + 1];",
         "    first(): uint32 { return Table.items[0]; }",

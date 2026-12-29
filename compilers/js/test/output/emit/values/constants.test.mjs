@@ -195,7 +195,11 @@ test("an optional regular expression constant still tests the caller's text", ()
     const source = `
         import { RegExp, literal } from "common:pattern";
         const pattern: RegExp | null = /a/;
-        export function find(text: string): boolean { return pattern !== null && pattern.test(text); }
+        function matches(p: RegExp | null, text: string): boolean {
+            if (p === null) return false;
+            return p.test(text);
+        }
+        export function find(text: string): boolean { return matches(pattern, text); }
     `;
     const output = installed(source, ["find"], { slash: { module: "common:pattern", export: "literal" } });
     exercise(
