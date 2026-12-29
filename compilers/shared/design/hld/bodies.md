@@ -2,7 +2,7 @@
 
 [Program and selection](writers.md#delivery) own the answers. JavaScript, C#, Rust and Mojo start emission at the root of a **closed typed body**. A writer visits the declaration, loop, call or expression that the program means to execute. It chooses a native representation for that construct. It never searches instructions for a source construct.
 
-[Examples and output limits](body-examples.md) · [Change, tests and work order](body-change.md)
+[One page for all four writers](body-page.md) · [Examples and output limits](body-examples.md) · [Change, tests and work order](body-change.md)
 
 ## 1. One body and its proof
 
