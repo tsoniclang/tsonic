@@ -1,3 +1,4 @@
+import { observe } from "./places.js";
 import { completeAt } from "../cleanup/entries.js";
 import { fieldOf } from "../values/place.js";
 import { fieldStorage } from "../types/struct.js";
@@ -90,7 +91,27 @@ export function installGroup(
     }
     for (let i: uint32 = 0; i < rowCount(group.fields); i += 1) {
         const item = rowAt(group.fields, i);
-        const expression = writeUse(frame, source, item.value);
+        const use: borrow<Use> = item.value;
+        const saved = use.save;
+        let unpacked = false;
+        for (let k: uint32 = 0; saved !== null && k < rowCount(group.parts); k += 1) {
+            if (rowAt(group.parts, k).position === saved.position) {
+                unpacked = true;
+                break;
+            }
+        }
+        let expression: uint32;
+        if (unpacked && saved !== null) {
+            const slot = frame.homes.local(saved);
+            const outer = frame.type;
+            frame.type = frame.routine.variables[slot].type;
+            const part = frame.add(new Reference(slot));
+            expression = observe(frame, source, use, part);
+            completeAt(frame, source, use.observe);
+            frame.type = outer;
+        } else {
+            expression = writeUse(frame, source, use);
+        }
         installField(frame, source, item, receiver, expression);
     }
 }

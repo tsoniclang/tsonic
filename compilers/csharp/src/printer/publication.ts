@@ -89,12 +89,18 @@ class Arguments {
         if (waits && slot.conversion === "LentDelegate") {
             this.waits = true;
         }
-        if (slot.mode === "ref " && slot.native === slot.type.keyword && slot.conversion.isEmpty()) {
+        if (!slot.kept && slot.mode === "ref " && slot.native === slot.type.keyword && slot.conversion.isEmpty()) {
             this.args.push(`ref a${i}`);
             return;
         }
         const type = slot.type.keyword;
-        if (!slot.kept && slot.native === type && slot.armIndex === 0 && slot.conversion.isEmpty()) {
+        if (
+            !slot.kept &&
+            !(slot.type.union && slot.mode === "in ") &&
+            slot.native === type &&
+            slot.armIndex === 0 &&
+            slot.conversion.isEmpty()
+        ) {
             this.args.push(`${passed}a${i}`);
             return;
         }

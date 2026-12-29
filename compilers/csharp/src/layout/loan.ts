@@ -1,4 +1,11 @@
-import type { Binding } from "@program/targets/control/bodies";
+import {
+    type Binding,
+    type SelectedBody,
+    type Storage,
+    Task,
+    SequenceBody,
+    AsyncSequence,
+} from "@program/targets/control/bodies";
 import { type Use, Lend } from "@program/targets/control/events";
 import type { ResultBinding } from "@types/rows/origins";
 import type { Program } from "@program/rows/program";
@@ -62,5 +69,27 @@ export function lend(use: Use, binding: Binding): boolean {
             binding.storage.escapes ||
             binding.storage.storedLoan ||
             binding.storage.sharedCell)
+    );
+}
+
+export function storedInput(body: SelectedBody, input: Binding, type: Type): boolean {
+    const activation = is<SequenceBody | AsyncSequence>(body.form) || (is<Task>(body.form) && body.canSuspend);
+    const storage: borrow<Storage> = input.storage;
+    return (
+        !input.mode.owned() &&
+        (storage.storedLoan ||
+            storage.captured ||
+            storage.suspended ||
+            activation ||
+            (storage.escapes && body.signature.result.mode.owned())) &&
+        !type.view &&
+        !(
+            input.mode.read() &&
+            ((type.scalar && !storage.addressRequired && !storage.escapes) ||
+                type.union ||
+                type.borrowed ||
+                type.keyword === "global::Tsonic.Runtime.Binding" ||
+                type.keyword === "global::Tsonic.Runtime.UnionLoan")
+        )
     );
 }

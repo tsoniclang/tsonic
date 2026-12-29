@@ -6,7 +6,8 @@ import { Id } from "@base/identity/id";
 import type { InstanceKey, ClosureKey } from "@core/storage/key";
 import { MachineTarget, ReplaceValue } from "@core/operations/machine";
 import { Host, type Target } from "@program/targets/control/bodies";
-import { listHome, storedInput } from "../frame/bindings.js";
+import { storedInput } from "../../layout/loan.js";
+import { listHome } from "../frame/bindings.js";
 import { fieldOf, armOf, sharedField } from "../values/place.js";
 import { tagged } from "../../layout/union.js";
 import { CallSignature } from "@core/storage/signature";
@@ -579,15 +580,21 @@ function lazy(frame: mut<Frame>, source: Source, left: uint32, use: Use, operato
     const block = frame.routine.child();
     frame.routine.enter(block);
     const right = writeUse(frame, source, use);
+    const terminal = source.program.types.kind(source.body.expression(use.expression).type).same(kindNever);
+    if (terminal) {
+        finishNever(frame, right);
+    }
     frame.routine.leave();
     if (frame.routine.blocks[block].nodes.len() === 0) {
         return frame.add(new Binary(new Child(left), operator, new Child(right), null));
     }
     const result = frame.keep(left);
     const condition = operator === "&&" ? result : frame.add(new Syntax(["!", ""], [result]));
-    frame.routine.enter(block);
-    frame.emit(new Assign(result, right, "="));
-    frame.routine.leave();
+    if (!terminal) {
+        frame.routine.enter(block);
+        frame.emit(new Assign(result, right, "="));
+        frame.routine.leave();
+    }
     frame.emit(new If(condition, block, null));
     return result;
 }
@@ -626,7 +633,7 @@ export function writeArgument(frame: mut<Frame>, source: Source, node: Call<Use,
         const body = selection.body(number, new Host());
         const input = body.binding(rowAt(body.signature.parameters, index));
         const formal = listHome(source.layout, input, armType(source.layout.shapes, type));
-        if (storedInput(input, formal)) {
+        if (storedInput(body, input, formal)) {
             return writeStoredLoan(frame, source, use);
         }
         if (formal.view) {
@@ -755,7 +762,7 @@ function callReceiver(frame: mut<Frame>, source: Source, node: Call<Use, Invocat
         const receiver = body.signature.receiver;
         if (receiver !== null) {
             const input = body.binding(receiver);
-            if (storedInput(input, armType(source.layout.shapes, input.type))) {
+            if (storedInput(body, input, armType(source.layout.shapes, input.type))) {
                 return writeStoredLoan(frame, source, use);
             }
         }

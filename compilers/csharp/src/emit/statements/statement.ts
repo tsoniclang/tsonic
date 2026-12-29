@@ -228,6 +228,14 @@ export function discard(frame: mut<Frame>, value: uint32): void {
 
 export function writeDeclare(frame: mut<Frame>, source: Source, id: StatementRef, node: Declare<Use>): void {
     const initial: borrow<Use | null> = node.initial;
+    if (
+        initial !== null &&
+        source.program.types.kind(source.body.expression(initial.expression).type).same(kindNever)
+    ) {
+        const operation = writeUse(frame, source, initial);
+        finishNever(frame, operation);
+        return;
+    }
     const home = frame.homes.local(node.binding);
     const method = frame.homes.functions.get(node.binding.position);
     if (method !== null && initial !== null) {
@@ -577,6 +585,7 @@ export function writeTraversal(
         unchanged &&
         !liveSpan &&
         !element.storage.addressRequired &&
+        !element.storage.escapes &&
         !element.mode.mutable() &&
         ((is<Elements>(protocol) && protocol.index === null) || is<Producer>(protocol));
     const expression: borrow<Expression> = frame.routine.expressions[sourceValue];
@@ -606,6 +615,9 @@ export function writeTraversal(
         frame.routine.leave();
         frame.emit(new While(next, body, false));
     } else if (each) {
+        if (frame.routine.variables[item].type.keyword === "global::Tsonic.Runtime.UnionLoan") {
+            frame.routine.variables[item].type = armType(source.layout.shapes, element.type);
+        }
         frame.routine.enter(body);
         completeAt(frame, source, node.deliver.point);
         writeStatement(frame, source, node.body);

@@ -1,3 +1,4 @@
+import { storedInput } from "../../layout/loan.js";
 import { spanType } from "../values/array.js";
 import type { Selection } from "@program/targets/control/select";
 import { Id } from "@base/identity/id";
@@ -167,7 +168,7 @@ export class Homes {
             if (is<ConstructorBody>(form)) {
                 routine.variables[receiverSlot].localStorage = false;
             } else {
-                installInput(layout, routine, body.binding(receiver), receiverSlot);
+                installInput(layout, routine, body, body.binding(receiver), receiverSlot);
                 if (is<SequenceBody | AsyncSequence>(form) || (is<Task>(form) && body.canSuspend)) {
                     routine.inputs.push(receiverSlot);
                 }
@@ -184,7 +185,7 @@ export class Homes {
             const ref = rowAt(signature.parameters, i);
             const input = body.binding(ref);
             const slot = this.local(ref);
-            installInput(layout, routine, input, slot);
+            installInput(layout, routine, body, input, slot);
             routine.inputs.push(slot);
         }
         for (let i: uint32 = 0; i < rowCount(signature.captures); i += 1) {
@@ -325,33 +326,28 @@ function capturedName(body: SelectedBody, row: Routine, use: Use): string | null
     return item.backing.isEmpty() ? item.name : item.backing + ".Value";
 }
 
-export function storedInput(input: Binding, type: Type): boolean {
-    return (
-        !input.mode.owned() &&
-        (input.storage.escapes || input.storage.storedLoan) &&
-        !type.view &&
-        !(
-            input.mode.read() &&
-            ((type.scalar && !input.storage.addressRequired) ||
-                type.union ||
-                type.borrowed ||
-                type.keyword === "global::Tsonic.Runtime.Binding" ||
-                type.keyword === "global::Tsonic.Runtime.UnionLoan")
-        )
-    );
-}
-
 export function bindingSlot(layout: Layout, row: Binding, type: Type): Variable {
     const actual = listHome(layout, row, type);
-    let local = parameter(actual, row.mode, row.scope.position, actual.scalar && !row.storage.addressRequired);
+    let local = parameter(
+        actual,
+        row.mode,
+        row.scope.position,
+        actual.scalar && !row.storage.addressRequired && !row.storage.escapes,
+    );
     local.captured = row.storage.captured;
     local.localStorage = row.mode.owned();
     return local;
 }
 
-function installInput(layout: mut<Layout>, routine: mut<Routine>, input: Binding, slot: uint32): void {
+function installInput(
+    layout: mut<Layout>,
+    routine: mut<Routine>,
+    body: SelectedBody,
+    input: Binding,
+    slot: uint32,
+): void {
     const current = routine.variables[slot];
-    if (storedInput(input, current.type)) {
+    if (storedInput(body, input, current.type)) {
         let storage = current.type;
         storage.address = true;
         let formal = new Variable(storage, "", current.scope);

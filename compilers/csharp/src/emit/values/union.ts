@@ -4,7 +4,7 @@ import { armOf } from "./place.js";
 import { kindNever } from "@types/domains/domains";
 import { armType } from "../../layout/shape.js";
 import { absence } from "../../layout/union.js";
-import { writeUse, writeInto, stableHome } from "../expressions/expression.js";
+import { writeUse, writeInto, stableHome, finishNever } from "../expressions/expression.js";
 import { discard } from "../statements/statement.js";
 import { Declare, Assign, If } from "../../tree/statement.js";
 import { Conditional, Syntax, Reference, type Expression, Literal, TextLiteral } from "../../tree/expression.js";
@@ -109,7 +109,11 @@ export function coalesce(frame: mut<Frame>, source: Source, node: Coalesce<Use>,
     const present = frame.routine.child();
     const target = frame.type;
     frame.routine.enter(empty);
-    const right = writeInto(frame, source, fallback, result);
+    const stopped = source.program.types.kind(source.body.expression(fallback.expression).type).same(kindNever);
+    const right = stopped ? writeUse(frame, source, fallback) : writeInto(frame, source, fallback, result);
+    if (stopped) {
+        finishNever(frame, right);
+    }
     frame.routine.leave();
     frame.routine.enter(present);
     if (acquire !== null) {
@@ -123,6 +127,11 @@ export function coalesce(frame: mut<Frame>, source: Source, node: Coalesce<Use>,
               : armOf(frame, source, held, result);
     frame.routine.leave();
     frame.type = target;
+    if (stopped) {
+        frame.emit(new If(condition, empty, null));
+        frame.routine.appendPrefix(present);
+        return live;
+    }
     if (frame.routine.blocks[empty].nodes.len() === 0 && frame.routine.blocks[present].nodes.len() === 0) {
         return frame.add(new Conditional(condition, right, live));
     }
@@ -239,6 +248,10 @@ function coalescePlace(frame: mut<Frame>, source: Source, node: Coalesce<Use>, r
     const block = frame.routine.child();
     frame.routine.enter(block);
     const right = writeUse(frame, source, fallback);
+    const stopped = source.program.types.kind(source.body.expression(fallback.expression).type).same(kindNever);
+    if (stopped) {
+        finishNever(frame, right);
+    }
     frame.routine.leave();
     const present = frame.routine.child();
     frame.routine.enter(present);
@@ -246,6 +259,11 @@ function coalescePlace(frame: mut<Frame>, source: Source, node: Coalesce<Use>, r
         completeAt(frame, source, acquire);
     }
     frame.routine.leave();
+    if (stopped) {
+        frame.emit(new If(condition, block, null));
+        frame.routine.appendPrefix(present);
+        return payload;
+    }
     const hasWork = frame.routine.blocks[present].nodes.len() !== 0;
     if (frame.routine.blocks[block].nodes.len() !== 0 || hasWork) {
         frame.emit(new If(condition, block, hasWork ? present : null));
