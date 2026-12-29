@@ -34,7 +34,6 @@ Enumerate selected executable work with nextReached. Keep structural walks separ
 | `emit/types/frames` | native dispatch by frame kind to step or close | scheduling |
 | `runtime/async/producer` | one native sequence frame with its source and typed step | |
 | `runtime/async/frame` | `Base`, `Keep`, one step and the close of a frame, `Task`, `AsyncSequence` | |
-| `runtime/async/callback` | the end of a callback and the owning block of a typed call | the meaning of a call |
 | `emit/adapters/driver`, `entry` | selected start, caller and receiver executor arguments | discovering execution services |
 | `emit/adapters/runtime`, `emit/adapters/subscription`, `emit/control/suspend` | registration, typed answers and transfer | package operations |
 | `runtime/async/task` | typed result and revocation state | worker policy |
@@ -253,7 +252,7 @@ On success transfer the item and restore the producer handle. Exhaustion consume
 
 A selected external owns its worker, queue, wake mechanism and any native completion port. Preserve its declared thread, retention, failure phases, callback bounds and transfers at the link. No foreign thread enters a borrowed Mojo frame. For a worker outcome keep one typed success or the original failure including its source, native payload and offered state. Consume it on the owner or retire it once if no longer deliverable.
 
-For a package using a shared publication cell, keep one typed result protected through each test, publish and take. Unlock before notification or cleanup. Publication precedes notification. Keep the submitting claim independent of the worker's right. An early poll leaves it live. A late notification cannot recreate it. A dedicated join retests under the lock. A worker with no receiver still ends its result. The target selects no job API by name.
+For a package using a shared publication cell, keep one typed result protected through each test, publish and take. Unlock before notification or cleanup. Publication precedes notification. Keep the submitting claim independent of the worker's right. An early poll leaves it live. A late notification cannot recreate it. A dedicated join retests under the lock. No loan of the result slot spans a condition wait. A worker with no receiver still ends its result. The target selects no job API by name.
 
 ## 10. Threads
 
