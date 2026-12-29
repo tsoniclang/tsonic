@@ -30,9 +30,8 @@ import { Place } from "../../../src/core/storage/place.js";
 import { is, move, type mut, type uint32 } from "../../../src/platform/core.js";
 import { type List, rowAt, rowCount } from "../../../src/platform/list.js";
 import type { Program } from "../../../src/program/rows/program.js";
-import { Actions, type Retained } from "../../../src/program/targets/control/exits.js";
+import { Actions, Flags, Initializations, type Retained } from "../../../src/program/targets/control/exits.js";
 import { carriesWork } from "../../../src/program/targets/control/signals.js";
-import { Flags, Initializations } from "../../../src/program/targets/control/flags.js";
 import { TypeRow } from "../../../src/types/rows/type-rows.js";
 
 // Compare requests in their original domains. A place and a step at the same
