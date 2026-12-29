@@ -7,6 +7,13 @@ the generated Rust. Checking `twice(21) !== 42` must give silent success. With o
 changed to 41 the process must fail and report the uncaught error containing `answer`.
 Use the compiler API and a real native executable for each case. An omitted main must fail the second case.
 
+Exercise the shared applications through `tests/programs/applications/run.mjs`.
+The Rust test places the binding facts before the unchanged console declaration.
+The bound function in `print.rs` writes one line to locked stdout and propagates
+I/O failures. The native reader supplies the function shape and the Rust link.
+No spelling in the writer selects this operation. Compile the resulting crate
+and compare exit status, stdout and stderr to the shared expectations.
+
 The default command covers native runtime tests, debug shared calls and
 manual storage and simultaneous slice projections under both Miri models. Run additional modes
 separately. Record the input revision, counts, ignored cases and failures
