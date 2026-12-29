@@ -49,7 +49,7 @@ export function entryBlock(
     design();
 }
 
-/** [lld] Match Region.enter to Sequence.enter with samePoint. Initialize routine flags once and reset named flags only at their own fresh entry. Return whether a prefix was written. */
+/** [lld] Match Region.enter to Sequence.enter with samePoint. Initialize routine flags once and reset named flags only at their own fresh entry. Return whether a prefix was written. Use the core structure samePoint comparison for scope entries. */
 export function enterScope(frame: mut<Frame>, region: Region | null, point: Point): boolean {
     design();
 }

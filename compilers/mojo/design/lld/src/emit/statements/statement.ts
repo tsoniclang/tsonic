@@ -139,7 +139,7 @@ function writeCloseBody(reading: Reading, frame: mut<Frame>, id: StatementRef, n
     design();
 }
 
-/** [lld] Evaluate and offer once. Keep the owner until acceptance. Use the delegated request when present and the paused close on rejection. */
+/** [lld] Evaluate and offer once. Keep the owner until acceptance. Use the delegated request when present and the paused close on rejection. Evaluate and transfer a delegated source once before entering relay, with the complete request loop in a child block. */
 function writeOffer(reading: Reading, frame: mut<Frame>, id: StatementRef, node: Offer<Use, Suspension>): void {
     design();
 }

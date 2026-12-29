@@ -37,14 +37,8 @@ export function awaitTask(reading: Reading, frame: mut<Frame>, wait: Suspension,
     design();
 }
 
-/** [lld] Deliver a yielded item and save its resume point. */
-export function offer(
-    reading: Reading,
-    frame: mut<Frame>,
-    wait: Suspension,
-    item: ExpressionId,
-    delegated: boolean,
-): void {
+/** [lld] Deliver a yielded item and save its resume point. Accept one item only. Direct and delegated yields share this path. The producer request belongs to iteration. */
+export function offer(reading: Reading, frame: mut<Frame>, wait: Suspension, item: ExpressionId): void {
     design();
 }
 
