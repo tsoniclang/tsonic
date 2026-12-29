@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { enterRegion, followCleanup } from "./selected-cleanup.mjs";
+import { enterRegion, followCleanup } from "./cleanup.mjs";
 
 // Only selected occurrences, events and bindings are visible on this side.
 // Use the exact suspended live set instead of keeping the whole activation.
