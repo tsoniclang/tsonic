@@ -15,7 +15,7 @@ export function fixedForm(link: mut<Link>, device: SelectedBody): Id<Type> {
     design();
 }
 
-/** [lld] Use the selected capture projection and its nested fixed supplier at this capture position. Preserve the device ABI. */
+/** [lld] Read device.binding(device.signature.captures[position]).supplier. Use its invocation in Device for a fixed capture, otherwise use the binding type. Preserve the device ABI. */
 export function fixedCapture(link: mut<Link>, device: SelectedBody, position: uint32): Id<Type> {
     design();
 }

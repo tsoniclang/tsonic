@@ -11,7 +11,6 @@ import type { Entry } from "@program/rows/boundary";
 import type { Program } from "@program/rows/program";
 import type { OutputOrder } from "./exports.js";
 import type { Layout } from "../layout/layout.js";
-import { HostInstances } from "./kernels.js";
 import { Callables } from "./callables.js";
 import { ClosureNames } from "./closures.js";
 import { Methods } from "./methods.js";
@@ -30,7 +29,6 @@ export class OutputNames {
     readonly closures: ClosureNames;
     readonly callables: Callables;
     frames: FrameNames;
-    readonly variants: HostInstances;
 
     constructor(
         program: Program,

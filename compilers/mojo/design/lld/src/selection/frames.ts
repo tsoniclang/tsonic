@@ -12,7 +12,6 @@ import type { OutputOrder } from "./exports.js";
 import type { ModuleId } from "@source/project";
 import type { TypeId } from "@types/rows/type-rows";
 import type { Layout } from "../layout/layout.js";
-import type { HostInstances } from "./kernels.js";
 import type { TakenNames } from "./taken.js";
 
 export const framesModule = "tsonic_frames";
@@ -36,9 +35,9 @@ export class FrameName implements ImplicitlyCopyable {
     }
 }
 
-/** [lld] Allocate names from the selected form, suspension and storage answers. */
+/** [lld] Index names directly by the supplied Host number, including Forward.number. Use needsFrame and storage, without renumbering variants. */
 export class FrameNames {
-    constructor(program: Program, order: OutputOrder, layout: Layout, names: mut<TakenNames>, variants: HostInstances) {
+    constructor(program: Program, order: OutputOrder, layout: Layout, names: mut<TakenNames>) {
         design();
     }
 
@@ -53,10 +52,6 @@ export class FrameNames {
     }
 
     at(body: uint32): borrow<FrameName, this> {
-        design();
-    }
-
-    number(body: uint32, host: uint32 | null): uint32 {
         design();
     }
 

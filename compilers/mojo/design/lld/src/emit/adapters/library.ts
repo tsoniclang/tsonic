@@ -9,17 +9,16 @@ import type { Frame } from "../frame/frame.js";
 import type { ExpressionId } from "../frame/expression.js";
 import type { IdList } from "@base/identity/list";
 import type { Expression } from "../../tree/expression.js";
-import type { Invocation } from "@program/targets/control/bodies";
+import type { Expression as SelectedExpression, Invocation } from "@program/targets/control/bodies";
 import type { ExternalId } from "@core/storage/key";
-import type { SourceSite } from "@program/rows/program";
 
-/** [lld] Resolve the chosen binding once. Convert the prepared formals in order. Apply the given native callback and launch identities before handoff. Translate failure at this site. */
-export function libraryCall(
+/** [lld] Before handoff bind the native function and prepare formal conversions and callback or submission adapters. A failure leaves cleanup with the caller. Return the callee expression without invoking it. */
+export function prepareLibrary(
     frame: mut<Frame>,
     call: Invocation,
-    values: IdList<Expression>,
+    values: mut<IdList<Expression>>,
     target: ExternalId,
-    site: SourceSite,
-): ExpressionId | null {
+    expression: SelectedExpression,
+): ExpressionId {
     design();
 }

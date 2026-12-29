@@ -1,6 +1,6 @@
 # High-level design
 
-[The checked program](../../shared/design/HLD.md#5-core-program) defines meaning. [The target interface](../../shared/design/hld/writers.md) supplies the selected facts. The [writer LLD](writer.md) gives the declaration tree, native decisions and size estimates.
+[The checked program](../../shared/design/HLD.md#5-core-program) defines meaning. [The target interface](../../shared/design/hld/writers.md) supplies the selected facts. The [writer LLD](hld/writer.md) gives the declaration tree, native decisions and size estimates.
 
 ## 1. Task
 
@@ -33,7 +33,7 @@ Unqualified part numbers refer to this target. P numbers refer to the recorded [
 
 Read one closed selection. A call has the selected ordinary target or one [machine instruction](hld/10-machine.md). Only selected executor demand adds an executor loan. The [output plan](hld/01-output.md#3-what-is-read-from-program) and [manifest](hld/07-command.md#5-manifest) use the same identities.
 
-For each selected instance or closure in its domain, read the [closed body](../../shared/design/hld/bodies.md#2-interface). Choose a home for each entry of `SelectedBody.bindings` with `binding`, request `cleanup(retained)` once and visit the root statement and its named children once. Only `statement` and `expression` provide executable forms. The [Mojo choices](body-answers.md) and [native examples](body-readings.md) apply to ordinary, generated, device and suspended code.
+For each selected instance or closure in its domain, read the [closed body](../../shared/design/hld/bodies.md#2-interface). Choose a home for each entry of `SelectedBody.bindings` with `binding`, request `cleanup(retained)` once and visit the root statement and its named children once. Only `statement` and `expression` provide executable forms. The [Mojo choices](hld/body-answers.md) and [native examples](hld/body-readings.md) apply to ordinary, generated, device and suspended code.
 
 For `for (const x of xs) use(x)` read Traversal.protocol, request, deliver and close. Select a native loop only for equivalent behavior. For `s=s+part()` observe s at Use.observe and honor Use.save before the call. Use the selected access for each operand. Read the replacement entry at Store.replace and install exactly once on the specified paths.
 

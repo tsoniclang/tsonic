@@ -1,6 +1,6 @@
 # Mojo output from a selected body
 
-These fragments specify the writer's output for the [shared examples](../../shared/design/hld/body-readings.md). Names such as `File`, `guard` and `end_tickets` stand for the actual closed Mojo types, names and consuming methods. The examples omit module imports. A body fragment includes its enclosing function's raising convention in the description. A function-specific helper is charged to that function even if placed in a separate file. No example is a special case in the writer.
+These fragments specify the writer's output for the [shared examples](../../../shared/design/hld/body-readings.md). Names such as `File`, `guard` and `end_tickets` stand for the actual closed Mojo types, names and consuming methods. The examples omit module imports. A body fragment includes its enclosing function's raising convention in the description. A function-specific helper is charged to that function even if placed in a separate file. No example is a special case in the writer.
 
 ## 1. Positive elements
 
@@ -69,7 +69,7 @@ Open raises before the live interval. The first two calls take read arguments an
 
 ## 4. The lock in retire
 
-The [original function](../../../libs/common/src/executor/broker.ts#L292) owns pending and notifications outside this fragment. Both collections have explicit ends. Here `replace` is a whole-value exchange with no intervening end. `end_tickets` consumes the list, running the checked ends in descending order. Both old ends can raise Failure. The local replacement entries each have a single installation on either result of the old end. A native finally can express that one action. Its body never contains the rest of a cleanup plan.
+The [original function](../../../../libs/common/src/executor/broker.ts#L292) owns pending and notifications outside this fragment. Both collections have explicit ends. Here `replace` is a whole-value exchange with no intervening end. `end_tickets` consumes the list, running the checked ends in descending order. Both old ends can raise Failure. The local replacement entries each have a single installation on either result of the old end. A native finally can express that one action. Its body never contains the rest of a cleanup plan.
 
 ```mojo
 def retire(broker: Broker, var error: Optional[Failure], ending: Bool,
@@ -136,7 +136,7 @@ def retire(broker: Broker, var error: Optional[Failure], ending: Bool,
 
 The outer failure variable lets both fallible collection ends run once and gives the last failure priority without duplicating a cleanup tail inside nested finally blocks. The selected cursor here has no observable end. The at calls check each ticket before the corresponding error transfer. The site constants distinguish checks and error construction. The first ticket alone may receive the original error. The callback block runs once after broker.retire even on its failed path. Failure there replaces any saved secondary error.
 
-The enclosing region handles lock failure and every escaping failure here. Its successive ends consume notifications and pending. Save the first failure, overwrite it on either failed end, then propagate the survivor. If allocating empty fails, unlock precedes ending the original notifications and the new pending. If the old notification end fails, install callbacks before unlocking. A failed old pending end skips both the map allocation and the budget store. Unlock is observable and infallible. No condition tests for a guard when lock fails. See [shared size accounting](../../shared/design/hld/body-examples.md#4-size-tests) for charging the entire 42-line function, including unrelated exits and its later source finalizer.
+The enclosing region handles lock failure and every escaping failure here. Its successive ends consume notifications and pending. Save the first failure, overwrite it on either failed end, then propagate the survivor. If allocating empty fails, unlock precedes ending the original notifications and the new pending. If the old notification end fails, install callbacks before unlocking. A failed old pending end skips both the map allocation and the budget store. Unlock is observable and infallible. No condition tests for a guard when lock fails. See [shared size accounting](../../../shared/design/hld/body-examples.md#4-size-tests) for charging the entire 42-line function, including unrelated exits and its later source finalizer.
 
 ## 5. A changing capture
 
@@ -195,23 +195,23 @@ The subject is already a binding. Use the supplied tests of that binding. A key 
 
 ## 7. Destructuring and rest
 
-Here the selected fixed extent proves that the first two positions exist. The tail is a borrowed span and sumSpan reads it.
+Here the selected fixed extent proves that the first two positions exist. The pattern consumes the owned fixed array. Its rest owns a fresh list whose elements have the selected scalar representation.
 
 ```ts
-function score(xs: int32[4]): int32 {
-    const [first, , ...tail] = xs;
-    return first + sumSpan(tail);
+function score(xs: owned<int32[4]>): int32 {
+    const [first, , ...tail] = move(xs);
+    return first + sumItems(tail);
 }
 ```
 
 ```mojo
-def score(xs: Array[Int32, 4]) -> Int32:
+def score(var xs: Array[Int32, 4]) -> Int32:
     var first = xs[0]
-    var tail = Span(xs)[2:]
-    return first + sumSpan(tail)
+    var tail = List[Int32](xs[2], xs[3])
+    return first + sumItems(tail)
 ```
 
-A dynamic extent uses the supplied check at its position in the pattern. A hole in a borrowed value needs no owner. For a consumed pattern use the given acquisitions and remaining ends even for omitted fields. Preserve any selected default before the next check.
+A dynamic extent uses the supplied check at its position in the pattern. The skipped Int32 has no observable end. The list is independent of xs and ordinary Mojo destruction ends it after sumItems. For a consumed pattern use the given acquisitions and remaining ends even for omitted fields. Preserve any selected default before the next check.
 
 ## 8. Spread
 
@@ -247,7 +247,7 @@ async function collect(count: int32): Task<int32> {
 }
 ```
 
-Use the typed frame and owner driver of [part 5](hld/05-tasks-and-threads.md#15-typed-frames-and-workers). The names `start_task`, `Child`, `attach`, `pending`, `received` and `close` below denote the closed task operations of that ABI. Attach consumes the started task into the frame. Pending links this frame to the outstanding child on its owner. It cannot initiate a second poll from a callback. Close detaches before retiring the child. A ready result in this example requires no turn. The result and error travel through the typed task outcome.
+Use the typed frame and owner driver of [part 5](05-tasks-and-threads.md#15-typed-frames-and-workers). The names `start_task`, `Child`, `attach`, `pending`, `received` and `close` below denote the closed task operations of that ABI. Attach consumes the started task into the frame. Pending links this frame to the outstanding child on its owner. It cannot initiate a second poll from a callback. Close detaches before retiring the child. A ready result in this example requires no turn. The result and error travel through the typed task outcome.
 
 ```mojo
 @fieldwise_init
@@ -281,7 +281,7 @@ Here the only resume point is the held child. The selected continuation must ski
 ## 10. A synchronous producer
 
 ```ts
-function* down(n: int32): Sequence<int32> {
+function* down(n: owned<int32>): Sequence<int32> {
     let i = n;
     while (i > 0) {
         yield i;
@@ -309,7 +309,7 @@ struct Down(Producer):
     def close(deinit self, started: Bool) raises Failure:
         pass
 
-def down(n: Int32) -> Sequence[Int32]:
+def down(var n: Int32) -> Sequence[Int32]:
     return Sequence[Int32](Down(n, False))
 ```
 
@@ -399,9 +399,46 @@ def readOrZero() raises Failure -> Int32:
 
 A single pending return suffices because both arms return an integer. The finalizer is outside the handler. Its failure displaces the return. For an owned result use the supplied residual entry to end the displaced payload. A locally caught error in the finalizer leaves the earlier return intact.
 
+## 14. Two awaits with a live file
+
+```ts
+async function f(): Task<int32> {
+    const file = await open();
+    const n = await read(file);
+    return n + 1;
+}
+```
+
+```mojo
+@fieldwise_init
+struct F(Movable):
+    var opening: Child[File]
+    var file: Keep[File]
+    var reading: Child[Int32]
+    def step(mut self, loop: Executor) raises Failure -> Step:
+        if self.opening.active():
+            if self.opening.pending(loop): return stepwait
+            self.file.fill(self.opening.received(loop))
+            self.reading.attach(read(self.file.at(), loop))
+        if self.reading.pending(loop): return stepwait
+        return completed(self.reading.received(loop) + 1)
+    def close(deinit self, loop: Executor) raises Failure:
+        if self.opening.active(): self.opening^.close(loop)
+        try:
+            self.reading^.close(loop)
+        finally:
+            if self.file.there(): self.file.take().release()
+def f(loop: Executor) -> Task[Int32]:
+    return start_task(F(Child[File](open(loop)), Keep[File](), Child[Int32]()), loop)
+```
+
+Use the same driver contract as in reading 9. Its terminal result is provisional. On terminal success, failure or cancellation the driver consumes the activation by calling close exactly once before publishing the outcome. A pending step keeps the activation. This use of close as the common tail requires the selected exits to agree on that suffix. The driver revokes notifications before close. A child's received consumes the outstanding result even on error. Closing an empty child does nothing.
+
+The first wait owns the opening task alone. Failed opening leaves file vacant. Successful opening empties that child and fills file before starting read. The second wait holds the file in stable storage through the child's last read. No return into step can restart open or read. If cancellation interrupts the second wait, finish the child's close before taking the file. The unconditional finalizer is local to closing the reader. A failed file release supersedes a read error, a child close error or the saved integer. No release runs twice. No extra state tag or integer field is needed.
+
 ## Line charges
 
-These counts measure the design listings above. No compiler or native run is implied. Count every line inside the Mojo fence, including blank lines, any function-specific wrapper and the final LF. Charge the larger of that count and UTF-8 bytes divided by 100 rounded up. The hard maximum is four times each corresponding source span. Compare before rounding. The first denominator is the seven-line sum in [the shared reading](../../shared/design/hld/body-page.md#sum-the-positive-elements), the fourth is the 42-line broker function. Other spans are the declarations printed here.
+These counts measure the design listings above. No compiler or native run is implied. Count every line inside the Mojo fence, including blank lines, any function-specific wrapper and the final LF. Charge the larger of that count and UTF-8 bytes divided by 100 rounded up. The hard maximum is four times each corresponding source span. Compare before rounding. The first denominator is the seven-line sum in [the shared reading](../../../shared/design/hld/body-page.md#sum-the-positive-elements), the fourth is the 42-line broker function. Other spans are the declarations printed here.
 
 | Reading | Source lines | Mojo lines | Nonblank | Bytes | Charged | Factor |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
@@ -411,12 +448,13 @@ These counts measure the design listings above. No compiler or native run is imp
 | 4. The lock in retire | 42 | 60 | 60 | 2354 | 60 | 1.43× |
 | 5. A changing capture | 8 | 12 | 10 | 268 | 12 | 1.50× |
 | 6. Switch with a shared label | 9 | 4 | 4 | 88 | 4 | 0.44× |
-| 7. Destructuring and rest | 4 | 4 | 4 | 124 | 4 | 1.00× |
+| 7. Destructuring and rest | 4 | 4 | 4 | 142 | 4 | 1.00× |
 | 8. Spread | 3 | 7 | 7 | 219 | 7 | 2.33× |
 | 9. An await in a loop | 9 | 24 | 21 | 788 | 24 | 2.67× |
-| 10. A synchronous producer | 7 | 20 | 17 | 498 | 20 | 2.86× |
+| 10. A synchronous producer | 7 | 20 | 17 | 502 | 20 | 2.86× |
 | 11. A class with a fallible end | 11 | 13 | 10 | 317 | 13 | 1.18× |
 | 12. Store with replacement | 3 | 6 | 6 | 161 | 6 | 2.00× |
 | 13. Return through a handler and finalizer | 9 | 8 | 8 | 163 | 8 | 0.89× |
+| 14. Two awaits with a live file | 5 | 20 | 20 | 876 | 20 | 4.00× |
 
 The release gate measures each actual closed function again after native layout. Attribute every adapter, frame, closure and helper used solely for that copy to it across files. Reconcile shared runtime and headers separately. Missing or unassigned text fails the gate. A short listing cannot authorize a changed check, timing, duty or error location.

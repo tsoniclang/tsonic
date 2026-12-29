@@ -1,6 +1,6 @@
 # Mojo decisions at the typed interface
 
-Rows follow [the forty shared decisions](../../shared/design/hld/body-answers.md) in order. Facts means the immutable facts belonging to this selection. Use Program only for published declarations, layouts, contracts, constants and their sites. Use the [writer outline](writer.md) with Mojo’s native tree and printer. The [examples](body-readings.md) show intended output.
+Rows follow [the forty shared decisions](../../../shared/design/hld/body-answers.md) in order. Facts means the immutable facts belonging to this selection. Use Program only for published declarations, layouts, contracts, constants and their sites. Use the [writer outline](writer.md) with Mojo’s native tree and printer. The [examples](body-readings.md) show intended output.
 
 ## Selection and layout
 
@@ -17,7 +17,7 @@ Rows follow [the forty shared decisions](../../shared/design/hld/body-answers.md
 | 9 | Facts.demand, outside, selected external id, signature and rules | Bind to the actual package and symbol in the resolved Pixi installation. Report MOJO_LINK at first demand if the provider cannot meet it. |
 | 10 | External formal rules, result origins, delivery, capture capabilities and stored versus exposed arguments | Check arity, trait and exact access. Use a consuming wrapper for a once-only transfer and a borrowed adapter for a synchronous loan. |
 | 11 | Facts.driver, needsProgramThread, needsExecutor, needsExecutorValue, needsExecutorRequirement, needsExecutorRelease, Signature.implicit, Invocation.requiresExecutor | Thread the selected executor through the ABI where required. Enter a fresh worker through its own launch. Use the package driver for root lifetime. |
-| 12 | Facts.kernels, SelectedBody.number and domain, Invocation.device, signature.captures, host launch by formal and nested fixed supplier by capture | Name the host variant and submission from the selected occurrence. Map each capture to its nested typed environment or native data field. Visit each device binding once. [Shared requests 7 and 9](writer.md#device-and-host-boundary) cover the pending field names. |
+| 12 | Facts.kernels, SelectedBody.number and domain, Invocation.device, Expression.kernel, Forward.number, Submissions.launches[i] and binding(signature.captures[i]).supplier.invocation | Name the host variant and submission from the selected occurrence. Map each capture to its nested typed environment or native data field. Visit each device binding once. Null means no specialized use or no fixed capture at that position. |
 | 13 | Entries, definition, names, signature parameters, modes, result, fails and driver | Render public wrappers, exported methods, manifest and selected startup. Keep library calls on the caller executor. |
 | 14 | Operation family, domain, attributes, first demand and declaration, event, fault and end sites | Record imports from emitted constructs. Carry the original site through helpers and generated diagnostics. |
 

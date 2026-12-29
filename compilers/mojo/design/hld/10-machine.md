@@ -1,7 +1,7 @@
 # 10. The shared machine interface
 
 This chapter governs rows published by [the shared writer contract](../../../shared/design/hld/writers.md)
-and the program, ownership, failure, concurrency and public contracts. Resolve each reached call with `selection.index.target(body, operation, call)`. For a MachineTarget dispatch only on its typed operation. No second table of names participates.
+and the program, ownership, failure, concurrency and public contracts. Read the selected Invocation at Call.target. For a MachineTarget use its closed action and operands.
 Use program.types.carrier(id) for both the type of a value and the
 carrier of a machine call. Consult the row even for a noncarrier place
 with a narrowed outgoing view. A name cannot substitute for that query.
@@ -12,9 +12,7 @@ with a narrowed outgoing view. A name cannot substitute for that query.
 Shared validates shape, operand types and memory orders before publication.
 Mojo rejects unsupported widths, address spaces or alignment before emission. Types, orders,
 view and clone id come from the action that owns them. They occupy no actual argument.
-Read operand runs with the body, verification runs with the verified body
-and signature runs with the program. Match data-free actions and runtime
-roles by their checked constants. A role key is for diagnostics only.
+Read the actual children in order from the selected call and its closed invocation. Match data-free actions and roles by their declared identities. A role key is for diagnostics only.
 
 Use the supplied wrapping, exact or IEEE policy. Only an integer divisor,
 shift count or float-to-integer conversion can require a numeric check.
@@ -127,11 +125,11 @@ ErrorAction names the closed Error type on all three instructions. For a constru
 
 ## 3. Driver and external evidence
 
-Consume selection.driver by id. Start the selected zero-argument synchronous
+Consume selection.facts.driver by id. Start the selected zero-argument synchronous
 wrapper once for an application requiring it. Otherwise enter synchronous main
 directly. Library entries retain the caller's executor and never start a loop.
 Both suspension overloads consume registration and install the stop
-function on the frame. Read effects.needsExecutor on the called external
+function on the frame. Read Invocation.requiresExecutor on the called external
 to pass the current executor. A driver id cannot distinguish the overloads. The selected frame body offers detached failures on the owner executor. Report an escaping process failure at entry. Use host for native conversion and claim before an offer. Reject a missing required id. Pass the
 current executor exactly for a selected body or closed external needing it,
 including a zero-argument call. Preserve it through callbacks and returns.
@@ -149,11 +147,7 @@ reentry or caller executor facts from a condition.
 
 ## 4. Closed selection and instruction dispatch
 
-Use one selection for entry, ordinary calls, callback signatures and
-cleanup. Resolve each call through the demand index with its body and
-operation number. Use that answer for projection, placement and emission.
-Read the operands from the original body in order. A fresh job changes
-the called instance without changing the operands or the verified rows.
+Use one Selection for entries, calls, callbacks and cleanup. Read the selected Invocation at the actual Call in the selected domain. Preserve the evaluated callee, receiver, formals, handoff and invoke points. Use the supplied supplier set at a bounded input. A fresh job has its own selected launch.
 
 Read needsExecutor on a body number, needsExecutorValue on the
 closed callable type, needsExecutorRequirement on the requirement id and

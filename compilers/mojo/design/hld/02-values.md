@@ -15,7 +15,7 @@ How each closed type is represented in Mojo. `layout` decides it once for the wh
 | `layout/constant` | literal, static storage or a typed owner | spelling |
 | `layout/layout` | the answers of all files of the folder | |
 | `emit/types/struct`, `emit/types/variant` | class and record structs, then tagged unions and their methods | layouts |
-| `emit/operations/build`, `emit/values/array`, `emit/values/constant` | making objects, arrays and constants | |
+| `emit/expressions/construction`, `emit/values/array`, `emit/values/constant` | making objects, arrays and constants | |
 | `emit/values/union` | tests of arms and loan conversions | the copy constructors in `emit/types/variant` |
 | `emit/operations/list`, `emit/values/text` | list, span and string expressions | selected package methods |
 | `runtime/collections`, `runtime/text`, `runtime/numbers/number_text` | native primitives | nominal layout |
@@ -66,7 +66,7 @@ Discriminate by the fields, declarations, values and entry points. A StaticValue
 
 - **A struct with loans** has parameters for their origins ([part 3](03-loans-and-releases.md#2-the-forms-of-a-loan)). A function of the program gets such an object with the wildcards. So a constructor names them too, `def __init__(out self: View_1[Read], …)`, and a hook that `release` calls gets the object through a pointer to this type.
 
-**Recursive layout.** Use inline edges from `Selection.contents`. Break remaining physical cycles with an owned block, e.g. `Optional[Box[Node]]`. Preserve the same arm through widening. Read the optional payload, constant arm and binding path terminal from that same view.
+**Recursive layout.** Use inline edges from `Selection.facts.contents`. Break remaining physical cycles with an owned block, e.g. `Optional[Box[Node]]`. Preserve the same arm through widening. Read the optional payload, constant arm and binding path terminal from that same view.
 
 ### Empty values
 
@@ -116,7 +116,7 @@ Use the closed extent in the program as the integer parameter of `Array`. No cal
 
 Choose `Array[T, N]` in place for every closed fixed extent, including zero. Only when an empty array closes a storage cycle, use `Array[NoneType, 0]` so Mojo need not lay out an element that cannot exist. This keeps native indexing and fixed-array signatures direct. A very large local can exhaust the native stack. That is a cost of this Mojo choice. The same type has the same layout in a literal, a field, an argument, a result and [unfilled storage](06-libraries.md#8-native-files). For `unsafe(()=>unfilledArray<int32,2>())` write `Array[Int32, 2](uninitialized=True)` in the adapter. A flat growable `int32[]` uses `List[Int32]`.
 
-- Emit ArrayBuild as a literal. For ArrayFill use `Array[T,N]()` where it realizes shared Results. Construct an empty array directly at zero extent, even without an element default.
+- Emit a selected array Construct with its closed element type. Use `Array[T,N]()` for Fill when it gives the required zero element. For a nested array use the selected closed zero recursively, including for extent zero.
 - An array of planned owners remains an `Array`. `releasearray` takes and ends each element from last to first. A stepped release uses `steparray`.
 - Emit the supplied Bound even for a statically typed index when its fields require the check.
 - `length` is a constant, and `exchange(i, j)` is that of [section 6](#6-lists-and-slices).
@@ -129,7 +129,7 @@ A slice is always a loan in the checked program. The emitter gets its type from 
 
 Pop returns None for an empty list. Remove uses pop(i) after the bound. Translate the returned optional by active arm. Form a Span from the actual place with its original access. Apply defaults at the supplied cuts. The checked operation owns the source failure route even when Mojo has an additional native check.
 
-For UnpackList read pattern(body, id) once. Clip intervals to the original count. Use each supplied destination, including the open last interval. Keep named positions in source order.
+For Destructure take the ordered parts and rest directly. Keep each PatternCheck at its own sequence position. A consumed list rest owns a list. Clip removed intervals to the original count, shorten at the selected point and end the indicated remaining range once.
 
 A source bound runs at its operation, before any later operand. Use its published check with the build mode. An ordinary access is a Mojo subscript of the saved owner and index, including a proof of range and a device access conditional on a successful device check. A fixed array index outside its static extent must not produce a compile-time error in an untaken arm. Use a runtime integer operand for this case. Do not evaluate the index twice. A current item of the round needs no second projection.
 
@@ -139,11 +139,11 @@ A range uses the checked endpoints on the same span. Native slicing keeps that s
 
 An acknowledged subscript uses `acknowledgedindex` only for its own possible bound failure in ordinary mode. Test mode checks the bound then uses ordinary subscripting. Evaluate the position once in both modes.
 
-**Prefix storage.** `emit/slots/append` consumes `prefix(write)`. Index each step once by operation id. Follow Direct to its producer. Arm names a store by Choose id and side. During ordinary emission fill the common prepared slot on the executed side only. Share a build after a choice. Preserve the tag or absence of each Widen. Keep a destination through the exact address dependencies in its uses. This index replaces all inspection of neighboring statements.
+**Prefix storage.** Read Event.giveTo at the installation it qualifies. Only the named matching store may reuse the prefix. Keep each AppendRange, precondition and its failure cleanup in evaluation order, including an empty spread and a prefix inside a conditional child. A missing permission always means independent storage.
 
-For `xs=[...xs,x]` read `canGive` on the first copying append. Keep the original occupied through all operand and length checks. Save suffix inputs in fill order under their normal owners. A failed suffix cannot take the prefix. At Replace with permission, use the destination for the prefix and matching disposal only. Grow unique storage geometrically and append each saved run once. Retain every other end and flag change through Install.
+For `xs=[...xs,x]` keep the current occupant through all operand and length checks. Save suffix inputs before committing a growth. A failed preparation retains the old xs.
 
-**Cost (the capacity and cost requirements).** With `canGive` and shared backing, copy once into private storage at Replace and append the saved inputs. Keep that storage unique until shared again. Existing views stay valid. Count linear work only for permitted chains. Without permission execute ordinary list builds and `builtAppend` copies where written. For fresh storage with a sole leading spread use exact final capacity, adding the supplied extra count once in a wide sum.
+**Cost (the capacity and cost requirements).** With `Event.giveTo` for the matching store and shared backing, copy once into private storage at Replace and append the saved inputs. Keep that storage unique until shared again. Existing views stay valid. Count linear work only for permitted chains. Without permission execute ordinary list builds and `builtAppend` copies where written. For fresh storage with a sole leading spread use exact final capacity, adding the supplied extra count once in a wide sum.
 
 For `xs=[...xs,...xs.slice(1)]` read the old suffix into independent storage or build a fresh list. A reserve can invalidate a view. Use a bulk move only on disjoint storage with a trivial move and initialized source. Use the consuming native list operation where available. Otherwise reserve once and append each initialized array element by move. Check a large byte spread against a hand-written control and the independence of copied strings after source mutation.
 
@@ -177,9 +177,9 @@ Decode only the written prefix of the floating-point formatter’s digit buffer 
 Check mixed literals, Unicode, both booleans, limits of the integer
 widths, negative zero and a changed source used twice. Also check a
 failed later operand, append to self and a field of a receiver.
-**Text growth.** Follow §6 at each Write. In `s=s+(p?part():".")` save only the chosen suffix. Check lengths at the original cuts. Retain required inputs through suspension. A failing `part` leaves `s` intact. With `canGive` use `s += suffix` only at Replace. Test uniqueness there, counting all retained copies. Grow geometrically or detach once. Without permission emit ordinary Copy and Join at native cost.
+**Text growth.** Follow §6 at each Write. In `s=s+(p?part():".")` save only the chosen suffix. Check lengths at the original cuts. Retain required inputs through suspension. A failing `part` leaves `s` intact. With `Event.giveTo` for the matching store use `s += suffix` only at Replace. Test uniqueness there, counting all retained copies. Grow geometrically or detach once. Without permission emit ordinary Copy and Join at native cost.
 
-For `s=s+s` perform the second read at its checked cut. Take `canGive` as supplied. Never infer it from that read.
+For `s=s+s` perform the second read at its checked cut. Take `Event.giveTo` for the matching store as supplied. Never infer it from that read.
 
 **Numeric text.** Format interpolation in `number_text`. Use the exact interval of the closed width for the shortest decimal. Preserve sign and negative zero. Never print a half through an already rounded decimal of another format.
 

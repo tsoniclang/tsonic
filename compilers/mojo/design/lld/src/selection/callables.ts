@@ -9,7 +9,7 @@ import type { ClosureId, DeliveryId, ExternalId, InstanceId } from "@core/storag
 import { type ImplicitlyCopyable, type uint32 } from "@platform/core";
 import { type List } from "@platform/list";
 import type { Program } from "@program/rows/program";
-import type { HostInstances } from "./kernels.js";
+import type { SelectedKernels } from "@program/targets/control/select";
 import type { OutputOrder } from "./exports.js";
 import type { TypeId } from "@types/rows/type-rows";
 
@@ -45,7 +45,7 @@ export class Callables {
         design();
     }
 
-    called(program: Program, type: TypeId, hosts: HostInstances): List<Callable> {
+    called(program: Program, type: TypeId, selected: SelectedKernels): List<Callable> {
         design();
     }
 

@@ -1,14 +1,155 @@
 # 1. Output
 
-[The checked program](../../../shared/design/HLD.md#5-core-program) defines meaning. [The target interface](../../../shared/design/hld/writers.md) supplies target queries. From `Program` to the files that `mojo build` reads: `src/tree`, `src/printer`, `src/runtime`, `src/selection` and `src/project`. The form of values is in [part 2](02-values.md), the translation of functions in [part 4](04-functions.md).
+[The checked program](../../../shared/design/HLD.md#5-core-program) defines meaning. [The target interface](../../../shared/design/hld/writers.md) supplies target queries. From `Assembly` to the files that `mojo build` reads: `src/tree`, `src/printer`, `src/runtime`, `src/selection` and `src/project`. The form of values is in [part 2](02-values.md), the translation of functions in [part 4](04-functions.md).
 
 ## 1. Directory structure
 Each folder holds at most 20 direct units. Files sharing a stem, including `.test.mjs` companions, count once. Subfolders have their own counts. The same limit applies to tests, scripts and the native platform. Files have at most 1,050 lines. Prefer 500 and split by subject. Functions have at most five explicit inputs and span at most 120 lines.
 
-This is the complete list. `test/architecture/structure.test.mjs` compares it with the disk in both directions. A planned file has the mark at the end of its line, and the commit that adds the file takes the mark away. A folder without files in this list can contain any. A folder marked `(fixtures)` also admits test inputs and answers ending in `.ts`, `.mojo`, `.json` or `.txt` below it. List its drivers and helpers individually.
+This is the post-change list. Inventory checks use the destination tree when the implementation lands. `test/architecture/structure.test.mjs` compares it with the disk in both directions. A planned file has the mark at the end of its line, and the commit that adds the file takes the mark away. A folder without files in this list can contain any. A folder marked `(fixtures)` also admits test inputs and answers ending in `.ts`, `.mojo`, `.json` or `.txt` below it. List its drivers and helpers individually.
 
     src/
-      index.ts                what a caller of the backend can use
+      index.ts               The public Mojo target entry and external inventory
+      emit/                   from typed bodies to the tree
+        body.ts                One visit to the closed body in its selected execution domain
+        module.ts              Produce module trees and collect the declarations requested by those trees
+        routine.ts             Mojo signatures and assembly of native routines from completed blocks
+        adapters/             calling the runtime and native code
+          apply.ts              calls of functions of the runtime
+          archive.ts              checked archive calls
+          checks.ts              Device diagnostics at the selected event site
+          combine.ts             Native device input packing
+          device.ts              Calls within one selected device body
+          driver.ts             selected application and executor inputs
+          entry.ts              receiver callback invocation
+          foreign.ts            the call of a function of a library, with its conversions
+          hidden.ts             the step of a function type or of an interface
+          kernel.ts              Launch adapters for exact selected device numbers and capture positions
+          library.ts             Selected foreign-call adaptation
+          local.ts              host detail projection and address instructions
+          numeric.ts             Device number width and checked operation spelling
+          roots.ts               Native root admission and retirement
+          runtime.ts              checked runtime roles
+          slice.ts               Device views and split output bindings
+          subscription.ts        Typed requests to a subscription provider, using the selected executor
+          view.ts               forming and counting spans
+          worker.ts             closed transfer callbacks
+        cleanup/
+          ends.ts                Native consumption at a selected end, and duty flag updates
+          entries.ts             One projected cleanup per physical representation and its direct entry labels
+          general.ts             Mojo branches and joins for the supplied general plan
+          ordered.ts             One native sequence of ends with entry points into its suffixes
+        expressions/
+          calls.ts               The native call boundary after child evaluation
+          construction.ts        Installation into one typed receiver in selected order
+          expression.ts          Typed expression recursion and the consumption of each operand at its use
+          places.ts              Prepared Mojo lvalues and observations
+        frame/                the state of the writer for one body
+          bindings.ts            Native homes for the selected declarations, implicit inputs and storage obligations
+          events.ts              Direct phase and context reads in the current activation
+          expression.ts         short names for making rows of the tree
+          frame.ts               The native routine, current block and named joins under construction
+          kernel.ts              Output names for selected device instances and launch adapters
+          link.ts                Module bindings, native dependency requests and source locations
+          source.ts              The body read for both host and device code
+        operations/           operations of the checked body
+          list.ts                Native collection primitives with already evaluated inputs
+          machine.ts             Closed machine operation to native runtime and primitive selection
+          word.ts                Atomic instruction and runtime selection
+        releases/             the release plan and its edges
+          ending.ts              Native release declarations for selected types
+          pending.ts              one group of typed stacks and their release order
+          step.ts               the steps of a release of any depth
+          stepped.ts            the step that is written now, and the end of a part in it
+        slots/                storage and liveness
+          moved.ts              moves out of a place
+        statements/
+          exits.ts               Mojo transfers out of lexical constructs and through a saved finalizer
+          iteration.ts           Native phases of a traversal, including the close edge
+          statement.ts           The single recursive dispatcher for selected statements
+          stores.ts              The replacement cut and the single installation into a prepared place
+        suspension/
+          close.ts               Unopened and paused close with a single owner
+          resume.ts              Typed activation fields and continuation placement
+        types/                native types, function values and frames
+          activation.ts          Typed step and activation storage
+          arrow.ts               Attach an emitted closure routine to its native environment
+          callbacks.ts          typed native callbacks and release methods
+          carrier.ts            Block, UnsafeCell and Word layout
+          device.ts              ABI conversion of the prepared launch values
+          dispatch.ts            Function and interface adapters over selected native alternatives
+          environment.ts         Typed closure fields, invocation object and release convention
+          fields.ts               typed fields of an owned alternative
+          fixed.ts               Selected device closure layout
+          frames.ts              The step and close entry points of the selected frame family
+          receiver.ts             typed receivers and construction of callable and interface values
+          sequence.ts            A typed sequence adapter and offer storage
+          struct.ts              Type declarations, consuming methods and requested structural initializers
+          traversal.ts           The native producer interface and request entry
+          typing.ts              Native types and constrained origins for selected signatures and inputs
+          variant.ts            the struct of a union with a tag
+        values/               operations on values and places
+          arm.ts                an owned value as an arm of a union
+          array.ts               Native fixed storage
+          choice.ts             typed scalar alternatives and conversion
+          constant.ts           constants in place and of a module
+          fields.ts               construction and use of typed alternatives
+          guard.ts               Native state for a source finalizer with more than one arrival
+          number.ts              Render the selected operation, domain and arithmetic policy
+          packed.ts             vector values and operations
+          text.ts                String assembly
+          union.ts               Native tags and selected conversions
+          view.ts                Typed receiver representation and requirement calls
+      layout/                 how values and loans are represented
+        box.ts                boxes for cycles in inline storage
+        class.ts              the struct of a class or a record: fields, traits
+        constant.ts            Keep scalar constants in registers only for address-independent reads
+        environment.ts         Storage of closed environments from supplied captures
+        layout.ts              Mojo storage and ABI choices using selection.facts.index, contents and outside
+        loan.ts                Native pointer, view and independent scalar representation
+        pending.ts              storage groups for recursive release traversal
+        raising.ts             Linked native raising conventions
+        release.ts             Mojo end representation and provider ownership
+        shape.ts              the type of Mojo for a closed type
+        step.ts                Choose iterative release helpers within selected type groups only
+        union.ts              tag, size and arms of a union
+        view.ts                Retain native backing for demanded external views
+      printer/                the only place that produces text
+        code.ts               expressions, statements and functions
+        module.ts             imports and items
+        names.ts              the final name of each binding
+        numbers.ts            numeric literals
+        strength.ts           where parentheses are needed
+        struct.ts             the head of a struct: parameters, traits, the error of its release
+        types.ts              types, conventions, the growing text with the names in it
+        words.ts              reserved words, identifiers in backticks, quoting
+        writer.ts             the growing text with its indentation
+      project/                from modules to files
+        emission.ts            One selection for the whole project, followed by emission against its immutable program
+        files.ts              path and text of a generated file
+        manifest.ts           the data of `manifest.json`
+        options.ts             Requested entry choices and supplied native links
+        start.ts              `start.mojo`
+      runtime/
+        catalog.ts            the list of all functions and types of the runtime
+        files.ts              module names used by the catalog
+      selection/              what is emitted, into which file, under which name
+        arguments.ts          native class arguments and bounds at selected uses
+        attributes.ts          Attribute spelling for facts.attributes
+        callables.ts           Native tags for reached closures, constants and interface deliveries
+        closures.ts            Closure names and module assignment from the reached declarations
+        constructors.ts        Naming selected constructors by the declared receiver and instance
+        exports.ts             Entry selection and stable ordering of reached declarations
+        frames.ts              Names for selected producer and resumable layouts
+        kernels.ts             Names of selected host variants
+        links.ts              external operations and what implements them
+        methods.ts             Native methods for selected declarations and variants
+        modules.ts             Module ordering and exports from the closed demand
+        names.ts               Native names for selected declarations and variants
+        native.ts             native files and how the output names them
+        qualification.ts      native module paths and qualification of public names
+        select.ts              Provider compatibility at the located demand
+        structs.ts            which classes, records and unions the output has, and in which file
+        taken.ts              the names that are taken in several places
       tree/                   Mojo as data
         binding.ts            bindings: a wanted name, or none
         block.ts              the statements of a block
@@ -24,168 +165,6 @@ This is the complete list. `test/architecture/structure.test.mjs` compares it wi
         statement.ts          statements
         tree.ts               one output module
         type.ts               types of Mojo, parameters and thin signatures of methods
-      printer/                the only place that produces text
-        code.ts               expressions, statements and functions
-        module.ts             imports and items
-        names.ts              the final name of each binding
-        numbers.ts            numeric literals
-        strength.ts           where parentheses are needed
-        struct.ts             the head of a struct: parameters, traits, the error of its release
-        types.ts              types, conventions, the growing text with the names in it
-        words.ts              reserved words, identifiers in backticks, quoting
-        writer.ts             the growing text with its indentation
-      runtime/
-        catalog.ts            the list of all functions and types of the runtime
-        files.ts              module names used by the catalog
-      layout/                 how values and loans are represented
-        pending.ts              storage groups for recursive release traversal
-        box.ts                boxes for cycles in inline storage
-        class.ts              the struct of a class or a record: fields, traits
-        constant.ts           where a constant is
-        environment.ts        owned capture storage and its native field layout
-        layout.ts             the answers of all files
-        loan.ts               the native form of a checked loan
-        raising.ts            Mojo error signatures and try sites from checked answers
-        release.ts            which types Mojo releases by itself
-        shape.ts              the type of Mojo for a closed type
-        step.ts               native step numbers for selected release groups
-        thread.ts             selected transfer facts and native thread bounds
-        union.ts              tag, size and arms of a union
-        view.ts               the classes behind each interface
-      selection/              what is emitted, into which file, under which name
-        position.ts             returned positions and their owners
-        paths.ts              owner paths and indices for returned loans
-        constructors.ts       Mojo initializer names for selected constructors
-        exports.ts            the functions that a caller of the output can use
-        frames.ts             the names and numbers of the frames
-        attributes.ts         target placements, storage alignment and C symbol eligibility
-        arguments.ts          native class arguments and bounds at selected uses
-        links.ts              external operations and what implements them
-        methods.ts            native method names and receiver forms
-        select.ts             closed external links and supported widths
-        modules.ts            which module becomes which file
-        qualification.ts      native module paths and qualification of public names
-        elements.ts           selected calls on disjoint elements
-        callables.ts          native dispatch numbers for selected alternatives
-        closures.ts           the names of the arrows and of their environments
-        names.ts              the name of each function and constant in its module
-        kernels.ts            device uses and host specializations
-        native.ts             native files and how the output names them
-        structs.ts            which classes, records and unions the output has, and in which file
-        taken.ts              the names that are taken in several places
-      emit/                   from operations to the tree
-        body.ts               one body, operation by operation
-        module.ts             one output module
-        routine.ts            the function of a body
-        adapters/             calling the runtime and native code
-          archive.ts              checked archive calls
-          driver.ts             selected application and executor inputs
-          entry.ts              receiver callback invocation
-          local.ts              host detail projection and address instructions
-          worker.ts             closed transfer callbacks
-          runtime.ts              checked runtime roles
-          roots.ts                checked frame admission and ownership transfer
-          subscription.ts         the selected installer and its completion callback
-          apply.ts              calls of functions of the runtime
-          checks.ts             device bounds, places and integer division
-          combine.ts            native device function arguments
-          device.ts             selected device calls and the places they check
-          kernel.ts             capture projection and submission
-          numeric.ts            device checks of numeric operations
-          slice.ts              checked parts and split on the device
-          view.ts               forming and counting spans
-          hidden.ts             the step of a function type or of an interface
-          foreign.ts            the call of a function of a library, with its conversions
-          library.ts          arguments, result and handler of a native call
-        control/              control flow and suspension
-          control.ts            branches and loops
-          finalizer.ts          the ways through a finalizer, and how they go on behind it
-          jump.ts               ways out of an outer loop
-          part.ts               a complete block with the value that it ends with
-          resume.ts             the way back to a point of suspension
-          round.ts              native round callbacks, outward transfers and delivery
-          scope.ts              native blocks for checked destinations
-          suspend.ts            waits, items, and requests of a sequence
-        frame/                the state of the writer for one body
-          projection.ts           positions saved across a suspension
-          kernel.ts             selected host and device bindings
-          expression.ts         short names for making rows of the tree
-          frame.ts              the state of one body: names, open expressions, statements
-          link.ts               module names, imports and construction of output types
-          source.ts             the body that is translated, with the answers about its slots
-          placement.ts          shared frame and traversal answers for the selected calls
-        operations/           operations of the checked body
-          build.ts              classes, records, absence
-          call.ts               calls: inputs, conventions, results
-          closure.ts            function values and calls of them
-          compute.ts            arithmetic, comparisons and tests as an operation
-          element.ts            check one bound at its source operation before the projection
-          list.ts               operations of lists and slices
-          machine.ts            typed machine actions and operand handoff
-          word.ts               atomic instructions and closed memory orders
-          parts.ts              taking a record, an array or a list apart
-          transfer.ts           moves, copies, loans, stores
-        releases/             the release plan and its edges
-          pending.ts              one group of typed stacks and their release order
-          ending.ts             how one value ends: a call of its release
-          flags.ts              owners that are there only on some ways
-          handler.ts            native try regions for projected cases
-          release.ts            native work at retained actions
-          stepped.ts            the step that is written now, and the end of a part in it
-          step.ts               the steps of a release of any depth
-        slots/                storage and liveness
-          access.ts             slot uses, successors, replacement and suspension facts
-          append.ts             emit prefix links at Replace
-          home.ts               what stores each slot: a variable, a `Space`, a `Keep`, a field
-          incoming.ts           the inputs of a function and their names
-          field.ts              the fields of the frame of a body that waits
-          level.ts              the blocks of the output, and the innermost one around two operations
-          literal.ts            field syntax for a proved construction run
-          mention.ts            where a body uses each slot
-          moved.ts              moves out of a place
-          operand.ts            an operand and how its destination receives it
-          plan.ts               native storage at supplied uses and actions
-          point.ts              the points where a body waits
-          space.ts              slots whose owner Mojo cannot follow, and how they are declared
-          store.ts              the variables before an operation, and the ones that Mojo cannot follow
-          variable.ts           where the variable of each slot is declared
-        values/               operations on values and places
-          fields.ts               construction and use of typed alternatives
-          arm.ts                an owned value as an arm of a union
-          choice.ts             typed scalar alternatives and conversion
-          array.ts              arrays and lists from their elements
-          constant.ts           constants in place and of a module
-          packed.ts             vector values and operations
-          position.ts           encoding and reading saved loan paths
-          guard.ts              the statements around the body of a `try` with a finalizer
-          number.ts             arithmetic, comparison, conversion and their checks
-          place.ts              a place as an expression of Mojo
-          text.ts               texts from parts, operations on texts
-          union.ts              tests of an arm, a value in a wider union
-          view.ts               interface values
-        types/                native types, function values and frames
-          fields.ts               typed fields of an owned alternative
-          carrier.ts            Block, UnsafeCell and Word layout
-          receiver.ts             typed receivers and construction of callable and interface values
-          activation.ts         the frame of a body that waits, its step, and the function that makes it
-          frames.ts             dispatch by number to the typed step and close
-          traversal.ts          run entry, relay and one erased consumer bridge
-          arrow.ts              the code of an arrow
-          callbacks.ts          typed native callbacks and release methods
-          dispatch.ts           the structs of function types and interfaces, with their branches
-          device.ts             device representations and encoding
-          fixed.ts              concrete environments of device functions
-          environment.ts        the struct of what an arrow has captured
-          sequence.ts           the struct of `Sequence<T>` with its branches
-          struct.ts             the struct of a class or a record with its functions
-          typing.ts             the type of Mojo for a value, a loan, an input and a function value
-          variant.ts            the struct of a union with a tag
-      project/                from modules to files
-        options.ts            caller selections and links
-        emission.ts           the order of the steps, and the result
-        files.ts              path and text of a generated file
-        manifest.ts           the data of `manifest.json`
-        start.ts              `start.mojo`
     runtime/                the complete package copied into each output
       fault.mojo            the error of the language
       async/                tasks, suspension and threads
@@ -354,7 +333,7 @@ This is the complete list. `test/architecture/structure.test.mjs` compares it wi
 
 ## 2. Imports
 
-Only layout/class, layout/release, selection/links, selection/frames and emit/adapters/{runtime,local} import `@source/facts`. Each consumes the published runtime roles or release facts at its decision point. Project options belong to the caller interface. Selection receives only the choices and links.
+Only layout/class, layout/release, selection/links and emit/adapters/{runtime,local} import `@source/facts`. Each consumes the published runtime roles or release facts at its decision point. Project options belong to the caller interface. Selection receives only the choices and links.
 
 The target folders are ordered `tree`, `runtime`, `printer`, `layout`, `selection`, `emit`, `project`. TypeScript files under `src` import from the same or an earlier folder without cycles. Section 7 gives the dependencies between native runtime modules. [Section 9](#9-files-of-a-build) gives the build order. The following list specifies the public files of each TypeScript or JavaScript module. A relative import, including a type import or re-export from another folder, uses one of these entries. Names in the second column are relative to their folder. The generated `src/platform/format.ts` has no file in the checkout. The native runtime forms one package from its source folders as described in section 7.
 
@@ -366,20 +345,23 @@ The target folders are ordered `tree`, `runtime`, `printer`, `layout`, `selectio
 | `host/backend` | — |
 | `build` | `target.d.ts`, `command-package.mjs`, `native-command.mjs`, `target.mjs` |
 | `src` | `index.ts` |
-| `src/emit` | `module.ts`, `routine.ts` |
+| `src/emit` | `body.ts`, `module.ts`, `routine.ts` |
 | `src/emit/adapters` | `apply.ts`, `checks.ts`, `device.ts`, `driver.ts`, `entry.ts`, `foreign.ts`, `hidden.ts`, `kernel.ts`, `library.ts`, `numeric.ts`, `roots.ts`, `runtime.ts`, `slice.ts`, `view.ts` |
-| `src/emit/control` | `control.ts`, `finalizer.ts`, `jump.ts`, `part.ts`, `resume.ts`, `round.ts`, `scope.ts`, `suspend.ts` |
-| `src/emit/frame` | `expression.ts`, `frame.ts`, `link.ts`, `placement.ts`, `source.ts` |
-| `src/emit/operations` | `build.ts`, `call.ts`, `closure.ts`, `compute.ts`, `element.ts`, `parts.ts`, `transfer.ts` |
-| `src/emit/releases` | `ending.ts`, `flags.ts`, `handler.ts`, `pending.ts`, `release.ts`, `step.ts`, `stepped.ts` |
-| `src/emit/slots` | `access.ts`, `field.ts`, `incoming.ts`, `literal.ts`, `moved.ts`, `operand.ts`, `plan.ts`, `point.ts`, `store.ts`, `variable.ts` |
+| `src/emit/cleanup` | `entries.ts`, `ends.ts`, `ordered.ts`, `general.ts` |
+| `src/emit/expressions` | `expression.ts`, `places.ts`, `calls.ts`, `construction.ts` |
+| `src/emit/statements` | `statement.ts`, `iteration.ts`, `stores.ts`, `exits.ts` |
+| `src/emit/suspension` | `close.ts`, `resume.ts` |
+| `src/emit/frame` | `bindings.ts`, `events.ts`, `expression.ts`, `frame.ts`, `kernel.ts`, `link.ts`, `source.ts` |
+| `src/emit/operations` | `list.ts`, `machine.ts`, `word.ts` |
+| `src/emit/releases` | `ending.ts`, `pending.ts`, `step.ts`, `stepped.ts` |
+| `src/emit/slots` | `moved.ts` |
 | `src/emit/types` | `activation.ts`, `arrow.ts`, `callbacks.ts`, `device.ts`, `dispatch.ts`, `environment.ts`, `fixed.ts`, `frames.ts`, `receiver.ts`, `sequence.ts`, `struct.ts`, `traversal.ts`, `typing.ts`, `variant.ts` |
-| `src/emit/values` | `arm.ts`, `array.ts`, `choice.ts`, `constant.ts`, `fields.ts`, `guard.ts`, `number.ts`, `packed.ts`, `place.ts`, `position.ts`, `text.ts`, `union.ts`, `view.ts` |
+| `src/emit/values` | `arm.ts`, `array.ts`, `choice.ts`, `constant.ts`, `fields.ts`, `guard.ts`, `number.ts`, `packed.ts`, `text.ts`, `union.ts`, `view.ts` |
 | `src/layout` | `class.ts`, `constant.ts`, `layout.ts`, `loan.ts`, `pending.ts`, `raising.ts`, `release.ts`, `shape.ts`, `step.ts`, `union.ts`, `view.ts` |
 | `src/printer` | `module.ts` |
 | `src/project` | `emission.ts`, `manifest.ts`, `options.ts` |
 | `src/runtime` | `catalog.ts`, `files.ts` |
-| `src/selection` | `arguments.ts`, `attributes.ts`, `callables.ts`, `constructors.ts`, `elements.ts`, `exports.ts`, `frames.ts`, `kernels.ts`, `links.ts`, `methods.ts`, `modules.ts`, `names.ts`, `native.ts`, `paths.ts`, `position.ts`, `qualification.ts`, `select.ts`, `structs.ts`, `taken.ts` |
+| `src/selection` | `arguments.ts`, `attributes.ts`, `callables.ts`, `closures.ts`, `constructors.ts`, `exports.ts`, `frames.ts`, `kernels.ts`, `links.ts`, `methods.ts`, `modules.ts`, `names.ts`, `native.ts`, `qualification.ts`, `select.ts`, `structs.ts`, `taken.ts` |
 | `src/tree` | `binding.ts`, `block.ts`, `expression.ts`, `intrinsic.ts`, `item.ts`, `literal.ts`, `operator.ts`, `precedence.ts`, `routine.ts`, `rows.ts`, `run.ts`, `statement.ts`, `tree.ts`, `type.ts` |
 
 | Folder | Reads of the shared compiler |
@@ -397,26 +379,26 @@ The target folders are ordered `tree`, `runtime`, `printer`, `layout`, `selectio
 - `tree/intrinsic` owns prelude names that bindings can hide. The runtime catalog owns names imported from `tsonic_runtime`. The printer owns fixed syntax.
 
 ## 3. What is read from Program
-Follow `nextReached` for dependencies, `reached` in written order and `allOperations` for shape alone. Local printing indices use scoped ids. Pass ById and ByName requests in caller order, including repeated names. Use Selection.index for membership and Selection.demand for order, reasons and sites. Visit only Selection.attributes. Command and test callers use the same selection.
+Call `select(assembly, choices)` with the original Assembly. Keep its single Selection alive for the whole project. The [writer LLD](writer.md) gives the visit order. [All forty decisions](body-answers.md) identify the exact read and the Mojo choice. Use Program for declarations, layouts, contracts, constant data and source sites. Selection.facts supplies the closed demand. The sole executable input is Selection.body(number, domain).
 
 | Consumer | Shared input | Mojo decision |
 | --- | --- | --- |
 | selection | entries, closed demand, driver, origins, deliveries and selected targets | modules, signatures, symbols and dispatch |
 | selection/links | Supply, kernels, signatures, attributes | bindings and argument placement |
 | layout | TypeContents, carriers, layouts, cleanup, executor queries | size, alignment, storage and native ends |
-| emit/frame | Body, uses, inside, frame containment | cells and frame layout |
-| emit/control | answer, arrival, project, frame, request | branches and wake entries |
-| emit/releases | state, projected actions, effects, end, replaced | disposal and stores |
-| emit/slots | nesting, SlotAccess through nesting, construction, prefix, live, supports, conversions | temporaries and saved paths |
+| emit/frame | SelectedBody.signature, bindings, storage, support and point events | native homes, frame fields and destinations |
+| emit/statements, emit/expressions | statement, expression, use, selected invocation and outcomes | native syntax in source order |
+| emit/cleanup, emit/releases | body.cleanup(retained), selected ends and effects | native scopes, joins and typed consuming methods |
+| emit/suspension | initial, waiting cases, delivery and closed outcomes | native resume and close entries |
 | `project` | origins, positions, declaration names, module constants, attributes and entry signatures | UTF-16 diagnostics, imports, launcher and manifest |
 
 Read every variant by tag (parts 2–6 and 9). Fail validation on a missing branch. Locate platform refusals at the selected use.
 
-Use SlotName text as a suggestion. A name without text retains its declaration origin. A missing name only needs a generated symbol. Every OriginRole (Acknowledged, Written, Transfer, ImplicitCopy, Temporary, Argument, Receiver, Result, Closing, Condition, Omitted, Suspension) uses the same location path. None dispatches execution. Use Bound.acknowledged and Prefix.canGive directly.
+Use Binding.name and Definition.name as supplied. Retain spelling and case and keep the declaration site even when a generated binding has no name. Resolve collisions only in the target namespace. Use each selected site's own start and exclusive end, including a source span within a generated operation.
 
 A Function, Method or Constructor attribute names its routine. Class and Record identify declarations, Field and Parameter use the indicated member or input. Read CoreMarker in §8. A native marker without a core tag must have a matching target interpretation or raise MOJO_ATTRIBUTE at its site.
 
-For `x=move(y)` read `replaced(start)` and follow its checked action guards. Emit Install once, even after a failed old end.
+For `x=move(y)` take the replacement outcome at the supplied point. Use the local entry even if the enclosing scope has no region. Emit Install once, including after a failed old end.
 
 **Executor ABI.** Read the selected answers of [part 10 §4](10-machine.md#4-closed-selection-and-instruction-dispatch) for every signature and use. A constant or native binding cannot create an extra hidden parameter.
 
@@ -484,9 +466,9 @@ The [runtime table](08a-dependencies.md#runtime-files) specifies every native mo
 | `native` | external class and function declarations, their source sites and expected signatures | locating a native file, owned by `command/links` |
 | `modules` | the path of each output module, and what is defined in it | names inside |
 | `names`, `taken` | the name of each function and constant in its module | names inside a function |
-| `methods`, `paths`, `select` | method spelling, returned path encoding, selected native representations | inferring loans, call targets or launch roots |
+| `methods`, `kernels`, `select` | method spelling, selected variant names and native representations | inferring loans, call targets or launch roots |
 
-- Use the selection. Call `select(program,choices)` once. Pass empty choices for an application. For libraries pass ordered ById or ByName requests. Report the first SelectionIssue with its position, including Repeated across both forms. Follow demand in order, retaining first origin per reason and exporting home. Keep type, End, delivery, code, capability and device uses distinct. Supply covers emitted domains only.
+- Use the selection. Call `select(assembly, choices)` once. Pass empty choices for an application. For libraries pass ordered ById or ByName requests. Report the first SelectionIssue with its position, including Repeated across both forms. Follow demand in order, retaining first origin per reason and exporting home. Keep type, End, delivery, code, capability and device uses distinct. Supply covers emitted domains only.
 
 - An invalid or repeated request is an error of the caller. Give its zero-based position and reason, without a source site. Include the export name and root file when available. A valid request whose implementation is refused keeps its source site.
 - The public signature includes exactly the visible type paths from each selected entry. Follow labelled TypeContents edges. Stop at restricted fields, captures and implementing classes. Reach for layout or release does not grant visibility. Require links for demanded native types only.

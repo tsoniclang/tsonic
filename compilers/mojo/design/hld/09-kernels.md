@@ -4,7 +4,7 @@
 
 A local kernel function has the number of its device entry binding in its name. Mojo checks these names across all branches of the enclosing submit method.
 
-Read `Selection.kernels` and domain demand from the selection.
+Read `Selection.facts.kernels` and the domain demand from the single selection. Host and Device numbers belong to their respective domains.
 Only a linked native package supplies a device. An application that does not
 link such a package has no dependency on MAX. The module `gpu:core`
 reexports the types from `@tsonic/simd`. A processor vector alone does
@@ -15,7 +15,7 @@ not require a device or a kernel launch.
 | File | Responsibility |
 | --- | --- |
 | `src/selection/links.ts` | Validate demanded device bindings and native signatures. Use the same selected provider order as the host. |
-| `src/emit/operations/call.ts`, `closure.ts` | Substitute a concrete launch value for the kernel argument. |
+| `src/emit/expressions/expression.ts`, `calls.ts` | Use Expression.kernel to select the exact host helper or submissions before handoff. |
 | `src/emit/adapters/kernel.ts` | Emit the struct, capture encoding and submission. |
 | `src/emit/routine.ts`, `src/emit/body.ts` | Emit the selected device routines using the ordinary value and control forms. |
 | `src/emit/frame/link.ts` | Keep distinct bindings for host routines and device instances. |
@@ -38,7 +38,7 @@ for each of its requirements. Register source positions with
 leaf. Modes 1, 2 and 3 mean read, write and cells respectively. The plan
 owns retention, alias checks and mapping host handles to device values.
 
-For `gpu.each(n, at=>f(at.index))` retain the host owners required by the plan. Use each KernelCapture with its FixedFunction, position and valueSlot in the given order. Bind kernels by the inputs relation and omit ordinary output for exclusive uses. A provider check must belong to the declared launch contract. Apply the checked accesses and alias checks at that launch.
+For `gpu.each(n, at=>f(at.index))` retain the host owners required by the plan. Read Expression.kernel at the selected host occurrence. A Forward.number selects the exact host helper, also at a FunctionValue. A Submissions.launches entry names the launch of that formal in Call.inputs order. Null supplies no launch. Bind and prepare conversions before transfer. Apply checked accesses and alias checks at that launch.
 
 A projection inherits the mode of an enclosing wrapper. A missing child
 ends path matching for that branch. No sibling can supply its mode.
@@ -93,7 +93,7 @@ A demanded device arrow needs its capture layout for host submission. A capabili
 
 Preserve host capture lifetime through submission. Bind emitted variants by supplied instance and position. Device uses add no host dispatch.
 
-Bind KernelInstance by body and fixed environment. Host frames follow part 5. Never infer a specialization.
+Use SelectedKernels.hostNumber, hostInstance and deviceNumber directly. Host frames use the selected number from part 5. No target code numbers specializations.
 A nested nullary function with captures by value and a type selected
 from a parent type are forms of the Mojo tree. Their syntax belongs to
 the printer. The backend never writes an unparsed source fragment.
@@ -106,13 +106,14 @@ the printer. The backend never writes an unparsed source fragment.
 | `src/emit/types/arrow.ts`, `dispatch.ts`, `src/emit/module.ts` | Separate host dispatch from submission |
 | `src/selection/frames.ts`, `src/emit/types/activation.ts`, `frames.ts`, `sequence.ts`, `typing.ts` | Host specialization of suspended bodies |
 | `src/emit/adapters/device.ts`, `src/emit/types/device.ts` | Device calls, positions and projected device forms |
-| `src/emit/types/fixed.ts`, `src/emit/slots/incoming.ts`, `operand.ts`, `src/emit/values/constant.ts` | Concrete environments for function slots |
+| `src/emit/types/fixed.ts`, `src/emit/frame/bindings.ts`, `src/emit/values/constant.ts` | Concrete device environments and captures |
 
 ## Functions on the device
 
-Use the fixed function in the shared instance for the type of each
-function slot. Its value is a struct of its captures, recursively, or
-a single false bit when there are none. A launch visits these fields in
+For a function-valued device capture read body.binding(body.signature.captures[i]).supplier.
+Its invocation is the exact nested Device number. Null selects ordinary
+data. A fixed function has a recursive struct of captures or a single
+false bit when empty. A launch visits these fields in
 the same order as the shared list of capture leaves. It takes the
 corresponding value from each actual host environment, including two
 occurrences of the same function with different data. A closure built on
@@ -145,8 +146,8 @@ An invalid part or split yields empty spans. Report bounds as 1. For `dst[i]=a/b
 
 | Files | Responsibility |
 | --- | --- |
-| `src/emit/adapters/checks.ts`, `src/emit/frame/kernel.ts`, `src/emit/values/place.ts` | guard address formation and record the first failure |
-| `src/emit/operations/list.ts`, `compute.ts`, `parts.ts` | Apply device guards at the verified operation |
+| `src/emit/adapters/checks.ts`, `src/emit/frame/kernel.ts`, `src/emit/expressions/places.ts` | Guard address formation and record the original site |
+| `src/emit/operations/list.ts`, `src/emit/expressions/expression.ts`, `src/emit/statements/statement.ts` | Apply device checks at the selected points |
 | `src/emit/adapters/numeric.ts`, `slice.ts`, `view.ts`, `src/emit/values/number.ts` | Checked results for numbers and slices, span construction and counts |
 | `src/runtime/catalog.ts`, `numbers/number.mojo`, `collections/slice.mojo` | Nonraising checked calculations shared with host operations |
 
@@ -159,13 +160,12 @@ An invalid part or split yields empty spans. Report bounds as 1. For `dst[i]=a/b
 ## Selected device methods
 
 **Device method calls.** Use the closed method body only on the
-device. Look up the child at `(operation, 0)` in the current kernel
-instance. Pass the device context, receiver and each written argument
+device. Read Invocation.device for the direct child in Device. Pass the device context, receiver and each written argument
 once in order. Append the diagnostic site of the original method
 call exactly when `devicePlace` requires it. No executable native
 binding is needed for this wrapper. The helper's selected callbacks,
-primitive leaves, features and barrier checks are those of shared
-the device contract. Host calls retain their original route.
+primitive leaves, features and barrier checks are those of the shared
+device contract. Host calls retain their original route.
 
 Assign a scratch identifier to each pair of original method site
 and inner allocation site. An ordinary allocation has a distinct

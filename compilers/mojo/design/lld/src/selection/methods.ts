@@ -9,11 +9,10 @@ import { type uint32 } from "@platform/core";
 import type { Program } from "@program/rows/program";
 import type { TypeId } from "@types/rows/type-rows";
 import type { Layout } from "../layout/layout.js";
-import type { HostInstances } from "./kernels.js";
 import type { OutputStructs } from "./structs.js";
 
 export class Methods {
-    constructor(program: Program, layout: Layout, structs: OutputStructs, variants: HostInstances) {
+    constructor(program: Program, layout: Layout, structs: OutputStructs) {
         design();
     }
 

@@ -117,12 +117,12 @@ function writeInterpolate(frame: mut<Frame>, id: ExpressionRef, node: Interpolat
     design();
 }
 
-/** [lld] Prepare captures in order, use the chosen environment and name the separately selected body or external adapter. */
+/** [lld] Capture in use order. Use the selected environment and Expression.kernel Forward.number for a specialized host helper. Reference its separately selected routine. */
 function writeFunctionValue(frame: mut<Frame>, id: ExpressionRef, node: FunctionValue<Use>): ExpressionId | null {
     design();
 }
 
-/** [lld] Evaluate callee, receiver and inputs in that order. Check each child departure before a single handoff. Invoke the selected target and use its own failed outcome. */
+/** [lld] Evaluate callee, receiver and inputs in that order. Check each child departure, then prepareCall with the containing Expression. Only success reaches handoff and then invoke, each once. */
 function writeCall(frame: mut<Frame>, id: ExpressionRef, node: Call<Use, Invocation>): ExpressionId | null {
     design();
 }

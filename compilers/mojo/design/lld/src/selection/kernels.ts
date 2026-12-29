@@ -1,24 +1,13 @@
 /** [lld]
- * Owns: Names of selected host variants.
- * Excludes: Determining a forwarding destination from a proof body.
+ * Owns: The native module of a selected kernel binding.
+ * Excludes: Numbering host or device bodies and selecting their suppliers.
  */
-
 import { design } from "../../design.js";
-import type { uint32 } from "@platform/core";
 import type { Program } from "@program/rows/program";
-import type { SelectedKernels } from "@program/targets/control/select";
+import type { SelectedBody } from "@program/targets/control/bodies";
 import type { ModuleId } from "@source/project";
 
-export class HostInstances {
-    constructor(program: Program, selected: SelectedKernels) {
-        design();
-    }
-
-    at(body: uint32, index: uint32): uint32 | null {
-        design();
-    }
-}
-
-export function homeOf(program: Program, body: uint32): ModuleId {
+/** [lld] Use the original declaration of body.id for module placement. Do not interpret a specialized host number as an instance id. */
+export function homeOf(program: Program, body: SelectedBody): ModuleId {
     design();
 }
