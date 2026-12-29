@@ -104,3 +104,24 @@ test("explicit JavaScript sources in the first command distinguish a relative al
     write(pkg, "src/math.js", "export const n = 1;");
     assert.throws(() => library("widget", "./math.js"), /Ambiguous/);
 });
+
+test("the first command takes one installed implementation and preserves its portability", async () => {
+    const { installedSources } = await import("../../build/first-command.mjs");
+    const pkg = sandbox();
+    mkdirSync(join(pkg, "src"));
+    write(pkg, "tsonic.json", JSON.stringify({ name: "widget:", targets: ["js", "rust"], internal: ["hidden"] }));
+    const body = "export function one(): int32 { return 1; }";
+    write(pkg, "src/pair.ts", 'import { other } from "./not-on-js"; export function one(): int32 { return other(); }');
+    for (const path of ["pair.js.ts", "only.js.ts", "portable.ts", "hidden.ts"]) {
+        write(pkg, "src/" + path, body);
+    }
+    const { source, library } = installedSources(new Map([["widget", pkg]]));
+    const pair = library("project", "widget:pair");
+    assert.equal(pair, source("widget", "pair.ts"));
+    assert.equal(pair.bytes.toString(), body);
+    assert.equal(pair.targetOnly, false);
+    assert.equal(pair.shared, false);
+    assert.equal(library("project", "widget:only").targetOnly, true);
+    assert.equal(library("project", "widget:portable").shared, true);
+    assert.equal(source("widget", "hidden.ts").shared, false);
+});

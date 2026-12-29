@@ -1,5 +1,9 @@
 /** [lld]
  * Data and work: Binder constraints and implication
+ * Index each operator requirement by the constrained binder and operation. Keep the ordered
+ * right type and result as type identities. The binder supplies the left type. Compare after
+ * substitution. Equal requirements share one proof. Distinct right types can coexist.
+ * Do not derive a scalar set, a copy right, a storage fact or a thread guarantee from this row.
  * Excludes: collecting source claims
  */
 

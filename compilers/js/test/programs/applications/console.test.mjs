@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { mkdirSync, symlinkSync } from "node:fs";
-import { dirname, join } from "node:path";
-import { fileURLToPath } from "node:url";
+import { mkdirSync, readdirSync, readFileSync, statSync } from "node:fs";
+import { pathToFileURL } from "node:url";
+import { join } from "node:path";
 import { test } from "node:test";
 import { command, run, sandbox, write } from "../../support/project.mjs";
 
@@ -13,8 +13,6 @@ const { applications, runApplication } = await import(
 function runProgram(files, inputs) {
     const settings = { main: "src/main.ts", targets: ["js"], slash: { module: "common:pattern", export: "literal" } };
     const cwd = sandbox({ "tsonic.json": JSON.stringify(settings) }, { "@tsonic/common": "*" });
-    const common = dirname(fileURLToPath(import.meta.resolve("@tsonic/common/tsonic.json")));
-    symlinkSync(common, join(cwd, "../node_modules/@tsonic/common"), "dir");
     mkdirSync(join(cwd, "src"));
     for (const [name, text] of Object.entries(files)) {
         const binding =
@@ -38,6 +36,15 @@ export function print(text) {
 `,
     );
     run(cwd, [command, "build"]);
+    // A private driver can carry the registration label without being an input file.
+    const out = join(cwd, "out/js");
+    for (const file of readdirSync(out).filter(name => name.endsWith(".mjs.map"))) {
+        const map = join(out, file);
+        const { sources } = JSON.parse(readFileSync(map, "utf8"));
+        for (const source of sources) {
+            assert.ok(statSync(new URL(source, pathToFileURL(map))).isFile(), file + " references " + source);
+        }
+    }
     const child = spawnSync(process.execPath, ["out/js/start.mjs", ...inputs], {
         cwd,
         timeout: 15000,

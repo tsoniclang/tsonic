@@ -331,9 +331,13 @@ export function stop(ticket: uint64): void {
 }
 
 export function uncaught(error: owned<Error>): void {
+    reportUncaught(move(error), false);
+}
+
+export function reportUncaught(error: owned<Error>, task: boolean): void {
     try {
         const owner = slot<Loop>(executor, create);
-        owner.value.report(move(error), false);
+        owner.value.report(move(error), task);
     } catch {
         damaged("Executor cannot record an uncaught failure");
     }

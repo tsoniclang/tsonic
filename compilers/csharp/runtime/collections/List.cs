@@ -94,8 +94,8 @@ internal struct ListBlock<T, Policy> : StoredValue<ListBlock<T, Policy>> where P
 
     internal void Set(ListBlock<T, Policy> next)
     {
-        End();
-        this = next;
+        try { End(); }
+        finally { this = next; }
     }
 
     internal readonly bool HasStorage => data != null;

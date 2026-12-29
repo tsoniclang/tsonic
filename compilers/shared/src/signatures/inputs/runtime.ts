@@ -9,7 +9,6 @@ import {
     roleGpuLaunch,
     roleTargetLinux,
     roleTaskSuspend,
-    roleTaskUncaught,
     roleFailureHost,
     roleFailureClaim,
     roleMemoryList,
@@ -467,9 +466,6 @@ export class RuntimeSignature implements ImplicitlyCopyable {
             return false;
         }
         const first = types.parameterType(this.type, 0);
-        if (roleTaskUncaught.same(key)) {
-            return count === 1 && this.input(types, 0, kindError) && types.kind(result).same(kindVoid);
-        }
         if (roleTaskSuspend.same(key)) {
             if (
                 (count !== 2 && count !== 3) ||
@@ -549,7 +545,7 @@ function access(key: RuntimeRole, types: Types, signature: TypeId): boolean {
     if (!result.access.value() || result.count() !== 0) {
         return false;
     }
-    const take = roleTaskSuspend.same(key) || roleTaskUncaught.same(key);
+    const take = roleTaskSuspend.same(key);
     for (let index: uint32 = 0; index < types.parameterCount(signature); index += 1) {
         const mode = types.parameterAccess(signature, index);
         if (rolePointerAddress.same(key) && index === 0 && mode.read()) {
@@ -637,7 +633,7 @@ export function runtimeEffects(key: RuntimeRole, effects: OperationRule, reenter
         roleSimdStore.same(key) ||
         roleSimdGather.same(key);
     const fails = stops || roleMemoryList.same(key) || roleGpuLaunch.same(key) || roleTaskSuspend.same(key);
-    const nested = roleTaskSuspend.same(key) || roleTaskUncaught.same(key);
+    const nested = roleTaskSuspend.same(key);
     if (
         reenters === null ||
         reenters !== nested ||

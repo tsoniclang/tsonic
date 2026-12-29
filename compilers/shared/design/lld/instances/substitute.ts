@@ -1,5 +1,9 @@
 /** [lld]
  * Owns: Substitute a verified body, its places, slots, operations, constants and targets
+ * Close an operator requirement at the same point as an explicit copy. Use the evidence of
+ * this application. Reuse the two prepared inputs, result and site in the existing scalar or
+ * text operation or in a call to the proved method instance. Preserve the selected failure
+ * and cleanup edges. No open operator target can reach a writer or evaluator.
  * Excludes: Choosing calls
  */
 

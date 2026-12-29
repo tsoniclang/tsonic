@@ -25,28 +25,20 @@ export class Driver implements ImplicitlyCopyable {
     readonly install: InstanceId | null;
     readonly frame: InstanceId | null;
     readonly executor: TypeId | null;
-    readonly uncaught: ExternalId | null;
     readonly host: ExternalId | null;
     readonly claim: ExternalId | null;
 
-    constructor(
-        bodies: DriverBodies,
-        executor: TypeId | null,
-        uncaught: ExternalId | null,
-        host: ExternalId | null,
-        claim: ExternalId | null,
-    ) {
+    constructor(bodies: DriverBodies, executor: TypeId | null, host: ExternalId | null, claim: ExternalId | null) {
         this.start = bodies.start;
         this.install = bodies.install;
         this.frame = bodies.frame;
         this.executor = executor;
-        this.uncaught = uncaught;
         this.host = host;
         this.claim = claim;
     }
 }
 
-export const noDriver = new Driver(new DriverBodies(null, null, null), null, null, null, null);
+export const noDriver = new Driver(new DriverBodies(null, null, null), null, null, null);
 
 export class EntryPoints implements ImplicitlyCopyable {
     readonly main: InstanceId | null;

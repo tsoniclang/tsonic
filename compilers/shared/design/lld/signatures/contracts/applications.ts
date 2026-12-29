@@ -1,5 +1,9 @@
 /** [lld]
  * Data and work: Validate applications under the required claims and thread bounds
+ * Substitute the constrained type and both arguments before testing the obligation. An open
+ * parameter can pass on its exact requirement. For a finite set prove the same relation for
+ * each member, substituting that member at every occurrence of the binder. An unresolved
+ * formal never permits a search for classes that could satisfy it.
  * Excludes: collecting claims or selecting an overload
  */
 
