@@ -144,6 +144,20 @@ uses `L` for both arguments. Thus `T extends Add` means
 argument is an error. These are bounds only. They introduce no value,
 interface object or default type parameter.
 
+For all five bounds the result type must be unable to carry a loan.
+Check this when proving a claim or supplying a type argument, even if
+the selected method happens to return a value without any loans.
+When the result is a type parameter, this fact is available throughout
+the signature and body. Ordinary origin checking therefore needs no
+origin for `Out` in `product` or for `T` in `sum`. Resolve aliases and
+the short form before applying the rule.
+
+The constraint applies only to the result. For example, two borrowed
+views may add to an independent matrix. A view that can hold a loan
+cannot itself be the result of the bound. A bound returning a container
+constrains the whole result and says nothing about an unused parameter
+of the container.
+
 ```ts
 function sum<T extends Add & Copy>(items: Slice<T>, zero: T): T {
     let total = zero;
@@ -197,7 +211,7 @@ no candidate. A named method such as `multiply` gives no evidence.
 Aliases and repeated imports do not add evidence either.
 
 Check the exact two read inputs and the declared result. A method whose
-result borrows an operand cannot promise an independent result.
+result borrows an operand cannot satisfy the bound.
 Preserve the ordinary checks on carried loans, failure and cleanup.
 The same operation on the same ordered pair cannot promise two different
 results. Different right operands are allowed. A compound assignment
