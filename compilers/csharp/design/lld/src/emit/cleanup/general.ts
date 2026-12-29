@@ -8,7 +8,7 @@ export function writeGeneral(frame: mut<Frame>, source: Source, start: StepRef, 
     design();
 }
 
-/** [lld] Emit the supplied action and its residual failure work. Only a handler with native work needs catch. */
+/** [lld] Emit the supplied action and its residual failure work. Install the prepared operand once, including a null InstallValue.source for a just-computed value. A missing prepared operand in that case is an invalid writer state. Only a handler with native work needs catch. */
 function action(frame: mut<Frame>, source: Source, row: Action, installation: uint32 | null): void {
     design();
 }

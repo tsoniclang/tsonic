@@ -8,12 +8,12 @@ export function eventAt(body: SelectedBody, point: Point): borrow<Event, body> {
     design();
 }
 
-/** [lld] Use the single outcome or the exact waiting and closing case, distinguishing FinalizeAt.context even at the same destination, preserving impossible and inapplicable signals. */
+/** [lld] Use Event.at(Event.index(active)). Shared alone compares waiting and closing chains including finalizer destination indices. */
 export function outcomesAt(event: Event, active: Context): borrow<Outcomes, event> {
     design();
 }
 
-/** [lld] A paused resumption names the exact outcome by context index on its event. */
+/** [lld] Use Event.at with the supplied local index, including Resumption.context at its pending event or FinalizeAt.context at its own enter event. */
 export function resumeAt(event: Event, index: uint32): borrow<Outcomes, event> {
     design();
 }

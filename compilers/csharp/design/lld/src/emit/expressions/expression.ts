@@ -161,7 +161,7 @@ export function writeWait(frame: mut<Frame>, source: Source, id: ExpressionRef, 
     design();
 }
 
-/** [lld] Apply the known destination layout after observation and saving of a child. No new language conversion is selected here. */
+/** [lld] Apply the destination layout after observation. Use the actual saved union as the source if the save already performed that conversion. No new language conversion is selected here. */
 export function writeInto(frame: mut<Frame>, source: Source, use: Use, target: TypeId): uint32 {
     design();
 }
@@ -176,7 +176,7 @@ function writeReceiver(frame: mut<Frame>, source: Source, use: Use, writable: bo
     design();
 }
 
-/** [lld] Evaluate a loan once. Forward its typed descriptor or capture its selected managed backing. */
+/** [lld] Evaluate a loan once. Forward its typed descriptor or capture its selected managed backing. A newly produced call value with no selected place and an owned result can initialize its own cell. Never return a byref to a temporary expression. */
 export function writeStoredLoan(frame: mut<Frame>, source: Source, use: Use): uint32 {
     design();
 }

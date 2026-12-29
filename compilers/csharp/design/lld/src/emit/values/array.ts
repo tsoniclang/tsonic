@@ -1,4 +1,5 @@
 import { design } from "../../../design.js";
+import type { Type } from "../../tree/type.js";
 import type { Frame } from "../frame/frame.js";
 import type { Source } from "../frame/source.js";
 import type { Construct } from "@core/bodies/expressions";
@@ -37,5 +38,10 @@ export function beginAggregate(frame: mut<Frame>, source: Source, node: Construc
 
 /** [lld] Obtain the stored view of an evaluated array, slice or list block at the current observation. */
 export function sliceOf(frame: mut<Frame>, collection: uint32): uint32 {
+    design();
+}
+
+/** [lld] One CLR span representation for read and write projections from fixed storage, stack-only parameters and local ranges. */
+export function spanType(type: Type, mutable: boolean): Type {
     design();
 }

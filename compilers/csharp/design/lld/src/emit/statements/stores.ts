@@ -21,7 +21,7 @@ export function install(frame: mut<Frame>, source: Source, at: Point, location: 
     design();
 }
 
-/** [lld] Bind one address before an old-value read and installation when the selected operand would be evaluated twice. */
+/** [lld] Use the checked place and saved coordinates. A direct local needs no second address. For repeated use of an evaluated projection keep one native ref before the old read and replacement. Never walk back through base expressions to infer stability. */
 export function storePlace(frame: mut<Frame>, source: Source, use: Use, repeated: boolean): uint32 {
     design();
 }

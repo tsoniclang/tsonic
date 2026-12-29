@@ -5,7 +5,7 @@ import type { Invocation } from "@program/targets/control/bodies";
 import type { Call } from "@core/bodies/expressions";
 import type { Use, Event } from "@program/targets/control/events";
 
-/** [lld] Emit the selected native instruction, safe managed storage operation or runtime call at this exact site. Use the MachineTarget on this invocation and its selected orders, acknowledgment and transfer. */
+/** [lld] Fixed storage and transient spans project another span of the requested mutability. Preserve the actual result type across a protected invocation. Emit the selected native instruction, safe managed storage operation or runtime call at this exact site. Use the MachineTarget on this invocation and its selected orders, acknowledgment and transfer. */
 export function emitMachine(
     frame: mut<Frame>,
     source: Source,

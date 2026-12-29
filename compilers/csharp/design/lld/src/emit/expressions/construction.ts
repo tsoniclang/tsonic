@@ -27,7 +27,7 @@ export function appendRange(
     design();
 }
 
-/** [lld] Use the spread source in its saved home or bind it once if it is still an expression. Install already observed fields in order at their selected positions. */
+/** [lld] Use the spread source in its saved home or bind it once if it is still an expression. Bind every FieldGroup.parts output in layout order, including overwritten fields with their own end. Use fields alone for installation order. */
 export function installGroup(
     frame: mut<Frame>,
     source: Source,
