@@ -5,7 +5,7 @@ import { projectOf } from "../../cases/read.mjs";
 import { compileClient } from "../build.mjs";
 import { caseFrame, withCaseDriver } from "../entry/executor.mjs";
 import { compareBrokerExits } from "./broker.mjs";
-import { account } from "./account.mjs";
+import { account, compareAccount } from "./account.mjs";
 import { nested } from "./damage.mjs";
 import { bodyText } from "./text.mjs";
 
@@ -24,17 +24,22 @@ export async function compileBodyClient() {
     return withCaseDriver(api, caseFrame);
 }
 
-function selection(api, content, entry) {
+function checked(api, content) {
     const project = projectOf({ ...content, ambient: { app: ["lang:all"] } });
     const result = api.checkSource(build(api, project));
     assert.deepEqual(result.diagnostics, []);
     assert.ok(result.assembly);
-    return api.textSelection(result.assembly, entry);
+    return result.assembly;
+}
+
+function selection(api, content, entry) {
+    return api.textSelection(checked(api, content), entry);
 }
 
 export function accountReadings(api) {
     assert.equal(account.trimEnd().split("\n").length, 44);
-    const selected = selection(api, { library: false, source: account }, null);
+    const assembly = checked(api, { library: false, source: account });
+    const selected = api.textSelection(assembly, null);
     const texts = new Map();
     for (const name of ["sum", "longest"]) {
         const body = api.textBody(selected, name, null);
@@ -42,6 +47,7 @@ export function accountReadings(api) {
         assert.equal(answer.protocol, "elements", name);
         assert.equal(answer.unchanged, true, name);
         assert.equal(answer.access, "lend", name);
+        compareAccount(api, assembly, selected, body.id.value, name);
         texts.set(name, bodyText(api, body));
     }
     return texts;

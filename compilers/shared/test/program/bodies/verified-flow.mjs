@@ -10,6 +10,8 @@ export function verifiedFlow(api, code, literal, script) {
     const positions = run => slice(rows.pool, run);
     const frameRows = run => slice(facts.pool, run);
     let slots = new Map(positions(body.inputs).map((p, i) => [p, script.inputs[i]]));
+    const mutable = new Map();
+    const cursors = new Map();
     const opAt = i => rows.operations.rows[i].operation.value;
     function read(id) {
         assert.ok(slots.has(id.position), "uninitialized proof slot " + id.position);
@@ -17,7 +19,8 @@ export function verifiedFlow(api, code, literal, script) {
     }
     function place(id) {
         const row = rows.places.rows[id.position];
-        let value = read(row.root.value);
+        const root = row.root.value;
+        let value = read(mutable.get(root.position) ?? root);
         for (const step of positions(row.steps)) {
             const part = rows.steps.rows[step].value;
             if (part.index) {
@@ -139,6 +142,18 @@ export function verifiedFlow(api, code, literal, script) {
             let result = null;
             if (frames.has(index)) {
                 result = pause(index, op);
+            } else if (op.item?.value.at && op.end) {
+                const items = read(op.source);
+                const position = cursors.get(index) ?? 0;
+                if (position === items.length) {
+                    cursors.delete(index);
+                    script.log.push("exhausted");
+                    result = block(op.end);
+                    assert.ok(result?.stop !== undefined);
+                } else {
+                    slots.set(op.item.value.at.position, position);
+                    cursors.set(index, position + 1);
+                }
             } else if (op.body && op.step) {
                 for (;;) {
                     result = block(op.body);
@@ -176,8 +191,14 @@ export function verifiedFlow(api, code, literal, script) {
                 const destination = rows.places.rows[op.place.position];
                 const path = positions(destination.steps);
                 const value = taken(op.value);
-                if (path.length === 0) slots.set(destination.root.value.position, value);
-                else {
+                const loan = mutable.get(destination.root.value.position);
+                if (loan) {
+                    assert.equal(path.length, 1);
+                    assert.ok(rows.steps.rows[path[0]].value.type);
+                    slots.set(loan.position, value);
+                } else if (path.length === 0) {
+                    slots.set(destination.root.value.position, value);
+                } else {
                     assert.equal(path.length, 1);
                     const field = rows.steps.rows[path[0]].value.position;
                     assert.ok(Number.isInteger(field));
@@ -185,6 +206,17 @@ export function verifiedFlow(api, code, literal, script) {
                 }
             } else if (op.result && op.type && api.proofBegin(rows.operations.rows[index].operation)) {
                 slots.set(op.result.position, { fields: [] });
+            } else if (op.result && op.arms) {
+                assert.deepEqual(positions(op.arms), [script.absent.position]);
+                const absent = place(op.place) === null;
+                script.log.push("absent " + absent);
+                slots.set(op.result.position, absent);
+            } else if (op.result && op.from && op.to) {
+                slots.set(op.result.position, taken(op.value));
+            } else if (op.result && op.access?.access.label === "Mut") {
+                const target = rows.places.rows[op.place.position];
+                assert.equal(target.steps.count, 0);
+                mutable.set(op.result.position, target.root.value);
             } else if (op.result && op.place) {
                 slots.set(op.result.position, place(op.place));
             } else if (op.target) {
@@ -209,10 +241,16 @@ export function verifiedFlow(api, code, literal, script) {
                     slots.set(op.result.position, value);
                 }
             } else if (op.relation) {
-                assert.ok(["equal", "not equal"].includes(op.relation.label));
                 assert.ok(api.proofConstant(op.right));
-                const equal = place(op.left.value) === literal(op.right.value);
-                slots.set(op.result.position, op.relation.label === "equal" ? equal : !equal);
+                const left = place(op.left.value);
+                const right = literal(op.right.value);
+                const relation = op.relation.label;
+                assert.ok(["equal", "not equal", "greater"].includes(relation));
+                const answer = relation === "greater" ? left > right : (left === right) === (relation === "equal");
+                if (script.comparisons) {
+                    script.log.push(relation + " " + answer);
+                }
+                slots.set(op.result.position, answer);
             } else if (op.operator) {
                 assert.equal(op.policy.label, "Wrapping");
                 assert.ok(["Add", "Subtract"].includes(op.operator.label));
