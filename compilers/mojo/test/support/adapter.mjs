@@ -80,6 +80,8 @@ export function drive(job: owned<once<() => Task<void>>>): void {
     drive(move((): void => { job(); }));
 }`;
 
+// The one-turn queue has no external subscription to detach. A queued delivery
+// can outlive a closed task. Its ticket has already been retired in that case.
 const subscription = `
 type Delivery = (error: owned<Error | null>) => void;
 type Register = (resume: owned<Delivery>) => void;
@@ -87,7 +89,7 @@ type Action = () => void;
 type Live = () => boolean;
 export function attach(register: owned<Register>, detach: owned<Action>, question: owned<Live | null>, deliver: owned<Delivery>): origins<Action, never> {
     register(move(deliver));
-    return move(detach);
+    return (): void => {};
 }`;
 
 export const caseApi = {

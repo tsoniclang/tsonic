@@ -31,6 +31,7 @@ import {
     Evaluate,
     Handler,
     If,
+    Inferred,
     Protect,
     Raise,
     Return,
@@ -57,7 +58,7 @@ import type { Frame } from "../frame/frame.js";
 import type { Link } from "../frame/link.js";
 import type { Source } from "../frame/source.js";
 import { ending } from "../releases/ending.js";
-import { movedOut } from "../slots/moved.js";
+import { emptiedRecord, movedOut } from "../slots/moved.js";
 import { closeFrames, stepFrames } from "../types/frames.js";
 import { loopParameter, pointerTo, valueType } from "../types/typing.js";
 import { applied, runtimeCall3, runtimeCalls } from "./apply.js";
@@ -277,7 +278,13 @@ function admission(
     const target = retain ? take(link.tree, task) : task;
     const install = retain ? runtimeRetainroot : runtimeBackgroundroot;
     const published = runtimeCall3(link, install, target, registration, moved);
-    body.append(link.tree.addStatement(new Return(published)));
+    const installed = link.tree.bindings.add(new Binding("installed"));
+    body.append(link.tree.addStatement(new Inferred(installed, published, false)));
+    const end = emptiedRecord(link, pair, value);
+    body.append(link.tree.addStatement(end));
+    const output = reference(link.tree, installed);
+    const answer = retain ? take(link.tree, output) : movedOut(link, stop, output);
+    body.append(link.tree.addStatement(new Return(answer)));
     return move(body);
 }
 

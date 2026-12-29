@@ -98,9 +98,9 @@ struct Final(CaseEnd):
 
 
 def check(executor: Executor) raises Failure:
-    var first = registerFrame(Probe(1), Final(), False)
+    var first = registerFrame(Probe(1), Final(), False, executor)
     _ = stepCase(False, executor)
-    var second = registerFrame(Probe(2), Final(), False)
+    var second = registerFrame(Probe(2), Final(), False, executor)
     wakeFrame(first)
     wakeFrame(second)
     wakeFrame(second)

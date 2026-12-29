@@ -153,7 +153,7 @@ def finishFrames():
 
 
 def registerFrame[P: CasePoll, E: CaseEnd, //](
-    var poll: P, var finish: E, independent: Bool
+    var poll: P, var finish: E, independent: Bool, executor: Executor
 ) raises Failure -> Int32:
     var handlers = Block(_Handlers[P, E](poll^, finish^))
     try:

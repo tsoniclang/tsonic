@@ -15,9 +15,9 @@ const [{ build, outcomeOf }, { projectOf, readCases, readFileOfCases }] = await 
 export async function localCases() {
     const folder = new URL("../programs/cases/", import.meta.url);
     const files = (await readdir(folder, { recursive: true })).filter(path => path.endsWith(".json")).sort();
-    return (
-        await Promise.all(files.map(path => readFileOfCases(folder, path.slice(0, -5).replaceAll("\\", "/"))))
-    ).flat();
+    return (await Promise.all(files.map(path => readFileOfCases(folder, path.slice(0, -5).replaceAll("\\", "/")))))
+        .flat()
+        .map(({ name, content }) => ({ name, content: { ambient: { app: ["lang:all"] }, ...content } }));
 }
 
 // Links with invented names for the functions and classes without a body.
