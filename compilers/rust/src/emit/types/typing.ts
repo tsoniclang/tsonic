@@ -1,7 +1,8 @@
+import { carrierWord, type Carrier } from "@types/rows/carrier";
 import { optionalPayload } from "@program/types/type-contents";
 import { Id } from "@base/identity/id";
 import type { Layout } from "../../layout/layout.js";
-import { type borrow, is, type mut } from "@platform/core";
+import type { borrow, mut } from "@platform/core";
 import type { Tree } from "../../tree/tree.js";
 import type { Program } from "@program/rows/program";
 import { arrowPath } from "../../selection/names.js";
@@ -17,24 +18,17 @@ import {
     kindAsyncSequence,
     kindInterface,
     kindCallable,
-    kindShared,
-    kindWeak,
-    kindGuard,
-    kindMutex,
-    kindAtomic,
-    hasEntries,
-    kindSet,
     kindArray,
     kindList,
     kindSlice,
 } from "@types/domains/domains";
-import { readPassing } from "@types/rows/type-rows";
-import type { PassingMode, TypeId } from "@types/rows/type-rows";
+import { readPassing, type PassingMode, type TypeId } from "@types/rows/type-rows";
+
 import { nativeOwner, pointerClass } from "../../layout/class.js";
 import { pointer } from "../../layout/loan.js";
 import { loanPath, nullable, tagged, unionPath } from "../../layout/union.js";
-import { Word, type Carrier } from "@types/rows/carrier";
-import { representation, wordType } from "../../machine/instruction.js";
+
+import { representation } from "../../machine/instruction.js";
 import { scalarType } from "../../layout/shape.js";
 import { Type } from "../../tree/type.js";
 
@@ -59,20 +53,7 @@ function resource(forms: Forms, id: TypeId): string | null {
     if (kind.same(kindAsyncSequence)) {
         return "tsonic_runtime::sequence::AsyncSequence";
     }
-    if (kind.same(kindMutex)) {
-        return "tsonic_runtime::mutex::Mutex";
-    }
-    if (kind.same(kindGuard)) {
-        return "tsonic_runtime::mutex::Guard";
-    }
-    if (!kind.same(kindShared) && !kind.same(kindWeak)) {
-        return null;
-    }
-    const cross = forms.layout.owners.cross(forms.program.types.argument(id, 0));
-    if (kind.same(kindShared)) {
-        return cross ? "tsonic_runtime::shared::Concurrent" : "tsonic_runtime::shared::Local";
-    }
-    return cross ? "tsonic_runtime::shared::ConcurrentWeak" : "tsonic_runtime::shared::LocalWeak";
+    return null;
 }
 
 export function armType(tree: mut<Tree>, forms: Forms, id: TypeId): Type | null {
@@ -128,7 +109,7 @@ export function valueType(tree: mut<Tree>, forms: Forms, id: TypeId): Type | nul
 
 function machineType(tree: mut<Tree>, forms: Forms, row: Carrier): Type | null {
     const program: borrow<Program> = forms.program;
-    const address = is<Word>(row.kind) && pointerClass(program, row.element);
+    const address = carrierWord.same(row.kind) && pointerClass(program, row.element);
     const element = address
         ? nativeArgument(tree, forms, program.types.argument(row.element, 0))
         : valueType(tree, forms, row.element);
@@ -168,15 +149,6 @@ function buildValue(tree: mut<Tree>, forms: Forms, id: TypeId): Type | null {
         }
         return new Type("Option", tree.types.add(payload), null, null);
     }
-    if (kind.same(kindAtomic)) {
-        const payload = program.types.argument(id, 0);
-        const payloadKind = program.types.kind(payload);
-        if (!pointerClass(program, payload)) {
-            return wordType(tree, payloadKind, null);
-        }
-        const type = nativeArgument(tree, forms, program.types.argument(payload, 0));
-        return type === null ? null : wordType(tree, payloadKind, type);
-    }
     const wrapper = resource(forms, id);
     if (wrapper !== null) {
         const inside = valueRow(tree, forms, program.types.argument(id, 0));
@@ -184,20 +156,6 @@ function buildValue(tree: mut<Tree>, forms: Forms, id: TypeId): Type | null {
             return null;
         }
         return new Type(wrapper, inside, null, null);
-    }
-    if (hasEntries(kind)) {
-        const first = valueRow(tree, forms, program.types.argument(id, 0));
-        if (first === null) {
-            return null;
-        }
-        if (kind.same(kindSet)) {
-            return new Type("tsonic_runtime::map::Set", first, null, null);
-        }
-        const value = valueRow(tree, forms, program.types.argument(id, 1));
-        if (value === null) {
-            return null;
-        }
-        return new Type("tsonic_runtime::map::Map", first, null, value);
     }
     if (program.fieldsOf(id) !== null || program.classLayout(id) !== null) {
         const item = new Type(forms.layout.structs.path(id), null, null, null);

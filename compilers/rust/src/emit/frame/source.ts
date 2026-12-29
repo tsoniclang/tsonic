@@ -1,12 +1,12 @@
 import { jointActivation } from "@program/targets/control/storage";
-import { textWalks, type TextWalks } from "@program/reads/text-walks";
+
 import { Choices } from "./choices.js";
 import { PairIndex } from "@base/identity/pair-index";
 import { construction } from "@program/reads/construction";
 import { guard, type LoopGuard } from "@program/reads/guard";
 import { kindChar, kindBoolean } from "@types/domains/domains";
 import { compareText, PlainSubject } from "@types/domains/operators";
-import { builtByteCount, builtIsEmpty, builtSlice } from "@types/builtins/operations";
+
 import { uniform } from "../../layout/rounds.js";
 import {
     directSequence,
@@ -27,12 +27,12 @@ import { type Action, Caller, Possible } from "@core/bodies/release";
 import { Value } from "@core/bodies/ways";
 import { ScalarConstant } from "@core/storage/constant";
 import type { OperationId, Operation, OperationRow } from "@core/operations/operation";
-import { Bound, below, Arithmetic, Compare, Unary, Not, Convert, Test, Find } from "@core/operations/compute";
+import { Bound, below, Arithmetic, Compare, Unary, Not, Convert, Test } from "@core/operations/compute";
 import { Advance, Await, Choose, Leave, Produce, ReturnExit } from "@core/operations/control";
 import { Begin, Widen } from "@core/operations/build";
 import type { Releasing } from "@program/targets/releasing";
 import { Borrow, Copy, Move, Write } from "@core/operations/transfer";
-import { BuiltInTarget, Call, ValueTarget } from "@core/operations/call";
+import { Call, ValueTarget } from "@core/operations/call";
 import { Id } from "@base/identity/id";
 import { IdList } from "@base/identity/list";
 import type { Program } from "@program/rows/program";
@@ -194,7 +194,6 @@ class Operands {
     producers: Uint32Vector;
     loans: Uint32Vector;
     whole: Uint32Vector;
-    measured: Uint32Vector;
 
     constructor(count: uint32, body: uint32, whole: PairIndex) {
         this.body = body;
@@ -209,45 +208,6 @@ class Operands {
             }
         }
         this.whole = move(selected);
-        this.measured = zeros(count);
-    }
-
-    // Both links must have sole-use placement. The fallible operation
-    // stays at Slice, with the usual position inputs and failure route.
-    measure(this: mut<Operands>, code: Verified, answers: Nesting, id: OperationId): void {
-        const loan = code.body.row(id).operation;
-        if (!is<Borrow>(loan) || !loan.access.read()) {
-            return;
-        }
-        const path = code.body.place(loan.place);
-        const root = path.root;
-        if (!is<Id<Slot>>(root) || path.steps.count !== 0) {
-            return;
-        }
-        const reads = code.uses(id);
-        for (let i: uint32 = 0; i < reads.count; i += 1) {
-            const use = code.use(code.at(reads, i));
-            const at = answers.at(new Site(id, use.order));
-            if (at === null || !at.here) {
-                continue;
-            }
-            const slice = code.body.row(at.producer).operation;
-            if (!is<Call>(slice) || slice.inputs.count !== 3) {
-                continue;
-            }
-            const target = slice.target;
-            const value = slice.result;
-            if (
-                !is<BuiltInTarget>(target) ||
-                !target.operation.same(builtSlice) ||
-                value === null ||
-                !value.same(root)
-            ) {
-                continue;
-            }
-            this.measured.replace(value.position, 1);
-            this.measured.replace(loan.result.position, 1);
-        }
     }
 
     // An address operand needs its own storage. A use of the referent
@@ -333,14 +293,6 @@ function inputs(
                 }
             }
             if (is<Call>(operation) && at !== null) {
-                const target = operation.target;
-                if (
-                    at.here &&
-                    is<BuiltInTarget>(target) &&
-                    (target.operation.same(builtByteCount) || target.operation.same(builtIsEmpty))
-                ) {
-                    slots.measure(code, answers, at.producer);
-                }
                 const original = at.original;
                 if (original !== null) {
                     lend(code, answers, layout.releasing, original, slots);
@@ -351,7 +303,7 @@ function inputs(
             }
             const producer = at.producer;
             const made = code.body.row(producer).operation;
-            const address = is<Call>(operation) && !is<BuiltInTarget>(operation.target) && is<Borrow>(made);
+            const address = is<Call>(operation) && is<Borrow>(made);
             let plain = scalar(made) || is<Test>(made);
             if (is<Write>(made)) {
                 plain = is<Choose | Leave>(operation);
@@ -521,46 +473,27 @@ export class Uses {
     readonly joint: PairIndex;
     readonly body: uint32;
     readonly choices: Choices;
-    readonly walks: TextWalks;
     readonly stays: origins<Stays, code>;
     private readonly framesAt: Uint32Vector;
     private readonly fillers: borrow<Fillers, fillers>;
 
     private readonly runs: PairIndex;
     private readonly placement: Nesting;
-    private readonly presence: Uint32Vector;
     private readonly consumers: Uint32Vector;
     private readonly slots: Operands;
 
     constructor(fillers: Fillers, code: Verified, program: Program, layout: Layout, body: uint32) {
         this.body = body;
         const stays = new Stays(code);
-        this.walks = textWalks(program, code);
         this.framesAt = framesAt(program, layout, body, code, stays);
         const receiver = layout.selection.bodies.form(program, body).receiver;
         const placement = nesting(code, late);
-        let presence = zeros(code.body.slotCount());
         let runs = new PairIndex();
         let joint = new PairIndex();
         for (let id = code.nextReached(0); id !== null; id = code.nextReached(id.position + 1)) {
             const op = code.body.row(id).operation;
             if (is<Call>(op)) {
                 jointOperands(program, code, fillers, id, joint);
-            }
-            if (is<Find>(op) || (is<Call>(op) && is<BuiltInTarget>(op.target))) {
-                const observer = placement.presence(program, code, id);
-                const result = is<Find>(op) ? op.result : is<Call>(op) ? op.result : null;
-                if (observer !== null && result !== null) {
-                    const test = code.body.row(observer).operation;
-                    if (is<Test>(test)) {
-                        markChain(code, fillers, result, code.body.place(test.place).root, presence);
-                    } else if (is<Call>(test)) {
-                        const input = code.body.taken(code.body.at(test.inputs, 0));
-                        if (is<Id<Slot>>(input)) {
-                            markChain(code, fillers, result, input, presence);
-                        }
-                    }
-                }
             }
             if (!is<Begin>(op) || (receiver !== null && receiver.same(op.result))) {
                 continue;
@@ -579,7 +512,6 @@ export class Uses {
         this.runs = move(runs);
         this.stays = move(stays);
         this.fillers = fillers;
-        this.presence = move(presence);
         this.choices = new Choices(program, code, this.stays.outline, placement);
         let slots = new Operands(code.body.slotCount(), body, layout.whole);
         this.consumers = inputs(code, placement, layout, program, slots);
@@ -785,14 +717,6 @@ export class Uses {
             }
         }
         return root;
-    }
-
-    presenceOnly(position: uint32): boolean {
-        return this.presence.at(position) !== 0;
-    }
-
-    measured(position: uint32): boolean {
-        return this.slots.measured.at(position) !== 0;
     }
 
     whole(position: uint32): boolean {

@@ -7,16 +7,17 @@ import { Id } from "@base/identity/id";
 import type { IdList } from "@base/identity/list";
 import { Call } from "@core/operations/call";
 import {
-    Append,
-    AppendOwned,
     cloneOf,
     ErrorAction,
-    NativeError,
     ListAction,
     MachineTarget,
-    Pop,
     Resize,
+    errorNativeError,
+    listAppend,
+    listAppendOwned,
+    listPop,
 } from "@core/operations/machine";
+
 import type { OperationId } from "@core/operations/operation";
 import { is, type borrow, type mut, type uint32 } from "@platform/core";
 import type { Program } from "@program/rows/program";
@@ -59,7 +60,7 @@ function lower(
     // AppendOwned distinguishes the supplying array from a supplying list.
     // Other typed operations select their representation by element.
     let kind = program.types.kind(type);
-    if (is<ListAction>(op) && is<AppendOwned>(op.action)) {
+    if (is<ListAction>(op) && listAppendOwned.same(op.action)) {
         const body: borrow<Body> = ending.code.body;
         const call = body.row(id).operation;
         if (!is<Call>(call)) {
@@ -86,13 +87,13 @@ export function machineValue(
     value: Id<Expression>,
 ): Id<Expression> {
     const op = target.operation;
-    if (index === 0 && is<ErrorAction>(op) && is<NativeError>(op.action)) {
+    if (index === 0 && is<ErrorAction>(op) && errorNativeError.same(op.action)) {
         return tree.expressions.add(new NativeField(value, 0, false));
     }
     if (index !== 2 || !is<ListAction>(op)) {
         return value;
     }
-    if (is<Append>(op.action) || (is<Resize>(op.action) && op.clone === null)) {
+    if (listAppend.same(op.action) || (is<Resize>(op.action) && op.action.clone === null)) {
         return tree.expressions.add(new Address(value, false, true));
     }
     return value;
@@ -109,7 +110,7 @@ export function machineCall(
     if (!is<Call>(row)) {
         return null;
     }
-    const target = row.target;
+    const target = ending.frame.layout.selection.index.target(ending.frame.uses.body, id, row);
     if (!is<MachineTarget>(target)) {
         return null;
     }
@@ -123,7 +124,7 @@ export function machineCall(
         return new Evaluate(result);
     }
     const op = target.operation;
-    if (is<ListAction>(op) && is<Pop>(op.action)) {
+    if (is<ListAction>(op) && listPop.same(op.action)) {
         const element = program.types.argument(target.type, 0);
         const output = ending.code.body.slot(slot).type;
         const forms = new Forms(program, ending.frame.layout);

@@ -18,13 +18,11 @@ export class Module implements ImplicitlyCopyable {
 }
 
 export class Start implements ImplicitlyCopyable {
-    readonly mode: string;
     readonly fails: boolean;
     readonly module: string;
     readonly name: string;
 
-    constructor(module: string, name: string, fails: boolean, mode: string) {
-        this.mode = mode;
+    constructor(module: string, name: string, fails: boolean) {
         this.fails = fails;
         this.module = module;
         this.name = name;

@@ -4,9 +4,9 @@ import { zeros, type Uint32Vector } from "@base/identity/uint32-vector";
 import { ClosureBuild, Widen } from "@core/operations/build";
 import { CallableConstant, type Constant } from "@core/storage/constant";
 import { sendable, shareable } from "@names/declarations/standard";
-import type { ExternalKey } from "@core/storage/key";
+import type { ExternalKey, ClosureId } from "@core/storage/key";
 import { rowAt, rowCount } from "@platform/list";
-import type { ExecutorPlan } from "@program/targets/selection/executor";
+
 import type { Selection } from "@program/targets/selection/selection";
 import { CapturePart, type TypeContents } from "@program/types/type-contents";
 import { kindChar, kindBoolean, kindCallable, kindInterface, kindTask, steps } from "@types/domains/domains";
@@ -14,7 +14,7 @@ import { type TypeId, TypeRow } from "@types/rows/type-rows";
 import type { Body } from "@core/bodies/body";
 import type { Program } from "@program/rows/program";
 import type { Releasing } from "@program/targets/releasing";
-import type { ClosureId } from "@core/storage/key";
+
 import { is, type mut, type borrow, type uint32 } from "@platform/core";
 import { concat, decimal } from "../platform/format.js";
 
@@ -201,30 +201,6 @@ export class Environments {
     }
 
     // These incoming roots use constructors emitted in the same crate.
-    driver(this: mut<Environments>, program: Program, selected: Selection, plan: ExecutorPlan, owner: Releasing): void {
-        this.include(
-            program,
-            selected,
-            plan.resumeType,
-            representation(program, selected, plan.resumeType, owner, true),
-        );
-        this.include(program, selected, plan.endType, representation(program, selected, plan.endType, owner, true));
-        if (selected.index.body(selected.bodies.instance(plan.subscribe))) {
-            this.include(
-                program,
-                selected,
-                plan.registerType,
-                representation(program, selected, plan.registerType, owner, true),
-            );
-            this.include(
-                program,
-                selected,
-                plan.deliverType,
-                representation(program, selected, plan.deliverType, owner, true),
-            );
-        }
-    }
-
     private include(this: mut<Environments>, program: Program, selected: Selection, type: TypeId, form: uint32): void {
         if (form === 0 || this.stored.at(type.position) !== 0) {
             return;

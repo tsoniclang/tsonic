@@ -1,10 +1,10 @@
 import { bodyExecutor, callerParameter } from "../machine/driver.js";
 import { localField } from "../layout/class.js";
 import { appendRow, createList, rowAt, type List } from "@platform/list";
-import { kindIndex, kindUnion } from "@types/domains/domains";
+
 import { Prefixes } from "./operations/prefix.js";
 import { readPassing } from "@types/rows/type-rows";
-import { neverFails } from "@core/bodies/verified";
+import { neverFails, type Verified } from "@core/bodies/verified";
 import { internal } from "../selection/diagnostic.js";
 import type { Instance } from "@core/bodies/function";
 import { project } from "@program/targets/control/releases";
@@ -14,7 +14,7 @@ import type { Body } from "@core/bodies/body";
 import { Id } from "@base/identity/id";
 import { IdList } from "@base/identity/list";
 import { Fillers } from "@core/bodies/fillers";
-import type { Verified } from "@core/bodies/verified";
+
 import type { Origin } from "@core/storage/origin";
 import { callerLoan, lendsInput, pointer } from "../layout/loan.js";
 import type { CallSignature } from "@core/storage/signature";
@@ -108,19 +108,6 @@ export function routine(tree: mut<Tree>, program: Program, id: BodyId, layout: L
 }
 
 function physicalLocal(tree: mut<Tree>, program: Program, uses: Uses, slot: Slot, index: uint32): Type | null {
-    if (uses.walks.source(new Id<Slot>(index)) !== null) {
-        const offset = new Type("usize", null, null, null);
-        if (program.types.kind(slot.type).same(kindUnion)) {
-            return new Type("Option", tree.types.add(offset), null, null);
-        }
-        return offset;
-    }
-    if (uses.presenceOnly(index)) {
-        return new Type("bool", null, null, null);
-    }
-    if (uses.measured(index)) {
-        return new Type("u32", null, null, null);
-    }
     return uses.localFrame(index) === 0 ? null : new Type("_", null, null, null);
 }
 
@@ -182,13 +169,7 @@ class SlotWords {
         if (word !== null) {
             return new LocalName(word, input, true);
         }
-        const role = isResult(slot)
-            ? "result"
-            : program.types.kind(slot.type).same(kindIndex)
-              ? "index"
-              : isLoop(slot)
-                ? "item"
-                : "value";
+        const role = isResult(slot) ? "result" : isLoop(slot) ? "item" : "value";
         return new LocalName(this.names.claim("", role), input, false);
     }
 }

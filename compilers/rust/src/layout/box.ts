@@ -12,8 +12,6 @@ import {
     kindNominal,
     kindChar,
     kindBoolean,
-    kindIndex,
-    kindEntry,
     kindAbsence,
     kindArray,
     kindRecord,
@@ -70,14 +68,7 @@ export function needsClone(program: Program, selection: Selection, places: Graph
             continue;
         }
         const kind = program.types.kind(type);
-        if (
-            kind.numeric() ||
-            kind.same(kindChar) ||
-            kind.same(kindBoolean) ||
-            kind.same(kindIndex) ||
-            kind.same(kindEntry) ||
-            kind.same(kindAbsence)
-        ) {
+        if (kind.numeric() || kind.same(kindChar) || kind.same(kindBoolean) || kind.same(kindAbsence)) {
             continue;
         }
         if (kind.same(kindNominal) || kind.same(kindArray) || kind.same(kindUnion) || kind.same(kindRecord)) {

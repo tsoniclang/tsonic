@@ -4,7 +4,7 @@ import { MachineTarget, SliceAction } from "@core/operations/machine";
 import { machineCall, machineValue } from "../../machine/call.js";
 import { viewPath } from "../../layout/view.js";
 import { roleAcknowledged } from "@core/storage/origin";
-import { releasedElement } from "@program/types/type-contents";
+
 import { callableType, plainTable } from "../../layout/deliveries.js";
 import type { Instance } from "@core/bodies/function";
 import type { Taken } from "@core/storage/place";
@@ -16,90 +16,25 @@ import { concat } from "../../platform/format.js";
 import { callerLoan, pointer } from "../../layout/loan.js";
 import { argument, jobAt, Position, returnsInput } from "./argument.js";
 import type { Slot } from "@core/storage/slot";
-import { atomicCall, sharedFunction } from "../values/shared.js";
-import { Forms } from "../types/typing.js";
-import { lift } from "../values/union.js";
-import {
-    builtFound,
-    builtStart,
-    builtByteCount,
-    builtIsEmpty,
-    builtContains,
-    builtGet,
-    builtReplace,
-    builtTake,
-} from "@types/builtins/operations";
-import { unknownCall } from "../values/unknown.js";
-import { patternFunction } from "../values/pattern.js";
-import { textFunction, textMethod, walkMethod } from "../values/text.js";
-import { mapFunction } from "./map.js";
+
 import { sliceBase } from "./list.js";
-import { builtRegExp, builtRewrite, builtRewriteAll } from "@types/builtins/operations";
-import { SlotTarget, ValueTarget, BuiltInTarget, Call } from "@core/operations/call";
+
+import { SlotTarget, ValueTarget, Call } from "@core/operations/call";
 import type { ExternalKey, InstanceKey } from "@core/storage/key";
 import { type borrow, is, move, type mut, type uint32 } from "@platform/core";
 import type { Program } from "@program/rows/program";
 import { arrowPath, externalName, externalWalk } from "../../selection/names.js";
-import { smallLiteral } from "../../tree/literal.js";
-import { rustEqual } from "../../tree/operator.js";
-import { ArrowForm, Type } from "../../tree/type.js";
-import {
-    Binary,
-    Rewrite,
-    Dispatch,
-    Indirect,
-    Address,
-    Builtin,
-    type Expression,
-    Invoke,
-    TextValue,
-} from "../../tree/expression.js";
+
+import { ArrowForm } from "../../tree/type.js";
+import { Dispatch, Indirect, Address, Builtin, type Expression, Invoke } from "../../tree/expression.js";
 import { Assign, directSequence, Evaluate, runningIndependent, type Statement } from "../../tree/statement.js";
 import type { Tree } from "../../tree/tree.js";
 import type { Ending } from "../releases/ending.js";
-import { placeText } from "../frame/link.js";
+
 import { taken } from "../slots/operand.js";
 
 // Use the established physical representation before registering any
 // reads. The start of a byte walk has no operand in the generated code.
-function observer(tree: mut<Tree>, ending: Ending, code: Verified, row: Call, target: BuiltInTarget): Assign | null {
-    const frame = ending.frame;
-    const result = row.result;
-    if (result === null) {
-        return null;
-    }
-    if (target.operation.same(builtStart) && frame.uses.walks.source(result) !== null) {
-        const zero = tree.expressions.add(smallLiteral(new Type("usize", null, null, null), 0));
-        return new Assign(frame.name(result), zero);
-    }
-    if (
-        !target.operation.same(builtFound) &&
-        !target.operation.same(builtByteCount) &&
-        !target.operation.same(builtIsEmpty)
-    ) {
-        return null;
-    }
-    const input = code.body.taken(code.body.at(row.inputs, 0));
-    if (!is<Id<Slot>>(input)) {
-        return null;
-    }
-    if (target.operation.same(builtFound)) {
-        if (!frame.uses.presenceOnly(input.position)) {
-            return null;
-        }
-        return new Assign(frame.name(result), tree.read(frame.name(input)));
-    }
-    if (!frame.uses.measured(input.position)) {
-        return null;
-    }
-    const length = tree.read(frame.name(input));
-    if (target.operation.same(builtByteCount)) {
-        return new Assign(frame.name(result), length);
-    }
-    const zero = tree.expressions.add(smallLiteral(new Type("u32", null, null, null), 0));
-    return new Assign(frame.name(result), tree.expressions.add(new Binary(length, rustEqual, zero)));
-}
-
 export function call(
     tree: mut<Tree>,
     ending: Ending,
@@ -109,18 +44,12 @@ export function call(
 ): Statement | null {
     const frame = ending.frame;
     const operation = code.body.row(id);
-    const row = operation.operation;
-    if (!is<Call>(row)) {
+    const original = operation.operation;
+    if (!is<Call>(original)) {
         return null;
     }
+    const row = frame.layout.selection.index.call(frame.uses.body, id, original);
     const target = row.target;
-    if (is<BuiltInTarget>(target)) {
-        const observed = observer(tree, ending, code, row, target);
-        if (observed !== null) {
-            return observed;
-        }
-        return builtin(tree, ending, program, code, id);
-    }
     let args = argumentsOf(tree, ending, program, code, id);
     if (args === null) {
         return null;
@@ -210,7 +139,12 @@ function direct(
     const suspended = instance.form.waits || instance.form.yields;
     const contract = callerLoan(program, frame.layout, instance.signature, suspended);
     const invocation = tree.expressions.add(
-        new Invoke(item, run, !suspended && frame.layout.selection.failures.body(target.position), contract),
+        new Invoke(
+            item,
+            run,
+            !suspended && frame.layout.selection.failures.body(frame.layout.selection.bodies.instance(target)),
+            contract,
+        ),
     );
     const result = row.result;
     if (result === null) {
@@ -226,11 +160,12 @@ function argumentsOf(
     code: Verified,
     id: OperationId,
 ): IdList<Expression> | null {
-    const row = code.body.row(id).operation;
-    if (!is<Call>(row)) {
+    const original = code.body.row(id).operation;
+    if (!is<Call>(original)) {
         return null;
     }
     const frame = ending.frame;
+    const row = frame.layout.selection.index.call(frame.uses.body, id, original);
     const target = row.target;
     const waits =
         is<Id<InstanceKey>>(target) && (program.instance(target).form.waits || program.instance(target).form.yields);
@@ -245,11 +180,7 @@ function argumentsOf(
             const slot = code.body.slot(input);
             if (i === 0 && is<MachineTarget>(target) && is<SliceAction>(target.operation)) {
                 args.append(sliceBase(tree, program, slot, value));
-            } else if (
-                !waits &&
-                frame.uses.walks.source(input) === null &&
-                pointer(program, slot.type, slot.content, frame.layout)
-            ) {
+            } else if (!waits && pointer(program, slot.type, slot.content, frame.layout)) {
                 const place = tree.dereference(value);
                 const address = tree.expressions.add(
                     new Address(place, slot.content.mutable(), !returnsInput(program, code, row, i)),
@@ -336,116 +267,4 @@ function callable(
         }
     }
     return fn;
-}
-
-function builtin(tree: mut<Tree>, ending: Ending, program: Program, code: Verified, id: OperationId): Statement | null {
-    const frame = ending.frame;
-    const operation = code.body.row(id);
-    const row = operation.operation;
-    if (!is<Call>(row)) {
-        return null;
-    }
-    const target = row.target;
-    let args = argumentsOf(tree, ending, program, code, id);
-    if (args === null) {
-        return null;
-    }
-    if (is<BuiltInTarget>(target)) {
-        const unknown = unknownCall(tree, program, target, args);
-        if (unknown !== null) {
-            const slot = row.result;
-            if (slot === null) {
-                return null;
-            }
-            return new Assign(frame.name(slot), tree.expressions.add(unknown));
-        }
-        if (target.operation.same(builtRewrite) || target.operation.same(builtRewriteAll)) {
-            const result = row.result;
-            if (result === null || row.inputs.count !== 3) {
-                return null;
-            }
-            const callback = callableType(program, code, code.body.taken(code.body.at(row.inputs, 2)));
-            if (callback === null) {
-                return null;
-            }
-            const form = frame.layout.arrow(program, callback);
-            const rewrite = new Rewrite(
-                tree.expressions.run(args),
-                target.operation.same(builtRewriteAll),
-                code.fails(id),
-                form,
-            );
-            return new Assign(frame.name(result), tree.expressions.add(rewrite));
-        }
-        if (target.operation.same(builtRegExp) && row.inputs.count === 1) {
-            const flags = tree.expressions.add(new TextValue("", true));
-            args.append(tree.expressions.add(new Address(flags, false, true)));
-        }
-        const call = libraryCall(tree, ending, program, id, args);
-        if (call === null) {
-            return null;
-        }
-        const slot = row.result;
-        if (slot === null) {
-            return new Evaluate(call);
-        }
-        const op = target.operation;
-        if (op.same(builtGet) || op.same(builtTake) || op.same(builtReplace)) {
-            const element = program.types.argument(target.type, 1);
-            const output = code.body.slot(slot).type;
-            return new Assign(frame.name(slot), lift(tree, new Forms(program, frame.layout), element, output, call));
-        }
-        return new Assign(frame.name(slot), call);
-    }
-    return null;
-}
-
-function libraryCall(
-    tree: mut<Tree>,
-    ending: Ending,
-    program: Program,
-    id: OperationId,
-    args: mut<IdList<Expression>>,
-): Id<Expression> | null {
-    const code: borrow<Verified> = ending.code;
-    const operation = code.body.row(id);
-    const row = operation.operation;
-    if (!is<Call>(row) || !is<BuiltInTarget>(row.target)) {
-        return null;
-    }
-    const target = row.target;
-    const policy = ending.inputs.at(id.position);
-    const atomic = atomicCall(tree, program, target, args);
-    if (atomic !== null) {
-        return atomic;
-    }
-    const result = row.result;
-    const step = walkMethod(tree, ending.frame, code, row, args);
-    if (step !== null) {
-        return step;
-    }
-    const presence = result !== null && ending.frame.uses.presenceOnly(result.position);
-    const method = textMethod(tree, presence ? builtContains : target.operation, args);
-    if (method !== null) {
-        return method;
-    }
-    const pattern = patternFunction(target.operation, row.inputs.count);
-    const path = pattern === null ? textFunction(target.operation, row.inputs.count) : pattern;
-    const text =
-        result !== null && ending.frame.uses.measured(result.position)
-            ? "tsonic_runtime::position::slice_byte_count"
-            : path;
-    const resource = text === null ? sharedFunction(target.operation, policy !== 0, policy === 2) : text;
-    const name = resource === null ? mapFunction(program, target, policy) : resource;
-    if (name === null) {
-        return null;
-    }
-    const fails = target.operation.fails(row.inputs.count);
-    if (fails) {
-        args.append(tree.expressions.add(new TextValue(placeText(program, operation.origin), false)));
-    }
-    const values = tree.expressions.run(args);
-    return tree.expressions.add(
-        new Builtin(name, values, fails || (policy === 2 && releasedElement(program.types, row) !== null)),
-    );
 }

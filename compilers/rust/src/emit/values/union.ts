@@ -4,8 +4,8 @@ import { optionalPayload } from "@program/types/type-contents";
 import { readPath } from "../../layout/view.js";
 import { Forms } from "../types/typing.js";
 import { Id } from "@base/identity/id";
-import type { Slot } from "@core/storage/slot";
-import type { TypeId } from "@types/rows/type-rows";
+
+import { type TypeId, readPassing } from "@types/rows/type-rows";
 import { IdList } from "@base/identity/list";
 import { kindCallable, kindUnion, kindInterface } from "@types/domains/domains";
 import type { Conversion, Verified } from "@core/bodies/verified";
@@ -14,14 +14,13 @@ import type { OperationId } from "@core/operations/operation";
 import { Widen } from "@core/operations/build";
 import type { Test } from "@core/operations/compute";
 import { is, type borrow, type mut, type uint32 } from "@platform/core";
-import { readPassing } from "@types/rows/type-rows";
+
 import { pointer } from "../../layout/loan.js";
 import type { Program } from "@program/rows/program";
 import { armPath, pack } from "./arm.js";
 import { absence, nullable, tagged } from "../../layout/union.js";
 import {
     VerifiedAccess,
-    Negated,
     Adapt,
     Extract,
     Lent,
@@ -69,12 +68,6 @@ export function widen(tree: mut<Tree>, frame: Frame, program: Program, code: Ver
         }
         const path = concat(arrowPath(change.to), concat("::", supplierTag(change.from)));
         return new Assign(result, invoke(tree, path, value));
-    }
-    if (frame.uses.walks.source(row.result) !== null) {
-        if (program.types.kind(change.from).same(kindUnion)) {
-            return new Assign(result, tree.expressions.add(new Method(value, "unwrap")));
-        }
-        return new Assign(result, tree.expressions.add(new Optional(change.absent ? null : value)));
     }
     const read = change.access.read() || frame.uses.original(row.result.position);
     if (program.types.kind(change.from).same(kindUnion)) {
@@ -128,12 +121,6 @@ export function test(tree: mut<Tree>, frame: Frame, program: Program, code: Veri
     const forms = new Forms(program, frame.layout);
     if (row.shape !== null) {
         return null;
-    }
-    const root = code.body.place(row.place).root;
-    if (is<Id<Slot>>(root) && frame.uses.presenceOnly(root.position)) {
-        const bit = tree.read(frame.name(root));
-        const missing = absence(program, code.body.at(row.arms, 0));
-        return new Assign(frame.name(row.result), missing ? tree.expressions.add(new Negated(bit)) : bit);
     }
     const type = code.body.place(row.place).type;
     const value = place(tree, frame, program, code, new Access(row.place, false, false));

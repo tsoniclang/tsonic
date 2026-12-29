@@ -11,7 +11,6 @@ import {
     compareIdentity,
     compareText,
     PlainSubject,
-    positions,
     relationEqual,
     relationLess,
     relationLessEqual,
@@ -43,7 +42,7 @@ export function compute(
             return null;
         }
         const place = placeText(program, operation.origin);
-        const expression = is<Unary>(row) ? single(tree, row, value, place) : convert(tree, row, value, place);
+        const expression = is<Unary>(row) ? single(tree, row, value) : convert(tree, row, value, place);
         if (expression === null) {
             return null;
         }
@@ -91,10 +90,6 @@ export function compute(
             const a = textRead(tree, frame, code, row.left, left);
             const b = textRead(tree, frame, code, row.right, right);
             return new Assign(frame.name(row.result), tree.expressions.add(new Binary(a, op, b)));
-        }
-        if (positions(subject)) {
-            const site = placeText(program, operation.origin);
-            return new Assign(frame.name(row.result), ordered(tree, row.relation, left, right, site));
         }
     }
     if (is<Arithmetic>(row) && row.fails) {

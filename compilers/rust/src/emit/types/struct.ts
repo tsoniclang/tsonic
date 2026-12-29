@@ -7,7 +7,16 @@ import { Cleanup as CleanupRow, type ClassLayout } from "@core/storage/layout";
 import type { ThreadPromise } from "@types/formation/bounds";
 import type { TypeId } from "@types/rows/type-rows";
 import type { Layout } from "../../layout/layout.js";
-import { Cleanup, NativeDrop, Descent } from "../../tree/item.js";
+import {
+    Cleanup,
+    NativeDrop,
+    Descent,
+    ThreadBound,
+    CopyForm,
+    NativeAlias,
+    Struct,
+    StructForm,
+} from "../../tree/item.js";
 import { Address, type Expression, Invoke, Receiver } from "../../tree/expression.js";
 import { Attempt, Evaluate, type Statement } from "../../tree/statement.js";
 import { type borrow, is, move, type mut, type uint32 } from "@platform/core";
@@ -18,21 +27,16 @@ import type { OutputStructs } from "../../selection/structs.js";
 import { descendingField, schedule } from "../releases/step.js";
 import { marks } from "../attributes.js";
 import { sendable, shareable, type ThreadCapability } from "@names/declarations/standard";
-import { ThreadBound, CopyForm, NativeAlias, Struct, StructForm } from "../../tree/item.js";
+
 import { Tree } from "../../tree/tree.js";
 import { Type } from "../../tree/type.js";
 import { arrow } from "./arrow.js";
 import { globals } from "../values/constant.js";
 import { trait } from "./interface.js";
-import { kindRecord, kindInterface, kindCallable, kindMap, kindList } from "@types/domains/domains";
+import { kindRecord, kindInterface, kindCallable, kindList } from "@types/domains/domains";
 import { tagged } from "../../layout/union.js";
 import { variant } from "./variant.js";
 import { Forms, valueType, contentType, nativeArgument } from "./typing.js";
-
-function ioType(layout: ClassLayout): boolean {
-    const role = layout.form.runtime ?? "";
-    return role === "io.endpoint" || role === "io.lease";
-}
 
 function promise(tree: mut<Tree>, forms: Forms, type: TypeId, row: mut<Struct>, capability: ThreadCapability): boolean {
     const program: borrow<Program> = forms.program;
@@ -81,9 +85,6 @@ function declarations(tree: mut<Tree>, program: Program, forms: Layout, structs:
             }
             continue;
         }
-        if (program.types.kind(type).same(kindMap)) {
-            continue;
-        }
         if (tagged(program, type)) {
             if (!variant(tree, program, type, forms)) {
                 return internal("union payload", null);
@@ -101,14 +102,10 @@ function declarations(tree: mut<Tree>, program: Program, forms: Layout, structs:
                     site,
                 );
             }
-            if (layout !== null && ioType(layout)) {
-                tree.endpoints = true;
-            }
-            const thread = layout !== null && (layout.form.runtime ?? "") === "thread.handle";
             let args = new IdList<Type>();
             for (let j: uint32 = 0; j < program.types.argumentCount(type); j += 1) {
                 const parameter = program.types.argument(type, j);
-                const arg = thread ? threadResult(tree, typesOf, parameter) : nativeArgument(tree, typesOf, parameter);
+                const arg = nativeArgument(tree, typesOf, parameter);
                 if (arg === null) {
                     return internal("native class type argument", site);
                 }
@@ -177,17 +174,6 @@ function structure(tree: mut<Tree>, typesOf: Forms, type: TypeId, exposed: boole
     }
     tree.items.add(row);
     return null;
-}
-
-function threadResult(tree: mut<Tree>, forms: Forms, parameter: TypeId): Type | null {
-    const value = valueType(tree, forms, parameter);
-    if (value === null) {
-        return null;
-    }
-    const payload = tree.types.add(value);
-    const owner = tree.types.add(new Type("tsonic_runtime::Owned", payload, null, null));
-    const failure = tree.types.add(new Type("tsonic_runtime::Failure", null, null, null));
-    return new Type("Result", owner, null, failure);
 }
 
 // Cleanup order belongs to Program. Only the representation of each call is target-specific.

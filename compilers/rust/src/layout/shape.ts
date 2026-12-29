@@ -18,34 +18,16 @@ import {
 import {
     kindAbsence,
     kindNever,
-    kindUnknown,
-    kindRegExp,
-    kindMatch,
     type Kind,
-    kindPosition,
     kindChar,
     kindBoolean,
     kindString,
     kindError,
     kindVoid,
-    kindIndex,
-    kindEntry,
 } from "@types/domains/domains";
 import { Type } from "../tree/type.js";
 
 export function scalarType(kind: Kind): Type | null {
-    if (kind.same(kindUnknown)) {
-        return new Type("tsonic_runtime::Unknown", null, null, null);
-    }
-    if (kind.same(kindRegExp)) {
-        return new Type("tsonic_runtime::pattern::RegExp", null, null, null);
-    }
-    if (kind.same(kindMatch)) {
-        return new Type("tsonic_runtime::pattern::Match", null, null, null);
-    }
-    if (kind.same(kindPosition)) {
-        return new Type("tsonic_runtime::Position", null, null, null);
-    }
     if (kind.same(kindString)) {
         return new Type("tsonic_runtime::Text", null, null, null);
     }
@@ -66,9 +48,6 @@ export function scalarType(kind: Kind): Type | null {
     }
     if (kind.same(kindBoolean)) {
         return new Type("bool", null, null, null);
-    }
-    if (kind.same(kindIndex) || kind.same(kindEntry)) {
-        return new Type("u32", null, null, null);
     }
     const domain = kind.domain();
     return domain === null ? null : numericType(domain);

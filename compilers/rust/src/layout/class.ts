@@ -1,3 +1,4 @@
+import { rolePointer } from "@source/facts";
 import { type Uint32Vector, zeros } from "@base/identity/uint32-vector";
 import type { ClassLayout } from "@core/storage/layout";
 import { type borrow, type ImplicitlyCopyable, move, type mut, type owned, type uint32 } from "@platform/core";
@@ -57,7 +58,7 @@ export function localField(position: uint32): string {
 
 export function pointerClass(program: Program, id: TypeId): boolean {
     const row: borrow<ClassLayout | null> = program.classLayout(id);
-    return row !== null && (row.form.runtime ?? "") === "pointer.Pointer";
+    return row !== null && rolePointer.same(row.form.runtime);
 }
 
 // A type's storage is fixed before its first declaration or use.

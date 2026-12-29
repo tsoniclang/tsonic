@@ -11,7 +11,7 @@ import type { Slot } from "@core/storage/slot";
 import { Borrow, Copy, Move, Write } from "@core/operations/transfer";
 import { is, type mut } from "@platform/core";
 import type { Program } from "@program/rows/program";
-import { kindChar, kindBoolean, kindIndex, kindEntry, kindInterface, kindUnion } from "@types/domains/domains";
+import { kindChar, kindBoolean, kindInterface, kindUnion } from "@types/domains/domains";
 import { IdList } from "@base/identity/list";
 import { nativeOwner } from "../../layout/class.js";
 import { absence } from "../../layout/union.js";
@@ -77,20 +77,6 @@ export function transfer(
     if (is<Borrow>(row) && write && absence(program, path.type)) {
         return absentLoan(tree, frame, row);
     }
-    const from = path.root;
-    if (
-        !is<Write>(row) &&
-        is<Id<Slot>>(from) &&
-        (frame.uses.presenceOnly(from.position) || frame.uses.walks.source(from) !== null)
-    ) {
-        const to = is<Copy>(row) ? row.result : is<Move>(row) ? row.result : row.result;
-        const source = tree.read(frame.name(from));
-        const payload =
-            frame.uses.walks.source(from) !== null &&
-            program.types.kind(code.body.slot(from).type).same(kindUnion) &&
-            !program.types.kind(path.type).same(kindUnion);
-        return new Assign(frame.name(to), payload ? tree.expressions.add(new Method(source, "unwrap")) : source);
-    }
     const loan = is<Borrow>(row)
         ? row.access
         : is<Copy>(row) && frame.uses.original(row.result.position)
@@ -113,7 +99,7 @@ export function transfer(
     const result = frame.name(output);
     if (loan !== null) {
         const root = path.root;
-        if (is<Id<Slot>>(root) && (frame.uses.original(root.position) || frame.uses.measured(root.position))) {
+        if (is<Id<Slot>>(root) && frame.uses.original(root.position)) {
             return new Assign(result, variable);
         }
         if (loan.read() && program.types.kind(path.type).same(kindUnion)) {
@@ -186,13 +172,7 @@ function copied(
     variable: Id<Expression>,
 ): Id<Expression> {
     const kind = program.types.kind(type);
-    if (
-        kind.numeric() ||
-        kind.same(kindChar) ||
-        kind.same(kindBoolean) ||
-        kind.same(kindIndex) ||
-        kind.same(kindEntry)
-    ) {
+    if (kind.numeric() || kind.same(kindChar) || kind.same(kindBoolean)) {
         return variable;
     }
     if (kind.same(kindUnion) && (is<Lent>(tree.expressions.at(variable)) || !program.copies(type))) {

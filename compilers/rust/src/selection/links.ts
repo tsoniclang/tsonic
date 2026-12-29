@@ -397,9 +397,9 @@ export function pendingKernel(program: Program, selection: Selection): Refusal |
 
 // Keep the exact checked rows in first-use order. An unselected declaration
 // has no obligation to supply a native implementation.
-export function resolveLinks(program: Program, providers: Providers, links: Links): List<Link | string> | Refusal {
+export function resolveLinks(program: Program, providers: Providers, links: Links): List<Link | null> | Refusal {
     const supply = new Supply(program, providers.externals, links.ids);
-    let result = createList<Link | string>();
+    let result = createList<Link | null>();
     for (let i: uint32 = 0; i < providers.externals.count(); i += 1) {
         const row = program.external(providers.externals.at(i));
         const index = supply.at(i);
@@ -412,7 +412,7 @@ export function resolveLinks(program: Program, providers: Providers, links: Link
                     siteOf(program, row.origin),
                 );
             }
-            appendRow<Link | string>(result, role);
+            appendRow<Link | null>(result, null);
             continue;
         }
         const recipe =
@@ -421,16 +421,16 @@ export function resolveLinks(program: Program, providers: Providers, links: Link
         if (is<Refusal>(link)) {
             return link;
         }
-        appendRow<Link | string>(result, link);
+        appendRow<Link | null>(result, link);
     }
     return move(result);
 }
 
-export function iteratorSites(rows: List<Link | string>, links: Links, providers: Providers): List<uint32> {
+export function iteratorSites(rows: List<Link | null>, links: Links, providers: Providers): List<uint32> {
     let sites = createList<uint32>();
     for (let i: uint32 = 0; i < rowCount(rows); i += 1) {
         const row = rowAt(rows, i);
-        if (is<string>(row) || row.waits) {
+        if (row === null || row.waits) {
             continue;
         }
         const begin = findUnits(links.conversion(row, row.count - 1), "iterator(", 0);
