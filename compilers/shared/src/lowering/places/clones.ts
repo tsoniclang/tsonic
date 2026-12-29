@@ -2,6 +2,7 @@ import { IdList } from "../../base/identity/list.js";
 import { type Body, Result } from "../../core/bodies/body.js";
 import { Builder } from "../../core/bodies/builder.js";
 import {
+    CallPoints,
     ArmValue,
     Call as Invocation,
     Cast,
@@ -137,7 +138,7 @@ class Construction {
         const inputs = nodes.children(1, handoff);
         const invoke = builder.point(new Invoke());
         builder.append(block, origin, new Call(result, target, args), invoke);
-        const call = new Invocation<Child, Target>(target, null, null, move(inputs), handoff, invoke);
+        const call = new Invocation<Child, Target>(target, null, null, move(inputs), new CallPoints(handoff, invoke));
         nodes.endExpression(builder, move(call), ownedPassing, null);
         return result;
     }

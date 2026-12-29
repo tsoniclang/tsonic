@@ -10,7 +10,7 @@ import type { Body } from "../../core/bodies/body.js";
 import type { Constant } from "../../core/storage/constant.js";
 import type { Reports, TrialFindings } from "../../diagnostics/reports.js";
 import { withoutIdleNames } from "../../instances/tidy.js";
-import { arrowsOf, lower } from "../../lowering/statements/lower.js";
+import { LoweringInputs, arrowsOf, lower } from "../../lowering/statements/lower.js";
 import type { DeclarationId } from "../../names/declarations/declaration.js";
 import type { Bindings } from "../../names/resolution/scopes.js";
 import {
@@ -156,14 +156,8 @@ export class Source {
         }
         const first = demand.arrows.count();
         const arrows = arrowsOf(this.body.rows, first);
-        const lowered = lower(
-            output.stamps,
-            this.body,
-            arrows,
-            new ResolvedTargets(headers, demand),
-            output.constants,
-            reports,
-        );
+        const targets = new ResolvedTargets(headers, demand);
+        const lowered = lower(output.stamps, this.body, new LoweringInputs(arrows, targets), output.constants, reports);
         demand.arrows.append(arrows);
         return lowered === null ? null : output.stored(headers, demand, this.declaration, move(lowered), reports);
     }

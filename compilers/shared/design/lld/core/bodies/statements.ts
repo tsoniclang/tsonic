@@ -350,21 +350,25 @@ export class Producer implements ImplicitlyCopyable {}
 /** [lld] Governs item acquisition independently of the native loop spelling. */
 export type Protocol<U> = Elements | Scalars | Cursor<U> | Producer;
 
-/** [lld] Request and possible suspension, the item home, exhaustion and early close for one traversal. */
-export class TraversalBounds<U, W> {
+/** [lld]
+ * Copy the request, item delivery and loop continuation identities as a group.
+ * Delivery is the acquisition point or its selected ItemDelivery. Neither
+ * owns a use. The source, protocol, suspension and closing use move separately.
+ */
+export class TraversalBounds<D extends ImplicitlyCopyable> implements ImplicitlyCopyable {
     readonly request: Point;
-    waiting: origins<W | null, waiting>;
     readonly item: BindingRef;
+    readonly deliver: origins<D, deliver>;
     readonly exhausted: Point;
-    close: origins<U | null, close>;
+    readonly control: LoopControl;
 
-    constructor(request: Point, waiting: owned<W | null>, item: BindingRef, exhausted: Point, close: owned<U | null>) {
+    constructor(request: Point, item: BindingRef, deliver: D, exhausted: Point, control: LoopControl) {
         design();
     }
 }
 
 /** [lld] Bind each delivery once and preserve the exit paths. */
-export class Traversal<U, W, D> {
+export class Traversal<U, W, D extends ImplicitlyCopyable> {
     /** [lld] Iterable evaluated once. */
     readonly source: origins<U, source>;
     /** [lld] Selected form of advancement. */
@@ -372,11 +376,11 @@ export class Traversal<U, W, D> {
     /** [lld] Start of an item request. */
     readonly request: Point;
     /** [lld] Frame evidence for a suspending request only. */
-    readonly waiting: origins<W | null, bounds>;
+    readonly waiting: origins<W | null, waiting>;
     /** [lld] Item storage initialized on successful delivery. */
     readonly item: BindingRef;
     /** [lld] Private acquisition point, replaced by the selected item delivery at that point. */
-    readonly deliver: origins<D, deliver>;
+    readonly deliver: origins<D, bounds>;
     /** [lld] Statement executed for a delivered item. */
     readonly body: StatementRef;
     /** [lld] Point reached for the next iteration. */
@@ -386,14 +390,14 @@ export class Traversal<U, W, D> {
     /** [lld] Exit for a normally exhausted source. */
     readonly exhausted: Point;
     /** [lld] Selected closing use when required. */
-    readonly close: origins<U | null, bounds>;
+    readonly close: origins<U | null, close>;
 
     constructor(
         source: owned<U>,
         protocol: owned<Protocol<U>>,
-        bounds: owned<TraversalBounds<U, W>>,
-        deliver: owned<D>,
-        control: LoopControl,
+        waiting: owned<W | null>,
+        bounds: TraversalBounds<D>,
+        close: owned<U | null>,
     ) {
         design();
     }
@@ -487,7 +491,7 @@ export class Offer<U, W> {
 }
 
 /** [lld] The complete executable statement alternatives parameterized by child, suspension and delivery facts. */
-export type StatementKind<U, W, D> =
+export type StatementKind<U, W, D extends ImplicitlyCopyable> =
     | Sequence
     | Evaluate<U>
     | Declare<U>

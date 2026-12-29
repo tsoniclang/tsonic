@@ -165,6 +165,18 @@ export class Update<U> {
     }
 }
 
+export class SplitBindings implements ImplicitlyCopyable {
+    readonly left: BindingRef;
+    readonly right: BindingRef;
+    readonly mode: PassingMode;
+
+    constructor(left: BindingRef, right: BindingRef, mode: PassingMode) {
+        this.left = left;
+        this.right = right;
+        this.mode = mode;
+    }
+}
+
 export class Split<U> {
     readonly source: origins<U, source>;
     readonly at: origins<U, at>;
@@ -174,20 +186,12 @@ export class Split<U> {
     readonly begin: Point;
     readonly end: Point;
 
-    constructor(
-        source: owned<U>,
-        at: owned<U>,
-        left: BindingRef,
-        right: BindingRef,
-        mode: PassingMode,
-        begin: Point,
-        end: Point,
-    ) {
+    constructor(source: owned<U>, at: owned<U>, bindings: SplitBindings, begin: Point, end: Point) {
         this.source = move(source);
         this.at = move(at);
-        this.left = left;
-        this.right = right;
-        this.mode = mode;
+        this.left = bindings.left;
+        this.right = bindings.right;
+        this.mode = bindings.mode;
         this.begin = begin;
         this.end = end;
     }
@@ -236,6 +240,18 @@ export class Choose<U> {
     }
 }
 
+export class LoopControl implements ImplicitlyCopyable {
+    readonly body: StatementRef;
+    readonly onContinue: Point;
+    readonly onBreak: Point;
+
+    constructor(body: StatementRef, onContinue: Point, onBreak: Point) {
+        this.body = body;
+        this.onContinue = onContinue;
+        this.onBreak = onBreak;
+    }
+}
+
 export class Loop<U> {
     readonly initial: StatementRef | null;
     readonly test: origins<U | null, test>;
@@ -249,18 +265,16 @@ export class Loop<U> {
         initial: StatementRef | null,
         test: owned<U | null>,
         testAfterBody: boolean,
-        body: StatementRef,
+        control: LoopControl,
         step: StatementRef | null,
-        onContinue: Point,
-        onBreak: Point,
     ) {
         this.initial = initial;
         this.test = move(test);
         this.testAfterBody = testAfterBody;
-        this.body = body;
+        this.body = control.body;
         this.step = step;
-        this.onContinue = onContinue;
-        this.onBreak = onBreak;
+        this.onContinue = control.onContinue;
+        this.onBreak = control.onBreak;
     }
 }
 
@@ -286,13 +300,29 @@ export class Producer implements ImplicitlyCopyable {}
 
 export type Protocol<U> = Elements | Scalars | Cursor<U> | Producer;
 
-export class Traversal<U, W, D> {
+export class TraversalBounds<D extends ImplicitlyCopyable> implements ImplicitlyCopyable {
+    readonly request: Point;
+    readonly item: BindingRef;
+    readonly deliver: origins<D, deliver>;
+    readonly exhausted: Point;
+    readonly control: LoopControl;
+
+    constructor(request: Point, item: BindingRef, deliver: D, exhausted: Point, control: LoopControl) {
+        this.request = request;
+        this.item = item;
+        this.deliver = deliver;
+        this.exhausted = exhausted;
+        this.control = control;
+    }
+}
+
+export class Traversal<U, W, D extends ImplicitlyCopyable> {
     readonly source: origins<U, source>;
     readonly protocol: origins<Protocol<U>, protocol>;
     readonly request: Point;
     readonly waiting: origins<W | null, waiting>;
     readonly item: BindingRef;
-    readonly deliver: origins<D, deliver>;
+    readonly deliver: origins<D, bounds>;
     readonly body: StatementRef;
     readonly onContinue: Point;
     readonly onBreak: Point;
@@ -302,26 +332,20 @@ export class Traversal<U, W, D> {
     constructor(
         source: owned<U>,
         protocol: owned<Protocol<U>>,
-        request: Point,
         waiting: owned<W | null>,
-        item: BindingRef,
-        deliver: owned<D>,
-        body: StatementRef,
-        onContinue: Point,
-        onBreak: Point,
-        exhausted: Point,
+        bounds: TraversalBounds<D>,
         close: owned<U | null>,
     ) {
         this.source = move(source);
         this.protocol = move(protocol);
-        this.request = request;
+        this.request = bounds.request;
         this.waiting = move(waiting);
-        this.item = item;
-        this.deliver = move(deliver);
-        this.body = body;
-        this.onContinue = onContinue;
-        this.onBreak = onBreak;
-        this.exhausted = exhausted;
+        this.item = bounds.item;
+        this.deliver = bounds.deliver;
+        this.body = bounds.control.body;
+        this.onContinue = bounds.control.onContinue;
+        this.onBreak = bounds.control.onBreak;
+        this.exhausted = bounds.exhausted;
         this.close = move(close);
     }
 }
@@ -398,7 +422,7 @@ export class Offer<U, W> {
     }
 }
 
-export type StatementKind<U, W, D> =
+export type StatementKind<U, W, D extends ImplicitlyCopyable> =
     | Sequence
     | Evaluate<U>
     | Declare<U>

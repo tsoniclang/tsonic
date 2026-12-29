@@ -1,6 +1,6 @@
 import { move } from "../../platform/core.js";
 import type { ImplicitlyCopyable, owned, uint32 } from "../../platform/core.js";
-import { rowAt, type List } from "../../platform/list.js";
+import { createList, rowAt, type List } from "../../platform/list.js";
 import type { QuotationId } from "../../types/formation/quotations.js";
 import type { OpenOperation } from "../../types/builtins/open-numbers.js";
 import type { Target } from "../operations/call.js";
@@ -138,6 +138,25 @@ export class Link implements ImplicitlyCopyable {
     }
 }
 
+export class StructureRows {
+    statements: List<StatementRow>;
+    expressions: List<ExpressionRow>;
+    bindings: List<Local>;
+    scopes: List<ScopeRow>;
+
+    constructor(
+        statements: owned<List<StatementRow>>,
+        expressions: owned<List<ExpressionRow>>,
+        bindings: owned<List<Local>>,
+        scopes: owned<List<ScopeRow>>,
+    ) {
+        this.statements = move(statements);
+        this.expressions = move(expressions);
+        this.bindings = move(bindings);
+        this.scopes = move(scopes);
+    }
+}
+
 export class Structure {
     readonly owner: BodyStamp;
     readonly root: StatementRef;
@@ -147,20 +166,24 @@ export class Structure {
     readonly scopes: List<ScopeRow>;
     readonly links: List<Link>;
 
-    constructor(
-        owner: BodyStamp,
-        root: StatementRef,
-        statements: owned<List<StatementRow>>,
-        expressions: owned<List<ExpressionRow>>,
-        bindings: owned<List<Local>>,
-        scopes: owned<List<ScopeRow>>,
-        links: owned<List<Link>>,
-    ) {
+    constructor(owner: BodyStamp, root: StatementRef, rows: owned<StructureRows>, links: owned<List<Link>>) {
         this.owner = owner;
         this.root = root;
+        const emptyStatements = createList<StatementRow>();
+        const statements = move(rows.statements);
+        rows.statements = move(emptyStatements);
         this.statements = move(statements);
+        const emptyExpressions = createList<ExpressionRow>();
+        const expressions = move(rows.expressions);
+        rows.expressions = move(emptyExpressions);
         this.expressions = move(expressions);
+        const emptyBindings = createList<Local>();
+        const bindings = move(rows.bindings);
+        rows.bindings = move(emptyBindings);
         this.bindings = move(bindings);
+        const emptyScopes = createList<ScopeRow>();
+        const scopes = move(rows.scopes);
+        rows.scopes = move(emptyScopes);
         this.scopes = move(scopes);
         this.links = move(links);
     }

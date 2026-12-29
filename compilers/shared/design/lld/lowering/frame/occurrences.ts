@@ -5,7 +5,7 @@
 
 import { design } from "../../design.js";
 import type { Builder } from "../../core/bodies/builder.js";
-import type { ExpressionKind } from "../../core/bodies/expressions.js";
+import type { Construct, ExpressionKind } from "../../core/bodies/expressions.js";
 import type { Child, OpenQuotation, OpenScalar, Pause } from "../../core/bodies/links.js";
 import type { StatementKind } from "../../core/bodies/statements.js";
 import type { ExpressionRef, Point, StatementRef } from "../../core/bodies/structure.js";
@@ -58,6 +58,23 @@ export class Occurrences {
      * child. Never invent a succeeding assignment, split or handoff.
      */
     interrupted(this: mut<Occurrences>, builder: mut<Builder>, origin: Origin, neverType: TypeId): void {
+        design();
+    }
+
+    /** [lld]
+     * Close the installed part of a list with its original receiver. Keep
+     * that construction as the first effect at the original operand and
+     * the non-returning child as the result. Do not give that child an
+     * installation point or visit later list parts.
+     */
+    stopConstruction(
+        this: mut<Occurrences>,
+        builder: mut<Builder>,
+        origin: Origin,
+        type: TypeId,
+        installed: owned<Construct<Child>>,
+        mode: PassingMode,
+    ): void {
         design();
     }
 

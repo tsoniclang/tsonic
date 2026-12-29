@@ -3,6 +3,9 @@ import type { borrow, mut } from "../platform/core.js";
 import type { BodyRows } from "../core/bodies/body.js";
 import { Child, ExpressionRow, type Pause, Site, StatementRow } from "../core/bodies/links.js";
 import {
+    SplitBindings,
+    LoopControl,
+    TraversalBounds,
     Arm,
     Branch,
     BreakLoop,
@@ -203,9 +206,7 @@ function statement(ids: Occurrences, id: StatementRef, extra: mut<Additions>): S
         return new Split<Child>(
             ids.child(value.source),
             ids.child(value.at),
-            ids.binding(value.left),
-            ids.binding(value.right),
-            value.mode,
+            new SplitBindings(ids.binding(value.left), ids.binding(value.right), value.mode),
             ids.point(value.begin),
             ids.point(value.end),
         );
@@ -227,10 +228,12 @@ function statement(ids: Occurrences, id: StatementRef, extra: mut<Additions>): S
             selected(ids, value.initial),
             test === null ? null : extra.predicate(ids, test),
             value.testAfterBody,
-            body === null ? extra.empty(ids.statement(id).owner, origin) : body,
+            new LoopControl(
+                body === null ? extra.empty(ids.statement(id).owner, origin) : body,
+                ids.point(value.onContinue),
+                ids.point(value.onBreak),
+            ),
             selected(ids, value.step),
-            ids.point(value.onContinue),
-            ids.point(value.onBreak),
         );
     }
     if (is<Traversal<Child, Pause, Point>>(value)) {
@@ -412,14 +415,14 @@ function traversal(ids: Occurrences, value: Traversal<Child, Pause, Point>): Tra
     return new Traversal<Child, Pause, Point>(
         ids.child(value.source),
         protocol(ids, value.protocol),
-        ids.point(value.request),
         waiting === null ? null : ids.pause(waiting),
-        ids.binding(value.item),
-        ids.point(value.deliver),
-        ids.statement(value.body),
-        ids.point(value.onContinue),
-        ids.point(value.onBreak),
-        ids.point(value.exhausted),
+        new TraversalBounds<Point>(
+            ids.point(value.request),
+            ids.binding(value.item),
+            ids.point(value.deliver),
+            ids.point(value.exhausted),
+            new LoopControl(ids.statement(value.body), ids.point(value.onContinue), ids.point(value.onBreak)),
+        ),
         optional(ids, value.close),
     );
 }

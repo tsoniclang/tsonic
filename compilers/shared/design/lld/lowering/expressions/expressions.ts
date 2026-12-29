@@ -5,6 +5,10 @@
  * Stop an eager input list at its first non-returning operand. Attach
  * that operand and every prior evaluation to Prefix in the original
  * position. Emit no later operand, handoff, call or unused decision.
+ * Before a list has received its leading elements, interruption keeps
+ * just the reached operands. After installation, keep the list built so
+ * far as the earlier effect. Its receiver owns the same installed values
+ * across the terminal child, including on a failing edge.
  * A non-returning index ends the path at its reached operands. Keep
  * the base and the index in order without a fictitious bounds check.
  * Preserve the exact constant of a switch equality when lowering the

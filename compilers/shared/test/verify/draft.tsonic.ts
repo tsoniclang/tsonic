@@ -4,7 +4,7 @@ import { Arena } from "../../src/base/identity/arena.js";
 import { IdList } from "../../src/base/identity/list.js";
 import type { Block } from "../../src/core/storage/block.js";
 import { type Body, Result } from "../../src/core/bodies/body.js";
-import { Builder } from "../../src/core/bodies/builder.js";
+import { LocalDeclaration, Builder } from "../../src/core/bodies/builder.js";
 import { ArrayBuild, Begin, Capture, ClosureBuild, Complete } from "../../src/core/operations/build.js";
 import { Call, type Target, ValueTarget } from "../../src/core/operations/call.js";
 import { Arithmetic, Test } from "../../src/core/operations/compute.js";
@@ -124,7 +124,11 @@ export function result(draft: mut<Draft>, type: uint32, content: string): void {
 
 export function local(draft: mut<Draft>, type: uint32, scope: uint32, content: string): void {
     const name = draft.name();
-    draft.builder.local(typeAt(type), modeOf(content), name, new Id<ScopeMark>(scope), true, draft.proof.root);
+    draft.builder.local(
+        typeAt(type),
+        modeOf(content),
+        new LocalDeclaration(name, new Id<ScopeMark>(scope), true, draft.proof.root),
+    );
 }
 
 export function temporary(draft: mut<Draft>, type: uint32, scope: uint32): void {
@@ -146,7 +150,11 @@ export function error(draft: mut<Draft>, type: uint32, scope: uint32, named: boo
     if (named) {
         name = draft.name();
     }
-    draft.builder.local(typeAt(type), ownedPassing, name, new Id<ScopeMark>(scope), true, draft.proof.root);
+    draft.builder.local(
+        typeAt(type),
+        ownedPassing,
+        new LocalDeclaration(name, new Id<ScopeMark>(scope), true, draft.proof.root),
+    );
 }
 
 export function scope(draft: mut<Draft>): uint32 {
