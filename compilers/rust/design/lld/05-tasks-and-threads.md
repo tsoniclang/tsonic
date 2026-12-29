@@ -460,3 +460,13 @@ Use the checked arrow form at a native callback too. Hold the concrete function 
 until its last use. A consuming adapter takes it once. An uncalled closure still releases its owner.
 A bare background statement can discard a task of any result type. The pending frame owns the release
 of that result. The driver does not convert it to a void future.
+
+### One executor for native clients
+
+There is one task representation. A public host entry needing an executor takes its caller's
+selected executor. A waiting entry eagerly polls the same pinned frame that an internal call uses.
+Transfer the frame on await and retire an existing registration before moving its poll right.
+When no call or end requires an executor, no hidden parameter is necessary. There is no ambient
+host loop, implicit current owner or alternative scheduling route. Process entry converts only the
+checked launch result to exit status. Tests own their native waits and drive the checked test frame.
+Keep traversal as the direct sequence protocol.
