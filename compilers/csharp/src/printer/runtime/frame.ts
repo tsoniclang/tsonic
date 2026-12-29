@@ -7,7 +7,7 @@ export function frameMethod(symbols: Symbols, root: RootCalls): string[] {
     const binding = "global::Tsonic.Runtime.Binding";
     const executor = root.executor.isEmpty() ? "" : root.executor + " __executor, ";
     const parameters = executor + "global::Tsonic.Runtime.Root root, bool independent";
-    const invoke = withCaller(!root.executor.isEmpty(), "poll, end, independent");
+    const invoke = withCaller(symbols.executor.methods.contains(root.body), "poll, end, independent");
     const present = tagged(root.answer, root.present, "value.Value");
     const poll = `new global::System.Func<${root.answer.keyword}>(Poll)`;
     const end = "new global::System.Action(root.End)";

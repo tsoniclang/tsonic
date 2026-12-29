@@ -42,9 +42,13 @@ executor or is empty. Moving a value never moves a caller executor with it.
 
 ### Library entry
 
-When a published body needs the executor, expose the selected driver
-executor as the first CLR parameter and forward it unchanged. The caller
-owns entry, draining and close. Library publication never starts a loop.
+AdmitRoot takes the executor if the frame body or its stop action needs
+it. Give it to each only on its own selected demand. Wake is independent.
+A CLR entry takes the selected executor first when its body needs it or
+when publishing the result needs it for admission. This includes a task
+that completed immediately. Forward it unchanged to each consumer that
+needs it. The caller owns entry, draining and close. Library publication
+never starts a loop.
 
 ## 2. Callback entry
 

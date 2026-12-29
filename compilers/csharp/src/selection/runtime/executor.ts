@@ -20,8 +20,11 @@ export function executorInputs(
     if (type.isEmpty()) {
         return;
     }
+    const root = tree.root;
+    const admission = root !== null && !root.executor.isEmpty();
     for (let i: uint32 = 0; i < exports.len(); i += 1) {
-        if (selected.needsExecutor(exports[i].id)) {
+        const publishes = exports[i].waits || exports[i].result.needsFrame;
+        if (selected.needsExecutor(exports[i].id) || (publishes && admission)) {
             exports[i].executor = type;
         }
     }

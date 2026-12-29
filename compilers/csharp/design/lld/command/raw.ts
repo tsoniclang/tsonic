@@ -12,6 +12,7 @@ export function projectPath(path: string): string {
 export class RawSources {
     files: Map<string, string>;
     references: string[];
+    usings: string;
 
     constructor() {
         design();

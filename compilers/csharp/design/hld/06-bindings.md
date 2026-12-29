@@ -320,8 +320,11 @@ SDK files and generated application code keep unsafe disabled. Do
 not move an unimported file into the unit to repair a dependency.
 
 Inspect raw trees as a library with the restored compile references,
-the project's C# settings and its implicit usings. Only this compilation
-allows unsafe. Check bodies, preserve the source file of each public
+the project's C# settings and the SDK usings that Roslyn resolves in that
+unit. Supply exactly those directives as a checked input to the raw SDK
+build. The application validates the complete set, including aliases and
+static imports of its own types. Only the raw compilation allows unsafe.
+Check bodies, preserve the source file of each public
 name and mark its metadata image as raw. A dependency back on the
 application would form a cycle. Diagnose it in the raw compilation.
 Inspect ordinary source against that reference, never the reverse.
