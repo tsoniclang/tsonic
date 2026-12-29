@@ -326,7 +326,9 @@ export class Lifetime implements ImplicitlyCopyable {
     readonly partial: boolean;
     readonly suspended: boolean;
     readonly escapes: boolean;
-    constructor(conditional: boolean, partial: boolean, suspended: boolean, escapes: boolean) {
+    readonly directCallOnly: boolean;
+    constructor(conditional: boolean, partial: boolean, suspended: boolean, escapes: boolean, directCallOnly: boolean) {
+        this.directCallOnly = directCallOnly;
         this.conditional = conditional;
         this.partial = partial;
         this.suspended = suspended;
@@ -344,6 +346,7 @@ export class Storage {
     readonly partial: boolean;
     readonly suspended: boolean;
     readonly escapes: boolean;
+    readonly directCallOnly: boolean;
     readonly support: List<Support>;
 
     readonly list: StorageNeeds | null;
@@ -367,6 +370,7 @@ export class Storage {
         this.partial = lifetime.partial;
         this.suspended = lifetime.suspended;
         this.escapes = lifetime.escapes;
+        this.directCallOnly = lifetime.directCallOnly;
         this.support = move(support);
     }
 }
