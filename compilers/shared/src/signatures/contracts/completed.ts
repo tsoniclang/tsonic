@@ -47,7 +47,7 @@ import {
 import { type Contract, Contracts, ClaimSearch, type Offered } from "./contracts.js";
 import { Conformance } from "./interfaces.js";
 import type { SignatureFormation } from "../types/annotations.js";
-import { installer } from "../inputs/runtime.js";
+import { frameInstaller, installer } from "../inputs/runtime.js";
 import { CallableOrigins, resultBinding } from "../inputs/origins.js";
 import { inferredSignature, outcome, type ReturnSource } from "../types/results.js";
 import { Storage } from "../types/storage.js";
@@ -529,18 +529,31 @@ export class Headers {
         return is<CallableHeader>(header) ? header.bodyResult : null;
     }
 
-    canInstall(bindings: Bindings, id: DeclarationId): boolean {
+    private driverSignature(bindings: Bindings, id: DeclarationId): TypeId | null {
         const header = this.at(id);
-        return (
-            is<CallableHeader>(header) &&
-            header.receiver === null &&
-            header.suspension === null &&
-            bindings.typeCount(id) === 0 &&
-            bindings.quotedCount(id) === 0 &&
-            this.hasBody(bindings, id) &&
-            !this.table.open(header.signature) &&
-            installer(this.table, header.signature)
-        );
+        if (
+            !is<CallableHeader>(header) ||
+            header.receiver !== null ||
+            header.external !== null ||
+            header.suspension !== null ||
+            bindings.typeCount(id) !== 0 ||
+            bindings.quotedCount(id) !== 0 ||
+            !this.hasBody(bindings, id) ||
+            this.table.open(header.signature)
+        ) {
+            return null;
+        }
+        return header.signature;
+    }
+
+    canInstall(bindings: Bindings, id: DeclarationId): boolean {
+        const signature = this.driverSignature(bindings, id);
+        return signature !== null && installer(this.table, signature);
+    }
+
+    canFrame(bindings: Bindings, id: DeclarationId): boolean {
+        const signature = this.driverSignature(bindings, id);
+        return signature !== null && frameInstaller(this.table, signature);
     }
 
     // Whether it has a body that the program can run. A function of an interface and an external operation have none. The body in

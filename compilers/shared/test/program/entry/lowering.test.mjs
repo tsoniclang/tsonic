@@ -1,5 +1,6 @@
-import { addExecutor } from "./executor.mjs";
+import { addExecutor, addFrame, frameSource } from "./executor.mjs";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { before, test } from "node:test";
 import { compileClient, inlineDeclarations } from "../build.mjs";
 
@@ -155,6 +156,9 @@ function registeredDriver(main, options = {}) {
             api.addDriver(project, "launch", "private", "entry.ts", "startLoop");
         }
     }
+    if (!options.noFrame) {
+        addFrame(api, project);
+    }
     return api.checkSource(project);
 }
 
@@ -175,6 +179,7 @@ test("task entry requires the synchronous launcher and ordinary recursion does n
     const result = registeredDriver(source);
     assert.ok(result.program, JSON.stringify(result.issue ?? result.limit ?? result.diagnostics));
     assert.equal(api.driverState(result.program), "selected");
+    assert.equal(api.driverState(registeredDriver(source, { noFrame: true }).program), "Missing driver frame");
     assert.equal(api.driverState(registeredDriver(source, { absent: true }).program), "Missing driver start");
 });
 
@@ -630,6 +635,7 @@ function withInstallation(options = {}) {
     );
     api.addRoot(project, "app", "wait.ts");
     addExecutor(api, project);
+    addFrame(api, project);
     if (!options.missing) {
         api.addModule(project, "owner", "task.ts", Buffer.from(waitTypes + (options.install ?? installWait)));
         api.addModule(project, "owner", "index.ts", Buffer.from('export {attach as bind} from "./task.js";'));
@@ -672,6 +678,137 @@ test("a registered installer must implement the closed owned handoff even if the
             [...result.diagnostics].map(row => row.code),
             ["EXTERNAL02"],
             install,
+        );
+    }
+});
+
+function frameProgram(source, registration = frameSource, normal = false) {
+    const project = api.createProject(false);
+    api.limitSource(project, 24, 1000000, 100000, 100);
+    api.limitAnalysis(project, 128, 100000000, 1000);
+    api.limitEvaluation(project, 10000, 128, 100000);
+    api.addModule(project, "app", "entry.ts", Buffer.from(source));
+    api.addRoot(project, "app", "entry.ts");
+    addExecutor(api, project);
+    if (registration === "package") {
+        const file = new URL("../../../../../libs/common/src/tasks/frame.ts", import.meta.url);
+        api.addModule(project, "owner", "tasks/frame.ts", readFileSync(file));
+        api.addModule(project, "owner", "executor/turns.ts", Buffer.from("export type Action = () => void;"));
+        api.addModule(
+            project,
+            "owner",
+            "executor/loop.ts",
+            Buffer.from(`
+            export function enter(poll: owned<() => boolean>, end: owned<() => void>, main: boolean, independent: boolean): uint64 { return 1; }
+            export function worker(): void {}
+            export function stop(ticket: uint64): void {}
+            export function port(): uint64 { return 0; }
+            export function post(posts: uint64, ticket: uint64): void {}
+        `),
+        );
+        api.addDriver(project, "frame", "owner", "tasks/frame.ts", "frame");
+    } else if (registration !== null) {
+        addFrame(api, project, registration);
+        if (normal) api.mapModule(project, "app", "other:root", "driver", "public.ts");
+    }
+    return api.checkSource(project);
+}
+
+function selectedFrame(source, registration, normal = false) {
+    const result = frameProgram(source, registration, normal);
+    assert.ok(result.program, JSON.stringify([result.issue, result.limit, result.diagnostics]));
+    return api.rootFrame(result.program, 0);
+}
+
+test("one root entry for exposed work, none for a child's private wait or ordinary call", () => {
+    const chain = `
+        async function leaf(): Task<void> {}
+        async function mid(): Task<void> { await leaf(); }
+    `;
+    for (const root of [
+        "export async function run(): Task<void> { await mid(); }",
+        "export function run(): { job: Task<void> } { return { job: mid() }; }",
+    ]) {
+        assert.equal(selectedFrame(chain + root, null), "Missing driver frame");
+        assert.equal(selectedFrame(chain + root, frameSource), "accept");
+    }
+    for (const registration of [null, frameSource]) {
+        assert.equal(
+            selectedFrame(chain + "export function run(): void { const child = mid(); }", registration),
+            "unused",
+        );
+    }
+    const ordinary = `
+        import { admit } from "other:root";
+        export function run():void {
+            const rights = admit(():boolean|null => true, ():void => {}, false);
+            rights.stop();
+        }`;
+    assert.equal(selectedFrame(ordinary, frameSource, true), "unused");
+});
+
+test("the distributed frame body checks against the owner loop surface and returns two closed rights", () => {
+    assert.equal(selectedFrame("export async function run(): Task<void> {}", "package"), "frame");
+});
+
+test("background transfer selects the root independently of the return type", () => {
+    const source = `
+        import { attr, native } from "lang:attributes";
+        attr(native({ runtime:"task.uncaught", thread:"program", executor:"caller", requires:"nothing", reenters:true, fails:false }), { error:native({keeps:true}) });
+        export declare function uncaught(error:owned<Error>):void;
+    `;
+    for (const present of [true, false]) {
+        const project = api.createProject(false);
+        api.limitSource(project, 24, 1000000, 100000, 100);
+        api.limitAnalysis(project, 128, 100000000, 1000);
+        api.limitEvaluation(project, 10000, 128, 100000);
+        api.addModule(
+            project,
+            "app",
+            "entry.ts",
+            Buffer.from("async function work(): Task<void> {} export function run(): void { work(); }"),
+        );
+        api.addRoot(project, "app", "entry.ts");
+        addExecutor(api, project);
+        api.addModule(project, "driver", "report.ts", Buffer.from(source));
+        api.addDriver(project, "uncaught", "driver", "report.ts", "uncaught");
+        if (present) addFrame(api, project);
+        const result = api.checkSource(project);
+        assert.ok(result.program, JSON.stringify([result.issue, result.limit, result.diagnostics]));
+        assert.equal(api.rootFrame(result.program, 0), present ? "accept" : "Missing driver frame");
+    }
+});
+
+test("frame rejects an executor-dependent wake after the selected call graph closes", () => {
+    const dependent =
+        frameSource.replace("const wake: Notice = (): void => {};", "const wake: Notice = (): void => { signal(); };") +
+        `
+        import { attr, native } from "lang:attributes";
+        attr(native({thread:"any", executor:"caller", requires:"nothing", reenters:false, fails:false}));
+        declare function signal():void;
+    `;
+    assert.equal(
+        selectedFrame("export async function root(): Task<void> {}", dependent),
+        "Frame wake requires an executor",
+    );
+});
+
+test("invalid frame signatures are refused even when unused", () => {
+    for (const registration of [
+        frameSource.replace("Action & Send", "Action"),
+        frameSource.replace("Action & Send", "once<Action> & Send"),
+        frameSource.replace("owned<() => boolean | null>", "owned<() => boolean>"),
+        frameSource.replace("owned<Action>", "Action"),
+        frameSource.replaceAll("stop:", "retire:"),
+        frameSource.replace("Rights, never", "Rights, end"),
+        frameSource.replace("independent: boolean", "independent: int32"),
+        frameSource.replace("accept(", "accept<T>("),
+    ]) {
+        const result = frameProgram("export function run():void {}", registration);
+        assert.deepEqual(
+            [...result.diagnostics].map(row => row.code),
+            ["EXTERNAL02"],
+            registration,
         );
     }
 });

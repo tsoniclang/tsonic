@@ -6,16 +6,19 @@ import type { TypeId } from "../../types/rows/type-rows.js";
 export class DriverBodies implements ImplicitlyCopyable {
     readonly start: InstanceId | null;
     readonly install: InstanceId | null;
+    readonly frame: InstanceId | null;
 
-    constructor(start: InstanceId | null, install: InstanceId | null) {
+    constructor(start: InstanceId | null, install: InstanceId | null, frame: InstanceId | null) {
         this.start = start;
         this.install = install;
+        this.frame = frame;
     }
 }
 
 export class Driver implements ImplicitlyCopyable {
     readonly start: InstanceId | null;
     readonly install: InstanceId | null;
+    readonly frame: InstanceId | null;
     readonly executor: TypeId | null;
     readonly uncaught: ExternalId | null;
     readonly host: ExternalId | null;
@@ -30,6 +33,7 @@ export class Driver implements ImplicitlyCopyable {
     ) {
         this.start = bodies.start;
         this.install = bodies.install;
+        this.frame = bodies.frame;
         this.executor = executor;
         this.uncaught = uncaught;
         this.host = host;
@@ -37,7 +41,7 @@ export class Driver implements ImplicitlyCopyable {
     }
 }
 
-export const noDriver = new Driver(new DriverBodies(null, null), null, null, null, null);
+export const noDriver = new Driver(new DriverBodies(null, null, null), null, null, null, null);
 
 export class EntryPoints implements ImplicitlyCopyable {
     readonly main: InstanceId | null;
@@ -57,6 +61,7 @@ export function validDriverIds(driver: Driver, instances: uint32, externals: uin
     return (
         (driver.start === null || driver.start.position < instances) &&
         (driver.install === null || driver.install.position < instances) &&
+        (driver.frame === null || driver.frame.position < instances) &&
         (driver.executor === null || driver.executor.position < types) &&
         externalInRange(driver.uncaught, externals) &&
         externalInRange(driver.host, externals) &&
