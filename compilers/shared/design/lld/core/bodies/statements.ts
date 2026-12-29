@@ -188,13 +188,7 @@ export class Update<U> {
     /** [lld] Write of the computed value. */
     readonly install: Point;
 
-    constructor(
-        place: owned<U>,
-        old: Point,
-        right: owned<U>,
-        operation: NumericOperation,
-        points: UpdatePoints,
-    ) {
+    constructor(place: owned<U>, old: Point, right: owned<U>, operation: NumericOperation, points: UpdatePoints) {
         design();
     }
 }
