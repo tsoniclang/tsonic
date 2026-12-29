@@ -147,7 +147,7 @@ export function projection(symbols: Symbols, base: string, value: Reference): st
             name += "." + symbols.member(member.product, member.position);
             continue;
         }
-        name += "." + member.name;
+        name += member.name === "cell" ? ".Value" : "." + member.name;
         const position = member.position;
         if (position !== null) {
             name += `${position}`;
@@ -222,9 +222,8 @@ export function invocation(symbols: Symbols, value: Invoke, entry: string): stri
 
 export function machine(symbols: Symbols, value: MachineUnit, site: string, kept: boolean): string {
     let args: string[] = [];
-    const field = kept && value.method.owner === "Interior" && value.method.name === "Value";
     for (const arg of value.arguments) {
-        args.push(field && is<Reference>(arg) ? retainedPlace(symbols, arg) : operand(symbols, arg));
+        args.push(operand(symbols, arg));
     }
     return machineCall(symbols.executor, value, args, site, kept);
 }

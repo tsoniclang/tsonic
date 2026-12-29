@@ -5,7 +5,7 @@ import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { temporaryDirectory } from "../support/temporary.mjs";
 import { join, resolve } from "node:path";
 import test from "node:test";
-import { application } from "../support/project.mjs";
+import { application, sdkTargets } from "../support/project.mjs";
 
 function command(cwd, action, expected = 0) {
     const entry = resolve(process.env.TSONIC_CSHARP_COMMAND);
@@ -40,7 +40,7 @@ function run(cwd, caller) {
 using Api = ${owner};
 ${typeof caller === "function" ? caller(manifest) : caller}`,
     );
-    const report = execFileSync("dotnet", ["run", "--project", "Example.csproj", "-c", "Release"], {
+    const report = execFileSync("dotnet", ["run", "--project", "Example.csproj", "-c", "Release", ...sdkTargets(cwd)], {
         cwd,
         timeout: 90000,
         encoding: "utf8",
@@ -252,7 +252,8 @@ export function read(x:Resource):int32 { return x.payload.n; }`,
     writeFileSync(
         join(cwd, "src/Counter.ts"),
         `import { attr, native } from "lang:attributes";
-attr(native({thread:"any", requires:"nothing", fails:false}));
+import { Counter as ProviderApi } from "./Counter.cs";
+attr(native({binds:ProviderApi.mark,thread:"any", requires:"nothing", fails:false}));
 export declare function mark():void;`,
     );
     writeFileSync(
@@ -388,9 +389,10 @@ export function fail(t:owned<Token<int32>>):void { throw new Error("failure mark
     writeFileSync(
         join(cwd, "src/Events.ts"),
         `import { attr, native } from "lang:attributes";
-attr(native({thread:"any", requires:"nothing", fails:false}));
+import { Events as Api } from "./Events.cs";
+attr(native({binds:Api.mark,thread:"any", requires:"nothing", fails:false}));
 export declare function mark():void;
-attr(native({thread:"any", requires:"nothing", fails:false}));
+attr(native({binds:Api.pause,thread:"any", requires:"nothing", fails:false}));
 export declare function pause():void;`,
     );
     writeFileSync(
@@ -652,7 +654,8 @@ test("public ref arguments keep their original field and array element through c
     writeFileSync(
         join(cwd, "src/Events.ts"),
         `import { attr, native } from "lang:attributes";
-attr(native({thread:"any", requires:"nothing", fails:false}));
+import { Events as ProviderApi } from "./Events.cs";
+attr(native({binds:ProviderApi.pause,thread:"any", requires:"nothing", fails:false}));
 export declare function pause():void;`,
     );
     writeFileSync(join(cwd, "src/Events.cs"), locations.provider);
@@ -699,7 +702,7 @@ test("changing just an empty exit's destination breaks the client trace", () => 
         break;
     }
     assert.ok(changed, "missing explicit continue");
-    const wrong = spawnSync("dotnet", ["run", "--project", "Example.csproj", "-c", "Release"], {
+    const wrong = spawnSync("dotnet", ["run", "--project", "Example.csproj", "-c", "Release", ...sdkTargets(cwd)], {
         cwd,
         timeout: 90000,
         encoding: "utf8",
@@ -730,17 +733,20 @@ export declare class Holder<T> { private data: T[]; }`,
         );
     for (const name of ["discarded", "reach"]) {
         select(name);
-        assert.match(
-            command(cwd, "build", 1),
-            /edge\.ts:1:.*CSHARP_LINK.*edge\.cs for Holder\. Add the matching native source/,
-        );
+        assert.match(command(cwd, "build", 1), /CSHARP_LINK.*No native binding for Holder.*\.cs file explicitly/);
     }
     writeFileSync(
         join(cwd, "src/edge.cs"),
         "namespace ProbeLibrary; public static class edge { public sealed class Holder<T> : System.IDisposable { public void Dispose() {} } }",
     );
-    assert.match(command(cwd, "build", 1), /edge\.ts:1:.*CSHARP_LINK.*edge\.cs.*name in package\.json/);
-    writeFileSync(join(cwd, "package.json"), JSON.stringify({ name: "ProbeLibrary" }));
+    assert.match(command(cwd, "build", 1), /CSHARP_LINK.*No native binding for Holder.*\.cs file explicitly/);
+    writeFileSync(
+        join(cwd, "src/edge.ts"),
+        `import { attr, native } from "lang:attributes";
+import { edge_Holder as NativeHolder } from "./edge.cs";
+attr(native({binds:NativeHolder,category:"owner",release:"platform"}));
+export declare class Holder<T> { private data: T[]; }`,
+    );
     // Binding succeeds now. Only the public signature exposes the opaque type.
     select("discarded");
     assert.match(command(cwd, "build", 1), /CSHARP_EXPORT.*discarded.*parameter x.*Holder/);
