@@ -71,8 +71,13 @@ export class StorageUses {
         design();
     }
 
-    /** [lld] Whether a whole replacement through a loan requires this binding's address. */
+    /** [lld] Preserve a whole replacement location or the original backing of a stored scalar loan. */
     requiresAddress(node: uint32): boolean {
+        design();
+    }
+
+    /** [lld] A selected field or closure store can retain the loan supplied by this node. */
+    storedLoan(node: uint32): boolean {
         design();
     }
 
@@ -88,7 +93,7 @@ export class StorageUses {
  * without insertion need not change length. Mark read formals by body and
  * final group after joining owners. A read view does not join unrelated callers.
  *
- * Keep three independent requirements per node. Start from LoanFlow.replaced
+ * Keep four independent requirements per node. Start from LoanFlow.replaced
  * and each mutable external input's effective writes on success and failure,
  * including defaults. Follow the selected receiver, input and supplier
  * edges. Include later writes through a loan returned or retained by the
@@ -111,9 +116,26 @@ export class StorageUses {
  * along that input path. Carry each
  * requirement back through transfers and reborrows of the same whole
  * referent. Use LentPlace.whole, including an arm selected by narrowing.
- * Stop at proper projections and the common outside node. Identity,
- * retention, lexical capture and suspension alone impose no address.
+ * Stop at proper projections and the common outside node. Lexical
+ * capture of a binding and suspension alone impose no address.
  * A write through a projected loan does not replace its containing binding.
+ *
+ * Mark loans stored in fields or closure environments, even when the
+ * holder is local. Follow the selected loan flow back to supplying
+ * inputs through transfers, reborrows, constructors, receivers and
+ * direct or indirect calls. Include retention allowed by an external
+ * contract. Preserve the source of each loan across calls and results.
+ * Never connect unrelated inputs via a common outside node. Passing a
+ * loan, reading or changing its contents or copying the referent into
+ * a field does not by itself store the loan. Decide this independently
+ * of escape from the current body and whole replacement.
+ *
+ * Preserve the location of a scalar lent to a keyed field even if
+ * every selected use excludes replacement. Carry the address requirement
+ * through the same whole-referent edges to the supplying owner, including
+ * the actual behind a constructor argument. Keep a projected loan's
+ * backing at its own place. Never promote it to whole replacement or
+ * require the containing binding's address on that account.
  *
  * Seed lasting projections from returned, captured, suspended and escaping
  * views and uses requiring a stable element address. Follow the selected

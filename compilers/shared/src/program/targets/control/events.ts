@@ -279,12 +279,20 @@ export type Arrival = Point | CatchAt | FinalizeAt | Finish;
 
 export class Waiting {
     readonly protect: Point;
+    readonly entry: uint32;
     readonly pending: Pending;
     readonly resume: List<Arrival>;
     readonly closing: List<Point>;
 
-    constructor(protect: Point, pending: Pending, resume: owned<List<Arrival>>, closing: owned<List<Point>>) {
+    constructor(
+        protect: Point,
+        entry: uint32,
+        pending: Pending,
+        resume: owned<List<Arrival>>,
+        closing: owned<List<Point>>,
+    ) {
         this.protect = protect;
+        this.entry = entry;
         this.pending = pending;
         this.resume = move(resume);
         this.closing = move(closing);
@@ -602,6 +610,7 @@ function sameContext(left: Context, right: Context): boolean {
         const a = rowAt(left.waiting, i);
         const b = rowAt(right.waiting, i);
         if (
+            a.entry !== b.entry ||
             !samePoint(a.protect, b.protect) ||
             !samePending(a.pending, b.pending) ||
             !sameArrivals(a.resume, b.resume) ||

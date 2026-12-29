@@ -257,8 +257,12 @@ export class Observations {
      * along a retained loan's path from the originating binding through
      * forwarded parameters and stored loans. Read the closed selection
      * result for both sides of each boundary, including indirect calls
-     * and the default effects of external inputs. Retention alone imposes
-     * no address when all subsequent uses exclude whole replacement.
+     * and the default effects of external inputs. Read the address fact
+     * independently of replacement, including the original location of
+     * a scalar lent to a keyed field.
+     * Publish StorageUses.storedLoan on loan inputs, including receivers.
+     * Read it for the supplying input's node, independently of whether
+     * this body captures the input binding or lets the loan escape.
      * Use occupancy evidence and exact live parts for conditional and partial.
      * For replacesInput propagate LoanFlow.replaced to the mutable inputs
      * along selected paths preserving the whole referent, including reborrows,
