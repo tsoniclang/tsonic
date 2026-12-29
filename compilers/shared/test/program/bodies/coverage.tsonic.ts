@@ -1,0 +1,182 @@
+import { Id } from "../../../src/base/identity/id.js";
+import type { IdList } from "../../../src/base/identity/list.js";
+import { zeros } from "../../../src/base/identity/uint32-vector.js";
+import type { Body } from "../../../src/core/bodies/body.js";
+import { Call } from "../../../src/core/bodies/expressions.js";
+import type { Site } from "../../../src/core/bodies/links.js";
+import { Sequence } from "../../../src/core/bodies/statements.js";
+import {
+    ExpressionRef,
+    Handoff,
+    Invoke,
+    type Occurrence,
+    type Point,
+    StatementRef,
+} from "../../../src/core/bodies/structure.js";
+import type { InstanceKey } from "../../../src/core/storage/key.js";
+import { type borrow, Error, is, move, type mut, type uint32 } from "../../../src/platform/core.js";
+import { appendRow, createList, type List, rowAt, rowCount } from "../../../src/platform/list.js";
+import type { BodyList } from "../../../src/program/rows/body-list.js";
+import type { KernelInstance } from "../../../src/program/rows/kernels.js";
+import type { Facts } from "../../../src/program/targets/selection/facts.js";
+import type { Assembly, Program } from "../../../src/program/rows/program.js";
+import {
+    Device,
+    type Domain,
+    Host,
+    type Invocation,
+    type SelectedBody,
+} from "../../../src/program/targets/control/bodies.js";
+import { type Event, Outcomes, type Use } from "../../../src/program/targets/control/events.js";
+import {
+    ById,
+    type Choice,
+    type Entry,
+    select,
+    type Selection,
+    SelectionIssue,
+} from "../../../src/program/targets/control/select.js";
+import { phaseName } from "./phase.tsonic.js";
+import { Projections } from "./projection.tsonic.js";
+
+// This crossing test can see the sealed proof and the independently published
+// body. The writer-side executor must only use the latter.
+function events(site: Site, expected: Occurrence, rows: List<Event>): void {
+    if (rowCount(site.phases) !== rowCount(rows)) {
+        throw new Error("Changed phase count during publication");
+    }
+    for (let i: uint32 = 0; i < rowCount(rows); i += 1) {
+        const event = rowAt(rows, i);
+        if (phaseName(event.phase) !== phaseName(rowAt(site.phases, i))) {
+            throw new Error("Changed phase during publication");
+        }
+        if (!is<Outcomes>(event.outcomes) && rowCount(event.outcomes) < 2) {
+            throw new Error("Event needs a single outcome or multiple contexts");
+        }
+        const point = event.point;
+        const node = point.node;
+        if (
+            node.owner.serial !== expected.owner.serial ||
+            node.position !== expected.position ||
+            is<StatementRef>(node) !== is<StatementRef>(expected) ||
+            point.phase !== i
+        ) {
+            throw new Error("Event at the wrong occurrence or phase");
+        }
+    }
+}
+
+function ownPoint(ref: ExpressionRef, point: Point): void {
+    const node = point.node;
+    if (!is<ExpressionRef>(node) || node.owner.serial !== ref.owner.serial || node.position !== ref.position) {
+        throw new Error("Call phase on a different occurrence");
+    }
+}
+
+function compare(code: Body, body: SelectedBody): void {
+    const rows = code.structure();
+    if (body.owner.serial === rows.owner.serial || body.root.position !== rows.root.position) {
+        throw new Error("Selection reused a closed owner or changed the root");
+    }
+    if (!is<Sequence>(body.statement(body.root).kind)) {
+        throw new Error("Selected root is not a sequence");
+    }
+    if (rowCount(rows.links) !== code.operationCount() || rowCount(rows.bindings) !== code.slotCount()) {
+        throw new Error("Closed structure does not cover all operations and slots");
+    }
+    for (let i: uint32 = 0; i < rowCount(rows.statements); i += 1) {
+        const ref = new StatementRef(body.owner, i);
+        events(rowAt(rows.statements, i).site, ref, body.statement(ref).events);
+    }
+    for (let i: uint32 = 0; i < rowCount(rows.expressions); i += 1) {
+        const ref = new ExpressionRef(body.owner, i);
+        const original = rowAt(rows.expressions, i);
+        const actual = body.expression(ref);
+        if (!original.type.same(actual.type)) {
+            throw new Error("Selected expression changed its closed type");
+        }
+        events(original.site, ref, actual.events);
+        if (is<Call<Use, Invocation>>(actual.kind)) {
+            const handoff = actual.kind.handoff;
+            const invoke = actual.kind.invoke;
+            ownPoint(ref, handoff);
+            ownPoint(ref, invoke);
+            if (
+                !is<Handoff>(rowAt(actual.events, handoff.phase).phase) ||
+                !is<Invoke>(rowAt(actual.events, invoke.phase).phase)
+            ) {
+                throw new Error("Call handoff or invocation points at a different phase");
+            }
+        }
+    }
+}
+
+class Reading {
+    readonly number: uint32;
+    readonly device: boolean;
+    readonly stamp: uint32;
+    readonly scopes: uint32;
+    readonly projections: Projections;
+
+    constructor(program: Program, selected: Selection, number: uint32, domain: Domain) {
+        const body = selected.body(number, domain);
+        const id = body.id;
+        const list: borrow<BodyList> = selected.facts.bodies;
+        const at = is<Id<InstanceKey>>(id) ? list.instance(id) : list.closure(id);
+        if (at !== number || is<Device>(body.domain) !== is<Device>(domain)) {
+            throw new Error("Selection returned a different body or domain");
+        }
+        if (selected.body(number, domain).owner.serial !== body.owner.serial) {
+            throw new Error("Repeated body read changed its stamp");
+        }
+        const code: borrow<Body> = list.code(program, number).body;
+        compare(code, body);
+        this.number = number;
+        this.device = is<Device>(domain);
+        this.stamp = body.owner.serial;
+        this.scopes = code.scopeCount();
+        this.projections = new Projections(body, code.slotCount(), code.scopeCount());
+    }
+}
+
+export function libraryEntries(assembly: Assembly): uint32 | null {
+    return assembly.program.main === null ? assembly.program.entries() : null;
+}
+
+// Select each library entry by identity. Equal exported names in different
+// modules and overloads cannot hide an entry or cause a repeated name issue.
+export function readings(assembly: mut<Assembly>, root: uint32 | null): List<Reading> {
+    let choices = createList<Choice>();
+    if (root !== null) {
+        appendRow<Choice>(choices, new ById(new Id<Entry>(root)));
+    }
+    const selected = select(assembly, choices);
+    if (is<SelectionIssue>(selected)) {
+        throw new Error(selected.reason);
+    }
+    const facts: borrow<Facts> = selected.facts;
+    if (rowCount(facts.entries) !== 1) {
+        throw new Error("Expected one root");
+    }
+    const instance = rowAt(facts.entries, 0).instance;
+    const wanted = root === null ? assembly.program.main : assembly.program.entry(root).instance;
+    if (wanted === null || !instance.same(wanted) || !facts.index.body(facts.bodies.instance(instance))) {
+        throw new Error("Selection omitted the requested entry body");
+    }
+    let result = createList<Reading>();
+    for (let i: uint32 = 0; i < facts.bodies.count; i += 1) {
+        if (facts.index.body(i)) {
+            appendRow(result, new Reading(assembly.program, selected, i, new Host()));
+        }
+    }
+    const devices: borrow<IdList<KernelInstance>> = facts.kernels.devices;
+    let seen = zeros(facts.bodies.count);
+    for (let i: uint32 = 0; i < devices.count(); i += 1) {
+        const number = rowAt(assembly.program.kernels.devices, devices.at(i).position).body;
+        if (seen.at(number) === 0) {
+            seen.replace(number, 1);
+            appendRow(result, new Reading(assembly.program, selected, number, new Device()));
+        }
+    }
+    return move(result);
+}
