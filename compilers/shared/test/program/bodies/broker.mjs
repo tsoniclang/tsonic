@@ -175,6 +175,13 @@ function selectedRoutes(api, body) {
     // same point but owe different continuations.
     const enter = finalizerRow.events[finalizer.enter.phase];
     const finish = finalizerRow.events[finalizer.fallthrough.phase];
+    // All waits enter alike. Only the failed wait still owes both
+    // outer ends on resumption. The two normal exits share local work.
+    assert.deepEqual(api.nativeGroups(cleanup, enter), [{ representative: 0, indices: [0, 1, 2] }]);
+    assert.deepEqual(api.nativeGroups(cleanup, finish), [
+        { representative: 0, indices: [0, 2] },
+        { representative: 1, indices: [1] },
+    ]);
     const indices = new Set();
     for (const [i, row] of contexts(finalizerRow, finalizer.enter).entries()) {
         const active = api.eventAt(enter, i).context;
@@ -197,6 +204,9 @@ function selectedRoutes(api, body) {
     assert.equal(completed.length, 1);
     assert.ok(completed[0].completed.value.transfer.crossed.length > 0);
     const traversal = finalizer.children.map(statement).find(row => api.variantStatement(row.kind) === "Traversal");
+    const testEvent = traversal.events.find(event => api.phaseName(event.phase) === "Test");
+    assert.ok(testEvent);
+    assert.deepEqual(api.nativeGroups(cleanup, testEvent), [{ representative: 0, indices: [0, 1, 2] }]);
     const notify = statement(statement(traversal.kind.value.body).kind.value.children[0]);
     const branch = declarations.find(row => api.variantStatement(row.kind) === "Branch").kind.value;
     const posts = expression(expression(branch.test).kind.value.right).kind.value.left;

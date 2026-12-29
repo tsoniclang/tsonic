@@ -1,4 +1,6 @@
-import { BindingRef, type ScopeRef } from "../../../src/core/bodies/structure.js";
+import { zeros } from "../../../src/base/identity/uint32-vector.js";
+import type { Body } from "../../../src/core/bodies/body.js";
+import { BindingRef, ExpressionRef, StatementRef, type ScopeRef } from "../../../src/core/bodies/structure.js";
 import { type borrow, Error, is, move, type uint32 } from "../../../src/platform/core.js";
 import { appendRow, createList, type List, rowAt, rowCount } from "../../../src/platform/list.js";
 import type { SelectedBody } from "../../../src/program/targets/control/bodies.js";
@@ -18,7 +20,14 @@ import {
     StepRef,
     type Work,
 } from "../../../src/program/targets/control/cleanup.js";
-import { type Change, type Departure, EntryKey, type Guard } from "../../../src/program/targets/control/events.js";
+import {
+    type Change,
+    type Departure,
+    EntryKey,
+    type Event,
+    Outcomes,
+    type Guard,
+} from "../../../src/program/targets/control/events.js";
 
 // The denominator contains only lexical regions. Count local stores independently,
 // even when the store and an ordered exit are in the same lexical scope.
@@ -297,16 +306,62 @@ function sameScope(a: ScopeRef | null, b: ScopeRef | null): boolean {
     return a === null ? b === null : b !== null && a.position === b.position;
 }
 
+function partition(plan: Cleanup, events: List<Event>): void {
+    for (let i: uint32 = 0; i < rowCount(events); i += 1) {
+        const event = rowAt(events, i);
+        const rows: borrow<Outcomes | List<Outcomes>> = event.outcomes;
+        const count: uint32 = is<Outcomes>(rows) ? 1 : rowCount(rows);
+        let seen = zeros(count);
+        let total: uint32 = 0;
+        const groups = plan.nativeGroups(event);
+        for (let j: uint32 = 0; j < rowCount(groups); j += 1) {
+            const group = rowAt(groups, j);
+            if (
+                rowCount(group.indices) === 0 ||
+                rowAt(group.indices, 0) !== group.representative ||
+                (j > 0 && rowAt(groups, j - 1).representative >= group.representative)
+            ) {
+                throw new Error("Invalid native group representative");
+            }
+            for (let k: uint32 = 0; k < rowCount(group.indices); k += 1) {
+                const index = rowAt(group.indices, k);
+                if (index >= count || seen.at(index) !== 0 || (k > 0 && rowAt(group.indices, k - 1) >= index)) {
+                    throw new Error("Invalid native group member");
+                }
+                seen.replace(index, 1);
+                total += 1;
+            }
+        }
+        if (total !== count) {
+            throw new Error("Native projection lost an event row");
+        }
+    }
+}
+
+function partitions(body: SelectedBody, code: Body, cleanup: Cleanup): void {
+    const tree = code.structure();
+    for (let i: uint32 = 0; i < rowCount(tree.statements); i += 1) {
+        partition(cleanup, body.statement(new StatementRef(body.owner, i)).events);
+    }
+    for (let i: uint32 = 0; i < rowCount(tree.expressions); i += 1) {
+        partition(cleanup, body.expression(new ExpressionRef(body.owner, i)).events);
+    }
+}
+
 export class Projections {
     readonly none: Counts;
     readonly all: Counts;
 
-    constructor(body: SelectedBody, slots: uint32, scopes: uint32) {
+    constructor(body: SelectedBody, code: Body) {
+        const slots = code.slotCount();
+        const scopes = code.scopeCount();
         const empty = body.cleanup(createList<BindingRef>());
         if (rowCount(body.bindings) !== slots + rowCount(body.signature.implicit)) {
             throw new Error("Selected binding inventory disagrees with verified and implicit homes");
         }
         const full = body.cleanup(allBindings(body));
+        partitions(body, code, empty);
+        partitions(body, code, full);
         if (empty.owner.serial !== body.owner.serial || full.owner.serial !== body.owner.serial) {
             throw new Error("Projection has a foreign owner");
         }

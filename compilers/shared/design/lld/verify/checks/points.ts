@@ -18,6 +18,9 @@ import type { Verified } from "../../core/bodies/verified.js";
  * in ordinal order against the proof block, operand and successor it must have.
  * Check tests and skipped children on their own edges, acquisition before each
  * install, the completed argument prefix on failure and all takes at handoff.
+ * Match Coalesce.acquire to the present arm's own Acquire after the
+ * decision. Null requires no such acquisition. Reject a point on the
+ * fallback, on another occurrence or at a different phase.
  * Each Start and its Background proof correspond one to one at the handoff
  * of the completed call result. Reject a missing or misplaced transfer,
  * a cleared background mode or a different slot. An ordinary discarded

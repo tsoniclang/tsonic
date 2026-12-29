@@ -857,6 +857,7 @@ export class Observations {
                 state.captured,
                 state.changed,
                 replaces,
+                is<InputSlot>(row.role) && !row.content.owned() && storage.storedLoan(node),
             );
             const lifetime = new Lifetime(
                 state.conditional,
@@ -889,7 +890,7 @@ export class Observations {
             const root = rowAt(tree.statements, tree.root.position);
             const scope = new ScopeRef(this.owner, this.homes.scopes.at(this.code.body.rootScope.position) - 1);
             const source = new DeclarationSite(siteOf(this.program, root.site.origin), null, null, scope, null);
-            const sharing = new Sharing(true, false, false, false, false);
+            const sharing = new Sharing(true, false, false, false, false, false);
             const lifetime = new Lifetime(false, false, this.code.frameRowCount() !== 0, false, false);
             const required = new Storage(sharing, lifetime, createList<Support>(), null, false);
             appendRow(result, new Binding(source, executor, readPassing, false, move(required)));

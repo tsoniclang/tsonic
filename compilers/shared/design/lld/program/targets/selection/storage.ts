@@ -5,6 +5,12 @@
  * A loan into a producer needs general storage on both sides. Inputs exposed
  * through entries, function values or interface slots, and inputs supplied
  * without a storage slot, cannot assume a private caller representation.
+ * For a stored loan use the selected graph's field and environment
+ * destinations. Carry the mark towards origins, including projection
+ * and result paths. Isolate the outside node in both directions. At
+ * external calls connect each returned loan only to its declared
+ * sources. A loan carried in the returned value already has storage.
+ * The whole-place restriction applies to replacement alone.
  * Excludes: Choosing a native representation
  */
 

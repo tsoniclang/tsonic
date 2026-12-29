@@ -186,8 +186,10 @@ export class ShortCircuit<U> {
 export class Coalesce<U> {
     readonly left: origins<U, left>;
     readonly fallback: origins<U, fallback>;
+    readonly acquire: Point | null;
 
-    constructor(left: owned<U>, fallback: owned<U>) {
+    constructor(left: owned<U>, fallback: owned<U>, acquire: Point | null) {
+        this.acquire = acquire;
         this.left = move(left);
         this.fallback = move(fallback);
     }

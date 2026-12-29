@@ -6,6 +6,7 @@ import { Arena } from "../../base/identity/arena.js";
 import { IdList } from "../../base/identity/list.js";
 import { Id } from "../../base/identity/id.js";
 import { Slot } from "../../core/storage/slot.js";
+import type { Point } from "../../core/bodies/structure.js";
 import type { Block } from "../../core/storage/block.js";
 import type { Taken } from "../../core/storage/place.js";
 import { Error, is, move, type ImplicitlyCopyable, type mut } from "../../platform/core.js";
@@ -96,13 +97,15 @@ export class Arm implements ImplicitlyCopyable {
     readonly visit: Visit;
     readonly fork: Fork;
     readonly yes: Block | null;
+    readonly acquire: Point | null;
     readonly selection: Selection | null;
 
-    constructor(visit: Visit, fork: Fork, yes: Block | null, selection: Selection | null) {
+    constructor(visit: Visit, fork: Fork, yes: Block | null, selection: Selection | null, acquire: Point | null) {
         this.selection = selection;
         this.visit = visit;
         this.fork = fork;
         this.yes = yes;
+        this.acquire = acquire;
     }
 }
 

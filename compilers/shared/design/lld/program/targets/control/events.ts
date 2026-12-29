@@ -690,9 +690,11 @@ export class Event {
     /** [lld]
      * True only at a reachable finalizer fallthrough with at least one
      * completion, exactly when every completed outcome simply resumes its
-     * own waiting transfer unchanged. No extra end, install, guard change
-     * or other work may intervene. Preserve the individual outcomes. A
-     * native finally can end here without choosing a representative context.
+     * own waiting transfer unchanged. No extra end, install or guard
+     * change may intervene before ResumeWaiting. The resumed transfer
+     * can still owe cleanup. Execute completed.entry through its effective
+     * successors before letting a native finally resume the pending exit.
+     * Preserve each original row even when its work can be shared.
      */
     readonly resumesWaiting: boolean;
     /** [lld] Exact bound operands and policy, another selected fault, or no check. */
@@ -872,5 +874,15 @@ export function samePoint(left: Point, right: Point): boolean {
  * checks crossed scopes and residual work separately.
  */
 export function sameContinuation(left: Departure, right: Departure): boolean {
+    design();
+}
+
+/** [lld]
+ * Compare a local transfer relative to each original event row.
+ * A preserved incoming wait stays with its row. Require the same
+ * pending work, closing path, local arrival and nested entries.
+ * A changed wait needs the full sameContinuation comparison.
+ */
+export function sameLocalTransfer(left: Departure, right: Departure, a: Context, b: Context): boolean {
     design();
 }

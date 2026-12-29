@@ -65,6 +65,9 @@ export class PointUses {
      * exclude the length probe before the bound check. Exclude loans
      * of the already acquired temporary on delivery. Reject a missing,
      * foreign, duplicate or unbacked acquisition before selecting any use.
+     * Require the present acquisition of Coalesce on the join itself.
+     * Account for each Acquire at its operation or at the original take
+     * of an operand, even when its proof use is at a later phase.
      * When a statement saves a predicate across its evaluation scope,
      * require its take to name the exact installation that supplies the
      * decision. A direct predicate transfers at the decision itself.
