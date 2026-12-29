@@ -1841,15 +1841,17 @@ where all such classes remain nominal.
 
 Files below are relative to `common/src`. The Rust service producer
 uses the same owners as Rust callers. Its platform exposes individual
-OS operations. The managed and Mojo clients can instead call the
-assembled service through the ordinary re-export.
+OS operations. The C# and Mojo clients call the assembled service through an
+ordinary re-export or a forwarding function. Part 13 F2 always follows
+a re-export. Under F1 and F2 a target with its own file skips the
+ordinary function body and the imports used only there.
 
 | Ordinary file and operation | Rust file and reason for the difference |
 | --- | --- |
 | `child_process/system.ts` forwards launch, signal and reap. | `child_process/system.rust.ts` combines the Rust provider’s PID, separate pipe files and exit monitor. Serialize status collection and signalling, reap an abandoned PID once, and expose the files before endpoint adoption for the service. |
 | `fs/source.ts` forwards watch creation and polling. | `fs/source.rust.ts` owns the notification file, subscriptions, paths and pending removals. The Rust provider returns individual inotify or kqueue events. Track reused identifiers, scan changed directories and translate events to relative names under the watch lock. |
 | `os/host.ts` forwards VM, CPU and interface samples. | `os/host.rust.ts` keeps one Mach host port per process for the Rust sampling calls. The Rust interface walker yields an address at a time. Assign one index to each interface name in that snapshot. |
-| `process/host.ts` forwards mask access and signal subscription and release. | `process/host.rust.ts` serializes process-wide mask changes and reads Linux status without changing the mask. The Rust provider exposes signal slots and raw files. Keep the slots alive across handler restoration and return a descriptor for the service or an endpoint for local callers. |
+| `process/host.ts` defines three functions. Each calls the matching operation in `platform:process` for mask access, signal subscription or release. Rust lacks those three exports. | `process/host.rust.ts` serializes process-wide mask changes and reads Linux status without changing the mask. The Rust provider exposes signal slots and raw files. Keep the slots alive across handler restoration and return a descriptor for the service or an endpoint for local callers. |
 | `collections/seed.ts` uses a fixed seed and scalar iteration during evaluation. | `collections/seed.rust.ts` obtains a process seed from the Rust host and delegates mixing to the shared block reader over UTF-8 bytes. Evaluation has no host randomness. |
 | `text/units.ts` walks scalar boundaries using UTF-16 source units in evaluation. | `text/units.rust.ts` re-exports native access, slicing and scalar construction and selects UTF-8 byte offsets because Rust strings use UTF-8. |
 
@@ -1857,9 +1859,11 @@ For process masks and signals, machine samples, child processes and
 filesystem watches, the C# and Mojo callers import one relative owner.
 Record both targets and that exact relative path in each demand. Resolve
 the path from the consumer within the same package src tree. Select the
-target file when present, otherwise the ordinary file. Require one
-named re-export from the requested platform module and the same value
-name. Other type exports in that list provide no call evidence. A bad
+target file when present, otherwise the ordinary file. Require either one
+named re-export of the same value name, if every selected target declares
+it, or one exported function whose body is only the call of that operation.
+Such a function is the call that the demand names. Type exports provide
+no call evidence. A bad
 target file cannot fall through to the default.
 
 For Rust, record the calls in the selected owner and the service bridge
