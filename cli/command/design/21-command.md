@@ -282,8 +282,10 @@ An ordinary source reference requires a typed description.
 
 **Source types for native readers.** In `configure` call `plan.sourceType(wrapper, key, specifier, exported)`.
 The target chooses a distinct key for each request. Resolve the ordinary package import from the installed
-wrapper and collect its source and dependencies exactly as for a driver. A missing wrapper or module gives
-FILE05 before description. Neither register a driver nor add any entry or application mapping.
+wrapper. After adding its source, call `includeModule(project, instance, module)` before
+the first question. Discover its imports and re-exports in that installation in the ordinary
+source rounds, including dependencies in other packages. A missing wrapper or module gives
+FILE05 before description. This request creates no driver, entry or application mapping.
 
 In `describe`, `question.sourceType(key)` gives `instance`, `module` and `exported` for the requested binding.
 Pass those fields to `answer.referSource(local, instance, module, exported)` in the native module's description.

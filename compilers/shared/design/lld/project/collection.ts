@@ -1,6 +1,9 @@
 /** [lld]
  * Owns: the stage: admission, closure, state, the outcome that it ends with
  * Data and work: Pass the newly admitted package settings to discovery before it reaches the files of this round
+ * Begin public roots once. Feed newly admitted private modules to Discovery.include
+ * for ordinary dependency discovery without a public entry, including source types
+ * requested before the target supplies its descriptions.
  * Excludes: the names of a request
  */
 

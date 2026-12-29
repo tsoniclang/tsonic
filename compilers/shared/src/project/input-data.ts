@@ -223,6 +223,7 @@ export class ProjectInput {
     limits: InputLimits;
     inputs: List<SourceInput>;
     roots: List<ModuleKey>;
+    includes: List<ModuleKey>;
     drivers: List<DriverInput>;
     mappings: List<Route>;
     restrictions: List<ModuleKey>;
@@ -246,6 +247,7 @@ export class ProjectInput {
         this.limits = new InputLimits();
         this.inputs = createList<SourceInput>();
         this.roots = createList<ModuleKey>();
+        this.includes = createList<ModuleKey>();
         this.drivers = createList<DriverInput>();
         this.mappings = createList<Route>();
         this.restrictions = createList<ModuleKey>();
@@ -296,6 +298,12 @@ export class ProjectInput {
         this.fixed("root");
         this.source("root");
         appendRow(this.roots, key);
+    }
+
+    include(this: mut<ProjectInput>, key: ModuleKey): void {
+        this.fixed("include");
+        this.source("include");
+        appendRow(this.includes, key);
     }
 
     driver(this: mut<ProjectInput>, input: DriverInput): void {

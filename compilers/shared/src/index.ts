@@ -104,6 +104,11 @@ export function addRoot(project: mut<SourceProject>, instance: string, module: s
     project.input.root(new ModuleKey(instance, module, 0));
 }
 
+// A native reader needs this source before it can describe its own types.
+export function includeModule(project: mut<SourceProject>, instance: string, module: string): void {
+    project.input.include(new ModuleKey(instance, module, 0));
+}
+
 // Driver inputs do not add user-visible entries.
 export function addDriver(
     project: mut<SourceProject>,
