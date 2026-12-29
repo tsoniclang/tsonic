@@ -25,7 +25,7 @@ export function replace(
     design();
 }
 
-/** [lld] Move the supplied source into the selected destination at work.at even on the residual failed-end path. Consume this duty once. */
+/** [lld] Move the supplied source into the selected destination at work.at even on the residual failed-end path. A null source consumes the prepared value of the current operation. Consume this duty once. */
 export function install(frame: mut<Frame>, page: Source, work: InstallValue, prepared: Prepared | null): void {
     design();
 }

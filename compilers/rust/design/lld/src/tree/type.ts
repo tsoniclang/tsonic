@@ -29,7 +29,8 @@ export class ArrowForm implements ImplicitlyCopyable {
     readonly once: boolean;
     readonly job: boolean;
     exclusive: boolean;
-    readonly bound: boolean;
+    /** [lld] Native callers may bind an owner only for an exposed incoming callable. */
+    bound: boolean;
     readonly sent: boolean;
     readonly sync: boolean;
     readonly consumes: boolean;

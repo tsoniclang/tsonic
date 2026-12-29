@@ -9,6 +9,7 @@ import { type TypeId } from "@types/rows/type-rows";
 import type { Tree } from "../../tree/tree.js";
 import { type Forms } from "./typing.js";
 
-export function arrow(tree: mut<Tree>, forms: Forms, id: TypeId): boolean {
+/** [lld] Supply native owner binding only for an exposed incoming callable. Keep generated driver callbacks on their concrete Stored constructor. */
+export function arrow(tree: mut<Tree>, forms: Forms, id: TypeId, exposed: boolean): boolean {
     design();
 }

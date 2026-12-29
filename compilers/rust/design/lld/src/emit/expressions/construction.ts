@@ -43,8 +43,8 @@ export function appendRange(
     design();
 }
 
-/** [lld] Bind the spread value at group.binding before the dispatcher visits each selected initializer in order. Preserve even an empty group. */
-export function installGroup(frame: mut<Frame>, group: FieldGroup<Use>, value: ExpressionId): void {
+/** [lld] Bind the source once. Materialize each FieldGroup.parts home in source layout order before the selected initializer list, keeping overwritten values for their projected ends. */
+export function installGroup(frame: mut<Frame>, page: Source, group: FieldGroup<Use>, value: ExpressionId): void {
     design();
 }
 

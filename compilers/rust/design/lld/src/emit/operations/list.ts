@@ -16,8 +16,8 @@ export function bound(frame: mut<Frame>, page: Source, event: Event, base: Expre
     design();
 }
 
-/** [lld] Use split_at or split_at_mut once at the checked boundary. Preserve both selected outputs. */
-export function split(frame: mut<Frame>, row: Split<Use>, source: ExpressionId, at: ExpressionId): Pair {
+/** [lld] Use the runtime split with the original site. Route failure at begin and bind the two disjoint parts only on success. */
+export function split(frame: mut<Frame>, page: Source, row: Split<Use>, source: ExpressionId, at: ExpressionId): Pair {
     design();
 }
 

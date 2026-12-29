@@ -425,7 +425,6 @@ export class PinnedFrame implements ImplicitlyCopyable {
 }
 
 export type Statement =
-    | Bisect
     | IndexGuard
     | PushItem
     | JoinExit
@@ -663,17 +662,6 @@ export class IndexGuard implements ImplicitlyCopyable {
     }
 }
 
-/** [lld] A checked Rust slice split. */
-export class Bisect implements ImplicitlyCopyable {
-    readonly value: Id<Expression>;
-    readonly index: Id<Expression>;
-    readonly left: Id<Binding>;
-    readonly right: Id<Binding>;
-    readonly mutable: boolean;
-    constructor(value: Id<Expression>, index: Id<Expression>, left: Id<Binding>, right: Id<Binding>, mutable: boolean) {
-        design();
-    }
-}
 /** [lld] Allocate the whole known list once, after earlier values are prepared. */
 export class ReserveList implements ImplicitlyCopyable {
     readonly target: Id<Binding>;

@@ -61,12 +61,12 @@ function writeLiteral(frame: mut<Frame>, page: Source, id: ExpressionRef, node: 
     design();
 }
 
-/** [lld] Name the selected binding or module constant. The incoming use supplies the access and time of the read. */
+/** [lld] Name the selected binding or module constant and consume its exact acquire point if present. The incoming use supplies the access and time of the read. */
 function writeRead(frame: mut<Frame>, page: Source, id: ExpressionRef, node: Read): ExpressionId | null {
     design();
 }
 
-/** [lld] Visit the base before its chosen field, shared member, arm, through-loan or checked selector. Do not repeat an effectful index. */
+/** [lld] Visit the base before its chosen field, shared member, arm, through-loan or checked selector. Complete acquire after selection and do not repeat an effectful index. */
 function writeProjection(
     frame: mut<Frame>,
     page: Source,
@@ -174,6 +174,11 @@ function writeCall(
 
 /** [lld] Start the task once. At a background handoff transfer its root and route only admission failure through the selected report entry. */
 function writeStart(frame: mut<Frame>, page: Source, id: ExpressionRef, node: Start<Use>): ExpressionId | null {
+    design();
+}
+
+/** [lld] Produce a native future at a direct consuming wait, including observation and handoff. Return null without emitting anything for a task handle. */
+export function directFuture(frame: mut<Frame>, page: Source, use: Use): ExpressionId | null {
     design();
 }
 
