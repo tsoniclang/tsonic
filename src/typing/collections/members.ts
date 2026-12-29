@@ -1,3 +1,4 @@
+import { type BoundFamily, type Receiver, RequiredOperator, requiredMembers } from "../inference/interfaces.js";
 import { issueBODY05, issueDROP02, issueFIELD02, issueLINK10, issueTEXT01, issueCALL05, issueSIG03 } from "../../diagnostics/codes.js";
 import { chargeCandidate } from "../../diagnostics/dimensions.js";
 import { Finding } from "../../diagnostics/finding.js";
@@ -26,7 +27,7 @@ import { property, ResourceMember } from "../resources/resources.js";
 import { CoreDeclaration } from "../../names/declarations/core.js";
 import type { Span } from "../../source/span.js";
 import type { Syntax } from "../../syntax/tree/tree.js";
-import { slotDeref } from "../../syntax/tokens/operators.js";
+import { slotDeref, slotDerefMut, slotIndex, slotIndexMut } from "../../syntax/tokens/operators.js";
 
 function knownCode(context: Context, rows: mut<TypedRows>, site: NodeId, code: Scalar, name: string): ExpressionId | null {
     if (name === "code8" && code.bits.word3 > 127 || name === "code16" && code.bits.word3 > 65535) return null;
@@ -111,11 +112,38 @@ function around(context: Context, rows: TypedRows, value: TypedExpression): Righ
     return is<View>(form) && form.payload ? new Rights(whole.site, whole.content, whole.writable, false) : whole;
 }
 
+// Part 26 §4. Select the written projection only, without looking at members of its result.
+export class Projector implements ImplicitlyCopyable {
+    readonly node: NodeId;
+    readonly index: boolean;
+    readonly changing: boolean;
+
+    constructor(node: NodeId, index: boolean, changing: boolean) {
+        this.node = node;
+        this.index = index;
+        this.changing = changing;
+    }
+
+    family(context: Context, rows: mut<TypedRows>, base: Receiver, reports: mut<Reports>): Family | BoundFamily | null {
+        const key = this.index ? this.changing ? slotIndexMut : slotIndex : this.changing ? slotDerefMut : slotDeref;
+        const types = context.headers.types();
+        const kind = types.kind(base.type);
+        if (kind.same(kindVariable)) {
+            return requiredMembers(context, base, new RequiredOperator(this.node, key), rows.requirements, reports);
+        }
+        if (!kind.same(kindNominal) && !kind.same(kindInterface)) return null;
+        return context.bindings.operatorFamily(types.nominalOwner(base.type), key);
+    }
+}
+
 export class SelectField implements ImplicitlyCopyable {
     readonly node: NodeId;
     readonly name: NodeId;
 
-    constructor(node: NodeId, name: NodeId) {
+    readonly changing: boolean;
+
+    constructor(node: NodeId, name: NodeId, changing: boolean) {
+        this.changing = changing;
         this.node = node;
         this.name = name;
     }

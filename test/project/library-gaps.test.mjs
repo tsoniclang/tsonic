@@ -69,3 +69,71 @@ for (const [name, body, diagnostic] of [
         }
         export const checked = verify();`]
 ]) test(name, () => check(body, diagnostic));
+
+const projections = `import { operators } from "lang:arithmetic";
+class G {
+    n: uint32;
+    calls: uint32;
+    constructor() { this.n = 3; this.calls = 0; }
+    [operators.deref](this: G): borrow<uint32, this> { return this.n; }
+    [operators.derefMut](this: mut<G>): mut<uint32, this> { this.calls += 1; return this.n; }
+    [operators.index](this: G, k: string): borrow<uint32, this> { return this.n; }
+    [operators.indexMut](this: mut<G>, k: string): mut<uint32, this> { this.calls += 1; return this.n; }
+}`;
+
+test("a projection calls one method for a compound update and one for a read", () => check(projections + `
+    export function next(g: mut<G>): uint32 { g.value += 1; return g.value; }
+    function run(): uint32 {
+        let g = new G();
+        if (next(g) !== 4 || g.calls !== 1) throw new Error("deref");
+        g["x"] += 2;
+        if (g["x"] !== 6 || g.calls !== 2) throw new Error("index");
+        (g.value) = 10;
+        g["x"] = 11;
+        if (g.value !== 11 || g.calls !== 4) throw new Error("write");
+        return g.value;
+    }
+    export const result = run();`));
+
+test("a written projection uses its receiver as its only loan source", () => check(projections + `
+    export function view(g: G): borrow<uint32, g> { return g.value; }
+    export function element(g: mut<G>): uint32 { return g["x"]; }`));
+
+test("a projection cannot supply a writable receiver from a read loan", () => check(projections + `
+    export function run(g: G): void { g.value = 1; }`, "ACCESS01"));
+
+test("a temporary cannot back a projected place", () => check(projections + `
+    export function run(): uint32 { return new G().value; }`, "LOAN01"));
+
+test("a missing ordinary field is not sought through the referent", () => check(projections + `
+    export function run(g: G): uint32 { return g.missing; }`, "FIELD04"));
+
+test("mutable arguments project once, including generic and callable parameters", () => check(projections + `
+    function bump(n: mut<uint32>): void { n += 1; }
+    function update<T>(n: mut<T>, x: owned<T>): void { n = move(x); }
+    function use(f: (n: mut<uint32>) => void, g: mut<G>): void { f(g.value); }
+    function run(): uint32 {
+        let g = new G();
+        bump(g.value);
+        update(g["x"], uint32(8));
+        use(bump, g);
+        if (g.calls !== 3 || g.n !== 9) throw new Error("mut");
+        return g.n;
+    }
+    export const result = run();`));
+
+test("a read receiver cannot be a mutable subscript", () => check(projections + `
+    export function run(g: G): void { g["x"] = 1; }`, "ACCESS01"));
+
+test("a failing keyed projection skips the right side and the key runs once", () => check(projections.replace(
+    "k: string): mut<uint32, this> {", 'k: string): mut<uint32, this> { if (k === "bad") throw new Error("key");') + `
+    function key(count: mut<uint32>): string { count += 1; return "bad"; }
+    function rhs(count: mut<uint32>): uint32 { count += 1; return 4; }
+    function run(): uint32 {
+        let g = new G();
+        let count: uint32 = 0;
+        try { g[key(count)] = rhs(count); } catch (e) {}
+        if (count !== 1 || g.calls !== 0 || g.n !== 3) throw new Error("order");
+        return count;
+    }
+    export const result = run();`));

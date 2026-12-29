@@ -19,7 +19,7 @@ import { slotClone } from "../../syntax/tokens/operators.js";
 import { Scalar } from "../../types/domains/value.js";
 import { Kind, kindNominal, kindInterface, kindNever, kindUInt32, kindVoid } from "../../types/domains/domains.js";
 import type { TypedRows } from "../rows/body.js";
-import { Collection, Subscript } from "../collections/arrays.js";
+import { Collection } from "../collections/arrays.js";
 import { type Brackets, brackets } from "../collections/brackets.js";
 import { FunctionValue, noteFunction } from "../closures/callables.js";
 import { ArrowSite } from "../closures/captures.js";
@@ -34,14 +34,14 @@ import { IdentityRead, DefaultObject, type ExpressionId, Faulty, type TypedExpre
 import { Destination, faulty } from "../places/findings.js";
 import { refine } from "../places/places.js";
 import { writtenType, present } from "../inputs/static.js";
-import { Explicit } from "../places/transfers.js";
+import { Explicit, lasting } from "../places/transfers.js";
 import { LeftOut, Overloads } from "../inference/overloads.js";
 import { Pattern } from "../values/patterns.js";
 import { Apply, type Solving } from "../calls/application.js";
 import { Selector, Elements, FirstElement, Listed, Method, Ready, FirstInput, Require, Settle, Through } from "./tasks.js";
 import { Receiver, requiredMembers } from "../inference/interfaces.js";
 import { sharedField, WrittenField } from "../places/shared-fields.js";
-import { inRecord, instanceMember, member, receiverFunction, SelectField } from "../collections/members.js";
+import { Projector, inRecord, instanceMember, member, receiverFunction, SelectField } from "../collections/members.js";
 import { offered } from "../rows/offers.js";
 import { argumentAt, ResourceMember, ResourceUse } from "../resources/resources.js";
 import { LiteralInput, writtenNumber } from "../values/literals.js";
@@ -316,15 +316,43 @@ export class Calls {
     private input(this: mut<Calls>, context: Context, invocation: Invocation, position: uint32, input: Destination): void {
         const node = invocation.argument(context.bindings, position);
         const literal = writtenNumber(context.bindings.syntax(), node);
-        if (literal === null) this.stack.push(new Request(node, input.type, invocation.checked, false));
+        if (literal === null) {
+            let request = new Request(node, input.type, invocation.checked, false);
+            request.changing = input.storage.mutable();
+            this.stack.push(request);
+        }
         else this.stack.push(new LiteralInput(node, input, literal));
     }
 
     // Evaluate receiver, then index. The mark belongs only to the last selection.
     subscript(this: mut<Calls>, request: Request, node: NodeId, data: Index, trusted: boolean): void {
-        this.stack.push(new Subscript(request.node, trusted));
-        this.stack.push(new Selector(request, data.index.of(node)));
-        this.stack.push(request.child(data.receiver.of(node), null));
+        this.stack.push(new Selector(request, data.index.of(node), trusted));
+        this.stack.push(request.receiver(data.receiver.of(node)));
+    }
+
+    // Keep the evaluated base and use the normal overload, argument and loan checks.
+    project(this: mut<Calls>, context: mut<Context>, rows: mut<TypedRows>, task: Selector | SelectField,
+        reports: mut<Reports>): boolean {
+        if (is<Selector>(task) ? task.trusted : spelling(context.bindings.syntax(), task.name) !== "value") return false;
+        const node = is<Selector>(task) ? task.request.node : task.node;
+        const writing = is<Selector>(task) ? task.request.changing : task.changing;
+        const request = new Projector(node, is<Selector>(task), writing);
+        const receiver = this.stack.results.at(this.stack.results.count() - 1);
+        const value = rows.expressions.at(receiver);
+        if (is<Faulty>(value.meaning)) return false;
+        const base = new Receiver(receiver, value.type, null);
+        const family = request.family(context, rows, base, reports);
+        if (family === null) return false;
+        this.stack.results.pop();
+        const invocation = new Invocation(node, node, new Siblings(1, request.index ? 1 : 0), false, null);
+        if (!lasting(context, rows, receiver, reports)) {
+            this.stack.results.append(faulty(context, rows, node));
+            return true;
+        }
+        const target = is<Family>(family) ? invocation.chosen(context, family, base, null, reports)
+            : new Overloads(family, null, null, null, new LeftOut(null, null));
+        this.arguments(context, rows, invocation, target, reports);
+        return true;
     }
 
     // Acknowledging a call or a read does not invoke a closure.
@@ -442,7 +470,7 @@ export class Calls {
         const receiver = this.stack.results.pop();
         const value: TypedExpression = rows.expressions.at(receiver);
         const written = spelling(context.bindings.syntax(), task.name);
-        const selection = new SelectField(task.callee, task.name);
+        const selection = new SelectField(task.callee, task.name, false);
         const faulted = is<Faulty>(value.meaning);
         const offer = faulted ? null : offered(context.headers.types(), value.type, written);
         if (offer !== null && !offer.property) {
@@ -542,9 +570,11 @@ export class Calls {
                 const waits = waiting(context, target, invocation, position);
                 if (is<ArraySite>(waits)) this.stack.push(new Elements(new Request(node, null, invocation.checked, false), null));
                 if (waits !== null) continue;
-                const pattern = is<PartialCall>(target) ? invocation.place(context, target, position).type : null;
-                const known = pattern === null || context.headers.types().open(pattern) ? null : pattern;
-                this.stack.push(new Request(node, known, invocation.checked,known === null));
+                const place = is<PartialCall>(target) ? invocation.place(context, target, position) : null;
+                const known = place === null || context.headers.types().open(place.type) ? null : place.type;
+                let request = new Request(node, known, invocation.checked, known === null);
+                request.changing = place !== null && place.storage.mutable();
+                this.stack.push(request);
             } else if (is<Collection>(target)) this.stack.push(new Request(node, target.input.type, invocation.checked,false));
             else if (is<DeclaredCall | OpenCall | FunctionValue | NewError | ResourceUse>(target)) {
                 const input = is<NewError>(target) ? target.input : is<ResourceUse>(target) ? target.expected(position)

@@ -1,3 +1,4 @@
+import { slotDerefMut, slotIndexMut } from "../../syntax/tokens/operators.js";
 import { issueACCESS01, issueFIELD06, issueLOCAL02 } from "../../diagnostics/codes.js";
 import { Finding } from "../../diagnostics/finding.js";
 import type { Reports } from "../../diagnostics/reports.js";
@@ -91,6 +92,10 @@ export function writable(context: Context, rows: TypedRows, left: TypedExpressio
             reports.report(Finding.hinted(code, site, syntax.span(access.site), advice));
             return false;
         }
+    }
+    if (is<DirectCall>(place) && access.writable) {
+        const method = context.bindings.operatorMethod(place.target.declaration);
+        if (method !== null && (method.slot.position === slotIndexMut.position || method.slot.position === slotDerefMut.position)) return true;
     }
     if (is<Projection | Element>(place) && access.writable) return true;
     const related = is<Projection | Element>(place) ? syntax.span(access.site) : null;

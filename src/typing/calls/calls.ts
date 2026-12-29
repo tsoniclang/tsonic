@@ -56,8 +56,8 @@ export class DeclaredCall implements ImplicitlyCopyable {
     }
 
     input(context: Context, position: uint32): Destination {
-        return Destination.parameter(context.headers.types().parameterType(this.target.header.signature, position),
-            parameterNode(context, this.target.declaration, position));
+        const input = context.headers.types().input(this.target.header.signature, position);
+        return Destination.parameter(input.type, parameterNode(context, this.target.declaration, position)).passing(input.access);
     }
 
     grant(context: Context, position: uint32): Grant {
@@ -90,7 +90,9 @@ export class OpenCall implements ImplicitlyCopyable {
     }
 
     input(context: Context, position: uint32): Destination {
-        return Destination.parameter(context.headers.types().argument(this.inputs, position), parameterNode(context, this.declaration, position));
+        const type = context.headers.types().argument(this.inputs, position);
+        const access = context.headers.parameter(this.declaration, position).access;
+        return Destination.parameter(type, parameterNode(context, this.declaration, position)).passing(access);
     }
 
     grant(context: Context, position: uint32): Grant {
@@ -201,6 +203,7 @@ export class Invocation implements ImplicitlyCopyable {
         const rest = this.gathered(context.bindings, id);
         const slot = this.parameterSlot(context.bindings, id, position);
         const input = is<PartialCall>(target) ? Destination.parameter(target.input(context, slot), this.parameter(context.bindings, id, slot))
+            .passing(context.headers.types().parameterAccess(target.pattern.header.signature, slot))
             : is<DeclaredCall>(target) ? target.input(context, slot) : target.input(context, slot);
         return rest !== null && slot === rest ? input.element(context.headers.types()) : input;
     }

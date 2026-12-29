@@ -54,7 +54,7 @@ export function operandMismatch(context: Context, site: NodeId, type: TypeId, ex
 
 export class Destination implements ImplicitlyCopyable {
     readonly type: TypeId;
-    // How the enclosing aggregate stores this component.
+    // The access requested by the parameter or enclosing aggregate.
     readonly storage: PassingMode;
     private readonly related: NodeId | null;
     private readonly code: Code<Difference>;
@@ -71,6 +71,10 @@ export class Destination implements ImplicitlyCopyable {
 
     static value(type: TypeId, related: NodeId | null): Destination {
         return new Destination(type, related, issueBODY02, false, ownedPassing);
+    }
+
+    passing(access: PassingMode): Destination {
+        return new Destination(this.type, this.related, this.code, this.gathered, access);
     }
 
     static field(type: TypeId, storage: PassingMode): Destination {
