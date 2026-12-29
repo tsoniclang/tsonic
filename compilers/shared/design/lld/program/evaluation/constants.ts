@@ -1,3 +1,7 @@
+/** [lld]
+ * Responsibility: Keep active machines and follow the module reads they reach
+ */
+
 import { design } from "../../design.js";
 import { IdList } from "../../base/identity/list.js";
 import type { Reports } from "../../diagnostics/reports.js";
@@ -13,19 +17,24 @@ import { Initializers } from "../templates/initializers.js";
 import { Reached } from "./private.js";
 import { type Evaluations } from "./outcomes.js";
 import { ProgramRows } from "../rows/program.js";
+
 export class Remains {
     readonly helpers: IdList<Declaration>;
     readonly formed: boolean;
+
     constructor(helpers: owned<IdList<Declaration>>, formed: boolean) {
         design();
     }
 }
+
 export class Constants {
     requests: Initializers;
     evaluations: Evaluations;
+
     constructor(evaluations: owned<Evaluations>) {
         design();
     }
+
     texts(
         this: mut<Constants>,
         bindings: Bindings,
@@ -36,6 +45,7 @@ export class Constants {
     ): List<ComputedText | null> | null {
         design();
     }
+
     independent(
         this: mut<Constants>,
         bindings: Bindings,
@@ -46,6 +56,7 @@ export class Constants {
     ): void {
         design();
     }
+
     finish(
         this: mut<Constants>,
         demand: mut<Demand>,

@@ -1,3 +1,8 @@
+/** [lld]
+ * Data and work: Validate applications under the required claims and thread bounds
+ * Excludes: collecting claims or selecting an overload
+ */
+
 import { design } from "../../design.js";
 import { type TypeId, type TypeList, Variable } from "../../types/rows/type-rows.js";
 import { type Contracts } from "./contracts.js";
@@ -11,25 +16,31 @@ import { type Environment } from "../../types/rows/environments.js";
 import type { Types } from "../../types/formation/formation.js";
 import type { SignatureFormation } from "../types/annotations.js";
 import { Application } from "../inputs/kinds.js";
+
 export class ThreadInput implements ImplicitlyCopyable {
     readonly type: TypeId;
     readonly site: Span;
+
     constructor(type: TypeId, site: Span) {
         design();
     }
 }
+
 export class Filled implements ImplicitlyCopyable {
     readonly parameter: Variable;
     readonly actual: TypeId;
     readonly scope: Environment | null;
     readonly enclosing: Environment | null;
+
     constructor(parameter: Variable, actual: TypeId, scope: Environment | null, enclosing: Environment | null) {
         design();
     }
+
     static at(types: Types, scope: Environment, enclosing: Environment | null, slot: uint32): Filled {
         design();
     }
 }
+
 export function permitsThreads(
     bounds: ThreadBounds,
     parameter: Variable,
@@ -39,6 +50,7 @@ export function permitsThreads(
 ): boolean {
     design();
 }
+
 export function permitsValue(
     types: Types,
     parameter: Variable,
@@ -48,6 +60,7 @@ export function permitsValue(
 ): boolean {
     design();
 }
+
 export function actualsOf(
     syntax: Syntax,
     application: Application,
@@ -57,10 +70,12 @@ export function actualsOf(
 ): TypeList | null {
     design();
 }
+
 export class Applications {
     constructor(syntax: Syntax, claims: Contracts, found: mut<List<ThreadClaim>>) {
         design();
     }
+
     check(
         this: mut<Applications>,
         types: mut<Types>,

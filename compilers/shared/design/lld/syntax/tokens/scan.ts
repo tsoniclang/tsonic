@@ -1,3 +1,9 @@
+/** [lld]
+ * Data and work: `Scanner` with current token, its start and end, trivia line break, the number of open braces and
+ *   restorable cursor
+ * Excludes: grammar recovery
+ */
+
 import { design } from "../../design.js";
 import { type Terminal } from "./terminals.js";
 import { type ImplicitlyCopyable, type mut, type owned, type uint32 } from "../../platform/core.js";
@@ -7,39 +13,49 @@ import { CursorMark, type SourceCursor } from "../../source/cursor.js";
 import type { Reports } from "../../diagnostics/reports.js";
 import { Span } from "../../source/span.js";
 import { terminal, type Token } from "./token.js";
+
 export class Following {
     readonly terminal: Terminal;
     readonly lineBefore: boolean;
+
     constructor(terminal: Terminal, lineBefore: boolean) {
         design();
     }
 }
+
 export class TemplatePiece {
     readonly text: string;
     readonly span: Span;
     readonly open: boolean;
+
     constructor(text: string, span: Span, open: boolean) {
         design();
     }
 }
+
 export class Bookmark implements ImplicitlyCopyable {
     readonly cursor: CursorMark;
     readonly start: uint32;
     readonly lineBefore: boolean;
     readonly token: Token;
     readonly braces: uint32;
+
     constructor(cursor: CursorMark, start: uint32, lineBefore: boolean, token: Token, braces: uint32) {
         design();
     }
 }
+
 export function identifierText(name: SourceText): boolean {
     design();
 }
+
 export class Scanner {
     braces: uint32;
+
     constructor(key: owned<ModuleKey>, source: owned<SourceText>, cursor: mut<SourceCursor>) {
         design();
     }
+
     kind(): Terminal {
         design();
     }
@@ -61,60 +77,79 @@ export class Scanner {
     span(): Span {
         design();
     }
+
     spelling(): string {
         design();
     }
+
     raw(span: Span): string {
         design();
     }
+
     decodedName(): string | null {
         design();
     }
+
     wordLength(): uint32 {
         design();
     }
+
     wordIs(word: string): boolean {
         design();
     }
+
     stringValue(): string {
         design();
     }
+
     infixKind(this: mut<Scanner>): Terminal {
         design();
     }
+
     preview(this: mut<Scanner>): boolean {
         design();
     }
+
     followingWord(this: mut<Scanner>): Following | null {
         design();
     }
+
     bookmark(): Bookmark {
         design();
     }
+
     restore(this: mut<Scanner>, saved: Bookmark): void {
         design();
     }
+
     beginCallAngles(this: mut<Scanner>): boolean {
         design();
     }
+
     scan(this: mut<Scanner>, reports: mut<Reports>): boolean {
         design();
     }
+
     openTemplate(this: mut<Scanner>, reports: mut<Reports>): TemplatePiece | null {
         design();
     }
+
     continueTemplate(this: mut<Scanner>, start: uint32, reports: mut<Reports>): TemplatePiece | null {
         design();
     }
+
     leaveTemplates(this: mut<Scanner>): void {
         design();
     }
+
     passPiece(this: mut<Scanner>): boolean {
         design();
     }
+
     pattern(this: mut<Scanner>, reports: mut<Reports>): Span | null {
         design();
     }
+
     passPattern(this: mut<Scanner>): boolean {
         design();
     }

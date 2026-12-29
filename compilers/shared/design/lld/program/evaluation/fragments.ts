@@ -1,3 +1,7 @@
+/** [lld]
+ * Responsibility: Verify one early request with everything that it can reach, and run it
+ */
+
 import { design } from "../../design.js";
 import { IdList } from "../../base/identity/list.js";
 import type { Reports } from "../../diagnostics/reports.js";
@@ -12,14 +16,17 @@ import type { Bodies } from "../search/bodies.js";
 import type { Initializers } from "../templates/initializers.js";
 import type { Evaluations } from "./outcomes.js";
 import { type Asked, Reached } from "./private.js";
+
 export class Early {
     sound: boolean;
     missing: DeclarationId | null;
     sites: List<Span>;
     failed: IdList<Declaration>;
+
     constructor(bindings: Bindings, reached: Reached, asked: Asked | null, constant: DeclarationId | null) {
         design();
     }
+
     value(
         this: mut<Early>,
         headers: mut<Headers>,

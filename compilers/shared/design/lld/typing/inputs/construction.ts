@@ -1,3 +1,8 @@
+/** [lld]
+ * Owns: Constructor selection, receiver and result context
+ * Excludes: Field initialization on a path
+ */
+
 import { design } from "../../design.js";
 import type { Reports } from "../../diagnostics/reports.js";
 import type { Bindings } from "../../names/resolution/scopes.js";
@@ -9,12 +14,15 @@ import { type TypeId } from "../../types/rows/type-rows.js";
 import { type TypedRows } from "../rows/body.js";
 import type { Context, Output } from "../context/context.js";
 import { type ExpressionId } from "../rows/expressions.js";
+
 export function checkConstructors(bindings: Bindings, headers: Headers, reports: mut<Reports>): boolean {
     design();
 }
+
 export function enclosingType(context: Context): TypeId {
     design();
 }
+
 export function bindInputs(
     context: Context,
     data: Routine | Constructor | ComputedFunction,
@@ -22,6 +30,7 @@ export function bindInputs(
 ): Output {
     design();
 }
+
 export function receiver(
     context: Context,
     rows: mut<TypedRows>,

@@ -1,3 +1,8 @@
+/** [lld]
+ * Data and work: The answers of the resolver for each occurrence, and the expression inside its parentheses
+ * Excludes: finding them
+ */
+
 import { design } from "../../design.js";
 import { GraphNames, type ValueBinding, NamespaceValue, type TypeTarget } from "../declarations/symbol.js";
 import { PairIndex } from "../../base/identity/pair-index.js";
@@ -14,12 +19,15 @@ import { QuotedInputs } from "../bindings/quoted.js";
 import type { Reports } from "../../diagnostics/reports.js";
 import type { Links } from "./links.js";
 import { LexicalNames } from "../bindings/locals.js";
+
 export function ungroup(syntax: Syntax, site: NodeId): NodeId {
     design();
 }
+
 export function variableName(syntax: Syntax, node: NodeId): boolean {
     design();
 }
+
 export class Resolution {
     owners: Table<Node, DeclarationId | null>;
     inputs: Inputs;
@@ -34,22 +42,28 @@ export class Resolution {
     graph: GraphNames | null;
     missingGraph: boolean;
     makes: boolean;
+
     constructor(syntax: Syntax) {
         design();
     }
+
     dependencies(this: mut<Resolution>, syntax: Syntax, first: uint32): void {
         design();
     }
+
     callTarget(syntax: Syntax, call: NodeId): ValueBinding | null {
         design();
     }
+
     behind(this: mut<Resolution>, site: NodeId, value: ValueBinding | null): void {
         design();
     }
+
     named(syntax: Syntax, site: NodeId): boolean {
         design();
     }
 }
+
 export class VisibleNames {
     readonly syntax: borrow<Syntax, syntax>;
     readonly links: borrow<Links, links>;
@@ -57,6 +71,7 @@ export class VisibleNames {
     rows: mut<Resolution, rows>;
     reports: mut<Reports, reports>;
     locals: LexicalNames;
+
     constructor(
         syntax: Syntax,
         declared: mut<Declarations>,
@@ -66,36 +81,47 @@ export class VisibleNames {
     ) {
         design();
     }
+
     moduleValue(site: NodeId): ValueBinding | null {
         design();
     }
+
     operator(this: mut<VisibleNames>, method: DeclarationId, site: NodeId): boolean {
         design();
     }
+
     decorator(this: mut<VisibleNames>, owner: DeclarationId, site: NodeId): boolean {
         design();
     }
+
     spaceOf(owner: DeclarationId, node: NodeId): NamespaceValue | null {
         design();
     }
+
     behindModule(owner: DeclarationId, node: NodeId): boolean {
         design();
     }
+
     typeMeaning(owner: DeclarationId, site: NodeId): TypeTarget | null {
         design();
     }
+
     quote(this: mut<VisibleNames>, site: NodeId): void {
         design();
     }
+
     value(owner: DeclarationId, site: NodeId): ValueBinding | null {
         design();
     }
+
     asks(this: mut<VisibleNames>, owner: DeclarationId, site: NodeId, value: CoreDeclaration): void {
         design();
     }
+
     constructing(owner: DeclarationId, site: NodeId): ValueBinding | null {
         design();
     }
+
     receiverFamily(this: mut<VisibleNames>, owner: DeclarationId, site: NodeId, name: NodeId): void {
         design();
     }

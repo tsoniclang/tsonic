@@ -1,3 +1,8 @@
+/** [lld]
+ * Owns: Translate operand and target ids between a template and its instance
+ * Excludes: Forming types
+ */
+
 import { design } from "../design.js";
 import { MemoryOrder, type OrderArgument } from "../types/builtins/orders.js";
 import { PairIndex } from "../base/identity/pair-index.js";
@@ -17,6 +22,7 @@ import type { Types } from "../types/formation/formation.js";
 import type { TypeId } from "../types/rows/type-rows.js";
 import { Witnesses } from "./witnesses.js";
 import type { QuotationId } from "../types/formation/quotations.js";
+
 export class Relocation {
     types: PairIndex;
     copies: PairIndex;
@@ -28,84 +34,108 @@ export class Relocation {
     constants: PairIndex;
     closures: PairIndex;
     quotes: QuotationId | null;
+
     constructor() {
         design();
     }
+
     prove(this: mut<Relocation>, position: uint32): void {
         design();
     }
     fails(position: uint32, possible: boolean): boolean {
         design();
     }
+
     type(id: TypeId): TypeId {
         design();
     }
+
     quotation(id: QuotationId): QuotationId {
         design();
     }
+
     begin(this: mut<Relocation>, arrow: ClosureId | null): void {
         design();
     }
+
     instance(id: InstanceId): InstanceId {
         design();
     }
+
     external(id: ExternalId): ExternalId {
         design();
     }
+
     delivery(id: DeliveryId): DeliveryId | null {
         design();
     }
+
     declared(id: InstanceId | ExternalId): InstanceId | ExternalId {
         design();
     }
+
     supply(this: mut<Relocation>, target: EvaluationTarget, answer: ConstantId | ModuleConstantId): void {
         design();
     }
+
     supplied(target: EvaluationTarget): boolean {
         design();
     }
+
     supplyMade(this: mut<Relocation>, target: EvaluationTarget, body: InstanceId, value: ConstantId): void {
         design();
     }
+
     answer(target: EvaluationTarget): ConstantId | ModuleConstantId | null {
         design();
     }
+
     answered(this: mut<Relocation>, target: EvaluationTarget, bits: NumericBits): void {
         design();
     }
+
     evaluated(this: mut<Relocation>, id: ModuleConstantId, bits: NumericBits): void {
         design();
     }
+
     answerValue(target: EvaluationTarget): NumericBits | null {
         design();
     }
     constantValue(id: ModuleConstantId): NumericBits | null {
         design();
     }
+
     captured(this: mut<Relocation>, arrow: ClosureId, position: uint32, bits: NumericBits): void {
         design();
     }
+
     captureValue(position: uint32): NumericBits | null {
         design();
     }
+
     closure(id: ClosureId): ClosureId {
         design();
     }
+
     taken(value: Taken): Taken {
         design();
     }
     operand(value: Operand): Operand {
         design();
     }
+
     projectOrder(types: Types, value: OrderArgument): MemoryOrder {
         design();
     }
+
     copy(type: TypeId): InstanceId | null {
         design();
     }
+
     target(types: Types, target: Target): Target {
         design();
     }
+
     value(types: Types, row: Constant): Constant {
         design();
     }

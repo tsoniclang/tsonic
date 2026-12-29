@@ -1,3 +1,8 @@
+/** [lld]
+ * Data and work: Guarded source, root, mapping and project records at the host boundary
+ * Excludes: trusting unvalidated fields
+ */
+
 import { design } from "../design.js";
 import { type ImplicitlyCopyable, type mut, type owned, type uint32 } from "../platform/core.js";
 import type { InputBytes } from "../platform/input.js";
@@ -7,58 +12,71 @@ import type { AnalysisLimits, EvaluationLimits, SourceLimits } from "../source/l
 import type { ItemForm } from "../source/items.js";
 import type { Statement } from "../source/facts.js";
 import { type DriverInput, type ModuleKey, SourcePaths } from "../source/project.js";
+
 export class ItemInput {
     readonly id: string;
     readonly name: string;
     readonly native: string;
     readonly text: string;
     readonly form: ItemForm;
+
     constructor(id: string, name: string, native: string, text: string, form: ItemForm) {
         design();
     }
 }
+
 export class ReferenceInput {
     readonly name: string;
     readonly id: string;
     readonly exported: boolean;
     readonly from: ModuleKey | null;
+
     private constructor(name: string, id: string, exported: boolean, from: ModuleKey | null) {
         design();
     }
+
     static declaration(name: string, id: string, exported: boolean): ReferenceInput {
         design();
     }
+
     static source(name: string, from: ModuleKey, exported: string): ReferenceInput {
         design();
     }
 }
+
 export class OmissionInput {
     readonly id: string;
     readonly owner: string | null;
     readonly name: string;
     readonly count: uint32 | null;
     readonly reason: string;
+
     constructor(id: string, owner: string | null, name: string, count: uint32 | null, reason: string) {
         design();
     }
 }
+
 export class OmittedRow {
     readonly id: string;
     readonly position: uint32;
     readonly text: string;
     readonly typed: boolean;
+
     constructor(id: string, position: uint32, text: string, typed: boolean) {
         design();
     }
 }
+
 export class StatementInput {
     readonly id: string;
     readonly name: string;
     readonly row: Statement | null;
+
     constructor(id: string, name: string, row: Statement | null) {
         design();
     }
 }
+
 export class DescribedInput {
     readonly key: ModuleKey;
     readonly native: string;
@@ -66,33 +84,40 @@ export class DescribedInput {
     items: List<ItemInput>;
     references: List<ReferenceInput>;
     omissions: List<OmissionInput>;
+
     constructor(key: ModuleKey, native: string, content: string) {
         design();
     }
 }
+
 export class SourceInput {
     shared: boolean;
     readonly key: ModuleKey;
     paths: SourcePaths;
     readonly bytes: InputBytes;
     readonly form: boolean;
+
     constructor(key: ModuleKey, bytes: owned<InputBytes>, form: boolean) {
         design();
     }
 }
+
 export class SettingsSpan implements ImplicitlyCopyable {
     readonly start: uint32;
     readonly end: uint32;
+
     constructor(start: uint32, end: uint32) {
         design();
     }
 }
+
 export class SlashInput implements ImplicitlyCopyable {
     readonly settings: ModuleKey;
     readonly specifier: string;
     readonly exported: string;
     readonly moduleSpan: SettingsSpan;
     readonly nameSpan: SettingsSpan;
+
     constructor(
         settings: ModuleKey,
         specifier: string,
@@ -103,33 +128,40 @@ export class SlashInput implements ImplicitlyCopyable {
         design();
     }
 }
+
 export class AmbientInput {
     readonly settings: ModuleKey;
     readonly specifier: string | null;
     readonly start: uint32;
     readonly end: uint32;
+
     constructor(settings: ModuleKey, specifier: string | null, start: uint32, end: uint32) {
         design();
     }
 }
+
 export class InputLimits {
     source: SourceLimits | null;
     analysis: AnalysisLimits | null;
     evaluation: EvaluationLimits | null;
+
     constructor() {
         design();
     }
 }
+
 export class Refusal {
     readonly owner: string;
     readonly text: string;
     readonly library: boolean;
     readonly reason: string | null;
     readonly several: boolean;
+
     constructor(owner: string, text: string, library: boolean, reason: string | null, several: boolean) {
         design();
     }
 }
+
 export class ProjectInput {
     ending: string | null;
     readonly application: boolean;
@@ -147,51 +179,66 @@ export class ProjectInput {
     omitted: List<OmittedRow>;
     firstDescription: uint32 | null;
     late: string | null;
+
     constructor(application: boolean) {
         design();
     }
+
     nativeEnding(this: mut<ProjectInput>, extension: string): void {
         design();
     }
+
     settle(this: mut<ProjectInput>): boolean {
         design();
     }
+
     source(this: mut<ProjectInput>, field: string): void {
         design();
     }
+
     module(this: mut<ProjectInput>, key: ModuleKey, bytes: owned<InputBytes>, form: boolean): void {
         design();
     }
+
     root(this: mut<ProjectInput>, key: ModuleKey): void {
         design();
     }
+
     driver(this: mut<ProjectInput>, input: DriverInput): void {
         design();
     }
+
     limit(this: mut<ProjectInput>): mut<InputLimits, this> {
         design();
     }
+
     mapping(this: mut<ProjectInput>, route: Route): void {
         design();
     }
     restrict(this: mut<ProjectInput>, key: ModuleKey): void {
         design();
     }
+
     slash(this: mut<ProjectInput>, row: SlashInput): void {
         design();
     }
+
     ambient(this: mut<ProjectInput>, row: owned<AmbientInput>): void {
         design();
     }
+
     refuse(this: mut<ProjectInput>, refusal: owned<Refusal>): void {
         design();
     }
+
     lastModule(this: mut<ProjectInput>): mut<SourceInput, this> {
         design();
     }
+
     describe(this: mut<ProjectInput>, module: owned<DescribedInput>): void {
         design();
     }
+
     lastDescribed(this: mut<ProjectInput>): mut<DescribedInput, this> {
         design();
     }

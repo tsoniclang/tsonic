@@ -1,3 +1,10 @@
+/** [lld]
+ * Owns: The third walk, for bodies with a suspension. The per-operation heads extend only as far as a recorded
+ *   crossing. A missing head means an empty chain. The walk finds values that live across one, and a suspension while
+ *   the body is being closed
+ * Excludes: Loans
+ */
+
 import { design } from "../../design.js";
 import { Id } from "../../base/identity/id.js";
 import type { Body } from "../../core/bodies/body.js";
@@ -17,32 +24,41 @@ import type { Records } from "../places/records.js";
 import type { Rule } from "../effects/rule.js";
 import type { Suppliers } from "../effects/suppliers.js";
 import type { Departing } from "../effects/waiting.js";
+
 class Stored implements ImplicitlyCopyable {
     constructor() {
         design();
     }
 }
+
 class Crossing implements ImplicitlyCopyable {
     readonly point: uint32;
     readonly earlier: Id<Mark>;
+
     constructor(point: uint32, earlier: Id<Mark>) {
         design();
     }
 }
+
 class Closing implements ImplicitlyCopyable {
     readonly protect: OperationId;
+
     constructor(protect: OperationId) {
         design();
     }
 }
+
 export type Mark = Stored | Crossing | Closing;
+
 export class Survivors {
     constructor(body: Body) {
         design();
     }
+
     add(this: mut<Survivors>, point: uint32, operation: uint32, slot: SlotId): boolean {
         design();
     }
+
     firstAt(point: uint32): uint32 {
         design();
     }
@@ -52,6 +68,7 @@ export class Survivors {
     slotAt(entry: uint32): SlotId {
         design();
     }
+
     first(operation: uint32): uint32 {
         design();
     }
@@ -62,33 +79,43 @@ export class Survivors {
         design();
     }
 }
+
 export class Suspension implements Rule<Slot, Mark>, Merge<Slot, Mark> {
     survivors: Survivors;
     journal: Journal;
+
     constructor(course: Course, records: Records, fallible: Fallible, suppliers: Suppliers) {
         design();
     }
+
     begin(this: mut<Suspension>, facts: mut<Facts<Slot, Mark>>): void {
         design();
     }
+
     skips(operation: OperationId): boolean {
         design();
     }
+
     take(this: mut<Suspension>, facts: mut<Facts<Slot, Mark>>, operation: OperationId, reports: mut<Reports>): boolean {
         design();
     }
+
     give(this: mut<Suspension>, facts: mut<Facts<Slot, Mark>>, operation: OperationId, reports: mut<Reports>): boolean {
         design();
     }
+
     leave(this: mut<Suspension>, facts: Facts<Slot, Mark>, scope: ScopeId, edge: Edge, reports: mut<Reports>): boolean {
         design();
     }
+
     spills(scope: ScopeId | null, operation: OperationId): boolean {
         design();
     }
+
     end(key: SlotId): OperationId | null {
         design();
     }
+
     quit(
         this: mut<Suspension>,
         facts: mut<Facts<Slot, Mark>>,
@@ -98,6 +125,7 @@ export class Suspension implements Rule<Slot, Mark>, Merge<Slot, Mark> {
     ): boolean {
         design();
     }
+
     forget(
         this: mut<Suspension>,
         facts: mut<Facts<Slot, Mark>>,
@@ -107,9 +135,11 @@ export class Suspension implements Rule<Slot, Mark>, Merge<Slot, Mark> {
     ): boolean {
         design();
     }
+
     record(this: mut<Suspension>, recording: Recording): void {
         design();
     }
+
     arrive(
         this: mut<Suspension>,
         facts: mut<Facts<Slot, Mark>>,
@@ -119,6 +149,7 @@ export class Suspension implements Rule<Slot, Mark>, Merge<Slot, Mark> {
     ): boolean {
         design();
     }
+
     resume(
         this: mut<Suspension>,
         facts: mut<Facts<Slot, Mark>>,
@@ -128,6 +159,7 @@ export class Suspension implements Rule<Slot, Mark>, Merge<Slot, Mark> {
     ): boolean {
         design();
     }
+
     abandon(
         this: mut<Suspension>,
         facts: mut<Facts<Slot, Mark>>,
@@ -138,6 +170,7 @@ export class Suspension implements Rule<Slot, Mark>, Merge<Slot, Mark> {
     ): boolean {
         design();
     }
+
     lose(
         this: mut<Suspension>,
         facts: mut<Facts<Slot, Mark>>,
@@ -148,19 +181,23 @@ export class Suspension implements Rule<Slot, Mark>, Merge<Slot, Mark> {
     ): boolean {
         design();
     }
+
     enter(this: mut<Suspension>, facts: mut<Facts<Slot, Mark>>, choice: OperationId, taken: boolean): void {
         design();
     }
+
     mark(): uint32 {
         design();
     }
     rewind(this: mut<Suspension>, mark: uint32): void {
         design();
     }
+
     merge(this: mut<Suspension>, key: SlotId, left: Id<Mark> | null, right: Id<Mark> | null): Id<Mark> | null {
         design();
     }
 }
+
 export function waits(body: Body): boolean {
     design();
 }

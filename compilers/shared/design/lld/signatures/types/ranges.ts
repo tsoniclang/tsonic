@@ -1,3 +1,8 @@
+/** [lld]
+ * Data and work: Form one prepared annotation in its written context, before publication or on a delayed body request
+ * Excludes: Resolving the value of a local
+ */
+
 import { design } from "../../design.js";
 import { type mut } from "../../platform/core.js";
 import { WrittenRange, Requests } from "./requests.js";
@@ -10,12 +15,14 @@ import { Substitutions } from "../../types/relations/substitution.js";
 import { Annotations } from "../inputs/type-syntax.js";
 import { type DeclarationId } from "../../names/declarations/declaration.js";
 import { ArrowInputs } from "./computed.js";
+
 export class Ranges {
     private annotations: mut<Annotations, annotations>;
     private substitutions: mut<Substitutions, substitutions>;
     private kinds: mut<Kinds, kinds>;
     private items: mut<TypeList, items>;
     private requests: mut<Requests, requests>;
+
     constructor(
         annotations: mut<Annotations>,
         substitutions: mut<Substitutions>,
@@ -25,6 +32,7 @@ export class Ranges {
     ) {
         design();
     }
+
     form(
         this: mut<Ranges>,
         bindings: Bindings,
@@ -34,6 +42,7 @@ export class Ranges {
     ): boolean {
         design();
     }
+
     resolveRange(
         this: mut<Ranges>,
         bindings: Bindings,
@@ -43,6 +52,7 @@ export class Ranges {
     ): boolean {
         design();
     }
+
     arrowTypes(
         this: mut<Ranges>,
         bindings: Bindings,
@@ -53,6 +63,7 @@ export class Ranges {
     ): boolean {
         design();
     }
+
     bodyAnnotations(
         this: mut<Ranges>,
         bindings: Bindings,
@@ -63,6 +74,7 @@ export class Ranges {
     ): boolean {
         design();
     }
+
     written(
         this: mut<Ranges>,
         bindings: Bindings,

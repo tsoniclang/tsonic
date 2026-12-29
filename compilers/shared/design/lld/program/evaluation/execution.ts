@@ -1,3 +1,7 @@
+/** [lld]
+ * Responsibility: One suspended machine with its frames, its account and the reads it waits for
+ */
+
 import { design } from "../../design.js";
 import type { Reports } from "../../diagnostics/reports.js";
 import { type ComputedText } from "../../evaluate/operations/computed.js";
@@ -14,9 +18,11 @@ import { PrivateGroup } from "./private.js";
 import { type Evaluations } from "./outcomes.js";
 import { ProgramRows } from "../rows/program.js";
 import { Answers } from "../projection/answers.js";
+
 export class Execution {
     missing: DeclarationId | null;
     sites: List<Span>;
+
     constructor(
         bindings: Bindings,
         requests: PrivateGroup,
@@ -26,9 +32,11 @@ export class Execution {
     ) {
         design();
     }
+
     refused(headers: Headers, position: uint32): boolean {
         design();
     }
+
     texts(
         this: mut<Execution>,
         headers: mut<Headers>,
@@ -38,9 +46,11 @@ export class Execution {
     ): boolean {
         design();
     }
+
     takeTexts(this: owned<Execution>): List<ComputedText | null> {
         design();
     }
+
     ask(
         this: mut<Execution>,
         headers: mut<Headers>,
@@ -50,9 +60,11 @@ export class Execution {
     ): TypeId | null {
         design();
     }
+
     forms(headers: Headers, reports: mut<Reports>): boolean {
         design();
     }
+
     evaluate(
         this: mut<Execution>,
         headers: mut<Headers>,
@@ -61,9 +73,11 @@ export class Execution {
     ): boolean {
         design();
     }
+
     answers(headers: Headers): Answers {
         design();
     }
+
     publish(this: mut<Execution>, headers: Headers, rows: mut<ProgramRows>): void {
         design();
     }

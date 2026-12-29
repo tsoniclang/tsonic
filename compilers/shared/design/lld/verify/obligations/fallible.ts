@@ -1,3 +1,8 @@
+/** [lld]
+ * Owns: Which releases of a body can end with an error, and at which scope and operation one does
+ * Excludes: Where the error goes
+ */
+
 import { design } from "../../design.js";
 import { IdList } from "../../base/identity/list.js";
 import type { Body } from "../../core/bodies/body.js";
@@ -13,36 +18,47 @@ import type { Evidence } from "../state/evidence.js";
 import { type ListId } from "../places/lists.js";
 import type { Records } from "../places/records.js";
 import type { Suppliers } from "../effects/suppliers.js";
+
 export function owning(body: Body): IdList<TypeRow> {
     design();
 }
+
 export function changing(body: Body, evidence: Evidence): IdList<TypeRow> {
     design();
 }
+
 export function uncertain(course: Course, types: IdList<TypeRow>): boolean {
     design();
 }
+
 export class Fallible {
     reasons: EndReasons;
     any: boolean;
+
     constructor(course: Course, suppliers: Suppliers) {
         design();
     }
+
     type(this: mut<Fallible>, type: TypeId): boolean {
         design();
     }
+
     slot(this: mut<Fallible>, slot: SlotId): boolean {
         design();
     }
+
     takeEnds(this: owned<Fallible>): FunctionEnds {
         design();
     }
+
     list(this: mut<Fallible>, records: Records, list: ListId): uint32 {
         design();
     }
+
     atPoint(scope: ScopeId | null, operation: OperationId, point: uint32 | null): boolean {
         design();
     }
+
     note(
         this: mut<Fallible>,
         scope: ScopeId | null,
@@ -52,12 +68,15 @@ export class Fallible {
     ): void {
         design();
     }
+
     departure(this: mut<Fallible>, scope: ScopeId, operation: OperationId): void {
         design();
     }
+
     first(scope: ScopeId): uint32 {
         design();
     }
+
     at(scope: ScopeId | null, operation: OperationId): boolean {
         design();
     }

@@ -1,3 +1,8 @@
+/** [lld]
+ * Owns: `BodyRows`, which lowering fills, and `Body`, which owns them afterwards
+ * Excludes: facts found by verify
+ */
+
 import { design } from "../../design.js";
 import type { Id } from "../../base/identity/id.js";
 import { Arena } from "../../base/identity/arena.js";
@@ -13,6 +18,7 @@ import { Pool } from "../storage/pool.js";
 import { Run } from "../storage/run.js";
 import type { Slot, SlotId } from "../storage/slot.js";
 import type { PassingMode, TypeId } from "../../types/rows/type-rows.js";
+
 export class BodyRows {
     slots: Arena<Slot>;
     steps: Arena<Step>;
@@ -25,23 +31,29 @@ export class BodyRows {
     scopes: Arena<ScopeMark>;
     loops: Arena<LoopMark>;
     pool: Pool;
+
     constructor() {
         design();
     }
+
     block(this: mut<BodyRows>, operations: IdList<OperationRow>): Block {
         design();
     }
+
     operation(block: Block, position: uint32): OperationId {
         design();
     }
 }
+
 export class Result implements ImplicitlyCopyable {
     readonly type: TypeId;
     readonly content: PassingMode;
+
     constructor(type: TypeId, content: PassingMode) {
         design();
     }
 }
+
 export class Body {
     error: SlotId | null;
     readonly rootScope: ScopeId;
@@ -50,9 +62,11 @@ export class Body {
     readonly captures: Run<Slot>;
     readonly result: Result | null;
     readonly root: Block;
+
     constructor(rows: owned<BodyRows>, inputs: Run<Slot>, captures: Run<Slot>, result: Result | null, root: Block) {
         design();
     }
+
     at<T>(run: Run<T>, position: uint32): Id<T> {
         design();
     }
@@ -99,6 +113,7 @@ export class Body {
         design();
     }
 }
+
 export function bodyRows(body: Body | BodyRows): borrow<BodyRows, body> {
     design();
 }

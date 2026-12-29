@@ -1,3 +1,8 @@
+/** [lld]
+ * Owns: Single evaluation and conditional result of coalescing
+ * Excludes: Type inference
+ */
+
 import { design } from "../../design.js";
 import type { Block } from "../../core/storage/block.js";
 import type { PlaceId, Taken } from "../../core/storage/place.js";
@@ -8,6 +13,7 @@ import type { TypedRows } from "../../typing/rows/body.js";
 import { type ExpressionId, type TypedExpression } from "../../typing/rows/expressions.js";
 import type { Fork } from "../values/conditions.js";
 import type { Frame } from "../frame/frame.js";
+
 export function retained(
     rows: TypedRows,
     subject: ExpressionId,
@@ -16,6 +22,7 @@ export function retained(
 ): PassingMode | null {
     design();
 }
+
 export function presentArm(
     frame: mut<Frame>,
     rows: TypedRows,
@@ -25,6 +32,7 @@ export function presentArm(
 ): Block | null {
     design();
 }
+
 export function takePresent(frame: mut<Frame>, row: TypedExpression, place: PlaceId, stored: TypeId): Taken | null {
     design();
 }

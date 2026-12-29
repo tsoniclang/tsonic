@@ -1,3 +1,8 @@
+/** [lld]
+ * Data and work: Translate primitive, named, grouped, union and callable syntax
+ * Excludes: looking up raw names
+ */
+
 import { design } from "../../design.js";
 import { type ImplicitlyCopyable, type mut, type uint32 } from "../../platform/core.js";
 import { type TypeId, type PassingMode, ParameterList, type TypeList } from "../../types/rows/type-rows.js";
@@ -12,55 +17,72 @@ import { type Reports } from "../../diagnostics/reports.js";
 import type { Syntax } from "../../syntax/tree/tree.js";
 import type { Types } from "../../types/formation/formation.js";
 import { ValueRequirements } from "../../types/relations/requirements.js";
+
 export class Annotations {
     loans: LoanPositions;
+
     declareInterface(this: mut<Annotations>, id: DeclarationId, template: TypeId): void {
         design();
     }
+
     interfaceType(id: DeclarationId): TypeId | null {
         design();
     }
+
     constructor(nodes: uint32) {
         design();
     }
+
     extend(this: mut<Annotations>, nodes: uint32): void {
         design();
     }
+
     assign(this: mut<Annotations>, node: NodeId, type: TypeId): void {
         design();
     }
+
     inputDomain(types: mut<Types>, input: StaticInput): TypeId | null {
         design();
     }
+
     forget(this: mut<Annotations>, start: uint32, end: uint32): void {
         design();
     }
+
     authorize(this: mut<Annotations>, bindings: Bindings, parameter: NodeId): void {
         design();
     }
+
     permits(application: NodeId, target: CoreDeclaration): boolean {
         design();
     }
+
     access(syntax: Syntax, parameter: NodeId): PassingMode {
         design();
     }
+
     receiverAccess(syntax: Syntax, definition: NodeId): PassingMode {
         design();
     }
+
     get(node: NodeId): TypeId | null {
         design();
     }
 }
+
 export class CallableSite implements ImplicitlyCopyable {
     readonly node: NodeId;
     readonly owner: DeclarationId | null;
+
     constructor(node: NodeId, owner: DeclarationId | null) {
         design();
     }
 }
+
 export function parameterList(bindings: Bindings, node: NodeId, annotations: Annotations): ParameterList | null {
     design();
 }
+
 export function callable(
     bindings: Bindings,
     site: CallableSite,
@@ -70,12 +92,15 @@ export function callable(
 ): TypeId | null {
     design();
 }
+
 export function gives(types: Types, type: TypeId, modifier: FunctionModifier): boolean {
     design();
 }
+
 export function wantedResult(modifier: FunctionModifier): string {
     design();
 }
+
 export class TypeReader {
     constructor(
         bindings: Bindings,
@@ -85,6 +110,7 @@ export class TypeReader {
     ) {
         design();
     }
+
     resolve(this: mut<TypeReader>, node: NodeId, types: mut<Types>, reports: mut<Reports>): TypeId | null {
         design();
     }

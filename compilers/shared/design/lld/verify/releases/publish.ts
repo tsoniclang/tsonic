@@ -1,3 +1,8 @@
+/** [lld]
+ * Owns: `Facts` from the journal, with a flag for each subject that a list asks for.
+ * Excludes: Decisions
+ */
+
 import { design } from "../../design.js";
 import { type Facts, type Outcome } from "../../core/bodies/verified.js";
 import { Slot } from "../../core/storage/slot.js";
@@ -10,11 +15,14 @@ import type { Holdings, Records } from "../places/records.js";
 import type { UseEvidence } from "../places/chains.js";
 import { WorkAt } from "./sections.js";
 import type { Survivors } from "./suspension.js";
+
 export function planPublication(records: mut<Records>, held: mut<Holdings>, reports: mut<Reports>): WorkAt | null {
     design();
 }
+
 export class Publication {
     homes: List<Slot>;
+
     constructor(
         records: Records,
         work: owned<WorkAt>,
@@ -24,9 +32,11 @@ export class Publication {
     ) {
         design();
     }
+
     run(this: mut<Publication>, survivors: Survivors, outcomes: List<Outcome>): boolean {
         design();
     }
+
     finish(this: owned<Publication>): List<NewPlace> {
         design();
     }

@@ -1,8 +1,15 @@
+/** [lld]
+ * Owns: the ids of a project with their names and statements, what was left out, and where the text of each id begins,
+ *   for the `item` of an IN10
+ * Excludes: the meaning of a statement
+ */
+
 import { design } from "../design.js";
 import { type ConditionEvidence } from "./conditions.js";
 import { type borrow, type ImplicitlyCopyable, type mut, type owned, type uint32 } from "../platform/core.js";
 import { type AllowedValue, type Subject, type Statement } from "./facts.js";
 import type { ModuleKey } from "./project.js";
+
 export class ItemForm implements ImplicitlyCopyable {
     private readonly label: string;
     constructor(label: string) {
@@ -12,47 +19,59 @@ export class ItemForm implements ImplicitlyCopyable {
         design();
     }
 }
+
 export const itemWhole = new ItemForm("whole");
 export const itemType = new ItemForm("type");
 export const itemMember = new ItemForm("member");
+
 export class ItemPlace implements ImplicitlyCopyable {
     readonly start: uint32 | null;
     readonly form: ItemForm;
+
     constructor(start: uint32 | null, form: ItemForm) {
         design();
     }
 }
+
 export class Item {
     readonly id: string;
     readonly module: ModuleKey;
     readonly name: string;
     readonly native: string;
     readonly place: ItemPlace;
+
     constructor(id: string, module: ModuleKey, name: string, native: string, place: ItemPlace) {
         design();
     }
+
     count(): uint32 {
         design();
     }
     at(position: uint32): borrow<Statement, this> {
         design();
     }
+
     safety(subject: Subject, position: uint32): ConditionEvidence {
         design();
     }
+
     marker(): boolean {
         design();
     }
+
     obligation(): string | null {
         design();
     }
+
     state(this: mut<Item>, row: Statement): boolean {
         design();
     }
 }
+
 export function memberName(owner: string, name: string): string {
     design();
 }
+
 export class InputForm implements ImplicitlyCopyable {
     private readonly name: string;
     constructor(name: string) {
@@ -65,6 +84,7 @@ export class InputForm implements ImplicitlyCopyable {
         design();
     }
 }
+
 export const inputText = new InputForm("text");
 export const inputNumber = new InputForm("number");
 export const inputTruth = new InputForm("truth");
@@ -72,18 +92,23 @@ export const inputList = new InputForm("list");
 export const inputFunction = new InputForm("function");
 export const inputObject = new InputForm("object");
 export const inputNull = new InputForm("null");
+
 export function inputFormNamed(name: string): InputForm | null {
     design();
 }
+
 export class OmittedInput {
     readonly position: uint32;
     readonly alias: string | null;
+
     constructor(position: uint32, alias: string | null) {
         design();
     }
+
     copied(): OmittedInput {
         design();
     }
+
     kindCount(): uint32 {
         design();
     }
@@ -96,45 +121,56 @@ export class OmittedInput {
     value(slot: uint32): borrow<AllowedValue, this> {
         design();
     }
+
     addKind(this: mut<OmittedInput>, kind: InputForm): boolean {
         design();
     }
+
     addValue(this: mut<OmittedInput>, value: AllowedValue): boolean {
         design();
     }
 }
+
 export class Omission {
     readonly id: string;
     readonly module: ModuleKey;
     readonly name: string;
     readonly count: uint32 | null;
     readonly reason: string;
+
     constructor(id: string, module: ModuleKey, name: string, count: uint32 | null, reason: string) {
         design();
     }
+
     inputCount(): uint32 {
         design();
     }
     input(slot: owned<uint32>): borrow<OmittedInput> {
         design();
     }
+
     known(position: uint32): uint32 | null {
         design();
     }
+
     describe(this: mut<Omission>, position: uint32, alias: string | null): boolean {
         design();
     }
+
     addKind(this: mut<Omission>, position: uint32, kind: InputForm): boolean {
         design();
     }
+
     addValue(this: mut<Omission>, position: uint32, value: AllowedValue): boolean {
         design();
     }
 }
+
 export class Items {
     constructor() {
         design();
     }
+
     count(): uint32 {
         design();
     }
@@ -147,48 +183,62 @@ export class Items {
     omission(position: owned<uint32>): borrow<Omission> {
         design();
     }
+
     add(this: mut<Items>, item: owned<Item>): boolean {
         design();
     }
+
     omit(this: mut<Items>, omission: owned<Omission>): boolean {
         design();
     }
+
     find(id: string): uint32 | null {
         design();
     }
+
     findOmission(id: string): uint32 | null {
         design();
     }
+
     edit(this: mut<Items>, position: uint32): mut<Item, this> {
         design();
     }
     editOmission(this: mut<Items>, position: uint32): mut<Omission, this> {
         design();
     }
+
     place(this: mut<Items>, definition: uint32, item: uint32): boolean {
         design();
     }
+
     obligation(definition: uint32): string | null {
         design();
     }
+
     placed(definition: uint32): uint32 | null {
         design();
     }
+
     define(this: mut<Items>, alias: string, definition: uint32): boolean {
         design();
     }
+
     definition(alias: string): uint32 {
         design();
     }
+
     left(module: ModuleKey, name: string): uint32 | null {
         design();
     }
+
     another(position: uint32): uint32 | null {
         design();
     }
+
     begin(this: mut<Items>, module: ModuleKey, start: uint32, id: string): void {
         design();
     }
+
     around(module: ModuleKey, place: uint32): string | null {
         design();
     }

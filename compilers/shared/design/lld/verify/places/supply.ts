@@ -1,3 +1,8 @@
+/** [lld]
+ * Owns: The loans that a call, an array, a closure or an interface value takes over from its inputs
+ * Excludes: Accesses
+ */
+
 import { design } from "../../design.js";
 import type { IdList } from "../../base/identity/list.js";
 import { type Call } from "../../core/operations/call.js";
@@ -8,12 +13,15 @@ import { type mut, type uint32 } from "../../platform/core.js";
 import { type List } from "../../platform/list.js";
 import { type Ledger } from "./access.js";
 import { type Lending, type SupportId } from "../state/supports.js";
+
 export function join(ledger: mut<Ledger>, loans: mut<List<SupportId>>, position: uint32, support: SupportId): void {
     design();
 }
+
 export function collect(ledger: mut<Ledger>, held: Lending, cells: IdList<Region>, loans: mut<List<SupportId>>): void {
     design();
 }
+
 export function pooled(
     ledger: mut<Ledger>,
     held: Lending,
@@ -23,6 +31,7 @@ export function pooled(
 ): void {
     design();
 }
+
 export function callLoans(ledger: mut<Ledger>, held: Lending, row: Call, loans: mut<List<SupportId>>): void {
     design();
 }

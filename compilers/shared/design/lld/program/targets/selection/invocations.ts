@@ -1,3 +1,8 @@
+/** [lld]
+ * Owns: Propagate effects over calls, adapters, callbacks and release edges using one supplier graph
+ * Excludes: Choosing a native calling convention
+ */
+
 import { design } from "../../../design.js";
 import { Id } from "../../../base/identity/id.js";
 import { type Uint32Vector } from "../../../base/identity/uint32-vector.js";
@@ -10,13 +15,16 @@ import { BodyList } from "../../rows/body-list.js";
 import { Outside } from "../../types/outside.js";
 import type { Program } from "../../rows/program.js";
 import { TypeContents } from "../../types/type-contents.js";
+
 export class Reached {
     constructor(marks: owned<Uint32Vector>, nodes: Nodes) {
         design();
     }
+
     any(): boolean {
         design();
     }
+
     body(number: uint32): boolean {
         design();
     }
@@ -30,27 +38,34 @@ export class Reached {
         design();
     }
 }
+
 export class CallScope {
     readonly callerDemand: boolean;
     readonly bodies: borrow<BodyList, bodies>;
     readonly parts: borrow<TypeContents, parts>;
     readonly dispatch: borrow<Dispatch, dispatch>;
     readonly outside: borrow<Outside, outside>;
+
     constructor(bodies: BodyList, parts: TypeContents, dispatch: Dispatch, outside: Outside, callerDemand: boolean) {
         design();
     }
 }
+
 type Walks = (program: Program, bodies: BodyList, body: uint32) => Uint32Vector;
+
 export class Invocations {
     constructor(program: Program, scope: CallScope, selected: DemandIndex | null, walks: Walks | null) {
         design();
     }
+
     executorDemand(): Reached {
         design();
     }
+
     startsTask(): Reached {
         design();
     }
+
     uses(constants: Uint32Vector, externals: Uint32Vector): Reached {
         design();
     }

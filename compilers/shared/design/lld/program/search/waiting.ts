@@ -1,3 +1,8 @@
+/** [lld]
+ * Owns: the applications that the search meets and that have no made function yet
+ * Must not: compute one
+ */
+
 import { design } from "../../design.js";
 import type { IdList } from "../../base/identity/list.js";
 import type { Source } from "../applications/translation.js";
@@ -16,34 +21,44 @@ import { Followed } from "../applications/demand.js";
 import { Applied } from "../templates/requests.js";
 import { Search } from "./search.js";
 import type { Templates } from "../templates/templates.js";
+
 export class Waiting implements ImplicitlyCopyable {
     readonly place: NodeId;
     readonly text: boolean;
     readonly owner: DeclarationId;
     readonly application: Applied | null;
+
     readonly instance: uint32;
+
     constructor(place: NodeId, owner: DeclarationId, application: Applied | null, text: boolean, instance: uint32) {
         design();
     }
+
     key(): InstanceKey | null {
         design();
     }
 }
+
 class Found {
     rows: List<Waiting>;
+
     constructor() {
         design();
     }
+
     add(this: mut<Found>, row: Waiting): void {
         design();
     }
+
     direct(this: mut<Found>, owner: DeclarationId, rows: TypedRows): void {
         design();
     }
 }
+
 export function hasApplication(waiting: List<Waiting>): boolean {
     design();
 }
+
 export class Progress {
     followed: List<Followed>;
     pending: List<uint32>;
@@ -52,25 +67,32 @@ export class Progress {
     instances: uint32;
     claimed: uint32;
     definitions: uint32;
+
     constructor(reader: string) {
         design();
     }
+
     takeTexts(this: mut<Progress>): List<Waiting> {
         design();
     }
+
     applications(bindings: Bindings, headers: Headers, application: Applied | null): List<Application> {
         design();
     }
 }
+
 export class Roots {
     readonly bindings: borrow<Bindings, bindings>;
+
     constructor(bindings: Bindings, constants: Initializers, ready: IdList<Declaration>, source: Source | null) {
         design();
     }
+
     seed(headers: mut<Headers>, search: mut<Search>, reports: mut<Reports>): void {
         design();
     }
 }
+
 export function waitingIn(
     roots: Roots,
     headers: mut<Headers>,

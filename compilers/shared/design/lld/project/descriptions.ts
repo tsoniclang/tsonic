@@ -1,3 +1,8 @@
+/** [lld]
+ * Owns: the form of an answer, the text of a module, the place of each id
+ * Excludes: meaning of a fact
+ */
+
 import { design } from "../design.js";
 import { IdList } from "../base/identity/list.js";
 import type { Problems } from "../diagnostics/admission.js";
@@ -9,6 +14,7 @@ import { Items } from "../source/items.js";
 import { ModuleKey } from "../source/project.js";
 import type { Syntax } from "../syntax/tree/tree.js";
 import type { ProjectInput } from "./input-data.js";
+
 export function admitDescriptions(
     input: ProjectInput,
     catalog: mut<Catalog>,
@@ -18,6 +24,7 @@ export function admitDescriptions(
 ): Items {
     design();
 }
+
 export function placeItems(input: ProjectInput, syntax: mut<Syntax>): InputIssue | null {
     design();
 }

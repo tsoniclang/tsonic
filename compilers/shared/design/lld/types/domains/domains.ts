@@ -1,3 +1,8 @@
+/** [lld]
+ * Data and work: Numeric and primitive domains, library arity, atomics and conversions
+ * Excludes: resolving a spelling
+ */
+
 import { design } from "../../design.js";
 import { Id } from "../../base/identity/id.js";
 import { is, type ImplicitlyCopyable, type uint32 } from "../../platform/core.js";
@@ -32,15 +37,19 @@ import {
     standardTypes,
     Library,
 } from "../../names/declarations/standard.js";
+
 class Builtin implements ImplicitlyCopyable {
     readonly position: uint32;
     constructor(position: uint32) {
         this.position = standardTypes + position;
     }
 }
+
 type KindEntry = NumericDomain | Library | Builtin;
+
 export class Kind implements ImplicitlyCopyable {
     private readonly id: Id<KindEntry>;
+
     constructor(entry: KindEntry) {
         const position = is<NumericDomain>(entry)
             ? entry.position
@@ -49,6 +58,7 @@ export class Kind implements ImplicitlyCopyable {
               : entry.position;
         this.id = new Id<KindEntry>(position);
     }
+
     numeric(): boolean {
         design();
     }
@@ -61,6 +71,7 @@ export class Kind implements ImplicitlyCopyable {
     same(other: Kind): boolean {
         design();
     }
+
     domain(): NumericDomain | null {
         design();
     }
@@ -68,6 +79,7 @@ export class Kind implements ImplicitlyCopyable {
         design();
     }
 }
+
 export const kindInt8 = new Kind(domainInt8);
 export const kindInt16 = new Kind(domainInt16);
 export const kindInt32 = new Kind(domainInt32);
@@ -92,6 +104,7 @@ export const kindError = new Kind(libraryError);
 export const kindBlock = new Kind(libraryBlock);
 export const kindUnsafeCell = new Kind(libraryUnsafeCell);
 export const kindWord = new Kind(libraryWord);
+
 export const kindBoolean = new Kind(new Builtin(0));
 export const kindString = new Kind(new Builtin(1));
 export const kindChar = new Kind(new Builtin(2));
@@ -109,12 +122,15 @@ export const kindInterface = new Kind(new Builtin(13));
 export const kindWildcard = new Kind(new Builtin(14));
 export const kindVariable = new Kind(new Builtin(15));
 export const kindApplication = new Kind(new Builtin(16));
+
 export function numeric(kind: Kind): NumericDomain | null {
     design();
 }
+
 export function labelOf(kind: Kind): TypeKind {
     design();
 }
+
 export function lengthVaries(kind: Kind): boolean {
     design();
 }
@@ -127,29 +143,37 @@ export function grows(kind: Kind): boolean {
 export function hasSeparateElements(kind: Kind): boolean {
     design();
 }
+
 export function steps(kind: Kind): boolean {
     design();
 }
 export function produces(kind: Kind): boolean {
     design();
 }
+
 export function fallibleEnd(kind: Kind): boolean {
     design();
 }
+
 export function insideAt(kind: Kind): uint32 | null {
     design();
 }
+
 export function scalarDomain(declaration: CoreDeclaration): NumericDomain {
     design();
 }
+
 export function libraryKind(declaration: CoreDeclaration): Kind {
     design();
 }
+
 export function atomicDomain(kind: Kind): boolean {
     design();
 }
+
 class ConversionRule implements ImplicitlyCopyable {
     readonly label: ConversionName;
+
     constructor(label: ConversionName) {
         this.label = label;
     }
@@ -157,15 +181,19 @@ class ConversionRule implements ImplicitlyCopyable {
         design();
     }
 }
+
 export type { ConversionRule };
+
 export const convertPreserve = new ConversionRule("Preserve");
 export const convertIntegerModulo = new ConversionRule("IntegerModulo");
 export const convertRoundInteger = new ConversionRule("RoundInteger");
 export const convertTruncateOrFault = new ConversionRule("TruncateOrFault");
 export const convertRoundFloat = new ConversionRule("RoundFloat");
+
 export function floating(kind: NumericDomain): boolean {
     design();
 }
+
 export function conversionRule(source: NumericDomain, destination: NumericDomain): ConversionRule {
     design();
 }

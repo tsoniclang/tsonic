@@ -1,3 +1,8 @@
+/** [lld]
+ * Owns: Fixed extents, construction, literals, subscripts and `Index` checks
+ * Excludes: Runtime representation
+ */
+
 import { design } from "../../design.js";
 import { IdList } from "../../base/identity/list.js";
 import type { Reports } from "../../diagnostics/reports.js";
@@ -9,6 +14,7 @@ import type { TypedRows } from "../rows/body.js";
 import type { Context } from "../context/context.js";
 import { type ExpressionId, type TypedExpression } from "../rows/expressions.js";
 import { Destination } from "../places/findings.js";
+
 export function stored(
     context: mut<Context>,
     rows: mut<TypedRows>,
@@ -18,11 +24,14 @@ export function stored(
 ): ExpressionId | null {
     design();
 }
+
 export class Collection implements ImplicitlyCopyable {
     readonly input: Destination;
+
     constructor(input: Destination, result: TypeId, fill: boolean) {
         design();
     }
+
     apply(
         context: mut<Context>,
         rows: mut<TypedRows>,
@@ -33,6 +42,7 @@ export class Collection implements ImplicitlyCopyable {
         design();
     }
 }
+
 export function zeros(
     context: mut<Context>,
     node: NodeId,
@@ -42,21 +52,27 @@ export function zeros(
 ): Collection | null {
     design();
 }
+
 export function wanted(types: Types, expected: TypeId | null): TypeId | null {
     design();
 }
+
 export function lentElement(types: Types, expected: TypeId | null): TypeId | null {
     design();
 }
+
 export function asked(types: Types, expected: TypeId): TypeId | null {
     design();
 }
+
 export function countOf(context: mut<Context>, count: uint32): TypeId {
     design();
 }
+
 export function arrayOf(context: mut<Context>, element: TypeId, count: uint32): TypeId {
     design();
 }
+
 export function placed(
     context: Context,
     node: NodeId,
@@ -66,9 +82,11 @@ export function placed(
 ): Collection | null {
     design();
 }
+
 export function measured(context: mut<Context>, element: TypeId, count: uint32): Collection {
     design();
 }
+
 export function gathering(
     context: mut<Context>,
     call: NodeId,
@@ -78,11 +96,14 @@ export function gathering(
 ): Collection | null {
     design();
 }
+
 export class Subscript implements ImplicitlyCopyable {
     readonly node: NodeId;
+
     constructor(node: NodeId, trusted: boolean) {
         design();
     }
+
     select(
         context: Context,
         rows: mut<TypedRows>,

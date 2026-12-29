@@ -1,8 +1,16 @@
+/** [lld]
+ * Data and work: Numeric operations and the overloadable subset. The integer-only set is the shifts, bitwise AND, OR,
+ *   XOR and complement
+ * Excludes: resolving overloads
+ */
+
 import { design } from "../../design.js";
 import type { ImplicitlyCopyable, uint32 } from "../../platform/core.js";
 import type { NumericOperator as OperatorName } from "../../platform/vocabulary.js";
+
 class NumericOperator implements ImplicitlyCopyable {
     readonly label: OperatorName;
+
     constructor(label: OperatorName) {
         this.label = label;
     }
@@ -10,7 +18,9 @@ class NumericOperator implements ImplicitlyCopyable {
         design();
     }
 }
+
 export type { NumericOperator };
+
 export const opAdd = new NumericOperator("Add");
 export const opSubtract = new NumericOperator("Subtract");
 export const opMultiply = new NumericOperator("Multiply");
@@ -30,17 +40,21 @@ export const opGreaterEqual = new NumericOperator("GreaterEqual");
 export const opPositive = new NumericOperator("Positive");
 export const opNegate = new NumericOperator("Negate");
 export const opComplement = new NumericOperator("Complement");
+
 class SlotOperator implements ImplicitlyCopyable {
     readonly instance: boolean;
     readonly position: uint32;
     readonly name: string;
+
     constructor(instance: boolean, position: uint32, name: string) {
         this.instance = instance;
         this.position = position;
         this.name = name;
     }
 }
+
 export type { SlotOperator };
+
 export const slotClone = new SlotOperator(true, 5, "operators.clone");
 export const slotIndex = new SlotOperator(true, 6, "operators.index");
 export const slotIndexMut = new SlotOperator(true, 7, "operators.indexMut");
@@ -48,21 +62,27 @@ export const slotDeref = new SlotOperator(true, 8, "operators.deref");
 export const slotDerefMut = new SlotOperator(true, 9, "operators.derefMut");
 export const slotIterate = new SlotOperator(true, 10, "operators.iterate");
 export const slotNext = new SlotOperator(true, 11, "operators.next");
+
 export function operatorSlot(operator: NumericOperator | null): SlotOperator | null {
     design();
 }
+
 export function operatorKey(name: string): SlotOperator | null {
     design();
 }
+
 export function comparison(operator: NumericOperator): boolean {
     design();
 }
+
 export function bits(operator: NumericOperator): boolean {
     design();
 }
+
 export function shift(operator: NumericOperator): boolean {
     design();
 }
+
 export function integerOnly(operator: NumericOperator): boolean {
     design();
 }

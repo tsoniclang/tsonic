@@ -1,3 +1,8 @@
+/** [lld]
+ * Owns: Resolve entry requests and construct one selection
+ * Excludes: Choosing the public platform facade
+ */
+
 import { design } from "../../../design.js";
 import type { Requirement } from "../../../core/storage/layout.js";
 import { Driver } from "../../rows/driver.js";
@@ -18,15 +23,18 @@ import { Dispatch } from "./dispatch.js";
 import { SelectedEnds } from "./ends.js";
 import { Failures } from "./failures.js";
 import { SelectedKernels } from "./demand.js";
+
 export type { Entry } from "../../rows/boundary.js";
 export type { Demand, Subject, Source } from "../../rows/demand.js";
 export type { SelectedKernels } from "./demand.js";
+
 export class ById implements ImplicitlyCopyable {
     readonly entry: Id<Entry>;
     constructor(entry: Id<Entry>) {
         design();
     }
 }
+
 export class ByName implements ImplicitlyCopyable {
     readonly root: ModuleId;
     readonly name: string;
@@ -34,14 +42,18 @@ export class ByName implements ImplicitlyCopyable {
         design();
     }
 }
+
 export type Choice = ById | ByName;
+
 export class SelectionIssue implements ImplicitlyCopyable {
     readonly position: uint32 | null;
     readonly reason: string;
+
     constructor(position: uint32 | null, reason: string) {
         design();
     }
 }
+
 export class Selection {
     readonly entries: List<Entry>;
     readonly demand: List<Demand>;
@@ -56,11 +68,14 @@ export class Selection {
     readonly names: TypeNames;
     readonly kernels: SelectedKernels;
     readonly attributes: List<uint32>;
+
     readonly issue: SelectionIssue | null;
     readonly driver: Driver;
+
     constructor(program: Program, entries: owned<List<Entry>>) {
         design();
     }
+
     needsExecutor(body: uint32): boolean {
         design();
     }
@@ -86,6 +101,7 @@ export class Selection {
         design();
     }
 }
+
 export function select(program: Program, choices: List<Choice>): Selection | SelectionIssue {
     design();
 }

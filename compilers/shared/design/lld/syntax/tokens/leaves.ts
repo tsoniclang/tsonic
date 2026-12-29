@@ -1,8 +1,16 @@
+/** [lld]
+ * Data and work: Name roles, primitives, static atoms, modifiers, literals, loop exits, and the cases `null` and
+ *   `default`
+ * Excludes: universal form tags
+ */
+
 import { design } from "../../design.js";
 import type { ImplicitlyCopyable, uint32 } from "../../platform/core.js";
 import type { NodeKind } from "../../platform/vocabulary.js";
+
 class NameRole implements ImplicitlyCopyable {
     readonly label: NodeKind;
+
     constructor(label: NodeKind) {
         this.label = label;
     }
@@ -10,7 +18,9 @@ class NameRole implements ImplicitlyCopyable {
         design();
     }
 }
+
 export type { NameRole };
+
 export const operatorBaseName = new NameRole("OperatorBase");
 export const receiverNameRole = new NameRole("ReceiverName");
 export const memberNameRole = new NameRole("MemberName");
@@ -21,8 +31,10 @@ export const bindingNameRole = new NameRole("BindingName");
 export const typeNameRole = new NameRole("TypeName");
 export const typeHeadName = new NameRole("TypeHead");
 export const valueNameRole = new NameRole("ValueName");
+
 class Primitive implements ImplicitlyCopyable {
     readonly label: NodeKind;
+
     constructor(label: NodeKind) {
         this.label = label;
     }
@@ -30,15 +42,19 @@ class Primitive implements ImplicitlyCopyable {
         design();
     }
 }
+
 export type { Primitive };
+
 export const primitiveSelfType = new Primitive("SelfType");
 export const primitiveVoidType = new Primitive("VoidType");
 export const primitiveBooleanType = new Primitive("BooleanType");
 export const primitiveStringType = new Primitive("StringType");
 export const primitiveNeverType = new Primitive("NeverType");
 export const primitiveNullType = new Primitive("NullType");
+
 class StaticAtom implements ImplicitlyCopyable {
     readonly label: NodeKind;
+
     constructor(label: NodeKind) {
         this.label = label;
     }
@@ -46,25 +62,33 @@ class StaticAtom implements ImplicitlyCopyable {
         design();
     }
 }
+
 export type { StaticAtom };
+
 export const staticIntegerArgument = new StaticAtom("IntegerArgument");
 export const staticMagnitude = new StaticAtom("Magnitude");
 export const openExtent = new StaticAtom("OpenExtent");
 export const staticTrueArgument = new StaticAtom("TrueArgument");
 export const staticFalseArgument = new StaticAtom("FalseArgument");
+
 class Modifier implements ImplicitlyCopyable {
     readonly label: NodeKind;
+
     constructor(label: NodeKind) {
         this.label = label;
     }
 }
+
 export type { Modifier };
+
 export const modifierStatic = new Modifier("Static");
 export const modifierPrivate = new Modifier("Private");
 export const modifierPublic = new Modifier("Public");
 export const modifierReadonly = new Modifier("Readonly");
+
 class Literal implements ImplicitlyCopyable {
     readonly label: NodeKind;
+
     constructor(label: NodeKind) {
         this.label = label;
     }
@@ -72,7 +96,9 @@ class Literal implements ImplicitlyCopyable {
         design();
     }
 }
+
 export type { Literal };
+
 export const literalThis = new Literal("This");
 export const integerLiteral = new Literal("IntegerLiteral");
 export const stepLiteral = new Literal("StepLiteral");
@@ -80,17 +106,21 @@ export const floatLiteral = new Literal("FloatLiteral");
 export const trueLiteral = new Literal("TrueLiteral");
 export const falseLiteral = new Literal("FalseLiteral");
 export const nullLiteral = new Literal("NullLiteral");
+
 export class LoopExit implements ImplicitlyCopyable {
     readonly label: NodeKind;
     readonly breaking: boolean;
     readonly loops: uint32;
     readonly named: boolean;
+
     constructor(breaking: boolean, loops: uint32, named: boolean) {
         design();
     }
 }
+
 export class CaseLabel implements ImplicitlyCopyable {
     readonly label: NodeKind;
+
     constructor(label: NodeKind) {
         this.label = label;
     }
@@ -98,5 +128,6 @@ export class CaseLabel implements ImplicitlyCopyable {
         design();
     }
 }
+
 export const caseAbsent = new CaseLabel("AbsentCase");
 export const caseOther = new CaseLabel("DefaultCase");

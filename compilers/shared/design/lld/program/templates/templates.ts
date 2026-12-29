@@ -1,3 +1,8 @@
+/** [lld]
+ * Owns: Schedule open bodies and their proofs by declaration, including recursive groups
+ * Excludes: Forming a substitution
+ */
+
 import { design } from "../../design.js";
 import type { NodeId } from "../../syntax/nodes/node.js";
 import { Requests } from "./requests.js";
@@ -17,41 +22,52 @@ import type { Span } from "../../source/span.js";
 import { Demand } from "../applications/demand.js";
 import { Shared } from "../applications/instantiate.js";
 import { Pending, type Projected } from "../applications/pending.js";
+
 class ProofWork {
     operands: Requests;
     pending: Pending;
     roots: IdList<InstanceKey>;
     ranges: Arena<Range>;
+
     constructor() {
         design();
     }
 }
+
 export class Reach {
     readonly reason: Span | null;
     readonly calls: IdList<InstanceKey>;
+
     constructor(reason: Span | null, calls: owned<IdList<InstanceKey>>) {
         design();
     }
 }
+
 export class Proof {
     bodies: Arena<Template>;
     shared: Shared;
     threads: Threads;
+
     constructor() {
         design();
     }
+
     root(id: DeclarationId): InstanceId {
         design();
     }
+
     reach(start: BodyId): Reach {
         design();
     }
+
     operand(node: NodeId): borrow<Template, this> {
         design();
     }
+
     template(id: DeclarationId): borrow<Template, this> {
         design();
     }
+
     prove(
         this: mut<Proof>,
         headers: mut<Headers>,
@@ -63,29 +79,38 @@ export class Proof {
         design();
     }
 }
+
 export class Templates {
     sources: Sources;
+
     constructor() {
         design();
     }
+
     has(id: DeclarationId): boolean {
         design();
     }
+
     forget(this: mut<Templates>): void {
         design();
     }
+
     retain(this: mut<Templates>, saving: boolean): void {
         design();
     }
+
     prove(this: mut<Templates>, bindings: Bindings, headers: mut<Headers>, reports: mut<Reports>): boolean {
         design();
     }
+
     proof(position: uint32): borrow<Proof, this> {
         design();
     }
+
     at(id: DeclarationId): borrow<Proof, this> {
         design();
     }
+
     require(
         this: mut<Templates>,
         bindings: Bindings,
@@ -95,9 +120,11 @@ export class Templates {
     ): boolean {
         design();
     }
+
     review(headers: mut<Headers>, demand: mut<Demand>, index: uint32, reports: mut<Reports>): void {
         design();
     }
+
     body(
         this: mut<Templates>,
         headers: mut<Headers>,

@@ -1,3 +1,8 @@
+/** [lld]
+ * Owns: the code units of a text, a character or a code from its number, and joining the parts of a text
+ * Excludes: how a number is written
+ */
+
 import { design } from "../../design.js";
 import { type ScalarUnitKind } from "../../core/operations/machine.js";
 import type { Join } from "../../core/operations/build.js";
@@ -9,6 +14,7 @@ import type { Account } from "../state/account.js";
 import { type Instruction } from "../state/location.js";
 import type { Machine } from "../state/machine.js";
 import type { Source } from "../state/source.js";
+
 export function scalarUnit(
     machine: mut<Machine>,
     source: Source,
@@ -20,6 +26,7 @@ export function scalarUnit(
 export function scalarText(value: Scalar): string {
     design();
 }
+
 export function join(
     machine: mut<Machine>,
     source: Source,

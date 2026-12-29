@@ -1,3 +1,7 @@
+/** [lld]
+ * Responsibility: Read the verified rows on behalf of the machine
+ */
+
 import { design } from "../../design.js";
 import { Machine } from "../../evaluate/state/machine.js";
 import type { NodeId } from "../../syntax/nodes/node.js";
@@ -16,10 +20,12 @@ import type { Types } from "../../types/formation/formation.js";
 import type { Quotations } from "../../types/formation/quotations.js";
 import type { TypeId } from "../../types/rows/type-rows.js";
 import type { ProgramRows } from "../rows/program.js";
+
 export class Evaluation implements Source {
     constructor(rows: ProgramRows, types: Types, root: InstanceId, inside: boolean, ready: PairIndex) {
         design();
     }
+
     request(): borrow<Verified> {
         design();
     }
@@ -35,9 +41,11 @@ export class Evaluation implements Source {
     closure(id: ClosureId): borrow<Closure, this> {
         design();
     }
+
     constant(id: ModuleConstantId): ConstantId | null {
         design();
     }
+
     value(id: ConstantId): Constant {
         design();
     }
@@ -50,18 +58,23 @@ export class Evaluation implements Source {
     delivery(id: DeliveryId): Delivery {
         design();
     }
+
     field(run: Run<Field>, position: uint32): Field {
         design();
     }
+
     part(run: Run<CleanupPart>, position: uint32): CleanupPart {
         design();
     }
+
     component(run: Run<Constant>, position: uint32): ConstantId {
         design();
     }
+
     change(run: Run<ChangedElement>, position: uint32): ChangedElement {
         design();
     }
+
     target(delivery: Delivery, position: uint32): InstanceId {
         design();
     }
@@ -78,13 +91,16 @@ export class Evaluation implements Source {
         design();
     }
 }
+
 export class Running {
     readonly position: uint32;
     machine: Machine;
+
     constructor(position: uint32) {
         design();
     }
 }
+
 export function current(machine: Machine, source: Evaluation): NodeId {
     design();
 }

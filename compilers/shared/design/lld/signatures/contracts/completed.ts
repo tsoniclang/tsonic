@@ -1,3 +1,8 @@
+/** [lld]
+ * Data and work: Queries over completed headers, instance formation and completion of prepared body types
+ * Excludes: Building declaration records
+ */
+
 import { design } from "../../design.js";
 import { ScalarCalls } from "./scalar-calls.js";
 import { PairIndex } from "../../base/identity/pair-index.js";
@@ -25,6 +30,7 @@ import {
     type TypeList,
     type Variable,
 } from "../../types/rows/type-rows.js";
+
 import { AstTypes } from "../types/ast-types.js";
 import { CallableHeader, type Header, type Declarations, type Place } from "../types/publication.js";
 import { type Contract, Contracts, type Offered } from "./contracts.js";
@@ -35,6 +41,7 @@ import { Storage } from "../types/storage.js";
 import { type Filled, permitsThreads, type ThreadInput } from "./applications.js";
 import type { Application } from "../inputs/kinds.js";
 import { ThreadClaim, type ThreadNeeds } from "../types/threads.js";
+
 export class Members {
     deviceBodies: PairIndex;
     scalarCalls: ScalarCalls;
@@ -42,16 +49,19 @@ export class Members {
     conformance: Conformance;
     storage: Storage;
     asts: AstTypes;
+
     constructor() {
         design();
     }
 }
+
 export class Headers {
     private table: mut<Types, types>;
     private formation: mut<SignatureFormation, formation>;
     private declarations: mut<Declarations, rows>;
     private members: mut<Members, members>;
     claims: mut<List<ThreadClaim>, claims>;
+
     constructor(
         types: mut<Types>,
         rows: mut<Declarations>,
@@ -61,6 +71,7 @@ export class Headers {
     ) {
         design();
     }
+
     substitutionMark(this: mut<Headers>): SubstitutionMark {
         design();
     }
@@ -70,30 +81,38 @@ export class Headers {
     rewindSubstitutions(this: mut<Headers>, mark: SubstitutionMark): void {
         design();
     }
+
     module(id: DeclarationId): uint32 | null {
         design();
     }
     bindDevice(this: mut<Headers>, method: DeclarationId, body: DeclarationId): void {
         design();
     }
+
     deviceBody(method: DeclarationId): DeclarationId | null {
         design();
     }
+
     answer(this: mut<Headers>, id: DeclarationId, term: TypeId): void {
         design();
     }
+
     term(id: DeclarationId): TypeId | null {
         design();
     }
+
     scalar(position: uint32): NumericBits | null {
         design();
     }
+
     calculated(site: uint32, owner: TypeId | null, domain: uint32): TypeId | null {
         design();
     }
+
     supply(this: mut<Headers>, site: uint32, owner: TypeId | null, domain: uint32, term: TypeId): void {
         design();
     }
+
     learn(this: mut<Headers>, node: NodeId, term: TypeId): void {
         design();
     }
@@ -106,6 +125,7 @@ export class Headers {
     unanswered(node: NodeId): boolean {
         design();
     }
+
     hasAnnotationWork(): boolean {
         design();
     }
@@ -124,18 +144,23 @@ export class Headers {
     resolve(this: mut<Headers>, bindings: Bindings, root: NodeId, terms: TypeList, reports: mut<Reports>): boolean {
         design();
     }
+
     valueRequirement(declaration: DeclarationId, position: uint32): ValuePosition | null {
         design();
     }
+
     requirePattern(this: mut<Headers>, type: TypeId, site: Span, reports: mut<Reports>): boolean {
         design();
     }
+
     implementationDomains(this: mut<Headers>, syntax: Syntax, reports: mut<Reports>): boolean {
         design();
     }
+
     finishRequirements(this: mut<Headers>, reports: mut<Reports>): boolean {
         design();
     }
+
     bind(
         this: mut<Headers>,
         declaration: DeclarationId,
@@ -145,6 +170,7 @@ export class Headers {
     ): Environment | null {
         design();
     }
+
     complete(
         this: mut<Headers>,
         declaration: DeclarationId,
@@ -154,12 +180,15 @@ export class Headers {
     ): boolean {
         design();
     }
+
     actuals(this: mut<Headers>, syntax: Syntax, application: Application, reports: mut<Reports>): TypeList | null {
         design();
     }
+
     constructorNamed(this: mut<Headers>, bindings: Bindings, written: NodeId): TypeId | null {
         design();
     }
+
     answers(
         this: mut<Headers>,
         declaration: DeclarationId,
@@ -169,9 +198,11 @@ export class Headers {
     ): Environment | null {
         design();
     }
+
     receiver(this: mut<Headers>, type: TypeId, reports: mut<Reports>, site: Span): Environment | null {
         design();
     }
+
     project(
         this: mut<Headers>,
         environment: Environment,
@@ -181,6 +212,7 @@ export class Headers {
     ): TypeId | null {
         design();
     }
+
     scalarCalls(): borrow<ScalarCalls> {
         design();
     }
@@ -199,18 +231,22 @@ export class Headers {
     contained(this: mut<Headers>, bindings: Bindings, reports: mut<Reports>): boolean {
         design();
     }
+
     typeAt(node: NodeId): TypeId | null {
         design();
     }
+
     leadsToAst(this: mut<Headers>, bindings: Bindings, type: TypeId): boolean {
         design();
     }
+
     loanAccess(node: NodeId): ResultMode {
         design();
     }
     parameterAccess(syntax: Syntax, parameter: NodeId): PassingMode {
         design();
     }
+
     resultContract(
         this: mut<Headers>,
         header: CallableHeader,
@@ -220,6 +256,7 @@ export class Headers {
     ): CallableHeader | null {
         design();
     }
+
     arrow(
         this: mut<Headers>,
         bindings: Bindings,
@@ -230,6 +267,7 @@ export class Headers {
     ): TypeId | null {
         design();
     }
+
     inferredArrow(
         this: mut<Headers>,
         bindings: Bindings,
@@ -240,12 +278,15 @@ export class Headers {
     ): TypeId | null {
         design();
     }
+
     sendable(syntax: Syntax, type: TypeId, reports: mut<Reports>, site: Span): boolean {
         design();
     }
+
     requireThread(this: mut<Headers>, syntax: Syntax, claim: ThreadClaim, reports: mut<Reports>): boolean {
         design();
     }
+
     permitsThreads(
         this: mut<Headers>,
         syntax: Syntax,
@@ -255,6 +296,7 @@ export class Headers {
     ): boolean {
         design();
     }
+
     threadNeeds(
         syntax: Syntax,
         type: TypeId,
@@ -264,36 +306,45 @@ export class Headers {
     ): ThreadNeeds {
         design();
     }
+
     claimMark(): uint32 {
         design();
     }
     rewindClaims(this: mut<Headers>, mark: uint32): void {
         design();
     }
+
     claimed(syntax: Syntax, claim: ThreadClaim, reports: mut<Reports>): IdList<Declaration> {
         design();
     }
+
     dropHook(id: DeclarationId): DeclarationId | null {
         design();
     }
     requiresFinish(id: DeclarationId): boolean {
         design();
     }
+
     claimant(type: TypeId): TypeId {
         design();
     }
+
     claimCount(type: TypeId): uint32 {
         design();
     }
+
     claim(type: TypeId, slot: uint32): Contract {
         design();
     }
+
     bound(head: NodeId): Contract {
         design();
     }
+
     missing(this: mut<Headers>, filled: Filled, site: Span, reports: mut<Reports>): NodeId | null {
         design();
     }
+
     witness(
         this: mut<Headers>,
         actual: TypeId,
@@ -304,42 +355,54 @@ export class Headers {
     ): NodeId | null {
         design();
     }
+
     shows(this: mut<Headers>, type: TypeId, seen: TypeId, site: Span, reports: mut<Reports>): NodeId | null {
         design();
     }
+
     offered(this: mut<Headers>, type: TypeId, owner: DeclarationId, site: Span, reports: mut<Reports>): Offered {
         design();
     }
+
     implementation(head: NodeId, required: DeclarationId): DeclarationId | null {
         design();
     }
+
     requirement(head: NodeId, required: DeclarationId): TypeId | null {
         design();
     }
+
     receiverAccess(id: DeclarationId): PassingMode | null {
         design();
     }
+
     openResult(id: DeclarationId): boolean {
         design();
     }
+
     returnCount(id: DeclarationId): uint32 {
         design();
     }
     returnAt(id: DeclarationId, position: uint32): ReturnSource {
         design();
     }
+
     parameter(id: DeclarationId, position: uint32): Input {
         design();
     }
+
     bodyResult(id: DeclarationId): TypeId | null {
         design();
     }
+
     hasBody(bindings: Bindings, id: DeclarationId): boolean {
         design();
     }
+
     runs(bindings: Bindings, id: DeclarationId): boolean {
         design();
     }
+
     contract(this: mut<Headers>, rules: owned<ExternalRules>): RulesId {
         design();
     }
@@ -349,6 +412,7 @@ export class Headers {
     completeRules(this: mut<Headers>, id: RulesId, effects: OperationRule): void {
         design();
     }
+
     split(this: mut<Headers>, id: RulesId, places: owned<List<Place>>): void {
         design();
     }
@@ -358,12 +422,14 @@ export class Headers {
     place(id: RulesId, index: uint32): Place {
         design();
     }
+
     applied(rules: RulesId, owner: uint32, actuals: uint32): RulesId | null {
         design();
     }
     apply(this: mut<Headers>, rules: RulesId, owner: uint32, actuals: uint32, closed: owned<ExternalRules>): RulesId {
         design();
     }
+
     resolveComponent(
         this: mut<Headers>,
         bindings: Bindings,
@@ -374,9 +440,11 @@ export class Headers {
     ): TypeId | null {
         design();
     }
+
     received(this: mut<Headers>, type: TypeId, written: TypeId, site: Span, reports: mut<Reports>): TypeId | null {
         design();
     }
+
     component(type: TypeId, field: DeclarationId): TypeId | null {
         design();
     }

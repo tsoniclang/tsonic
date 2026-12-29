@@ -1,13 +1,21 @@
+/** [lld]
+ * Owns: Whether a walk writes down findings, facts or both
+ * Excludes: What they are
+ */
+
 import { design } from "../../design.js";
 import type { Reason } from "../../core/bodies/ways.js";
 import type { OperationId } from "../../core/operations/operation.js";
 import { type ImplicitlyCopyable, type mut, type uint32 } from "../../platform/core.js";
+
 export class Recording implements ImplicitlyCopyable {
     readonly findings: boolean;
     readonly facts: boolean;
     readonly point: uint32 | null;
+
     readonly failedEnd: boolean;
     readonly closing: boolean;
+
     constructor(findings: boolean, facts: boolean, point: uint32 | null, failedEnd: boolean, closing: boolean) {
         this.failedEnd = failedEnd;
         this.closing = closing;
@@ -15,6 +23,7 @@ export class Recording implements ImplicitlyCopyable {
         this.facts = facts;
         this.point = point;
     }
+
     at(point: uint32, failedEnd: boolean, closing: boolean): Recording {
         design();
     }
@@ -22,14 +31,17 @@ export class Recording implements ImplicitlyCopyable {
         design();
     }
 }
+
 export const everything = new Recording(true, true, null, false, false);
 export const nothing = new Recording(false, false, null, false, false);
+
 export class ControlFrame implements ImplicitlyCopyable {
     readonly protect: OperationId | null;
     readonly reason: Reason | null;
     readonly resume: uint32 | null;
     readonly outer: uint32;
     readonly closing: OperationId | null;
+
     constructor(
         protect: OperationId | null,
         reason: Reason | null,
@@ -40,35 +52,46 @@ export class ControlFrame implements ImplicitlyCopyable {
         design();
     }
 }
+
 export class Points {
     readonly predecessors: boolean;
+
     constructor(predecessors: boolean) {
         design();
     }
+
     point(this: mut<Points>, site: uint32, phase: uint32, frame: uint32): uint32 {
         design();
     }
+
     failure(this: mut<Points>, source: uint32, scope: uint32, frame: uint32): uint32 {
         design();
     }
+
     failureScope(point: uint32): uint32 {
         design();
     }
+
     binding(local: uint32, label: uint32): uint32 | null {
         design();
     }
+
     context(this: mut<Points>, local: uint32, label: uint32, frame: ControlFrame): uint32 {
         design();
     }
+
     hasFrames(): boolean {
         design();
     }
+
     frameAt(index: uint32): ControlFrame {
         design();
     }
+
     hasClosing(): boolean {
         design();
     }
+
     count(): uint32 {
         design();
     }
@@ -81,15 +104,19 @@ export class Points {
     phase(point: uint32): uint32 {
         design();
     }
+
     origin(point: uint32): uint32 {
         design();
     }
+
     frame(point: uint32): uint32 {
         design();
     }
+
     edge(this: mut<Points>, from: uint32, to: uint32, route: uint32, mate: uint32 | null): uint32 {
         design();
     }
+
     incoming(point: uint32): uint32 {
         design();
     }
@@ -105,10 +132,12 @@ export class Points {
     route(edge: uint32): uint32 {
         design();
     }
+
     mate(edge: uint32): uint32 | null {
         design();
     }
 }
+
 export const beforeOperation: uint32 = 0;
 export const afterOperation: uint32 = 1;
 export const enteringBody: uint32 = 2;
@@ -120,6 +149,7 @@ export const suspended: uint32 = 7;
 export const failedEnd: uint32 = 8;
 export const resuming: uint32 = 9;
 export const departing: uint32 = 10;
+
 export const completedRoute: uint32 = 0;
 export const failedRoute: uint32 = 1;
 export const closedRoute: uint32 = 2;

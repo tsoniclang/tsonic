@@ -1,3 +1,8 @@
+/** [lld]
+ * Data and work: Unique codes, ordering priority and required payload
+ * Excludes: allocating a finding
+ */
+
 import {
     Code,
     DiagnosticCode,
@@ -11,6 +16,7 @@ import {
     type Unsupported,
     type Wanted,
 } from "./detail.js";
+
 export const issueSYN01 = new DiagnosticCode("SYN01", 0);
 export const issueSYN02 = new DiagnosticCode("SYN02", 1);
 export const issueSYN03 = new Code<Difference>("SYN03", 2);

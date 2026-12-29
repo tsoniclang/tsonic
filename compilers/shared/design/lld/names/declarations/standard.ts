@@ -1,3 +1,8 @@
+/** [lld]
+ * Data and work: The number types, library types and capabilities of the language
+ * Excludes: type interning
+ */
+
 import { design } from "../../design.js";
 import type {
     NumericKind,
@@ -6,6 +11,7 @@ import type {
     TransferCapability as TransferName,
 } from "../../platform/vocabulary.js";
 import { type ImplicitlyCopyable, type uint32 } from "../../platform/core.js";
+
 export class NumericDomain implements ImplicitlyCopyable {
     readonly position: uint32;
     constructor(position: uint32) {
@@ -21,6 +27,7 @@ export class NumericDomain implements ImplicitlyCopyable {
         design();
     }
 }
+
 export const domainInt8 = new NumericDomain(0);
 export const domainInt16 = new NumericDomain(1);
 export const domainInt32 = new NumericDomain(2);
@@ -36,9 +43,11 @@ export const domainBFloat16 = new NumericDomain(11);
 export const domainFloat32 = new NumericDomain(12);
 export const domainFloat64 = new NumericDomain(13);
 export const numericTypes: uint32 = 14;
+
 export function domainAt(position: uint32): NumericDomain {
     design();
 }
+
 export class Library implements ImplicitlyCopyable {
     readonly position: uint32;
     constructor(position: uint32) {
@@ -57,6 +66,7 @@ export class Library implements ImplicitlyCopyable {
         design();
     }
 }
+
 export const libraryArray = new Library(14);
 export const libraryList = new Library(15);
 export const librarySlice = new Library(16);
@@ -67,21 +77,25 @@ export const libraryError = new Library(20);
 export const libraryBlock = new Library(21);
 export const libraryUnsafeCell = new Library(22);
 export const libraryWord = new Library(23);
+
 export class Primitive implements ImplicitlyCopyable {
     readonly name: string;
     readonly carrier: Library;
     readonly count: uint32;
     readonly raw: boolean;
+
     constructor(name: string, carrier: Library, count: uint32, raw: boolean) {
         this.name = name;
         this.carrier = carrier;
         this.count = count;
         this.raw = raw;
     }
+
     same(other: Primitive): boolean {
         design();
     }
 }
+
 export const primAllocate = new Primitive("allocate", libraryBlock, 1, false);
 export const primCapacity = new Primitive("capacity", libraryBlock, 1, false);
 export const primPut = new Primitive("put", libraryBlock, 3, true);
@@ -104,31 +118,40 @@ export const primExchange = new Primitive("exchange", libraryWord, 2, false);
 export const primCompareExchange = new Primitive("compareExchange", libraryWord, 3, false);
 export const primFetchAdd = new Primitive("fetchAdd", libraryWord, 2, false);
 export const standardTypes: uint32 = 24;
+
 export function libraryAt(position: uint32): Library {
     design();
 }
+
 export class PlainCapability implements ImplicitlyCopyable {
     readonly name: string;
     constructor(name: string) {
         this.name = name;
     }
 }
+
 export const plainStorage = new PlainCapability("Plain");
+
 export class ThreadCapability implements ImplicitlyCopyable {
     readonly name: ThreadName;
     readonly send: boolean;
+
     constructor(name: ThreadName, send: boolean) {
         this.name = name;
         this.send = send;
     }
 }
+
 export const sendable = new ThreadCapability("Send", true);
 export const shareable = new ThreadCapability("Sync", false);
+
 export class TransferCapability implements ImplicitlyCopyable {
     readonly name: TransferName;
+
     constructor(name: TransferName) {
         this.name = name;
     }
+
     same(other: TransferCapability): boolean {
         design();
     }
@@ -136,5 +159,6 @@ export class TransferCapability implements ImplicitlyCopyable {
         design();
     }
 }
+
 export const copyable = new TransferCapability("Clone");
 export const implicitlyCopyable = new TransferCapability("Copy");

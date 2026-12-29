@@ -1,3 +1,8 @@
+/** [lld]
+ * Owns: Validate the declared types and effects of runtime operations
+ * Excludes: Selecting a provider or a runtime implementation
+ */
+
 import { design } from "../../design.js";
 import type { ExternalHead } from "./bounded.js";
 import type { DeclarationId } from "../../names/declarations/declaration.js";
@@ -7,31 +12,39 @@ import type { OperationRule } from "../../source/external.js";
 import type { Item } from "../../source/items.js";
 import type { Types } from "../../types/formation/formation.js";
 import type { PassingMode, TypeId } from "../../types/rows/type-rows.js";
+
 export function liveQuestion(types: Types, type: TypeId): boolean {
     design();
 }
+
 export function action(types: Types, type: TypeId): boolean {
     design();
 }
+
 export function registration(types: Types, type: TypeId): boolean {
     design();
 }
+
 export class RuntimeSignature implements ImplicitlyCopyable {
     readonly key: string;
     readonly declaration: DeclarationId;
     readonly type: TypeId;
     readonly result: TypeId;
     readonly arity: uint32;
+
     constructor(key: string, declaration: DeclarationId, type: TypeId, result: TypeId, arity: uint32) {
         design();
     }
+
     matches(bindings: Bindings, types: Types, owner: TypeId | null, receiver: PassingMode | null, item: Item): boolean {
         design();
     }
 }
+
 export function callbackContexts(types: Types, head: ExternalHead, item: Item): boolean {
     design();
 }
+
 export function runtimeEffects(key: string, effects: OperationRule, reenters: boolean | null): boolean {
     design();
 }

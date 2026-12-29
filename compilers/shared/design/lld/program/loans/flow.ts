@@ -1,3 +1,8 @@
+/** [lld]
+ * Owns: `LoanFlow`: where each loan of a program comes from and goes to, and what is done through it
+ * Excludes: whether a target needs an address
+ */
+
 import { design } from "../../design.js";
 import { Uint32Vector } from "../../base/identity/uint32-vector.js";
 import { type borrow, type mut, type uint32 } from "../../platform/core.js";
@@ -7,19 +12,24 @@ import { BodyList } from "../rows/body-list.js";
 import { LoanNodes } from "./nodes.js";
 import type { LoanEdge } from "./table.js";
 import type { Program } from "../rows/program.js";
+
 export class LoanScope {
     readonly bodies: borrow<BodyList, bodies>;
     readonly outside: borrow<Outside, outside>;
     readonly index: borrow<DemandIndex, index>;
+
     constructor(bodies: BodyList, outside: Outside, index: DemandIndex) {
         design();
     }
 }
+
 export class LoanFlow {
     readonly nodes: LoanNodes;
+
     constructor(program: Program, scope: BodyList | LoanScope) {
         design();
     }
+
     replaced(node: uint32): boolean {
         design();
     }
@@ -32,12 +42,14 @@ export class LoanFlow {
     owned(node: uint32): boolean {
         design();
     }
+
     edgeCount(): uint32 {
         design();
     }
     edge(position: uint32): LoanEdge {
         design();
     }
+
     firstFrom(node: uint32): uint32 {
         design();
     }
@@ -50,9 +62,11 @@ export class LoanFlow {
     nextTo(edge: uint32): uint32 {
         design();
     }
+
     crossings(): Uint32Vector {
         design();
     }
+
     towardsOrigins(marks: mut<Uint32Vector>, stops: Uint32Vector): void {
         design();
     }

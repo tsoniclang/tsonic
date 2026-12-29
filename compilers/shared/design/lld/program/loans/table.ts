@@ -1,48 +1,63 @@
+/** [lld]
+ * Owns: `LoanEdge`, and the edges and uses while they are collected
+ */
+
 import { design } from "../../design.js";
 import { type Uint32Vector } from "../../base/identity/uint32-vector.js";
 import type { PlaceId } from "../../core/storage/place.js";
 import { type ImplicitlyCopyable, type mut, type uint32 } from "../../platform/core.js";
 import { type List } from "../../platform/list.js";
 import type { PlaceStart } from "./place.js";
+
 export class LentPlace implements ImplicitlyCopyable {
     readonly body: uint32;
     readonly place: PlaceId;
     readonly steps: uint32;
+
     constructor(body: uint32, place: PlaceId, steps: uint32) {
         design();
     }
 }
+
 export class LoanEdge implements ImplicitlyCopyable {
     readonly from: uint32;
     readonly to: uint32;
     readonly same: boolean;
     readonly crosses: boolean;
     readonly place: LentPlace | null;
+
     constructor(from: uint32, to: uint32, same: boolean, crosses: boolean, place: LentPlace | null) {
         design();
     }
 }
+
 export class LoanTable {
     edges: List<LoanEdge>;
     replaced: Uint32Vector;
     changed: Uint32Vector;
     compared: Uint32Vector;
     owned: Uint32Vector;
+
     constructor(nodes: uint32) {
         design();
     }
+
     same(this: mut<LoanTable>, from: uint32 | null, to: uint32 | null): void {
         design();
     }
+
     unify(this: mut<LoanTable>, left: uint32, right: uint32): void {
         design();
     }
+
     lend(this: mut<LoanTable>, start: PlaceStart, to: uint32, body: uint32, place: PlaceId): void {
         design();
     }
+
     part(this: mut<LoanTable>, from: uint32, to: uint32, crosses: boolean): void {
         design();
     }
+
     write(this: mut<LoanTable>, start: PlaceStart): void {
         design();
     }

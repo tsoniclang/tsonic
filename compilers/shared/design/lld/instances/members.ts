@@ -1,3 +1,8 @@
+/** [lld]
+ * Owns: The members that are left at a place, as facts of `flow`, how they join, and which operation ends them
+ * Excludes: The edges of a body, which other places a change reaches
+ */
+
 import { design } from "../design.js";
 import type { Arena } from "../base/identity/arena.js";
 import { IdList } from "../base/identity/list.js";
@@ -15,47 +20,60 @@ import type { Passage } from "../flow/routes.js";
 import { type borrow, type mut, type uint32 } from "../platform/core.js";
 import type { TypeId, TypeRow } from "../types/rows/type-rows.js";
 import type { Question } from "./question.js";
+
 export class Union<Q extends Question> implements Merge<Region, TypeRow>, Passage<Region, TypeRow> {
     constructor(question: mut<Q>, reports: mut<Reports>) {
         design();
     }
+
     admit(this: mut<Union<Q>>, work: uint32): boolean {
         design();
     }
+
     merge(this: mut<Union<Q>>, _key: RegionId, left: TypeId | null, right: TypeId | null): TypeId | null {
         design();
     }
+
     both(this: mut<Union<Q>>, _key: RegionId, path: TypeId, end: TypeId): TypeId {
         design();
     }
 }
+
 export class Members {
     private readonly rows: borrow<BodyRows, rows>;
     private readonly constants: borrow<Arena<Constant>, constants>;
     facts: Facts<Region, TypeRow>;
     written: IdList<Region>;
     begun: IdList<Place>;
+
     constructor(rows: BodyRows, constants: Arena<Constant>) {
         design();
     }
+
     watch(this: mut<Members>): void {
         design();
     }
+
     unwatch(this: mut<Members>): uint32 {
         design();
     }
+
     place<Q extends Question>(this: mut<Members>, question: mut<Q>, id: PlaceId, reports: mut<Reports>): RegionId {
         design();
     }
+
     certain(region: RegionId): boolean {
         design();
     }
+
     refill<Q extends Question>(this: mut<Members>, question: Q, slot: SlotId, reports: mut<Reports>): void {
         design();
     }
+
     begins(this: mut<Members>, operation: Operation, inputs: Inputs): void {
         design();
     }
+
     change<Q extends Question>(
         this: mut<Members>,
         question: mut<Q>,
@@ -64,6 +82,7 @@ export class Members {
     ): void {
         design();
     }
+
     carried<Q extends Question>(
         this: mut<Members>,
         question: mut<Q>,
@@ -72,6 +91,7 @@ export class Members {
     ): TypeId | null {
         design();
     }
+
     install<Q extends Question>(
         this: mut<Members>,
         question: mut<Q>,

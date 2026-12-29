@@ -1,3 +1,10 @@
+/** [lld]
+ * Owns: `Evidence` describes the source and constants. `constantType(id)` gives the type at the use. The shared
+ *   `core/storage/constant.storedType(row)` reads the type carried by the row, with null only for text. In that case
+ *   use the prepared string type.
+ * Excludes: Reports
+ */
+
 import { design } from "../../design.js";
 import type { Points } from "./recording.js";
 import type { IdList } from "../../base/identity/list.js";
@@ -10,8 +17,10 @@ import type { Origin } from "../../core/storage/origin.js";
 import { type ImplicitlyCopyable, type uint32 } from "../../platform/core.js";
 import type { Span } from "../../source/span.js";
 import type { Input, PassingMode, TypeId } from "../../types/rows/type-rows.js";
+
 class Duty implements ImplicitlyCopyable {
     readonly label: string;
+
     constructor(label: string) {
         this.label = label;
     }
@@ -19,40 +28,49 @@ class Duty implements ImplicitlyCopyable {
         design();
     }
 }
+
 export type { Duty };
+
 export const dutyNothing = new Duty("nothing");
 export const dutyPlain = new Duty("plain");
 export const dutyRelease = new Duty("release");
 export const dutyFinish = new Duty("finish");
+
 export class LoanPosition implements ImplicitlyCopyable {
     readonly access: PassingMode;
     readonly cleanup: boolean;
     readonly depth: uint32;
     readonly open: boolean;
+
     constructor(access: PassingMode, cleanup: boolean, depth: uint32, open: boolean) {
         design();
     }
 }
+
 export class OriginPromise implements ImplicitlyCopyable {
     readonly result: uint32;
     readonly input: uint32;
     readonly source: uint32 | null;
     readonly access: PassingMode;
     readonly certain: boolean;
+
     constructor(result: uint32, input: uint32, source: uint32 | null, access: PassingMode, certain: boolean) {
         design();
     }
 }
+
 export class Placing implements ImplicitlyCopyable {
     readonly holds: boolean;
     readonly lasts: boolean;
     readonly nested: boolean;
     readonly behind: boolean;
     readonly work: uint32;
+
     constructor(holds: boolean, lasts: boolean, nested: boolean, behind: boolean, work: uint32) {
         design();
     }
 }
+
 export interface Evidence {
     span(origin: Origin): Span;
     filled(origin: Origin): Span;
@@ -117,6 +135,7 @@ export interface Evidence {
     ownPromiseCount(): uint32;
     ownPromise(position: uint32): OriginPromise;
 }
+
 export interface ComparisonAnswers {
     count(): uint32;
     pointAt(index: uint32): uint32;
@@ -124,6 +143,7 @@ export interface ComparisonAnswers {
     settledAt(index: uint32): boolean;
     complete(): boolean;
 }
+
 export function verifyComparisons(points: Points, answers: ComparisonAnswers): void {
     design();
 }

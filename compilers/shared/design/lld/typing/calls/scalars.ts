@@ -1,3 +1,8 @@
+/** [lld]
+ * Owns: Every choice of the finite parameters of an open call, and the one common signature of the winners
+ * Excludes: Ranking within one choice
+ */
+
 import { design } from "../../design.js";
 import { IdList } from "../../base/identity/list.js";
 import type { Reports } from "../../diagnostics/reports.js";
@@ -13,12 +18,15 @@ import { Selected } from "../rows/targets.js";
 import { DeclaredCall } from "./calls.js";
 import type { Overloads } from "../inference/overloads.js";
 import type { Solution } from "./solutions.js";
+
 export class Substitutions {
     parameters: IdList<TypeRow>;
     members: IdList<TypeRow>;
+
     constructor() {
         design();
     }
+
     collect(
         this: mut<Substitutions>,
         context: Context,
@@ -28,19 +36,24 @@ export class Substitutions {
     ): boolean {
         design();
     }
+
     next(this: mut<Substitutions>, types: Types): boolean {
         design();
     }
+
     describe(context: Context): string {
         design();
     }
+
     refuse(context: Context, inputs: Solution, related: DeclarationId, tie: boolean, reports: mut<Reports>): void {
         design();
     }
 }
+
 export function compatible(first: Selected, other: Selected): boolean {
     design();
 }
+
 export function covered(
     context: mut<Context>,
     inputs: Solution,

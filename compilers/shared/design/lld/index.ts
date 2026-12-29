@@ -1,3 +1,8 @@
+/** [lld]
+ * Owns: The entry functions exposed to the host
+ * Excludes: Decisions of a checking stage
+ */
+
 import { design } from "./design.js";
 import { type mut, type owned, type uint32 } from "./platform/core.js";
 import type { InputBytes } from "./platform/input.js";
@@ -8,12 +13,15 @@ import { SourceProject } from "./project/project.js";
 import { Check } from "./public/check.js";
 import { type EntryRow, type ModuleRow } from "./public/program.js";
 import { Wanted } from "./public/wanted.js";
+
 export function createProject(application: boolean): SourceProject {
     design();
 }
+
 export function nativeEnding(project: mut<SourceProject>, extension: string): void {
     design();
 }
+
 export function limitSource(
     project: mut<SourceProject>,
     modules: uint32,
@@ -23,12 +31,15 @@ export function limitSource(
 ): void {
     design();
 }
+
 export function limitAnalysis(project: mut<SourceProject>, depth: uint32, work: uint32, instances: uint32): void {
     design();
 }
+
 export function limitEvaluation(project: mut<SourceProject>, steps: uint32, frames: uint32, bytes: uint32): void {
     design();
 }
+
 export function addModule(
     project: mut<SourceProject>,
     instance: string,
@@ -37,18 +48,23 @@ export function addModule(
 ): void {
     design();
 }
+
 export function addForm(project: mut<SourceProject>, instance: string, module: string, bytes: owned<InputBytes>): void {
     design();
 }
+
 export function nameModule(project: mut<SourceProject>, logical: string, physical: string, diagnostic: string): void {
     design();
 }
+
 export function shareModule(project: mut<SourceProject>): void {
     design();
 }
+
 export function addRoot(project: mut<SourceProject>, instance: string, module: string): void {
     design();
 }
+
 export function addDriver(
     project: mut<SourceProject>,
     slot: string,
@@ -58,9 +74,11 @@ export function addDriver(
 ): void {
     design();
 }
+
 export function reservedLibraryReason(name: string): string | null {
     design();
 }
+
 export function mapModule(
     project: mut<SourceProject>,
     owner: string,
@@ -70,9 +88,11 @@ export function mapModule(
 ): void {
     design();
 }
+
 export function settingsSpan(start: uint32, end: uint32): SettingsSpan {
     design();
 }
+
 export function useSlash(
     project: mut<SourceProject>,
     instance: string,
@@ -84,6 +104,7 @@ export function useSlash(
 ): void {
     design();
 }
+
 export function beginAutoImports(
     project: mut<SourceProject>,
     instance: string,
@@ -93,6 +114,7 @@ export function beginAutoImports(
 ): void {
     design();
 }
+
 export function useAmbient(
     project: mut<SourceProject>,
     instance: string,
@@ -103,27 +125,35 @@ export function useAmbient(
 ): void {
     design();
 }
+
 export function restrictModule(project: mut<SourceProject>, instance: string, module: string): void {
     design();
 }
+
 export function wantedModules(project: mut<SourceProject>): Wanted {
     design();
 }
+
 export function activeModules(project: mut<SourceProject>, linux: boolean): Wanted {
     design();
 }
+
 export function spelledMembers(project: mut<SourceProject>): List<string> {
     design();
 }
+
 export function answerMissing(project: mut<SourceProject>, instance: string, path: string): void {
     design();
 }
+
 export function answerUnknown(project: mut<SourceProject>, instance: string, specifier: string, reason: string): void {
     design();
 }
+
 export function answerSeveral(project: mut<SourceProject>, instance: string, specifier: string, reason: string): void {
     design();
 }
+
 export function describeModule(
     project: mut<SourceProject>,
     instance: string,
@@ -133,18 +163,23 @@ export function describeModule(
 ): void {
     design();
 }
+
 export function declareItem(project: mut<SourceProject>, id: string, name: string, native: string, text: string): void {
     design();
 }
+
 export function declareType(project: mut<SourceProject>, id: string, name: string, native: string, head: string): void {
     design();
 }
+
 export function declareMember(project: mut<SourceProject>, id: string, native: string, text: string): void {
     design();
 }
+
 export function referTo(project: mut<SourceProject>, name: string, id: string): void {
     design();
 }
+
 export function referSource(
     project: mut<SourceProject>,
     name: string,
@@ -154,9 +189,11 @@ export function referSource(
 ): void {
     design();
 }
+
 export function passOn(project: mut<SourceProject>, name: string, id: string): void {
     design();
 }
+
 export function omitItem(
     project: mut<SourceProject>,
     id: string,
@@ -167,12 +204,15 @@ export function omitItem(
 ): void {
     design();
 }
+
 export function omittedInput(project: mut<SourceProject>, id: string, position: uint32, type: string): void {
     design();
 }
+
 export function omittedKind(project: mut<SourceProject>, id: string, position: uint32, name: string): void {
     design();
 }
+
 export function stateFact(
     project: mut<SourceProject>,
     id: string,
@@ -183,6 +223,7 @@ export function stateFact(
 ): void {
     design();
 }
+
 export function stateWrites(
     project: mut<SourceProject>,
     id: string,
@@ -193,6 +234,7 @@ export function stateWrites(
 ): void {
     design();
 }
+
 export function stateCalls(
     project: mut<SourceProject>,
     id: string,
@@ -202,6 +244,7 @@ export function stateCalls(
 ): void {
     design();
 }
+
 export function stateRequires(
     project: mut<SourceProject>,
     id: string,
@@ -212,21 +255,27 @@ export function stateRequires(
 ): void {
     design();
 }
+
 export function stateThread(project: mut<SourceProject>, id: string, place: string, position: uint32): void {
     design();
 }
+
 export function stateText(project: mut<SourceProject>, id: string, position: uint32, value: string): void {
     design();
 }
+
 export function stateNumber(project: mut<SourceProject>, id: string, position: uint32, value: string): void {
     design();
 }
+
 export function stateTruth(project: mut<SourceProject>, id: string, position: uint32, value: boolean): void {
     design();
 }
+
 export function checkSource(project: mut<SourceProject>): Check {
     design();
 }
+
 export function programModules(program: Program): List<ModuleRow> {
     design();
 }

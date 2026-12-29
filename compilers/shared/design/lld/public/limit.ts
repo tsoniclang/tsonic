@@ -1,3 +1,8 @@
+/** [lld]
+ * Owns: `LimitRow`, `TrailRow`
+ * Excludes: charging
+ */
+
 import { design } from "../design.js";
 import type { Extent } from "../base/text/units.js";
 import type { TextPlace } from "../diagnostics/location.js";
@@ -8,16 +13,19 @@ import type { RefusalKind } from "../platform/vocabulary.js";
 import { type List } from "../platform/list.js";
 import type { ModuleKey } from "../source/project.js";
 import { TextRow } from "./diagnostic.js";
+
 export class TrailRow {
     readonly instance: string | null;
     readonly module: string | null;
     readonly start: uint32 | null;
     readonly end: uint32 | null;
     readonly text: TextRow | null;
+
     constructor(key: ModuleKey | null, extent: Extent | null, inside: TextPlace | null) {
         design();
     }
 }
+
 export class LimitRow {
     readonly kind: RefusalKind;
     readonly dimension: string;
@@ -26,6 +34,7 @@ export class LimitRow {
     readonly ceiling: uint32;
     readonly operation: string;
     readonly trail: List<TrailRow>;
+
     constructor(issue: LimitIssue) {
         design();
     }

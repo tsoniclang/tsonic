@@ -1,3 +1,8 @@
+/** [lld]
+ * Owns: binding a function and its captures at a call
+ * Leaves to others: target dispatch
+ */
+
 import { design } from "../../design.js";
 import { PairIndex } from "../../base/identity/pair-index.js";
 import { Fillers } from "../../core/bodies/fillers.js";
@@ -11,22 +16,27 @@ import { type borrow, type mut, type origins, type uint32 } from "../../platform
 import { BodyList } from "../rows/body-list.js";
 import { type KernelLaunch, type Kernels } from "../rows/kernels.js";
 import type { Program } from "../rows/program.js";
+
 export class KernelSource {
     readonly program: borrow<Program, program>;
     readonly bindings: borrow<Bindings, bindings>;
     readonly bodies: BodyList;
     readonly native: borrow<PairIndex, native>;
+
     constructor(program: Program, bindings: Bindings, native: PairIndex) {
         design();
     }
 }
+
 export class KernelWork {
     kernels: mut<Kernels, kernels>;
     reports: mut<Reports, reports>;
+
     constructor(kernels: mut<Kernels>, reports: mut<Reports>) {
         design();
     }
 }
+
 export class KernelBody {
     readonly source: borrow<KernelSource, source>;
     readonly owner: uint32;
@@ -34,23 +44,29 @@ export class KernelBody {
     readonly index: uint32;
     readonly device: boolean;
     readonly fillers: origins<Fillers, source>;
+
     constructor(source: KernelSource, body: uint32, environment: uint32, index: uint32, device: boolean) {
         design();
     }
 }
+
 export function calleeBody(bodies: BodyList, call: Call): uint32 | null {
     design();
 }
+
 export function dynamicFunction(bindings: Bindings, origin: Origin, reports: mut<Reports>): void {
     design();
 }
+
 export class Functions {
     constructor() {
         design();
     }
+
     bind(this: mut<Functions>, kernels: mut<Kernels>, slot: SlotId, fixed: uint32, rest: uint32): uint32 {
         design();
     }
+
     resolve(
         this: mut<Functions>,
         here: KernelBody,
@@ -62,6 +78,7 @@ export class Functions {
         design();
     }
 }
+
 export function collectCaptures(
     context: KernelSource,
     work: mut<KernelWork>,
@@ -71,6 +88,7 @@ export function collectCaptures(
 ): boolean {
     design();
 }
+
 export function separateHosts(context: KernelSource, kernels: mut<Kernels>): void {
     design();
 }

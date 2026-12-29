@@ -1,3 +1,8 @@
+/** [lld]
+ * Owns: Expected result, input declarations, the callable being checked and the temporary construction boundary
+ * Excludes: Candidate selection
+ */
+
 import { design } from "../../design.js";
 import type { Environment } from "../../types/rows/environments.js";
 import { PairIndex } from "../../base/identity/pair-index.js";
@@ -16,22 +21,29 @@ import { Choices } from "./dependencies.js";
 import { Narrowing } from "./narrowing.js";
 import type { Trials } from "./trials.js";
 import type { PassingMode, TypeId, TypeRow } from "../../types/rows/type-rows.js";
+
 export function preparePrimitives(types: mut<Types>): void {
     design();
 }
+
 export type Expectation = TypeId | null;
+
 export class Unit implements ImplicitlyCopyable {
     readonly declaration: DeclarationId;
     readonly arrow: NodeId | null;
     readonly result: TypeId | null;
+
     constructor(declaration: DeclarationId, arrow: NodeId | null, result: TypeId | null) {
         design();
     }
 }
+
 export type Output = BodyResult | PassingMode;
+
 export interface Bodies {
     arrow(context: mut<Context>, inputs: owned<TypedRows>, output: Output, reports: mut<Reports>): TypedBody | null;
 }
+
 export class Context {
     readonly bindings: borrow<Bindings, bindings>;
     headers: mut<Headers, headers>;
@@ -50,9 +62,11 @@ export class Context {
     application: Environment | null;
     selection: NodeId | null;
     halves: NodeId | null;
+
     constructor(bindings: Bindings, headers: mut<Headers>, bodies: Bodies, trials: mut<Trials>, unit: Unit) {
         design();
     }
+
     constant(id: DeclarationId): TypeId | null {
         design();
     }

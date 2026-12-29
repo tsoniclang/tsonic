@@ -1,3 +1,8 @@
+/** [lld]
+ * Data and work: Index the names of the language by spelling with their home module, type and value roles
+ * Excludes: inferring a standard operation from a user name
+ */
+
 import { design } from "../../design.js";
 import { Id } from "../../base/identity/id.js";
 import { type ImplicitlyCopyable, type uint32 } from "../../platform/core.js";
@@ -9,8 +14,10 @@ import {
     TransferCapability,
     PlainCapability,
 } from "./standard.js";
+
 class Operation implements ImplicitlyCopyable {
     readonly name: string;
+
     constructor(name: string) {
         this.name = name;
     }
@@ -21,14 +28,17 @@ class Operation implements ImplicitlyCopyable {
 class CoreMarker implements ImplicitlyCopyable {
     readonly name: string;
     readonly index: uint32;
+
     constructor(name: string, index: uint32) {
         this.name = name;
         this.index = index;
     }
+
     same(other: CoreMarker): boolean {
         design();
     }
 }
+
 export type { CoreMarker };
 export const attrInline = new CoreMarker("inline", 0);
 export const attrAlign = new CoreMarker("align", 1);
@@ -36,8 +46,10 @@ export const attrCname = new CoreMarker("cname", 2);
 export const attrDeprecated = new CoreMarker("deprecated", 3);
 export const attrNative = new CoreMarker("native", 4);
 export const attrPacked = new CoreMarker("packed", 5);
+
 class Qualifier implements ImplicitlyCopyable {
     readonly name: string;
+
     constructor(name: string) {
         this.name = name;
     }
@@ -45,8 +57,10 @@ class Qualifier implements ImplicitlyCopyable {
         design();
     }
 }
+
 class Decoration implements ImplicitlyCopyable {
     readonly name: string;
+
     constructor(name: string) {
         this.name = name;
     }
@@ -54,6 +68,7 @@ class Decoration implements ImplicitlyCopyable {
         design();
     }
 }
+
 type Meaning =
     | Primitive
     | NumericDomain
@@ -66,14 +81,17 @@ type Meaning =
     | Decoration
     | CoreMarker;
 export type CoreId = Id<CoreDeclaration>;
+
 export class CoreDeclaration implements ImplicitlyCopyable {
     readonly id: CoreId;
     readonly name: string;
     readonly meaning: Meaning;
     readonly home: string;
+
     constructor(id: CoreId, name: string, meaning: Meaning, home: string) {
         design();
     }
+
     isCharacter(): boolean {
         design();
     }
@@ -89,24 +107,31 @@ export class CoreDeclaration implements ImplicitlyCopyable {
     isCapability(): boolean {
         design();
     }
+
     arity(): uint32 {
         design();
     }
+
     denotes(library: Library): boolean {
         design();
     }
+
     transferRequirement(): TransferCapability | null {
         design();
     }
+
     threadRequirement(): ThreadCapability | null {
         design();
     }
+
     isDirective(): boolean {
         design();
     }
+
     marker(): CoreMarker | null {
         design();
     }
+
     isComptimeOperation(): boolean {
         design();
     }
@@ -134,9 +159,11 @@ export class CoreDeclaration implements ImplicitlyCopyable {
     isReplaceOperation(): boolean {
         design();
     }
+
     primitive(): Primitive | null {
         design();
     }
+
     isMutableAccess(): boolean {
         design();
     }
@@ -173,6 +200,7 @@ export class CoreDeclaration implements ImplicitlyCopyable {
     isOnce(): boolean {
         design();
     }
+
     isReferenceDecorator(): boolean {
         design();
     }
@@ -183,22 +211,28 @@ export class CoreDeclaration implements ImplicitlyCopyable {
         design();
     }
 }
+
 export function typeRole(binding: CoreDeclaration | null): CoreDeclaration | null {
     design();
 }
+
 export function valueRole(binding: CoreDeclaration | null): CoreDeclaration | null {
     design();
 }
+
 export class CoreCatalog {
     constructor() {
         design();
     }
+
     count(): uint32 {
         design();
     }
+
     at(position: uint32): CoreDeclaration {
         design();
     }
+
     lookup(name: string): CoreDeclaration | null {
         design();
     }

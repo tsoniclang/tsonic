@@ -1,3 +1,8 @@
+/** [lld]
+ * Owns: Recover numeric results of closed scalar operations and prove absence of faults
+ * Excludes: Evaluating user functions or mutable reads
+ */
+
 import { design } from "../design.js";
 import type { Arena } from "../base/identity/arena.js";
 import type { BodyRows } from "../core/bodies/body.js";
@@ -12,44 +17,57 @@ import { type mut, type uint32 } from "../platform/core.js";
 import type { Types } from "../types/formation/formation.js";
 import type { TypeId } from "../types/rows/type-rows.js";
 import type { Relocation } from "./relocate.js";
+
 export class InvalidShift {
     readonly width: uint32;
     readonly count: uint32;
+
     constructor(width: uint32, count: uint32) {
         design();
     }
 }
+
 export function closed(types: Types, map: Relocation, op: OpenCompute): Arithmetic | Unary | Compare | Convert {
     design();
 }
+
 export function length(types: Types, type: TypeId): uint32 | null {
     design();
 }
+
 export class Numbers {
     constructor(constants: Arena<Constant>, rows: BodyRows) {
         design();
     }
+
     value(types: Types, map: Relocation, input: Operand): NumericBits | null {
         design();
     }
+
     called(this: mut<Numbers>, map: Relocation, call: Call): void {
         design();
     }
+
     enclosed(types: Types, map: mut<Relocation>, op: ClosureBuild): void {
         design();
     }
+
     input(types: Types, map: Relocation, call: Call, position: uint32): NumericBits | null {
         design();
     }
+
     extent(types: Types, map: Relocation, call: Call): uint32 | null {
         design();
     }
+
     least(types: Types, map: Relocation, call: Call, position: uint32): boolean {
         design();
     }
+
     transferred(this: mut<Numbers>, types: Types, map: Relocation, op: Copy | Write): void {
         design();
     }
+
     pair(
         this: mut<Numbers>,
         types: Types,
@@ -59,6 +77,7 @@ export class Numbers {
     ): InvalidShift | null {
         design();
     }
+
     single(this: mut<Numbers>, types: Types, map: mut<Relocation>, op: Convert | Unary, position: uint32): void {
         design();
     }

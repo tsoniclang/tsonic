@@ -1,3 +1,8 @@
+/** [lld]
+ * Data and work: What a value of each class and alias can have inside: a loan, or values of its type parameters
+ * Excludes: paths of fields
+ */
+
 import { design } from "../../design.js";
 import { IdList } from "../../base/identity/list.js";
 import type { Reports } from "../../diagnostics/reports.js";
@@ -8,27 +13,35 @@ import { type ImplicitlyCopyable, type mut, type uint32 } from "../../platform/c
 import type { Node, NodeId } from "../../syntax/nodes/node.js";
 import type { Syntax } from "../../syntax/tree/tree.js";
 import { type OriginLayouts, type ResultMode } from "../../types/rows/origins.js";
+
 export class CertainLoan implements ImplicitlyCopyable {
     readonly access: ResultMode;
+
     constructor(access: ResultMode) {
         design();
     }
 }
+
 export class ParameterUse implements ImplicitlyCopyable {
     readonly binder: TypeBinder;
     readonly applied: boolean;
+
     constructor(binder: TypeBinder, applied: boolean) {
         design();
     }
 }
+
 export class DeclaredUse implements ImplicitlyCopyable {
     readonly owner: DeclarationId;
     readonly node: NodeId;
+
     constructor(owner: DeclarationId, node: NodeId) {
         design();
     }
 }
+
 export type Meeting = CertainLoan | ParameterUse | DeclaredUse;
+
 export function meet(
     bindings: Bindings,
     layouts: OriginLayouts,
@@ -37,19 +50,24 @@ export function meet(
 ): Meeting | null {
     design();
 }
+
 export function fieldMode(bindings: Bindings, annotation: NodeId): ResultMode {
     design();
 }
+
 export function insideOf(bindings: Bindings, node: NodeId): NodeId | null {
     design();
 }
+
 export class Given implements ImplicitlyCopyable {
     readonly node: NodeId;
     readonly omitted: boolean;
+
     constructor(node: NodeId, omitted: boolean) {
         design();
     }
 }
+
 export function givenAt(
     syntax: Syntax,
     layouts: OriginLayouts,
@@ -59,6 +77,7 @@ export function givenAt(
 ): Given | null {
     design();
 }
+
 export function declareContents(bindings: Bindings, layouts: mut<OriginLayouts>, reports: mut<Reports>): boolean {
     design();
 }

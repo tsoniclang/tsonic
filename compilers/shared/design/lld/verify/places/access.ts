@@ -1,3 +1,8 @@
+/** [lld]
+ * Owns: The ledger of loans, reverse dependencies and the regions a place reaches
+ * Excludes: Deciding conflicts or making findings
+ */
+
 import { design } from "../../design.js";
 import { IdList } from "../../base/identity/list.js";
 import { PairIndex } from "../../base/identity/pair-index.js";
@@ -21,9 +26,11 @@ import type { Scopes } from "../state/scopes.js";
 import { Storage } from "../state/storage.js";
 import type { Suppliers } from "../effects/suppliers.js";
 import { type Lending, type SupportId, Supports } from "../state/supports.js";
+
 export function independent(entry: Entry): boolean {
     design();
 }
+
 export class Ledger {
     readonly body: borrow<Body, course>;
     readonly evidence: borrow<Evidence, course>;
@@ -50,63 +57,83 @@ export class Ledger {
     unlocked: IdList<Slot>;
     lenders: IdList<Slot>;
     work: uint32;
+
     constructor(course: Course, records: Records, suppliers: Suppliers) {
         design();
     }
+
     rootOf(region: RegionId): SlotId {
         design();
     }
+
     begin(this: mut<Ledger>, operation: OperationId): void {
         design();
     }
+
     operation(): OperationId {
         design();
     }
+
     waits(slot: SlotId): boolean {
         design();
     }
+
     supportOf(this: mut<Ledger>, held: Lending, cell: RegionId): SupportId {
         design();
     }
+
     spent(this: mut<Ledger>): uint32 {
         design();
     }
+
     clear(this: mut<Ledger>, held: mut<Lending>, cells: IdList<Region>): void {
         design();
     }
+
     store(this: mut<Ledger>, held: mut<Lending>, cell: RegionId, support: SupportId): void {
         design();
     }
+
     joined(this: mut<Ledger>, cell: RegionId, left: SupportId | null, right: SupportId | null): SupportId | null {
         design();
     }
+
     idle(slot: SlotId): boolean {
         design();
     }
+
     over(cell: RegionId): boolean {
         design();
     }
+
     reach(this: mut<Ledger>, held: Lending, id: PlaceId): Reach | null {
         design();
     }
+
     behind(this: mut<Ledger>, held: Lending, id: SlotId): Reach {
         design();
     }
+
     elements(this: mut<Ledger>, held: Lending, id: SlotId, type: TypeId): Reach {
         design();
     }
+
     lasting(reach: Reach): boolean {
         design();
     }
+
     keep(reach: mut<Reach>, view: TypeId): void {
         design();
     }
+
     cleaned(this: mut<Ledger>, held: Lending, region: RegionId, type: TypeId): IdList<Region> {
         design();
     }
+
     list(this: mut<Ledger>, cell: RegionId): void {
         design();
     }
+
     damaged(this: mut<Ledger>, held: Lending): boolean {
         design();
     }

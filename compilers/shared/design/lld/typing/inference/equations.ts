@@ -1,3 +1,8 @@
+/** [lld]
+ * Owns: Equations between two types, and the solution so far with the source of each
+ * Excludes: Choosing the member of a union
+ */
+
 import { design } from "../../design.js";
 import type { Reports } from "../../diagnostics/reports.js";
 import type { DeclarationId } from "../../names/declarations/declaration.js";
@@ -8,68 +13,87 @@ import type { NodeId } from "../../syntax/nodes/node.js";
 import type { Types } from "../../types/formation/formation.js";
 import { type TypeId, type TypeList } from "../../types/rows/type-rows.js";
 import type { Context } from "../context/context.js";
+
 export class Slot implements ImplicitlyCopyable {
     readonly type: TypeId;
     readonly site: NodeId | null;
     readonly literal: boolean;
+
     constructor(type: TypeId, site: NodeId | null, literal: boolean) {
         design();
     }
 }
+
 export class UnionEquation implements ImplicitlyCopyable {
     readonly pattern: TypeId;
     readonly actual: TypeId;
     readonly site: NodeId;
+
     constructor(pattern: TypeId, actual: TypeId, site: NodeId) {
         design();
     }
 }
+
 export class Slots {
     filled: uint32;
     clash: NodeId | null;
     unions: List<UnionEquation>;
+
     constructor(declaration: DeclarationId) {
         design();
     }
+
     append(this: mut<Slots>, slot: Slot): void {
         design();
     }
+
     count(): uint32 {
         design();
     }
     at(position: uint32): Slot {
         design();
     }
+
     copy(): Slots {
         design();
     }
+
     takeUnions(this: mut<Slots>): List<UnionEquation> {
         design();
     }
+
     variable(types: Types, pattern: TypeId): uint32 | null {
         design();
     }
+
     waits(types: Types, pattern: TypeId, site: Span, reports: mut<Reports>): boolean {
         design();
     }
+
     actuals(): TypeList {
         design();
     }
+
     bind(this: mut<Slots>, position: uint32, type: TypeId, site: NodeId, literal: boolean): boolean {
         design();
     }
 }
+
 export class Equations {
     misfit: boolean;
+
     constructor(site: NodeId) {
         design();
     }
+
     add(this: mut<Equations>, pattern: TypeId, actual: TypeId): void {
         design();
     }
+
     arrow(this: mut<Equations>, context: Context, pattern: TypeId, arrow: NodeId): void {
         design();
     }
+
     solve(this: mut<Equations>, context: Context, slots: mut<Slots>, reports: mut<Reports>): boolean {
         design();
     }

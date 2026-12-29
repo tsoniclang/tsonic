@@ -1,3 +1,8 @@
+/** [lld]
+ * Owns: What a rule does when an operation takes its inputs, gives its result, or control leaves a scope
+ * Excludes: Order of operations
+ */
+
 import type { Id } from "../../base/identity/id.js";
 import type { Edge } from "../../core/bodies/edge.js";
 import type { ScopeId } from "../../core/storage/marks.js";
@@ -8,6 +13,7 @@ import type { Facts } from "../../flow/facts.js";
 import type { mut, uint32 } from "../../platform/core.js";
 import type { Recording } from "../state/recording.js";
 import type { Departing } from "./waiting.js";
+
 export interface Rule<K, V> {
     skips(operation: OperationId): boolean;
     take(this: mut<this>, facts: mut<Facts<K, V>>, operation: OperationId, reports: mut<Reports>): boolean;

@@ -1,3 +1,8 @@
+/** [lld]
+ * Owns: Checked body and evidence, including the tables and queries for contextual starts and per-action answers
+ * Excludes: proving them
+ */
+
 import { design } from "../../design.js";
 import { Arena } from "../../base/identity/arena.js";
 import { PairIndex } from "../../base/identity/pair-index.js";
@@ -39,14 +44,17 @@ import {
 } from "./release.js";
 import type { Run } from "../storage/run.js";
 import type { Proof } from "./ways.js";
+
 export class ConversionDetails implements ImplicitlyCopyable {
     readonly payload: TypeId | null;
     readonly absent: boolean;
     readonly access: PassingMode;
+
     constructor(payload: TypeId | null, absent: boolean, access: PassingMode) {
         design();
     }
 }
+
 export class Conversion implements ImplicitlyCopyable {
     readonly from: TypeId;
     readonly to: TypeId;
@@ -54,12 +62,15 @@ export class Conversion implements ImplicitlyCopyable {
     readonly payload: TypeId | null;
     readonly absent: boolean;
     readonly access: PassingMode;
+
     constructor(from: TypeId, to: TypeId, possible: Run<TypeRow>, details: ConversionDetails) {
         design();
     }
 }
+
 class UseAction implements ImplicitlyCopyable {
     readonly label: string;
+
     constructor(label: string) {
         this.label = label;
     }
@@ -67,6 +78,7 @@ class UseAction implements ImplicitlyCopyable {
         design();
     }
 }
+
 export type { UseAction };
 export const useRead = new UseAction("Read");
 export const useChange = new UseAction("Change");
@@ -74,32 +86,40 @@ export const useTake = new UseAction("Take");
 export const usePut = new UseAction("Put");
 export const useLend = new UseAction("Lend");
 export const useEnd = new UseAction("End");
+
 export class Callee implements ImplicitlyCopyable {
     constructor() {
         design();
     }
 }
+
 export class Thread implements ImplicitlyCopyable {
     constructor() {
         design();
     }
 }
+
 export class None implements ImplicitlyCopyable {
     constructor() {
         design();
     }
 }
+
 export type Subject = PlaceId | SlotId | ConstantId;
+
 export type Recipient = PlaceId | SlotId | Callee | Thread | None;
+
 export class UseDetails implements ImplicitlyCopyable {
     readonly recipient: Recipient;
     readonly access: PassingMode;
     readonly support: Run<Support>;
     readonly until: Run<Start>;
+
     constructor(recipient: Recipient, access: PassingMode, support: Run<Support>, until: Run<Start>) {
         design();
     }
 }
+
 export class Use implements ImplicitlyCopyable {
     readonly site: OperationId | ActionId;
     readonly order: uint32;
@@ -109,35 +129,45 @@ export class Use implements ImplicitlyCopyable {
     readonly access: PassingMode;
     readonly support: Run<Support>;
     readonly until: Run<Start>;
+
     constructor(site: OperationId | ActionId, order: uint32, action: UseAction, subject: Subject, details: UseDetails) {
         design();
     }
 }
+
 export class Direct implements ImplicitlyCopyable {
     readonly step: OperationId;
+
     constructor(step: OperationId) {
         design();
     }
 }
+
 export class Arm implements ImplicitlyCopyable {
     readonly choice: OperationId;
     readonly yes: boolean;
     readonly store: OperationId;
+
     constructor(choice: OperationId, yes: boolean, store: OperationId) {
         design();
     }
 }
+
 export type PrefixSource = Direct | Arm;
+
 export class Prefix implements ImplicitlyCopyable {
     readonly step: OperationId;
     readonly sources: Run<PrefixSource>;
     readonly canGive: boolean;
+
     constructor(step: OperationId, sources: Run<PrefixSource>, canGive: boolean) {
         design();
     }
 }
+
 class Effect implements ImplicitlyCopyable {
     readonly label: string;
+
     constructor(label: string) {
         this.label = label;
     }
@@ -145,26 +175,31 @@ class Effect implements ImplicitlyCopyable {
         design();
     }
 }
+
 export type { Effect };
 export const neverFails = new Effect("NeverFails");
 export const releaseFailureOnly = new Effect("ReleaseFailureOnly");
 export const writtenFailurePossible = new Effect("WrittenFailurePossible");
+
 export class Outcome implements ImplicitlyCopyable {
     readonly reached: boolean;
     readonly fails: boolean;
     readonly completes: boolean;
+
     constructor(reached: boolean, fails: boolean, completes: boolean) {
         this.reached = reached;
         this.fails = fails;
         this.completes = completes;
     }
 }
+
 export class OperationFacts implements ImplicitlyCopyable {
     readonly outcome: Outcome;
     readonly starts: Run<Start>;
     readonly live: Run<LivePlace>;
     readonly continuations: Run<Waiting>;
     readonly uses: Run<Use>;
+
     constructor(
         outcome: Outcome,
         starts: Run<Start>,
@@ -175,38 +210,48 @@ export class OperationFacts implements ImplicitlyCopyable {
         design();
     }
 }
+
 export class FunctionEnd implements ImplicitlyCopyable {
     readonly closure: ClosureId | null;
+
     constructor(closure: ClosureId | null) {
         design();
     }
 }
+
 export class FunctionEnds {
     constructor() {
         design();
     }
+
     note(this: mut<FunctionEnds>, slot: SlotId, known: FunctionEnd): void {
         design();
     }
+
     at(slot: SlotId): FunctionEnd | null {
         design();
     }
 }
+
 export class FailureStep implements ImplicitlyCopyable {
     readonly from: uint32;
     readonly also: uint32 | OperationId | TypeId | null;
     readonly to: uint32;
+
     constructor(from: uint32, also: uint32 | OperationId | TypeId | null, to: uint32) {
         design();
     }
 }
+
 export class FailurePaths {
     readonly steps: Arena<FailureStep>;
     readonly count: uint32;
+
     constructor(steps: owned<Arena<FailureStep>>, count: uint32) {
         design();
     }
 }
+
 export class Facts {
     readonly effect: Effect;
     paths: FailurePaths | null;
@@ -244,16 +289,20 @@ export class Facts {
     actionUses: Table<Action, Run<Use>>;
     conversion: Table<OperationRow, Id<Conversion> | null>;
     prefix: Table<OperationRow, Run<Prefix>>;
+
     constructor(effect: Effect) {
         design();
     }
 }
+
 export class Verified {
     readonly body: Body;
     readonly facts: Facts;
+
     constructor(body: owned<Body>, facts: owned<Facts>) {
         design();
     }
+
     at<T>(run: Run<T>, position: uint32): Id<T> {
         design();
     }
@@ -317,6 +366,7 @@ export class Verified {
     source(id: Id<PrefixSource>): PrefixSource {
         design();
     }
+
     blockCount(): uint32 {
         design();
     }
@@ -377,6 +427,7 @@ export class Verified {
     sourceCount(): uint32 {
         design();
     }
+
     effect(): Effect {
         design();
     }
@@ -392,6 +443,7 @@ export class Verified {
     completes(id: OperationId): boolean {
         design();
     }
+
     starts(id: OperationId): Run<Start> {
         design();
     }
@@ -416,24 +468,31 @@ export class Verified {
     prefix(write: OperationId): Run<Prefix> {
         design();
     }
+
     uses(site: OperationId | ActionId): Run<Use> {
         design();
     }
+
     replaced(start: StartId): Replacement {
         design();
     }
+
     conversion(widen: OperationId): Conversion {
         design();
     }
+
     frame(start: StartId): Frame {
         design();
     }
+
     request(loop: OperationId): OperationId | null {
         design();
     }
+
     nextReached(start: uint32): OperationId | null {
         design();
     }
+
     end(place: PlaceId | SlotId): FunctionEnd | null {
         design();
     }

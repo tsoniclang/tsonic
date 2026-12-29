@@ -1,8 +1,15 @@
+/** [lld]
+ * Data and work: Separate unary, binary, assignment, evaluation and local choices
+ * Excludes: precedence or checking
+ */
+
 import { design } from "../../design.js";
 import type { ImplicitlyCopyable } from "../../platform/core.js";
 import type { NodeKind } from "../../platform/vocabulary.js";
+
 class AssignmentOperator implements ImplicitlyCopyable {
     readonly label: NodeKind;
+
     constructor(label: NodeKind) {
         this.label = label;
     }
@@ -10,7 +17,9 @@ class AssignmentOperator implements ImplicitlyCopyable {
         design();
     }
 }
+
 export type { AssignmentOperator };
+
 export const simpleAssignment = new AssignmentOperator("Assign");
 export const plusAssign = new AssignmentOperator("PlusAssign");
 export const minusAssign = new AssignmentOperator("MinusAssign");
@@ -27,8 +36,10 @@ export const powerAssign = new AssignmentOperator("PowerAssign");
 export const coalesceAssign = new AssignmentOperator("CoalesceAssign");
 export const andAssign = new AssignmentOperator("AndAssign");
 export const orAssign = new AssignmentOperator("OrAssign");
+
 class LocalBinding implements ImplicitlyCopyable {
     readonly label: NodeKind;
+
     constructor(label: NodeKind) {
         this.label = label;
     }
@@ -36,11 +47,15 @@ class LocalBinding implements ImplicitlyCopyable {
         design();
     }
 }
+
 export type { LocalBinding };
+
 export const localLet = new LocalBinding("Let");
 export const localConst = new LocalBinding("Const");
+
 class EvaluationRole implements ImplicitlyCopyable {
     readonly label: NodeKind;
+
     constructor(label: NodeKind) {
         this.label = label;
     }
@@ -48,14 +63,18 @@ class EvaluationRole implements ImplicitlyCopyable {
         design();
     }
 }
+
 export type { EvaluationRole };
+
 export const evaluateStatement = new EvaluationRole("ExpressionStatement");
 export const evaluateThrow = new EvaluationRole("Throw");
 export const evaluateYield = new EvaluationRole("Yield");
 export const evaluateRelay = new EvaluationRole("Relay");
 export const evaluateForUpdate = new EvaluationRole("ForUpdate");
+
 class UnaryOperator implements ImplicitlyCopyable {
     readonly label: NodeKind;
+
     constructor(label: NodeKind) {
         this.label = label;
     }
@@ -63,15 +82,19 @@ class UnaryOperator implements ImplicitlyCopyable {
         design();
     }
 }
+
 export type { UnaryOperator };
+
 export const unaryAwait = new UnaryOperator("Await");
 export const unaryGroupedExpression = new UnaryOperator("GroupedExpression");
 export const unaryLogicalNot = new UnaryOperator("LogicalNot");
 export const unaryComplement = new UnaryOperator("Complement");
 export const unaryPlus = new UnaryOperator("UnaryPlus");
 export const unaryMinus = new UnaryOperator("UnaryMinus");
+
 class BinaryOperator implements ImplicitlyCopyable {
     readonly label: NodeKind;
+
     constructor(label: NodeKind) {
         this.label = label;
     }
@@ -79,7 +102,9 @@ class BinaryOperator implements ImplicitlyCopyable {
         design();
     }
 }
+
 export type { BinaryOperator };
+
 export const binaryAdd = new BinaryOperator("Add");
 export const binarySubtract = new BinaryOperator("Subtract");
 export const binaryMultiply = new BinaryOperator("Multiply");

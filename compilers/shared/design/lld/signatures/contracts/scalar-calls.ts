@@ -1,14 +1,21 @@
+/** [lld]
+ * Data and work: The proved winner for each choice of a finite parameter, by call and open signature (coverage)
+ * Excludes: Finding the winner
+ */
+
 import { design } from "../../design.js";
 import type { DeclarationId } from "../../names/declarations/declaration.js";
 import { type ImplicitlyCopyable, type mut, type owned, type uint32 } from "../../platform/core.js";
 import type { NodeId } from "../../syntax/nodes/node.js";
 import type { TypeId, TypeRange } from "../../types/rows/type-rows.js";
+
 export class ScalarWinner implements ImplicitlyCopyable {
     readonly declaration: DeclarationId;
     readonly members: TypeRange;
     readonly owner: TypeId | null;
     readonly actuals: TypeRange;
     readonly signature: TypeId;
+
     constructor(
         members: TypeRange,
         declaration: DeclarationId,
@@ -19,34 +26,43 @@ export class ScalarWinner implements ImplicitlyCopyable {
         design();
     }
 }
+
 export class Coverage {
     readonly parameters: TypeRange;
+
     constructor(parameters: TypeRange) {
         design();
     }
+
     record(this: mut<Coverage>, winner: ScalarWinner): void {
         design();
     }
+
     count(): uint32 {
         design();
     }
     at(index: uint32): ScalarWinner {
         design();
     }
+
     winner(domain: uint32): ScalarWinner {
         design();
     }
 }
+
 export class ScalarCalls {
     constructor() {
         design();
     }
+
     publish(this: mut<ScalarCalls>, site: NodeId, signature: TypeId, proof: owned<Coverage>): void {
         design();
     }
+
     parameters(site: NodeId, signature: TypeId): TypeRange | null {
         design();
     }
+
     selected(site: NodeId, signature: TypeId, domain: uint32): ScalarWinner {
         design();
     }

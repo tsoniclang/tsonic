@@ -1,3 +1,8 @@
+/** [lld]
+ * Data and work: Constructor arguments, built-in and declared type applications from a resolved head
+ * Excludes: scheduling annotation ranges
+ */
+
 import { design } from "../../design.js";
 import { type TypeId, type TypeList } from "../../types/rows/type-rows.js";
 import { type mut } from "../../platform/core.js";
@@ -8,6 +13,7 @@ import type { Types } from "../../types/formation/formation.js";
 import { Kinds } from "../inputs/kinds.js";
 import { Substitutions } from "../../types/relations/substitution.js";
 import { Annotations } from "../inputs/type-syntax.js";
+
 export class NamedTypes {
     constructor(
         bindings: Bindings,
@@ -18,6 +24,7 @@ export class NamedTypes {
     ) {
         design();
     }
+
     named(
         this: mut<NamedTypes>,
         node: NodeId,

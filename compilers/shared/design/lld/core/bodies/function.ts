@@ -1,3 +1,8 @@
+/** [lld]
+ * Owns: `Instance`, `Application`, `Closure`, `BodyForm`
+ * Excludes: templates
+ */
+
 import { design } from "../../design.js";
 import type { SlotId } from "../storage/slot.js";
 import type { InstanceId } from "../storage/key.js";
@@ -8,37 +13,47 @@ import type { ModuleId } from "../../source/project.js";
 import type { TypeId, TypeRow } from "../../types/rows/type-rows.js";
 import type { Run } from "../storage/run.js";
 import type { CallSignature, Definition } from "../storage/signature.js";
+
 class BodyForm implements ImplicitlyCopyable {
     readonly label: string;
     readonly waits: boolean;
     readonly yields: boolean;
+
     readonly receiver: SlotId | null;
+
     constructor(label: string, waits: boolean, yields: boolean, receiver: SlotId | null) {
         this.receiver = receiver;
         this.label = label;
         this.waits = waits;
         this.yields = yields;
     }
+
     same(other: BodyForm): boolean {
         design();
     }
 }
+
 export type { BodyForm };
+
 export const ordinaryForm = new BodyForm("ordinary", false, false, null);
 export const terminalForm = new BodyForm("terminal", false, false, null);
 export const taskForm = new BodyForm("task", true, false, null);
 export const sequenceForm = new BodyForm("sequence", false, true, null);
 export const asyncSequenceForm = new BodyForm("async sequence", true, true, null);
+
 export function constructorForm(receiver: SlotId): BodyForm {
     design();
 }
+
 export class Application implements ImplicitlyCopyable {
     readonly owner: TypeId | null;
     readonly actuals: Run<TypeRow>;
+
     constructor(owner: TypeId | null, actuals: Run<TypeRow>) {
         design();
     }
 }
+
 export class Instance {
     readonly origin: Origin;
     readonly module: ModuleId;
@@ -47,6 +62,7 @@ export class Instance {
     readonly form: BodyForm;
     readonly signature: CallSignature;
     readonly code: Verified;
+
     constructor(
         definition: Definition,
         application: Application,
@@ -57,13 +73,16 @@ export class Instance {
         design();
     }
 }
+
 export class ClosureSite implements ImplicitlyCopyable {
     readonly origin: Origin;
     readonly type: TypeId;
+
     constructor(origin: Origin, type: TypeId) {
         design();
     }
 }
+
 export class Closure {
     readonly type: TypeId;
     readonly owner: InstanceId;
@@ -71,6 +90,7 @@ export class Closure {
     readonly form: BodyForm;
     readonly signature: CallSignature;
     readonly code: Verified;
+
     constructor(owner: InstanceId, site: ClosureSite, form: BodyForm, signature: CallSignature, code: owned<Verified>) {
         design();
     }

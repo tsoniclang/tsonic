@@ -1,3 +1,8 @@
+/** [lld]
+ * Owns: Select a required member or an interface conversion
+ * Excludes: Building a delivery table
+ */
+
 import { design } from "../../design.js";
 import type { SlotOperator } from "../../syntax/tokens/operators.js";
 import type { Reports } from "../../diagnostics/reports.js";
@@ -12,32 +17,40 @@ import type { Context } from "../context/context.js";
 import { type ExpressionId } from "../rows/expressions.js";
 import { Requirement } from "../rows/targets.js";
 import type { Grant } from "../places/transfers.js";
+
 export class Receiver implements ImplicitlyCopyable {
     readonly id: ExpressionId;
     readonly type: TypeId;
     readonly requirement: Requirement | null;
+
     constructor(id: ExpressionId, type: TypeId, requirement: Requirement | null) {
         design();
     }
 }
+
 export class BoundFamily implements ImplicitlyCopyable {
     constructor(id: ExpressionId, type: TypeId, first: uint32, width: uint32) {
         design();
     }
+
     count(): uint32 {
         design();
     }
+
     at(rows: List<Requirement>, index: uint32): Receiver {
         design();
     }
 }
+
 export class RequiredOperator implements ImplicitlyCopyable {
     readonly node: NodeId;
     readonly key: SlotOperator;
+
     constructor(node: NodeId, key: SlotOperator) {
         design();
     }
 }
+
 export function requiredMembers(
     context: Context,
     receiver: Receiver,
@@ -47,12 +60,15 @@ export function requiredMembers(
 ): BoundFamily | null {
     design();
 }
+
 export function requiredHeader(context: Context, requirement: Requirement, header: CallableHeader): CallableHeader {
     design();
 }
+
 export function converts(context: mut<Context>, to: TypeId, from: TypeId, site: Span, reports: mut<Reports>): boolean {
     design();
 }
+
 export function shown(
     context: mut<Context>,
     rows: mut<TypedRows>,
@@ -62,6 +78,7 @@ export function shown(
 ): ExpressionId {
     design();
 }
+
 export function held(
     context: mut<Context>,
     rows: mut<TypedRows>,
@@ -71,6 +88,7 @@ export function held(
 ): ExpressionId {
     design();
 }
+
 export function silent(context: mut<Context>, to: TypeId, from: TypeId, site: Span, reports: mut<Reports>): boolean {
     design();
 }

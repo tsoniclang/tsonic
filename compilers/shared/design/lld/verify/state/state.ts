@@ -1,12 +1,20 @@
+/** [lld]
+ * Owns: `Empty`, `Full`, `Maybe`, `Unfinished`, `Idle`, `Loose`, `Spent`, `Left`, and how two of them are joined
+ * Excludes: Subjects
+ */
+
 import { design } from "../../design.js";
 import { Id } from "../../base/identity/id.js";
 import type { ImplicitlyCopyable } from "../../platform/core.js";
+
 export class State implements ImplicitlyCopyable {
     constructor() {
         design();
     }
 }
+
 export type StateId = Id<State>;
+
 export function empty(): StateId {
     design();
 }
@@ -28,12 +36,15 @@ export function unfinished(): StateId {
 export function possible(): StateId {
     design();
 }
+
 export function joined(one: StateId, two: StateId): StateId {
     design();
 }
+
 export function includes(state: StateId, part: StateId): boolean {
     design();
 }
+
 export function whole(state: StateId): boolean {
     design();
 }
@@ -52,9 +63,11 @@ export function present(state: StateId): boolean {
 export function unsure(state: StateId): boolean {
     design();
 }
+
 export function lesser(one: StateId, other: StateId): StateId {
     design();
 }
+
 export function greater(one: StateId, other: StateId): StateId {
     design();
 }

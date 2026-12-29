@@ -1,3 +1,8 @@
+/** [lld]
+ * Owns: What a body does that ties it to its thread, over all bodies, and the demands that wait for the answer
+ * Excludes: Which types have the capability
+ */
+
 import { design } from "../../design.js";
 import { type BodyId } from "../../core/storage/key.js";
 import { type SlotId } from "../../core/storage/slot.js";
@@ -10,40 +15,51 @@ import type { Course } from "../effects/course.js";
 import { Owner } from "../places/demands.js";
 import type { Outcome } from "../../core/bodies/verified.js";
 import type { Records } from "../places/records.js";
+
 export class Runner implements ImplicitlyCopyable {
     constructor() {
         design();
     }
 }
+
 export class Threads {
     constructor() {
         design();
     }
+
     tie(this: mut<Threads>, owner: Owner, reason: Span): void {
         design();
     }
+
     call(this: mut<Threads>, owner: Owner, body: BodyId): void {
         design();
     }
+
     need(this: mut<Threads>, site: Span, body: BodyId): void {
         design();
     }
+
     outgoing(): Callers<Runner> {
         design();
     }
+
     reason(body: BodyId): Span | null {
         design();
     }
+
     called(body: BodyId, outgoing: Callers<Runner>): List<BodyId> {
         design();
     }
+
     solve(this: mut<Threads>, reports: mut<Reports>): boolean {
         design();
     }
 }
+
 export function declaration(records: Records, slot: SlotId): Span {
     design();
 }
+
 export function relate(
     threads: mut<Threads>,
     owner: Owner,

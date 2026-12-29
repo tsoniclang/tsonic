@@ -1,11 +1,18 @@
+/** [lld]
+ * Owns: Placement and source permissions at a use for either read strategy
+ * Excludes: deciding the native form
+ */
+
 import { design } from "../../design.js";
 import type { OperationId, OperationRow } from "../../core/operations/operation.js";
 import { StartChanges } from "../rows/outline.js";
 import { type Verified } from "../../core/bodies/verified.js";
 import { type ImplicitlyCopyable, type uint32 } from "../../platform/core.js";
 import { type Original } from "./read-rule.js";
+
 export { Original } from "./read-rule.js";
 import type { Run } from "../../core/storage/run.js";
+
 class Reads implements ImplicitlyCopyable {
     readonly delayed: boolean;
     constructor(delayed: boolean) {
@@ -15,6 +22,7 @@ class Reads implements ImplicitlyCopyable {
 export type { Reads };
 export const ordered = new Reads(false);
 export const late = new Reads(true);
+
 export class Site implements ImplicitlyCopyable {
     readonly operation: OperationId;
     readonly order: uint32;
@@ -22,6 +30,7 @@ export class Site implements ImplicitlyCopyable {
         design();
     }
 }
+
 export class At implements ImplicitlyCopyable {
     readonly producer: OperationId;
     readonly here: boolean;
@@ -30,11 +39,14 @@ export class At implements ImplicitlyCopyable {
         design();
     }
 }
+
 export class Nesting {
     readonly changes: StartChanges;
+
     constructor(code: Verified, reads: Reads) {
         design();
     }
+
     at(site: Site): At | null {
         design();
     }
@@ -45,6 +57,7 @@ export class Nesting {
         design();
     }
 }
+
 export function nesting(code: Verified, reads: Reads): Nesting {
     design();
 }

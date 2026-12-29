@@ -1,3 +1,8 @@
+/** [lld]
+ * Owns: Callable definitions, signatures and body annotations
+ * Excludes: Computing a type again
+ */
+
 import { design } from "../../design.js";
 import { type InstanceId, type InstanceKey } from "../../core/storage/key.js";
 import type { Body } from "../../core/bodies/body.js";
@@ -15,18 +20,23 @@ import type { FunctionModifier } from "../../syntax/tokens/modifier.js";
 import { PassingMode, type TypeId } from "../../types/rows/type-rows.js";
 import type { Selected } from "../../typing/rows/targets.js";
 import type { ProgramRows } from "../rows/program.js";
+
 export function formOf(modifier: FunctionModifier | null): BodyForm {
     design();
 }
+
 export function settled(body: Body, early: boolean): void {
     design();
 }
+
 export function construction(body: Body, owner: TypeId): BodyForm {
     design();
 }
+
 export function definition(bindings: Bindings, id: DeclarationId): Definition {
     design();
 }
+
 export function publish(
     bindings: Bindings,
     headers: Headers,
@@ -36,9 +46,11 @@ export function publish(
 ): void {
     design();
 }
+
 export function copyDefinition(bindings: Bindings, headers: Headers, key: InstanceKey, origin: Origin): Definition {
     design();
 }
+
 export function publishCopy(
     source: Definition,
     headers: Headers,
@@ -48,9 +60,11 @@ export function publishCopy(
 ): void {
     design();
 }
+
 export function publishClosure(headers: Headers, arrows: Arrows, code: owned<Verified>, rows: mut<ProgramRows>): void {
     design();
 }
+
 export function declaredSignature(
     headers: Headers,
     type: TypeId,
@@ -60,9 +74,11 @@ export function declaredSignature(
 ): CallSignature {
     design();
 }
+
 export function publishClassForms(bindings: Bindings, headers: Headers, rows: mut<ProgramRows>): void {
     design();
 }
+
 export function publishExternal(
     bindings: Bindings,
     headers: Headers,

@@ -1,3 +1,10 @@
+/** [lld]
+ * Owns: `ProgramRows`, which are filled once, and `Program`, which supplies closed layout facts to the type store and
+ *   takes ownership of the rows. `findRuntime(instance, module, name)` looks up one installed function in those rows.
+ *   Repeated paths to the same instance agree. Absence and distinct answers give null.
+ * Excludes: Checking a driver or broker signature
+ */
+
 import { design } from "../../design.js";
 import type { Driver, EntryPoints } from "./driver.js";
 import { PackedStorage, type AddressDemand } from "./packed.js";
@@ -45,6 +52,7 @@ import type { Node } from "../../syntax/nodes/node.js";
 import { Descriptions } from "../../types/rows/described.js";
 import type { Types } from "../../types/formation/formation.js";
 import { type Entry, type ExportedAlias, type External, type Module, type ModuleConstant, Site } from "./boundary.js";
+
 export class ProgramRows {
     plainJob: InstanceId | null;
     freshJob: InstanceId | null;
@@ -68,85 +76,110 @@ export class ProgramRows {
     aliases: Arena<ExportedAlias>;
     pool: Pool;
     descriptions: Descriptions;
+
     constructor() {
         design();
     }
+
     addLibraryRoot(this: mut<ProgramRows>, id: ModuleId): void {
         design();
     }
     libraryRoot(id: ModuleId): boolean {
         design();
     }
+
     classDeclaration(owner: DeclarationId): ClassForm | null {
         design();
     }
+
     addForm(this: mut<ProgramRows>, owner: DeclarationId, form: ClassForm): void {
         design();
     }
+
     addClass(this: mut<ProgramRows>, layout: ClassLayout): void {
         design();
     }
+
     addRecord(this: mut<ProgramRows>, layout: RecordLayout): void {
         design();
     }
+
     addInterface(this: mut<ProgramRows>, layout: InterfaceLayout): void {
         design();
     }
+
     addCleanup(this: mut<ProgramRows>, cleanup: Cleanup): void {
         design();
     }
+
     nativeArguments(this: mut<ProgramRows>, types: Types, owner: DeclarationId, actuals: TypeRange): void {
         design();
     }
+
     requested(type: TypeId, capability: ThreadCapability): boolean {
         design();
     }
+
     addEvidence(this: mut<ProgramRows>, type: TypeId, copies: boolean, implicit: boolean): void {
         design();
     }
+
     hasEvidence(type: TypeId): boolean {
         design();
     }
+
     layoutCopies(type: TypeId): boolean {
         design();
     }
     implicit(type: TypeId): boolean {
         design();
     }
+
     addName(this: mut<ProgramRows>, declaration: DeclarationId, name: string, origin: Origin | null): void {
         design();
     }
+
     declarationOrigin(declaration: DeclarationId): Origin | null {
         design();
     }
+
     nameOfDeclaration(declaration: DeclarationId): borrow<string, this> {
         design();
     }
+
     classLayout(type: TypeId): borrow<ClassLayout | null, this> {
         design();
     }
+
     className(type: TypeId): string {
         design();
     }
+
     shared(type: TypeId): boolean {
         design();
     }
+
     recordLayout(type: TypeId): borrow<RecordLayout | null, this> {
         design();
     }
+
     fieldsOf(type: TypeId): Run<Field> | null {
         design();
     }
+
     interfaceLayout(type: TypeId): borrow<InterfaceLayout | null, this> {
         design();
     }
+
     requirementAt(type: TypeId, position: uint32): Id<Requirement> {
         design();
     }
+
     cleanup(type: TypeId): borrow<Cleanup | null, this> {
         design();
     }
 }
+
 export class Program {
     kernels: Kernels;
     attributes: Attributes;
@@ -155,6 +188,7 @@ export class Program {
     readonly rows: ProgramRows;
     readonly main: InstanceId | null;
     readonly driverRoots: Driver;
+
     constructor(
         types: owned<Types>,
         rows: owned<ProgramRows>,
@@ -164,6 +198,7 @@ export class Program {
     ) {
         design();
     }
+
     packed(type: TypeId): borrow<PackedPlacement | null, this> {
         design();
     }
@@ -173,6 +208,7 @@ export class Program {
     address(body: uint32, index: uint32): AddressDemand {
         design();
     }
+
     at<T>(run: Run<T>, position: uint32): Id<T> {
         design();
     }
@@ -248,9 +284,11 @@ export class Program {
     externals(): uint32 {
         design();
     }
+
     classForm(type: TypeId): ClassForm | null {
         design();
     }
+
     classLayout(type: TypeId): borrow<ClassLayout | null, this> {
         design();
     }
@@ -269,39 +307,50 @@ export class Program {
     name(id: DeclarationId): borrow<string, this> {
         design();
     }
+
     threadBound(type: TypeId): boolean {
         design();
     }
+
     callableOnce(type: TypeId): boolean {
         design();
     }
+
     threadQualified(type: TypeId, capability: ThreadCapability): boolean {
         design();
     }
+
     threadPromise(type: TypeId, capability: ThreadCapability): borrow<ThreadPromise | null, this> {
         design();
     }
+
     sendable(type: TypeId): boolean {
         design();
     }
     shareable(type: TypeId): boolean {
         design();
     }
+
     implicit(type: TypeId): boolean {
         design();
     }
+
     copies(type: TypeId): boolean {
         design();
     }
+
     cleanup(type: TypeId): EndKind {
         design();
     }
+
     validOrigin(origin: Origin): boolean {
         design();
     }
+
     site(origin: Origin): Site {
         design();
     }
+
     position(module: ModuleId, offset: uint32): Position {
         design();
     }

@@ -1,3 +1,8 @@
+/** [lld]
+ * Owns: Destination, compound operation and result check
+ * Excludes: Write order
+ */
+
 import { design } from "../../design.js";
 import type { Reports } from "../../diagnostics/reports.js";
 import { type ImplicitlyCopyable, type mut } from "../../platform/core.js";
@@ -8,6 +13,7 @@ import type { TypedRows } from "../rows/body.js";
 import type { Context } from "../context/context.js";
 import { type ExpressionId } from "../rows/expressions.js";
 import { type Combine, Declaration, type Sequence, Store, type Extend, type Update } from "../rows/statements.js";
+
 export function declare(
     context: mut<Context>,
     rows: mut<TypedRows>,
@@ -17,13 +23,16 @@ export function declare(
 ): Declaration | Sequence | null {
     design();
 }
+
 export class Destined implements ImplicitlyCopyable {
     readonly id: ExpressionId;
     readonly read: ExpressionId;
     readonly allowed: boolean;
+
     private constructor(target: NodeId, id: ExpressionId, read: ExpressionId, initial: boolean, allowed: boolean) {
         design();
     }
+
     static open(
         context: mut<Context>,
         rows: mut<TypedRows>,
@@ -33,6 +42,7 @@ export class Destined implements ImplicitlyCopyable {
     ): Destined | null {
         design();
     }
+
     take(
         context: mut<Context>,
         rows: mut<TypedRows>,
@@ -43,6 +53,7 @@ export class Destined implements ImplicitlyCopyable {
         design();
     }
 }
+
 export function assign(
     context: mut<Context>,
     rows: mut<TypedRows>,
@@ -52,6 +63,7 @@ export function assign(
 ): Store | Update | Extend | Combine | null {
     design();
 }
+
 export function store(
     context: mut<Context>,
     rows: mut<TypedRows>,

@@ -1,3 +1,8 @@
+/** [lld]
+ * Owns: Typed body traversal, scopes, returns and body construction
+ * Excludes: Syntax
+ */
+
 import { design } from "../../design.js";
 import { Range } from "../../typing/context/requests.js";
 import { type Fragment } from "../frame/required.js";
@@ -10,6 +15,7 @@ import { type List } from "../../platform/list.js";
 import { type TypedBody, type TypedRows } from "../../typing/rows/body.js";
 import { Arrows } from "../expressions/closures.js";
 import { type Targets } from "../frame/frame.js";
+
 export function operand(
     fragment: Fragment,
     arrows: Arrows,
@@ -19,12 +25,15 @@ export function operand(
 ): List<Body> | null {
     design();
 }
+
 export function gather(rows: TypedRows, range: Range, found: mut<Arrows>): void {
     design();
 }
+
 export function arrowsOf(rows: TypedRows, first: uint32): Arrows {
     design();
 }
+
 export function lower(
     body: TypedBody,
     arrows: Arrows,

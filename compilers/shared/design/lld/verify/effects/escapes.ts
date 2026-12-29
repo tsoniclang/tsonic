@@ -1,3 +1,8 @@
+/** [lld]
+ * Owns: What one edge out of the root scope lets out
+ * Excludes: Whether the edge is reached
+ */
+
 import { design } from "../../design.js";
 import { Arena } from "../../base/identity/arena.js";
 import { FailurePaths, FailureStep } from "../../core/bodies/verified.js";
@@ -8,33 +13,43 @@ import { type Edge } from "../../core/bodies/edge.js";
 import { type borrow, type mut, type uint32 } from "../../platform/core.js";
 import type { Course } from "./course.js";
 import { type Effects, Escaped } from "./effects.js";
+
 export class EndReasons {
     count: uint32;
+
     constructor(tracing: boolean) {
         design();
     }
+
     type(this: mut<EndReasons>, type: TypeId): uint32 {
         design();
     }
+
     either(this: mut<EndReasons>, first: uint32, second: uint32): uint32 {
         design();
     }
+
     note(this: mut<EndReasons>, point: uint32, scope: uint32, reason: uint32): void {
         design();
     }
+
     at(points: Points, point: uint32, scope: uint32): uint32 | null {
         design();
     }
+
     append(steps: mut<Arena<FailureStep>>): void {
         design();
     }
 }
+
 export class Escapes {
     private readonly body: borrow<Body, course>;
     private readonly effects: borrow<Effects, course>;
+
     constructor(course: Course) {
         design();
     }
+
     leave(
         this: mut<Escapes>,
         edge: Edge,
@@ -45,9 +60,11 @@ export class Escapes {
     ): void {
         design();
     }
+
     finish(points: Points): Escaped {
         design();
     }
+
     paths(points: Points, reasons: EndReasons): FailurePaths | null {
         design();
     }

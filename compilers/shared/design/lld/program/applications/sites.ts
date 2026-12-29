@@ -1,3 +1,8 @@
+/** [lld]
+ * Owns: Module rows and source locations for origins
+ * Excludes: Writing diagnostics
+ */
+
 import { design } from "../../design.js";
 import type { Arena } from "../../base/identity/arena.js";
 import { IdList } from "../../base/identity/list.js";
@@ -29,6 +34,7 @@ import type { Demand } from "./demand.js";
 import type { Externals } from "../rows/externals.js";
 import { fits } from "../types/placement.js";
 import { Module, Site } from "../rows/boundary.js";
+
 export function sites(
     syntax: Syntax,
     offsets: List<Units>,
@@ -37,51 +43,66 @@ export function sites(
 ): Table<Node, Site> {
     design();
 }
+
 export function lines(syntax: Syntax, offsets: List<Units>): List<Lines> {
     design();
 }
+
 export class DimensionSites implements Sites {
     constructor(bindings: Bindings, externals: Externals) {
         design();
     }
+
     excludes(target: ExternalId, input: uint32): boolean {
         design();
     }
+
     refused(target: ExternalId, origin: Origin, reports: mut<Reports>): boolean {
         design();
     }
+
     input(origin: Origin, target: ExternalId, position: uint32): Locations {
         design();
     }
+
     index(row: Bound, origin: Origin): Locations {
         design();
     }
+
     typeArgument(origin: Origin, input: uint32): Locations {
         design();
     }
+
     part(origin: Origin, input: uint32): Locations {
         design();
     }
+
     shift(origin: Origin): Locations {
         design();
     }
+
     array(origin: Origin): Span {
         design();
     }
+
     lacking(origin: Origin): Finding {
         design();
     }
 }
+
 export class BodyEvidence implements Evidence {
     constructor(constants: Arena<Constant>, demand: Demand, headers: Headers, self: BodyId | null) {
         design();
     }
+
     span(origin: Origin): Span {
         design();
     }
+
     place(origin: Origin): Span {
         design();
     }
+
     filled(origin: Origin): Span {
         design();
     }
@@ -91,72 +112,92 @@ export class BodyEvidence implements Evidence {
     member(origin: Origin, depth: uint32): Span {
         design();
     }
+
     method(origin: Origin): Span | null {
         design();
     }
+
     declaration(name: Origin): Span {
         design();
     }
+
     singleUseRoot(): boolean {
         design();
     }
+
     constantType(id: ConstantId): TypeId {
         design();
     }
+
     truth(constant: ConstantId): boolean | null {
         design();
     }
+
     index(constant: ConstantId): uint32 | null {
         design();
     }
+
     loanCount(type: TypeId): uint32 {
         design();
     }
+
     loan(type: TypeId, position: uint32): LoanPosition {
         design();
     }
+
     loanField(type: TypeId, position: uint32, depth: uint32): uint32 {
         design();
     }
+
     openLoans(type: TypeId): boolean {
         design();
     }
+
     fits(place: TypeId, seen: TypeId): boolean {
         design();
     }
     placing(outer: TypeId, seen: TypeId | null): Placing {
         design();
     }
+
     lasting(type: TypeId): boolean {
         design();
     }
+
     inputCount(type: TypeId): uint32 {
         design();
     }
     input(type: TypeId, position: uint32): Input {
         design();
     }
+
     parameter(body: BodyId | ExternalId, position: uint32): Span | null {
         design();
     }
+
     named(body: InstanceId): Span {
         design();
     }
+
     returns(target: Target, callee: TypeId | null): boolean {
         design();
     }
+
     promiseCount(target: Target | null, callee: TypeId | null): uint32 {
         design();
     }
+
     promise(target: Target | null, callee: TypeId | null, position: uint32): OriginPromise {
         design();
     }
+
     ownPromiseCount(): uint32 {
         design();
     }
     ownPromise(position: uint32): OriginPromise {
         design();
     }
+
     terminal(): boolean {
         design();
     }
@@ -166,18 +207,22 @@ export class BodyEvidence implements Evidence {
     routine(): Span {
         design();
     }
+
     form(): BodyForm {
         design();
     }
+
     isAbsence(type: TypeId): boolean {
         design();
     }
     isNever(type: TypeId): boolean {
         design();
     }
+
     taskResult(type: TypeId): TypeId | null {
         design();
     }
+
     mayFail(external: ExternalId): boolean {
         design();
     }
@@ -190,30 +235,38 @@ export class BodyEvidence implements Evidence {
     independent(external: ExternalId): boolean {
         design();
     }
+
     supplies(external: ExternalId): boolean {
         design();
     }
     methods(delivery: DeliveryId): IdList<InstanceKey> {
         design();
     }
+
     replaces(target: Target, input: uint32): boolean {
         design();
     }
+
     launches(target: Target): boolean {
         design();
     }
+
     keeps(target: Target, input: uint32): boolean {
         design();
     }
+
     stores(target: Target): boolean {
         design();
     }
+
     supplied(constant: ConstantId): InstanceId | ExternalId | null {
         design();
     }
+
     obliged(type: TypeId): Span | null {
         design();
     }
+
     unreliable(type: TypeId): boolean {
         design();
     }
@@ -223,9 +276,11 @@ export class BodyEvidence implements Evidence {
     conceals(type: TypeId): boolean {
         design();
     }
+
     hooks(type: TypeId): IdList<InstanceKey> {
         design();
     }
+
     errorType(): TypeId {
         design();
     }
@@ -235,6 +290,7 @@ export class BodyEvidence implements Evidence {
     excludesSuspension(type: TypeId): boolean {
         design();
     }
+
     duty(type: TypeId): Duty {
         design();
     }

@@ -1,3 +1,8 @@
+/** [lld]
+ * Owns: Index the selected suppliers of function values and interface requirements for all caller queries
+ * Excludes: Classifying failures or task starts
+ */
+
 import { design } from "../../../design.js";
 import { Id } from "../../../base/identity/id.js";
 import type { Body } from "../../../core/bodies/body.js";
@@ -10,12 +15,15 @@ import type { TypeId } from "../../../types/rows/type-rows.js";
 import type { BodyList } from "../../rows/body-list.js";
 import type { DemandIndex } from "../../rows/demand.js";
 import type { Program } from "../../rows/program.js";
+
 export class Nodes implements ImplicitlyCopyable {
     readonly native: uint32;
     readonly count: uint32;
+
     constructor(program: Program, bodies: BodyList) {
         design();
     }
+
     release(type: TypeId): uint32 {
         design();
     }
@@ -32,14 +40,18 @@ export class Nodes implements ImplicitlyCopyable {
         design();
     }
 }
+
 export function valueType(program: Program, rows: Body, value: Taken): TypeId | null {
     design();
 }
+
 export class Dispatch {
     readonly nodes: Nodes;
+
     constructor(program: Program, bodies: BodyList, selected: DemandIndex | null) {
         design();
     }
+
     indirectCaller(body: uint32): boolean {
         design();
     }

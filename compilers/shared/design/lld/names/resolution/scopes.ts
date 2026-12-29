@@ -1,3 +1,9 @@
+/** [lld]
+ * Data and work: `bindProject`, immutable queries over the finished tables, pairing resolved types by export then
+ *   local name for form comparison and AST order
+ * Excludes: modifying a declaration in a later stage
+ */
+
 import { design } from "../../design.js";
 import type { SlashBinding } from "../bindings/ambient.js";
 import type { Item } from "../../source/items.js";
@@ -26,16 +32,20 @@ import {
 } from "../declarations/symbol.js";
 import type { SourceText } from "../../platform/text.js";
 import type { UnitSource } from "../../source/project.js";
+
 export class Bindings {
     constructor(syntax: owned<Syntax>, declared: owned<Declarations>, rows: owned<Resolution>, symbols: owned<Links>) {
         design();
     }
+
     counterpart(form: DeclarationId): DeclarationId | null {
         design();
     }
+
     orderingName(id: DeclarationId): NodeId {
         design();
     }
+
     associated(id: DeclarationId): DeclarationId | null {
         design();
     }
@@ -54,6 +64,7 @@ export class Bindings {
     associate(this: mut<Bindings>, reports: mut<Reports>): boolean {
         design();
     }
+
     append(
         this: mut<Bindings>,
         file: owned<ParsedFile>,
@@ -63,18 +74,23 @@ export class Bindings {
     ): DeclarationId {
         design();
     }
+
     knows(file: uint32, label: string): boolean {
         design();
     }
+
     isAst(value: ValueBinding | null): boolean {
         design();
     }
+
     nextText(this: mut<Bindings>, home: uint32, text: SourceText): UnitSource {
         design();
     }
+
     attach(this: mut<Bindings>, id: DeclarationId, item: owned<Item>, reference: NodeId | null): boolean {
         design();
     }
+
     hasReferences(): boolean {
         design();
     }
@@ -84,12 +100,15 @@ export class Bindings {
     nativeReference(id: DeclarationId): NodeId | null {
         design();
     }
+
     provide(this: mut<Bindings>, id: DeclarationId, source: DeclarationId): void {
         design();
     }
+
     provider(id: DeclarationId): DeclarationId | null {
         design();
     }
+
     syntax(): borrow<Syntax> {
         design();
     }
@@ -108,33 +127,43 @@ export class Bindings {
     capture(arrow: NodeId, index: uint32): CaptureUse {
         design();
     }
+
     attributeValue(site: NodeId): ValueBinding | null {
         design();
     }
+
     cloneReceiver(member: NodeId): boolean {
         design();
     }
+
     receiverBinding(member: NodeId): Family | null {
         design();
     }
+
     family(name: NameId): Family | null {
         design();
     }
+
     overload(family: Family, position: uint32): DeclarationId {
         design();
     }
+
     overloadPosition(id: DeclarationId): uint32 {
         design();
     }
+
     exportedValue(name: NameId): ValueBinding | null {
         design();
     }
+
     exportsFunction(id: DeclarationId): boolean {
         design();
     }
+
     visible(id: DeclarationId): boolean {
         design();
     }
+
     graphNode(this: mut<Bindings>, id: DeclarationId): void {
         design();
     }
@@ -144,12 +173,15 @@ export class Bindings {
     graph(): GraphNames | null {
         design();
     }
+
     typeReference(): DeclarationId {
         design();
     }
+
     exportedType(name: NameId): TypeTarget | null {
         design();
     }
+
     localType(name: NameId): TypeTarget | null {
         design();
     }
@@ -165,9 +197,11 @@ export class Bindings {
     count(): uint32 {
         design();
     }
+
     declarationAt(position: uint32): DeclarationId {
         design();
     }
+
     declaration(id: DeclarationId): Declaration {
         design();
     }
@@ -183,9 +217,11 @@ export class Bindings {
     parent(id: DeclarationId): DeclarationId | null {
         design();
     }
+
     whole(id: DeclarationId): DeclarationId {
         design();
     }
+
     isPattern(id: DeclarationId): boolean {
         design();
     }
@@ -198,21 +234,26 @@ export class Bindings {
     fieldPosition(owner: DeclarationId, field: DeclarationId): uint32 {
         design();
     }
+
     initializer(owner: DeclarationId): DeclarationId | null {
         design();
     }
+
     siblings(id: DeclarationId): Family {
         design();
     }
+
     openSiblings(id: DeclarationId): Family | null {
         design();
     }
     instanceMember(owner: DeclarationId, site: NodeId): DeclarationId | null {
         design();
     }
+
     staticMember(owner: DeclarationId, site: NodeId): DeclarationId | null {
         design();
     }
+
     ownerOf(node: NodeId): DeclarationId | null {
         design();
     }
@@ -237,6 +278,7 @@ export class Bindings {
     selectedConstant(site: NodeId): DeclarationId | null {
         design();
     }
+
     computedExtent(site: NodeId): boolean {
         design();
     }
@@ -252,9 +294,11 @@ export class Bindings {
     originTerm(site: NodeId): boolean {
         design();
     }
+
     originParameter(signature: NodeId, name: NodeId): uint32 | null {
         design();
     }
+
     quoted(parameter: NodeId): boolean {
         design();
     }
@@ -264,33 +308,43 @@ export class Bindings {
     quotedCount(id: DeclarationId): uint32 {
         design();
     }
+
     writtenSlot(id: DeclarationId, position: uint32): uint32 {
         design();
     }
+
     signedSlot(id: DeclarationId, slot: uint32): uint32 | null {
         design();
     }
+
     quotedSlot(id: DeclarationId, position: uint32): uint32 {
         design();
     }
+
     restSlot(id: DeclarationId): uint32 | null {
         design();
     }
+
     inputNode(node: NodeId, position: uint32): NodeId {
         design();
     }
+
     typeCount(id: DeclarationId): uint32 {
         design();
     }
+
     template(definition: NodeId): boolean {
         design();
     }
+
     quotedClass(): DeclarationId | null {
         design();
     }
+
     ofLanguage(id: DeclarationId): boolean {
         design();
     }
+
     typeTarget(node: NodeId): TypeTarget | null {
         design();
     }
@@ -300,27 +354,34 @@ export class Bindings {
     sourceType(site: NodeId): TypeBinding | null {
         design();
     }
+
     coreType(site: NodeId): CoreDeclaration | null {
         design();
     }
+
     operatorMethod(id: DeclarationId): OperatorGroup | null {
         design();
     }
     operatorFamily(owner: DeclarationId, operator: SlotOperator): Family | null {
         design();
     }
+
     hasReferenceDecorator(id: DeclarationId): boolean {
         design();
     }
+
     hasFinishDecorator(id: DeclarationId): boolean {
         design();
     }
+
     hasDropDecorator(id: DeclarationId): boolean {
         design();
     }
+
     decorator(id: DeclarationId): CoreDeclaration | null {
         design();
     }
+
     makes(): boolean {
         design();
     }
@@ -333,25 +394,32 @@ export class Bindings {
     callTarget(call: NodeId): ValueBinding | null {
         design();
     }
+
     named(node: NodeId): boolean {
         design();
     }
+
     reads(node: NodeId): boolean {
         design();
     }
+
     pointed(node: NodeId): boolean {
         design();
     }
+
     value(node: NodeId): ValueBinding | null {
         design();
     }
+
     requireValue(node: NodeId, reports: mut<Reports>): ValueBinding | null {
         design();
     }
+
     expressionValue(owner: DeclarationId, node: NodeId): ValueBinding | null {
         design();
     }
 }
+
 export function bindProject(
     syntax: owned<Syntax>,
     closure: mut<Closure>,

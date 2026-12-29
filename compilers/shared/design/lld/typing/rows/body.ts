@@ -1,3 +1,8 @@
+/** [lld]
+ * Owns: Body arenas, lists, parameters and locals
+ * Excludes: Program storage
+ */
+
 import { design } from "../../design.js";
 import { Arena } from "../../base/identity/arena.js";
 import { IdList } from "../../base/identity/list.js";
@@ -35,6 +40,7 @@ import { Places } from "./paths.js";
 import { type Action, Sequence, type StatementId, TypedStatement } from "./statements.js";
 import type { Returned, Way } from "./returned.js";
 import type { Requirement, Selected } from "./targets.js";
+
 export class Boundary implements ImplicitlyCopyable {
     readonly locals: uint32;
     readonly declarations: uint32;
@@ -53,10 +59,12 @@ export class Boundary implements ImplicitlyCopyable {
     readonly ways: uint32;
     readonly positions: uint32;
     readonly quotations: uint32;
+
     constructor(rows: TypedRows, inputs: uint32, actions: uint32, captures: uint32) {
         design();
     }
 }
+
 export class TypedRows {
     places: Places;
     locals: Locals;
@@ -76,30 +84,39 @@ export class TypedRows {
     ways: List<Way>;
     positions: Uint32Vector;
     quotations: Quotations;
+
     constructor() {
         design();
     }
+
     boundary(): Boundary {
         design();
     }
+
     rewind(this: mut<TypedRows>, mark: Boundary): void {
         design();
     }
+
     faulty(): boolean {
         design();
     }
+
     expression(this: mut<TypedRows>, node: NodeId, type: TypeId, meaning: Meaning): ExpressionId {
         design();
     }
+
     share(this: mut<TypedRows>, text: string, members: List<SharedMember>): SharedName {
         design();
     }
+
     adopt(this: mut<TypedRows>, other: TypedRows, shared: SharedName): SharedName {
         design();
     }
+
     fail(this: mut<TypedRows>, id: ExpressionId): void {
         design();
     }
+
     replace(this: mut<TypedRows>, id: ExpressionId): void {
         design();
     }
@@ -109,6 +126,7 @@ export class TypedRows {
     renews(id: StatementId): boolean {
         design();
     }
+
     leak(this: mut<TypedRows>, id: StatementId): void {
         design();
     }
@@ -121,15 +139,18 @@ export class TypedRows {
     holds(id: StatementId): boolean {
         design();
     }
+
     replaceWays(this: mut<TypedRows>, first: uint32, end: uint32): void {
         design();
     }
+
     abandon(this: mut<TypedRows>, id: StatementId): void {
         design();
     }
     abandons(id: StatementId): boolean {
         design();
     }
+
     write(this: mut<TypedRows>, id: ExpressionId): void {
         design();
     }
@@ -142,21 +163,26 @@ export class TypedRows {
     changes(id: ExpressionId): boolean {
         design();
     }
+
     acknowledge(this: mut<TypedRows>, id: ExpressionId): void {
         design();
     }
+
     acknowledged(id: ExpressionId): boolean {
         design();
     }
+
     copy(this: mut<TypedRows>, id: ExpressionId): void {
         design();
     }
     copies(id: ExpressionId): boolean {
         design();
     }
+
     expressionAt(position: uint32): ExpressionId {
         design();
     }
+
     arrow(
         this: mut<TypedRows>,
         body: owned<TypedBody>,
@@ -166,18 +192,23 @@ export class TypedRows {
     ): ArrowValue {
         design();
     }
+
     captured(arrow: ArrowValue, position: uint32): borrow<CapturedPlace, this> {
         design();
     }
+
     valueCall(this: mut<TypedRows>, callee: ExpressionId, inputs: IdList<TypedExpression>): ValueCall {
         design();
     }
+
     fails(id: ExpressionId): boolean {
         design();
     }
+
     statement(this: mut<TypedRows>, node: NodeId, action: Action): StatementId {
         design();
     }
+
     call(
         this: mut<TypedRows>,
         target: Selected,
@@ -188,6 +219,7 @@ export class TypedRows {
     ): DirectCall {
         design();
     }
+
     resource(
         this: mut<TypedRows>,
         operation: BuiltIn,
@@ -197,56 +229,72 @@ export class TypedRows {
     ): ResourceCall {
         design();
     }
+
     record(this: mut<TypedRows>, given: List<RecordPart>): RecordValue {
         design();
     }
+
     sourceFields(this: mut<TypedRows>, given: List<SourceField>): uint32 {
         design();
     }
+
     sourceField(source: RecordSource, position: uint32): borrow<SourceField, this> {
         design();
     }
+
     part(record: RecordValue, position: uint32): borrow<RecordPart, this> {
         design();
     }
+
     joining(this: mut<TypedRows>, parts: IdList<TypedExpression>): Joining {
         design();
     }
+
     array(this: mut<TypedRows>, element: TypeId, inputs: IdList<TypedExpression>, fill: boolean): ArrayValue {
         design();
     }
+
     list(this: mut<TypedRows>, element: TypeId, parts: IdList<TypedExpression>): ListValue {
         design();
     }
+
     argument(first: uint32, position: uint32): ExpressionId {
         design();
     }
+
     sequence(this: mut<TypedRows>, children: IdList<TypedStatement>): Sequence {
         design();
     }
+
     pattern(this: mut<TypedRows>, children: IdList<TypedStatement>): Sequence {
         design();
     }
+
     child(sequence: Sequence, position: uint32): StatementId {
         design();
     }
 }
+
 export class BodyResult implements ImplicitlyCopyable {
     readonly type: TypeId;
     readonly access: PassingMode;
     readonly constructing: boolean;
+
     constructor(type: TypeId, access: PassingMode, constructing: boolean) {
         design();
     }
 }
+
 export class BodyEnd implements ImplicitlyCopyable {
     readonly reached: boolean;
     readonly suspension: FunctionModifier | null;
     readonly generator: NodeId | null;
+
     constructor(reached: boolean, suspension: FunctionModifier | null, generator: NodeId | null) {
         design();
     }
 }
+
 export class TypedBody {
     readonly rows: TypedRows;
     readonly root: StatementId;
@@ -255,6 +303,7 @@ export class TypedBody {
     readonly fallsThrough: boolean;
     readonly suspension: FunctionModifier | null;
     readonly generator: NodeId | null;
+
     constructor(
         rows: owned<TypedRows>,
         root: StatementId,

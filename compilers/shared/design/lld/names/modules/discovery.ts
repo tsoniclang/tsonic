@@ -1,3 +1,8 @@
+/** [lld]
+ * Data and work: Reached modules, parsed files, their requests, and the order of the files at the end
+ * Excludes: reading rows of the caller
+ */
+
 import { design } from "../../design.js";
 import { Reports } from "../../diagnostics/reports.js";
 import { type borrow, type ImplicitlyCopyable, type mut, type owned, type uint32 } from "../../platform/core.js";
@@ -11,27 +16,34 @@ import { Syntax } from "../../syntax/tree/tree.js";
 import { type SlashSetting } from "../bindings/ambient.js";
 import type { Closure } from "../bindings/closure.js";
 import { type AddressId, type ModulePaths } from "./paths.js";
+
 export type Request = AddressId | ModuleId | null;
+
 export class AmbientRequest implements ImplicitlyCopyable {
     readonly address: AddressId | null;
     readonly owner: string;
     readonly specifier: string;
     readonly place: Span;
+
     constructor(address: AddressId | null, owner: string, specifier: string, place: Span) {
         design();
     }
 }
+
 export class SlashRequest implements ImplicitlyCopyable {
     readonly address: AddressId | null;
     readonly setting: SlashSetting;
+
     constructor(address: AddressId | null, setting: SlashSetting) {
         design();
     }
 }
+
 export class Discovery {
     constructor() {
         design();
     }
+
     fileCount(): uint32 {
         design();
     }
@@ -44,36 +56,44 @@ export class Discovery {
     follows(file: uint32, list: ModuleList, link: uint32): boolean {
         design();
     }
+
     selectFile(this: mut<Discovery>, position: owned<uint32>): mut<ParsedFile, this> {
         design();
     }
+
     beforeSelection(this: mut<Discovery>, position: uint32): void {
         design();
     }
+
     activeUses(this: mut<Discovery>, paths: ModulePaths): void {
         design();
     }
+
     waitingCount(): uint32 {
         design();
     }
     waitingAt(position: uint32): AddressId {
         design();
     }
+
     slashCount(): uint32 {
         design();
     }
     slashAt(position: uint32): SlashRequest {
         design();
     }
+
     slash(this: mut<Discovery>, setting: SlashSetting): void {
         design();
     }
+
     ambientCount(): uint32 {
         design();
     }
     ambientAt(position: uint32): borrow<AmbientRequest, this> {
         design();
     }
+
     ambient(
         this: mut<Discovery>,
         owner: string,
@@ -84,15 +104,19 @@ export class Discovery {
     ): void {
         design();
     }
+
     begin(this: mut<Discovery>, id: ModuleId): void {
         design();
     }
+
     include(this: mut<Discovery>, id: ModuleId): void {
         design();
     }
+
     advance(this: mut<Discovery>, catalog: mut<Catalog>, paths: mut<ModulePaths>, reports: mut<Reports>): boolean {
         design();
     }
+
     close(
         this: mut<Discovery>,
         catalog: Catalog,

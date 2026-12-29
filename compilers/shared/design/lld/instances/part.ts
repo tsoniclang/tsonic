@@ -1,3 +1,8 @@
+/** [lld]
+ * Owns: The bodies of a group that an instance has, and what they refer to: types, selected targets, constants, arrows
+ * Excludes: Which blocks run
+ */
+
 import { design } from "../design.js";
 import type { Arena } from "../base/identity/arena.js";
 import { IdList } from "../base/identity/list.js";
@@ -16,35 +21,44 @@ import type { TypeId, TypeRow } from "../types/rows/type-rows.js";
 import type { Kept } from "./kept.js";
 import type { Question } from "./question.js";
 import { Uses } from "./uses.js";
+
 export class BodyUse implements ImplicitlyCopyable {
     readonly target: InstanceId;
     readonly origin: Origin | null;
+
     constructor(target: InstanceId, origin: Origin | null) {
         design();
     }
 }
+
 export class ExternalUse implements ImplicitlyCopyable {
     readonly target: ExternalId;
     readonly origin: Origin | null;
+
     constructor(target: ExternalId, origin: Origin | null) {
         design();
     }
 }
+
 export class RequirementUse implements ImplicitlyCopyable {
     readonly target: RequirementTarget;
     readonly origin: Origin | null;
+
     constructor(target: RequirementTarget, origin: Origin | null) {
         design();
     }
 }
+
 export class CopyUse implements ImplicitlyCopyable {
     readonly type: TypeId;
     readonly list: boolean;
     readonly origin: Origin;
+
     constructor(type: TypeId, list: boolean, origin: Origin) {
         design();
     }
 }
+
 export class References {
     types: IdList<TypeRow>;
     asked: IdList<TypeRow>;
@@ -55,34 +69,43 @@ export class References {
     evaluations: List<EvaluationTarget>;
     requirements: List<RequirementUse>;
     constants: IdList<Constant>;
+
     constructor() {
         design();
     }
+
     collect(this: mut<References>, body: Body): void {
         design();
     }
+
     named(this: mut<References>, constants: Arena<Constant>, run: Run<Constant>, marks: Uint32Vector): void {
         design();
     }
 }
+
 export interface Codes {
     count(): uint32;
     body(position: uint32): borrow<Body, this>;
     ways(position: uint32): borrow<Ways, this>;
 }
+
 export class Code {
     readonly body: Body;
     readonly ways: Ways;
+
     constructor(body: owned<Body>, ways: owned<Ways>) {
         design();
     }
 }
+
 export class Part implements Codes {
     readonly closures: IdList<ClosureKey>;
     readonly references: References;
+
     constructor(codes: owned<List<Code>>, closures: owned<IdList<ClosureKey>>, references: owned<References>) {
         design();
     }
+
     count(): uint32 {
         design();
     }
@@ -93,18 +116,23 @@ export class Part implements Codes {
         design();
     }
 }
+
 class Trimmed {
     readonly kept: Kept;
     readonly uses: Uses;
+
     constructor(kept: owned<Kept>, uses: owned<Uses>) {
         design();
     }
 }
+
 export class Selection {
     changed: boolean;
+
     constructor(bodies: owned<List<Trimmed | null>>, changed: boolean) {
         design();
     }
+
     part<C extends Codes>(
         codes: C,
         closures: IdList<ClosureKey>,
@@ -114,6 +142,7 @@ export class Selection {
         design();
     }
 }
+
 export function select<Q extends Question, C extends Codes>(
     question: mut<Q>,
     codes: C,

@@ -1,3 +1,9 @@
+/** [lld]
+ * Owns: the interface `Source`: what the interpreter reads about the program. The interface `ConstantRows`: where
+ *   constants go.
+ * Excludes: making an instance
+ */
+
 import type { Id } from "../../base/identity/id.js";
 import type { IdList } from "../../base/identity/list.js";
 import type { ChangedElement, Constant, ConstantId } from "../../core/storage/constant.js";
@@ -12,6 +18,7 @@ import type { Descriptions } from "../../types/rows/described.js";
 import type { Types } from "../../types/formation/formation.js";
 import type { Quotations } from "../../types/formation/quotations.js";
 import type { TypeId } from "../../types/rows/type-rows.js";
+
 export interface Source {
     request(): borrow<Verified, this>;
     operand(): boolean;
@@ -33,6 +40,7 @@ export interface Source {
     quotations(): borrow<Quotations, this>;
     types(): borrow<Types, this>;
 }
+
 export interface ConstantRows {
     types(): borrow<Types, this>;
     fieldsOf(type: TypeId): Run<Field> | null;

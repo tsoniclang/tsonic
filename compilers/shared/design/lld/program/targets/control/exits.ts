@@ -1,3 +1,8 @@
+/** [lld]
+ * Owns: Mark retained actions and outgoing work for each projection
+ * Excludes: Inventing additional transfers
+ */
+
 import { design } from "../../../design.js";
 import { type ActionId, type RemainingPartsId } from "../../../core/bodies/release.js";
 import type { Verified } from "../../../core/bodies/verified.js";
@@ -7,11 +12,14 @@ import { type List } from "../../../platform/list.js";
 import { type TypeId } from "../../../types/rows/type-rows.js";
 import type { Program } from "../../rows/program.js";
 import type { Selection } from "../selection/selection.js";
+
 export type Retained = TypeId | PlaceId | RemainingPartsId | ActionId;
+
 export class Actions {
     constructor(program: Program, code: Verified, kept: List<Retained>, selected: Selection | null) {
         design();
     }
+
     work(id: ActionId): boolean {
         design();
     }

@@ -1,3 +1,8 @@
+/** [lld]
+ * Owns: Stable instance identities, queue and reachability, for bodies that run, for a proof or for a search
+ * Excludes: Overload ranking
+ */
+
 import { design } from "../../design.js";
 import { Clones } from "./clones.js";
 import { Range } from "../../typing/context/requests.js";
@@ -27,8 +32,10 @@ import { Externals } from "../rows/externals.js";
 import { Layouts } from "../types/layouts.js";
 import type { ProgramRows } from "../rows/program.js";
 import { Promises } from "../loans/promises.js";
+
 export class DemandRole implements ImplicitlyCopyable {
     private readonly rank: uint32;
+
     constructor(rank: uint32) {
         this.rank = rank;
     }
@@ -36,26 +43,32 @@ export class DemandRole implements ImplicitlyCopyable {
         design();
     }
 }
+
 export const demandCode = new DemandRole(0);
 export const demandProof = new DemandRole(1);
 export const demandSearch = new DemandRole(2);
 export const demandGroup = new DemandRole(3);
+
 export class Reason implements ImplicitlyCopyable {
     readonly site: Span;
     readonly place: Span;
     readonly asker: uint32 | null;
+
     constructor(site: Span, place: Span, asker: uint32 | null) {
         design();
     }
 }
+
 export class Followed {
     clones: Clones;
     keys: Keys;
     requests: Table<InstanceKey, Reason>;
+
     constructor() {
         design();
     }
 }
+
 export class Demand {
     plainJob: InstanceId | null;
     readonly bindings: borrow<Bindings, bindings>;
@@ -71,9 +84,11 @@ export class Demand {
     asker: uint32 | null;
     arrows: Arrows;
     conversions: List<Conversion>;
+
     constructor(bindings: Bindings, role: DemandRole) {
         design();
     }
+
     count(): uint32 {
         design();
     }
@@ -89,9 +104,11 @@ export class Demand {
     selected(position: uint32): Selected {
         design();
     }
+
     close(this: mut<Demand>): uint32 {
         design();
     }
+
     reserveDefinition(
         this: mut<Demand>,
         headers: Headers,
@@ -100,30 +117,39 @@ export class Demand {
     ): InstanceId | null {
         design();
     }
+
     reserve(this: mut<Demand>, key: InstanceKey, reports: mut<Reports>): InstanceId | null {
         design();
     }
+
     requested(position: uint32): Span {
         design();
     }
+
     request(this: mut<Demand>, key: InstanceKey, site: Span, reports: mut<Reports>): InstanceId | null {
         design();
     }
+
     requestAt(this: mut<Demand>, key: InstanceKey, site: Span, place: Span, reports: mut<Reports>): InstanceId | null {
         design();
     }
+
     review(this: mut<Demand>, key: InstanceKey, site: Span, reports: mut<Reports>): void {
         design();
     }
+
     fragment(this: mut<Demand>, id: DeclarationId, result: TypeId): InstanceId {
         design();
     }
+
     reserveFragment(this: mut<Demand>, key: InstanceKey, result: TypeId, site: Span): InstanceId {
         design();
     }
+
     copy(this: mut<Demand>, headers: Headers, type: TypeId, node: NodeId, reports: mut<Reports>): boolean {
         design();
     }
+
     supplies(
         headers: Headers,
         declaration: DeclarationId,
@@ -133,15 +159,19 @@ export class Demand {
     ): boolean {
         design();
     }
+
     includeError(this: mut<Demand>, headers: mut<Headers>): void {
         design();
     }
+
     errorType(): TypeId {
         design();
     }
+
     contracts(this: mut<Demand>, headers: mut<Headers>, reports: mut<Reports>): boolean {
         design();
     }
+
     external(
         this: mut<Demand>,
         headers: mut<Headers>,
@@ -151,12 +181,15 @@ export class Demand {
     ): ExternalId | null {
         design();
     }
+
     quoted(this: mut<Demand>, headers: mut<Headers>, key: InstanceKey, site: Span, reports: mut<Reports>): void {
         design();
     }
+
     delivered(headers: Headers, id: DeliveryId): IdList<InstanceKey> {
         design();
     }
+
     deliver(
         this: mut<Demand>,
         headers: Headers,
@@ -167,6 +200,7 @@ export class Demand {
     ): DeliveryId | null {
         design();
     }
+
     references(
         this: mut<Demand>,
         headers: mut<Headers>,
@@ -176,6 +210,7 @@ export class Demand {
     ): boolean {
         design();
     }
+
     calls(
         this: mut<Demand>,
         headers: mut<Headers>,
@@ -185,9 +220,11 @@ export class Demand {
     ): boolean {
         design();
     }
+
     declares(this: mut<Demand>, headers: mut<Headers>, declaration: DeclarationId, reports: mut<Reports>): boolean {
         design();
     }
+
     stores(
         this: mut<Demand>,
         headers: mut<Headers>,
@@ -197,6 +234,7 @@ export class Demand {
     ): boolean {
         design();
     }
+
     expand(
         this: mut<Demand>,
         headers: mut<Headers>,
@@ -206,24 +244,31 @@ export class Demand {
     ): boolean {
         design();
     }
+
     settle(this: mut<Demand>, headers: mut<Headers>, start: uint32, other: Span, reports: mut<Reports>): boolean {
         design();
     }
+
     publish(this: mut<Demand>, headers: Headers, rows: mut<ProgramRows>): void {
         design();
     }
+
     instance(key: InstanceKey): InstanceId | null {
         design();
     }
+
     required(key: InstanceKey): InstanceId {
         design();
     }
+
     receiver(node: NodeId): NodeId | null {
         design();
     }
+
     method(callee: NodeId): Span {
         design();
     }
+
     span(node: NodeId): Span {
         design();
     }

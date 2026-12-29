@@ -1,3 +1,8 @@
+/** [lld]
+ * Owns: The solution of one call: functions that wait, unions and defaults, in their order
+ * Excludes: Checking a contextual body
+ */
+
 import { design } from "../../design.js";
 import type { Reports } from "../../diagnostics/reports.js";
 import { type mut, type owned, type uint32 } from "../../platform/core.js";
@@ -11,24 +16,31 @@ import { BodyCheck } from "../closures/arrows.js";
 import { type BoundPattern, type PartialCall } from "../inputs/callee.js";
 import type { Context } from "../context/context.js";
 import type { Selected } from "../rows/targets.js";
+
 export class ReadyArrow {
     readonly pattern: TypeId;
     readonly body: BodyCheck;
+
     constructor(pattern: TypeId, body: owned<BodyCheck>) {
         design();
     }
 }
+
 export class Inference {
     readonly call: PartialCall;
+
     constructor(types: Types, call: PartialCall, inputs: owned<TypeList>) {
         design();
     }
+
     input(position: uint32): TypeId {
         design();
     }
+
     conflict(): NodeId | null {
         design();
     }
+
     claim(
         this: mut<Inference>,
         context: mut<Context>,
@@ -39,15 +51,19 @@ export class Inference {
     ): boolean | null {
         design();
     }
+
     refresh(this: mut<Inference>, context: mut<Context>, site: Span, reports: mut<Reports>): boolean {
         design();
     }
+
     taker(context: Context, pattern: TypeId, literal: NodeId, reports: mut<Reports>): uint32 | null {
         design();
     }
+
     literal(this: mut<Inference>, slot: uint32 | null, type: TypeId, site: NodeId): boolean {
         design();
     }
+
     match(
         this: mut<Inference>,
         context: Context,
@@ -58,6 +74,7 @@ export class Inference {
     ): boolean {
         design();
     }
+
     ready(
         context: mut<Context>,
         pattern: TypeId,
@@ -67,6 +84,7 @@ export class Inference {
     ): ReadyArrow | null {
         design();
     }
+
     give(
         this: mut<Inference>,
         context: Context,
@@ -77,9 +95,11 @@ export class Inference {
     ): NodeId | null {
         design();
     }
+
     settle(this: mut<Inference>, context: mut<Context>, reports: mut<Reports>): void {
         design();
     }
+
     complete(context: mut<Context>, node: NodeId, reports: mut<Reports>): Selected | null {
         design();
     }

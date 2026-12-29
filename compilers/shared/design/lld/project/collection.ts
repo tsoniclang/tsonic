@@ -1,3 +1,8 @@
+/** [lld]
+ * Owns: the stage: admission, closure, state, the outcome that it ends with
+ * Excludes: the names of a request
+ */
+
 import { design } from "../design.js";
 import type { Problems } from "../diagnostics/admission.js";
 import type { Reports } from "../diagnostics/reports.js";
@@ -7,12 +12,15 @@ import { type List } from "../platform/list.js";
 import type { ProjectInput } from "./input-data.js";
 import { Admitted } from "./input.js";
 import { type WantedModule } from "./wanted.js";
+
 export class Collection {
     admitted: Admitted;
     discovery: Discovery;
+
     constructor() {
         design();
     }
+
     advance(
         this: mut<Collection>,
         input: mut<ProjectInput>,
@@ -22,15 +30,19 @@ export class Collection {
     ): void {
         design();
     }
+
     select(this: mut<Collection>, input: mut<ProjectInput>, linux: boolean, reports: mut<Reports>): void {
         design();
     }
+
     complete(): boolean {
         design();
     }
+
     open(this: mut<Collection>): List<WantedModule> {
         design();
     }
+
     spelled(this: mut<Collection>): List<string> {
         design();
     }

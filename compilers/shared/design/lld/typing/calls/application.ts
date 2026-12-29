@@ -1,3 +1,8 @@
+/** [lld]
+ * Owns: Complete inference and apply the chosen call or intrinsic to the evaluated inputs, including their grants
+ * Excludes: Candidate lookup and ranking rules
+ */
+
 import { design } from "../../design.js";
 import { IdList } from "../../base/identity/list.js";
 import type { Reports } from "../../diagnostics/reports.js";
@@ -7,13 +12,16 @@ import { Solution } from "./solutions.js";
 import { DeclaredCall, Invocation, type Selection } from "./calls.js";
 import { type Context } from "../context/context.js";
 import { type ExpressionId, type TypedExpression } from "../rows/expressions.js";
+
 export class Solving {
     readonly apply: Apply;
     readonly solution: Solution;
     readonly call: DeclaredCall;
+
     constructor(apply: Apply, solution: owned<Solution>, call: DeclaredCall) {
         design();
     }
+
     finish(
         context: mut<Context>,
         rows: mut<TypedRows>,
@@ -23,15 +31,19 @@ export class Solving {
         design();
     }
 }
+
 export class Apply implements ImplicitlyCopyable {
     readonly invocation: Invocation;
     readonly target: Selection;
+
     constructor(invocation: Invocation, target: Selection) {
         design();
     }
+
     begin(results: mut<IdList<TypedExpression>>): uint32 {
         design();
     }
+
     finish(
         context: mut<Context>,
         rows: mut<TypedRows>,
@@ -40,9 +52,11 @@ export class Apply implements ImplicitlyCopyable {
     ): ExpressionId {
         design();
     }
+
     open(): boolean {
         design();
     }
+
     solving(
         context: mut<Context>,
         rows: mut<TypedRows>,
@@ -51,6 +65,7 @@ export class Apply implements ImplicitlyCopyable {
     ): Solving | null {
         design();
     }
+
     direct(
         context: mut<Context>,
         rows: mut<TypedRows>,

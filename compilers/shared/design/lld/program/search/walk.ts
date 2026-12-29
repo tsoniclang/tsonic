@@ -1,3 +1,7 @@
+/** [lld]
+ * Responsibility: The code that checked rows can run, and that a release of their values can run
+ */
+
 import { design } from "../../design.js";
 import type { Reports } from "../../diagnostics/reports.js";
 import { type DeclarationId } from "../../names/declarations/declaration.js";
@@ -11,12 +15,15 @@ import type { TypedBody, TypedRows } from "../../typing/rows/body.js";
 import { Named, NeedMember, type Step } from "../templates/dependencies.js";
 import type { Initializers } from "../templates/initializers.js";
 import type { Waiting } from "./waiting.js";
+
 export function unread(bindings: Bindings, id: DeclarationId, site: NodeId | null, reports: mut<Reports>): boolean {
     design();
 }
+
 export function headersOf(bindings: Bindings, tasks: HeaderTasks, step: Named, work: mut<List<Step>>): void {
     design();
 }
+
 export function followMember(
     bindings: Bindings,
     tasks: mut<HeaderTasks>,
@@ -26,16 +33,20 @@ export function followMember(
 ): boolean {
     design();
 }
+
 export class Walk {
     constructor(bindings: Bindings, headers: mut<Headers>, inputs: Initializers) {
         design();
     }
+
     follow(this: mut<Walk>, body: TypedBody, work: mut<List<Step>>, reports: mut<Reports>): boolean {
         design();
     }
+
     text(this: mut<Walk>, outer: TypedRows, waiting: Waiting, work: mut<List<Step>>, reports: mut<Reports>): boolean {
         design();
     }
+
     parts(this: mut<Walk>, step: Named, work: mut<List<Step>>, reports: mut<Reports>): boolean {
         design();
     }

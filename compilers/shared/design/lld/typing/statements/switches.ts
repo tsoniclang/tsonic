@@ -1,3 +1,8 @@
+/** [lld]
+ * Owns: the members left for each case, missing and dead cases, facts of each body
+ * Excludes: ways out of a body
+ */
+
 import { design } from "../../design.js";
 import type { Reports } from "../../diagnostics/reports.js";
 import { type mut, type owned } from "../../platform/core.js";
@@ -8,10 +13,12 @@ import type { Context } from "../context/context.js";
 import { type ExpressionId } from "../rows/expressions.js";
 import { Steps } from "../patterns/steps.js";
 import { Branch, type Sequence, type StatementId } from "../rows/statements.js";
+
 export class Cases {
     private constructor(context: Context, value: NodeId, subject: ExpressionId, keeping: owned<Steps | null>) {
         design();
     }
+
     static open(
         context: mut<Context>,
         rows: mut<TypedRows>,
@@ -21,6 +28,7 @@ export class Cases {
     ): Cases | null {
         design();
     }
+
     enter(
         this: mut<Cases>,
         context: mut<Context>,
@@ -31,6 +39,7 @@ export class Cases {
     ): ExpressionId | null {
         design();
     }
+
     leave(
         this: mut<Cases>,
         context: mut<Context>,
@@ -41,6 +50,7 @@ export class Cases {
     ): void {
         design();
     }
+
     close(
         this: mut<Cases>,
         context: mut<Context>,

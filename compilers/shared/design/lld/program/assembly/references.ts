@@ -1,3 +1,8 @@
+/** [lld]
+ * Owns: Match closed values, signatures, origins and closure captures to their rows before publication
+ * Excludes: Choosing a callable or inferring a type
+ */
+
 import { design } from "../../design.js";
 import type { Body } from "../../core/bodies/body.js";
 import type { ClosureBuild } from "../../core/operations/build.js";
@@ -6,18 +11,23 @@ import type { InstanceId } from "../../core/storage/key.js";
 import type { CallSignature } from "../../core/storage/signature.js";
 import type { TypeId } from "../../types/rows/type-rows.js";
 import type { Program } from "../rows/program.js";
+
 export function validSignature(program: Program, signature: CallSignature): boolean {
     design();
 }
+
 export function matchesCallable(program: Program, type: TypeId, signature: CallSignature): boolean {
     design();
 }
+
 export function validClosure(program: Program, owner: InstanceId, body: Body, op: ClosureBuild): boolean {
     design();
 }
+
 export function validConstant(program: Program, value: Constant, id: ConstantId): boolean {
     design();
 }
+
 export function validDeclarations(program: Program): boolean {
     design();
 }

@@ -1,3 +1,8 @@
+/** [lld]
+ * Data and work: Collect requests and resolve forwarding groups by component
+ * Excludes: per-use lexical shadowing
+ */
+
 import { design } from "../../design.js";
 import { Id } from "../../base/identity/id.js";
 import type { Reports } from "../../diagnostics/reports.js";
@@ -10,19 +15,23 @@ import type { Closure } from "../bindings/closure.js";
 import { type DeclarationId } from "../declarations/declaration.js";
 import type { Heads } from "../bindings/heads.js";
 import { Targets, type TypeTarget, type ValueBinding } from "../declarations/symbol.js";
+
 export class MissingMember implements ImplicitlyCopyable {
     readonly hidden: NodeId | null;
     constructor(hidden: NodeId | null) {
         design();
     }
 }
+
 export class Links {
     private constructor(ambients: owned<Ambients>) {
         design();
     }
+
     static bind(syntax: Syntax, closure: Closure, heads: Heads, reports: mut<Reports>): Links | null {
         design();
     }
+
     slashCount(): uint32 {
         design();
     }
@@ -32,39 +41,51 @@ export class Links {
     slash(owner: string): SlashBinding | null {
         design();
     }
+
     exportsFamily(first: DeclarationId): boolean {
         design();
     }
+
     broken(name: NameId, external: boolean): boolean {
         design();
     }
+
     member(syntax: Syntax, heads: Heads, source: Id<SyntaxFile>, name: string): Targets | MissingMember | null {
         design();
     }
+
     ambient(syntax: Syntax, heads: Heads, file: uint32, name: string, typeOnly: boolean): AmbientMatch | null {
         design();
     }
+
     describes(syntax: Syntax, file: uint32): boolean {
         design();
     }
+
     type(heads: Heads, name: NameId): TypeTarget | null {
         design();
     }
+
     importedValue(name: NameId): ValueBinding | null {
         design();
     }
+
     value(heads: Heads, name: NameId, external: boolean): ValueBinding | null {
         design();
     }
+
     exportedType(syntax: Syntax, heads: Heads, name: NameId): TypeTarget | null {
         design();
     }
+
     exportSite(syntax: Syntax, heads: Heads, name: NameId): NodeId | null {
         design();
     }
+
     exportValueSite(name: NameId): NodeId | null {
         design();
     }
+
     importedType(name: NameId): NodeId | null {
         design();
     }

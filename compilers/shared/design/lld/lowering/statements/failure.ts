@@ -1,3 +1,8 @@
+/** [lld]
+ * Owns: `ThrowExit` and the error of a handler
+ * Excludes: Releases
+ */
+
 import { design } from "../../design.js";
 import type { SlotId } from "../../core/storage/slot.js";
 import type { mut } from "../../platform/core.js";
@@ -6,9 +11,11 @@ import type { TypedRows } from "../../typing/rows/body.js";
 import type { Handler, Throw } from "../../typing/rows/statements.js";
 import type { TypeId } from "../../types/rows/type-rows.js";
 import type { Frame } from "../frame/frame.js";
+
 export function thrown(frame: mut<Frame>, rows: TypedRows, node: NodeId, action: Throw): void {
     design();
 }
+
 export function caught(frame: mut<Frame>, rows: TypedRows, handler: Handler, type: TypeId): SlotId {
     design();
 }

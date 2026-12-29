@@ -1,3 +1,8 @@
+/** [lld]
+ * Owns: `Check`, made from a program, an issue, diagnostics or a limit
+ * Excludes: running a stage
+ */
+
 import { design } from "../design.js";
 import type { Diagnostics } from "../diagnostics/diagnostics.js";
 import type { InputIssue } from "../diagnostics/input.js";
@@ -8,11 +13,13 @@ import type { Program } from "../program/rows/program.js";
 import { type DiagnosticRow } from "./diagnostic.js";
 import { IssueRow } from "./issue.js";
 import { LimitRow } from "./limit.js";
+
 export class Check {
     readonly program: Program | null;
     readonly issue: IssueRow | null;
     readonly diagnostics: List<DiagnosticRow>;
     readonly limit: LimitRow | null;
+
     private constructor(
         program: owned<Program | null>,
         issue: owned<IssueRow | null>,
@@ -21,6 +28,7 @@ export class Check {
     ) {
         design();
     }
+
     static accepted(program: owned<Program>): Check {
         design();
     }

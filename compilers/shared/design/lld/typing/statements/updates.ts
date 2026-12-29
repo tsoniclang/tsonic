@@ -1,3 +1,8 @@
+/** [lld]
+ * Owns: A compound write through an arithmetic operation or a declared operator
+ * Excludes: A plain assignment
+ */
+
 import { design } from "../../design.js";
 import type { Reports } from "../../diagnostics/reports.js";
 import { type ImplicitlyCopyable, type mut } from "../../platform/core.js";
@@ -8,13 +13,16 @@ import type { TypedRows } from "../rows/body.js";
 import type { Context } from "../context/context.js";
 import { type ExpressionId } from "../rows/expressions.js";
 import { Combine, Extend, Update } from "../rows/statements.js";
+
 export function compound(role: AssignmentOperator): NumericOperator {
     design();
 }
+
 export class CompoundWrite implements ImplicitlyCopyable {
     constructor(node: NodeId, target: NodeId, source: NodeId, place: ExpressionId, operator: NumericOperator) {
         design();
     }
+
     check(context: mut<Context>, rows: mut<TypedRows>, reports: mut<Reports>): Update | Extend | Combine | null {
         design();
     }

@@ -1,3 +1,8 @@
+/** [lld]
+ * Responsibility: Check an initializer with its declared expectation or infer a result, then check its transfer to a
+ *   result slot
+ */
+
 import { design } from "../../design.js";
 import type { Reports } from "../../diagnostics/reports.js";
 import { type mut } from "../../platform/core.js";
@@ -8,19 +13,24 @@ import type { Context } from "../context/context.js";
 import { type ExpressionId } from "../rows/expressions.js";
 import type { Unresolved } from "../rows/returned.js";
 import { Return, type StatementId } from "../rows/statements.js";
+
 export class Result {
     readonly output: BodyResult;
     readonly annotation: NodeId;
+
     constructor(output: BodyResult, annotation: NodeId) {
         design();
     }
+
     take(context: mut<Context>, rows: mut<TypedRows>, source: NodeId, id: ExpressionId, reports: mut<Reports>): Return {
         design();
     }
 }
+
 export function expressionBody(rows: mut<TypedRows>, source: NodeId, exit: StatementId): StatementId {
     design();
 }
+
 export function initializer(
     context: mut<Context>,
     node: NodeId,
@@ -29,6 +39,7 @@ export function initializer(
 ): TypedBody | Unresolved | null {
     design();
 }
+
 export function question(context: mut<Context>, node: NodeId, reports: mut<Reports>): TypedBody | Unresolved | null {
     design();
 }

@@ -1,3 +1,8 @@
+/** [lld]
+ * Owns: `import * as`: names behind a point, and what is wrong with one that the module does not give
+ * Excludes: a value for a module
+ */
+
 import { design } from "../../design.js";
 import type { Reports } from "../../diagnostics/reports.js";
 import { type mut } from "../../platform/core.js";
@@ -14,6 +19,7 @@ import {
     type TypeTarget,
     type ValueBinding,
 } from "../declarations/symbol.js";
+
 export function namespaceNamed(
     syntax: Syntax,
     links: Links,
@@ -23,10 +29,12 @@ export function namespaceNamed(
 ): NamespaceValue | null {
     design();
 }
+
 export class BehindModule {
     constructor(syntax: Syntax, links: Links, heads: Heads) {
         design();
     }
+
     value(
         site: NodeId,
         space: NamespaceValue,
@@ -36,18 +44,23 @@ export class BehindModule {
     ): ValueBinding | null {
         design();
     }
+
     constructed(site: NodeId, written: PointedName, rows: mut<Resolution>, reports: mut<Reports>): ValueBinding | null {
         design();
     }
+
     type(site: NodeId, written: PointedName, reports: mut<Reports>): Targets | null {
         design();
     }
+
     meaning(site: NodeId, written: PointedName): TypeTarget | null {
         design();
     }
+
     passed(space: NamespaceValue, name: string): ValueBinding | null {
         design();
     }
+
     constant(site: NodeId, written: PointedName): ConstantValue | null {
         design();
     }

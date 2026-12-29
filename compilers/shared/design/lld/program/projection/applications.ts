@@ -1,3 +1,8 @@
+/** [lld]
+ * Owns: Bind selected keys and project the owner and actuals of nested applications
+ * Excludes: Source selection
+ */
+
 import { design } from "../../design.js";
 import { type RequirementTarget, SlotTarget } from "../../core/operations/call.js";
 import type { Projection } from "../../instances/witnesses.js";
@@ -13,15 +18,19 @@ import type { ResultBindingId } from "../../types/rows/origins.js";
 import { type TypeId, type TypeList, type TypeRange } from "../../types/rows/type-rows.js";
 import type { Selected } from "../../typing/rows/targets.js";
 import type { NodeId } from "../../syntax/nodes/node.js";
+
 export function generatedHeader(headers: mut<Headers>, result: TypeId, copy: ResultBindingId | null): CallableHeader {
     design();
 }
+
 export function constructedType(target: Selected): TypeId | null {
     design();
 }
+
 export function selectedKey(target: Selected, quotes: NodeId | null): InstanceKey {
     design();
 }
+
 export function bind(
     headers: mut<Headers>,
     key: InstanceKey,
@@ -30,6 +39,7 @@ export function bind(
 ): Specialization | null {
     design();
 }
+
 export function appliedHeader(
     bindings: Bindings,
     headers: mut<Headers>,
@@ -39,6 +49,7 @@ export function appliedHeader(
 ): CallableHeader | null {
     design();
 }
+
 export function signature(
     bindings: Bindings,
     headers: mut<Headers>,
@@ -48,6 +59,7 @@ export function signature(
 ): CallableHeader | null {
     design();
 }
+
 export function project(
     headers: mut<Headers>,
     context: Specialization,
@@ -57,19 +69,23 @@ export function project(
 ): InstanceKey | null {
     design();
 }
+
 export class Methods implements Projection {
     constructor(bindings: Bindings, headers: mut<Headers>, context: Specialization, site: Span) {
         design();
     }
+
     bound(target: RequirementTarget): TypeRange {
         design();
     }
     term(range: TypeRange, index: uint32): TypeId {
         design();
     }
+
     apply(this: mut<Methods>, term: TypeId, reports: mut<Reports>): TypeId | null {
         design();
     }
+
     method(
         this: mut<Methods>,
         target: RequirementTarget,

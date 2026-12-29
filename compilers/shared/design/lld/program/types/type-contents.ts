@@ -1,3 +1,7 @@
+/** [lld]
+ * Owns: `TypeContents`: what a value of a closed type contains, and the groups of types that contain each other
+ */
+
 import { design } from "../../design.js";
 import { Graph } from "../../base/order/graph.js";
 import { Id } from "../../base/identity/id.js";
@@ -10,58 +14,76 @@ import { type List } from "../../platform/list.js";
 import type { Types } from "../../types/formation/formation.js";
 import { type PassingMode, type TypeId } from "../../types/rows/type-rows.js";
 import type { Program } from "../rows/program.js";
+
 export class FieldPart implements ImplicitlyCopyable {
     readonly position: uint32;
+
     constructor(position: uint32) {
         design();
     }
 }
+
 export class ArmPart implements ImplicitlyCopyable {
     readonly position: uint32;
+
     constructor(position: uint32) {
         design();
     }
 }
+
 export class ArgumentPart implements ImplicitlyCopyable {
     readonly position: uint32;
+
     constructor(position: uint32) {
         design();
     }
 }
+
 export class DeliveryPart implements ImplicitlyCopyable {
     readonly position: uint32;
+
     constructor(position: uint32) {
         design();
     }
 }
+
 export class InputPart implements ImplicitlyCopyable {
     readonly position: uint32;
     readonly requirement: Id<Requirement> | null;
+
     constructor(position: uint32, requirement: Id<Requirement> | null) {
         design();
     }
 }
+
 export class ResultPart implements ImplicitlyCopyable {
     readonly requirement: Id<Requirement> | null;
+
     constructor(requirement: Id<Requirement> | null) {
         design();
     }
 }
+
 export class ImplementationPart implements ImplicitlyCopyable {
     readonly delivery: DeliveryId;
+
     constructor(delivery: DeliveryId) {
         design();
     }
 }
+
 export class CapturePart implements ImplicitlyCopyable {
     readonly closure: ClosureId;
     readonly position: uint32;
+
     constructor(closure: ClosureId, position: uint32) {
         design();
     }
 }
+
 export type PartPath =
     FieldPart | ArmPart | ArgumentPart | DeliveryPart | InputPart | ResultPart | ImplementationPart | CapturePart;
+
 export class TypeEdge implements ImplicitlyCopyable {
     readonly path: PartPath;
     readonly type: TypeId;
@@ -71,14 +93,17 @@ export class TypeEdge implements ImplicitlyCopyable {
     readonly signature: boolean;
     readonly exposure: boolean;
     readonly access: PassingMode | null;
+
     constructor(path: PartPath, type: TypeId, access: PassingMode | null, inline: boolean, signature: boolean) {
         design();
     }
 }
+
 export class TypeContents {
     constructor(program: Program) {
         design();
     }
+
     first(type: TypeId): uint32 {
         design();
     }
@@ -137,15 +162,19 @@ export class TypeContents {
         design();
     }
 }
+
 export function activeType(program: Program, type: TypeId, value: ConstantId): TypeId | null {
     design();
 }
+
 export function optionalPayload(program: Program, type: TypeId): TypeId | null {
     design();
 }
+
 export function bindingType(program: Program, type: TypeId, path: List<uint32>): TypeId | null {
     design();
 }
+
 export function releasedElement(types: Types, call: Call): TypeId | null {
     design();
 }

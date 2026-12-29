@@ -1,3 +1,8 @@
+/** [lld]
+ * Data and work: Declared capabilities, plain storage, copy, drop and finish eligibility
+ * Excludes: computing cleanup
+ */
+
 import { design } from "../../design.js";
 import { type mut, type uint32 } from "../../platform/core.js";
 import { CopyRequirement } from "../../types/relations/relations.js";
@@ -12,18 +17,23 @@ import { type List } from "../../platform/list.js";
 import { PairIndex } from "../../base/identity/pair-index.js";
 import type { Types } from "../../types/formation/formation.js";
 import { ThreadBounds, ThreadClaim } from "./threads.js";
+
 type Requirement = CopyRequirement | PlainCapability | ThreadCapability;
+
 export class Claim {
     readonly owner: uint32;
     readonly name: NodeId;
     readonly requirement: Requirement;
+
     constructor(owner: uint32, name: NodeId, requirement: Requirement) {
         design();
     }
 }
+
 export function declareCapabilities(bindings: Bindings, types: mut<Types>, reports: mut<Reports>): List<Claim> | null {
     design();
 }
+
 export function checkCapabilities(
     bindings: Bindings,
     bounds: ThreadBounds,
@@ -33,10 +43,12 @@ export function checkCapabilities(
 ): boolean {
     design();
 }
+
 export class ResourceMethod {
     constructor(declaration: DeclarationId, receiver: PassingMode, result: Kind) {
         design();
     }
+
     check(bindings: Bindings, hooks: mut<PairIndex>, reports: mut<Reports>): boolean {
         design();
     }

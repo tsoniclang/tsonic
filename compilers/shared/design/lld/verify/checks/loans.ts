@@ -1,3 +1,8 @@
+/** [lld]
+ * Owns: The rule: what each operation does to the loans
+ * Excludes: The state of owners
+ */
+
 import { design } from "../../design.js";
 import { Id } from "../../base/identity/id.js";
 import type { Edge } from "../../core/bodies/edge.js";
@@ -18,29 +23,38 @@ import type { Rule } from "../effects/rule.js";
 import type { Records } from "../places/records.js";
 import { type Lending, type Support, type SupportId } from "../state/supports.js";
 import type { Departing } from "../effects/waiting.js";
+
 export class Loans implements Rule<Region, Support>, Merge<Region, Support> {
     blame: Blame;
+
     constructor(course: Course, records: Records, handover: mut<Handover>, fallible: Fallible, suppliers: Suppliers) {
         design();
     }
+
     skips(operation: OperationId): boolean {
         design();
     }
+
     take(this: mut<Loans>, held: mut<Lending>, operation: OperationId, reports: mut<Reports>): boolean {
         design();
     }
+
     give(this: mut<Loans>, held: mut<Lending>, operation: OperationId, reports: mut<Reports>): boolean {
         design();
     }
+
     leave(this: mut<Loans>, held: Lending, scope: ScopeId, edge: Edge, reports: mut<Reports>): boolean {
         design();
     }
+
     spills(scope: ScopeId | null, operation: OperationId): boolean {
         design();
     }
+
     record(this: mut<Loans>, recording: Recording): void {
         design();
     }
+
     arrive(
         this: mut<Loans>,
         held: mut<Lending>,
@@ -50,6 +64,7 @@ export class Loans implements Rule<Region, Support>, Merge<Region, Support> {
     ): boolean {
         design();
     }
+
     resume(
         this: mut<Loans>,
         held: mut<Lending>,
@@ -59,6 +74,7 @@ export class Loans implements Rule<Region, Support>, Merge<Region, Support> {
     ): boolean {
         design();
     }
+
     abandon(
         this: mut<Loans>,
         held: mut<Lending>,
@@ -69,6 +85,7 @@ export class Loans implements Rule<Region, Support>, Merge<Region, Support> {
     ): boolean {
         design();
     }
+
     lose(
         this: mut<Loans>,
         held: mut<Lending>,
@@ -79,12 +96,15 @@ export class Loans implements Rule<Region, Support>, Merge<Region, Support> {
     ): boolean {
         design();
     }
+
     end(key: Id<Region>): OperationId | null {
         design();
     }
+
     quit(this: mut<Loans>, held: mut<Lending>, scope: ScopeId, operation: OperationId, reports: mut<Reports>): boolean {
         design();
     }
+
     forget(
         this: mut<Loans>,
         held: mut<Lending>,
@@ -94,18 +114,22 @@ export class Loans implements Rule<Region, Support>, Merge<Region, Support> {
     ): boolean {
         design();
     }
+
     enter(this: mut<Loans>, held: mut<Lending>, choice: OperationId, taken: boolean): void {
         design();
     }
+
     finish(this: owned<Loans>): void {
         design();
     }
+
     mark(): uint32 {
         design();
     }
     rewind(this: mut<Loans>, mark: uint32): void {
         design();
     }
+
     merge(this: mut<Loans>, key: Id<Region>, left: SupportId | null, right: SupportId | null): SupportId | null {
         design();
     }

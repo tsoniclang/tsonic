@@ -1,3 +1,8 @@
+/** [lld]
+ * Owns: Resolve a whole function origin against program constants for both thread transfers and kernel inputs
+ * Excludes: Permission to run the function
+ */
+
 import { design } from "../../design.js";
 import type { BodyRows } from "../../core/bodies/body.js";
 import { type Fillers } from "../../core/bodies/fillers.js";
@@ -10,10 +15,13 @@ import type { Taken } from "../../core/storage/place.js";
 import type { SlotId } from "../../core/storage/slot.js";
 import { type uint32 } from "../../platform/core.js";
 import type { ProgramRows } from "./program.js";
+
 export function argument(rows: BodyRows, call: Call, position: uint32): Taken {
     design();
 }
+
 export type FunctionSource = SlotId | OperationId | InstanceId;
+
 export function functionSource(
     program: ProgramRows,
     rows: BodyRows,
@@ -22,9 +30,11 @@ export function functionSource(
 ): FunctionSource | null {
     design();
 }
+
 export function namedFunction(program: ProgramRows, id: ConstantId): InstanceId | null {
     design();
 }
+
 export function buildAt(rows: BodyRows, id: OperationId): ClosureBuild {
     design();
 }

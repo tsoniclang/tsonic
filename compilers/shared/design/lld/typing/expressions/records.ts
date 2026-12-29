@@ -1,3 +1,8 @@
+/** [lld]
+ * Owns: record literals, and the choice of a member of an expected union
+ * Excludes: the identity of a record
+ */
+
 import { design } from "../../design.js";
 import { IdList } from "../../base/identity/list.js";
 import type { Reports } from "../../diagnostics/reports.js";
@@ -7,10 +12,12 @@ import type { Context } from "../context/context.js";
 import { type ExpressionId, type TypedExpression } from "../rows/expressions.js";
 import type { Stack } from "./stack.js";
 import { Contest, Gathered } from "./tasks.js";
+
 export class RecordSite {
     constructor() {
         design();
     }
+
     visit(
         this: mut<RecordSite>,
         context: mut<Context>,
@@ -21,6 +28,7 @@ export class RecordSite {
     ): void {
         design();
     }
+
     learn(
         this: mut<RecordSite>,
         context: mut<Context>,
@@ -31,6 +39,7 @@ export class RecordSite {
     ): void {
         design();
     }
+
     judge(
         this: mut<RecordSite>,
         context: mut<Context>,
@@ -42,6 +51,7 @@ export class RecordSite {
         design();
     }
 }
+
 export function gathered(
     context: mut<Context>,
     rows: mut<TypedRows>,

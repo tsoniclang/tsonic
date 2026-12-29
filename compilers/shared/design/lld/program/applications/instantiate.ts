@@ -1,3 +1,8 @@
+/** [lld]
+ * Owns: Reserve the projected calls of a template, and in a second step materialize its closed rows
+ * Excludes: Typing its syntax
+ */
+
 import { design } from "../../design.js";
 import { Projected } from "./pending.js";
 import { Arena } from "../../base/identity/arena.js";
@@ -16,6 +21,7 @@ import type { Span } from "../../source/span.js";
 import type { Demand } from "./demand.js";
 import { Externals } from "../rows/externals.js";
 import { Deliveries } from "../projection/deliveries.js";
+
 export class Shared {
     applications: Table<InstanceKey, InstanceKey>;
     constants: Arena<Constant>;
@@ -23,17 +29,21 @@ export class Shared {
     conversions: List<Conversion>;
     externals: Externals;
     deliveries: Deliveries;
+
     constructor() {
         design();
     }
 }
+
 export class Expansion {
     constructor(template: Template, shared: Shared, site: Span) {
         design();
     }
+
     requests(): borrow<List<EvaluationTarget>, this> {
         design();
     }
+
     reach(
         this: mut<Expansion>,
         headers: mut<Headers>,
@@ -43,6 +53,7 @@ export class Expansion {
     ): Relocation | null {
         design();
     }
+
     build(
         this: mut<Expansion>,
         headers: mut<Headers>,

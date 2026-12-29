@@ -1,3 +1,8 @@
+/** [lld]
+ * Owns: Settle entry failure for one selection from the checked dependencies and deliveries
+ * Excludes: Checking source or planning cleanup
+ */
+
 import { design } from "../../../design.js";
 import { Id } from "../../../base/identity/id.js";
 import type { OperationId } from "../../../core/operations/operation.js";
@@ -9,10 +14,12 @@ import type { Program } from "../../rows/program.js";
 import type { Outside } from "../../types/outside.js";
 import { type Dispatch } from "./dispatch.js";
 import type { SelectedEnds } from "./ends.js";
+
 export class Failures {
     constructor(program: Program, index: DemandIndex, dispatch: Dispatch, outside: Outside, ends: SelectedEnds) {
         design();
     }
+
     body(number: uint32): boolean {
         design();
     }
@@ -22,6 +29,7 @@ export class Failures {
     requirement(id: Id<Requirement>): boolean {
         design();
     }
+
     operation(program: Program, number: uint32, id: OperationId): boolean {
         design();
     }

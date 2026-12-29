@@ -1,3 +1,8 @@
+/** [lld]
+ * Owns: Local slots, current scopes and target loop identities
+ * Excludes: Source lookup
+ */
+
 import { design } from "../../design.js";
 import type { Arena } from "../../base/identity/arena.js";
 import { Id } from "../../base/identity/id.js";
@@ -24,36 +29,45 @@ import { BodyResult, TypedBody } from "../../typing/rows/body.js";
 import type { ExpressionId } from "../../typing/rows/expressions.js";
 import type { Local, LocalId } from "../../typing/rows/locals.js";
 import type { Selected } from "../../typing/rows/targets.js";
+
 export class Numbers {
     constructor(operand: boolean) {
         design();
     }
+
     add(this: mut<Numbers>, arrow: NodeId, position: uint32): void {
         design();
     }
+
     known(arrow: NodeId): ClosureId | null {
         design();
     }
+
     at(arrow: NodeId): ClosureId {
         design();
     }
 }
+
 export class Enclosed implements ImplicitlyCopyable {
     readonly type: TypeId;
     readonly content: PassingMode;
     readonly name: SlotName;
     readonly region: RegionId;
+
     constructor(type: TypeId, content: PassingMode, name: SlotName, region: RegionId) {
         design();
     }
 }
+
 export class Surroundings {
     readonly numbers: borrow<Numbers, numbers>;
     readonly inputs: List<Enclosed>;
+
     constructor(numbers: Numbers, inputs: owned<List<Enclosed>>) {
         design();
     }
 }
+
 export interface Targets {
     required(node: NodeId, made: boolean): Constant | ConstantId | ModuleConstantId | EvaluationTarget;
     copy(type: TypeId): InstanceId | CopyTarget | null;
@@ -78,9 +92,11 @@ export interface Targets {
     receiver(node: NodeId): NodeId | null;
     span(node: NodeId): Span;
 }
+
 export function slotName(local: Local, role: OriginRole): SlotName {
     design();
 }
+
 export class Frame {
     readonly targets: borrow<Targets, targets>;
     constants: mut<Arena<Constant>, constants>;
@@ -88,6 +104,7 @@ export class Frame {
     readonly fragment: boolean;
     readonly output: BodyResult;
     readonly object: SlotId | null;
+
     constructor(
         body: TypedBody | BodyResult,
         around: Surroundings,
@@ -97,18 +114,23 @@ export class Frame {
     ) {
         design();
     }
+
     remember(this: mut<Frame>, element: ExpressionId, step: Id<Step>): void {
         design();
     }
+
     index(element: ExpressionId): Id<Step> {
         design();
     }
+
     admit(this: mut<Frame>, node: NodeId): boolean {
         design();
     }
+
     stopped(): boolean {
         design();
     }
+
     scope(): ScopeId {
         design();
     }
@@ -118,63 +140,82 @@ export class Frame {
     closeFinalizer(this: mut<Frame>): void {
         design();
     }
+
     returning(this: mut<Frame>): SlotId | null {
         design();
     }
+
     loop(): LoopId | null {
         design();
     }
+
     loopBehind(passed: uint32): LoopId {
         design();
     }
+
     declare(this: mut<Frame>, id: LocalId, local: Local): void {
         design();
     }
+
     slot(local: LocalId): SlotId {
         design();
     }
+
     replace(this: mut<Frame>, input: LocalId, slot: SlotId): void {
         design();
     }
+
     beginPattern(this: mut<Frame>): void {
         design();
     }
+
     endPattern(this: mut<Frame>, origin: Origin): void {
         design();
     }
+
     encloses(): boolean {
         design();
     }
+
     captured(region: RegionId): SlotId | null {
         design();
     }
+
     closure(arrow: NodeId): ClosureId {
         design();
     }
     knownClosure(arrow: NodeId): ClosureId | null {
         design();
     }
+
     beginExpression(this: mut<Frame>): void {
         design();
     }
+
     endExpression(this: mut<Frame>, origin: Origin): void {
         design();
     }
+
     temporary(this: mut<Frame>, type: TypeId): SlotId {
         design();
     }
+
     emit(this: mut<Frame>, origin: Origin, operation: Operation): OperationId {
         design();
     }
+
     begin(this: mut<Frame>, scope: ScopeId, loop: LoopId | null): void {
         design();
     }
+
     arm(this: mut<Frame>): void {
         design();
     }
+
     end(this: mut<Frame>): Block {
         design();
     }
+
     finish(this: owned<Frame>): Body {
         design();
     }

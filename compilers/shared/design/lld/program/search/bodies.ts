@@ -1,3 +1,8 @@
+/** [lld]
+ * Owns: Lower, solve effects, verify and deliver a group of bodies for publication or evaluation
+ * Excludes: Choosing the group
+ */
+
 import { design } from "../../design.js";
 import type { IdList } from "../../base/identity/list.js";
 import type { Declaration, DeclarationId } from "../../names/declarations/declaration.js";
@@ -15,19 +20,24 @@ import type { HeaderTasks } from "../../signatures/headers/headers.js";
 import type { Headers } from "../../signatures/contracts/completed.js";
 import { Demand } from "../applications/demand.js";
 import { ProgramRows } from "../rows/program.js";
+
 export class Bodies {
     constructor() {
         design();
     }
+
     blamed(key: InstanceKey): boolean {
         design();
     }
+
     blame(this: mut<Bodies>, key: InstanceKey, before: uint32, reports: Reports): void {
         design();
     }
+
     prove(this: mut<Bodies>, bindings: Bindings, headers: mut<Headers>, reports: mut<Reports>): boolean {
         design();
     }
+
     fragment(
         this: mut<Bodies>,
         headers: mut<Headers>,
@@ -38,6 +48,7 @@ export class Bodies {
     ): boolean {
         design();
     }
+
     select(this: mut<Bodies>, bindings: Bindings, headers: Headers): void {
         design();
     }
@@ -47,9 +58,11 @@ export class Bodies {
     applied(): boolean {
         design();
     }
+
     begin(this: mut<Bodies>): void {
         design();
     }
+
     texts(
         this: mut<Bodies>,
         headers: mut<Headers>,
@@ -60,6 +73,7 @@ export class Bodies {
     ): boolean {
         design();
     }
+
     expand(
         this: mut<Bodies>,
         headers: mut<Headers>,
@@ -69,6 +83,7 @@ export class Bodies {
     ): boolean {
         design();
     }
+
     expandAll(
         this: mut<Bodies>,
         headers: mut<Headers>,
@@ -78,6 +93,7 @@ export class Bodies {
     ): boolean {
         design();
     }
+
     waiting(
         this: mut<Bodies>,
         roots: Roots,
@@ -87,9 +103,11 @@ export class Bodies {
     ): List<Waiting> {
         design();
     }
+
     add(this: mut<Bodies>, id: DeclarationId): void {
         design();
     }
+
     appliedOperand(
         this: mut<Bodies>,
         headers: mut<Headers>,
@@ -100,27 +118,34 @@ export class Bodies {
     ): boolean {
         design();
     }
+
     settle(this: mut<Bodies>): void {
         design();
     }
+
     review(headers: mut<Headers>, demand: mut<Demand>, index: uint32, reports: mut<Reports>): void {
         design();
     }
+
     keep(this: mut<Bodies>, id: DeclarationId, source: owned<Source>): void {
         design();
     }
+
     refused(bindings: Bindings, tasks: mut<HeaderTasks>, reports: mut<Reports>): void {
         design();
     }
+
     has(id: DeclarationId): boolean {
         design();
     }
     source(id: DeclarationId): borrow<Source, this> {
         design();
     }
+
     operand(this: mut<Bodies>, first: uint32, group: owned<List<Body>>): void {
         design();
     }
+
     verifyRequests(
         this: mut<Bodies>,
         headers: mut<Headers>,
@@ -130,6 +155,7 @@ export class Bodies {
     ): boolean {
         design();
     }
+
     collect(
         this: mut<Bodies>,
         bindings: Bindings,
@@ -140,6 +166,7 @@ export class Bodies {
     ): boolean {
         design();
     }
+
     finish(
         this: mut<Bodies>,
         before: uint32,

@@ -1,3 +1,8 @@
+/** [lld]
+ * Data and work: Claims, groups and bound entailment
+ * Excludes: implicit structural opt-in
+ */
+
 import { design } from "../../design.js";
 import { type borrow, type ImplicitlyCopyable, type mut, type owned, type uint32 } from "../../platform/core.js";
 import { type TypeId, type TypeList } from "../../types/rows/type-rows.js";
@@ -11,48 +16,61 @@ import { type Environment } from "../../types/rows/environments.js";
 import type { Types } from "../../types/formation/formation.js";
 import { type Substitutions } from "../../types/relations/substitution.js";
 import type { SignatureFormation } from "../types/annotations.js";
+
 export class Contract implements ImplicitlyCopyable {
     readonly site: NodeId;
     readonly head: NodeId;
     readonly receiver: TypeId;
     readonly environment: Environment;
+
     constructor(site: NodeId, head: NodeId, receiver: TypeId, environment: Environment) {
         design();
     }
 }
+
 class ClaimGroup {
     constructor(first: uint32) {
         design();
     }
+
     count(): uint32 {
         design();
     }
+
     position(slot: uint32): uint32 {
         design();
     }
+
     append(this: mut<ClaimGroup>, position: uint32, limit: uint32): void {
         design();
     }
 }
+
 export class Contracts {
     constructor() {
         design();
     }
+
     atHead(head: NodeId): Contract {
         design();
     }
+
     groupCount(): uint32 {
         design();
     }
+
     group(index: owned<uint32>): borrow<ClaimGroup> {
         design();
     }
+
     inGroup(group: ClaimGroup, slot: uint32): Contract {
         design();
     }
+
     groupIndex(type: TypeId): uint32 | null {
         design();
     }
+
     collect(
         this: mut<Contracts>,
         bindings: Bindings,
@@ -64,16 +82,20 @@ export class Contracts {
         design();
     }
 }
+
 export class Offered {
     types: TypeList;
     sites: IdList<Node>;
+
     constructor() {
         design();
     }
+
     add(this: mut<Offered>, type: TypeId, site: NodeId): void {
         design();
     }
 }
+
 export class ClaimSearch {
     constructor(
         types: mut<Types>,
@@ -84,6 +106,7 @@ export class ClaimSearch {
     ) {
         design();
     }
+
     find(
         this: mut<ClaimSearch>,
         receiver: TypeId,
@@ -94,6 +117,7 @@ export class ClaimSearch {
     ): NodeId | null {
         design();
     }
+
     matching(
         this: mut<ClaimSearch>,
         receiver: TypeId,
@@ -104,9 +128,11 @@ export class ClaimSearch {
     ): NodeId | null {
         design();
     }
+
     offered(this: mut<ClaimSearch>, receiver: TypeId, actual: TypeId, owner: DeclarationId): Offered {
         design();
     }
+
     acceptsRestrictions(
         this: mut<ClaimSearch>,
         required: TypeId,

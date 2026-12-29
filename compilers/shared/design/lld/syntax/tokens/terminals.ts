@@ -1,8 +1,15 @@
+/** [lld]
+ * Data and work: Unique terminal labels for token tests and diagnostics
+ * Excludes: decoded text
+ */
+
 import { design } from "../../design.js";
 import type { ImplicitlyCopyable } from "../../platform/core.js";
 import type { TokenKind } from "../../platform/vocabulary.js";
+
 class Terminal implements ImplicitlyCopyable {
     private readonly label: TokenKind;
+
     constructor(label: TokenKind) {
         this.label = label;
     }
@@ -13,10 +20,13 @@ class Terminal implements ImplicitlyCopyable {
         design();
     }
 }
+
 export type { Terminal };
+
 export function tokenName(terminal: Terminal): TokenKind {
     design();
 }
+
 export const tokenAssign = new Terminal("Assign");
 export const tokenPlusAssign = new Terminal("PlusAssign");
 export const tokenMinusAssign = new Terminal("MinusAssign");

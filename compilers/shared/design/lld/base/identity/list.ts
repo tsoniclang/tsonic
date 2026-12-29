@@ -1,10 +1,17 @@
+/** [lld]
+ * Data and work: `IdList<Row>` stores an ordered run of positions
+ * Excludes: mixing domains
+ */
+
 import { design } from "../../design.js";
 import type { mut, uint32 } from "../../platform/core.js";
 import { Id } from "./id.js";
+
 export class IdList<Row> {
     constructor() {
         design();
     }
+
     count(): uint32 {
         design();
     }
@@ -29,6 +36,7 @@ export class IdList<Row> {
     reverse(this: mut<IdList<Row>>): void {
         design();
     }
+
     reverseFrom(this: mut<IdList<Row>>, start: uint32): void {
         design();
     }

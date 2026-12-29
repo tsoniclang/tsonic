@@ -1,3 +1,9 @@
+/** [lld]
+ * Owns: Bind written arguments to a declaration, check its restrictions on the completed solution and read the single
+ *   argument of a unary operation
+ * Excludes: Storing a body
+ */
+
 import { design } from "../../design.js";
 import { IdList } from "../../base/identity/list.js";
 import { Finding } from "../../diagnostics/finding.js";
@@ -16,6 +22,7 @@ import { Selected } from "../rows/targets.js";
 import { type ValueBinding } from "../../names/declarations/symbol.js";
 import type { Bindings } from "../../names/resolution/scopes.js";
 import type { Child, Siblings } from "../../syntax/nodes/children.js";
+
 export function onlyArgument(
     syntax: Syntax,
     callee: NodeId,
@@ -24,26 +31,33 @@ export function onlyArgument(
 ): NodeId | null {
     design();
 }
+
 export class Argument implements ImplicitlyCopyable {
     readonly declaration: DeclarationId;
+
     constructor(declaration: DeclarationId, index: uint32) {
         design();
     }
+
     check(context: mut<Context>, actual: TypeId, site: NodeId, binder: NodeId, reports: mut<Reports>): TypeId | null {
         design();
     }
 }
+
 export class WrittenArguments implements ImplicitlyCopyable {
     constructor(declaration: DeclarationId, supplied: NodeId, first: uint32) {
         design();
     }
+
     admitted(context: Context, reports: mut<Reports>): boolean {
         design();
     }
+
     read(context: mut<Context>, reports: mut<Reports>): IdList<TypeRow> | null {
         design();
     }
 }
+
 export function constructed(
     context: mut<Context>,
     id: DeclarationId,
@@ -53,29 +67,36 @@ export function constructed(
 ): TypeId | null {
     design();
 }
+
 export class NamedClass implements ImplicitlyCopyable {
     readonly owner: DeclarationId;
     readonly type: TypeId;
     readonly closed: boolean;
+
     constructor(owner: DeclarationId, type: TypeId, closed: boolean) {
         design();
     }
 }
+
 export function classNamed(context: Context, value: ValueBinding): NamedClass | null {
     design();
 }
+
 export class BoundPattern implements ImplicitlyCopyable {
     readonly slot: uint32;
     readonly pattern: TypeId;
+
     constructor(slot: uint32, pattern: TypeId) {
         design();
     }
 }
+
 export class Callee implements ImplicitlyCopyable {
     readonly declaration: DeclarationId;
     readonly owner: TypeId | null;
     readonly header: CallableHeader;
     readonly bound: NodeId | null;
+
     constructor(
         declaration: DeclarationId,
         owner: TypeId | null,
@@ -85,6 +106,7 @@ export class Callee implements ImplicitlyCopyable {
     ) {
         design();
     }
+
     select(
         context: mut<Context>,
         node: NodeId,
@@ -93,9 +115,11 @@ export class Callee implements ImplicitlyCopyable {
     ): Selected | PartialCall | null {
         design();
     }
+
     bounded(context: mut<Context>, actuals: TypeList, site: Span, reports: mut<Reports>): List<BoundPattern> {
         design();
     }
+
     apply(
         context: mut<Context>,
         node: NodeId,
@@ -106,38 +130,47 @@ export class Callee implements ImplicitlyCopyable {
         design();
     }
 }
+
 export class PartialCall implements ImplicitlyCopyable {
     readonly callee: Callee;
     readonly pattern: Selected;
     readonly written: uint32;
     readonly receiver: ExpressionId | null;
     readonly claims: boolean;
+
     constructor(callee: Callee, pattern: Selected, written: uint32, receiver: ExpressionId | null, claims: boolean) {
         design();
     }
+
     bounds(context: mut<Context>, node: NodeId, reports: mut<Reports>): List<BoundPattern> {
         design();
     }
+
     withClaims(): PartialCall {
         design();
     }
+
     input(context: Context, position: uint32): TypeId {
         design();
     }
 }
+
 export class SuppliedReceiver implements ImplicitlyCopyable {
     readonly node: NodeId;
     readonly value: ExpressionId;
+
     constructor(node: NodeId, value: ExpressionId) {
         design();
     }
 }
+
 export class CallArguments implements ImplicitlyCopyable {
     readonly inputs: Siblings;
     readonly supplied: Child | null;
     readonly like: DeclarationId | null;
     readonly base: SuppliedReceiver | null;
     readonly quoted: uint32;
+
     constructor(
         inputs: Siblings,
         supplied: Child | null,
@@ -148,9 +181,11 @@ export class CallArguments implements ImplicitlyCopyable {
         design();
     }
 }
+
 export function lastSpread(syntax: Syntax, call: NodeId, inputs: Siblings): NodeId | null {
     design();
 }
+
 export function refuseSpread(
     syntax: Syntax,
     call: NodeId,
@@ -160,12 +195,15 @@ export function refuseSpread(
 ): boolean {
     design();
 }
+
 export function wrongCount(bindings: Bindings, id: DeclarationId, call: NodeId, inputs: Siblings): Finding | null {
     design();
 }
+
 export function sameQuotes(bindings: Bindings, id: DeclarationId, like: DeclarationId | null, count: uint32): boolean {
     design();
 }
+
 export function typeCount(
     syntax: Syntax,
     site: NodeId,

@@ -1,3 +1,8 @@
+/** [lld]
+ * Owns: Check a source once and lower it for a given table of targets
+ * Excludes: Choosing the roots
+ */
+
 import { design } from "../../design.js";
 import type { TypeId } from "../../types/rows/type-rows.js";
 import type { Arena } from "../../base/identity/arena.js";
@@ -17,12 +22,15 @@ import { Scalar } from "../../types/domains/value.js";
 import type { TypedBody, TypedRows } from "../../typing/rows/body.js";
 import { Unresolved } from "../../typing/rows/returned.js";
 import type { Demand } from "./demand.js";
+
 export function generic(bindings: Bindings, headers: Headers, id: DeclarationId): boolean {
     design();
 }
+
 export function symbolic(bindings: Bindings, headers: Headers, key: InstanceKey): boolean {
     design();
 }
+
 export function stored(
     headers: mut<Headers>,
     demand: mut<Demand>,
@@ -32,24 +40,31 @@ export function stored(
 ): List<Body> | null {
     design();
 }
+
 export class Source {
     readonly declaration: DeclarationId;
     readonly body: TypedBody;
+
     constructor(declaration: DeclarationId, body: owned<TypedBody>) {
         design();
     }
+
     rows(): borrow<TypedRows, this> {
         design();
     }
+
     result(): TypeId {
         design();
     }
+
     returns(): List<ReturnSource> {
         design();
     }
+
     scalar(): Scalar | null {
         design();
     }
+
     translate(
         headers: mut<Headers>,
         demand: mut<Demand>,
@@ -58,6 +73,7 @@ export class Source {
     ): List<Body> | null {
         design();
     }
+
     define(
         headers: mut<Headers>,
         demand: mut<Demand>,
@@ -67,6 +83,7 @@ export class Source {
         design();
     }
 }
+
 export function request(
     bindings: Bindings,
     headers: mut<Headers>,
@@ -75,27 +92,35 @@ export function request(
 ): Source | Unresolved | null {
     design();
 }
+
 export class Question implements ImplicitlyCopyable {
     readonly node: NodeId;
     readonly owner: DeclarationId;
     readonly needed: boolean;
+
     readonly size: RequiredSize | null;
+
     static required(bindings: Bindings, size: RequiredSize): Question {
         design();
     }
+
     answered(headers: Headers): boolean {
         design();
     }
+
     key(): uint32 {
         design();
     }
+
     record(headers: mut<Headers>, term: TypeId): void {
         design();
     }
+
     constructor(node: NodeId, owner: DeclarationId, needed: boolean, size: RequiredSize | null) {
         design();
     }
 }
+
 export function ask(
     bindings: Bindings,
     headers: mut<Headers>,
@@ -104,6 +129,7 @@ export function ask(
 ): Source | Unresolved | null {
     design();
 }
+
 export function check(
     bindings: Bindings,
     headers: mut<Headers>,
@@ -112,6 +138,7 @@ export function check(
 ): Source | Unresolved | null {
     design();
 }
+
 export function components(
     headers: mut<Headers>,
     demand: mut<Demand>,
@@ -120,6 +147,7 @@ export function components(
 ): boolean {
     design();
 }
+
 export function generated(
     headers: mut<Headers>,
     demand: mut<Demand>,

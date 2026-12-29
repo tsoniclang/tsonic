@@ -1,3 +1,8 @@
+/** [lld]
+ * Owns: Read an ordinary, constructor or static argument in the current context
+ * Excludes: Evaluating a fragment
+ */
+
 import { design } from "../../design.js";
 import type { Uint32Vector } from "../../base/identity/uint32-vector.js";
 import type { Reports } from "../../diagnostics/reports.js";
@@ -9,15 +14,19 @@ import type { TypedRows } from "../rows/body.js";
 import { type ExpressionId } from "../rows/expressions.js";
 import type { LocalId } from "../rows/locals.js";
 import type { Context } from "../context/context.js";
+
 export function decisive(types: Types, type: TypeId): boolean {
     design();
 }
+
 export function refuseLocal(context: mut<Context>, rows: mut<TypedRows>, node: NodeId): void {
     design();
 }
+
 export function recall(context: Context, rows: mut<TypedRows>, node: NodeId, id: ExpressionId): void {
     design();
 }
+
 export function remember(
     context: mut<Context>,
     rows: mut<TypedRows>,
@@ -27,15 +36,19 @@ export function remember(
 ): void {
     design();
 }
+
 export function present(context: Context, operand: NodeId, reports: mut<Reports>): boolean {
     design();
 }
+
 export function staticGrades(context: Context, list: NodeId, actuals: TypeRange, grades: mut<Uint32Vector>): void {
     design();
 }
+
 export function resolve(context: mut<Context>, site: NodeId, reports: mut<Reports>): boolean {
     design();
 }
+
 export function writtenType(
     context: mut<Context>,
     site: NodeId,

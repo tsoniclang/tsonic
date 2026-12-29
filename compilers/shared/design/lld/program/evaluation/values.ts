@@ -1,3 +1,7 @@
+/** [lld]
+ * Responsibility: Write materialized values and publish the result rows without private operands
+ */
+
 import { design } from "../../design.js";
 import { Id } from "../../base/identity/id.js";
 import { IdList } from "../../base/identity/list.js";
@@ -13,10 +17,12 @@ import type { Types } from "../../types/formation/formation.js";
 import type { TypeId } from "../../types/rows/type-rows.js";
 import type { PrivateGroup } from "./private.js";
 import type { ProgramRows } from "../rows/program.js";
+
 export class Writer implements ConstantRows {
     constructor(rows: mut<ProgramRows>, types: Types) {
         design();
     }
+
     types(): borrow<Types> {
         design();
     }
@@ -32,6 +38,7 @@ export class Writer implements ConstantRows {
     field(run: Run<Field>, position: uint32): Field {
         design();
     }
+
     addConstant(this: mut<Writer>, row: Constant): ConstantId {
         design();
     }
@@ -45,23 +52,30 @@ export class Writer implements ConstantRows {
         design();
     }
 }
+
 export class Values {
     ready: PairIndex;
+
     constructor(first: uint32) {
         design();
     }
+
     value(position: uint32): ConstantId {
         design();
     }
+
     close(this: mut<Values>, end: uint32): void {
         design();
     }
+
     hide(this: mut<Values>, first: uint32, end: uint32): void {
         design();
     }
+
     relocate(id: ConstantId): ConstantId {
         design();
     }
+
     publish(
         this: mut<Values>,
         bindings: Bindings,

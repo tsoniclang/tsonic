@@ -1,3 +1,8 @@
+/** [lld]
+ * Owns: The rule: what each operation does to the state, and LOCAL01, MOVE02, FIELD01, FIELD03, FIELD05.
+ * Excludes: Releases
+ */
+
 import { design } from "../../design.js";
 import { Id } from "../../base/identity/id.js";
 import { type Edge } from "../../core/bodies/edge.js";
@@ -19,11 +24,13 @@ import type { Rule } from "../effects/rule.js";
 import { type State } from "../state/state.js";
 import { type Subject, type SubjectId } from "../state/subjects.js";
 import type { Departing } from "../effects/waiting.js";
+
 export class Ownership implements Rule<Subject, State>, Merge<Subject, State> {
     records: origins<Records, course>;
     fallible: mut<Fallible, fallible>;
     escapes: origins<Escapes, course>;
     readonly conditions: borrow<Conditions, conditions>;
+
     constructor(
         course: Course,
         fallible: mut<Fallible>,
@@ -33,27 +40,35 @@ export class Ownership implements Rule<Subject, State>, Merge<Subject, State> {
     ) {
         design();
     }
+
     begin(this: mut<Ownership>, held: mut<Holdings>): void {
         design();
     }
+
     skips(operation: OperationId): boolean {
         design();
     }
+
     take(this: mut<Ownership>, held: mut<Holdings>, operation: OperationId, reports: mut<Reports>): boolean {
         design();
     }
+
     give(this: mut<Ownership>, held: mut<Holdings>, operation: OperationId, reports: mut<Reports>): boolean {
         design();
     }
+
     leave(this: mut<Ownership>, held: Holdings, scope: ScopeId, edge: Edge, reports: mut<Reports>): boolean {
         design();
     }
+
     spills(scope: ScopeId | null, operation: OperationId): boolean {
         design();
     }
+
     record(this: mut<Ownership>, recording: Recording): void {
         design();
     }
+
     arrive(
         this: mut<Ownership>,
         held: mut<Holdings>,
@@ -63,6 +78,7 @@ export class Ownership implements Rule<Subject, State>, Merge<Subject, State> {
     ): boolean {
         design();
     }
+
     resume(
         this: mut<Ownership>,
         held: mut<Holdings>,
@@ -72,6 +88,7 @@ export class Ownership implements Rule<Subject, State>, Merge<Subject, State> {
     ): boolean {
         design();
     }
+
     abandon(
         this: mut<Ownership>,
         held: mut<Holdings>,
@@ -82,6 +99,7 @@ export class Ownership implements Rule<Subject, State>, Merge<Subject, State> {
     ): boolean {
         design();
     }
+
     lose(
         this: mut<Ownership>,
         held: mut<Holdings>,
@@ -92,9 +110,11 @@ export class Ownership implements Rule<Subject, State>, Merge<Subject, State> {
     ): boolean {
         design();
     }
+
     end(key: SubjectId): OperationId | null {
         design();
     }
+
     quit(
         this: mut<Ownership>,
         held: mut<Holdings>,
@@ -104,6 +124,7 @@ export class Ownership implements Rule<Subject, State>, Merge<Subject, State> {
     ): boolean {
         design();
     }
+
     forget(
         this: mut<Ownership>,
         held: mut<Holdings>,
@@ -113,15 +134,18 @@ export class Ownership implements Rule<Subject, State>, Merge<Subject, State> {
     ): boolean {
         design();
     }
+
     enter(this: mut<Ownership>, held: mut<Holdings>, choice: OperationId, taken: boolean): void {
         design();
     }
+
     mark(): uint32 {
         design();
     }
     rewind(this: mut<Ownership>, mark: uint32): void {
         design();
     }
+
     merge(this: mut<Ownership>, key: SubjectId, left: Id<State> | null, right: Id<State> | null): Id<State> | null {
         design();
     }

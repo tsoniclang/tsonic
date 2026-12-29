@@ -1,3 +1,8 @@
+/** [lld]
+ * Owns: Signature origins projected to numbered input and result positions for each instance
+ * Excludes: Body analysis
+ */
+
 import { design } from "../../design.js";
 import type { ExternalId, InstanceId } from "../../core/storage/key.js";
 import type { Reports } from "../../diagnostics/reports.js";
@@ -11,14 +16,18 @@ import { type TypeId } from "../../types/rows/type-rows.js";
 import { OriginPromise } from "../../verify/state/evidence.js";
 import type { Selected } from "../../typing/rows/targets.js";
 import { Loans } from "./positions.js";
+
 export class Promises {
     loans: Loans;
+
     constructor() {
         design();
     }
+
     fragment(this: mut<Promises>, headers: mut<Headers>, result: TypeId): CallableHeader {
         design();
     }
+
     copy(
         this: mut<Promises>,
         bindings: Bindings,
@@ -29,6 +38,7 @@ export class Promises {
     ): CallableHeader | null {
         design();
     }
+
     declare(
         this: mut<Promises>,
         bindings: Bindings,
@@ -38,6 +48,7 @@ export class Promises {
     ): boolean {
         design();
     }
+
     external(
         this: mut<Promises>,
         bindings: Bindings,
@@ -47,6 +58,7 @@ export class Promises {
     ): boolean {
         design();
     }
+
     bound(
         this: mut<Promises>,
         bindings: Bindings,
@@ -57,6 +69,7 @@ export class Promises {
     ): boolean {
         design();
     }
+
     slot(
         this: mut<Promises>,
         bindings: Bindings,
@@ -67,15 +80,19 @@ export class Promises {
     ): boolean {
         design();
     }
+
     signatureOfSlot(seen: TypeId, position: uint32): TypeId {
         design();
     }
+
     ofSlot(seen: TypeId, position: uint32): borrow<List<OriginPromise>, this> {
         design();
     }
+
     ofMethod(receiver: TypeId, signature: TypeId): borrow<List<OriginPromise>, this> {
         design();
     }
+
     callable(
         this: mut<Promises>,
         bindings: Bindings,
@@ -86,9 +103,11 @@ export class Promises {
     ): boolean {
         design();
     }
+
     ofType(type: TypeId): borrow<List<OriginPromise>, this> {
         design();
     }
+
     of(id: InstanceId): borrow<List<OriginPromise>, this> {
         design();
     }

@@ -1,3 +1,8 @@
+/** [lld]
+ * Owns: Repartition the tests that are left and discharge delayed checks on actual inputs
+ * Excludes: Running a verifier rule
+ */
+
 import { design } from "../design.js";
 import type { Arena } from "../base/identity/arena.js";
 import { IdList } from "../base/identity/list.js";
@@ -17,13 +22,16 @@ import type { NumericBits } from "../platform/bits.js";
 import type { Partition, TypeId, TypeRow } from "../types/rows/type-rows.js";
 import { type InvalidShift, Numbers } from "./numbers.js";
 import type { Relocation } from "./relocate.js";
+
 export class Locations implements ImplicitlyCopyable {
     readonly primary: Span;
     readonly related: Span;
+
     constructor(primary: Span, related: Span) {
         design();
     }
 }
+
 export interface Sites {
     shift(origin: Origin): Locations;
     index(row: Bound, origin: Origin): Locations;
@@ -35,28 +43,36 @@ export interface Sites {
     excludes(target: ExternalId, input: uint32): boolean;
     input(origin: Origin, target: ExternalId, position: uint32): Locations;
 }
+
 export class Dimensions {
     readonly constants: borrow<Arena<Constant>, constants>;
     readonly site: Span;
+
     constructor(constants: Arena<Constant>, sites: Sites, site: Span) {
         design();
     }
+
     shift(count: InvalidShift, origin: Origin, reports: mut<Reports>): void {
         design();
     }
+
     bound(index: uint32, size: uint32, row: Bound, origin: Origin, reports: mut<Reports>): void {
         design();
     }
+
     part(at: NumericBits | null, size: uint32 | null, origin: Origin, input: uint32, reports: mut<Reports>): boolean {
         design();
     }
+
     called(types: Types, map: Relocation, numbers: Numbers, row: OperationRow, reports: mut<Reports>): boolean {
         design();
     }
+
     array(types: Types, map: Relocation, op: ArrayBuild, origin: Origin, reports: mut<Reports>): boolean {
         design();
     }
 }
+
 export function divide(
     types: mut<Types>,
     source: TypeId,
@@ -66,6 +82,7 @@ export function divide(
 ): Partition | null {
     design();
 }
+
 export function checks(
     types: mut<Types>,
     rows: BodyRows,

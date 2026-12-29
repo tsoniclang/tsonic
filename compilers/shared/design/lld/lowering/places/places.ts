@@ -1,3 +1,8 @@
+/** [lld]
+ * Owns: One evaluation of a root, field positions and steps through a loan
+ * Excludes: Access checks
+ */
+
 import { design } from "../../design.js";
 import { Arena } from "../../base/identity/arena.js";
 import type { Id } from "../../base/identity/id.js";
@@ -8,18 +13,23 @@ import type { TypeId } from "../../types/rows/type-rows.js";
 import type { TypedRows } from "../../typing/rows/body.js";
 import { type ExpressionId } from "../../typing/rows/expressions.js";
 import type { Frame } from "../frame/frame.js";
+
 export function rootOf(frame: Frame, rows: TypedRows, leaf: ExpressionId): ExpressionId {
     design();
 }
+
 export function indexed(frame: Frame, rows: TypedRows, leaf: ExpressionId): boolean {
     design();
 }
+
 export function named(frame: Frame, rows: TypedRows, root: ExpressionId): SlotId | null {
     design();
 }
+
 export function through(frame: mut<Frame>, slot: SlotId): PlaceId {
     design();
 }
+
 export function projected(
     frame: mut<Frame>,
     rows: TypedRows,
@@ -29,16 +39,20 @@ export function projected(
 ): PlaceId {
     design();
 }
+
 export class Segment implements ImplicitlyCopyable {
     readonly leaf: ExpressionId;
     readonly next: Id<Segment> | null;
+
     constructor(leaf: ExpressionId, next: Id<Segment> | null) {
         design();
     }
+
     place(frame: mut<Frame>, rows: TypedRows, root: SlotId, segments: Arena<Segment>): PlaceId {
         design();
     }
 }
+
 export function extended(frame: mut<Frame>, parent: PlaceId, step: Id<Step>, type: TypeId): PlaceId {
     design();
 }

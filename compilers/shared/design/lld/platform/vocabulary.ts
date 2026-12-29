@@ -1,3 +1,8 @@
+/** [lld]
+ * Owns: Names shared with the host interface
+ * Excludes: Assigning a diagnostic
+ */
+
 export type ActualText = string;
 export type AnnotationUse = string;
 export type ArithmeticPolicy = string;

@@ -1,79 +1,107 @@
+/** [lld]
+ * Data and work: `ModuleKey(instance, module, number)`, with zero for the original module and positive numbers for its
+ *   generated texts. `UnitSource(id, key, paths, text, role)` uses a described module with references, a common form
+ *   pointing to its target module or null for an ordinary unit. Also owns the names reserved by the language
+ * Excludes: module lookup
+ */
+
 import { design } from "../design.js";
 import { type ImplicitlyCopyable, type int32, type owned, type uint32 } from "../platform/core.js";
 import type { SourceText } from "../platform/text.js";
 import type { Id } from "../base/identity/id.js";
 import type { IdList } from "../base/identity/list.js";
+
 export type ModuleId = Id<ModuleKey>;
+
 export function validFlag(value: boolean): boolean {
     design();
 }
+
 export function languagePath(text: string): boolean {
     design();
 }
+
 export function libraryReservation(name: string): string | null {
     design();
 }
+
 export class ModuleKey implements ImplicitlyCopyable {
     readonly instance: string;
     readonly module: string;
+
     constructor(instance: string, module: string, number: uint32) {
         design();
     }
+
     numbered(number: uint32): ModuleKey {
         design();
     }
+
     text(): uint32 | null {
         design();
     }
+
     valid(): boolean {
         design();
     }
+
     language(): boolean {
         design();
     }
+
     compare(other: ModuleKey): int32 {
         design();
     }
 }
+
 export class DriverInput implements ImplicitlyCopyable {
     readonly slot: string;
     readonly key: ModuleKey;
     readonly exported: string;
+
     constructor(slot: string, key: ModuleKey, exported: string) {
         design();
     }
 }
+
 export class DriverSource implements ImplicitlyCopyable {
     readonly key: ModuleKey;
     readonly registration: ModuleKey;
     readonly launch: string;
     readonly start: boolean;
+
     constructor(key: ModuleKey, registration: ModuleKey, launch: string, application: boolean) {
         design();
     }
 }
+
 export class SourcePaths implements ImplicitlyCopyable {
     readonly logical: string;
     readonly physical: string;
     readonly diagnostic: string;
+
     constructor(logical: string, physical: string, diagnostic: string) {
         design();
     }
 }
+
 export class DescribedUnit {
     readonly references: IdList<ModuleKey>;
     constructor(references: owned<IdList<ModuleKey>>) {
         design();
     }
 }
+
 export class FormUnit implements ImplicitlyCopyable {
     readonly module: ModuleId;
     constructor(module: ModuleId) {
         design();
     }
 }
+
 export class UnitSource {
     shared: boolean;
+
     constructor(
         id: ModuleId,
         key: ModuleKey,
@@ -83,36 +111,47 @@ export class UnitSource {
     ) {
         design();
     }
+
     computed(id: ModuleId, number: uint32, text: SourceText): UnitSource {
         design();
     }
+
     id(): ModuleId {
         design();
     }
+
     key(): ModuleKey {
         design();
     }
+
     logicalPath(): string {
         design();
     }
+
     physicalPath(): string {
         design();
     }
+
     diagnosticPath(): string {
         design();
     }
+
     form(): boolean {
         design();
     }
+
     inForce(): ModuleId | null {
         design();
     }
+
     described(): boolean {
         design();
     }
+
     reference(slot: uint32): ModuleId | null {
         design();
     }
+
     text(): SourceText {
         design();
     }

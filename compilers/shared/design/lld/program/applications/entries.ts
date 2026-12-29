@@ -1,3 +1,8 @@
+/** [lld]
+ * Owns: Application main and library exports
+ * Excludes: Repeating name resolution
+ */
+
 import { design } from "../../design.js";
 import { EntryPoints } from "../rows/driver.js";
 import { Arena } from "../../base/identity/arena.js";
@@ -14,11 +19,14 @@ import type { SyntaxFile } from "../../syntax/events/file.js";
 import { Entry, ExportedAlias } from "../rows/boundary.js";
 import type { ProgramRows } from "../rows/program.js";
 import type { Demand } from "./demand.js";
+
 export class Roots {
     readonly application: boolean;
     readonly positions: borrow<Uint32Vector, positions>;
     readonly drivers: borrow<List<DriverInput>, drivers>;
+
     readonly wrappers: DriverSource | null;
+
     constructor(
         application: boolean,
         positions: Uint32Vector,
@@ -28,6 +36,7 @@ export class Roots {
         design();
     }
 }
+
 export function application(
     bindings: Bindings,
     headers: Headers,
@@ -36,9 +45,11 @@ export function application(
 ): DeclarationId | null {
     design();
 }
+
 export function aliasesOf(bindings: Bindings, headers: mut<Headers>, roots: Roots): Arena<ExportedAlias> {
     design();
 }
+
 export function publishLayouts(
     bindings: Bindings,
     headers: mut<Headers>,
@@ -48,6 +59,7 @@ export function publishLayouts(
 ): boolean {
     design();
 }
+
 export function reserveExports(
     bindings: Bindings,
     headers: mut<Headers>,
@@ -57,10 +69,12 @@ export function reserveExports(
 ): Arena<Entry> | null {
     design();
 }
+
 export class DriverBindings {
     constructor() {
         design();
     }
+
     resolve(
         this: mut<DriverBindings>,
         roots: Roots,
@@ -71,6 +85,7 @@ export class DriverBindings {
     ): boolean {
         design();
     }
+
     points(main: InstanceId | null): EntryPoints {
         design();
     }
