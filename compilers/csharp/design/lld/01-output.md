@@ -364,6 +364,8 @@ Check this list against the checkout in both directions. [Part 8](08-tests.md#1-
 
 ## 2. Imports
 
+The program-reading folders may import `@source/facts` under the shared symbol rules and `lang:storage` for ownership transfers. These two entries match exact module names.
+
 The import order is tree, runtime, printer, layout, selection, emit, project. Only the last four consume checked program facts. The command uses index.ts.
 Layout owns validation and escaping of qualified CLR identifiers for both physical types and method references. Selection owns the mapping from checked declarations to suppliers. Options describe target choices. Layout and OutputNames give closed representations and bindings.
 emitProject reserves methods before emitTypes and emitModule. startModule supplies the application entry. printModule renders a Tree.
