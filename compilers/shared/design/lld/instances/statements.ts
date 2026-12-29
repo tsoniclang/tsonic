@@ -3,6 +3,9 @@
  * pattern delivery together with the check across selection.
  * Relocate the selected place with each surviving Store or Update.
  * When only the destination evaluation survives, discard the store evidence.
+ * Relocate the Leave of every retained explicit exit with the exit,
+ * independently of its destination and of whether it carries a value.
+ * An exit reduced to an interrupted evaluation has no Leave.
  * Owns: Close the retained statements, ordered children and transfer destinations in one body
  * Excludes: Deciding truth, resolving a loop by nesting or computing verification exits
  */
