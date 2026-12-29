@@ -260,6 +260,12 @@ Repeated entries in one module keep their individual export choices.
 | `setup` | in `new` and `help` | platform commands and project settings, one line per step, without a final newline |
 | `handbook` | in `new` and `help` | the folder of the target in the handbook |
 
+The command sets the read-only `Plan.build` once from the request before
+`configure`. It is true for `build` and false for `check`. Every `Question.build`
+carries this same value into `describe`. The target reads the plan in `emit`
+and never parses command arguments again. Both modes still validate the entire
+output and report the same refusals.
+
 After `configure`, the command decides once whether the package has an entry (section 1). It passes the package's answer to `describe` as the read-only field `Question.library`. This is true exactly when the package has neither `main` nor a function named by the target for platform callers. Only `check` reaches `describe` in that case. Otherwise both commands require emission on success.
 
 An application and a library can both have no open names. The target uses this field to tell whether it needs the prerequisites of emission, without reading the settings again. A library still needs the prerequisites of the names it asks the target to describe.
@@ -305,6 +311,11 @@ For example, a reader describing `Get(int*)` can use the wrapper's Pointer even 
 such import or its dependency resolves to a different installation. Searching for a class or role is ambiguous.
 
 `Output` takes the result: `text(path, content)`, `bytes(path, content)`, `copy(path, from)` for a file that belongs to the backend, `link(path, instance)`, `uses(path)` for a file that the target has read (section 7), `next(line)`, and for what cannot be built `refuse(code, sentence)` and `refuseAt(instance, module, start, code, sentence)`. Keep target refusals in their shared form. Each primary and related site has its own package instance, source and offset. Resolve each against the program modules and report the related path and place even when it belongs to another file. A refusal without a primary site belongs to the settings. A path is relative, with `/`, stays inside of the folder and comes once. Anything else is a defect of the target and ends with exit code 3. If the target refuses something, nothing is written, also if it has given files before.
+
+A target gives check notices to `Output.notice(line)`. After a successful
+check the command writes them in order after the module count. A refusal or
+a failed output check prints no success notices. Build instructions use
+`Output.next(line)` and appear only after writing the output.
 
 **A link to native files.** `output.link(path, instance)` makes a relative link at `path` to the real source root of that installation. Resolve the root from the package selected during collection. A target names the instance and cannot choose a different folder. The path beneath the link is the native source's path from this root, including every subfolder. Changing the layout of a target's files never changes the root. Nothing can have a path below a link. The command compares where it leads before the output is replaced. Without links two packages with a module `views/render` could not be told apart by a compiler that looks for modules in folders, as the one for Mojo does: with an include path for each package both would be `views.render`. With the link, the first part of the name is the package, and the files stay in place (B2).
 
