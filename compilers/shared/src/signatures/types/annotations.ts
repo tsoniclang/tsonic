@@ -1,6 +1,6 @@
 import { fit } from "../../types/formation/static.js";
 import { Ranges } from "./ranges.js";
-import { is, move, Error, type borrow, type origins, type mut, type uint32 } from "../../platform/core.js";
+import { is, move, Error, type borrow, type origins, type mut, type owned, type uint32 } from "../../platform/core.js";
 import { Requests, WrittenRange, type BodyAnnotation } from "./requests.js";
 import { isStaticLiteral } from "../inputs/static.js";
 import { beside, type DeclarationId } from "../../names/declarations/declaration.js";
@@ -35,6 +35,7 @@ import type { Syntax } from "../../syntax/tree/tree.js";
 import type { Types } from "../../types/formation/formation.js";
 import { Application, Kinds } from "../inputs/kinds.js";
 import { lentPosition, storagePosition, ValueRequirements } from "../../types/relations/requirements.js";
+import type { Declarations } from "./publication.js";
 import { Substitutions } from "../../types/relations/substitution.js";
 import { ArrowInputs, ComputedHeader, compareComputed } from "./computed.js";
 import { closeOrigins } from "../inputs/origin-paths.js";
@@ -53,6 +54,25 @@ class SignatureWork {
         this.requests = new Requests();
         this.items = new IdList<TypeRow>();
         this.kinds = new Kinds();
+    }
+}
+
+export class InspectedHeaders {
+    substitutions: Substitutions | null;
+    rows: Declarations | null;
+
+    constructor() {
+        this.substitutions = null;
+        this.rows = null;
+    }
+
+    retain(this: mut<InspectedHeaders>, rows: owned<Declarations>, formation: owned<SignatureFormation>): void {
+        const fresh = new Substitutions(null);
+        let finished = move(formation);
+        const projections = move(finished.substitutions);
+        finished.substitutions = move(fresh);
+        this.substitutions = move(projections);
+        this.rows = move(rows);
     }
 }
 
