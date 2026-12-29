@@ -152,7 +152,7 @@ For a generic operation outside these forms, a native file selects the type, wid
 | `writes` | `mut`: `replace` after success, and after an error if the function can fail. Otherwise nothing. |
 | `keeps`, `escapes` | the origins in the signature. A loan can go only where its origin stands. The types of section 5 have an origin only in an input, so nothing is kept and nothing escapes. |
 | `requires` | below |
-| `thread` | Use `program` unless the pinned arithmetic evidence below establishes `any`. Written native rules supply their own fact. |
+| `thread` | Installed libraries use `program` unless pinned evidence establishes `any`. A source file supplies no thread fact from its signature. A binding states its own guarantee. |
 | `ends`, `reenters` | not stated, so they have their careful values |
 
 Read the selected external rules under §7. A native function returning a typed pending operation must satisfy [part 5](05-tasks-and-threads.md#9-results-from-other-threads).
