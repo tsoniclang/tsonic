@@ -1,7 +1,7 @@
 ---
 title: "For people who know Rust"
 description: "Pass an owner, return a borrow and choose between local and cross-thread ownership."
-spec: ["OWNERSHIP.md", "lld/03-ownership.md", "lld/26-public-contracts.md"]
+spec: ["OWNERSHIP.md", "LANGUAGE.md"]
 ---
 
 ## Pass a value

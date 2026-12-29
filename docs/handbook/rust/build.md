@@ -1,7 +1,7 @@
 ---
 title: "Install and build"
 description: "Generate Rust modules in a Cargo project and run the application with Cargo."
-spec: ["lld/13-modules.md", "lld/21-command.md", "lld/24-native-targets.md"]
+spec: ["LANGUAGE.md", "../../cli/command/design/21-command.md", "../../compilers/shared/design/HLD.md"]
 ---
 
 ## Setup

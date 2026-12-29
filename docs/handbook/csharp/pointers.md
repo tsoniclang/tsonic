@@ -1,7 +1,7 @@
 ---
 title: "Raw pointers and allocation"
 description: "Write through a pointer into a list and keep its owner alive for the whole operation."
-spec: ["lld/target-access/30-memory.md", "lld/03-ownership.md"]
+spec: ["BOUNDARIES.md", "OWNERSHIP.md"]
 ---
 
 ## Take an address

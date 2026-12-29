@@ -1,6 +1,6 @@
 # 4. Functions
 
-P0 “Operations” and “Results” supply operand order, checks, effects and handoffs. Use P24 readers for placement, projection and selected applications. The tables index only the JS forms.
+the operation rules and “Results” supply operand order, checks, effects and handoffs. Use P24 readers for placement, projection and selected applications. The tables index only the JS forms.
 
 ## 1. Files
 
@@ -112,7 +112,7 @@ An imported receiver already has a selected function and an input mode. A projec
 
 ## 6. Function values
 
-P24 `inside` permits local storage. JS lexical capture also works on escape. Emit an arrow for Ordinary or an async arrow for Task. Part 15 excludes yielding arrows. Read each prepared capture slot once into a fresh lexical binding at ClosureBuild. Never read the source path again. A change capture keeps its base and saved key, including when nested. Reentering the round creates a fresh binding. For `() => row[i]` keep the supplied index even if i is later assigned.
+P24 `inside` permits local storage. JS lexical capture also works on escape. Emit an arrow for Ordinary or an async arrow for Task. The iteration contract excludes yielding arrows. Read each prepared capture slot once into a fresh lexical binding at ClosureBuild. Never read the source path again. A change capture keeps its base and saved key, including when nested. Reentering the round creates a fresh binding. For `() => row[i]` keep the supplied index even if i is later assigned.
 
 Attach a `release` method only for an environment needing visible cleanup. For two such captures use `try { end(second) } finally { end(first) }` when these are the supplied actions. A recursive end uses the work list in part 3. For a repeatable closure the environment remains live across an invocation.
 
@@ -177,7 +177,7 @@ Follow that same chain iteratively when writing. Save the test, completed yes ar
 
 Scope uses a lexical block with flags initialized on entry. Use [loops](#loops) for headers, placement, choices and callable ends. A remaining Choose uses `if` and a remaining Loop uses a labelled loop with a step block. Protect uses `try` and its actual handler or finalizer or both. Leave prepares ReturnExit, ThrowExit, BreakExit or ContinueExit and follows left. Use [part 3](03-loans-and-releases.md#7-releases) before dispatching to any destination.
 
-Use `arrival(route)` and P0 “The complete way out”. `continuations(protect)` bounds the possible finalizer entries. Dispatch only the actual Waiting. Bind actual parent and outer links per activation. Keep distinct cases for Normal, Returning, Raising, Breaking, Continuing and ClosingBody with or without an error. A native transfer carries the case for free if it already executes the supplied work. Otherwise keep a local selector and the live payload. Use block labels and branches over those cases only. No scan of surrounding handlers.
+Use `arrival(route)` and the exit and cleanup plan. `continuations(protect)` bounds the possible finalizer entries. Dispatch only the actual Waiting. Bind actual parent and outer links per activation. Keep distinct cases for Normal, Returning, Raising, Breaking, Continuing and ClosingBody with or without an error. A native transfer carries the case for free if it already executes the supplied work. Otherwise keep a local selector and the live payload. Use block labels and branches over those cases only. No scan of surrounding handlers.
 
 | Destination | JS |
 | --- | --- |
@@ -196,7 +196,7 @@ For `try { return f() } finally { g() }` use that JS directly if loss of the res
 
 ### Choices
 
-Only the shared `chain(program, code, nesting, choice)` in part 24 §5 decides which choices test the same stable place with distinct keys. Ask once for each uncovered start. Null keeps ordinary control. Write each original branch and exit in its own scope, including the final miss. Visit alternatives iteratively. Consume exactly the returned prefix for a native `switch`. Leave any following work in the default. No local search for equal operands.
+Only the shared `chain(program, code, nesting, choice)` in the writer interface decides which choices test the same stable place with distinct keys. Ask once for each uncovered start. Null keeps ordinary control. Write each original branch and exit in its own scope, including the final miss. Visit alternatives iteratively. Consume exactly the returned prefix for a native `switch`. Leave any following work in the default. No local search for equal operands.
 
 Require a native strict equality with a literal on either side at every case, a direct miss between cases and arms with no risk of capturing a break aimed at an enclosing loop. Preserve the first operand evaluation and its mark. Use one block per case and break on normal completion. Keep ordinary control when a tag has no such native label, a conditional has become a value, a declaration intervenes or an exit could change target.
 
@@ -233,7 +233,7 @@ Unpack uses local bindings in layout order, even for ignored owners. UnpackList 
 
 ## 11. Errors
 
-Apply [language errors](#language-errors). Throw the same Error subclass for a check and for `ErrorAction.Error`. Name the class Error so Node prints the P0 error line. `fault.mjs` maps every check to P0 “Language faults”. Keep origin and span outside the message. `if (i >= n) bounds(op, site, start, end)` gives exactly “The index is out of range”.
+Apply [language errors](#language-errors). Throw the same Error subclass for a check and for `ErrorAction.Error`. Name the class Error so Node prints the P0 error line. `fault.mjs` maps every check to the language fault rules. Keep origin and span outside the message. `if (i >= n) bounds(op, site, start, end)` gives exactly “The index is out of range”.
 
 Capture a foreign error at synchronous receipt or the delivering `await` (part 5). `errorFrom` returns a Failure unchanged. Otherwise take the provider text with `toWellFormed()` once and make a new Failure. Never retain a mutable foreign message as the record. Preserve delivered errors through callbacks, ends and rethrows. ``ErrorAction.Error`Text` reads only message.
 
@@ -245,7 +245,7 @@ An in-place check invokes its throwing fault helper once. For example `if (i >= 
 
 `Unary` has no failure field or fault edge. For integer arithmetic only a zero divisor or a shift count outside the width can fault. Integer-to-integer conversion wraps. Float-to-integer conversion retains its own finite and range check. Preserve every checked call in a package that offers fallible arithmetic.
 
-Use P0 “Scalar operations” in operand order. Never reassociate. Use separate multiply and add or subtract and native floating power within P0 “Where targets may differ”.
+Use the checked scalar operations rules in operand order. Never reassociate. Use separate multiply and add or subtract and native floating power within the permitted target differences.
 
 | Field | JS |
 | --- | --- |

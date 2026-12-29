@@ -123,7 +123,7 @@ expression, and with nothing else.
 
 ## Build the compiler with itself
 
-The [low-level design](../../compilers/shared/design/legacy/lld/10-self-build.md) says which generations there are and which must be equal.
+The [low-level design](../../compilers/shared/design/HLD.md#11-proof) says which generations there are and which must be equal.
 Start in `compilers/shared` in the same checkout.
 
 ```sh

@@ -1,6 +1,6 @@
 # Library slots and channels
 
-Follow language parts 9 §6 and 16. The compiler sees normal overloads,
+Follow the concurrency and library contracts. The compiler sees normal overloads,
 ownership, conditions, tasks and provider calls. No new language names.
 
 ## Slots
@@ -91,7 +91,7 @@ if (next !== null) {
 }
 ```
 
-Keep sendAsync and receiveAsync free. Part 9 checks every instance method
+Keep sendAsync and receiveAsync free. The concurrency contract checks every instance method
 for Send and task.suspend requires the program thread.
 
 Use the calls in an async body. On a blocking thread use

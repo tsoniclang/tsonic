@@ -12,7 +12,7 @@ Which form a loan has in Rust, which rules this backend keeps for it, and how th
 | `emit/slots/space` | Rust drop guards and retained releases | the order of releases, which is in `Program` |
 | `emit/operations/transfer` | `Move`, `Copy`, `Borrow`, `Write` | |
 | `emit/values/place` | field, element, common field, arm and referent expressions | projecting through a method twice |
-| part 0 control and part 24 projection | starts, flags, work, ends and destinations | native layout |
+| the checked program control and the writer interface projection | starts, flags, work, ends and destinations | native layout |
 | `emit/frame/source` | ordered uses, last uses, saved indices and supports | deriving lifetime from spelling |
 | `emit/releases/ending` | ordered actions, outcome branches and labels | selecting a language destination |
 | `emit/releases/release` | action work including the selected element end | inferring omitted ends |
@@ -115,7 +115,7 @@ A closed set of empty suppliers permits a total enclosing function.
 With an environment owing a failing end, keep the failure path and the
 fallible signature. Also build and run the installed js:abort example.
 
-Use `cleanup(type)` from part 0. NoEnd has no release action. Native claims such as Text handles still drop once. Storage has plain=true. Free the allocation without language cleanup. Cleanup has plain=false. Invoke its optional hook with `&mut self` and render parts in the given order. FieldPart projects a field, ArmPart matches the actual arm, ElementsPart walks the owned storage backwards, PayloadPart enters the held value. Dispatch erased cleanups through their owner. Never reverse an already ordered plan.
+Use `cleanup(type)` from the checked program. NoEnd has no release action. Native claims such as Text handles still drop once. Storage has plain=true. Free the allocation without language cleanup. Cleanup has plain=false. Invoke its optional hook with `&mut self` and render parts in the given order. FieldPart projects a field, ArmPart matches the actual arm, ElementsPart walks the owned storage backwards, PayloadPart enters the held value. Dispatch erased cleanups through their owner. Never reverse an already ordered plan.
 
 At RunEnd, Always takes unconditionally. ByFlag samples its named bit. IfReady takes the Yield item directly from `Frame.ready` as in part 5. Use the slot or place `end` proof for a function's release only. None retains the full effect. Some with no closure has no environment. Some with a closure uses that nonthrowing environment end. For a hook consult its verified body effect, including release failure.
 
@@ -129,7 +129,7 @@ state keep their own storage obligations, including on replacement.
 Use the shared projection to decide work and live flags. Check mixed
 occupants in `test/output/deliveries.test.mjs`.
 
-Request part 24 `project(body,retained)` with native needs for types, places, remaining sets and actions, including containers and undelivered results. Use its work, changes, flags, regions and cases. Initialize retained flags on entry. Keep every required clear, transfer and destination even with no work.
+Request the writer interface `project(body,retained)` with native needs for types, places, remaining sets and actions, including containers and undelivered results. Use its work, changes, flags, regions and cases. Initialize retained flags on entry. Keep every required clear, transfer and destination even with no work.
 
 `EndRemaining` uses Whole with the supplied cleanup, Fields in reverse acquisition or declaration order as given, Range with the detached interval, or Unclaimed with the saved unpack partition. Use a decreasing native index for DescendingIndex. Advance before invoking an end. For `Lose` dispose a still-held owner, end the borrow for a view or emit nothing for Void.
 
@@ -199,7 +199,7 @@ For an unfinished receiver with d absent, consider `if(c){this.a=f(); this.b=g()
 
 For different suffixes emit each supplied FailedEnd. A failed first end leaves no copy of the first field for Drop. A conditional replacement takes the presence decision before detaching the old owner. Preserve the supplied order changes even on the failure path through Install. Never derive a rank from the physical store.
 
-Part 0, Different field orders, supplies the order. Leave d missing in `if(c) this.a=first(); this.b=second(); this.a=third(); check()`. Here a1 and a3 are the first and third values.
+The field order, supplies the order. Leave d missing in `if(c) this.a=first(); this.b=second(); this.a=third(); check()`. Here a1 and a3 are the first and third values.
 
 | Event | a occupied before the write | a absent before the write |
 |---|---|---|

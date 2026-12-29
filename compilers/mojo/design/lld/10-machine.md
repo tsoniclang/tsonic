@@ -1,7 +1,7 @@
 # 10. The shared machine interface
 
-This chapter governs rows published by [the shared writer contract](https://github.com/tsoniclang/tsonic/blob/main/compilers/shared/design/lld/program/writers.md)
-and parts 0, 3, 8, 9 and 26. Resolve each reached call with `selection.index.target(body, operation, call)`. For a MachineTarget dispatch only on its typed operation. No second table of names participates.
+This chapter governs rows published by [the shared writer contract](../../../shared/design/hld/writers.md)
+and the program, ownership, failure, concurrency and public contracts. Resolve each reached call with `selection.index.target(body, operation, call)`. For a MachineTarget dispatch only on its typed operation. No second table of names participates.
 Use program.types.carrier(id) for both the type of a value and the
 carrier of a machine call. Consult the row even for a noncarrier place
 with a narrowed outgoing view. A name cannot substitute for that query.
@@ -30,7 +30,7 @@ address only from retained backing and saved coordinates.
 | UnsafeCell[T] | One T in place. An interior projection borrows the actual field through a mutable address. Do not promise immutable storage to Mojo across that access. | The ordinary end of T unless Open consumed it. |
 | Word[T] | One aligned atomic of the exact integer width. Use one byte for Bool. | Storage only. No plain access after construction. |
 
-Part 26 §6 permits raw pointers only where native atomic access exists.
+The public contract permits raw pointers only where native atomic access exists.
 Mojo has no typed atomic instruction for a raw pointer. Before emission,
 refuse every closed Word whose element is a raw pointer. Use the resolved
 element after alias expansion and generic substitution. Apply this rule
@@ -173,7 +173,7 @@ layout, selection and invocation graph on loan for the whole emission. A list of
 element order as a list of the payloads. The selected clone is an
 ordinary direct call. Its user effects and failure route apply per item.
 
-Part 26 §6 admits all fifteen pairs of update and load orders.
+The public contract admits all fifteen pairs of update and load orders.
 In Mojo 1.3.0 infer dtype to the left of // and pass the order codes
 explicitly on its right. std.atomic forwards both separately to cmpxchg.
 Preserve the failure load and the success update independently. The
@@ -187,7 +187,7 @@ Inspect allows concurrent readers and excludes writers. Access excludes every co
 
 ## 5. Source and package declarations
 
-The [shared S6 ledger](https://github.com/tsoniclang/tsonic/blob/main/compilers/shared/design/lld/details/shared-build.md#s6-atomic-instructions-pure-data-and-packages)
+The [shared build](../../../../docs/guide/rebuild.md)
 governs these subjects throughout the writer, including the layouts,
 loans, adapters, cleanup, runtime catalog and tests in earlier chapters.
 Resolve each package declaration through its ordinary selected identity.

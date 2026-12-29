@@ -1,7 +1,7 @@
 ---
 title: "Platform behaviour and refusals"
 description: "Check the C# boundary, wait for work and diagnose problems with projects, metadata and native methods."
-spec: ["lld/13-modules.md", "lld/09-concurrency.md", "lld/14-descriptions.md"]
+spec: ["LANGUAGE.md", "RESOURCES.md", "BOUNDARIES.md"]
 ---
 
 ## Handle asynchronous work

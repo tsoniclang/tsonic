@@ -1,6 +1,25 @@
-import { readdirSync, readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join, posix } from "node:path";
 import ts from "typescript";
+
+export const markdown = name => /\.(?:md|markdown|mdown|mkd)$/i.test(name);
+
+export function assertSkeleton(root, names) {
+    for (const name of names) {
+        if (markdown(name)) {
+            throw Error(join(root, name) + ":1 <file> rule 2 Markdown belongs in the high-level design");
+        }
+    }
+}
+
+export function checkDesignDirectory(root) {
+    if (existsSync(root)) {
+        const files = readdirSync(root, { recursive: true, withFileTypes: true })
+            .filter(entry => !entry.isDirectory())
+            .map(entry => posix.relative(root, join(entry.parentPath, entry.name)));
+        assertSkeleton(root, files);
+    }
+}
 
 export function files(root) {
     const entries = readdirSync(root, { recursive: true, withFileTypes: true });

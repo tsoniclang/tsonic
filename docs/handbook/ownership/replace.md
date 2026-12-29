@@ -1,7 +1,7 @@
 ---
 title: "Replacing and swapping"
 description: "Use `replace` to install a new value and receive the previous one. The place stays initialized throughout the change."
-spec: ["OWNERSHIP.md", "lld/03-ownership.md", "lld/02-functions.md"]
+spec: ["OWNERSHIP.md", "LANGUAGE.md"]
 ---
 
 ## Take the old value

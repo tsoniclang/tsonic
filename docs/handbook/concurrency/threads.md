@@ -1,7 +1,7 @@
 ---
 title: "Threads and data races"
 description: "Check which values a worker can take over and which it can read at the same time as another worker."
-spec: ["lld/09-concurrency.md", "RESOURCES.md", "lld/14-descriptions.md"]
+spec: ["RESOURCES.md", "BOUNDARIES.md"]
 ---
 
 ## Know where threads come from

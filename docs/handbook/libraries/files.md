@@ -1,7 +1,7 @@
 ---
 title: "Files and paths"
 description: "Build a file name, read text or bytes, and remove temporary files even if a read fails."
-spec: ["lld/16-our-libraries.md", "lld/13-modules.md", "lld/09-concurrency.md", "lld/08-failure.md"]
+spec: ["LANGUAGE.md", "RESOURCES.md"]
 ---
 
 ## Take a name apart

@@ -9,7 +9,7 @@ Every Node `util.types` predicate asks whether a platform object is one of JavaS
 - Tsonic bytes cross as `Slice<uint8>` inputs and owned `uint8[]` results, never as `ArrayBuffer`, `Uint8Array` views or `DataView`.
 - Tsonic `Map` and `Set` are language containers, not guaranteed to be the platform's `Map`/`Set` objects; other platforms implement them differently, so testing platform identity would give different answers per library.
 - `Task<T>` is a language task, not a platform `Promise`; Tsonic functions are language functions, not guaranteed to be native async/generator function objects; Tsonic classes are library values, not boxed primitives or `Date`/`RegExp` handles.
-- `Proxy`, symbols, arguments objects, iterators-as-values and Weak collections are not in the public form (part 14 leaves out `Proxy` and prototype/reflection forms).
+- `Proxy`, symbols, arguments objects, iterators-as-values and Weak collections are not in the public form (the external contract leaves out `Proxy` and prototype/reflection forms).
 - A program cannot manufacture or receive a value of these platform kinds through any `node:` host module, so every predicate would see either a value whose answer is implementation identity (wrong on another library) or values for which the answer is always `false`.
 
 Exposing an untyped `Unknown` parameter here would violate the rule that public APIs do not take `Unknown` when the operation can never see the value in Tsonic, and it would add no portable capability. The language already knows the static type of every value; programs that need a type check use their own typed class or field, not runtime reflection.

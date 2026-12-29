@@ -1,7 +1,7 @@
 ---
 title: "Multiply matrices with checked sizes"
 description: "Calculate the ingredients for several orders. Put the dimensions in the array types so that the compiler checks whether two tables fit."
-spec: ["lld/05-generics.md", "lld/17-arrays.md", "lld/02-functions.md"]
+spec: ["GENERICS.md", "VALUES.md", "LANGUAGE.md"]
 ---
 
 ## Calculate one column

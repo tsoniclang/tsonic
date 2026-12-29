@@ -1,7 +1,7 @@
 ---
 title: "Several methods with one name"
 description: "Use one method name for related calls with different inputs. The compiler chooses the method before checking whether the receiver permits the operation."
-spec: ["GENERICS.md", "lld/05-generics.md", "lld/17-arrays.md"]
+spec: ["GENERICS.md", "VALUES.md"]
 ---
 
 ## Accept text and numbers

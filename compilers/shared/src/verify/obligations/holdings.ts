@@ -6,7 +6,7 @@ import { empty, full, joined, lenient, settled, type StateId, whole } from "../s
 import { ArrivalSubject, FieldSubject, type Subject, type SubjectId, type Subjects } from "../state/subjects.js";
 
 // Without a row a slot is empty and a field is full. A row never says the same.
-export function usual(subjects: Subjects, subject: SubjectId): StateId {
+function usual(subjects: Subjects, subject: SubjectId): StateId {
     return is<FieldSubject>(subjects.at(subject)) ? full() : empty();
 }
 

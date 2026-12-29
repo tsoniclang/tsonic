@@ -1,4 +1,6 @@
 // A function of a library as a value, an owned list and its slice, and a constant without a name that is lent.
+import { drop } from "lang:classes";
+import { comptime } from "lang:comptime";
 import { print } from "./console.js";
 
 class R {

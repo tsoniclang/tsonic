@@ -1,7 +1,7 @@
 ---
 title: "Type constructors"
 description: "A type constructor takes one or more types to make a type. With `typefn` a generic parameter can stand for a class or alias that still needs arguments."
-spec: ["GENERICS.md", "lld/05-generics.md", "lld/01-source-to-signatures.md"]
+spec: ["GENERICS.md", "LANGUAGE.md"]
 ---
 
 ## Keep the choice in one place

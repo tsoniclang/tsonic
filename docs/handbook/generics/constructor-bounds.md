@@ -1,7 +1,7 @@
 ---
 title: "Bounds for type constructors"
 description: "A type constructor may accept only certain arguments. List the requirements inside `typefn` so the caller and the body agree on every permitted application."
-spec: ["GENERICS.md", "lld/05-generics.md", "lld/01-source-to-signatures.md"]
+spec: ["GENERICS.md", "LANGUAGE.md"]
 ---
 
 ## State what the argument must provide

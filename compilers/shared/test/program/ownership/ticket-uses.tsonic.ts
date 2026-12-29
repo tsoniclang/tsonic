@@ -8,7 +8,7 @@ import {
 } from "../../../src/core/storage/layout.js";
 import type { Origin } from "../../../src/core/storage/origin.js";
 import type { Declaration } from "../../../src/names/declarations/declaration.js";
-import { Driver } from "../../../src/program/rows/driver.js";
+import { Driver, DriverBodies } from "../../../src/program/rows/driver.js";
 import type { ProgramRows } from "../../../src/program/rows/program.js";
 import { categoryOwner } from "../../../src/source/facts.js";
 import { kindNominal } from "../../../src/types/domains/domains.js";
@@ -62,7 +62,7 @@ export function ticketDriver(types: mut<Types>, rows: mut<ProgramRows>, site: Or
     rows.addClass(new ClassLayout(site, type, "Executor", form, new Run<Field, ProgramPool>(0, 0)));
     rows.addEvidence(type, false, false);
     rows.addCleanup(new Cleanup(type, null, new Run<CleanupPart, ProgramPool>(0, 0)));
-    return new Driver(null, type, null, null, null);
+    return new Driver(new DriverBodies(null, null), type, null, null, null);
 }
 
 function oneUse(

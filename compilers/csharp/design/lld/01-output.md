@@ -444,7 +444,7 @@ requests a runtime file.
 
 ## 8. Selection
 
-1. Call `select(program, choices)` once under [shared part 24, Selection](../../../shared/design/legacy/lld/24-native-targets.md#2-selection).
+1. Call `select(program, choices)` once under [the selection contract](../../../shared/design/lld/program/targets/selection/selection.ts).
    Pass no choices for an application. Keep library requests in order.
    Report the first SelectionIssue with its supplied position or whole request.
    Preserve ApplicationChoices, NoLibraryEntry, InvalidId, InvalidRoot,
@@ -475,7 +475,7 @@ Reserve the method just like a written body. Never look up a source
 attribute, constructor, external or export for a missing declaration.
 
 For `export {f as g}` in api.ts expose `Api.g()`. Keep distinct origins through native sharing. Locate a refused projection with
-`siteOf(program, entry.origin)` from part 24, Selection, even for a
+`siteOf(program, entry.origin)` from the selection, even for a
 re-export. Keep the parameter and field path in the message. Never substitute the instance, type, parameter or field origin for the selected value's site. Return no files on refusal.
 
 ## 9. Files of a build
@@ -537,7 +537,7 @@ P means the public form of a component. For a C# caller report the first incompa
 | Function, interface | Immediate delegate input or consuming single-method delegate input | Root through use. End the consumed target once. Return data instead of a callable. |
 | Bare null | No standalone representation | Use a nullable value for absence. |
 
-Follow [shared part 24, Public type names](../../../shared/design/legacy/lld/24-native-targets.md#15-public-type-names).
+Follow [the public names](../../../shared/design/lld/program/rows/demand.ts).
 Use `selection.names` for selected roots, first alias, structural codes and collision extensions. Keep declaration names for classes and interfaces,
 qualify module conflicts by path and distinguish closed applications by code.
 Use the selected alias or shared kind and code for structural definitions.

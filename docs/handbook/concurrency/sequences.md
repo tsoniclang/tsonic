@@ -1,7 +1,7 @@
 ---
 title: "Producing a sequence"
 description: "Write a generator to give its caller one item at a time. The caller chooses how many items to read."
-spec: ["lld/15-iteration-and-async.md", "lld/09-concurrency.md", "RESOURCES.md"]
+spec: ["RESOURCES.md"]
 ---
 
 ## Give the caller one item

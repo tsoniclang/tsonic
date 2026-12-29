@@ -1,7 +1,7 @@
 ---
 title: "Returning an expected failure"
 description: "Represent a missing value with null. Use a union when the caller needs to know why a request failed."
-spec: ["lld/04-unions.md", "lld/20-records-and-patterns.md", "lld/08-failure.md"]
+spec: ["VALUES.md", "LANGUAGE.md", "RESOURCES.md"]
 ---
 
 ## Tell the caller there is no result

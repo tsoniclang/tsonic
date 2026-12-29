@@ -1,7 +1,6 @@
 # 10. Access, attributes, CPU vectors and memory
 
-Use part 0, Components of the program tables and part 24, Names and
-attributes for selected contracts. Use provider metadata for the
+Use the program tables and the selected names and attributes for selected contracts. Use provider metadata for the
 native constructor, destination mask, multiplicity and signatures.
 Ordinary accesses retain their checks. Report CSHARP_ATTRIBUTE for an incompatible C ABI or
 for an erased or incompatible metadata target. Never infer a marker by spelling or file name.
@@ -142,7 +141,7 @@ Never read, copy, expose or destroy an uninitialized
 slot as a Tsonic value. On partial failure unwind only the initialized values
 in shared order. Use the requested allocation mode for payload bytes, retaining
 initialized control data separately. Check count and byte multiplication before
-allocation. For exhaustion or overflow use part 0, Level and assumptions.
+allocation. For exhaustion or overflow use the execution assumptions.
 Only declared provider failures use the ordinary failure route.
 
 The memory package owns its explicit raw operations. Use managed array
@@ -274,14 +273,14 @@ buffer is insufficient. Never manufacture function pointers at a call.
 
 ## Approval boundary
 
-Ordinary code, foreign projections under shared part 14, cast and
+Ordinary code, foreign projections under the external contract, cast and
 identity stay under the zero-unsafe rule in part 8. The separate core
-decision for shared part 30 admits only these generated operations for
+decision for the memory contract admits only these generated operations for
 selected explicit storage uses. No handwritten implementation is admitted.
 
 | Selected operation | Projection and proof |
 | --- | --- |
-| address | Only the selected managed view with a physical use admits the exact MemoryHandle.Pointer extraction of shared part 30 §3. The platform returns void*. Scope the pin as in §4. A cast or displacement alone needs no extraction. |
+| address | Only the selected managed view with a physical use admits the exact MemoryHandle.Pointer extraction of the memory contract. The platform returns void*. Scope the pin as in §4. A cast or displacement alone needs no extraction. |
 | offset | Check signed displacement times stride and address addition before use. Zero preserves the original address. The explicit obligation covers one live allocation through one past its end. |
 | read | Only numeric leaf loads with the CLR unmanaged constraint. The caller proves lifetime, alignment, complete initialization and no conflict. |
 | write | Read the input before replacing each numeric leaf. Plain has no managed claim. Require a complete source and exclusive, live, aligned target. |
@@ -301,7 +300,7 @@ element before observation still belongs to the caller. Neither form
 requests the raw unit.
 
 A view or edit from a pointer is an ordinary selected source or native
-call. Preserve the pointer-rooted grant from part 30, including owner,
+call. Preserve the pointer-rooted grant from the memory contract, including owner,
 offset and access through the last use. A read leaves the prefix
 unchanged. An edit requires exclusive access. Check displacement, count,
 stride and end before exposing the range. A zero length needs no

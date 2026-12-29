@@ -3,9 +3,172 @@ import { readdirSync, readFileSync } from "node:fs";
 import { test } from "node:test";
 import ts from "typescript";
 
-// Section 10 of the LLD about `code` has each function that asks for the number of all rows of a table of the project.
-// Such a function looks like a check that runs once, and a function out of a text comes later than that.
-const design = readFileSync("design/legacy/lld/23-code.md", "utf8");
+// A whole-project pass must account for functions produced by evaluating code.
+// The key says when that pass sees added rows or why it can ignore them.
+const decisions = {
+    continueAtFirstNewRow: [
+        // declarations and names of the text
+        "Declarations.collect",
+        "Resolver.run",
+        "Resolver.nodes",
+        // the tables of types, values and exports have a place for each name; a new word gets an empty one
+        "Heads.constructor",
+        // the names of record types that the text writes
+        "declareRecords",
+        // static values in the types that it writes
+        "HeaderInputs.request",
+        // what its body needs before it is checked
+        "Order.functions",
+        "Order.results",
+        // which bodies have requests
+        "Sources.select",
+        "Sources.selected",
+        // the body
+        "Templates.prove",
+    ],
+    appendOneText: [
+        // the text of one place
+        "Rounds.add",
+        // the nodes, the declaration and the names of one text
+        "Surroundings.append",
+        "Bindings.append",
+        "Declarations.append",
+        "Resolver.late",
+        "allowed",
+        // its header
+        "SignatureFormation.append",
+        "Order.further",
+    ],
+    finishNewApplications: [
+        // Validation consumes claims. A closed table of types cannot be closed twice.
+        // all declarations / the header of the made function
+        "HeaderTasks.declare",
+        "HeaderTasks.collect",
+        // all tasks, then `validate` / the new tasks alone
+        "Order.headers",
+        // all applications of types, then the table is closed / the new applications alone
+        "HeaderTasks.settle",
+        "Applications.check",
+        "HeaderTasks.shapes",
+    ],
+    afterLastRound: [
+        // written attribute uses after the last round, including signatures and uses inside generated functions.
+        // Skip this pass for a program without requests.
+        "subjectLinks",
+        // the bodies of the program. A body that was checked before a constant had its value is checked again here:
+        // `x => x << k` with `k` from a function is NUM04 at 32 and right at 31
+        "Bodies.collect",
+        // the constants of the program
+        "Execution.again",
+        "Execution.note",
+        "Execution.distribute",
+        "Execution.answers",
+        "Execution.requested",
+        // the places of operations; a place in a text becomes that of `code`
+        "sites",
+        // after a finding
+        "checkRemaining",
+        "Intact.names",
+        "Intact.after",
+    ],
+    cannotBeGenerated: [
+        // only classes, interfaces, their members and aliases
+        "typeOrder",
+        "declareContents",
+        "declareLayouts",
+        "PathRequest.descend",
+        "SignatureFormation.declareAggregate",
+        "Storage.declare",
+        "Storage.components",
+        "Frame.take",
+        "collect",
+        "HeaderTasks.inferParts",
+        "checkConstructors",
+        "Contracts.add",
+        // only what belongs to a class or an interface, or implements one
+        "declareCapabilities",
+        "preventsClaim",
+        "checkCapabilities",
+        "Witnesses.check",
+        "requirements",
+        "headersOf",
+        "reliedMethods",
+        "Derivation.project",
+        "Schema.node",
+        // a generated function adds no public export or member to the common module signatures
+        "checkPublicForms",
+        "Surface.declaration",
+        // a generated function declares no class whose form must be published
+        "publishClassForms",
+        // a made function has no name, so it is in no family
+        "checkOverloads",
+        // only the bound and the default of a written type parameter: the names of a text have neither, and the
+        // parameters around it are closed
+        "declareNumbers",
+        "expectDefaults",
+        // only external declarations, and a text can name only those that are there
+        "checkContents",
+        "checkCallbacks",
+        "bindProviders",
+        "bindDeviceBodies",
+        "executorType",
+        // only files and modules, and a text is neither
+        "Components.constructor",
+        "constructors",
+        "compareForms",
+        "Forms.members",
+        "Forms.fields",
+        "Bindings.constructor",
+        "driverFile",
+        "compareValues",
+        "FixedValues.members",
+        "exportedConstants",
+        "lines",
+        // only constants of a module
+        "Initializers.number",
+        "Order.types",
+        "Order.initializers",
+        "PrivateGroup.constructor",
+        "PrivateGroup.count",
+    ],
+    originalSourcesOnly: [
+        // choose dependencies of the supplied modules and automatic imports before checking bodies. A generated
+        // function cannot add an import
+        "Discovery.activeUses",
+        // the module that the project names for a regular expression literal is found with the other modules
+        "Discovery.closeSlashes",
+        // the module directives `attr(...)` of the files. A generated function has no module directive of its own.
+        // Their constant arguments are read after the last round
+        "requestsOf",
+        // whether some source has a name behind a point. A target was asked for these names, and never for one that
+        // only a text has
+        "asked",
+    ],
+    beforeFirstText: [
+        // the facts about the functions of the AST
+        "stateLanguage",
+    ],
+    growingTableSize: [
+        "bindProject",
+        "HeaderTasks.constructor",
+        "HeaderTasks.extend",
+        "HeaderTasks.taskCount",
+        "HeaderTasks.argumentCount",
+        "Execution.start",
+    ],
+    originalClassConstants: [
+        // The uses of the original class constants determine which declarations need a class application.
+        "Associations.collect",
+    ],
+    eachRound: [
+        // the places of `code` without a function and the static quantities needed before projecting calls
+        "waitingIn",
+        // starts at the constants and the current question only. Leave all other definitions, including those from
+        // generated text, to the project walk
+        "Early.sizes",
+    ],
+};
+
 const folders = ["names", "signatures", "typing", "program"];
 const asks = [
     /(?:^|\.)bindings(?:\(\))?\.count\(\)$/,
@@ -70,13 +233,7 @@ test("a check that runs once over the project has a decision for the functions o
             }
         }
     }
-    const section = design.split("\n## ").find(part => part.startsWith("10. "));
-    assert.ok(section);
-    const rows = section
-        .split("\n")
-        .filter(line => /^\| `/.test(line))
-        .map(line => line.split(" | ")[0] ?? "");
-    const decided = rows.flatMap(row => [...row.matchAll(/`([\w.]+)`/g)].map(match => match[1] ?? ""));
+    const decided = Object.values(decisions).flat();
     assert.equal(new Set(decided).size, decided.length, "a function has two decisions");
     assert.deepEqual(
         [[...found].filter(name => !decided.includes(name)).sort(), decided.filter(name => !found.has(name)).sort()],

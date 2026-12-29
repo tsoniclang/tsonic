@@ -1,7 +1,7 @@
 ---
 title: "Remaining arguments"
 description: "Put `...` before the last parameter to collect the remaining arguments. A caller can supply them separately or pass an existing collection."
-spec: ["lld/17-arrays.md", "GENERICS.md", "lld/05-generics.md"]
+spec: ["VALUES.md", "GENERICS.md"]
 ---
 
 ## Sum any number of values

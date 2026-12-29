@@ -1,7 +1,7 @@
 ---
 title: "Several constructors"
 description: "Give a class several ways to build a complete value. The arguments after `new` select one constructor."
-spec: ["GENERICS.md", "LANGUAGE.md", "lld/05-generics.md", "lld/17-arrays.md"]
+spec: ["GENERICS.md", "LANGUAGE.md", "VALUES.md"]
 ---
 
 ## Accept different numbers of inputs

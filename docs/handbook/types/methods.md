@@ -1,7 +1,7 @@
 ---
 title: "Methods and static functions"
 description: "A method works on the value before the dot. A static function belongs to the class and needs no instance."
-spec: ["LANGUAGE.md", "OWNERSHIP.md", "lld/02-functions.md"]
+spec: ["LANGUAGE.md", "OWNERSHIP.md"]
 ---
 
 ## Read the receiver

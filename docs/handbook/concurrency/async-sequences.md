@@ -1,7 +1,7 @@
 ---
 title: "Waiting for a sequence"
 description: "Produce items that take time to arrive. Read them with for await and stop without asking for more."
-spec: ["lld/15-iteration-and-async.md", "lld/09-concurrency.md", "RESOURCES.md"]
+spec: ["RESOURCES.md"]
 ---
 
 ## Wait for each item

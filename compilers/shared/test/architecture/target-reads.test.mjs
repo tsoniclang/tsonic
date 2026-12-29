@@ -139,6 +139,21 @@ test("the writer reads provider bounds, exact suppliers and closed placement wit
     assert.throws(() => check(reader.replace("jobs.resolve", "jobs.table.gather")), /unlisted member Suppliers.table/);
 });
 
+test("a foreign callback reads the checked choice of executor", () => {
+    const reader = `
+        import type { ParameterRule } from "@source/external";
+        export function fresh(rule: ParameterRule): boolean {
+            const executor = rule.executor;
+            return executor !== null && executor.fresh;
+        }
+    `;
+    check(reader);
+    assert.throws(
+        () => check(reader.replace("executor.fresh", "executor.other")),
+        /unlisted member|unknown member|Property 'other'/,
+    );
+});
+
 test("writers read the declared conditions of a thread promise, without the type bounds table", () => {
     const reader = `
         import type { Program } from "@program/rows/program";

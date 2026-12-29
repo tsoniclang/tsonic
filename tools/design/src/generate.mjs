@@ -3,7 +3,7 @@ import { dirname, join, posix } from "node:path";
 import ts from "typescript";
 import * as prettier from "prettier";
 import options from "../../../prettier.config.mjs";
-import { attribute, exposed, files, fn, target, tree, visible } from "./tree.mjs";
+import { attribute, checkDesignDirectory, exposed, files, fn, target, tree, visible } from "./tree.mjs";
 
 export const stub = 'export function design(): never { throw new Error("This is a design."); }';
 
@@ -224,6 +224,7 @@ function render({ file, declarations, needsStub, used }) {
 }
 
 export async function generate(source, design) {
+    checkDesignDirectory(design);
     const model = tree(files(source));
     if (model.parsed.has("design.ts")) {
         throw Error("design.ts is reserved for the design stub");

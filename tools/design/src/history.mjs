@@ -2,7 +2,7 @@ import { execFileSync } from "node:child_process";
 import { dirname, join, relative, resolve } from "node:path";
 import { checkEntry } from "./compare.mjs";
 import { describe, issue, problem, shape } from "./contract.mjs";
-import { fn } from "./tree.mjs";
+import { assertSkeleton, fn, markdown } from "./tree.mjs";
 import { models, snapshot } from "./verify.mjs";
 import { newTexts, policy } from "./policy.mjs";
 
@@ -25,7 +25,7 @@ function blobs(ref, paths, cache) {
             continue;
         }
         const file = row.slice(split + 1);
-        if (file.endsWith(".ts") || file.endsWith("HLD.md")) {
+        if (file.endsWith(".ts") || markdown(file)) {
             files.set(file, id);
             if (!cache.has(id)) {
                 missing.add(id);
@@ -62,19 +62,19 @@ function reader(components) {
         name: c.name,
         source: local(c.source),
         design: local(c.design),
-        hld: local(join(dirname(c.design), "HLD.md")),
+        root: dirname(local(c.design)),
     }));
     return ref => {
         const files = blobs(
             ref,
-            paths.flatMap(c => [c.design, c.source, c.hld]),
+            paths.flatMap(c => [c.design, c.source, join(c.root, "HLD.md"), join(c.root, "hld")]),
             cache,
         );
-        function select(path) {
-            const prefix = path + "/";
+        function select(path, accepts = file => file.endsWith(".ts")) {
+            const prefix = path === "." ? "" : path + "/";
             return new Map(
                 [...files]
-                    .filter(([file]) => file.startsWith(prefix) && file.endsWith(".ts"))
+                    .filter(([file]) => file.startsWith(prefix) && accepts(file.slice(prefix.length)))
                     .map(([file, text]) => [file.slice(prefix.length), text]),
             );
         }
@@ -82,7 +82,8 @@ function reader(components) {
             name: c.name,
             design: select(c.design),
             source: select(c.source),
-            hld: files.get(c.hld),
+            hld: select(c.root, name => name === "HLD.md" || (/^hld\/[^/]+$/.test(name) && markdown(name))),
+            prose: select(c.design, markdown),
         }));
     };
 }
@@ -231,6 +232,7 @@ export async function history(components, range, moving) {
     }
     const final = get(head);
     for (const c of final) {
+        assertSkeleton(c.name + "/lld", c.prose.keys());
         if (!c.design.size || !c.source.size) {
             throw Error(c.name + " missing source or design at " + head);
         }

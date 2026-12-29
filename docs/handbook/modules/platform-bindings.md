@@ -1,7 +1,7 @@
 ---
 title: "Binding a platform operation"
 description: "Choose a platform import, a native file or an archive. Describe a byte buffer, select an operating system and check access through a pointer."
-spec: ["lld/13-modules.md", "lld/14-descriptions.md", "lld/16-our-libraries.md", "lld/target-access/30-memory.md"]
+spec: ["LANGUAGE.md", "BOUNDARIES.md"]
 ---
 
 ## Choose how to call the operation

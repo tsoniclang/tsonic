@@ -1,7 +1,7 @@
 ---
 title: "A calculator with a parser"
 description: "Read an arithmetic expression one token at a time. Evaluate multiplication and division before addition and use parentheses to change the order."
-spec: ["lld/02-functions.md", "lld/08-failure.md", "lld/18-text-and-maps.md"]
+spec: ["LANGUAGE.md", "RESOURCES.md", "VALUES.md"]
 ---
 
 ## Read a number

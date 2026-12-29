@@ -1,7 +1,7 @@
 ---
 title: "Walk a tree"
 description: "A tree has a root and a list of children at each node. Make each node own its children when every child has one parent."
-spec: ["lld/17-arrays.md", "OWNERSHIP.md", "lld/01-source-to-signatures.md"]
+spec: ["VALUES.md", "OWNERSHIP.md", "LANGUAGE.md"]
 ---
 
 ## Store a list of children

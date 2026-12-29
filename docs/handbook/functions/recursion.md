@@ -1,7 +1,7 @@
 ---
 title: "Recursion and mutual recursion"
 description: "A function can call itself directly or through other functions. Give the calls a stopping condition and enough type information to check the result."
-spec: ["lld/20-records-and-patterns.md", "lld/05-generics.md", "LANGUAGE.md"]
+spec: ["LANGUAGE.md", "GENERICS.md"]
 ---
 
 ## Reduce the remaining work

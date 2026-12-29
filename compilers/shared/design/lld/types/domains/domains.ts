@@ -186,9 +186,7 @@ export type { ConversionRule };
 
 export const convertPreserve = new ConversionRule("Preserve");
 export const convertIntegerModulo = new ConversionRule("IntegerModulo");
-export const convertRoundInteger = new ConversionRule("RoundInteger");
 export const convertTruncateOrFault = new ConversionRule("TruncateOrFault");
-export const convertRoundFloat = new ConversionRule("RoundFloat");
 
 export function floating(kind: NumericDomain): boolean {
     design();

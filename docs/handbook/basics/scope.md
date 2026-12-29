@@ -1,7 +1,7 @@
 ---
 title: "Scope and later assignment"
 description: "A name is visible only in the part of a program that declares it. Every path to a read must have given the variable a value."
-spec: ["LANGUAGE.md", "lld/03-ownership.md"]
+spec: ["LANGUAGE.md", "OWNERSHIP.md"]
 ---
 
 ## Keep a name inside a block

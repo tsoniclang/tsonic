@@ -1,7 +1,7 @@
 ---
 title: "Looping over values"
 description: "A `for…of` loop evaluates the source once and gives each item a fresh name. Use it when the values matter more than their positions."
-spec: ["LANGUAGE.md", "lld/15-iteration-and-async.md", "lld/20-records-and-patterns.md", "lld/18-text-and-maps.md"]
+spec: ["LANGUAGE.md", "RESOURCES.md", "VALUES.md"]
 ---
 
 ## Read each item

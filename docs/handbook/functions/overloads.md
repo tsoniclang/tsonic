@@ -1,7 +1,7 @@
 ---
 title: "Overloads"
 description: "An overload gives a function another set of inputs. Each declaration has its own body and its own written result."
-spec: ["GENERICS.md", "lld/05-generics.md", "lld/06-closures.md", "LANGUAGE.md"]
+spec: ["GENERICS.md", "OWNERSHIP.md", "LANGUAGE.md"]
 ---
 
 ## Choose a body by input type

@@ -1,7 +1,7 @@
 ---
 title: "Throwing and catching"
 description: "Throw an error when a function cannot do its job. Catch it where the program can decide what to do next."
-spec: ["lld/08-failure.md", "RESOURCES.md", "LANGUAGE.md"]
+spec: ["RESOURCES.md", "LANGUAGE.md"]
 ---
 
 ## Stop a calculation

@@ -1,7 +1,7 @@
 ---
 title: "Call from the host"
 description: "Find a public symbol in the Mojo output and pass a value with the expected width and ownership."
-spec: ["BOUNDARIES.md", "lld/13-modules.md", "lld/03-ownership.md"]
+spec: ["BOUNDARIES.md", "LANGUAGE.md", "OWNERSHIP.md"]
 ---
 
 ## Find the function
