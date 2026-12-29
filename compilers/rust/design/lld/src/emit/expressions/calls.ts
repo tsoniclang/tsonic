@@ -46,7 +46,7 @@ export function invoke(
     design();
 }
 
-/** [lld] Start a direct producer once unless the surrounding Wait consumes the future. Retain the resulting task only if selected. Leave its native Result for the owning failure interval. */
+/** [lld] Start a direct producer once unless the surrounding Wait consumes the future. Retain the resulting task only if selected. Preserve a synchronous producer’s Result for its owning failure interval. Retention itself returns a task, including on admission refusal. */
 export function rawCall(
     frame: mut<Frame>,
     page: Source,

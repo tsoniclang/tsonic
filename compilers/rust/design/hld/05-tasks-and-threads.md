@@ -136,7 +136,7 @@ At a library boundary take a caller executor exactly when required. After eager 
 When the library hands out a task root (`facts.outside.taskRoot()`), export
 `tsonic_driver::independent(task, &executor)`. The client may await in its own chain or give the
 owned task to this entry. The entry returns the task or a failure. Use the selected frame and
-the same retention operation as a stored call, with the independent flag set. Admit a pending
+the same Installed.admit operation as a stored call, with the independent flag set. On refusal close the pending frame and return the final error to the client. Admit a pending
 root once. A ready task needs no registration. The same handle still owns completion and close.
 Emit private retention, background transfer and cancellation helpers only where called.
 
@@ -264,7 +264,13 @@ owner path for async calls through a function value or interface.
 
 At the call producing an owned task use Invocation.retainsTask.
 An immediate await, forwarding call or Background needs no extra admission at Call. If the call
-retains a pending task without a root, admit it once with independent false. On a later await,
+retains a pending task without a root, admit it once with independent false.
+Task.retain consumes the handle and returns that handle. If Installed.admit refuses, call
+Installed.finish once and keep the slot. Close errors take precedence over refusal. Store
+Outcome::Ready(Failed(error)) on the inactive slot. Neither retention nor forwarding can
+readmit a ready slot. The call completes normally and the following statements still execute.
+A wait receives that failure once. Test both close outcomes, second retention and delivery.
+On a later await of an admitted task,
 retire its notification and registration before polling the same pin with the parent's context.
 Retirement for transfer leaves the future alive. End it on close, including cancellation during
 a poll. Keep the separate subscription cancel right until delivery or close. Forwarding a task

@@ -238,8 +238,16 @@ export class Launch implements ImplicitlyCopyable {
     readonly release: uint32;
     readonly action: string;
     readonly completion: Completion | null;
+    /** [lld] Map retention over the successful handle only when the producer itself returns a native Result. */
+    readonly fallibleProducer: boolean;
 
-    constructor(value: Id<Expression>, release: uint32, action: string, completion: Completion | null) {
+    constructor(
+        value: Id<Expression>,
+        release: uint32,
+        action: string,
+        completion: Completion | null,
+        fallibleProducer: boolean,
+    ) {
         design();
     }
 }
