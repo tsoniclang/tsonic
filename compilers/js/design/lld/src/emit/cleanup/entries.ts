@@ -55,7 +55,7 @@ function selectArrival(frame: mut<Frame>, source: Source, arrival: Arrival): voi
     design();
 }
 
-/** [lld] On normal completion of a waiting finalizer, use the active entry context and install the first arrival from the innermost Waiting.resume, when present. Native finally carries the pending completion. */
+/** [lld] After the selected completion cleanup of a waiting finalizer, use the active entry context and install the first arrival from the innermost Waiting.resume, when present. Native finally carries the pending completion. */
 export function resumeWaiting(frame: mut<Frame>, source: Source): void {
     design();
 }

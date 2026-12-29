@@ -35,7 +35,7 @@ export function writeStatement(frame: mut<Frame>, source: Source, id: StatementR
     design();
 }
 
-/** [lld] Enter the named scope even if empty. Initialize the region once. The active native finalizer enters directly, without executing a transfer on its entry row. Emit children in order and transfer at fallthrough. Open native intervals only between reachable children. Its end stays on the fallthrough. Use resumeWaiting on a resumesWaiting fallthrough. */
+/** [lld] Enter the named scope even if empty. Initialize the region once. The active native finalizer enters directly, without executing a transfer on its entry row. Emit children in order and transfer at fallthrough. Open native intervals only between reachable children. Its end stays on the fallthrough. Write the selected departure even on a resumesWaiting fallthrough. Its success chain can have residual work. Use resumeWaiting after that cleanup. */
 export function writeSequence(frame: mut<Frame>, source: Source, id: StatementRef, node: Sequence): void {
     design();
 }
