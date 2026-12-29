@@ -4,7 +4,7 @@ import { join, relative, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 
 const root = resolve(import.meta.dirname, "../..");
-const compiler = process.env.TSONIC_ROOT ?? join(root, "../tsonic");
+const compiler = process.env.TSONIC_ROOT ?? join(root, "../../../../compilers/shared");
 const moduleFile = join(compiler, "test/architecture/native-files.mjs");
 const { checkNativeFiles } = await import(pathToFileURL(moduleFile).href);
 

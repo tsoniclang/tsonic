@@ -7,8 +7,8 @@ import { tmpdir } from "node:os";
 import { basename, join } from "node:path";
 import { test } from "node:test";
 import { pathToFileURL } from "node:url";
-import { bootstrap } from "../../scripts/bootstrap.mjs";
-import { commandPackage, host, root } from "../../scripts/command-package.mjs";
+import { bootstrap } from "../../../build/bootstrap.mjs";
+import { commandPackage, host, root } from "../../../build/command-package.mjs";
 
 async function emit(out) {
     const { sources, links } = await commandPackage(false);
@@ -16,7 +16,7 @@ async function emit(out) {
     const fixture = await readFile(join(host, shared), "utf8");
     sources.set(shared, fixture.replaceAll('from "../../src/', 'from "../../frontend/'));
     const client = "test/cases/machine.tsonic.ts";
-    sources.set("backend/" + client, await readFile(join(root, client), "utf8"));
+    sources.set("backend/" + client, await readFile(join(root, "test/programs/cases/machine.tsonic.ts"), "utf8"));
     await bootstrap("build", sources, links, { ["src/backend/" + client]: ["fixtureProgram"] }, out);
     const manifest = JSON.parse(await readFile(join(out, "manifest.json"), "utf8"));
     const row = manifest.exports.find(item => item.name === "fixtureProgram");
@@ -41,7 +41,7 @@ async function project(stage, [files, ...lines]) {
     });
     assert.equal(reached.size, 41);
     for (const path of files.split(",")) {
-        await copyFile(join(root, "src/runtime", path), join(stage, basename(path)));
+        await copyFile(join(root, "runtime", path), join(stage, basename(path)));
     }
     await writeFile(join(stage, "Messages.cs"), lines.join("\n"));
     await writeFile(join(stage, "Machine.cs"), source);

@@ -2,7 +2,7 @@
 
 Read P0 slots, places and closed layouts through P24 `TypeContents`. JS chooses representation. Read ownership, finish, visibility and end effects even for native scalar storage.
 
-Numbers with an id such as J1 are in the [measurements](../../../docs/design/measurements.md).
+Numbers with an id such as J1 are in the [measurements](../measurements.md).
 
 ## 1. Files
 
@@ -144,7 +144,7 @@ A `Slice<float16>` can refer to either form without copying. A list taken from a
 
 For the other elements each `Slice<T>` sees one form of storage. A function that got both kinds took 1.0 ms where one kind took 0.5 to 0.6 ms (J2).
 
-Measured with Node 26.13.1, each case in a process of its own and the middle one of three runs (J1). Some of these arrays may not have been made at all, because Node saw that nobody keeps them. What has to be measured again is in the [measurements](../../../docs/design/measurements.md#3-not-measured).
+Measured with Node 26.13.1, each case in a process of its own and the middle one of three runs (J1). Some of these arrays may not have been made at all, because Node saw that nobody keeps them. What has to be measured again is in the [measurements](../measurements.md#3-not-measured).
 
 | Case | Array | Typed array |
 | --- | ---: | ---: |
@@ -260,7 +260,7 @@ For `Join` evaluate parts in order and concatenate their spellings. Empty
 input gives the empty string. Use unpadded decimal integers and lowercase
 truth values. Choose `showDouble`, `showSingle`, `showHalf` or `showBFloat`
 by the source format. Use the shortest rounding decimal and the fixed
-and exponent thresholds of [P0](../../../../tsonic/spec/current/lld/program/checked-program.md#results).
+and exponent thresholds of [P0](../../../shared/design/lld/program/checked-program.md#results).
 Preserve negative zero and spell nonfinite values exactly.
 
 ## 8. Library values

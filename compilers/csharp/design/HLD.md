@@ -1,7 +1,7 @@
 # C# target for Tsonic
 
-[Shared part 0](../../../tsonic/spec/current/lld/program/checked-program.md) defines meaning.
-[Shared part 24](../../../tsonic/spec/current/lld/24-native-targets.md) supplies target queries.
+[Shared part 0](../../shared/design/lld/program/checked-program.md) defines meaning.
+[Shared part 24](../../shared/design/lld/24-native-targets.md) supplies target queries.
 Other part numbers refer to this design.
 
 C# is output. A CLR value copy, safe context or collector root cannot
@@ -58,16 +58,16 @@ release rules. Report an incompatible boundary before emitting the project.
 | Path | Decision made there | Contract |
 | --- | --- | --- |
 | `command/` | Implement the shared Target, including settings, assembly freshness, output and package entry | [7. Command](lld/07-command.md) |
-| `libraries/` | Resolve the .NET assemblies, read their metadata, describe usable members and give links | [6. Libraries](lld/06-libraries.md) |
+| `reader/` | Resolve the .NET assemblies, read their metadata, describe usable members and give links | [6. Libraries](lld/06-libraries.md) |
 | Shared compiler | Publish checked rows, selection, storage proofs and control | Shared parts 0 and 24 |
 | `src/selection/` | Bind selected uses to CLR members and place native definitions | [1. Output](lld/01-output.md) |
 | `src/layout/` | Closed field and union layouts, storage, access to loans, runtime obligations | [2. Values](lld/02-values.md), [3. Loans and releases](lld/03-loans-and-releases.md) |
 | `src/emit/` | Write actions, in checked order, using the selected storage | [3](lld/03-loans-and-releases.md), [4. Functions](lld/04-functions.md), [5. Tasks, sequences and threads](lld/05-tasks-and-threads.md) |
 | `src/tree/` and `src/printer/` | Typed C# units and their text, escaping and source positions | [1](lld/01-output.md) |
-| `src/runtime/` | Target services used by emitted code, written in C# | [2](lld/02-values.md)–[5](lld/05-tasks-and-threads.md) |
+| `runtime/` | Target services used by emitted code, written in C# | [2](lld/02-values.md)–[5](lld/05-tasks-and-threads.md) |
 | `src/project/` | Generated entry and source set | [1](lld/01-output.md) |
 | `platform/` | The shared compiler's private host primitives for this target | [8. Tests](lld/08-tests.md) |
-| `test/` and `scripts/` | Structural checks, cases, package and native builds, comparisons | [8](lld/08-tests.md) |
+| `test/` and `build/` | Structural checks, cases, package and native builds, comparisons | [8](lld/08-tests.md) |
 
 Only `command` imports both `libraries` and `src`. Neither imports the other.
 No generated code calls the compiler. No compiler stage knows a library by
@@ -80,7 +80,7 @@ in the manifest. Regenerate after an input changes.
 
 ## 3. What is already decided when output begins
 
-Use the [shared writer contract](../../../tsonic/spec/current/lld/program/writers.md).
+Use the [shared writer contract](../../shared/design/lld/program/writers.md).
 Part 1 consumes a single selection including exported cleanup, driver
 demand and callable suppliers. The writer emits selected bodies, including
 structural copies with no source declaration. Parts 2–5 own CLR forms
@@ -162,7 +162,7 @@ on design parts are navigation. Part 1 owns the file inventory.
 Shared cases have one expected result and no target exemptions. Native
 behavior belongs in target cases. A complete target has no unfinished
 refusal, passes the self-build and packaging checks, and documents the
-scope and platform exclusions of [each library](../libraries.md).
+scope and platform exclusions of [each library](../docs/libraries.md).
 No test, binary, package or supported-hardware result is implied by this
 design.
 

@@ -143,7 +143,7 @@ test("native conversion captures code before text, uses the selected tags and pr
     assert.equal(failureDetail(errorFrom(denied)), null);
 });
 
-const { suspension } = await import(new URL("../test/cases/command/suspension.mjs", import.meta.resolve("@tsonic/host/build")));
+const { suspension } = await import(new URL("../../../cli/command/test/suspension.mjs", import.meta.resolve("@tsonic/host/build")));
 for (const { name, source, code, trace } of suspension) {
     test(name, () => {
         const cwd = project(source);

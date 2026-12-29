@@ -11,7 +11,7 @@ import { checkedProgram, compileFolder, write } from "../support/program.mjs";
 const blocks = pathOf(scratch("blocks"), "blocks.o"), optimized = ["-O3", "-Xlinker", blocks];
 assert.equal(limited("cc", ["-O2", "-c", "test/support/blocks.c", "-o", blocks]).code, 0);
 
-const { applications, printing, runApplication } = await import(new URL("../test/applications/run.mjs", import.meta.resolve("@tsonic/host/build")));
+const { applications, printing, runApplication } = await import(new URL("../../../tests/programs/applications/run.mjs", import.meta.resolve("@tsonic/host/build")));
 
 // The linked function of the shared printing declaration.
 function withPrint(files) {

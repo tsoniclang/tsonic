@@ -2,7 +2,7 @@
 
 The CLR trials below measure specific operations on a recorded host.
 They do not establish release performance. Use [part 8](lld/08-tests.md#6-cost)
-and the [shared package gates](../../../tsonic/spec/current/lld/details/package-gates.md#3-paired-costs)
+and the [shared package gates](../../shared/design/lld/details/package-gates.md#3-paired-costs)
 for each generated candidate.
 
 ## 1. How it was measured

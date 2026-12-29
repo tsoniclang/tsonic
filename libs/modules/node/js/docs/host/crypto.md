@@ -1,7 +1,7 @@
 ## node:crypto
 
 Use the same exports in node-js and node-native. The algorithms and
-limits are in [common §§1–8](../../../common/LLD-crypto.md).
+limits are in [common §§1–8](../../../../../common/design/LLD-crypto.md).
 
 ```ts
 export class Hash {
@@ -78,19 +78,19 @@ Use the installed clients below on both provider families.
 
 ### Files of crypto
 
-- `contract/cases/crypto/derive.out`, `contract/cases/crypto/derive.ts`
-- `contract/cases/crypto/digests.out`, `contract/cases/crypto/digests.ts`
-- `contract/cases/crypto/failures.out`, `contract/cases/crypto/failures.ts`
-- `contract/cases/crypto/incremental.out`, `contract/cases/crypto/incremental.ts`
-- `contract/cases/crypto/md5-abc.out`, `contract/cases/crypto/md5-abc.ts`
-- `contract/cases/crypto/md5-empty.out`, `contract/cases/crypto/md5-empty.ts`
-- `contract/cases/crypto/operations.out`, `contract/cases/crypto/operations.ts`
-- `contract/cases/crypto/random.out`, `contract/cases/crypto/random.ts`
-- `contract/cases/crypto/sha256/abc.out`, `contract/cases/crypto/sha256/abc.ts`
-- `contract/cases/crypto/sha256/bytes.out`, `contract/cases/crypto/sha256/bytes.ts`
-- `contract/cases/crypto/sha256/empty.out`, `contract/cases/crypto/sha256/empty.ts`
-- `contract/cases/crypto/state.out`, `contract/cases/crypto/state.ts`
-- `contract/cases/crypto/wrong-algorithm.out`, `contract/cases/crypto/wrong-algorithm.ts`
+- `../test/cases/crypto/derive.out`, `../test/cases/crypto/derive.ts`
+- `../test/cases/crypto/digests.out`, `../test/cases/crypto/digests.ts`
+- `../test/cases/crypto/failures.out`, `../test/cases/crypto/failures.ts`
+- `../test/cases/crypto/incremental.out`, `../test/cases/crypto/incremental.ts`
+- `../test/cases/crypto/md5-abc.out`, `../test/cases/crypto/md5-abc.ts`
+- `../test/cases/crypto/md5-empty.out`, `../test/cases/crypto/md5-empty.ts`
+- `../test/cases/crypto/operations.out`, `../test/cases/crypto/operations.ts`
+- `../test/cases/crypto/random.out`, `../test/cases/crypto/random.ts`
+- `../test/cases/crypto/sha256/abc.out`, `../test/cases/crypto/sha256/abc.ts`
+- `../test/cases/crypto/sha256/bytes.out`, `../test/cases/crypto/sha256/bytes.ts`
+- `../test/cases/crypto/sha256/empty.out`, `../test/cases/crypto/sha256/empty.ts`
+- `../test/cases/crypto/state.out`, `../test/cases/crypto/state.ts`
+- `../test/cases/crypto/wrong-algorithm.out`, `../test/cases/crypto/wrong-algorithm.ts`
 - `src/crypto.ts`
 - `src/crypto/random.ts`
 - `src/crypto/state.ts`

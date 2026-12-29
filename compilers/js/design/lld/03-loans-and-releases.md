@@ -181,7 +181,7 @@ Use the supplied group for tasks and sequences. A later promise delivery has its
 
 **Long chains.** `test/output/emit/releases/chains.test.mjs` exercises chains up to one million nodes
 with a hooked field at either end of the declaration order. The earlier measurements are recorded in
-[the measurement log](../../../docs/design/measurements.md#2-results).
+[the measurement log](../measurements.md#2-results).
 
 ## 10. What the platform releases by itself
 

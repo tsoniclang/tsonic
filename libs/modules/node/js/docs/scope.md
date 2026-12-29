@@ -1,6 +1,6 @@
 # Scope
 
-These are the implemented declarations. [The design](HLD.md) links the module contracts and explains exclusions.
+These are the implemented declarations. [The design](../design/HLD.md) links the module contracts and explains exclusions.
 
 [Network modules](scope/net.md) include DNS, TCP, UDP and HTTP.
 
@@ -357,7 +357,7 @@ Only the provider holds these handles. Applications use the public operations ab
 
 ## Boundary of the portable library
 
-The [excluded Node modules](HLD.md#excluded-node-modules) and the reasons for
+The [excluded Node modules](../design/HLD.md#excluded-node-modules) and the reasons for
 their exclusion are part of the common design. A platform-specific program
 can use its platform directly, including a native file for a prefix-only name.
 

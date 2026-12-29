@@ -175,7 +175,7 @@ Each folder holds at most 20 units directly, preferably 15. A source, native imp
         space.rs              a variable that Rust does not follow
       text/                 UTF-8 text
         text.rs               the form of a text, copies, comparison, extension in place
-    libraries/                reading crates and staging native package sources
+    reader/                reading crates and staging native package sources
       packages/
         memory/
           src/
@@ -187,7 +187,7 @@ Each folder holds at most 20 units directly, preferably 15. A source, native imp
           src/
             vector.rs         CPU vector operations
       bounds.ts               traits as bounds: Copy, Clone, Send, Fn, and the interfaces of a crate
-      bytes.ts                an input of the compiler. platform/backend/bytes.ts has the code for Rust.
+      bytes.ts                an input of the compiler. host/backend/bytes.ts has the code for Rust.
       bytes.mjs               the same function on Node
       cargo.ts                what cargo metadata gives: packages, versions, features, places
       describe.ts             the answer to the shared compiler
@@ -208,21 +208,8 @@ Each folder holds at most 20 units directly, preferably 15. A source, native imp
       workspace.rs            inherited Cargo fields and dependencies for the native probe
       tool.rs                 the same functions in the finished command
       signatures.ts           the form of a type of Rust in Tsonic
-    compiler/
+    build/                  building with the released compiler
       target.d.ts             the declarations of what src/index.ts exports, for a caller in JavaScript
-    platform/                 what the shared compiler leaves to the platform, for Rust (part 7, section 6)
-      bitcast.ts              exact word and float conversions through std::primitive
-      choice.ts               one of two values
-      core.ts                 failures of the compiler itself
-      input.ts                the bytes of a file
-      list.ts                 a list with rows
-      names.ts                numbers for texts
-      unicode.ts              building a text
-      utf8.ts                 a text from bytes
-      words.ts                a hash of two words
-      backend/                the modules that implement declarations of this backend
-        bytes.ts                an input of the compiler from the bytes of a file
-    scripts/                  building with the released compiler
       binaries.mjs            stage the native command and npm platform packages from the launcher table
       bootstrap.mjs           compiler bootstrap inputs and package roots
       build.mjs               builds dist
@@ -234,6 +221,18 @@ Each folder holds at most 20 units directly, preferably 15. A source, native imp
       target-sources.mjs      native build entry to the shared source inventory
       target.mjs              what the build of the shared compiler has to know about this package
       identifiers.mjs         writes the Rust identifier ranges for the pinned Unicode edition
+    host/                 what the shared compiler leaves to the platform, for Rust (part 7, section 6)
+      bitcast.ts              exact word and float conversions through std::primitive
+      choice.ts               one of two values
+      core.ts                 failures of the compiler itself
+      input.ts                the bytes of a file
+      list.ts                 a list with rows
+      names.ts                numbers for texts
+      unicode.ts              building a text
+      utf8.ts                 a text from bytes
+      words.ts                a hash of two words
+      backend/                the modules that implement declarations of this backend
+        bytes.ts                an input of the compiler from the bytes of a file
     command/
       build.ts                the build line for an application
       project.ts              check the Cargo target path and release profile
@@ -276,16 +275,16 @@ Each folder holds at most 20 units directly, preferably 15. A source, native imp
         selection.test.mjs
       runtime/
         runtime.test.mjs
-      cases/
-        cases.test.mjs
-        generated.test.mjs
       programs/
+        cases/
+          cases.test.mjs
+          generated.test.mjs
         entry.ts
         programs.test.mjs
         ticket.rs             hand-written provider for the checked Ticket trace
         ticket.test.mjs       selection through close on the validated hand program
         memory.test.mjs
-      libraries/
+      reader/
         libraries.test.mjs
         standard.test.mjs     Rust source and signature proof for the pinned standard methods
         client.mjs             installed Tsonic library client driver
@@ -334,8 +333,8 @@ The layers are tree, printer, layout, selection, emit and project. Import within
 | Folder | Reads of the shared compiler |
 | --- | --- |
 | `tree`, `printer` | base and platform, plus the typed carriers, actions, order values and predicates for machine instructions in part 10 |
-| `layout`, `selection`, `emit`, `project` | [Part 0](https://github.com/tsoniclang/tsonic/blob/31840d91e/spec/current/lld/program/checked-program.md) through [part 24, Files](https://github.com/tsoniclang/tsonic/blob/31840d91e/spec/current/lld/24-native-targets.md#1-files) |
-| `libraries` | `base`, `platform` |
+| `layout`, `selection`, `emit`, `project` | [Part 0](https://github.com/tsoniclang/tsonic/blob/main/compilers/shared/design/lld/program/checked-program.md) through [part 24, Files](https://github.com/tsoniclang/tsonic/blob/main/compilers/shared/design/lld/24-native-targets.md#1-files) |
+| `reader` | `base`, `platform` |
 | `command` | the shared command and its published inputs under part 24, the Rust API, selection and project, `libraries`, host files, paths and process |
 
 `src` and `libraries` do not know each other. `command` knows both.

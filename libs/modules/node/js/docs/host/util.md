@@ -112,7 +112,7 @@ export function parseArgs(config: ParseArgsOptionsConfig, args: Slice<string>): 
 
 ### Tests
 
-The installed programs under `contract/cases/util` cover argument parsing
+The installed programs under `../test/cases/util` cover argument parsing
 and defaults, environment input, typed inspection, numeric substitution,
 slices, styling, Unicode encoding and streaming decode. Test invalid option types, errors from strict argument parsing and import without side effects.
 
@@ -144,17 +144,17 @@ Test empty, short and exact subranges with an emoji and guards.
 
 ### Files of util
 
-- `contract/cases/util/relaxed.out`, `contract/cases/util/relaxed.ts`
-- `contract/cases/util/args.out`, `contract/cases/util/args.ts`
-- `contract/cases/util/defaults.out`, `contract/cases/util/defaults.ts`
-- `contract/cases/util/labels.out`, `contract/cases/util/labels.ts`
-- `contract/cases/util/legacy.out`, `contract/cases/util/legacy.ts`
-- `contract/cases/util/env.out`, `contract/cases/util/env.ts`
-- `contract/cases/util/format.out`, `contract/cases/util/format.ts`
-- `contract/cases/util/inspect.out`, `contract/cases/util/inspect.ts`
-- `contract/cases/util/records.out`, `contract/cases/util/records.ts`
-- `contract/cases/util/slices.out`, `contract/cases/util/slices.ts`
-- `contract/cases/util/text.out`, `contract/cases/util/text.ts`
+- `../test/cases/util/relaxed.out`, `../test/cases/util/relaxed.ts`
+- `../test/cases/util/args.out`, `../test/cases/util/args.ts`
+- `../test/cases/util/defaults.out`, `../test/cases/util/defaults.ts`
+- `../test/cases/util/labels.out`, `../test/cases/util/labels.ts`
+- `../test/cases/util/legacy.out`, `../test/cases/util/legacy.ts`
+- `../test/cases/util/env.out`, `../test/cases/util/env.ts`
+- `../test/cases/util/format.out`, `../test/cases/util/format.ts`
+- `../test/cases/util/inspect.out`, `../test/cases/util/inspect.ts`
+- `../test/cases/util/records.out`, `../test/cases/util/records.ts`
+- `../test/cases/util/slices.out`, `../test/cases/util/slices.ts`
+- `../test/cases/util/text.out`, `../test/cases/util/text.ts`
 - `src/util.ts`
 - `src/util/args.ts`
 - `src/util/format.ts`

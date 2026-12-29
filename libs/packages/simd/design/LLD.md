@@ -1,6 +1,6 @@
 # Processor and device vectors
 
-[Part 29](https://github.com/tsoniclang/tsonic/blob/main/spec/current/lld/target-access/29-simd.md)
+[Part 29](https://github.com/tsoniclang/tsonic/blob/main/compilers/shared/design/lld/target-access/29-simd.md)
 owns the public contract. The ordinary package `@tsonic/simd` exports
 Vector, Mask and nine whole-number functions from `src/index.ts`.
 A GPU kernel uses these same two types. CPU use requires no GPU or
@@ -127,7 +127,7 @@ of lane kinds. Preserve scalar rounding, faults and NaN handling.
 slice offsets and boundaries, an unchanged output after a failed store,
 wraparound, both mask directions, casts and order of reduction. Run
 `test/lanes.ts` with the
-[host memory check](https://github.com/tsoniclang/tsonic-mojo/blob/main/docs/design/lld/08-tests.md#memory-checks)
+[host memory check](https://github.com/tsoniclang/tsonic/blob/main/compilers/mojo/design/lld/08-tests.md#memory-checks)
 on Mojo as well. Linux checks masked loads at the end of an allocation
 with AddressSanitizer. macOS checks for leaks at exit.
 `test/lanes.ts` checks bit operations, shifts, both saturation directions,

@@ -3,8 +3,8 @@ import { cp, mkdir, writeFile } from "node:fs/promises";
 import { resolve } from "node:path";
 import { before, test } from "node:test";
 import { compileClient } from "@tsonic/host/build";
-import { accepted, collect, prepared } from "../../../scripts/project.mjs";
-import { target } from "../../../scripts/target.mjs";
+import { accepted, collect, prepared } from "../../../build/project.mjs";
+import { target } from "../../../build/target.mjs";
 
 const integers = ["int8", "int16", "int32", "int64", "uint8", "uint16", "uint32", "uint64"], floats = ["float32", "float64"];
 const both = ["Add", "Subtract", "Multiply", "Divide", "Remainder", "BitAnd", "BitOr", "BitXor", "ShiftLeft", "ShiftRight"];

@@ -1,4 +1,4 @@
-// Builds each case of contract/ as a package that has this library installed, runs it, and compares the output.
+// Builds each case of ../test/cases/ as a package that has this library installed, runs it, and compares the output.
 //   node test/support/run.mjs [PART…]
 // TSONIC_JS is the start file of another tsonic-js. Without it the installed command is used.
 import { withFetch } from "../network/fetch.mjs";
@@ -10,7 +10,7 @@ import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, symlinkSync,
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
-const root = join(dirname(fileURLToPath(import.meta.url)), "../.."), cases = join(root, "contract/cases"), parts = process.argv.slice(2);
+const root = join(dirname(fileURLToPath(import.meta.url)), "../.."), cases = join(root, "../test/cases"), parts = process.argv.slice(2);
 const { name: library } = JSON.parse(readFileSync(join(root, "package.json"), "utf8"));
 const command = process.env.TSONIC_JS === undefined ? ["tsonic", "build", "js"] : [process.execPath, resolve(process.env.TSONIC_JS), "build"];
 const inventory = readdirSync(cases, { recursive: true }).filter(name => name.endsWith(".ts")).sort();
@@ -120,7 +120,7 @@ console.log(`${names.length - failed.length} of ${names.length} cases passed`);
 process.exitCode = failed.length === 0 && names.length > 0 ? 0 : 1;
 
 if (clients && process.exitCode === 0) {
-    const reader = resolve(process.env.TSONIC_USES ?? join(root, "../../tsonic-js/test/support/uses.mjs"));
+    const reader = resolve(process.env.TSONIC_USES ?? join(root, "../../../../compilers/js/test/support/uses.mjs"));
     const { collectUses } = await import(pathToFileURL(reader));
     const { checkUses } = await import("../architecture/api/scope.mjs");
     checkUses(collectUses(root, clients));

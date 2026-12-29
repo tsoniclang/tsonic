@@ -6,7 +6,7 @@ import { Fact, Item, Library } from "./links";
 import { scalar } from "./signatures";
 
 // Safe inherent functions returning Self. Checked against expanded std and
-// fully qualified function item types in test/libraries/standard.test.mjs.
+// fully qualified function item types in test/reader/standard.test.mjs.
 const release = "1.98.1";
 const canonical = "core::io::error::Error";
 const exposed = "std::io::Error";

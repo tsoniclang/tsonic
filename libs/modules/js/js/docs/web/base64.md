@@ -15,5 +15,5 @@ the top of the byte range and both error paths.
 
 ### Files of base64
 
-- `contract/cases/base64/latin1.out`, `contract/cases/base64/latin1.ts`
+- `../test/cases/base64/latin1.out`, `../test/cases/base64/latin1.ts`
 - `src/base64.ts`

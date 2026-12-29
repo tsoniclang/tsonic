@@ -2,7 +2,7 @@
 
 ## 1. Package and conditions
 
-[Storage and addresses](https://github.com/tsoniclang/tsonic/blob/main/spec/current/lld/target-access/30-memory.md)
+[Storage and addresses](https://github.com/tsoniclang/tsonic/blob/main/compilers/shared/design/lld/target-access/30-memory.md)
 defines the two constructors, the element bound and the conditions on use.
 Keep the public signatures and conditions on the declarations in `src/index.ts`.
 Only Plain elements are admitted. The caller must write every element before
@@ -66,7 +66,7 @@ returns to core with the particular closed type and required layout.
 in temporary applications and runs the programs under `test/cases`.
 Programs in `test/refused` must give the stated diagnostics. Use both
 the optimized Mojo build and the
-[host memory check](https://github.com/tsoniclang/tsonic-mojo/blob/main/docs/design/lld/08-tests.md#memory-checks).
+[host memory check](https://github.com/tsoniclang/tsonic/blob/main/compilers/mojo/design/lld/08-tests.md#memory-checks).
 Preserve the empty and fixed storage cases from the original probes in
 `test/native/probe.rs` and `test/native/Probe.cs` in target verification. The Rust test also checks zero-sized
 elements and a layout that cannot fit. The C# test checks descriptor

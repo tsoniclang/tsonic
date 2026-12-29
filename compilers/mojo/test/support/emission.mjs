@@ -11,7 +11,7 @@ const [{ build, outcomeOf }, { projectOf, readCases, readFileOfCases }] = await 
 
 // Cases whose answers require Mojo's immediate cleanup of a waiting task or sequence.
 export async function localCases() {
-    const folder = new URL("../cases/", import.meta.url);
+    const folder = new URL("../programs/cases/", import.meta.url);
     const files = (await readdir(folder, { recursive: true })).filter(path => path.endsWith(".json")).sort();
     return (await Promise.all(files.map(path => readFileOfCases(folder, path.slice(0, -5).replaceAll("\\", "/"))))).flat();
 }

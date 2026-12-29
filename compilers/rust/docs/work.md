@@ -1,7 +1,7 @@
 # Rust completion plan
 
-Use the [coverage table](design/coverage.md) for language decisions and
-[part 1](design/lld/01-output.md) for source ownership. The checks below
+Use the [coverage table](../design/coverage.md) for language decisions and
+[part 1](../design/lld/01-output.md) for source ownership. The checks below
 use one frozen set of compiler, runtime and library revisions. Record each
 host, toolchain, command, case inventory and result separately. An earlier
 run provides no result for a changed input.
@@ -19,17 +19,17 @@ inspection. Execution of the complete inventory belongs to verification.
   origin case in `test/output/entry.test.mjs` and stored loan cases in
   `test/output/storage.test.mjs`. An opaque result with several loans
   uses their common lifetime. Finer per-field projection needs the shared
-  closed positions described in [part 3](design/lld/03-loans-and-releases.md#public-result-references).
-- `libraries/overloads.ts:6–26` describes callback retention and calls.
+  closed positions described in [part 3](../design/lld/03-loans-and-releases.md#public-result-references).
+- `reader/overloads.ts:6–26` describes callback retention and calls.
   Shared `signatures/inputs/external.ts:230–256` requires ownership for
   later calls. `command/links.ts` limits temporary adapters to calls
   during the operation. `src/selection/arguments.ts:138` checks native
-  traits for closed classes and functions. `libraries/native.ts:303`
+  traits for closed classes and functions. `reader/native.ts:303`
   substitutes field types and `command/links.ts` uses Field.restricted.
 - Shared attribute assembly checks unique C names and generic declarations.
   `src/emit/routine.ts:59` checks the ABI. The command test “private and
   public native C names are reserved before output” covers Rustdoc inputs.
-  See [part 2](design/lld/02-values.md#shared-inputs-and-current-limits)
+  See [part 2](../design/lld/02-values.md#shared-inputs-and-current-limits)
   for the limits of source inspection.
 - The published packages own their Rust implementations. See
   [library sources](libraries.md#cpu-vectors-memory-and-pointers).
@@ -37,11 +37,11 @@ inspection. Execution of the complete inventory belongs to verification.
 ## Remaining integration
 
 Review refusal sites when the shared specification changes. GPU imports
-have a permanent [target refusal](design/lld/09-kernels.md).
+have a permanent [target refusal](../design/lld/09-kernels.md).
 
 ## Verification
 
-Run the groups in [part 8](design/lld/08-tests.md) when the test hold ends.
+Run the groups in [part 8](../design/lld/08-tests.md) when the test hold ends.
 
 1. Build the API, runtime and command from a clean stage. Check layers,
    inventory, selection, output, native links and the command contract.
@@ -62,7 +62,7 @@ Run the groups in [part 8](design/lld/08-tests.md) when the test hold ends.
 
 ## Distribution
 
-Follow [part 7](design/lld/07-command.md) for the bootstrap, the locked
+Follow [part 7](../design/lld/07-command.md) for the bootstrap, the locked
 native generations and the npm packages. Compare generation outputs, peak
 memory and elapsed time. Verify notices, editor declarations, binaries,
 runtime lookup and a new client after installation on Linux x64 and macOS

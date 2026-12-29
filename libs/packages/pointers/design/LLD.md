@@ -1,6 +1,6 @@
 # Plain addresses and allocation
 
-[Storage and addresses](https://github.com/tsoniclang/tsonic/blob/main/spec/current/lld/target-access/30-memory.md)
+[Storage and addresses](https://github.com/tsoniclang/tsonic/blob/main/compilers/shared/design/lld/target-access/30-memory.md)
 defines the contracts, including the owner's last visible use.
 The three native providers expose addresses. JavaScript cannot
 represent the required address and lifetime contract.
@@ -113,7 +113,7 @@ returns an address and count without taking ownership.
 
 `../memory/test/run.mjs` builds installed clients from `test/cases` and
 `test/refused`. Apply the
-[host memory check](https://github.com/tsoniclang/tsonic-mojo/blob/main/docs/design/lld/08-tests.md#memory-checks)
+[host memory check](https://github.com/tsoniclang/tsonic/blob/main/compilers/mojo/design/lld/08-tests.md#memory-checks)
 and check refusal at import on JavaScript. A client allocator
 tracks every allocation and release, and
 two lists share a bounded arena. It keeps the current count in the first
@@ -150,7 +150,7 @@ The caller owns the device or driver, the mapping and its permissions.
 The pointers library can turn a supplied virtual address into a typed
 pointer. It can also lend access to a bounded region of that mapping.
 Neither operation establishes a mapping, changes page permissions or
-unmaps memory. Use the word operations in the [common design](../../common/LLD.md#volatile-words-and-thread-fences)
+unmaps memory. Use the word operations in the [common design](../../../common/design/LLD.md#volatile-words-and-thread-fences)
 only for devices that accept native byte order and those access widths.
 
 ### Address construction

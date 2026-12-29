@@ -247,7 +247,7 @@ Use the shared failure report of part 16 §5 throughout a program. Request its f
 
 Use that record as the type of an error. Every generated routine, handler, pending transfer, cancellation, listener and task answer must agree on the type. The generated fault module names the selected type and calls the checked factory. Do not copy a competing definition from the runtime or rewrite native source. A plain error has null detail. A host failure with no code still owns a detail. Reading that detail copies the immutable value and leaves the error unchanged. Transfer the complete report through handling and replacement. Text and place alone cannot reconstruct it.
 
-Use the ordinary reachable reader and [part 6 §13](lld/06-libraries.md#13-selected-archive-calls). Status interpretation stays in that reader. Only the checked failure.host operation constructs a host failure. No operation-specific symbol or status type belongs to this target.
+Use the ordinary reachable reader and [part 6 §13](lld/06a-boundaries.md#13-selected-archive-calls). Status interpretation stays in that reader. Only the checked failure.host operation constructs a host failure. No operation-specific symbol or status type belongs to this target.
 
 ## 21. Text path arguments and owned native handles (21)
 
@@ -262,7 +262,7 @@ the type once where it is defined. Read its methods from the same document
 and distinguish a read, a change and a consuming call. The latter transfers
 the receiver even on failure. Do not supply an implicit constructor, copy,
 field accessor, second close or separate handle table. Use the ordinary
-native call and the original source place. See [part 6 §14](lld/06-libraries.md#14-path-arguments-and-owned-handles).
+native call and the original source place. See [part 6 §14](lld/06a-boundaries.md#14-path-arguments-and-owned-handles).
 
 A new form in the reader is independent of proof that a call needs no
 acknowledgement. Preserve the existing condition and thread defaults
@@ -345,7 +345,7 @@ Mojo 1.3 declares this operation with no access to the origin. Its
 result retains the address space and origin. Therefore the conversion
 itself needs no claim of size, alignment or initialization, including
 at the end of storage. It grants no access. Each later operation still
-requires its own [part 30](https://github.com/tsoniclang/tsonic/blob/4ac2a7dd5/spec/current/lld/target-access/30-memory.md)
+requires its own [part 30](https://github.com/tsoniclang/tsonic/blob/main/compilers/shared/design/lld/target-access/30-memory.md)
 acknowledgement and facts for the new element type. Free only through
 the original allocation contract. Check a round trip, a changed
 element stride and conversion without access at the end of storage.
@@ -374,7 +374,7 @@ original storage, an empty suffix and both missing acknowledgements.
 ### 23.1. A call to the checked symbol
 
 Use a distinct selected archive binding for the reached external.
-Require the link verified under [part 6 §13](lld/06-libraries.md#13-selected-archive-calls).
+Require the link verified under [part 6 §13](lld/06a-boundaries.md#13-selected-archive-calls).
 A runtime operation and a named module binding cannot supply this call.
 Keep the shared declaration as the only authority for the symbol, result,
 input types and the count for each span. Require system ABI and a fixed

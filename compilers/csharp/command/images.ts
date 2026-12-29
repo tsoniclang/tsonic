@@ -6,7 +6,7 @@ import type { Output } from "@command/output/output";
 import type { ForeignLink } from "@source/external";
 import { realpathSync } from "node:fs";
 import { arch, platform } from "node:process";
-import { content } from "../libraries/packages/digest";
+import { content } from "../reader/packages/digest";
 
 function targetSystem(): string {
     if (platform() === "linux" && arch() === "x64") return "linux";

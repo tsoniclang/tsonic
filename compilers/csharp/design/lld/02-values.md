@@ -11,10 +11,10 @@ Layout determines size, shape, boxing, unions and views. The modules in src/emit
 
 | Folder | Files |
 | --- | --- |
-| `src/runtime/storage/` | `Capacity.cs` checks sizes. `Loan.cs` represents managed locations. `Handles.cs` implements public leases. |
-| `src/runtime/collections/` | `Arrays.cs`, `ManagedArrays.cs`, `Fixed.cs`, `List.cs`, `Items.cs`, `Slice.cs` and `TextArrays.cs` own element storage. |
-| `src/runtime/text/` | `Text.cs` owns text storage, `Format.cs` interpolation, `Boundary.cs` conversions and `Message.cs` failure text. |
-| `src/runtime/numbers/` | `Number.cs` implements numeric edges, `SmallFloat.cs` half formats, `NumberText.cs` numeric parts and `Scalar.cs` scalar conversions. |
+| `runtime/storage/` | `Capacity.cs` checks sizes. `Loan.cs` represents managed locations. `Handles.cs` implements public leases. |
+| `runtime/collections/` | `Arrays.cs`, `ManagedArrays.cs`, `Fixed.cs`, `List.cs`, `Items.cs`, `Slice.cs` and `TextArrays.cs` own element storage. |
+| `runtime/text/` | `Text.cs` owns text storage, `Format.cs` interpolation, `Boundary.cs` conversions and `Message.cs` failure text. |
+| `runtime/numbers/` | `Number.cs` implements numeric edges, `SmallFloat.cs` half formats, `NumberText.cs` numeric parts and `Scalar.cs` scalar conversions. |
 
 ## 2. The form of each type
 

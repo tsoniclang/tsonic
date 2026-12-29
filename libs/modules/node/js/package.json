@@ -8,8 +8,9 @@
     "node": ">=26.13.1"
   },
   "repository": {
+    "directory": "libs/modules/node/js",
     "type": "git",
-    "url": "git+https://github.com/tsoniclang/node-js.git"
+    "url": "git+https://github.com/tsoniclang/tsonic.git"
   },
   "files": [
     "src",

@@ -76,7 +76,7 @@ Tsonic separates `onError` and `emitError` from payload listeners.
 - Error payload as a generic `T`: `Error` is not `Clone`; the dedicated `onError`/`emitError` channel keeps Node's throwing semantics without a shared or borrowed error value.
 - Move-only payloads cannot supply each listener with a copy. Their owners provide concrete subscription methods.
 
-**Installed clients.** `contract/cases/events/` contains `dispatch.ts`, `errors.ts`,
+**Installed clients.** `../test/cases/events/` contains `dispatch.ts`, `errors.ts`,
 `life.ts`, `nested.ts`, `once-task.ts`, `order.ts`, `register.ts`, `release.ts`, `remove-during.ts`
 and `sequence.ts`.
 
@@ -200,16 +200,16 @@ inside the first. Only the next dispatch can reach that listener.
 
 ### Files of events
 
-- `contract/cases/events/life.out`, `contract/cases/events/life.ts`
-- `contract/cases/events/dispatch.out`, `contract/cases/events/dispatch.ts`
-- `contract/cases/events/errors.out`, `contract/cases/events/errors.ts`, `contract/cases/events/errors.warnings`
-- `contract/cases/events/nested.out`, `contract/cases/events/nested.ts`
-- `contract/cases/events/once-task.out`, `contract/cases/events/once-task.ts`
-- `contract/cases/events/order.out`, `contract/cases/events/order.ts`, `contract/cases/events/order.warnings`
-- `contract/cases/events/release.out`, `contract/cases/events/release.ts`
-- `contract/cases/events/remove-during.out`, `contract/cases/events/remove-during.ts`
-- `contract/cases/events/sequence.out`, `contract/cases/events/sequence.ts`
-- `contract/cases/events/register.out`, `contract/cases/events/register.ts`
+- `../test/cases/events/life.out`, `../test/cases/events/life.ts`
+- `../test/cases/events/dispatch.out`, `../test/cases/events/dispatch.ts`
+- `../test/cases/events/errors.out`, `../test/cases/events/errors.ts`, `../test/cases/events/errors.warnings`
+- `../test/cases/events/nested.out`, `../test/cases/events/nested.ts`
+- `../test/cases/events/once-task.out`, `../test/cases/events/once-task.ts`
+- `../test/cases/events/order.out`, `../test/cases/events/order.ts`, `../test/cases/events/order.warnings`
+- `../test/cases/events/release.out`, `../test/cases/events/release.ts`
+- `../test/cases/events/remove-during.out`, `../test/cases/events/remove-during.ts`
+- `../test/cases/events/sequence.out`, `../test/cases/events/sequence.ts`
+- `../test/cases/events/register.out`, `../test/cases/events/register.ts`
 - `src/events.ts`
 - `src/events/kept.mjs`, `src/events/warning.ts`
 - `src/events/transport.mjs`

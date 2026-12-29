@@ -1,9 +1,9 @@
 // Rust fields only. The shared command owns JSON escaping and array formatting.
 import { listed, quoted, texts } from "@command/output/json";
 import { rowAt, rowCount } from "@platform/list";
-import { edition, pinned } from "../libraries/cargo";
-import { version } from "../libraries/tool";
-import { Crate } from "../libraries/links";
+import { edition, pinned } from "../reader/cargo";
+import { version } from "../reader/tool";
+import { Crate } from "../reader/links";
 import { RustManifest } from "../src/project/manifest";
 
 export function manifestText(manifest: RustManifest, program: string, crates: Crate[]): string {

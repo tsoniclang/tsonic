@@ -256,7 +256,7 @@ the error.
 
 ### Tests
 
-The installed clients in `contract/cases/process/` are `env.ts`,
+The installed clients in `../test/cases/process/` are `env.ts`,
 `handles.ts`, `snapshots.ts`, `values.ts` and `warnings.ts`. `test/platform/process.mjs` supplies the identity,
 status and live host checks as installed clients. The test requirements include the
 following checks.
@@ -316,16 +316,16 @@ Reading the current mask uses the no-argument form, also in a worker.
 
 ### Files of process
 
-- `contract/cases/process/streams-release.out`, `contract/cases/process/streams-release.ts`
-- `contract/cases/process/warning-release.out`, `contract/cases/process/warning-release.ts`
-- `contract/cases/process/signal-release.out`, `contract/cases/process/signal-release.ts`
-- `contract/cases/process/env.out`, `contract/cases/process/env.ts`
-- `contract/cases/process/handles.out`, `contract/cases/process/handles.ts`
-- `contract/cases/process/pipes.out`, `contract/cases/process/pipes.ts`
-- `contract/cases/process/snapshots.out`, `contract/cases/process/snapshots.ts`
-- `contract/cases/process/values.out`, `contract/cases/process/values.ts`
-- `contract/cases/process/variables.out`, `contract/cases/process/variables.ts`
-- `contract/cases/process/warnings.out`, `contract/cases/process/warnings.ts`, `contract/cases/process/warnings.warnings`
+- `../test/cases/process/streams-release.out`, `../test/cases/process/streams-release.ts`
+- `../test/cases/process/warning-release.out`, `../test/cases/process/warning-release.ts`
+- `../test/cases/process/signal-release.out`, `../test/cases/process/signal-release.ts`
+- `../test/cases/process/env.out`, `../test/cases/process/env.ts`
+- `../test/cases/process/handles.out`, `../test/cases/process/handles.ts`
+- `../test/cases/process/pipes.out`, `../test/cases/process/pipes.ts`
+- `../test/cases/process/snapshots.out`, `../test/cases/process/snapshots.ts`
+- `../test/cases/process/values.out`, `../test/cases/process/values.ts`
+- `../test/cases/process/variables.out`, `../test/cases/process/variables.ts`
+- `../test/cases/process/warnings.out`, `../test/cases/process/warnings.ts`, `../test/cases/process/warnings.warnings`
 - `src/process/host.js`, `src/process/host.d.ts`, `src/process.ts`
 - `src/process/environment.ts`
 - `src/process/events.ts`

@@ -9,7 +9,7 @@ JavaScript is one of the [four targets in Tsonic 0.3.0](https://github.com/tsoni
 It implements CPU vectors one element at a time, checks GPU kernels and
 reports no devices. Raw pointers and allocators are unavailable.
 A reached dedicated start, join, pooled job, scope or condition operation reports
-`JS_PROVIDER`. See [the JavaScript thread contract](docs/design/lld/05-tasks-and-threads.md#checked-transfer-and-thread-providers).
+`JS_PROVIDER`. See [the JavaScript thread contract](design/lld/05-tasks-and-threads.md#checked-transfer-and-thread-providers).
 
 For Tsonic declarations backed by a native implementation, put
 [`attr(native({...}))`](docs/handbook/javascript-imports.md#declaring-a-native-operation-in-tsonic)
@@ -45,7 +45,7 @@ covers applications, libraries and workers.
 ## Build and test
 
 Place matching checkouts of [tsonic](https://github.com/tsoniclang/tsonic) and
-[libs](https://github.com/tsoniclang/libs) beside this repository.
+[libs](https://github.com/tsoniclang/tsonic/tree/main/libs) beside this repository.
 The tests use a C compiler named `cc`.
 
 ```sh
@@ -57,7 +57,7 @@ npm test
 ```
 
 See [rebuilding](docs/rebuild.md) for the self-build comparison and the
-[release design](https://github.com/tsoniclang/tsonic/blob/main/spec/current/lld/21-command.md#release-archives)
+[release design](https://github.com/tsoniclang/tsonic/blob/main/cli/command/design/21-command.md#release-archives)
 for the npm archive checks.
 
 ## License

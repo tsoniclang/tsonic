@@ -1,6 +1,6 @@
 # 4. Functions
 
-[Shared part 0](https://github.com/tsoniclang/tsonic/blob/31840d91e/spec/current/lld/program/checked-program.md) defines meaning. [Shared part 24](https://github.com/tsoniclang/tsonic/blob/31840d91e/spec/current/lld/24-native-targets.md) supplies target queries.
+[Shared part 0](https://github.com/tsoniclang/tsonic/blob/main/compilers/shared/design/lld/program/checked-program.md) defines meaning. [Shared part 24](https://github.com/tsoniclang/tsonic/blob/main/compilers/shared/design/lld/24-native-targets.md) supplies target queries.
 
 How a verified body becomes a function of Mojo: `src/emit` without the bodies that wait, which are in [part 5](05-tasks-and-threads.md). Loans and releases are in [part 3](03-loans-and-releases.md).
 

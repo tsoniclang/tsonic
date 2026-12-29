@@ -5,7 +5,7 @@ import { spawnSync } from "node:child_process";
 import { join, resolve } from "node:path";
 import { application } from "./project.mjs";
 
-const runtime = process.env.TSONIC_CSHARP_RUNTIME ?? resolve("src/runtime");
+const runtime = process.env.TSONIC_CSHARP_RUNTIME ?? resolve("runtime");
 const caller = new URL("Caller.cs",import.meta.url);
 const provider = readFileSync(new URL("CaseProvider.cs",import.meta.url),"utf8");
 const profile = out => [...out.runtime].sort().join("/") + (out.files.some(f=>f.path==="generated/Messages.cs") ? ":messages" : "");

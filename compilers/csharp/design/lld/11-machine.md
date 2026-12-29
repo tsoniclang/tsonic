@@ -1,7 +1,7 @@
 # 11. C# machine operations and selected services
 
-Use the [writer interface](../../../../tsonic/spec/current/lld/program/writers.md#types-and-instructions)
-and [part 26](../../../../tsonic/spec/current/lld/26-public-contracts.md).
+Use the [writer interface](../../../shared/design/lld/program/writers.md#types-and-instructions)
+and [part 26](../../../shared/design/lld/26-public-contracts.md).
 Dispatch an intrinsic only through `MachineTarget`. Feed it
 the selected closed type, prepared operands in Taken order, source site,
 result destination, and the selected end and clone where applicable.
@@ -177,7 +177,7 @@ contract. For other delivery protocols the author must describe the
 pending positions. Storage facts grant neither Send nor Sync.
 
 [Part 5a](05a-executor-boundary.md) specifies hidden arguments and job
-preparation. `libraries/conditions.ts` carries condition evidence to the
+preparation. `reader/conditions.ts` carries condition evidence to the
 reader. Preserve identity even when two methods share an ABI.
 
 ## 5. Package boundary
@@ -185,7 +185,7 @@ reader. Preserve identity even when two methods share an ABI.
 Imported methods, classes, cursors, structural fields and constants use
 ordinary checked bodies. Keep carrier operations distinct from package
 calls even when the caller and method share the same spelling.
-Compare package programs under [paired costs](../../../../tsonic/spec/current/lld/details/package-gates.md#3-paired-costs).
+Compare package programs under [paired costs](../../../shared/design/lld/details/package-gates.md#3-paired-costs).
 Record allocations, object counts and elapsed time. Require a median
 ratio of at most 1.10 for each moved class or explicit review of the
 regression. Fixture results alone establish no speed claim.

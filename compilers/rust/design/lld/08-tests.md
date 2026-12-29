@@ -47,12 +47,12 @@ Exercise the cursor with a match at an empty boundary and a native iterator. Che
 | `support/adapter.mjs` | entries of a checked program and links of the shared tests | expected results |
 | `support/boundary` | native operations used by shared cases, as Rust, and their links | outcomes |
 | `support/build.mjs` | `cargo` and `rustc` with the limits of section 7, one target folder for each group | |
-| `libraries/libraries.test.mjs` | native signature reader, exact type dependencies of converted signatures, independent path parameters and failure facts of standard rename, Cargo projects and configuration | installed client programs |
-| `libraries/client.mjs` | the importable driver of section 8 | the client sources and expected answers |
+| `reader/libraries.test.mjs` | native signature reader, exact type dependencies of converted signatures, independent path parameters and failure facts of standard rename, Cargo projects and configuration | installed client programs |
+| `reader/client.mjs` | the importable driver of section 8 | the client sources and expected answers |
 | `command/cli.mjs` | stage the bootstrap once per process or use the supplied one. Run matching commands with the native executable when supplied | programs and expected output |
 | `command/command.test.mjs`, `command/manifest.test.mjs` | commands, setup and packages from part 7 §7, real rename over an existing file and a missing source | staging |
 | `support/emission.mjs` | client arguments, invocation and result observation for called cases | accepted entry selection |
-| Shared `scripts/handbook.mjs` | examples of the handbook on this target | the examples |
+| Shared `build/handbook.mjs` | examples of the handbook on this target | the examples |
 | `support/heap.rs` | the allocator of the tests: counts blocks and bytes, and fails at a wrong size | |
 | `support/join.mjs` | many cases as one crate | |
 | `support/miri.mjs` | runs a program in Miri with one of its models | |
@@ -120,7 +120,7 @@ their first step and while a loan is used only by a finalizer in the
 Rust programs group. Also cover a worker whose last background task
 starts another. Call a Rust export without a selected executor.
 
-**Evidence for the backend.** Apply [part 12, Evidence for a rule, a form and a target](https://github.com/tsoniclang/tsonic/blob/31840d91e/spec/current/lld/12-cases.md#evidence-for-a-rule-a-form-and-a-target). Observe the actual result, effect or located refusal against the independent expectation. Use the same rule for any exception.
+**Evidence for the backend.** Apply [part 12, Evidence for a rule, a form and a target](https://github.com/tsoniclang/tsonic/blob/main/compilers/shared/design/lld/12-cases.md#evidence-for-a-rule-a-form-and-a-target). Observe the actual result, effect or located refusal against the independent expectation. Use the same rule for any exception.
 
 ## 4. Native runs
 
@@ -222,7 +222,7 @@ Execute each Bound per part 0, including test builds.
 
 Compare release output with handwritten Rust using the same algorithm, input, checks and observable result. For `counted` and `removals` use the two-buffer ordered map on both sides. An unordered table omits the required insertion order. For `nested` start and wait for a public task on both sides. Measure frame sizes before that adapter.
 
-Apply [shared part 12, Cost on each target](https://github.com/tsoniclang/tsonic/blob/31840d91e/spec/current/lld/12-cases.md#cost-on-each-target). Keep its 1.1 default, including for full, early, delegated and recursive iteration. Rust timing exceptions follow.
+Apply [shared part 12, Cost on each target](https://github.com/tsoniclang/tsonic/blob/main/compilers/shared/design/lld/12-cases.md#cost-on-each-target). Keep its 1.1 default, including for full, early, delegated and recursive iteration. Rust timing exceptions follow.
 
 - `words` at 1.25. The loop compares row and name. Shared permits a direct read of name. The current row still needs its checked text claim and release. Handwritten Rust compares a borrowed string.
 - `joined` at 1.5. Each element claims and releases a Text. The Rust client stores borrowed slices.
@@ -284,12 +284,12 @@ Run each release check inside an outer job with a memory limit of at most 8 GB, 
 
 ## 8. Clients of installed libraries
 
-The library runner supplies a fresh folder with `src/main.ts`. Import `runClient(folder, provider, options = [])` from `test/libraries/client.mjs`. Install the provider package files and prepared runtime into this client. Use the installed Cargo package name and path. Create the client manifests and lock offline. As in the shared handbook client, use only the command’s exact missing-feature request for this installed path. Each retry must add a new feature of this crate offline. Preserve every other failure. Give each case its own binary even in a shared Cargo target directory. Invoke the Rust command, Cargo and the program asynchronously so a server in the library runner can answer during another case. The ordinary optimized run uses release. `memoryCheck()` requests both Miri models with identical observations.
+The library runner supplies a fresh folder with `src/main.ts`. Import `runClient(folder, provider, options = [])` from `test/reader/client.mjs`. Install the provider package files and prepared runtime into this client. Use the installed Cargo package name and path. Create the client manifests and lock offline. As in the shared handbook client, use only the command’s exact missing-feature request for this installed path. Each retry must add a new feature of this crate offline. Preserve every other failure. Give each case its own binary even in a shared Cargo target directory. Invoke the Rust command, Cargo and the program asynchronously so a server in the library runner can answer during another case. The ordinary optimized run uses release. `memoryCheck()` requests both Miri models with identical observations.
 Return `ok`, `code`, `output` and `errors`. A native run also returns `command`, the argument vector for repeating this case in its own folder. On a build failure use `ok: false`, `code: "build"` and the failing status in `buildCode`. Preserve both streams. Timeout, signal or a failed interpreter check fails the test. The client, servers and expected results belong to the library.
 
 ## 9. Handbook examples
 
-The shared compiler owns the handbook. Run `scripts/handbook.mjs --target=rust`. Its `scripts/handbook-native.mjs` driver uses the selected Rust command and Cargo to build the clients.
+The shared compiler owns the handbook. Run `build/handbook.mjs --target=rust`. Its `build/handbook-native.mjs` driver uses the selected Rust command and Cargo to build the clients.
 
 ## 10. Combinations and lifetimes
 
@@ -392,7 +392,7 @@ Inspect an unsafe declaration with a source premise and a safe declaration with 
 
 ### Common reports and file services
 
-In test/libraries/libraries.test.mjs distinguish the io conversion on aliases, explicit results and future completion from ordinary Display. In the service build check the installed private dependency and selected export list. Refuse a different package with a matching name, a changed factory signature or stored field, and an application requesting an unapproved service. Check native code zero and absence separately, repeated inspection and cleanup replacement. Exercise exact stat widths, empty and multi-entry directory results, invalid flags and ranges, rejected take followed by release, stale generations and competing claims. Require the approved source sites to agree with the shared register.
+In test/reader/libraries.test.mjs distinguish the io conversion on aliases, explicit results and future completion from ordinary Display. In the service build check the installed private dependency and selected export list. Refuse a different package with a matching name, a changed factory signature or stored field, and an application requesting an unapproved service. Check native code zero and absence separately, repeated inspection and cleanup replacement. Exercise exact stat widths, empty and multi-entry directory results, invalid flags and ranges, rejected take followed by release, stale generations and competing claims. Require the approved source sites to agree with the shared register.
 
 ## Installed reader contract
 

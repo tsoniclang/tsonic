@@ -2,7 +2,7 @@
 import { join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 
-const root = process.env.TSONIC_ROOT ?? resolve(import.meta.dirname, "../../../../tsonic");
+const root = process.env.TSONIC_ROOT ?? resolve(import.meta.dirname, "../../../../compilers/shared");
 const shared = file => import(pathToFileURL(join(root, "test/cases/generated/forms", file)));
 const { compareForms } = await shared("programs.mjs");
 const { sequences } = await shared("values.mjs");

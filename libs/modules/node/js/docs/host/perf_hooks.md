@@ -10,12 +10,12 @@ Check repeated enable and disable, reset, empty and populated histograms, invali
 
 ### Files of perf_hooks
 
-- `contract/cases/perf_hooks/history.out`, `contract/cases/perf_hooks/history.ts`
-- `contract/cases/perf_hooks/loop.out`, `contract/cases/perf_hooks/loop.ts`
-- `contract/cases/perf_hooks/marks.out`, `contract/cases/perf_hooks/marks.ts`
-- `contract/cases/perf_hooks/measures.out`, `contract/cases/perf_hooks/measures.ts`
-- `contract/cases/perf_hooks/observer.out`, `contract/cases/perf_hooks/observer.ts`
-- `contract/cases/perf_hooks/records.out`, `contract/cases/perf_hooks/records.ts`
-- `contract/cases/perf_hooks/sampling.out`, `contract/cases/perf_hooks/sampling.ts`
+- `../test/cases/perf_hooks/history.out`, `../test/cases/perf_hooks/history.ts`
+- `../test/cases/perf_hooks/loop.out`, `../test/cases/perf_hooks/loop.ts`
+- `../test/cases/perf_hooks/marks.out`, `../test/cases/perf_hooks/marks.ts`
+- `../test/cases/perf_hooks/measures.out`, `../test/cases/perf_hooks/measures.ts`
+- `../test/cases/perf_hooks/observer.out`, `../test/cases/perf_hooks/observer.ts`
+- `../test/cases/perf_hooks/records.out`, `../test/cases/perf_hooks/records.ts`
+- `../test/cases/perf_hooks/sampling.out`, `../test/cases/perf_hooks/sampling.ts`
 - `src/perf_hooks/host.js`, `src/perf_hooks/host.d.ts`, `src/perf_hooks.ts`
 - `src/perf_hooks/records.ts`

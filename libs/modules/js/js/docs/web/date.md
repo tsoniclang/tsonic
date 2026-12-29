@@ -57,7 +57,7 @@ millisecond value outside the supported range fails with `ERR_OUT_OF_RANGE`.
 `Date.UTC` and `Date.parse` reject nonexistent dates and times with `null`
 so callers can detect invalid input. `Date.parse` requires an explicit
 zone for a time so the result is independent of the local zone. See
-[the UTC rules](../design.md#5-date).
+[the UTC rules](../../design/LLD.md#5-date).
 Local getters use the native local-time offset at that instant, including DST
 transitions and platform-local historical zones; `getTimezoneOffset()` returns
 minutes west of UTC (positive west, negative east). Because the host timezone
@@ -141,13 +141,13 @@ negative carries, literal early years and both range boundaries.
 
 ### Files of date
 
-- `contract/cases/date/constructors.out`, `contract/cases/date/constructors.ts`
-- `contract/cases/date/fraction.out`, `contract/cases/date/fraction.ts`
-- `contract/cases/date/host-date.out`, `contract/cases/date/host-date.ts`
-- `contract/cases/date/limits.out`, `contract/cases/date/limits.ts`
-- `contract/cases/date/overloads.out`, `contract/cases/date/overloads.ts`
-- `contract/cases/date/parts.out`, `contract/cases/date/parts.ts`
-- `contract/cases/date/text.out`, `contract/cases/date/text.ts`
+- `../test/cases/date/constructors.out`, `../test/cases/date/constructors.ts`
+- `../test/cases/date/fraction.out`, `../test/cases/date/fraction.ts`
+- `../test/cases/date/host-date.out`, `../test/cases/date/host-date.ts`
+- `../test/cases/date/limits.out`, `../test/cases/date/limits.ts`
+- `../test/cases/date/overloads.out`, `../test/cases/date/overloads.ts`
+- `../test/cases/date/parts.out`, `../test/cases/date/parts.ts`
+- `../test/cases/date/text.out`, `../test/cases/date/text.ts`
 - `src/date/clock.js`, `src/date/clock.d.ts`, `src/date.ts`
 - `src/date/calendar.ts`
 - `src/date/iso.ts`

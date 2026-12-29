@@ -3,8 +3,8 @@
 Each fixture is a small Tsonic adaptation of one upstream operation. The inputs below define its scope. Run the examples and bounded comparisons from the frontend repository with a built JavaScript checkout.
 
 ```sh
-node test/comparisons/run.mjs check CURRENT libraries
-node test/comparisons/run.mjs check CURRENT libraries/ms
+node tests/programs/comparisons/run.mjs check CURRENT libraries
+node tests/programs/comparisons/run.mjs check CURRENT libraries/ms
 ```
 
 The project clients compare the generated program’s results with independently calculated expectations. The command verifies those expectations against the recorded upstream results before it compiles the projects. The run needs no downloaded library or network connection.

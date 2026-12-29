@@ -20,14 +20,14 @@ async function compiled(api, directory) {
 
 await build({
     ...target,
-    types: new URL("../compiler/target.d.ts", import.meta.url),
+    types: new URL("target.d.ts", import.meta.url),
     async assemble(directory) {
         const runtime = join(directory, "runtime");
         await mkdir(runtime, { recursive: true });
         for (const [name, file] of await runtimeFiles()) await copyFile(file, join(runtime, name));
         const api = await import(pathToFileURL(join(directory, "index.js")));
         // The output contains the frontend, whose repository has its own notice.
-        await copyFile(new URL("../spec/LICENSE.md", import.meta.resolve("@tsonic/host/build")), join(directory, "LICENSE-tsonic.md"));
+        await copyFile(new URL("../LICENSE.md", import.meta.resolve("@tsonic/host/build")), join(directory, "LICENSE-tsonic.md"));
         await compiled(api, directory);
     },
 });

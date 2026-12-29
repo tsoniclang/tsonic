@@ -62,7 +62,7 @@ for (const worker of [false, true]) {
     });
 }
 
-const { shutdown } = await import(new URL("../test/cases/command/shutdown.mjs", import.meta.resolve("@tsonic/host/build")));
+const { shutdown } = await import(new URL("../../../cli/command/test/shutdown.mjs", import.meta.resolve("@tsonic/host/build")));
 
 for (const { name, source, trace, code, error } of shutdown) {
     test("entry and background failure on Node: " + name, () => {

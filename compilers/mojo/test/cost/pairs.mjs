@@ -8,7 +8,7 @@ import { compileFolder, write } from "../support/program.mjs";
 const rounds = 15;
 
 export function pair(group) {
-    const source = new URL("../test/cost/" + group + ".ts", import.meta.resolve("@tsonic/host/build"));
+    const source = new URL("../../../tests/cost/" + group + ".ts", import.meta.resolve("@tsonic/host/build"));
     const folder = scratch("pair"), controls = pathOf("test/cost", group);
     cpSync(source, pathOf(folder, "main.ts"));
     for (const name of readdirSync(controls)) {

@@ -108,14 +108,14 @@ be a public layout. For wider shapes compose fixed pieces or individual lanes
 if the shared operation admits an exact implementation. Special instructions
 require the corresponding provider and the specified feature contract.
 
-The provider in `libs/simd` stores each closed Packed value
+The provider in `libs/packages/simd` stores each closed Packed value
 in a generated inline array of the scalar type. The CLR type parameter
 supplies the storage layout. The constructor and each instance call take
 the unsigned width as their final argument. Zero lanes have an empty
 marker and perform no accesses. A wider value uses a managed array
 when it exceeds the inline budget of part 2. Keep immutable backing
 private. A physical copy shares it and a write produces a new value.
-Instruction selection belongs to the SIMD package in libs/simd/docs/design.md.
+Instruction selection belongs to the SIMD package in libs/packages/simd/design/LLD.md.
 Use the same ABI for direct Vector128, Vector256 and Vector512 arithmetic
 on matching inline shapes, multiple blocks, scalar tails and scalar fallback.
 Preserve the source arithmetic of Half and Bfloat16, including conversion

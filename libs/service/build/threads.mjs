@@ -34,7 +34,7 @@ export function threadRules(roots) {
         for (const name of names) {
             const [source, operation] = owner(module, name);
             if (!modules.has(source)) {
-                const url = new URL("../common/contracts/" + source + ".json", import.meta.url);
+                const url = new URL("../../common/contracts/" + source + ".json", import.meta.url);
                 modules.set(source, JSON.parse(readFileSync(url, "utf8")));
             }
             const thread = modules.get(source)[operation]?.thread;

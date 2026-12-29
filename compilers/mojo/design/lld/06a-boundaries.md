@@ -104,7 +104,7 @@ separate limit checks of §6.
 
 ## 15. Foreign calls
 
-Apply [part 14 §4](https://github.com/tsoniclang/tsonic/blob/31840d91e/spec/current/lld/14-descriptions.md#foreign-calls)
+Apply [part 14 §4](https://github.com/tsoniclang/tsonic/blob/main/compilers/shared/design/lld/14-descriptions.md#foreign-calls)
 at the declaration and again at the selected link. An installed module
 uses its defining type, overload, calling convention and origins from
 §§3–7 and 14. A typed native provider uses §8. A direct C call needs
@@ -147,10 +147,10 @@ A fixed arity at the source alone does not prove this convention.
 
 ### Evidence and remaining cases
 
-- `test/libraries/libraries.test.mjs` lines 26–38, 91, 151 and
+- `test/reader/libraries.test.mjs` lines 26–38, 91, 151 and
   381–423 cover unknown obligations, omission reasons, writes on
   failure, defaults, nested types and accepted and rejected span origins.
-- `test/libraries/native-fields.test.mjs` lines 17–82, 129, 163 and
+- `test/reader/native-fields.test.mjs` lines 17–82, 129, 163 and
   216 cover provider fields and type arguments, alias identity,
   alignment, origin selection and destruction of nullable owners.
 - These are module and provider cases. They do not establish a general
@@ -288,7 +288,7 @@ Mojo 1.3 declares this operation with no access to the origin. Its
 result retains the address space and origin. Therefore the conversion
 itself needs no claim of size, alignment or initialization, including
 at the end of storage. It grants no access. Each later operation still
-requires its own [part 30](https://github.com/tsoniclang/tsonic/blob/31840d91e/spec/current/lld/target-access/30-memory.md)
+requires its own [part 30](https://github.com/tsoniclang/tsonic/blob/main/compilers/shared/design/lld/target-access/30-memory.md)
 acknowledgement and facts for the new element type. Free only through
 the original allocation contract. Check a round trip, a changed
 element stride and conversion without access at the end of storage.

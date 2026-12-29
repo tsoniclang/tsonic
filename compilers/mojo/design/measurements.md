@@ -7,7 +7,7 @@ What was run and measured with Mojo. The other parts refer to the ids.
 - Use Mojo 1.3.0 (build 421b1046).
 - The machine runs Linux x64 with 24 logical processors. The probe reruns used one or two logical processors, up to 12 GiB of memory and no swap. Section 4 gives the conditions for the client builds.
 - Times without a unit are nanoseconds per operation at `-O3`. Other work ran on the same machine. Small differences in these samples do not establish an advantage.
-- The [probes](../../test/cost/probes) are small hand-written programs. They test particular operations in isolation. P35 uses the backend and the current runtime.
+- The [probes](../test/cost/probes) are small hand-written programs. They test particular operations in isolation. P35 uses the backend and the current runtime.
 - To run P8 from the repository root use `mojo build -O3 test/cost/probes/values/P8.mojo -o .temp/p8` and `.temp/p8`. For other probes substitute the source in its subject folder. For an address or thread check use `-O1 --sanitize address` or `-O1 --sanitize thread`.
 - For P12 and P13, generate the source with `python3 test/cost/probes/build/P12.py c 800 > .temp/probe.mojo` or `python3 test/cost/probes/build/P13.py 2500 > .temp/probe.mojo`. Run `/usr/bin/time -f '%e s %M KiB' mojo build -O3 .temp/probe.mojo -o .temp/probe`. The code size is the first column of `size .temp/probe`. Each compile time is one sample.
 
@@ -77,7 +77,7 @@ Mojo source excluding the runtime grew from 11,220 lines (464,003 bytes) to 12,3
 
 ## 5. CPU vectors
 
-The [SIMD comparison](https://github.com/tsoniclang/libs/blob/main/simd/docs/design.md#checks)
+The [SIMD comparison](https://github.com/tsoniclang/tsonic/blob/main/libs/packages/simd/design/LLD.md#checks)
 pairs each operation with handwritten Mojo. The Linux x64 run used
 Mojo 1.3.0. After one warmup, take the minimum of 15 measurements
 for each side. Times below are milliseconds per batch. The ratio

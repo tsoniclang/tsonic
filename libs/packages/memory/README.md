@@ -26,4 +26,4 @@ relocating the storage. JavaScript may initialize the storage. Never rely
 on the initial contents. If filling fails the container can be dropped.
 
 When elements own resources, use an ordinary list and call `reserve` and `add`.
-[Design and checks](https://github.com/tsoniclang/libs/blob/main/memory/docs/design.md)
+[Design and checks](https://github.com/tsoniclang/tsonic/blob/main/libs/packages/memory/design/LLD.md)

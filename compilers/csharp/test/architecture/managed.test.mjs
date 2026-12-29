@@ -1,7 +1,7 @@
 import test from "node:test";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
-import { host, root } from "../../scripts/command-package.mjs";
+import { host, root } from "../../build/command-package.mjs";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { decisions, verifyDecisions, pending, shrink, inspectManaged, inspectOutput, remaining } from "./managed.mjs";

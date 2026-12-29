@@ -95,7 +95,7 @@ chooses it for the target when it builds the generated program.
 
 ## 4. Representation and checks
 
-The package sources in `libs/simd` own the contract. The root exports
+The package sources in `libs/packages/simd` own the contract. The root exports
 the two types and the whole-number operations from `src/whole.ts`. The implementation in `src/vector.ts` owns the checks and
 the order of the reductions. The private `Packed` value and operations
 carry their `native` contracts in `src/vector.ts`. They receive a checked

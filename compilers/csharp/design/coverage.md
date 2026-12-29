@@ -1,6 +1,6 @@
 # C# and the shared specification
 
-This table maps the [shared specification](../../../tsonic/spec/current/lld/README.md)
+This table maps the [shared specification](../../shared/design/lld/README.md)
 to the [target design](HLD.md). Tsonic 0.3.0 includes JavaScript, Mojo,
 C# and Rust. The rows below state the C# requirements and limits.
 Shared language checks apply to all targets. A native operation also
@@ -37,7 +37,7 @@ for a required operation is a compiler defect. A pending case fails the run.
 | 13 Modules | File selection, import names, headers, re-exports, access, reach and package rules | [6](lld/06-libraries.md), [7](lld/07-command.md). Use shared npm discovery and project references for native dependencies, inspect reached native files, check package grouping and output isolation. |
 | 14 Descriptions | Declared facts for operations and types, native obligations, omissions and preconditions | [6](lld/06-libraries.md) and [10](lld/10-target-access.md). Check the condition on the selected interface method independently of the implementation. Inspect real metadata. Verify selected overload and assembly, implicit uses, callbacks, spans, options, tuples and records of outputs. |
 | 15 Iteration and async | Indexed traversal, sequences, async entry, background transfer and ordinary cursor calls | [4](lld/04-functions.md), [5](lld/05-tasks-and-threads.md). Check early close, step failure, nested tasks and item lifetime. |
-| 16 Libraries | `js:`, `node:`, ordinary providers, ambient resolution and export limits | [Libraries](../libraries.md). Compare both scopes, direct and ambient clients, JSON as a package and deliberate platform differences. |
+| 16 Libraries | `js:`, `node:`, ordinary providers, ambient resolution and export limits | [Libraries](../docs/libraries.md). Compare both scopes, direct and ambient clients, JSON as a package and deliberate platform differences. |
 | 17 Arrays | Extents, bounds, growable and fixed storage, parts, exchange, spread and split | [2](lld/02-values.md), [6](lld/06-libraries.md). Test capacity, mixed ownership, bounds and visible array identity. A full native block still needs conversion. |
 | 18 Text and collections | Primitive text, Join and scalar traversal | [2](lld/02-values.md) and [4](lld/04-functions.md). Check supplementary scalars and calls into ordinary library bodies. |
 | 19 Regular expressions | Literal expansion before publication | [4](lld/04-functions.md). Emit ordinary constants and selected calls. |
@@ -47,11 +47,11 @@ for a required operation is a compiler defect. A pending case fails the run.
 | 23 Code | Checked construction, generated function and origin, bound names | [4](lld/04-functions.md). Use reached closed bodies. Exercise generated JSON readers. No runtime compiler. |
 | 24 Native targets | Selection, demand, calls, outside suppliers, placement, lifetime, release, ownership, public names and refusal queries | [1](lld/01-output.md)–[6](lld/06-libraries.md). Validate their use at real native boundaries. No duplicated semantic analysis. |
 | 25 Kernels | GPU package import refused during resolution | [9](lld/09-kernels.md). Refuse reached device execution in a published program at the first selected use. |
-| [26 Public contracts](../../../tsonic/spec/current/lld/26-public-contracts.md) | Copy requests, projection origins, effects and machine actions | [3](lld/03-loans-and-releases.md), [5a](lld/05a-executor-boundary.md), [11](lld/11-machine.md). Check structural copies, typed orders, executor propagation and storage ends. |
-| [27 Attributes](../../../tsonic/spec/current/lld/target-access/27-attributes.md) | The frontend binds the subject and checks marker arguments. | [Part 10](lld/10-target-access.md) maps supported metadata to C# declarations. |
-| [28 Access](../../../tsonic/spec/current/lld/target-access/28-access.md) | Acknowledgement applies to one access. | [Part 10](lld/10-target-access.md) follows the published bound and restores the comparison under `--test`. |
-| [29 SIMD](../../../tsonic/spec/current/lld/target-access/29-simd.md) | Vector and mask operations preserve lane order. | [Part 10](lld/10-target-access.md) defines storage and CPU operations for closed shapes. |
-| [30 Memory](../../../tsonic/spec/current/lld/target-access/30-memory.md) | Unfilled storage and raw addresses have separate contracts. | [Part 10](lld/10-target-access.md) requires native storage and an allocator that outlives its users. |
+| [26 Public contracts](../../shared/design/lld/26-public-contracts.md) | Copy requests, projection origins, effects and machine actions | [3](lld/03-loans-and-releases.md), [5a](lld/05a-executor-boundary.md), [11](lld/11-machine.md). Check structural copies, typed orders, executor propagation and storage ends. |
+| [27 Attributes](../../shared/design/lld/target-access/27-attributes.md) | The frontend binds the subject and checks marker arguments. | [Part 10](lld/10-target-access.md) maps supported metadata to C# declarations. |
+| [28 Access](../../shared/design/lld/target-access/28-access.md) | Acknowledgement applies to one access. | [Part 10](lld/10-target-access.md) follows the published bound and restores the comparison under `--test`. |
+| [29 SIMD](../../shared/design/lld/target-access/29-simd.md) | Vector and mask operations preserve lane order. | [Part 10](lld/10-target-access.md) defines storage and CPU operations for closed shapes. |
+| [30 Memory](../../shared/design/lld/target-access/30-memory.md) | Unfilled storage and raw addresses have separate contracts. | [Part 10](lld/10-target-access.md) requires native storage and an allocator that outlives its users. |
 
 ## Shared decisions
 
@@ -68,7 +68,7 @@ for a required operation is a compiler defect. A pending case fails the run.
   supported subset and separate validation against the SDK. Do not guess
   at a binding the metadata cannot establish.
 * Shared part 15 specifies immediate close on C#, Mojo and Rust. See the
-  [decision record](../decisions.md) for project rules and release checks.
+  [decision record](../docs/decisions.md) for project rules and release checks.
 
 ## Calling a Tsonic library from C#
 

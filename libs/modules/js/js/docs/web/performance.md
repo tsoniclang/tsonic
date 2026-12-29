@@ -12,10 +12,10 @@ Check negative times, missing marks, detail, snapshot independence, clearing, fi
 
 ### Files of performance
 
-- `contract/cases/performance/release.out`, `contract/cases/performance/release.ts`
-- `contract/cases/performance/validation.out`, `contract/cases/performance/validation.ts`
-- `contract/cases/performance/observer-list.out`, `contract/cases/performance/observer-list.ts`
-- `contract/cases/performance/records.out`, `contract/cases/performance/records.ts`
-- `contract/cases/performance/resume.out`, `contract/cases/performance/resume.ts`
-- `contract/cases/performance/timeline.out`, `contract/cases/performance/timeline.ts`
+- `../test/cases/performance/release.out`, `../test/cases/performance/release.ts`
+- `../test/cases/performance/validation.out`, `../test/cases/performance/validation.ts`
+- `../test/cases/performance/observer-list.out`, `../test/cases/performance/observer-list.ts`
+- `../test/cases/performance/records.out`, `../test/cases/performance/records.ts`
+- `../test/cases/performance/resume.out`, `../test/cases/performance/resume.ts`
+- `../test/cases/performance/timeline.out`, `../test/cases/performance/timeline.ts`
 - `src/performance/host.js`, `src/performance/host.d.ts`, `src/performance.ts`

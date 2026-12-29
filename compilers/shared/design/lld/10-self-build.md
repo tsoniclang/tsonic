@@ -11,7 +11,7 @@ with NativeAOT. Rust 1.98 builds the Rust command with Cargo.
 The npm [launcher](../../../../cli/command/design/21-command.md#12-installation-with-npm) remains a script.
 The compiler's build route does not select the target of a user's program.
 
-The [C# compiler project](https://github.com/tsoniclang/tsonic-csharp/blob/main/docs/design/lld/01-output.md#3-names-and-source-locations)
+The [C# compiler project](https://github.com/tsoniclang/tsonic/blob/main/compilers/csharp/design/lld/01-output.md#3-names-and-source-locations)
 groups generated methods by module. It disables the trim, AOT and
 single-file analyzers and retains the IL checks at publication.
 
@@ -62,7 +62,7 @@ No stage of the compiler knows about the self build. There is no option and no b
 | `test/program/entry/sources.test.mjs` | the compiler of `dist` accepts its own sources, and refuses one changed expression in them at its place | |
 | `tests/handbook/handbook.mjs` | selects examples and drivers, checks outcomes and diagnostics | platform build commands |
 | `tests/handbook/handbook-native.mjs` | shared Tsonic caller for native targets, local C# and Rust projects, builds and execution | selecting examples or expected outcomes |
-| `test/comparisons/compilers.mjs`, registered by `test/comparisons/catalog.mjs` | the two projects `compilers/frontend` and `compilers/backend` of the comparison ([cases](12-cases.md), section 6) | have a list of files of its own |
+| `tests/programs/comparisons/compilers.mjs`, registered by `tests/programs/comparisons/catalog.mjs` | the two projects `compilers/frontend` and `compilers/backend` of the comparison ([cases](12-cases.md), section 6) | have a list of files of its own |
 
 The path of a compiler file follows the [module map](README.md#compiler-modules). A move preserves the order of roots, including those not reached from the host interface. The build uses the full path below `src` as the module name. Imports of the compiler by the command and a target use the same path after `@`, without the extension.
 
@@ -128,7 +128,7 @@ Use the [whole project catalog](12-cases.md#6-whole-projects) to measure the cur
 
 The handbook describes the entire language, including the forms it shares with TypeScript. `docs/handbook/README.md` alone lists the groups and pages and orders them for the web site. The handbook runner reads the pages below the subject folders. Each sample keeps its page path. The same folder limits apply to handbook pages and tests.
 
-A page teaches one feature. It starts with the simplest use, describes the complete rule and shows how it works with other features. A mistake and its correction show what the diagnostic means. Where TypeScript differs, the page explains the difference. YAML front matter gives the `title`, a `description` of one or two sentences and `spec`, a list of paths relative to `spec/current`. The first heading in the body is a section. Aim for 60 to 200 lines and four to ten examples. Split a longer subject. Reference pages can be longer.
+A page teaches one feature. It starts with the simplest use, describes the complete rule and shows how it works with other features. A mistake and its correction show what the diagnostic means. Where TypeScript differs, the page explains the difference. YAML front matter gives the `title`, a `description` of one or two sentences and `spec`, a list of paths relative to `docs/language`. The first heading in the body is a section. Aim for 60 to 200 lines and four to ten examples. Split a longer subject. Reference pages can be longer.
 
 ### Examples
 
@@ -152,7 +152,7 @@ For a command example, the outcome is a `sh` block with the same `{project="shop
 
 `tests/handbook/handbook.mjs` checks a page, a folder or the whole handbook. `--target=js` is the default. `--target=mojo` uses the Mojo driver. `--target=csharp` and `--target=rust` use the same `tests/handbook/handbook-native.mjs` driver with the selected compiler. Each run reports the number of examples checked, the number for other targets alone, commands run and failures. The JavaScript run checks the printed diagnostics and `--write` updates them. All runs check the codes in order. A `ts sketch` fence is allowed only when the text explains why the example cannot be checked. Shell commands and native examples run where possible. Every page shows its own files, including those of packages it supplies for a command example.
 
-An example sees only imported libraries. For each target suffix `JS`, `MOJO`, `CSHARP` or `RUST`, read `TSONIC_NODE_<suffix>` and `TSONIC_GLOBALS_<suffix>`. The defaults are `libs/node-js` and `libs/globals-js` for JavaScript, `libs/node-native` and `libs/globals-native` for C#, Rust and Mojo. The other packages in `libs` use `TSONIC_JSON`, `TSONIC_GPU`, `TSONIC_SIMD`, `TSONIC_MEMORY` and `TSONIC_POINTERS`. By default, a package uses the corresponding lowercase folder, for example `libs/simd`. A GPU import brings its SIMD dependency too. Check [target coverage](../../../../docs/handbook/reference/targets.md#which-features-can-i-use) before selecting a provider. Report a missing library by name. No downloaded code is needed.
+An example sees only imported libraries. For each target suffix `JS`, `MOJO`, `CSHARP` or `RUST`, read `TSONIC_NODE_<suffix>` and `TSONIC_GLOBALS_<suffix>`. The defaults are `libs/modules/node/js` and `libs/modules/js/js` for JavaScript, `libs/modules/node/native` and `libs/modules/js/native` for C#, Rust and Mojo. The other packages in `libs` use `TSONIC_JSON`, `TSONIC_GPU`, `TSONIC_SIMD`, `TSONIC_MEMORY` and `TSONIC_POINTERS`. By default, a package uses the corresponding lowercase folder, for example `libs/packages/simd`. A GPU import brings its SIMD dependency too. Check [target coverage](../../../../docs/handbook/reference/targets.md#which-features-can-i-use) before selecting a provider. Report a missing library by name. No downloaded code is needed.
 
 For C# and Rust the driver uses the corresponding `TSONIC_CSHARP_COMMAND` or
 `TSONIC_RUST_COMMAND`. Set `TSONIC_CSHARP_RUNTIME` for the bootstrap command and
@@ -168,7 +168,7 @@ Each JavaScript call runs in a new process. For native targets, put the calls of
 
 ### Coverage
 
-Every name of the closed list in [Language](../../../../docs/language/LANGUAGE.md) and every diagnostic code has an explanation in the handbook. `test/handbook/coverage.json` maps each form in “Every form” and each refused form to a page. A test compares the entries with the language description and checks that their pages exist. The web site checks the navigation, links, search entries and redirects from old chapter addresses.
+Every name of the closed list in [Language](../../../../docs/language/LANGUAGE.md) and every diagnostic code has an explanation in the handbook. `tests/handbook/coverage.json` maps each form in “Every form” and each refused form to a page. A test compares the entries with the language description and checks that their pages exist. The web site checks the navigation, links, search entries and redirects from old chapter addresses.
 
 ## Regression checks
 

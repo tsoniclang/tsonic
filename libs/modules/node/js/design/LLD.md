@@ -8,7 +8,7 @@
 | `node-cil` | .NET, NativeAOT | `System.IO` and the other libraries of .NET | later |
 | `node-mojo` | Mojo | native modules and the system libraries | Linux x86-64 |
 
-The rules of the language for such libraries are in [part 16 of the design of the compiler](https://github.com/tsoniclang/tsonic/blob/main/spec/current/lld/16-our-libraries.md). A missing installed `node:` library is LINK07 on every target. See the [module inventory](HLD.md).
+The rules of the language for such libraries are in [part 16 of the design of the compiler](https://github.com/tsoniclang/tsonic/blob/main/compilers/shared/design/lld/16-our-libraries.md). A missing installed `node:` library is LINK07 on every target. See the [module inventory](HLD.md).
 
 ## 1. The form is common, the code is not
 
@@ -41,39 +41,39 @@ Use the JavaScript reader. Allow failure and reentry on the program thread. Own 
 
 | Layer | Module | Owns | May import | Folders | Public entries | Part | Tests |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| values | assert | Assertions and expected failures | — | `src` | `src/assert.ts` | `docs/host/assert.md` | `contract/cases/assert` |
-| values | buffer | Byte text conversion and encoding names | — | `src`, `src/buffer`, `src/text` | `src/buffer.ts` | `docs/io/buffer.md` | `contract/cases/buffer` |
-| values | dns | Name lookup and DNS records | — | `src`, `src/dns` | `src/dns.ts` | `docs/net/dns.md` | `contract/cases/dns` |
-| values | os | Host information and constant records | — | `src`, `src/os` | `src/os.ts` | `docs/host/os.md` | `contract/cases/os` |
-| values | path | Platform, POSIX and Windows paths | — | `src`, `src/path` | `src/path.ts`, `src/path/posix.ts`, `src/path/win32.ts` | `docs/host/path.md` | `contract/cases/path` |
-| values | string_decoder | Incremental decoding of byte chunks | buffer | `src` | `src/string_decoder.ts` | `docs/io/string_decoder.md` | `contract/cases/string_decoder` |
-| delivery | timers | Delays and asynchronous ticks | events | `src`, `src/timers` | `src/timers/promises.ts` | `docs/io/timers.md` | `contract/cases/timers` |
-| delivery | events | Subscriptions, waiter notifications and listener failures | — | `src`, `src/events` | `src/events.ts` | `docs/io/events.md` | `contract/cases/events` |
-| delivery | stream | Byte flow, backpressure and stream shutdown | events, string_decoder | `src`, `src/stream`, `src/stream/transform` | `src/stream.ts`, `src/stream/consumers.ts` | `docs/io/stream.md` | `contract/cases/stream` |
-| services | process | Environment, process state and standard streams | events, stream | `src`, `src/process` | `src/process.ts` | `docs/host/process.md` | `contract/cases/process` |
-| services | child_process | Child options, process launch and termination | events, process, stream, string_decoder | `src`, `src/child_process` | `src/child_process.ts` | `docs/host/child_process.md` | `contract/cases/child_process` |
-| services | worker_threads | Worker lifetime and message transfer | events, process, stream | `src`, `src/worker_threads` | `src/worker_threads.ts` | `docs/host/worker_threads.md` | `contract/cases/worker_threads` |
-| services | tty | Terminal detection and mode queries | process | `src` | `src/tty.ts` | `docs/io/tty.md` | `contract/cases/tty` |
-| services | fs | Files, directories, watchers and open handles | events, stream | `src`, `src/fs` | `src/fs.ts`, `src/fs/promises.ts` | `docs/io/fs.md` | `contract/cases/fs` |
-| services | readline | Line editing, questions and prompt lifetime | events, stream | `src`, `src/readline` | `src/readline.ts` | `docs/io/readline.md` | `contract/cases/readline` |
-| services | util | Formatting, parsing and inspection | events, process | `src`, `src/util` | `src/util.ts` | `docs/host/util.md` | `contract/cases/util` |
-| services | console | Console formatting, groups and output | process, stream, util | `src`, `src/console` | `src/console.ts` | `docs/host/console.md` | `contract/cases/console` |
-| services | perf_hooks | Loop utilization and delay histograms | events | `src`, `src/perf_hooks` | `src/perf_hooks.ts` | `docs/host/perf_hooks.md` | `contract/cases/perf_hooks` |
-| services | crypto | Digests, derivation and random operations | buffer | `src`, `src/crypto` | `src/crypto.ts` | `docs/host/crypto.md` | `contract/cases/crypto` |
-| services | zlib | Compression and decompression | events, stream | `src`, `src/zlib` | `src/zlib.ts` | `docs/io/zlib.md` | `contract/cases/zlib` |
-| services | url | File, domain, legacy URL and HTTP conversions | events | `src`, `src/url` | `src/url.ts` | `docs/host/url.md` | `contract/cases/url` |
-| services | querystring | Legacy query parsing and serialization | — | `src`, `src/querystring` | `src/querystring.ts` | `docs/host/querystring.md` | `contract/cases/querystring` |
-| network | net | Socket addresses, TCP and local sockets | events, stream | `src`, `src/net` | `src/net.ts` | `docs/net/net.md` | `contract/cases/net` |
-| network | dgram | Datagram sockets and multicast | buffer, events, net | `src`, `src/dgram` | `src/dgram.ts` | `docs/net/dgram.md` | `contract/cases/dgram` |
-| network | http | HTTP requests, responses and servers | events, net, stream, string_decoder | `src`, `src/http`, `src/network` | `src/http.ts` | `docs/net/http.md` | `contract/cases/http` |
-| network | http2 | HTTP/2 sessions and streams | events, http, net, stream, string_decoder | `src`, `src/http2` | `src/http2.ts` | `docs/net/http2.md` | `contract/cases/http2` |
-| tests | architecture | Source structure and callback retention | support | `test/architecture` | — | `docs/design.md` | `test/architecture` |
-| tests | api | Public signatures and checked client uses | — | `test/architecture/api` | — | `docs/design.md` | `test/architecture/api` |
-| tests | support | Installed builds and parsing helpers | api, peers, platform | `test/support` | — | `docs/design.md` | `test/support` |
-| tests | platform | Installed host clients, generated controls and child fixtures | — | `test/platform` | — | `docs/design.md` | `test/platform` |
-| tests | peers | DNS and HTTP peers | — | `test/network` | — | `docs/design.md` | `test/network` |
-| tests | native | Native event ordering and resource lifetime | child_process, dgram, events, fs, http, http2, net, process, readline, stream, timers, worker_threads, zlib | `test/native` | — | `docs/design.md` | `test/native` |
-| tests | cost | Paired measurements | — | `test/cost` | — | `docs/design.md` | `test/cost` |
+| values | assert | Assertions and expected failures | — | `src` | `src/assert.ts` | `docs/host/assert.md` | `../test/cases/assert` |
+| values | buffer | Byte text conversion and encoding names | — | `src`, `src/buffer`, `src/text` | `src/buffer.ts` | `docs/io/buffer.md` | `../test/cases/buffer` |
+| values | dns | Name lookup and DNS records | — | `src`, `src/dns` | `src/dns.ts` | `docs/net/dns.md` | `../test/cases/dns` |
+| values | os | Host information and constant records | — | `src`, `src/os` | `src/os.ts` | `docs/host/os.md` | `../test/cases/os` |
+| values | path | Platform, POSIX and Windows paths | — | `src`, `src/path` | `src/path.ts`, `src/path/posix.ts`, `src/path/win32.ts` | `docs/host/path.md` | `../test/cases/path` |
+| values | string_decoder | Incremental decoding of byte chunks | buffer | `src` | `src/string_decoder.ts` | `docs/io/string_decoder.md` | `../test/cases/string_decoder` |
+| delivery | timers | Delays and asynchronous ticks | events | `src`, `src/timers` | `src/timers/promises.ts` | `docs/io/timers.md` | `../test/cases/timers` |
+| delivery | events | Subscriptions, waiter notifications and listener failures | — | `src`, `src/events` | `src/events.ts` | `docs/io/events.md` | `../test/cases/events` |
+| delivery | stream | Byte flow, backpressure and stream shutdown | events, string_decoder | `src`, `src/stream`, `src/stream/transform` | `src/stream.ts`, `src/stream/consumers.ts` | `docs/io/stream.md` | `../test/cases/stream` |
+| services | process | Environment, process state and standard streams | events, stream | `src`, `src/process` | `src/process.ts` | `docs/host/process.md` | `../test/cases/process` |
+| services | child_process | Child options, process launch and termination | events, process, stream, string_decoder | `src`, `src/child_process` | `src/child_process.ts` | `docs/host/child_process.md` | `../test/cases/child_process` |
+| services | worker_threads | Worker lifetime and message transfer | events, process, stream | `src`, `src/worker_threads` | `src/worker_threads.ts` | `docs/host/worker_threads.md` | `../test/cases/worker_threads` |
+| services | tty | Terminal detection and mode queries | process | `src` | `src/tty.ts` | `docs/io/tty.md` | `../test/cases/tty` |
+| services | fs | Files, directories, watchers and open handles | events, stream | `src`, `src/fs` | `src/fs.ts`, `src/fs/promises.ts` | `docs/io/fs.md` | `../test/cases/fs` |
+| services | readline | Line editing, questions and prompt lifetime | events, stream | `src`, `src/readline` | `src/readline.ts` | `docs/io/readline.md` | `../test/cases/readline` |
+| services | util | Formatting, parsing and inspection | events, process | `src`, `src/util` | `src/util.ts` | `docs/host/util.md` | `../test/cases/util` |
+| services | console | Console formatting, groups and output | process, stream, util | `src`, `src/console` | `src/console.ts` | `docs/host/console.md` | `../test/cases/console` |
+| services | perf_hooks | Loop utilization and delay histograms | events | `src`, `src/perf_hooks` | `src/perf_hooks.ts` | `docs/host/perf_hooks.md` | `../test/cases/perf_hooks` |
+| services | crypto | Digests, derivation and random operations | buffer | `src`, `src/crypto` | `src/crypto.ts` | `docs/host/crypto.md` | `../test/cases/crypto` |
+| services | zlib | Compression and decompression | events, stream | `src`, `src/zlib` | `src/zlib.ts` | `docs/io/zlib.md` | `../test/cases/zlib` |
+| services | url | File, domain, legacy URL and HTTP conversions | events | `src`, `src/url` | `src/url.ts` | `docs/host/url.md` | `../test/cases/url` |
+| services | querystring | Legacy query parsing and serialization | — | `src`, `src/querystring` | `src/querystring.ts` | `docs/host/querystring.md` | `../test/cases/querystring` |
+| network | net | Socket addresses, TCP and local sockets | events, stream | `src`, `src/net` | `src/net.ts` | `docs/net/net.md` | `../test/cases/net` |
+| network | dgram | Datagram sockets and multicast | buffer, events, net | `src`, `src/dgram` | `src/dgram.ts` | `docs/net/dgram.md` | `../test/cases/dgram` |
+| network | http | HTTP requests, responses and servers | events, net, stream, string_decoder | `src`, `src/http`, `src/network` | `src/http.ts` | `docs/net/http.md` | `../test/cases/http` |
+| network | http2 | HTTP/2 sessions and streams | events, http, net, stream, string_decoder | `src`, `src/http2` | `src/http2.ts` | `docs/net/http2.md` | `../test/cases/http2` |
+| tests | architecture | Source structure and callback retention | support | `test/architecture` | — | `design/LLD.md` | `test/architecture` |
+| tests | api | Public signatures and checked client uses | — | `test/architecture/api` | — | `design/LLD.md` | `test/architecture/api` |
+| tests | support | Installed builds and parsing helpers | api, peers, platform | `test/support` | — | `design/LLD.md` | `test/support` |
+| tests | platform | Installed host clients, generated controls and child fixtures | — | `test/platform` | — | `design/LLD.md` | `test/platform` |
+| tests | peers | DNS and HTTP peers | — | `test/network` | — | `design/LLD.md` | `test/network` |
+| tests | native | Native event ordering and resource lifetime | child_process, dgram, events, fs, http, http2, net, process, readline, stream, timers, worker_threads, zlib | `test/native` | — | `design/LLD.md` | `test/native` |
+| tests | cost | Paired measurements | — | `test/cost` | — | `design/LLD.md` | `test/cost` |
 
 ### Structure check
 
@@ -112,7 +112,7 @@ every folder a subject. Reject `internal`, `misc`, `common` and
 in `test/support`. Group three units starting with one word under a
 folder named for that word and omit it from the unit names. Keep
 tests below `test` in their subject folders. The installed clients
-stand under `contract/cases`. Their module name matches the map.
+stand under `../test/cases`. Their module name matches the map.
 
 Only the public module folder `src` has a higher limit, 28 units.
 The import name of each public Node module determines its path.
@@ -285,7 +285,7 @@ Record reasons through 1.50. Track larger ratios as defects except for
 the documented JavaScript event dispatch and JSON reading limits.
 The JavaScript JSON reading cases have a limit of 3.0 because the typed
 reader checks duplicate names and integer spellings that the native
-parser discards. See the [JSON comparison](https://github.com/tsoniclang/libs/blob/main/json/docs/design.md#paired-measurements).
+parser discards. See the [JSON comparison](https://github.com/tsoniclang/tsonic/blob/main/libs/packages/json/design/LLD.md#paired-measurements).
 These measurements are separate from the ordinary use and signature tests.
 
 Copy the same file as a whole and in chunks. Verify the output bytes.
@@ -312,7 +312,7 @@ The handwritten Node server gives the bytes to `end` and returns.
 
 ### Contract checks
 
-1. **Cases.** A case is a program that prints, with its expected output beside it. Module test lists are required scenarios. The executable programs are under `contract/cases`.
+1. **Cases.** A case is a program that prints, with its expected output beside it. Module test lists are required scenarios. The executable programs are under `../test/cases`.
 2. A case makes its files in a new folder below a folder that it is given, and leaves nothing behind.
 3. A case does not print what differs between systems: absolute paths, times, sizes of memory.
 4. Each signature requires a case for the ordinary way, for the empty or largest input, and for each error that the scope names.
@@ -344,7 +344,7 @@ installed clients. They supply no credit for a public declaration.
   datagram waits and HTTP/2 handshakes.
 - `test/native/http.mjs` checks timeout, abort and close delivery on
   HTTP servers, messages, responses and requests. It verifies the pinned
-  [HTTP token rule](net/http.md).
+  [HTTP token rule](../docs/net/http.md).
 - `test/native/streams.mjs` checks pending writes and ends, direct file opens,
   watcher cleanup, transport error selection and refusal of an unknown codec.
 - `test/platform/fs.ts` checks on Linux that a file opened before or after
@@ -385,7 +385,7 @@ Check the generated and on-disk names together. Each client name must be
 unique. Reject unknown names in a focused run. Every selected client must
 pass all checks on the chosen provider.
 
-| Additional installed clients under `contract/cases` | Checks |
+| Additional installed clients under `../test/cases` | Checks |
 | --- | --- |
 | `child_process/overloads.ts`, `worker_threads/limits.ts` | Spawn, completion, worker options, parent communication and transfer |
 | `crypto/operations.ts`, `util/records.ts` | Overloaded calls, byte and text results, option records |
@@ -590,7 +590,7 @@ Only test/architecture/structure.mjs imports the shared libs test/architecture/j
 
 ## Explicit JavaScript operations
 
-Apply [the shared host boundary](../../common/LLD.md#explicit-javascript-operations)
+Apply [the shared host boundary](../../../../common/design/LLD.md#explicit-javascript-operations)
 to every module below src. Import each host file explicitly and ship its
 ordinary declaration. Each module page lists the files. Check retained
 callbacks from the declaration to their implementation and final release.

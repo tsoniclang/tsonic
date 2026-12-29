@@ -61,19 +61,19 @@ and is omitted. `console.clear` has no terminal-independent platform operation.
 diagnostic probes, not portable output. Format-string substitution (`%s`,
 `%d`) is omitted. Callers build text before writing.
 
-**Tests.** `contract/cases/console/lines.ts` covers text and newlines.
+**Tests.** `../test/cases/console/lines.ts` covers text and newlines.
 `operations.ts` checks variadic output, groups, counters, assertions and both
 channels. Check both group forms with and without labels. `timing.ts` checks
 default and named timers and the trace prefix with and without a message.
 
 ### Files of console
 
-- `contract/cases/console/lines.out`, `contract/cases/console/lines.ts`
-- `contract/cases/console/operations.err`, `contract/cases/console/operations.out`, `contract/cases/console/operations.ts`
-- `contract/cases/console/timing.out`, `contract/cases/console/timing.ts`
+- `../test/cases/console/lines.out`, `../test/cases/console/lines.ts`
+- `../test/cases/console/operations.err`, `../test/cases/console/operations.out`, `../test/cases/console/operations.ts`
+- `../test/cases/console/timing.out`, `../test/cases/console/timing.ts`
 - `src/console/output.js`, `src/console/output.d.ts`, `src/console.ts`
-- `contract/cases/console/calc.out`, `contract/cases/console/calc.ts`
-- `contract/cases/console/csv.out`, `contract/cases/console/csv.ts`
-- `contract/cases/console/history.out`, `contract/cases/console/history.ts`
-- `contract/cases/console/pipeline.out`, `contract/cases/console/pipeline.ts`
-- `contract/cases/console/repository.out`, `contract/cases/console/repository.ts`
+- `../test/cases/console/calc.out`, `../test/cases/console/calc.ts`
+- `../test/cases/console/csv.out`, `../test/cases/console/csv.ts`
+- `../test/cases/console/history.out`, `../test/cases/console/history.ts`
+- `../test/cases/console/pipeline.out`, `../test/cases/console/pipeline.ts`
+- `../test/cases/console/repository.out`, `../test/cases/console/repository.ts`

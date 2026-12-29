@@ -1,11 +1,11 @@
-// Writes `src/runtime/text/unicode.mojo` from the tables of the shared compiler:
-//   node scripts/unicode.mjs
+// Writes `runtime/text/unicode.mojo` from the tables of the shared compiler:
+//   node build/unicode.mjs
 // A character is three bytes with seven bits each, so every table is a text of ASCII in static memory, and a search reads it in place.
 import { writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 
 const { unicode, version } = await import(new URL("../scripts/unicode.mjs", import.meta.resolve("@tsonic/host/build")));
-export const file = fileURLToPath(new URL("../src/runtime/text/unicode.mojo", import.meta.url));
+export const file = fileURLToPath(new URL("../runtime/text/unicode.mojo", import.meta.url));
 
 const three = code => String.fromCharCode(code >> 14, code >> 7 & 127, code & 127);
 const ranges = rows => rows.map(([first, last]) => three(first) + three(last)).join("");
@@ -26,7 +26,7 @@ function names(tables) {
 
 export function source() {
     const tables = unicode();
-    return `# Tables of Unicode ${version}. \`node scripts/unicode.mjs\` writes this file.
+    return `# Tables of Unicode ${version}. \`node build/unicode.mjs\` writes this file.
 
 comptime spaces: StaticString = ${literal(ranges(tables.whiteSpace))}
 comptime cased: StaticString = ${literal(ranges(tables.cased))}

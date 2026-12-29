@@ -6,9 +6,9 @@ import { dirname, join } from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
 import { execute, runtime } from "../support/build.mjs";
-import { installProvider } from "../../scripts/native-command.mjs";
+import { installProvider } from "../../build/native-command.mjs";
 import { executable, commandResult, commandsForInputs } from "./cli.mjs";
-import { application, documentation, version } from "../../libraries/tool.mjs";
+import { application, documentation, version } from "../../reader/tool.mjs";
 
 const markers = 'import { attr, native } from "lang:attributes";\n';
 const plain = 'attr(native({ thread: "any", requires: "nothing", fails: false, reenters: false }));\n';
@@ -528,10 +528,10 @@ export function main(): void { const x = render(twice(1)); }`;
 });
 
 test("Rust shutdown saves work only after an accepted failure", async () => {
-    const shared = new URL("../test/cases/command/shutdown.mjs", import.meta.resolve("@tsonic/host/build"));
+    const shared = new URL("../../../cli/command/test/shutdown.mjs", import.meta.resolve("@tsonic/host/build"));
     const { shutdown } = await import(shared);
     const command = await executable();
-    const libs = process.env.TSONIC_LIBS ?? fileURLToPath(new URL("../../../libs", import.meta.url));
+    const libs = process.env.TSONIC_LIBS ?? fileURLToPath(new URL("../../../../libs", import.meta.url));
     for (const item of shutdown) {
         const dir = mkdtempSync(join(tmpdir(), "rust-" + item.name + "-"));
         const dependencies = await installProvider(dir, runtime, libs);

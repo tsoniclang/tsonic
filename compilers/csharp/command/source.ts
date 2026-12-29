@@ -1,11 +1,11 @@
 import { realpathSync } from "node:fs";
 import { join } from "node:path";
-import { runtime } from "../libraries/tool";
-import { inspectFields } from "../libraries/packages/assets";
-import type { Inputs } from "../libraries/packages/record";
-import { targetFramework } from "../libraries/packages/sdk";
-import { content } from "../libraries/packages/digest";
-import type { Reader } from "../libraries/describe";
+import { runtime } from "../reader/tool";
+import { inspectFields } from "../reader/packages/assets";
+import type { Inputs } from "../reader/packages/record";
+import { targetFramework } from "../reader/packages/sdk";
+import { content } from "../reader/packages/digest";
+import type { Reader } from "../reader/describe";
 import { jsonOf } from "@command/package/metadata";
 import type { Question, Use } from "@command/project/question";
 import { listed, quoted } from "@command/output/json";

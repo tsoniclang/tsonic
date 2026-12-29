@@ -1,8 +1,8 @@
 import { existsSync, lstatSync, readdirSync, readFileSync, realpathSync } from "node:fs";
 import { dirname, join, relative, resolve } from "node:path";
 import { consumer, forwards, supplierBindings, provided, usesPlatform } from "./demand-source.mjs";
-import { bindings, roots as serviceRoots } from "../../service/selection.mjs";
-import { producerSource } from "../../service/producer.mjs";
+import { bindings, roots as serviceRoots } from "../../service/build/selection.mjs";
+import { producerSource } from "../../service/build/producer.mjs";
 
 const platforms = ["platform-js", "platform-csharp", "platform-mojo", "platform-rust"];
 const roots = new Set(["common", "json", "memory", "simd", "pointers", "gpu"]);
@@ -35,7 +35,7 @@ function evidence(root, row, module, name) {
         const pkg = demand.slice(0, slash);
         const [file, binding, ...rest] = demand.slice(slash + 1).split("#");
         if (!roots.has(pkg) || !binding || rest.length) return false;
-        const base = join(root, pkg);
+        const base = pkg === "common" ? join(root, pkg) : join(root, "packages", pkg);
         if (!consumer(source(base, file), binding, module, name, row.via)) return false;
         if (row.via === undefined) return true;
         if (typeof row.via !== "string" || !/^(?:\.\/|(?:\.\.\/)+)(?:[\w-]+\/)*[\w-]+$/.test(row.via)) return false;
@@ -53,7 +53,7 @@ function evidence(root, row, module, name) {
     }
     if (!demand || !compilers.has(demand.compiler) || !demand.binding) return false;
     const env = demand.compiler.replaceAll("-", "_").toUpperCase() + "_ROOT";
-    const checkout = resolve(process.env[env] ?? join(root, "..", demand.compiler));
+    const checkout = resolve(process.env[env] ?? join(root, "../compilers", demand.compiler === "tsonic" ? "shared" : demand.compiler.slice("tsonic-".length)));
     return provided(source(checkout, demand.source), demand.binding, module, name);
 }
 
@@ -127,7 +127,7 @@ function serviceModules(root, add) {
     if (resolve(root) !== resolve(import.meta.dirname, "../..")) return;
     for (const [name, path] of Object.entries(bindings.sources)) {
         const file = path.replace(/^node_modules\/@tsonic\/platform-rust\//, "");
-        const target = resolve(root, "platform-rust", file);
+        const target = resolve(root, "platform/rust", file);
         if (!/^(consumer|src)\//.test(file) || file.split("/").includes("..") || realpathSync(target) !== target) {
             throw new Error("Indirect service source " + file);
         }
@@ -147,14 +147,14 @@ function suppliers(root) {
         modules.set(id, { named, stars, producer, values: new Map() });
     }
     for (const pkg of platforms) {
-        const manifest = join(root, pkg, "package.json");
+        const manifest = join(root, "platform", pkg.slice("platform-".length), "package.json");
         if (existsSync(manifest)) {
             const data = JSON.parse(readFileSync(manifest, "utf8"));
             for (const field of ["dependencies", "devDependencies", "peerDependencies", "optionalDependencies"]) {
                 if (Object.hasOwn(data[field] ?? {}, "@tsonic/common")) throw new Error(pkg + " cannot depend on common");
             }
         }
-        const directory = join(root, pkg, "src");
+        const directory = join(root, "platform", pkg.slice("platform-".length), "src");
         for (const path of files(directory, ".ts")) {
             const module = relative(directory, path).slice(0, -3);
             add(pkg + "/" + module, readFileSync(path, "utf8"));
@@ -226,7 +226,7 @@ function suppliers(root) {
 
 export function checkDemand(root, required = []) {
     const errors = [];
-    for (const pkg of ["node-native", "globals-native"]) {
+    for (const pkg of ["modules/node/native", "modules/js/native"]) {
         const manifest = join(root, pkg, "package.json");
         if (existsSync(manifest)) {
             const data = JSON.parse(readFileSync(manifest, "utf8"));

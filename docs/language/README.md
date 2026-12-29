@@ -9,7 +9,7 @@ These pages are the only specification of the language and the only design of wh
 | What | Where | Must not |
 | --- | --- | --- |
 | rules of the language, shared design | here | |
-| what only one target decides: forms of values, output, reading its libraries | `docs/design` of the repository of the target | repeat a rule from here. It refers to it. |
+| what only one target decides: forms of values, output, reading its libraries | `compilers/<target>/design` for the target | repeat a rule from here. It refers to it. |
 | what one of our libraries offers | the repository of the library | |
 | explanation with examples, for users | the [handbook](../handbook/README.md), the [guides](../README.md) and the website | state a rule that is not here |
 

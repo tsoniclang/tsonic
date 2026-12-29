@@ -12,7 +12,7 @@ const [{ checkStructure, checkFunctions, inspect }, { unused }] = await Promise.
 const { checkTargetReads } = await shared("target-reads.mjs");
 const { targetSources } = await import(new URL("./target-sources.mjs", import.meta.resolve("@tsonic/host/build")));
 
-const folders = ["src", "libraries", "compiler", "platform", "providers", "scripts", "command", "test"];
+const folders = ["src", "runtime", "reader", "build", "host", "providers", "command", "test"];
 
 async function filesOf(folder) {
     if (!existsSync(folder)) return [];
@@ -58,7 +58,7 @@ test("jump labels have one owner and no duplicate definitions", () => {
 test("the C# target reads only shared part 24 including its entry and generated modules", async () => {
     const sources = new Map();
     await targetSources(process.cwd(), (path, bytes) => sources.set(path, bytes.toString()), () => {});
-    for (const root of ["command", "platform", "libraries"]) {
+    for (const root of ["command", "host", "reader"]) {
         for (const path of await filesOf(root)) if (path.endsWith(".ts")) sources.set(path, await readFile(path, "utf8"));
     }
     checkTargetReads(sources);
@@ -80,7 +80,7 @@ test("C# readers cannot rebuild an answer from action lists or change shared evi
 });
 
 test("the files are the ones in the design", async () => {
-    const { written, planned, open } = listing(await readFile("docs/design/lld/01-output.md", "utf8"));
+    const { written, planned, open } = listing(await readFile("design/lld/01-output.md", "utf8"));
     const files = (await Promise.all(folders.map(filesOf))).flat();
     const listed = new Set(written);
     assert.deepEqual(files.filter(file => !listed.has(file) && !open.some(folder => file.startsWith(folder))), [], "not in the design, or still marked as not written");
@@ -89,16 +89,15 @@ test("the files are the ones in the design", async () => {
 });
 
 test("every link of the designs leads somewhere", async () => {
-    const pages = ["README.md", ...(await filesOf("docs")).filter(path => path.endsWith(".md"))];
+    const pages = ["README.md", ...[...await filesOf("docs"), ...await filesOf("design")].filter(path => path.endsWith(".md"))];
     const titles = new Map();
     for (const page of pages) titles.set(page, new Set([...(await readFile(page, "utf8")).matchAll(/^#+ (.*)$/gm)].map(([, title]) => anchor(title))));
     const wrong = [];
     for (const page of pages) for (const [, link] of (await readFile(page, "utf8")).matchAll(/\]\(([^)\s]*(?:\.md|#)[^)\s]*)\)/g)) {
         if (link.startsWith("https:")) continue;
         const [path, title] = link.split("#"), target = path === "" ? page : join(dirname(page), path);
-        if (target.startsWith("../tsonic/spec/") && !titles.has(target)) {
-            const sharedPage = join("node_modules/@tsonic/host", target.slice("../tsonic/".length));
-            const text = await readFile(sharedPage, "utf8");
+        if (["../shared/design/", "../../docs/", "../../cli/command/design/"].some(prefix => target.startsWith(prefix)) && !titles.has(target)) {
+            const text = await readFile(target, "utf8");
             titles.set(target, new Set([...text.matchAll(/^#+ (.*)$/gm)].map(([, title]) => anchor(title))));
         }
         if (!titles.has(target) || (title !== undefined && !titles.get(target).has(title))) wrong.push(`${page}: ${link}`);
@@ -122,7 +121,7 @@ test("folder units and file lengths include native implementations and tests", a
             assert.ok(countLines(text) <= 600, file);
             if (/\.(mjs|ts|js)$/.test(file)) checkFunctions(file, text);
             if (root === "test") assert.notEqual(folder, "test", file);
-            if (root === "libraries" && file.endsWith(".ts")) {
+            if (root === "reader" && file.endsWith(".ts")) {
                 for (const [, path] of text.matchAll(/ from "([^"]+)"/g)) {
                     assert.match(path, /^(?:\.\/|@base\/|@platform\/)/, file);
                 }
@@ -138,7 +137,7 @@ test("companion files share a unit", () => {
 });
 
 test("runtime types keep safe context outside individual pointer operations", async () => {
-    for (const file of await filesOf("src/runtime")) {
+    for (const file of await filesOf("runtime")) {
         if (!file.endsWith(".cs")) continue;
         assert.doesNotMatch(await readFile(file, "utf8"), /\bunsafe\s+(?:\w+\s+)*(?:class|struct|interface)\b/, file);
     }

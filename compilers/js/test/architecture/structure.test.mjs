@@ -13,12 +13,12 @@ const { checkTargetReads } = await shared("target-reads.mjs");
 test("all JavaScript compiler inputs read the checked program only through part 24", async () => {
     const sources = new Map();
     await targetSources(process.cwd(), (path, bytes) => sources.set(path, bytes.toString()), () => {});
-    for (const folder of ["command", "compiler", "libraries"]) {
+    for (const folder of ["command", "build", "reader"]) {
         for (const file of await filesOf(folder)) {
             if (/\.(ts|js|mjs|mts)$/.test(file)) sources.set(file, await readFile(file, "utf8"));
         }
     }
-    for (const file of ["command/target.ts", "command/reader.mojo.ts", "libraries/describe.mjs", "compiler/target.d.ts"]) {
+    for (const file of ["command/target.ts", "command/reader.mojo.ts", "reader/describe.mjs", "build/target.d.ts"]) {
         assert.ok(sources.has(file), file);
     }
     assert.ok(sources.has("src/index.ts"));
@@ -72,8 +72,8 @@ test("the rules refuse a later folder and a stage of the frontend that a program
     }
 });
 
-const layers = ["src", "command", "compiler", "examples", "libraries", "runtime", "scripts"];
-const design = "docs/design/lld/";
+const layers = ["src", "command", "build", "examples", "reader", "runtime"];
+const design = "design/lld/";
 const names = text => [...text.matchAll(/`([^`]+)`/g)].map(match => match[1]);
 
 async function filesOf(folder) {
@@ -168,18 +168,18 @@ function acyclic(edges) {
 
 async function checkMap(files, modules) {
     const edges = new Map(), runtime = new Map();
-    for (const file of files) if (file.startsWith("src/runtime/") && file.endsWith(".mjs")) {
+    for (const file of files) if (file.startsWith("runtime/") && file.endsWith(".mjs")) {
         assert.ok(!runtime.has(posix.basename(file)), "Duplicate runtime file " + file);
         runtime.set(posix.basename(file), file);
     }
-    const order = [...backend.folders.map(name => "src/" + name), "src", "libraries", "command", "scripts"];
+    const order = [...backend.folders.map(name => "src/" + name), "src", "reader", "command", "build"];
     for (const file of files) {
         if (!/\.(?:ts|mjs)$/.test(file)) continue;
         const source = posix.dirname(file), row = modules.get(source), imports = new Set();
         for (const name of relativeImports(file, await readFile(file, "utf8"))) {
             const path = posix.join(source, name);
-            if (path === "src/platform/format.js" || path === "src/runtime/text/reader.mjs") continue;
-            const target = runtime.has(posix.basename(file)) && file.startsWith("src/runtime/") ?
+            if (path === "src/platform/format.js" || path === "runtime/text/reader.mjs") continue;
+            const target = runtime.has(posix.basename(file)) && file.startsWith("runtime/") ?
                 runtime.get(name.slice(2)) : [path, path.replace(/\.js$/, ".ts"), path + ".ts"].find(item => files.has(item));
             assert.ok(target, file + " imports absent " + name);
             imports.add(target);
@@ -189,7 +189,7 @@ async function checkMap(files, modules) {
             if (layer(source) === layer(other)) assert.ok(row.allow.includes(other), file + " imports " + other);
             else {
                 const before = order.indexOf(layer(other)), here = order.indexOf(layer(source));
-                assert.ok(before >= 0 && before < here && source !== "libraries", file + " imports " + other);
+                assert.ok(before >= 0 && before < here && source !== "reader", file + " imports " + other);
             }
         }
         edges.set(file, imports);
@@ -212,7 +212,7 @@ test("the design names every test file and no page names a test that is gone", a
     assert.deepEqual(inventory(await readFile(design + "08-tests.md", "utf8")).sort(), files.sort());
     checkTestImports(files, new Set([formats().source]));
     const seen = new Set(files);
-    for (const page of await filesOf("docs/design")) {
+    for (const page of await filesOf("design")) {
         const text = await readFile(page, "utf8");
         for (const [path] of text.matchAll(/\btest\/[\w/-]+\.test\.mjs\b/g)) assert.ok(seen.has(path), page + " names " + path);
     }

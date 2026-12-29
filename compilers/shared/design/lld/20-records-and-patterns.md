@@ -425,7 +425,7 @@ Who else knows of these forms:
 - `program/evaluation/prerequisites`, `program/templates/dependencies`, `program/templates/needs` and `program/templates/sources` order the bodies whose results are inferred, and `program/evaluation/constants` the constants of a pattern.
 - `core/storage/layout`, `program/types/layouts`, `program/types/contents` and `program/types/type-text` have records in `Program`, and `signatures/relations/counterpart` compares them in the two forms of a module.
 - `program/loans/place` and `program/loans/scan` read the shared step and the two operations.
-- For JavaScript, [part 1 of the target design](https://github.com/tsoniclang/tsonic-js/blob/main/docs/design/lld/01-output.md#1-directory-structure) names the files for the form of a record, the shared step, the two operations, the check of an entry and the declarations of exported records.
+- For JavaScript, [part 1 of the target design](https://github.com/tsoniclang/tsonic/blob/main/compilers/js/design/lld/01-output.md#1-directory-structure) names the files for the form of a record, the shared step, the two operations, the check of an entry and the declarations of exported records.
 
 ## 12. Codes
 

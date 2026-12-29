@@ -1,6 +1,6 @@
 import { relative } from "node:path";
 import type { CSharpProject } from "../src/project/emission";
-import { content } from "../libraries/packages/digest";
+import { content } from "../reader/packages/digest";
 
 export function rawDigest(project: CSharpProject): string | null {
     for (const file of project.files) {

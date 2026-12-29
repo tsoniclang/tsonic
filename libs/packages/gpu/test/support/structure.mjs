@@ -7,7 +7,7 @@ import { fileURLToPath } from "node:url";
 import { mojo } from "./mojo.mjs";
 
 const root = fileURLToPath(new URL("../../", import.meta.url));
-const compiler = process.env.TSONIC_ROOT ?? join(root, "../../tsonic");
+const compiler = process.env.TSONIC_ROOT ?? join(root, "../../../compilers/shared");
 const ts = createRequire(join(compiler, "package.json"))("typescript");
 const text = path => readFileSync(join(root, path), "utf8");
 const same = (got, expected, why) => assert.deepEqual([...got].sort(), [...expected].sort(), why);
@@ -19,7 +19,7 @@ function moduleName(path) {
     return path.endsWith(".mojo") && files.has("src/" + name + ".ts") ? path : name;
 }
 const files = new Map();
-const documents = ["docs/design.md", "docs/kernel.md"];
+const documents = ["design/LLD.md", "docs/kernel.md"];
 const owners = new Map();
 const modules = new Map();
 

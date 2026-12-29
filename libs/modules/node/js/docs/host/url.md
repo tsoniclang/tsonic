@@ -12,13 +12,13 @@ Exercise invalid inputs, relative resolution, query duplicates, Unicode hosts, f
 
 ### Files of url
 
-- `contract/cases/url/boundaries.out`, `contract/cases/url/boundaries.ts`
-- `contract/cases/url/file.out`, `contract/cases/url/file.ts`
-- `contract/cases/url/legacy.out`, `contract/cases/url/legacy.ts`
-- `contract/cases/url/params.out`, `contract/cases/url/params.ts`
-- `contract/cases/url/parts.out`, `contract/cases/url/parts.ts`
-- `contract/cases/url/platform.out`, `contract/cases/url/platform.ts`
-- `contract/cases/url/whatwg.out`, `contract/cases/url/whatwg.ts`
+- `../test/cases/url/boundaries.out`, `../test/cases/url/boundaries.ts`
+- `../test/cases/url/file.out`, `../test/cases/url/file.ts`
+- `../test/cases/url/legacy.out`, `../test/cases/url/legacy.ts`
+- `../test/cases/url/params.out`, `../test/cases/url/params.ts`
+- `../test/cases/url/parts.out`, `../test/cases/url/parts.ts`
+- `../test/cases/url/platform.out`, `../test/cases/url/platform.ts`
+- `../test/cases/url/whatwg.out`, `../test/cases/url/whatwg.ts`
 - `src/url/host.js`, `src/url/host.d.ts`, `src/url.ts`
 - `src/url/params.ts`
 - `src/url/parts.ts`

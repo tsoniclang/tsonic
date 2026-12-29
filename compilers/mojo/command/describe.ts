@@ -3,12 +3,12 @@
 // Design: LLD 07 section 4, LLD 06 section 6.
 import { Answer, OmittedInput } from "@command/project/answer";
 import { Question, Use } from "@command/project/question";
-import { DescribedFunction, DescribedHandle, DescribedModule, DescribedOmission, Descriptions, NotFound, Reader } from "../libraries/describe";
-import { None, Required, Unknown } from "../libraries/conditions";
-import { requirements } from "../libraries/requirements";
-import { has } from "../libraries/homes";
-import { pinned } from "../libraries/standard";
-import { version } from "../libraries/tool";
+import { DescribedFunction, DescribedHandle, DescribedModule, DescribedOmission, Descriptions, NotFound, Reader } from "../reader/describe";
+import { None, Required, Unknown } from "../reader/conditions";
+import { requirements } from "../reader/requirements";
+import { has } from "../reader/homes";
+import { pinned } from "../reader/standard";
+import { version } from "../reader/tool";
 
 // Installed modules are common to the environment. Source imports are
 // local to one installation, even when the canonical specifiers agree.

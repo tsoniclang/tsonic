@@ -194,7 +194,7 @@ a session if the handshake fails and guards the connected session before deliver
 `channel.ts` adapts a single Node stream to the common stream methods.
 The corresponding JavaScript files register and remove native listeners.
 
-The installed cases under `contract/cases/http2/` exercise the following paths.
+The installed cases under `../test/cases/http2/` exercise the following paths.
 
 - `clear.ts` sends a UTF-8 POST and checks headers, ping and the body.
 - `tail.ts` starts a new request in the close listener of a refused
@@ -313,19 +313,19 @@ and check that completion of the first leaves the second observed.
 
 ### Files of http2
 
-- `contract/cases/http2/closed.out`, `contract/cases/http2/closed.ts`
-- `contract/cases/http2/late-errors.out`, `contract/cases/http2/late-errors.ts`
-- `contract/cases/http2/handshake.out`, `contract/cases/http2/handshake.ts`
-- `contract/cases/http2/break.out`, `contract/cases/http2/break.ts`
-- `contract/cases/http2/tail.out`, `contract/cases/http2/tail.ts`
-- `contract/cases/http2/lifecycle.out`, `contract/cases/http2/lifecycle.ts`
-- `contract/cases/http2/cancel.out`, `contract/cases/http2/cancel.ts`
-- `contract/cases/http2/clear.out`, `contract/cases/http2/clear.ts`
-- `contract/cases/http2/failure.out`, `contract/cases/http2/failure.ts`
-- `contract/cases/http2/request-trailers.out`, `contract/cases/http2/request-trailers.ts`
-- `contract/cases/http2/sessions.out`, `contract/cases/http2/sessions.ts`
-- `contract/cases/http2/settings.out`, `contract/cases/http2/settings.ts`
-- `contract/cases/http2/trailers.out`, `contract/cases/http2/trailers.ts`
+- `../test/cases/http2/closed.out`, `../test/cases/http2/closed.ts`
+- `../test/cases/http2/late-errors.out`, `../test/cases/http2/late-errors.ts`
+- `../test/cases/http2/handshake.out`, `../test/cases/http2/handshake.ts`
+- `../test/cases/http2/break.out`, `../test/cases/http2/break.ts`
+- `../test/cases/http2/tail.out`, `../test/cases/http2/tail.ts`
+- `../test/cases/http2/lifecycle.out`, `../test/cases/http2/lifecycle.ts`
+- `../test/cases/http2/cancel.out`, `../test/cases/http2/cancel.ts`
+- `../test/cases/http2/clear.out`, `../test/cases/http2/clear.ts`
+- `../test/cases/http2/failure.out`, `../test/cases/http2/failure.ts`
+- `../test/cases/http2/request-trailers.out`, `../test/cases/http2/request-trailers.ts`
+- `../test/cases/http2/sessions.out`, `../test/cases/http2/sessions.ts`
+- `../test/cases/http2/settings.out`, `../test/cases/http2/settings.ts`
+- `../test/cases/http2/trailers.out`, `../test/cases/http2/trailers.ts`
 - `src/http2.ts`
 - `src/http2/server-host.js`, `src/http2/server-host.d.ts`, `src/http2/server.ts`
 - `src/http2/handles-host.js`, `src/http2/handles-host.d.ts`, `src/http2/handles.ts`

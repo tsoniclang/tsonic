@@ -1,6 +1,6 @@
 # 5. Tasks, sequences and threads
 
-[Shared part 0](https://github.com/tsoniclang/tsonic/blob/31840d91e/spec/current/lld/program/checked-program.md) defines meaning. [Shared part 24](https://github.com/tsoniclang/tsonic/blob/31840d91e/spec/current/lld/24-native-targets.md) supplies target queries.
+[Shared part 0](https://github.com/tsoniclang/tsonic/blob/main/compilers/shared/design/lld/program/checked-program.md) defines meaning. [Shared part 24](https://github.com/tsoniclang/tsonic/blob/main/compilers/shared/design/lld/24-native-targets.md) supplies target queries.
 
 The checked frame controls execution between suspension points. The selected package controls scheduling and shutdown. [Part 10](10-machine.md#3-driver-and-external-evidence) gives the ABI.
 

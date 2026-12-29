@@ -69,7 +69,7 @@ export function main(): void {
     assert.match(bad.stderr, /^Error: destination$/m);
 });
 
-const { applications, runApplication } = await shared("../applications/run.mjs");
+const { applications, runApplication } = await import("../../../../tests/programs/applications/run.mjs");
 for (const name of applications) {
     test("shared application " + name, () => runApplication(name, runProgram));
 }

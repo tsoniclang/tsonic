@@ -1,6 +1,6 @@
 # 10. The shared machine interface
 
-This chapter governs rows published by [the shared writer contract](https://github.com/tsoniclang/tsonic/blob/31840d91e/spec/current/lld/program/writers.md)
+This chapter governs rows published by [the shared writer contract](https://github.com/tsoniclang/tsonic/blob/main/compilers/shared/design/lld/program/writers.md)
 and parts 0, 3, 8, 9 and 26. Resolve each reached call with `selection.index.target(body, operation, call)`. For a MachineTarget dispatch only on its typed operation. No second table of names participates.
 Use program.types.carrier(id) for both the type of a value and the
 carrier of a machine call. Consult the row even for a noncarrier place
@@ -176,7 +176,7 @@ Inspect allows concurrent readers and excludes writers. Access excludes every co
 
 ## 5. Source and package declarations
 
-The [shared S6 ledger](https://github.com/tsoniclang/tsonic/blob/31840d91e/spec/current/lld/details/shared-build.md#s6-atomic-instructions-pure-data-and-packages)
+The [shared S6 ledger](https://github.com/tsoniclang/tsonic/blob/main/compilers/shared/design/lld/details/shared-build.md#s6-atomic-instructions-pure-data-and-packages)
 governs these subjects throughout the writer, including the layouts,
 loans, adapters, cleanup, runtime catalog and tests in earlier chapters.
 Resolve each package declaration through its ordinary selected identity.
@@ -202,7 +202,7 @@ Use Clone, Copy, Send and Sync in Tsonic. A move needs no trait. Mojo declaratio
 
 ## 6. Block operations awaiting core admission
 
-**Admission is open.** These are the requirements for `src/runtime/storage/slots.mojo`. This list grants no permission. Keep the unchecked operations blocked in [the native inventory](08a-dependencies.md#safety-inventory) until core signs each required site. The raw author maintains the initialized set and excludes conflicting loans on every exit. The native boundary proves the representation and checks the ranges before computing addresses.
+**Admission is open.** These are the requirements for `runtime/storage/slots.mojo`. This list grants no permission. Keep the unchecked operations blocked in [the native inventory](08a-dependencies.md#safety-inventory) until core signs each required site. The raw author maintains the initialized set and excludes conflicting loans on every exit. The native boundary proves the representation and checks the ranges before computing addresses.
 
 | Lines | Native use | Required evidence |
 | --- | --- | --- |

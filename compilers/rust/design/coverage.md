@@ -1,6 +1,6 @@
 # Rust and the shared specification
 
-This table maps the [shared specification](https://github.com/tsoniclang/tsonic/tree/31840d91e/spec/current)
+This table maps the [shared specification](https://github.com/tsoniclang/tsonic/tree/main/compilers/shared/design)
 to the [target design](HLD.md).
 Each row describes a Rust requirement.
 Shared language checks apply to all targets. A native operation also
@@ -17,11 +17,11 @@ When a shared rule rejects a use, keep its finding. Do not turn it into a
 Rust diagnostic. A valid program outside the platform's capabilities
 needs a precise [refusal](HLD.md#5-limits-and-refusals).
 
-The shared chapters on [values](https://github.com/tsoniclang/tsonic/blob/31840d91e/spec/current/VALUES.md),
-[generics](https://github.com/tsoniclang/tsonic/blob/31840d91e/spec/current/GENERICS.md),
-[ownership](https://github.com/tsoniclang/tsonic/blob/31840d91e/spec/current/OWNERSHIP.md),
-[resources](https://github.com/tsoniclang/tsonic/blob/31840d91e/spec/current/RESOURCES.md)
-and [native boundaries](https://github.com/tsoniclang/tsonic/blob/31840d91e/spec/current/BOUNDARIES.md)
+The shared chapters on [values](https://github.com/tsoniclang/tsonic/blob/main/docs/language/VALUES.md),
+[generics](https://github.com/tsoniclang/tsonic/blob/main/docs/language/GENERICS.md),
+[ownership](https://github.com/tsoniclang/tsonic/blob/main/docs/language/OWNERSHIP.md),
+[resources](https://github.com/tsoniclang/tsonic/blob/main/docs/language/RESOURCES.md)
+and [native boundaries](https://github.com/tsoniclang/tsonic/blob/main/docs/language/BOUNDARIES.md)
 apply together. The testing obligations include both positive executions
 and deliberately rejected programs. Use the shared study for background.
 A measured prototype cannot override a rule.
@@ -75,11 +75,11 @@ refer to the following files.
 | 23 Code | Parse, scope, check, type references, identity, generated function and source location. | 1 §6 and 4 §3. Use that ordinary instance. No Rust parser for Tsonic, runtime compiler or interpretation. |
 | 24 Native targets | Reach, storage, crossing, effects, demand and supply. | 1 §§3,8 and 10 §2. Use one selection including its driver, clone calls and element ends. |
 | 25 Kernels | GPU support | [9](lld/09-kernels.md). Rust refuses the GPU package at compile time. |
-| [26 Public contracts](https://github.com/tsoniclang/tsonic/blob/31840d91e/spec/current/lld/26-public-contracts.md) | Carriers, static orders, copied views, projected methods and iteration. | 2 §§8–10, 4 §3 and 10 §§1,4–5. Inspect generated methods, typed actions and negative raw boundaries. |
-| [27 Attributes](https://github.com/tsoniclang/tsonic/blob/31840d91e/spec/current/lld/target-access/27-attributes.md) | Checked attributes belong to source declarations and imported item identities. | 2 Target access. Bind in the reader, select by origin and emit Rust attributes. RUST_ATTRIBUTE names the unsupported request at the marker. |
-| [28 Access](https://github.com/tsoniclang/tsonic/blob/31840d91e/spec/current/lld/target-access/28-access.md) | Bound.check(test) chooses the comparison at a single acknowledged projection. | 2 Target access. Preserve the address and the checked failure path for test output. |
-| [29 SIMD](https://github.com/tsoniclang/tsonic/blob/31840d91e/spec/current/lld/target-access/29-simd.md) | Shared vector and mask package, contiguous lane order and scalar arithmetic semantics. | 2 Target access. Rust owns packed storage and primitive operations. |
-| [30 Memory](https://github.com/tsoniclang/tsonic/blob/31840d91e/spec/current/lld/target-access/30-memory.md) | Plain unfilled storage, pointers and selected allocators via library contracts. | 2 Target access. Use the storage and pointer providers selected for Rust. |
+| [26 Public contracts](https://github.com/tsoniclang/tsonic/blob/main/compilers/shared/design/lld/26-public-contracts.md) | Carriers, static orders, copied views, projected methods and iteration. | 2 §§8–10, 4 §3 and 10 §§1,4–5. Inspect generated methods, typed actions and negative raw boundaries. |
+| [27 Attributes](https://github.com/tsoniclang/tsonic/blob/main/compilers/shared/design/lld/target-access/27-attributes.md) | Checked attributes belong to source declarations and imported item identities. | 2 Target access. Bind in the reader, select by origin and emit Rust attributes. RUST_ATTRIBUTE names the unsupported request at the marker. |
+| [28 Access](https://github.com/tsoniclang/tsonic/blob/main/compilers/shared/design/lld/target-access/28-access.md) | Bound.check(test) chooses the comparison at a single acknowledged projection. | 2 Target access. Preserve the address and the checked failure path for test output. |
+| [29 SIMD](https://github.com/tsoniclang/tsonic/blob/main/compilers/shared/design/lld/target-access/29-simd.md) | Shared vector and mask package, contiguous lane order and scalar arithmetic semantics. | 2 Target access. Rust owns packed storage and primitive operations. |
+| [30 Memory](https://github.com/tsoniclang/tsonic/blob/main/compilers/shared/design/lld/target-access/30-memory.md) | Plain unfilled storage, pointers and selected allocators via library contracts. | 2 Target access. Use the storage and pointer providers selected for Rust. |
 
 ## Cross-cutting checks
 

@@ -58,15 +58,15 @@ Await a task whose work must finish. See [task ownership](docs/handbook/concurre
 
 ## This repository
 
-The frontend reads a program, checks it and gives the result to a target. It is written in Tsonic. Targets and libraries are in repositories of their own.
+The frontend reads a program, checks it and gives the result to a target. It is written in Tsonic. The shared compiler, targets, libraries and command are built from one checkout. See the [source tree and allowed dependencies](docs/architecture/structure.md).
 
-| Repository | Contents |
+| Component | Contents |
 | --- | --- |
-| [`tsonic-js`](https://github.com/tsoniclang/tsonic-js), [`tsonic-mojo`](https://github.com/tsoniclang/tsonic-mojo), [`tsonic-csharp`](https://github.com/tsoniclang/tsonic-csharp) and [`tsonic-rust`](https://github.com/tsoniclang/tsonic-rust) | target compilers |
-| [`libs`](https://github.com/tsoniclang/libs) | Common runtime source, `node:` and `js:` providers, JSON, GPU, memory, pointers and SIMD |
+| [`tsonic-js`](compilers/js/), [`tsonic-mojo`](compilers/mojo/), [`tsonic-csharp`](compilers/csharp/) and [`tsonic-rust`](compilers/rust/) | target compilers |
+| [`libs`](libs/) | Common runtime source, `node:` and `js:` providers, JSON, GPU, memory, pointers and SIMD |
 | [`tsumo`](https://github.com/tsoniclang/tsumo) | a generator for websites, written in Tsonic |
 | [`tsonic.org`](https://github.com/tsoniclang/tsonic.org) | the website |
-| [`tools`](https://github.com/tsoniclang/tools) | scripts to clone and clean all repositories |
+| [`tools`](tools/) | checked-program reader and release tools |
 
 ## Source folders
 
@@ -74,29 +74,30 @@ The frontend reads a program, checks it and gives the result to a target. It is 
 | --- | --- |
 | [`docs/handbook`](docs/handbook/README.md) | the handbook |
 | [`docs/guide`](docs/README.md) | working on the compiler and calling it from a program |
-| [`spec/current`](docs/language/README.md) | the specification and its decisions |
-| [`src`](compilers/shared/src/) | the source |
-| [`command`](cli/command/src/) | the command line of every target |
-| [`launcher`](cli/launcher/README.md) | the npm package `tsonic`, which starts the command of a target |
-| [`bootstrap`](compilers/shared/bootstrap/) | the compiler that builds the first version of this one |
-| [`test`](compilers/shared/test/) | the tests |
+| [`docs/language`](docs/language/README.md) | the language rules and [compiler design](compilers/shared/design/HLD.md) |
+| [`compilers/shared/src`](compilers/shared/src/) | the source |
+| [`cli/command/src`](cli/command/src/) | the command line of every target |
+| [`cli/launcher`](cli/launcher/README.md) | the npm package `tsonic`, which starts the command of a target |
+| [`compilers/shared/bootstrap`](compilers/shared/bootstrap/) | the compiler that builds the first version of this one |
+| [`compilers/shared/test`](compilers/shared/test/) | the tests |
 
 ## Build and test
 
 The following bootstrap procedure uses Linux x64 and Node 26.13.1. It downloads a published compiler from npm and checks its digest.
 
 ```sh
+cd compilers/shared
 npm ci --ignore-scripts
 npm test
 ```
 
 [Rebuilding](docs/guide/rebuild.md) explains the build without a network and the comparison of the generations.
 
-To run the JavaScript and Mojo handbook examples as tests, build both targets in sibling checkouts. Put the matching libraries and `libs/json` alongside them. Run each command from this folder.
+To run the JavaScript and Mojo handbook examples as tests, build both targets with the libraries in this checkout. Run each command from the repository root.
 
 ```sh
-TSONIC_JS=../tsonic-js/dist/start.mjs node scripts/handbook.mjs --target=js
-TSONIC_MOJO="$(command -v mojo)" node scripts/handbook.mjs --target=mojo
+TSONIC_JS=compilers/js/dist/start.mjs node tests/handbook/handbook.mjs --target=js
+TSONIC_MOJO="$(command -v mojo)" node tests/handbook/handbook.mjs --target=mojo
 ```
 
 ## License

@@ -5,19 +5,19 @@ import { existsSync, mkdirSync, mkdtempDisposableSync, readFileSync, readdirSync
 import { tmpdir } from "node:os";
 import { basename, dirname, join, resolve } from "node:path";
 import test from "node:test";
-import { dependency, host, root } from "../../scripts/command-package.mjs";
-import { assemble, inspectorReferences } from "../../scripts/target.mjs";
+import { dependency, host, root } from "../../build/command-package.mjs";
+import { assemble, inspectorReferences } from "../../build/target.mjs";
 import { installProviders } from "../support/project.mjs";
 
-const workspace = process.env.TSONIC_WORKSPACE ?? resolve("..");
+const workspace = process.env.TSONIC_WORKSPACE ?? resolve("../..");
 const providers = [
-    ["node-csharp", process.env.TSONIC_NODE_CSHARP ?? join(workspace, "node-csharp")],
-    ["globals-csharp", process.env.TSONIC_GLOBALS_CSHARP ?? join(workspace, "globals-csharp")]
+    ["node-csharp", process.env.TSONIC_NODE_CSHARP ?? join(workspace, "libs/modules/node/native")],
+    ["globals-csharp", process.env.TSONIC_GLOBALS_CSHARP ?? join(workspace, "libs/modules/js/native")]
 ];
 const ours = new Map([
     ["@tsonic/csharp", root], ["@tsonic/host", host],
-    ["@tsonic/javascript", dependency("javascript", "tsonic-js")],
-    ["@tsonic/node-js", dependency("node-js", "node-js")],
+    ["@tsonic/javascript", dependency("javascript", "compilers/js")],
+    ["@tsonic/node-js", dependency("node-js", "libs/modules/node/js")],
     ...providers.map(([name, path]) => ["@tsonic/" + name, path])
 ]);
 
@@ -145,7 +145,7 @@ test("the compiler, runtime and supplied projects use only approved dependencies
     for (const file of compiler) list.add("Roslyn " + file,
         file === "Microsoft.CodeAnalysis.dll" || file === "Microsoft.CodeAnalysis.CSharp.dll");
     for (const file of references) list.add("Microsoft.NETCore.App.Ref/11.0.0 " + file, true);
-    for (const dir of ["src", "platform", "libraries", "command"]) native(list, join(root, dir));
+    for (const dir of ["src", "runtime", "host", "reader", "command"]) native(list, join(root, dir));
     const folder = mkdtempDisposableSync(join(tmpdir(), "tsonic-csharp-deps-"));
     try { await projects(list, folder.path); }
     finally { folder.remove(); }

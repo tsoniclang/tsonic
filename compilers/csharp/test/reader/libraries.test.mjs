@@ -5,7 +5,7 @@ import {tmpdir} from "node:os";
 import {dirname, join} from "node:path";
 import {test} from "node:test";
 import {fileURLToPath} from "node:url";
-import {assets, digest, evaluated, image, pack} from "../../libraries/packages/assets.mjs";
+import {assets, digest, evaluated, image, pack} from "../../reader/packages/assets.mjs";
 
 function project() {
     const folder = mkdtempSync(join(tmpdir(), "assembly reader "));
@@ -142,7 +142,7 @@ test("read reference images without starting an SDK process", () => {
 
 function runReader(folder, selected, program) {
     const source = join(folder, "src");
-    cpSync(fileURLToPath(new URL("../../libraries",import.meta.url)), source, {recursive:true});
+    cpSync(fileURLToPath(new URL("../../reader",import.meta.url)), source, {recursive:true});
     writeFileSync(join(source,"paths.ts"), "export const files: string[] = " + JSON.stringify(selected) + ";\n");
     writeFileSync(join(source,"main.ts"), program);
     writeFileSync(join(folder,"tsonic.json"), JSON.stringify({main:"src/main.ts",targets:["js"]}));
@@ -244,7 +244,7 @@ test("the installed driver returns the program streams and a repeatable command"
     mkdirSync(join(folder, "src"));
     writeFileSync(join(folder, "src/main.ts"), `import { console } from "js:console";
 export function main(): void { console.log("client"); }`);
-    const result = await runClient(folder, process.env.TSONIC_GLOBALS_CSHARP ?? join(import.meta.dirname,"../../../globals-csharp"));
+    const result = await runClient(folder, process.env.TSONIC_GLOBALS_CSHARP ?? join(import.meta.dirname,"../../../../libs/modules/js/native"));
     assert.equal(result.ok, true, result.errors + result.output);
     assert.equal(result.code, 0);
     assert.equal(result.output, "client\n");
@@ -255,7 +255,7 @@ export function main(): void { console.log("client"); }`);
 
 test("the installed driver separates a failed build from a deliberate nonzero client exit", async () => {
     const {runClient} = await import("./client.mjs");
-    const provider = process.env.TSONIC_NODE_CSHARP ?? join(import.meta.dirname,"../../../node-csharp");
+    const provider = process.env.TSONIC_NODE_CSHARP ?? join(import.meta.dirname,"../../../../libs/modules/node/native");
     for (const accepted of [true, false]) {
         const folder = mkdtempSync(join(tmpdir(), "node client "));
         mkdirSync(join(folder, "src"));
@@ -273,7 +273,7 @@ export function main(): void { setExitCode(${accepted ? "3" : "absentValue"}); }
 
 function nativeAssets(app, query = "") {
     const {file,folder} = project();
-    cpSync(fileURLToPath(new URL("../../libraries/packages/assets.cs",import.meta.url)),join(folder,"Assets.cs"));
+    cpSync(fileURLToPath(new URL("../../reader/packages/assets.cs",import.meta.url)),join(folder,"Assets.cs"));
     writeFileSync(file,'<Project Sdk="Microsoft.NET.Sdk"><PropertyGroup><OutputType>Exe</OutputType><TargetFramework>net11.0</TargetFramework></PropertyGroup></Project>');
     writeFileSync(join(folder,"Program.cs"),`using System;
 using static backend_libraries_packages_assets;

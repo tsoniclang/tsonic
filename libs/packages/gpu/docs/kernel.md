@@ -2,7 +2,7 @@
 
 ## Files
 
-Paths and import edges use the same form as the [host inventory](design.md).
+Paths and import edges use the same form as the [host inventory](../design/LLD.md).
 A module owns the files in its row. Its imports are the union of the
 Tsonic, JavaScript and Mojo edges. Paths are relative to `src`.
 
@@ -228,7 +228,7 @@ ties, signed zero, saturation and both signed nibbles.
 ## Vectors
 
 Import `Vector<T, N>` and `Mask<N>` from
-[the SIMD package](../../simd/docs/design.md). A GPU buffer accepts
+[the SIMD package](../../simd/design/LLD.md). A GPU buffer accepts
 the same values as a processor. Both are plain and implicitly copyable.
 Only the host operations on slices are unavailable in a device function.
 

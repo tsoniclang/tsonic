@@ -2,9 +2,10 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { test } from "node:test";
 
-const internal = new Map([["../tsonic", "@tsonic/host"]]);
+const internal = new Map([["../shared", "@tsonic/host"]]);
 for (const name of ["node-js", "common", "platform-js", "platform-rust", "platform-csharp", "platform-mojo", "service"]) {
-    internal.set("../libs/" + name, "@tsonic/" + name);
+    const folder = name === "node-js" ? "modules/node/js" : name.replace(/^platform-/, "platform/");
+    internal.set("../../libs/" + folder, "@tsonic/" + name);
 }
 const registry = new Set(["typescript"]);
 const fields = ["dependencies", "devDependencies", "peerDependencies", "optionalDependencies"];
@@ -53,8 +54,8 @@ test("all direct and transitive packages meet the JavaScript dependency rules", 
 test("the package inventory includes nested packages and aliases", () => {
     const packages = {
         "": { name: "example" },
-        "../tsonic": { name: "@tsonic/host", dependencies: { alias: "npm:other@1" } },
-        "node_modules/@tsonic/host": { link: true, resolved: "../tsonic" },
+        "../shared": { name: "@tsonic/host", dependencies: { alias: "npm:other@1" } },
+        "node_modules/@tsonic/host": { link: true, resolved: "../shared" },
         "node_modules/@tsonic/host/node_modules/alias": { name: "other" },
     };
     const result = inventory(packages[""], { lockfileVersion: 3, packages });

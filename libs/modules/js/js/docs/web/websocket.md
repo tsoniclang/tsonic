@@ -121,7 +121,7 @@ extensions and headers. No WebSocket server is provided. Servers belong to the
 HTTP and network modules or the test harness. Browser cookie and origin policy
 is not added.
 
-**Installed clients.** `contract/cases/websocket` contains `frames.ts`, `invalid.ts`
+**Installed clients.** `../test/cases/websocket` contains `frames.ts`, `invalid.ts`
 and `send.ts`. The loopback peer reads and checks the text and binary messages
 and both close frames, replies to each close, and refuses a third handshake.
 The client checks clean close events, removal of a close listener and delivery
@@ -141,13 +141,13 @@ the library.
 
 ### Files of websocket
 
-- `contract/cases/websocket/release.out`, `contract/cases/websocket/release.ts`
-- `contract/cases/websocket/open-error.out`, `contract/cases/websocket/open-error.ts`
-- `contract/cases/websocket/message-error.out`, `contract/cases/websocket/message-error.ts`
-- `contract/cases/websocket/connection-error.out`, `contract/cases/websocket/connection-error.ts`
-- `contract/cases/websocket/close-error.out`, `contract/cases/websocket/close-error.ts`
-- `contract/cases/websocket/frames.out`, `contract/cases/websocket/frames.ts`
-- `contract/cases/websocket/invalid.out`, `contract/cases/websocket/invalid.ts`
-- `contract/cases/websocket/send.out`, `contract/cases/websocket/send.ts`
+- `../test/cases/websocket/release.out`, `../test/cases/websocket/release.ts`
+- `../test/cases/websocket/open-error.out`, `../test/cases/websocket/open-error.ts`
+- `../test/cases/websocket/message-error.out`, `../test/cases/websocket/message-error.ts`
+- `../test/cases/websocket/connection-error.out`, `../test/cases/websocket/connection-error.ts`
+- `../test/cases/websocket/close-error.out`, `../test/cases/websocket/close-error.ts`
+- `../test/cases/websocket/frames.out`, `../test/cases/websocket/frames.ts`
+- `../test/cases/websocket/invalid.out`, `../test/cases/websocket/invalid.ts`
+- `../test/cases/websocket/send.out`, `../test/cases/websocket/send.ts`
 - `src/websocket/host.js`, `src/websocket/host.d.ts`, `src/websocket.ts`
 - `src/websocket/handles.ts`

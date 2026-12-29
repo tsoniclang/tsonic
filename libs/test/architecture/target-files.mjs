@@ -55,6 +55,6 @@ function checkApprovals(files, approvals) {
 }
 
 export function checkTargetFiles(root, approvals) {
-    const packages = globSync("*/tsonic.json", { cwd: root }).map(path => path.replaceAll("\\", "/"));
+    const packages = globSync(["*/tsonic.json", "modules/*/*/tsonic.json", "platform/*/tsonic.json", "packages/*/tsonic.json"], { cwd: root }).map(path => path.replaceAll("\\", "/"));
     checkApprovals(packages.flatMap(manifest => packageFiles(root, manifest)), approvals);
 }

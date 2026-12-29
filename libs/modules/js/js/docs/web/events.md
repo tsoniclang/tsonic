@@ -152,8 +152,8 @@ callbacks). `DOMException` is omitted because Tsonic throws only `Error`.
 message. `MessageEvent`, `MessageChannel` and `MessagePort` belong to
 `node:worker_threads`. Browser DOM event classes are absent.
 
-**Tests.** The installed programs under `contract/cases/events` and
-`contract/cases/subscriptions` check
+**Tests.** The installed programs under `../test/cases/events` and
+`../test/cases/subscriptions` check
 dispatch and cancellation, once, signal cleanup, redispatch, immediate stop,
 empty event types, and exact output and exit status on listener error.
 
@@ -184,18 +184,18 @@ inside the first. Only the next dispatch can reach that listener.
 
 ### Files of subscriptions
 
-- `contract/cases/subscriptions/release.out`, `contract/cases/subscriptions/release.ts`
-- `contract/cases/subscriptions/listener-error.out`, `contract/cases/subscriptions/listener-error.ts`
-- `contract/cases/subscriptions/signal.out`, `contract/cases/subscriptions/signal.ts`
+- `../test/cases/subscriptions/release.out`, `../test/cases/subscriptions/release.ts`
+- `../test/cases/subscriptions/listener-error.out`, `../test/cases/subscriptions/listener-error.ts`
+- `../test/cases/subscriptions/signal.out`, `../test/cases/subscriptions/signal.ts`
 - `src/subscriptions/handle.ts`
 - `src/subscriptions/kept.mjs`
 - `src/subscriptions/report.ts`
 
 ### Files of events
 
-- `contract/cases/events/combined.out`, `contract/cases/events/combined.ts`
-- `contract/cases/events/dispatch.out`, `contract/cases/events/dispatch.ts`
-- `contract/cases/events/immediate.out`, `contract/cases/events/immediate.ts`
-- `contract/cases/events/listeners.out`, `contract/cases/events/listeners.ts`
-- `contract/cases/events/register.out`, `contract/cases/events/register.ts`
+- `../test/cases/events/combined.out`, `../test/cases/events/combined.ts`
+- `../test/cases/events/dispatch.out`, `../test/cases/events/dispatch.ts`
+- `../test/cases/events/immediate.out`, `../test/cases/events/immediate.ts`
+- `../test/cases/events/listeners.out`, `../test/cases/events/listeners.ts`
+- `../test/cases/events/register.out`, `../test/cases/events/register.ts`
 - `src/events.ts`

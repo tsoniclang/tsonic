@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { compile, text } from "../support/project.mjs";
+import { compile, text } from "../../support/project.mjs";
 
 test("an applied array extent is a number with no runtime call", () => {
     const source = [

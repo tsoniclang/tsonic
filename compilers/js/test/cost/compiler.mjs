@@ -3,12 +3,12 @@ import { spawnSync } from "node:child_process";
 import { mkdir, mkdtemp } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { loadCompiler } from "../../scripts/load-compiler.mjs";
-import * as project from "../../scripts/project.mjs";
+import { loadCompiler } from "../../build/load-compiler.mjs";
+import * as project from "../../build/project.mjs";
 
 const backend = fileURLToPath(new URL("../..", import.meta.url));
 // The frontend keeps the project and one adapter used by both builds.
-const load = name => import(new URL("../test/comparisons/" + name, import.meta.resolve("@tsonic/host/build")));
+const load = name => import(new URL("../../../tests/programs/comparisons/" + name, import.meta.resolve("@tsonic/host/build")));
 const kinds = ["first", "second"];
 
 async function compiler(folder) {

@@ -11,7 +11,7 @@ import { listing, rules } from "./rules.ts";
 const shared = name => import(new URL("../test/architecture/" + name, import.meta.resolve("@tsonic/host/build")));
 const [{ checkStructure, checkFunctions, directUnits, inspect, relativeImports }, { unused }] = await Promise.all(["rules.ts", "unused.ts"].map(shared));
 
-const folders = ["src", "libraries", "compiler", "platform", "scripts", "command", "test"];
+const folders = ["src", "runtime", "reader", "build", "host", "command", "test"];
 
 async function filesOf(folder) {
     if (!existsSync(folder)) return [];
@@ -33,10 +33,10 @@ test("the Mojo writer uses only the shared readers of part 24", async () => {
     const { checkTargetReads } = await shared("target-reads.mjs");
     const roots = new Map();
     await targetSources(new URL("../../", import.meta.url), (path, bytes) => roots.set(path, bytes.toString()), () => {});
-    for (const folder of ["compiler", "libraries", "command"]) {
+    for (const folder of ["build", "reader", "command"]) {
         for (const path of await filesOf(folder)) if (path.endsWith(".ts")) roots.set(path, await readFile(path, "utf8"));
     }
-    for (const file of ["src/index.ts", "src/platform/format.ts", "compiler/target.d.ts", "command/main.ts"]) assert.ok(roots.has(file), file);
+    for (const file of ["src/index.ts", "src/platform/format.ts", "build/target.d.ts", "command/main.ts"]) assert.ok(roots.has(file), file);
     checkTargetReads(roots);
 });
 
@@ -69,7 +69,7 @@ function checkImports(file, source, entries) {
 }
 
 test("each source folder names its public entries and other folders use only those files", async () => {
-    const page = await readFile("docs/design/lld/01-output.md", "utf8");
+    const page = await readFile("design/lld/01-output.md", "utf8");
     const table = page.split("| Module folder | Public files |\n")[1].split("\n\n")[0];
     const files = (await Promise.all(folders.filter(f => f !== "test").map(filesOf))).flat();
     const sources = new Set(files.filter(file => /\.(ts|js|mjs)$/.test(file)));
@@ -92,7 +92,7 @@ test("each source folder names its public entries and other folders use only tho
 });
 
 test("the files are the ones in the design", async () => {
-    const { written, planned, open, fixtures } = listing(await readFile("docs/design/lld/01-output.md", "utf8"));
+    const { written, planned, open, fixtures } = listing(await readFile("design/lld/01-output.md", "utf8"));
     const files = (await Promise.all(folders.map(filesOf))).flat();
     const listed = new Set(written);
     const input = file => /\.(?:ts|mojo|txt|json)$/.test(file) && fixtures.some(folder => file.startsWith(folder));
@@ -102,7 +102,7 @@ test("the files are the ones in the design", async () => {
 });
 
 test("every link of the designs leads somewhere", async () => {
-    const pages = ["README.md", ...(await filesOf("docs")).filter(path => path.endsWith(".md"))];
+    const pages = ["README.md", ...[...await filesOf("docs"), ...await filesOf("design")].filter(path => path.endsWith(".md"))];
     const titles = new Map();
     for (const page of pages) titles.set(page, new Set([...(await readFile(page, "utf8")).matchAll(/^#+ (.*)$/gm)].map(([, title]) => anchor(title))));
     const wrong = [];
@@ -142,8 +142,8 @@ test("no authored file is longer than 600 lines", async () => {
 });
 
 test("the tables of Unicode are the ones that the script writes", async () => {
-    const { file, source } = await import("../../scripts/unicode.mjs");
-    assert.equal(await readFile(file, "utf8") === source(), true, "run node scripts/unicode.mjs");
+    const { file, source } = await import("../../build/unicode.mjs");
+    assert.equal(await readFile(file, "utf8") === source(), true, "run node build/unicode.mjs");
 });
 
 // The rules G1 and G7 of LLD 03, section 5.

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { adapter, engine, runAll } from "../support/adapter.mjs";
-import { joined } from "../support/build.mjs";
+import { adapter, engine, runAll } from "../../support/adapter.mjs";
+import { joined } from "../../support/build.mjs";
 
 const load = file => import(new URL("../test/cases/" + file, import.meta.resolve("@tsonic/host/build")));
 const { compiler } = await load("current.mjs");

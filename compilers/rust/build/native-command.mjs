@@ -34,8 +34,8 @@ panic = "abort"
 
 const manifestOf = async folder => JSON.parse(await readFile(join(folder, "package.json"), "utf8"));
 
-async function stagePackage(scope, libs, name, prefix, version) {
-    const source = join(libs, name);
+async function stagePackage(scope, libs, directory, name, prefix, version) {
+    const source = join(libs, directory);
     const pkg = await manifestOf(source);
     const config = JSON.parse(await readFile(join(source, "tsonic.json"), "utf8"));
     if (pkg.name !== "@tsonic/" + name || pkg.version !== version || config.name !== prefix || !config.targets.includes("rust")) {
@@ -51,7 +51,7 @@ async function stagePackage(scope, libs, name, prefix, version) {
 }
 
 export async function installProvider(destination, runtime, libs) {
-    const { stageBackend } = await import(new URL("../launcher/release.mjs", import.meta.resolve("@tsonic/host/build")));
+    const { stageBackend } = await import(new URL("../../../tools/release/src/release.mjs", import.meta.resolve("@tsonic/host/build")));
     const scope = join(destination, "node_modules/@tsonic");
     const { version } = await manifestOf(root);
     await readFile(join(runtime, "pattern_reader.rs"));
@@ -59,9 +59,14 @@ export async function installProvider(destination, runtime, libs) {
     stageBackend(join(scope, "rust"), "rust", version);
     await cp(runtime, join(scope, "rust/runtime"), { recursive: true });
     const dependencies = { "@tsonic/rust": version };
-    const packages = [["common", "common:"], ["platform-rust", "platform:"], ["globals-native", "js:"], ["node-native", "node:"]];
-    for (const [name, prefix] of packages) {
-        const installed = await stagePackage(scope, libs, name, prefix, version);
+    const packages = [
+        ["common", "common", "common:"],
+        ["platform/rust", "platform-rust", "platform:"],
+        ["modules/js/native", "globals-native", "js:"],
+        ["modules/node/native", "node-native", "node:"],
+    ];
+    for (const [directory, name, prefix] of packages) {
+        const installed = await stagePackage(scope, libs, directory, name, prefix, version);
         dependencies[installed] = version;
     }
     return dependencies;
@@ -85,12 +90,12 @@ export async function nativeCommand(destination, runtime, libs) {
         if (native === null) continue;
         if (file !== "backend/libraries/tool.ts") throw Error("Missing Rust implementation of " + file);
         for (const name of ["workspace.rs", "tool.rs"]) {
-            await cp(join(root, "libraries", name), join(dirname(out), name));
+            await cp(join(root, "reader", name), join(dirname(out), name));
         }
     }
 }
 
 if (import.meta.main) {
-    if (process.argv.length !== 5) throw Error("Usage: node scripts/native-command.mjs NEW_DIRECTORY STAGED_RUNTIME LIBS");
+    if (process.argv.length !== 5) throw Error("Usage: node build/native-command.mjs NEW_DIRECTORY STAGED_RUNTIME LIBS");
     await nativeCommand(...process.argv.slice(2).map(path => resolve(path)));
 }

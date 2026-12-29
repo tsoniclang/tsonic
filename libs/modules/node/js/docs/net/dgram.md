@@ -170,13 +170,13 @@ and completion of the last observed message handler.
 
 ### Files of dgram
 
-- `contract/cases/dgram/limits.out`, `contract/cases/dgram/limits.ts`
-- `contract/cases/dgram/close-during-delivery.out`, `contract/cases/dgram/close-during-delivery.ts`
-- `contract/cases/dgram/delivery.out`, `contract/cases/dgram/delivery.ts`
-- `contract/cases/dgram/lifecycle.out`, `contract/cases/dgram/lifecycle.ts`
-- `contract/cases/dgram/close.out`, `contract/cases/dgram/close.ts`
-- `contract/cases/dgram/options.out`, `contract/cases/dgram/options.ts`
-- `contract/cases/dgram/roundtrip.out`, `contract/cases/dgram/roundtrip.ts`
+- `../test/cases/dgram/limits.out`, `../test/cases/dgram/limits.ts`
+- `../test/cases/dgram/close-during-delivery.out`, `../test/cases/dgram/close-during-delivery.ts`
+- `../test/cases/dgram/delivery.out`, `../test/cases/dgram/delivery.ts`
+- `../test/cases/dgram/lifecycle.out`, `../test/cases/dgram/lifecycle.ts`
+- `../test/cases/dgram/close.out`, `../test/cases/dgram/close.ts`
+- `../test/cases/dgram/options.out`, `../test/cases/dgram/options.ts`
+- `../test/cases/dgram/roundtrip.out`, `../test/cases/dgram/roundtrip.ts`
 - `src/dgram.ts`
 - `src/dgram/platform.ts`, `src/dgram/platform-host.js`, `src/dgram/platform-host.d.ts`
 - `src/dgram/handles.ts`

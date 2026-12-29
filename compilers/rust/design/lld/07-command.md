@@ -97,7 +97,7 @@ the wildcard for types and source remains. The first module suffix stays
 | Function of `Target` | Here |
 | --- | --- |
 | `name`, `program`, `ending` | `rust`, `tsonic-rust` with its version, `.rs` |
-| `input` | the bytes of a source, through `libraries/bytes`, without transcoding the file |
+| `input` | the bytes of a source, through `reader/bytes`, without transcoding the file |
 | `configure` | the fields of section 2 |
 | `installed` | the shared npm reader resolves Tsonic dependencies from each importing folder. Use the selected package identity, version, content and folder. The Rust reader looks up native dependencies only. |
 | `describe` | checks the manifest and reads imported crate signatures on demand ([part 6](06-libraries.md#3-reading)) |
@@ -138,33 +138,33 @@ and retire it once. False excludes this particular wrapper pair. Other
 release policies follow their own contracts. Aliases share the decision.
 
 Publish the fact in project/exposure.ts and project/manifest.ts, the
-public declaration in compiler/target.d.ts and command/manifest.ts.
+public declaration in build/target.d.ts and command/manifest.ts.
 Consumers never deduce it from a type name or generated code. Check a
 foreign owner and an implicitly copied class in the same export set,
 including aliases, and compare the JSON to the public binding.
 
 Publish the same export facts in memory and on disk. `fails` describes the outer Rust Result. `waits` marks the async entry that starts a task. `task` marks a synchronous entry returning a task as its value. These last two flags exclude each other. For example, `async function work(): Task<int32>` has `waits`. An ordinary function returning `work()` has `task`. A failure delivered by the task belongs to its wait.
 
-Write these fields in order using shared JSON. The bootstrap uses `smol-toml`, the native command Rust TOML. Both pass Cargo fields to `libraries/cargo`.
+Write these fields in order using shared JSON. The bootstrap uses `smol-toml`, the native command Rust TOML. Both pass Cargo fields to `reader/cargo`.
 
 ## 6. How the command is built
 
-- `src`, `libraries` and `command` are written in Tsonic. Code outside of the language is only in `libraries/tool`, with one file for each platform.
+- `src`, `libraries` and `command` are written in Tsonic. Code outside of the language is only in `reader/tool`, with one file for each platform.
 - Node hosts the bootstrap command. Exercise the same command inputs with the native executable when supplied.
 - Run `npm run build -- --runtime` in the backend before staging the bootstrap command. This builds the JavaScript API first and then its runtime. If `dist/compiler/platform.mjs` is missing, `command-package.mjs` names this command and stops before creating the destination.
-- **The native command.** `scripts/command-package.mjs` enumerates the shared compiler, `command`, `libraries` and `src` once. Run `node scripts/native-command.mjs NEW_DIRECTORY STAGED_RUNTIME LIBS` to stage that inventory, the Rust platform sources, native tool bindings and the installed library tree from LIBS. Generate the initial lock with `cargo generate-lockfile --offline` in the new directory. Reuse that lock unchanged across generations. Run the bootstrap command with `build` there, then `cargo build --offline --locked`. Repeat with the resulting native command in a fresh copy of the same inputs.
+- **The native command.** `build/command-package.mjs` enumerates the shared compiler, `command`, `libraries` and `src` once. Run `node build/native-command.mjs NEW_DIRECTORY STAGED_RUNTIME LIBS` to stage that inventory, the Rust platform sources, native tool bindings and the installed library tree from LIBS. Generate the initial lock with `cargo generate-lockfile --offline` in the new directory. Reuse that lock unchanged across generations. Run the bootstrap command with `build` there, then `cargo build --offline --locked`. Repeat with the resulting native command in a fresh copy of the same inputs.
 - **Comparison.** For `test/self/self.test.mjs` set `TSONIC_RUST_COMMAND` to the bootstrap entry, `TSONIC_RUST_NATIVE` to the executable and `TSONIC_RUST_GENERATIONS` to a JSON array of the three distinct `out/rust` directories in build order. An absent prerequisite skips its comparison. A skipped comparison supplies no release evidence.
 
-Shared part 14 §4 owns the declarations in libraries/bytes.ts and
-libraries/tool.ts. Keep native facts on each declaration and parameter.
+Shared part 14 §4 owns the declarations in reader/bytes.ts and
+reader/tool.ts. Keep native facts on each declaration and parameter.
 The shared checker supplies all contract decisions through external(id).
 The seed needs an implementation for each selected host operation. Keep
-one inventory in scripts/command-package.mjs. Portable and backend
+one inventory in build/command-package.mjs. Portable and backend
 platform rows identify the platform implementation. Assign bytes and
 tool explicitly by module identity. Preserve the same inventory for
 the ordinary command, the projected reader and the reader fixtures.
 
-In scripts/bootstrap.mjs use the installed JavaScript first build to
+In build/bootstrap.mjs use the installed JavaScript first build to
 collect, check and select the entry. Supply library operations through
 the installed library reader. For each remaining project operation use
 the checked module identity to look up its assigned host, and the
@@ -184,9 +184,9 @@ dependency tests and script for notices. Run the shutdown clients on
 the same installation as the command.
 
 For the native command, nativeSources
-in scripts/command-package.mjs starts with a fresh commandSources map.
+in build/command-package.mjs starts with a fresh commandSources map.
 It asks shared part 10 for selfBuildSources("utf8"). Stage each source at
-its supplied path with the path translation of scripts/command-package.mjs
+its supplied path with the path translation of build/command-package.mjs
 and no native binding. This replaces the seed declarations for strings, IEEE
 conversion, Wide and formatting, and adds the UTF-8 unit operations.
 Keep NumericBits from the shared sources. The Node bootstrap uses the
@@ -217,7 +217,7 @@ the installed reader with signed zero and nontrivial finite values.
 ### Distribution
 
 Install the shared launcher and the Rust backend in the project. The backend supplies
-the [native compiler build](https://github.com/tsoniclang/tsonic/blob/31840d91e/spec/current/lld/10-self-build.md#native-commands) for that host.
+the [native compiler build](https://github.com/tsoniclang/tsonic/blob/main/compilers/shared/design/lld/10-self-build.md#native-commands) for that host.
 
 After the setup in section 3 run
 
@@ -232,7 +232,7 @@ This example uses the empty application from `new`. Cargo supplies the
 toolchain dependencies and lock file. A missing crate or lock file needed for [inspection](06-libraries.md#3-reading)
 gives RUST_LINK with `cargo fetch` as the remedy.
 The Rust compiler and Cargo are installed separately. The launcher needs
-Node on a [supported host](https://github.com/tsoniclang/tsonic/blob/31840d91e/spec/current/lld/21-command.md#12-installation-with-npm).
+Node on a [supported host](https://github.com/tsoniclang/tsonic/blob/main/cli/command/design/21-command.md#12-installation-with-npm).
 The installed compiler executable and the generated application
 have no Node dependency.
 
@@ -248,7 +248,7 @@ x64 build requires glibc 2.39. The Apple silicon binary targets macOS
 deployment target from the actual executables for each release.
 
 Use the same Rust toolchain and command project as the native build.
-Run `node scripts/notices.mjs COMMAND/Cargo.lock INSTALL [CARGO_HOME ...]`.
+Run `node build/notices.mjs COMMAND/Cargo.lock INSTALL [CARGO_HOME ...]`.
 The script reads the standard library notices from the installed Rust
 documentation and the crate archives from the local Cargo caches. It
 verifies each archive against its lock checksum before reading license
@@ -258,7 +258,7 @@ unknown packages or unexpected lock entries stop collection for review.
 The script writes LICENSE and NOTICE-rust.txt into INSTALL.
 The packer adds NOTICE-frontend.md from the shared compiler's license.
 
-Use `node scripts/binaries.mjs INSTALL INSTALL FRESH_DIRECTORY` with the
+Use `node build/binaries.mjs INSTALL INSTALL FRESH_DIRECTORY` with the
 shared launcher checkout. Its release functions stage each native build
 and the notices with the
 matching `os`, `cpu` and, for Linux, `libc` filters. Export the executable
@@ -286,7 +286,7 @@ No Tsonic crate goes to crates.io. Cargo resolves the application and
 native dependencies to one physical path. A copy of the same struct in
 each crate fails Rust type checking with E0308 when passed across the
 boundary. A shared dependency preserves type identity. See
-[the library layout](https://github.com/tsoniclang/tsonic-rust/blob/f08d74041fb55b58f2c356b8330fe6b06093245b/docs/libraries.md#2-the-crate-of-a-library).
+[the library layout](https://github.com/tsoniclang/tsonic/blob/main/compilers/rust/docs/libraries.md#2-the-crate-of-a-library).
 The command verifies the installed crate name and version and records
 the runtime manifest among its inputs. The distribution check installs
 the packed npm backend and native libraries into a clean client.
@@ -311,14 +311,14 @@ the packed npm backend and native libraries into a clean client.
 
 ### Editor declarations
 
-Follow [part 21](https://github.com/tsoniclang/tsonic/blob/31840d91e/spec/current/lld/21-command.md#editor-declarations).
+Follow [part 21](https://github.com/tsoniclang/tsonic/blob/main/cli/command/design/21-command.md#editor-declarations).
 The launcher supplies `types/index.d.ts`. Use only `tsonic` in
 `compilerOptions.types`, with no ambient platform libraries. Use no emit,
 bundler resolution and the Rust suffix first. Map `node:*`, `js:*`,
 and package subpaths to the actual installed declarations, with
 source fallback for unpackaged projects. Keep user settings intact.
 
-Run shared `scripts/editor.mjs` at packaging. Preserve paths and suffixes
+Run shared `build/editor.mjs` at packaging. Preserve paths and suffixes
 from `src` under `types`. Convert overload bodies to signatures on a copy
 and omit origin arguments only from editor identities. Preserve visibility,
 re-exports and generic, optional and rest parameters. Include all declarations
@@ -329,7 +329,7 @@ checking. Rust package archive checks await the installed packages.
 
 ## 8. Checked input for the shared Rust service
 
-The shared service design in libs/host/LLD.md owns the contract
+The shared service design in tools/bridge/design/LLD.md owns the contract
 selection, version 2 ABI, generator and admission rules for both consumers.
 One generator uses the Rust supplier's actual checked entry points and
 the Rust writer's actual export symbols. Keep these together. No list
@@ -337,9 +337,9 @@ of filesystem names or second status encoding belongs to this target.
 
 ### One compiler instance
 
-`scripts/command-package.mjs` accepts the path to the typed reader
+`build/command-package.mjs` accepts the path to the typed reader
 source as the optional second argument to `commandPackage`. With it,
-stage the reader and `scripts/host-command.ts` beside the command.
+stage the reader and `build/host-command.ts` beside the command.
 Resolve shared imports to the very same modules. Use this entry instead
 of `command/main.ts` only for the explicit service build. The ordinary
 command needs neither the reader nor the private build artifacts.
@@ -352,7 +352,7 @@ projection to that same Program in the same compilation. Write
 `host-graph.json` alongside `manifest.json` through the command output.
 Never pass a Program to a separately compiled reader.
 
-`scripts/host-command.ts` projects the reader's checked operations
+`build/host-command.ts` projects the reader's checked operations
 and all reachable shapes once per type id. Seed with input and result
 parts, then follow each shape's ordered parts. Preserve cycles as ids
 for the generator to diagnose. Use arrays named `operations` and
@@ -371,7 +371,7 @@ through the staged command and absence of the graph in ordinary builds.
 
 ### Packaging and admission
 
-`scripts/build-host.mjs` stages a fresh platform project with the
+`build/build-host.mjs` stages a fresh platform project with the
 selected common provider, typed reader, matching versions, a locked
 Cargo project and a private runtime. Require a library and use its
 emitted manifest and checked graph together. Pass those inputs to
@@ -416,7 +416,7 @@ any Rust import. In command/links.ts close that identity with the
 selected actuals. A rule for a foreign archive continues to name its
 archive. Remove the parallel declaration lookup and its projection,
 including command/requests.ts. Keep package folder discovery with
-the ordinary adjacent source collector. In libraries/native.ts keep
+the ordinary adjacent source collector. In reader/native.ts keep
 signature comparison private to the reader.
 
 A variadic address still requires a single selected storage type

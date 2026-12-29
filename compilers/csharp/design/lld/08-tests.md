@@ -16,14 +16,14 @@ Generated program files are output. Splitting those follows part 1.
 * `cases/` runs the shared cases and checks selection, including repeated names.
 * `command/` checks installation, native metadata, projection and generated output against the manifest.
 * `cost/` compares each group with handwritten C# kept beside its runner.
-* `libraries/` checks bindings and runs installed clients.
+* `reader/` checks bindings and runs installed clients.
 * `programs/` runs whole programs. `runtime/` tests runtime components directly.
 * `self/` compares compiler generations.
 * `support/` holds shared builders, the adapter, external caller and boundary fixtures.
 
 Only the complete run invokes `npm run test:self` for `test/self/self.test.mjs`.
 With `TSONIC_SELF=1`, pass the JavaScript-hosted command (`TSONIC_CSHARP_COMMAND`)
-and the Node provider (`TSONIC_NODE_CSHARP`) to `scripts/native-command.mjs`.
+and the Node provider (`TSONIC_NODE_CSHARP`) to `build/native-command.mjs`.
 Require the three identical generations described below and report file, byte and link counts.
 
 ## 2. Groups
@@ -81,18 +81,18 @@ Require the three identical generations described below and report file, byte an
   sentence, path and UTF-16 location through both commands. Verify the
   previous output survives failures.
 * Exercise real package clients, the full signature inventory, callback
-  teardown and the exclusions in [libraries](../../libraries.md). Use
+  teardown and the exclusions in [libraries](../../docs/libraries.md). Use
   local fixtures for network, service and process work. Change current
   directory, locale and timezone. Keep shared expectations unchanged.
 
 ## 3. Shared cases
 
-Follow the [package gates](../../../../tsonic/spec/current/lld/details/package-gates.md)
+Follow the [package gates](../../../shared/design/lld/details/package-gates.md)
 on the distributed packages, renamed packages and an independent package.
 Use identical compiler and writer binaries. Observe both the accepted use
 and the adjacent refusal or failure with ordered cleanup. Mutate the
 recorded evidence and require the checker to detect each difference.
-Use all fifteen pairs from [part 26](../../../../tsonic/spec/current/lld/26-public-contracts.md#6-atomic-operations).
+Use all fifteen pairs from [part 26](../../../shared/design/lld/26-public-contracts.md#6-atomic-operations).
 
 Use the common runner and current `TESTING.md`. Run syntax,
 values, generic instantiation, required evaluation, ownership, resources,
@@ -169,7 +169,7 @@ checks it on the current JS host. `npm run build` emits that command
 in an isolated folder and prints its entry path. Set `TSONIC_WORKSPACE`
 to the parent of the host, JavaScript and node-js checkouts to use an
 existing host installation. The initial native input adapter consists of
-`libraries/bytes.ts` with its input contract and `bytes.mjs`. Its byte list
+`reader/bytes.ts` with its input contract and `bytes.mjs`. Its byte list
 is already the representation of InputBytes on this host. This bootstrap
 does not establish a C# self-build.
 
@@ -196,7 +196,7 @@ writes answers separately from console output. The runner alone sees the
 expected answers. The pending list is empty. Missing fixture links and
 unimplemented cases fail this test. These tests require the full build budget.
 
-Run `node --test test/cases/generated.test.mjs` on the CLR and repeat with
+Run `node --test test/programs/cases/generated.test.mjs` on the CLR and repeat with
 `TSONIC_CSHARP_AOT=1` for NativeAOT. Both use direct calls to the published
 entries so the native linker sees every method. Record each program’s
 answers separately. Report every mismatched observation in a group,
@@ -250,7 +250,7 @@ Include the paired suite in the first test round. Each function has a
 Tsonic implementation and a handwritten C# implementation with the same
 inputs, checks, failure behavior and observed result. The comparison control
 orders Unicode scalars even when the fixture happens to use only ASCII.
-Apply the [shared cost rule](../../../../tsonic/spec/current/lld/12-cases.md#cost-on-each-target).
+Apply the [shared cost rule](../../../shared/design/lld/12-cases.md#cost-on-each-target).
 Target a time ratio (generated / handwritten) of at most 1.10. A case may specify up to
 1.50 with its reason beside the limit. A higher limit requires a recorded
 decision for the extra work and can never exceed 3.00. A result above
@@ -382,7 +382,7 @@ applies to carrier lifetime, atomic instructions and platform power.
 ## 8. Clients of installed libraries
 
 For the shared globals and node suites import `runClient(folder, provider)`
-from `test/libraries/client.mjs`. The library supplies a fresh folder with
+from `test/reader/client.mjs`. The library supplies a fresh folder with
 `src/main.ts`, optional servers, expected results and checks on repeat runs.
 Use the provider project setup from `test/support/project.mjs` in that folder.
 Install the provider and, for node, its globals dependency. Keep each project
@@ -407,8 +407,8 @@ closure. Run the same gates before adding Linux arm64.
 
 ## 9. Handbook examples
 
-Run the shared `scripts/handbook.mjs --target=csharp` for handbook
-examples. It uses `scripts/handbook-native.mjs` with the C# command.
+Run the shared `build/handbook.mjs --target=csharp` for handbook
+examples. It uses `build/handbook-native.mjs` with the C# command.
 
 ## 10. Combinations and lifetimes
 

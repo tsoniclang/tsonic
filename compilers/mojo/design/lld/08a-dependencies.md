@@ -39,7 +39,7 @@ The architecture test lists direct and indirect package edges, including develop
 
 The table gives the operation that prevents simple substitution and identifies the replaceable part when only a portion belongs in Mojo. A replacement described here gives no permission for an unchecked operation.
 
-The test in `test/architecture/dependencies.test.mjs` reads the Runtime files table in `docs/design/lld/08a-dependencies.md` in both directions. Keep one row per shipped Mojo module. The catalog and TypeScript file list are checked under part 1.
+The test in `test/architecture/dependencies.test.mjs` reads the Runtime files table in `design/lld/08a-dependencies.md` in both directions. Keep one row per shipped Mojo module. The catalog and TypeScript file list are checked under part 1.
 
 ## Runtime files
 

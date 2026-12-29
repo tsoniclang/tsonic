@@ -1,4 +1,4 @@
-// Builds each case of contract/ as a package that has this library installed, runs it, and compares the output.
+// Builds each case of ../test/cases/ as a package that has this library installed, runs it, and compares the output.
 //   node test/support/run.mjs [PART…]
 // TSONIC_JS is the start file of another tsonic-js. Without it the installed command is used.
 import { processCases } from "../platform/process.mjs";
@@ -16,7 +16,7 @@ if (platform) parts.shift();
 // Both runners launch Node fixtures with this executable, including a native program as their parent.
 process.env.TSONIC_TEST_NODE = process.execPath;
 const provider = resolve(process.env.TSONIC_PROVIDER ?? root);
-const cases = platform ? join(provider, "test/platform") : join(root, "contract/cases");
+const cases = platform ? join(provider, "test/platform") : join(root, "../test/cases");
 const { name: library } = JSON.parse(readFileSync(join(root, "package.json"), "utf8"));
 const compiler = process.env.TSONIC_JS === undefined ? ["tsonic", "build", "js"] : [process.execPath, resolve(process.env.TSONIC_JS), "build"];
 const inventory = readdirSync(cases, { recursive: true }).filter(name => name.endsWith(".ts")).sort();
@@ -44,7 +44,7 @@ async function runJavaScript(folder, provider, name) {
     mkdirSync(join(folder, "node_modules/@tsonic"), { recursive: true });
     symlinkSync(root, join(folder, "node_modules", library), "dir");
     const globals = "@tsonic/globals-js";
-    symlinkSync(resolve(root, "../globals-js"), join(folder, "node_modules", globals), "dir");
+    symlinkSync(resolve(root, "../../js/js"), join(folder, "node_modules", globals), "dir");
     writeFileSync(join(folder, "package.json"), JSON.stringify({ private: true, type: "module", dependencies: { [library]: "*", [globals]: "*" } }));
     writeFileSync(join(folder, "tsonic.json"), JSON.stringify({ main: "src/main.ts", targets: ["js"] }));
     const built = await run(compiler, folder);
@@ -159,7 +159,7 @@ console.log(`${names.length - failed.length} of ${names.length} cases passed`);
 process.exitCode = failed.length === 0 && names.length > 0 ? 0 : 1;
 
 if (clients && process.exitCode === 0) {
-    const reader = resolve(process.env.TSONIC_USES ?? join(root, "../tsonic-js/test/support/uses.mjs"));
+    const reader = resolve(process.env.TSONIC_USES ?? join(root, "../../../../compilers/js/test/support/uses.mjs"));
     const { collectUses } = await import(pathToFileURL(reader));
     const { checkUses } = await import("../architecture/api/scope.mjs");
     checkUses(collectUses(root, clients));

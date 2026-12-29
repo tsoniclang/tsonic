@@ -6,8 +6,8 @@
     "type": "module",
     "repository": {
         "type": "git",
-        "url": "git+https://github.com/tsoniclang/libs.git",
-        "directory": "platform-rust"
+        "url": "git+https://github.com/tsoniclang/tsonic.git",
+        "directory": "libs/platform/rust"
     },
     "files": [
         "src",
@@ -17,7 +17,7 @@
     ],
     "dependencies": { "@tsonic/rust": "0.3.0" },
     "scripts": {
-        "check:native": "node ../test/architecture/native-files.test.mjs",
-        "prepublishOnly": "node ../test/architecture/native-files.test.mjs --publish"
+        "check:native": "node ../../test/architecture/native-files.test.mjs",
+        "prepublishOnly": "node ../../test/architecture/native-files.test.mjs --publish"
     }
 }

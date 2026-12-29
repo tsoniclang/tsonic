@@ -1,4 +1,4 @@
-import { checkDependencies } from "../../../test/architecture/js-dependencies.mjs";
+import { checkDependencies } from "../../../../../test/architecture/js-dependencies.mjs";
 import assert from "node:assert/strict";
 import { readFileSync, readdirSync } from "node:fs";
 import { dirname, join, posix } from "node:path";
@@ -9,7 +9,7 @@ import { checkRetention } from "./retention.mjs";
 
 const own = fileURLToPath(new URL("../../", import.meta.url));
 const root = process.argv[2] ?? own;
-const host = process.env.TSONIC_ROOT ?? join(own, "../tsonic");
+const host = process.env.TSONIC_ROOT ?? join(own, "../../../../compilers/shared");
 const ts = createRequire(join(host, "package.json"))("typescript");
 const text = file => readFileSync(join(root, file), "utf8");
 const files = folder => readdirSync(join(root, folder), { recursive: true, withFileTypes: true })
@@ -22,7 +22,7 @@ const manifest = JSON.parse(text("tsonic.json"));
 const native = manifest.targets.includes("mojo");
 const modules = new Map();
 const layers = new Set();
-const design = text("docs/design.md");
+const design = text("design/LLD.md");
 const inventory = design.split("## 2. Module map\n")[1].split("### Structure check")[0];
 for (const line of inventory.split("\n").filter(row => row.startsWith("| ")).slice(2)) {
     const row = line.slice(2, -2).split(" | ");
@@ -53,8 +53,8 @@ for (const name of modules.keys()) validate(name);
 const owners = new Map();
 const content = new Map();
 const groups = new Map();
-const named = [...files("src"), ...files(native ? "scripts" : "contract/cases"), ...files("test")];
-const documents = files("docs").filter(file => file.endsWith(".md"));
+const named = [...files("src"), ...files(native ? "scripts" : "../test/cases"), ...files("test")];
+const documents = [...files("docs"), ...files("design")].filter(file => file.endsWith(".md"));
 for (const file of [...named, ...documents]) {
     const folder = posix.dirname(file);
     for (const part of folder.split("/")) {
@@ -100,14 +100,14 @@ function filesFromReference(folder) {
 const entryPoints = [];
 const subjects = new Set();
 for (const [name, mod] of modules) {
-    const cases = mod.files.filter(file => file.startsWith("contract/cases/") || file.startsWith("test/"));
+    const cases = mod.files.filter(file => file.startsWith("../test/cases/") || file.startsWith("test/"));
     if (!native || cases.length) {
         assert(cases.length && cases.every(file => file.startsWith(mod.tests + "/")), name + " test folder");
-    } else if (mod.tests.startsWith("contract/cases/")) {
+    } else if (mod.tests.startsWith("../test/cases/")) {
         assert(filesFromReference(mod.tests), name + " common test folder");
     } else assert(named.some(file => file.startsWith(mod.tests + "/")), name + " test folder");
-    if (!native && mod.layer !== "tests") assert.equal(mod.tests, "contract/cases/" + name);
-    const folders = new Set(mod.files.filter(file => !file.startsWith("contract/cases/")).map(dirname));
+    if (!native && mod.layer !== "tests") assert.equal(mod.tests, "../test/cases/" + name);
+    const folders = new Set(mod.files.filter(file => !file.startsWith("../test/cases/")).map(dirname));
     same(folders, mod.folders, name + " folders");
     for (const folder of folders) {
         if (folder === "src") continue;
@@ -187,7 +187,7 @@ for (const [file, name] of owners) {
     const source = content.get(file);
     const links = file.endsWith(".mojo") ? mojo(file, source, content, check) : types(file, source, check);
     for (const path of links) {
-        if (file === "test/architecture/structure.mjs" && path === "../test/architecture/js-dependencies.mjs") continue;
+        if (file === "test/architecture/structure.mjs" && path === "../../../test/architecture/js-dependencies.mjs") continue;
         const target = owners.get(path);
         assert(target, file + " imports unknown path " + path);
         assert(target === name || modules.get(name).allowed.includes(target), file + " imports " + target);

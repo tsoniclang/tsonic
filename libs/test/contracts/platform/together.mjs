@@ -5,8 +5,8 @@ import { dlopen } from "node:ffi";
 import { Worker, isMainThread, workerData } from "node:worker_threads";
 import { closeSync, fstatSync, mkdirSync, openSync, readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
-import { symbols, verify } from "../../../host/scripts/archive.mjs";
-import { configuration } from "../../../host/scripts/configuration.mjs";
+import { symbols, verify } from "../../../../tools/bridge/scripts/archive.mjs";
+import { configuration } from "../../../../tools/bridge/scripts/configuration.mjs";
 import { descriptorEntries, checkDescriptors } from "./descriptors.mjs";
 import { fileEntries, directoryEntry, checkFiles, transferEntry, checkOpen } from "./files.mjs";
 import { endpointEntries, checkEndpoints } from "./endpoints.mjs";
@@ -18,7 +18,7 @@ import { checkWatch, watchEntries } from "./watch.mjs";
 import { checkOS, osEntries } from "./os.mjs";
 import { childEntries, checkChildren } from "./children.mjs";
 import { checkNetwork, networkEntries } from "./loopback.mjs";
-import { settings } from "../../../host/examples/outside/build.mjs";
+import { settings } from "../../../../tools/bridge/examples/outside/build.mjs";
 
 const mac = process.platform === "darwin";
 const system = mac ? "macos" : process.platform;
@@ -249,7 +249,7 @@ async function run() {
     const platform = library(process.argv[2], "../../../service/producer/package.json");
     if (withOS) assert(!platform.expected.includes(platform.names.entry(["os", "targetArchitecture"])));
     if (withEndpoints) checkReaders(process.argv[2], withNetwork);
-    const outside = library(process.argv[3], "../../../host/examples/outside/package.json");
+    const outside = library(process.argv[3], "../../../../tools/bridge/examples/outside/package.json");
     const linked = link(platform, outside, process.argv[4]);
     const problems = [];
     for (const [file, label] of [[linked, "static"], [null, "dynamic"]]) {

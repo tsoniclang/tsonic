@@ -1,9 +1,9 @@
 import { Answer, OmittedInput, OmittedType } from "@command/project/answer";
 import { Question, Use } from "@command/project/question";
-import { mismatch } from "../libraries/cargo";
-import { dependency } from "../libraries/tool";
-import { Reader, applicationModules, installedSource, standard } from "../libraries/describe";
-import { Fact, InputShape, Item, Library, Omission } from "../libraries/links";
+import { mismatch } from "../reader/cargo";
+import { dependency } from "../reader/tool";
+import { Reader, applicationModules, installedSource, standard } from "../reader/describe";
+import { Fact, InputShape, Item, Library, Omission } from "../reader/links";
 import { handbook } from "./project";
 
 function state(answer: mut<Answer>, id: string, fact: Fact): void {

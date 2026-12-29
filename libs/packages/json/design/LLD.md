@@ -263,7 +263,7 @@ The installed-client runner inspects resolved calls using the shared
 JavaScript target reader. The default run uses
 JavaScript. Setting `TSONIC_DRIVER` selects the Mojo installed client driver
 and runs both an optimized build and one with the
-[host memory check](https://github.com/tsoniclang/tsonic-mojo/blob/main/docs/design/lld/08-tests.md#memory-checks).
+[host memory check](https://github.com/tsoniclang/tsonic/blob/main/compilers/mojo/design/lld/08-tests.md#memory-checks).
 Each run uses a fresh folder and checks all results, status codes and resolved
 public calls independently. Successful programs have empty output. A
 refusal requires build exit status 1 and the same diagnostic on JavaScript
@@ -297,9 +297,9 @@ one level above the package's parent.
 
 ## Paired measurements
 
-Run the [paired measurements](https://github.com/tsoniclang/node-js/blob/main/docs/design.md#paired-measurements)
+Run the [paired measurements](https://github.com/tsoniclang/tsonic/blob/main/libs/modules/node/js/design/LLD.md#paired-measurements)
 on one core. Require identical results. Compare the best of 15 paired
-measurements on each side under the [shared limits](https://github.com/tsoniclang/tsonic/blob/main/spec/current/lld/12-cases.md#cost-on-each-target). Keep
+measurements on each side under the [shared limits](https://github.com/tsoniclang/tsonic/blob/main/compilers/shared/design/lld/12-cases.md#cost-on-each-target). Keep
 measurements separate from declaration coverage and ordinary tests.
 
 Time class parsing, class writing, list parsing and list writing

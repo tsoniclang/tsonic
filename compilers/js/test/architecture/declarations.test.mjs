@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { test } from "node:test";
 import * as api from "@tsonic/javascript";
-import { accepted, collect, prepared } from "../../scripts/project.mjs";
+import { accepted, collect, prepared } from "../../build/project.mjs";
 
 async function requestForGo() {
     const text = `declare function unused(): void;
@@ -20,13 +20,13 @@ export function go(x: int32): int32 { run(); return x + x; }`;
 test("the declarations have the functions of the package, with the same inputs", async () => {
     const functions = text => [...text.matchAll(/^export function (\w+)\(([^)]*)\)/gm)]
         .map(([, name, inputs]) => [name, inputs.split(",").map(input => input.trim().split(":")[0])]);
-    const [types, code] = await Promise.all(["compiler/target.d.ts", "src/index.ts"].map(path => readFile(path, "utf8")));
+    const [types, code] = await Promise.all(["build/target.d.ts", "src/index.ts"].map(path => readFile(path, "utf8")));
     assert.deepEqual(functions(types), functions(code));
     assert.ok(functions(code).length > 5);
 });
 
 test("the package exposes a writable test flag that defaults to false", async () => {
-    const types = await readFile("compiler/target.d.ts", "utf8");
+    const types = await readFile("build/target.d.ts", "utf8");
     assert.match(types, /export type JavaScriptOptions = Handle<"JavaScriptOptions"> & \{ test: boolean \};/);
     for (const worker of [false, true]) {
         const options = api.createOptions(worker);
@@ -38,7 +38,7 @@ test("the package exposes a writable test flag that defaults to false", async ()
 });
 
 test("the results have the fields that the declarations name", async () => {
-    const types = await readFile("compiler/target.d.ts", "utf8");
+    const types = await readFile("build/target.d.ts", "utf8");
     const fields = name => [...types.match(new RegExp("interface " + name + " \\{([^}]*)\\}"))[1].matchAll(/readonly (\w+):/g)].map(([, field]) => field);
     const request = await requestForGo();
     const sites = api.externals(request);
@@ -83,7 +83,7 @@ export function run(): int32 { const b = new Box(); return Box.make().size(); }`
 });
 
 test("the package describes exactly the accepted link rows and current target diagnostics", async () => {
-    const sources = await Promise.all(["compiler/target.d.ts", "src/selection/diagnostic.ts"].map(file => readFile(file, "utf8")));
+    const sources = await Promise.all(["build/target.d.ts", "src/selection/diagnostic.ts"].map(file => readFile(file, "utf8")));
     const [declarations, diagnostics] = sources;
     const names = type => [...new RegExp("export type " + type + " = ([^;]+);").exec(declarations)[1]
         .matchAll(/"([^"]+)"/g)].map(match => match[1]).sort();

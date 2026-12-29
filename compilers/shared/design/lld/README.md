@@ -50,11 +50,11 @@ A promise or an answer read by another stage belongs to the contract even when i
 | 28 | one access without a bounds check | [28-access.md](target-access/28-access.md) |
 | 29 | vectors on the processor | [29-simd.md](target-access/29-simd.md) |
 | 30 | storage and addresses | [30-memory.md](target-access/30-memory.md) |
-| | JavaScript tree, printer, runtime, project | [JavaScript part 1](https://github.com/tsoniclang/tsonic-js/blob/main/docs/design/lld/01-output.md) |
-| | reading npm packages | [JavaScript part 6](https://github.com/tsoniclang/tsonic-js/blob/main/docs/design/lld/06-libraries.md) |
+| | JavaScript tree, printer, runtime, project | [JavaScript part 1](https://github.com/tsoniclang/tsonic/blob/main/compilers/js/design/lld/01-output.md) |
+| | reading npm packages | [JavaScript part 6](https://github.com/tsoniclang/tsonic/blob/main/compilers/js/design/lld/06-libraries.md) |
 
-The [JavaScript](https://github.com/tsoniclang/tsonic-js/blob/main/docs/design/HLD.md) and [Mojo](https://github.com/tsoniclang/tsonic-mojo/blob/main/docs/design/HLD.md) designs describe the scope of their implementations.
-The [C#](https://github.com/tsoniclang/tsonic-csharp/blob/main/docs/design/coverage.md) and [Rust](https://github.com/tsoniclang/tsonic-rust/blob/main/docs/design/coverage.md) tables map the same rules to backends in their respective design documents.
+The [JavaScript](https://github.com/tsoniclang/tsonic/blob/main/compilers/js/design/HLD.md) and [Mojo](https://github.com/tsoniclang/tsonic/blob/main/compilers/mojo/design/HLD.md) designs describe the scope of their implementations.
+The [C#](https://github.com/tsoniclang/tsonic/blob/main/compilers/csharp/design/coverage.md) and [Rust](https://github.com/tsoniclang/tsonic/blob/main/compilers/rust/design/coverage.md) tables map the same rules to backends in their respective design documents.
 
 ## Compiler modules
 

@@ -26,7 +26,7 @@ For all other libraries, the [second condition](../HLD.md#second-condition-the-t
 
 ## 2. `node:` and `js:`
 
-The reference for `node:` is the [scope of node-js](https://github.com/tsoniclang/libs/blob/main/node-js/docs/scope.md). The reference for `js:` is the [scope of globals-js](https://github.com/tsoniclang/libs/blob/main/globals-js/docs/scope.md). These pages and their module designs own the lists of exports, types, overloads, rules and results.
+The reference for `node:` is the [scope of node-js](https://github.com/tsoniclang/tsonic/blob/main/libs/modules/node/js/docs/scope.md). The reference for `js:` is the [scope of globals-js](https://github.com/tsoniclang/tsonic/blob/main/libs/modules/js/js/docs/scope.md). These pages and their module designs own the lists of exports, types, overloads, rules and results.
 
 Import a subject directly or name that subject in the ambient list. Each operation has one public home. Use `js:text` for bounded UTF-8 writes and stateful decoding, `js:url` for live URLs, `js:console` for standard output and `js:performance` for the timeline. Use `js:timers` for cancellable callbacks and `node:timers/promises` for suspending waits. The service packages depend on the matching globals provider. The globals provider depends on common. Only `node:url` converts file paths and HTTP options. Use `node:console` for configured sinks with backpressure and `node:perf_hooks` for event loop utilization and delay. `node:process` supplies program identity and checked environment access. `node:crypto` owns secure randomness. Distinct delivery contracts must change lifetime, suspension, the number of results or cancellation.
 
@@ -37,14 +37,14 @@ Import a subject directly or name that subject in the ambient list. Each operati
 - **Host limits.** Record each platform restriction in the provider scope and exercise it with a case for that platform.
 - **Deliberate differences.** The reference module must state a difference and its reason. All implementations then use the same rule. For example, the date API keeps years 0 through 99 as written and returns `null` for a nonexistent date or a time without a zone. This avoids implicit changes of year, calendar normalization and dependence on local time. A date alone uses UTC. An undocumented difference is a defect.
 - **Availability.** A platform that cannot provide an operation leaves that export out and records the platform restriction in its scope. An import then gets the ordinary missing-export finding. Implementation cost and unfinished work do not qualify as platform restrictions. The reference scope stays intact.
-- **Proof.** Compare signatures with the reference scope and account for each unavailable export. One set of programs checks every implementation and, for `node:`, compares the results with Node itself. [Section 6 of the node-js design](https://github.com/tsoniclang/libs/blob/main/node-js/docs/design.md#6-tests) describes the checks.
+- **Proof.** Compare signatures with the reference scope and account for each unavailable export. One set of programs checks every implementation and, for `node:`, compares the results with Node itself. [Section 6 of the node-js design](https://github.com/tsoniclang/tsonic/blob/main/libs/modules/node/js/design/LLD.md#6-tests) describes the checks.
 
-The [Rust providers](https://github.com/tsoniclang/tsonic-rust/blob/main/docs/libraries.md)
+The [Rust providers](https://github.com/tsoniclang/tsonic/blob/main/compilers/rust/docs/libraries.md)
 gate native dependencies by the files reached. The `url` feature covers
 IDNA conversion in both providers. Node also supplies `util` and `readline`.
 The `http2` feature builds nghttp2 from the C sources in the package.
 
-A function of npm that returns a promise gives a `Task`. JSON belongs to the separate library [`@tsonic/json`](https://github.com/tsoniclang/libs/tree/main/json). It is absent from the language, `node:` and `js:`. The command has its own private reader for `tsonic.json` so that it can report the place of each error.
+A function of npm that returns a promise gives a `Task`. JSON belongs to the separate library [`@tsonic/json`](https://github.com/tsoniclang/tsonic/tree/main/libs/packages/json). It is absent from the language, `node:` and `js:`. The command has its own private reader for `tsonic.json` so that it can report the place of each error.
 
 ## 3. Ambient modules
 

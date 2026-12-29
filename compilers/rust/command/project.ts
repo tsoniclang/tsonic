@@ -1,7 +1,7 @@
 import { quoted } from "@command/output/json";
 import { cleaned } from "@command/settings/paths";
 import { relative } from "node:path";
-import { roots } from "../libraries/tool";
+import { roots } from "../reader/tool";
 
 // Cargo resolves the target path from the directory of the manifest.
 export function projectIssue(folder: string, output: string, start: boolean): string | null {

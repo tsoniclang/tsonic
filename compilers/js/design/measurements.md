@@ -6,7 +6,7 @@ What was measured with JavaScript. The other parts refer to the ids.
 
 - **Version:** Node 26.13.1.
 - **Computer:** Linux x64, AMD Ryzen 9 5900X. Other work ran on it at the same time, so small differences mean nothing.
-Use the [timing procedure](../../test/cost/README.md) for paired builds and handwritten controls. Figures without preserved inputs are observations only. Reproduce a decision with a retained cost program before relying on its timing.
+Use the [timing procedure](../test/cost/README.md) for paired builds and handwritten controls. Figures without preserved inputs are observations only. Reproduce a decision with a retained cost program before relying on its timing.
 
 ## 2. Results
 

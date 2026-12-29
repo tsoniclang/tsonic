@@ -7,7 +7,7 @@ import { compile } from "./compiler-project.mjs";
 const combined = process.argv[4] === "--target";
 const rebuild = combined && process.argv.length === 6;
 if (!rebuild && process.argv.length !== (combined ? 5 : 4)) {
-    throw new Error("Usage: node scripts/compiler/check-frontend.mjs INPUT EMITTED [--target [NEW_OUTPUT]]");
+    throw new Error("Usage: node build/compiler/check-frontend.mjs INPUT EMITTED [--target [NEW_OUTPUT]]");
 }
 const directory = resolve(process.argv[3]);
 let runtime;

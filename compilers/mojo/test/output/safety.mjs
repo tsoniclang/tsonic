@@ -3,7 +3,7 @@ import { join, relative, resolve, sep } from "node:path";
 import { packagePaths } from "../architecture/packages.mjs";
 import { fileURLToPath } from "node:url";
 
-const runtime = fileURLToPath(new URL("../../src/runtime/", import.meta.url));
+const runtime = fileURLToPath(new URL("../../runtime/", import.meta.url));
 const marker = /\b(?:unsafe(?:_\w+)?|\w*(?:Unsafe|Untracked)\w*|external_call|llvm_intrinsic|uninitialized|bitcast|rebind)\b/g;
 
 // Mask text without changing offsets. An ordinary string ends on its own line.
@@ -137,7 +137,7 @@ async function directory(counts, area, root, prefix) {
 export async function outstanding(files, packages) {
     const counts = new Map();
     await directory(counts, "runtime", runtime, "");
-    for (const folder of ["platform", "libraries", "command", "compiler"]) {
+    for (const folder of ["host", "reader", "command", "build"]) {
         await directory(counts, "helper", resolve(folder), folder + "/");
     }
     for (const path of (await readdir("src", { recursive: true })).filter(name => name.endsWith(".ts"))) {

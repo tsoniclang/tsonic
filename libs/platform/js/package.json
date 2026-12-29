@@ -6,8 +6,8 @@
     "type": "module",
     "repository": {
         "type": "git",
-        "url": "git+https://github.com/tsoniclang/libs.git",
-        "directory": "platform-js"
+        "url": "git+https://github.com/tsoniclang/tsonic.git",
+        "directory": "libs/platform/js"
     },
     "files": [
         "src",
@@ -15,7 +15,7 @@
         "tsonic.json"
     ],
     "scripts": {
-        "check:native": "node ../test/architecture/native-files.test.mjs",
-        "prepublishOnly": "node ../test/architecture/native-files.test.mjs --publish"
+        "check:native": "node ../../test/architecture/native-files.test.mjs",
+        "prepublishOnly": "node ../../test/architecture/native-files.test.mjs --publish"
     }
 }

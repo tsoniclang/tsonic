@@ -1,6 +1,6 @@
 // The command `tsonic-js` and the programming interface as one package that the command can build: the frontend, the command
 // and this backend.
-//   node scripts/command-package.mjs NEW_DIRECTORY
+//   node build/command-package.mjs NEW_DIRECTORY
 import { mkdir, readFile, readdir, realpath, symlink, writeFile } from "node:fs/promises";
 import { dirname, join, posix, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -10,7 +10,7 @@ import { compilerImports, declaredFunctions } from "./project.mjs";
 export const root = fileURLToPath(new URL("..", import.meta.url));
 // The functions on text and bytes of the package that is built. During its build they are not there yet.
 export const platform = join(root, "dist/compiler/platform.mjs");
-const shared = join(fileURLToPath(import.meta.resolve("@tsonic/host/build")), "../../command"), slashed = path => path.split(sep).join("/");
+const shared = join(fileURLToPath(import.meta.resolve("@tsonic/host/build")), "../../../../cli/command/src"), slashed = path => path.split(sep).join("/");
 
 // The names `@command/run` and `@base/identity/id` as paths from the file at `path`.
 const placed = (path, text) => text.replace(/ from "@([a-z0-9/-]+)";$/gm, (whole, name) => {
@@ -27,7 +27,7 @@ export async function commandExports() {
     return {
         "backend/command/main.ts": ["main"],
         "frontend/index.ts": await declared(new URL("host.d.ts", import.meta.resolve("@tsonic/host/build"))),
-        "backend/src/index.ts": await declared(join(root, "compiler/target.d.ts")),
+        "backend/src/index.ts": await declared(join(root, "build/target.d.ts")),
     };
 }
 
@@ -80,6 +80,6 @@ export async function commandPackage(directory) {
 }
 
 if (import.meta.main) {
-    if (process.argv.length !== 3) throw new Error("Usage: node scripts/command-package.mjs NEW_DIRECTORY");
+    if (process.argv.length !== 3) throw new Error("Usage: node build/command-package.mjs NEW_DIRECTORY");
     await commandPackage(resolve(process.argv[2]));
 }

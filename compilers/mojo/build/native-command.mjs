@@ -1,5 +1,5 @@
 // The finished command `tsonic-mojo`, which needs no Node:
-//   node scripts/native-command.mjs PACKAGE NEW_DIRECTORY COMMAND…
+//   node build/native-command.mjs PACKAGE NEW_DIRECTORY COMMAND…
 // PACKAGE is what `command-package.mjs mojo` has written, with its environment from pixi. COMMAND is a `tsonic-mojo` that compiles it.
 import { spawnSync } from "node:child_process";
 import { chmod, copyFile, cp, mkdir, readFile, realpath, writeFile } from "node:fs/promises";
@@ -46,16 +46,21 @@ export async function installCommand(binary, output, javascript = null) {
 async function installReader(source, share) {
     await mkdir(join(share, "command"));
     for (const file of ["reader.mjs", "reader-process.mjs", "steps.mjs", "support.mjs"]) {
-        await copyFile(join(source, "command", file), join(share, "command", file));
+        const input = join(source, "command", file), output = join(share, "command", file);
+        if (file === "reader.mjs") {
+            const text = await readFile(input, "utf8");
+            await writeFile(output, text.replaceAll('"../reader/', '"../libraries/'));
+        } else await copyFile(input, output);
     }
-    for (const folder of ["libraries", "dist/runtime", "node_modules/typescript"]) {
-        const target = folder === "dist/runtime" ? "runtime" : folder;
+    for (const [folder, target] of [
+        ["reader", "libraries"], ["dist/runtime", "runtime"], ["node_modules/typescript", "node_modules/typescript"],
+    ]) {
         await cp(join(source, folder), join(share, target), { recursive: true, dereference: true });
     }
 }
 
 if (import.meta.main) {
     const [, , folder, output, ...command] = process.argv;
-    if (command.length === 0) throw new Error("Usage: node scripts/native-command.mjs PACKAGE NEW_DIRECTORY COMMAND…");
+    if (command.length === 0) throw new Error("Usage: node build/native-command.mjs PACKAGE NEW_DIRECTORY COMMAND…");
     await nativeCommand(resolve(folder), resolve(output), command);
 }

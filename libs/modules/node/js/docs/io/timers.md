@@ -8,12 +8,12 @@ Use `js:timers` for callback handles. Check delay and tick order, early break, c
 
 ### Files of timers
 
-- `contract/cases/timers/lifetime.out`, `contract/cases/timers/lifetime.ts`
-- `contract/cases/timers/cancellation.out`, `contract/cases/timers/cancellation.ts`
-- `contract/cases/timers/handles.out`, `contract/cases/timers/handles.ts`
-- `contract/cases/timers/task-queue.out`, `contract/cases/timers/task-queue.ts`
-- `contract/cases/timers/ticks.out`, `contract/cases/timers/ticks.ts`
-- `contract/cases/timers/wait.out`, `contract/cases/timers/wait.ts`
-- `contract/cases/timers/nested.out`, `contract/cases/timers/nested.ts`
+- `../test/cases/timers/lifetime.out`, `../test/cases/timers/lifetime.ts`
+- `../test/cases/timers/cancellation.out`, `../test/cases/timers/cancellation.ts`
+- `../test/cases/timers/handles.out`, `../test/cases/timers/handles.ts`
+- `../test/cases/timers/task-queue.out`, `../test/cases/timers/task-queue.ts`
+- `../test/cases/timers/ticks.out`, `../test/cases/timers/ticks.ts`
+- `../test/cases/timers/wait.out`, `../test/cases/timers/wait.ts`
+- `../test/cases/timers/nested.out`, `../test/cases/timers/nested.ts`
 - `src/timers/promises.ts`
 - `src/timers/wait-host.js`, `src/timers/wait-host.d.ts`, `src/timers/wait.ts`

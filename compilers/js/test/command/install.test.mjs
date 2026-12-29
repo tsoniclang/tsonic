@@ -56,7 +56,7 @@ let command, counting, needed;
 before(() => {
     mkdirSync(packs);
     const fresh = join(sources, "tsonic-js");
-    for (const name of ["LICENSE", "README.md", "package.json", "command", "compiler", "examples", "libraries", "runtime", "scripts", "src"]) cpSync(name, join(fresh, name), { recursive: true });
+    for (const name of ["LICENSE", "README.md", "package.json", "command", "build", "examples", "reader", "runtime", "src"]) cpSync(name, join(fresh, name), { recursive: true });
     symlinkSync(modules, join(fresh, "node_modules"));
     assert.ok(!existsSync(join(fresh, "dist")) && !existsSync(join(fresh, ".temp")));
     if (process.platform === "darwin") {

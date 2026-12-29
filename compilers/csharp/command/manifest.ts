@@ -1,7 +1,7 @@
-import { targetFramework, referenceVersion, sdkVersion } from "../libraries/packages/sdk";
+import { targetFramework, referenceVersion, sdkVersion } from "../reader/packages/sdk";
 import { assemblyInstance } from "../src/layout/platform";
 import type { References } from "./describe";
-import { content } from "../libraries/packages/digest";
+import { content } from "../reader/packages/digest";
 import { listed, quoted } from "@command/output/json";
 import type { CSharpProject } from "../src/project/emission";
 

@@ -98,14 +98,14 @@ export function constants(): OsConstants;
 - `os.networkInterfaces()` raw address objects with Node-specific `cidr`: `cidr` is derivable from `address` and `netmask`, so it is omitted rather than storing redundant text.
 - Any raw namespace object: omitted as platform metadata outside the portable form.
 
-### Required scenarios for `contract/cases/os`
+### Required scenarios for `../test/cases/os`
 
 `os-eol-nonempty`, `os-arch-platform-type`, `os-available-parallelism-positive`, `os-cpus-shape`, `os-cpus-times-nonnegative`, `os-cpus-speed-range`, `os-network-interfaces-shape`, `os-network-interfaces-copy`, `os-tmpdir-exists`, `os-homedir-nonempty`, `os-hostname-nonempty`, `os-memory-positive`, `os-loadavg-three`, `os-userinfo-shape`, `os-constants-known-signal`, `os-constants-maps-copy`, `os-devnull`, `os-endianness-value`, `os-version-release`, `os-no-import-side-effect`.
 
 ### Files of os
 
-- `contract/cases/os/host-snapshots.out`, `contract/cases/os/host-snapshots.ts`
-- `contract/cases/os/records.out`, `contract/cases/os/records.ts`
-- `contract/cases/os/values.out`, `contract/cases/os/values.ts`
+- `../test/cases/os/host-snapshots.out`, `../test/cases/os/host-snapshots.ts`
+- `../test/cases/os/records.out`, `../test/cases/os/records.ts`
+- `../test/cases/os/values.out`, `../test/cases/os/values.ts`
 - `src/os/host.js`, `src/os/host.d.ts`, `src/os.ts`
 - `src/os/values.ts`

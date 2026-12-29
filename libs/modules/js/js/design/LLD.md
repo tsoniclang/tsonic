@@ -1,16 +1,16 @@
 # Design
 
-[Public interface](HLD.md) · [Implemented declarations](scope.md)
+[Public interface](HLD.md) · [Implemented declarations](../docs/scope.md)
 
-What a library is, and which contents this one has, is in the specification of Tsonic, [part 16](https://github.com/tsoniclang/tsonic/blob/main/spec/current/lld/16-our-libraries.md). This page has only what belongs to this library.
+What a library is, and which contents this one has, is in the specification of Tsonic, [part 16](https://github.com/tsoniclang/tsonic/blob/main/compilers/shared/design/lld/16-our-libraries.md). This page has only what belongs to this library.
 
 ## 1. Rules
 
-- On the JavaScript target the names and operations follow JavaScript, subject to the differences on this page. Other targets use their own numeric operations, ranges, text units and event loops. See [Differences of the targets](differences.md). The module pages give the reasons for deliberate differences. Where the scope says `| null`, that stands for "there is no result". The results of `Math` stay numbers, with `NaN`, the infinities and negative zero.
+- On the JavaScript target the names and operations follow JavaScript, subject to the differences on this page. Other targets use their own numeric operations, ranges, text units and event loops. See [Differences of the targets](../docs/differences.md). The module pages give the reasons for deliberate differences. Where the scope says `| null`, that stands for "there is no result". The results of `Math` stay numbers, with `NaN`, the infinities and negative zero.
 - The library is written in Tsonic. Native code is only what the platform alone can do: clocks, output, math, system services and native web APIs.
 - No code runs when a module is loaded.
 - A name of the language, such as `Map`, is never declared here.
-- `Math` and `console` are classes with static functions and a private constructor. See [Math](web/math.md) for numeric constants and rest inputs.
+- `Math` and `console` are classes with static functions and a private constructor. See [Math](../docs/web/math.md) for numeric constants and rest inputs.
 
 Classes naming mutable shared state implement `Clone`. A second
 owner is visible as `value.clone()`. Ordinary inputs borrow that state.
@@ -26,32 +26,32 @@ Use the JavaScript reader. Allow failure and reentry on the program thread. Own 
 
 | Layer | Module | Owns | May import | Folders | Public entries | Part | Tests |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| values | number | Numeric parsing and predicates | — | `src` | `src/number.ts` | `docs/web/number.md` | `contract/cases/number` |
-| values | base64 | Latin-1 and Base64 conversion | — | `src` | `src/base64.ts` | `docs/web/base64.md` | `contract/cases/base64` |
-| values | math | Numeric constants and operations | number | `src`, `src/math` | `src/math.ts` | `docs/web/math.md` | `contract/cases/math` |
-| values | uri | URI and component encoding, decoding and legacy escapes | — | `src`, `src/uri` | `src/uri.ts` | `docs/web/uri.md` | `contract/cases/uri` |
-| values | text | UTF-8 encoding and incremental decoding | — | `src`, `src/text` | `src/text.ts` | `docs/web/text.md` | `contract/cases/text` |
-| values | date | Calendar, time zones and date values | — | `src`, `src/date` | `src/date.ts` | `docs/web/date.md` | `contract/cases/date` |
-| values | url | URL, search parameters and their shared state | — | `src`, `src/url` | `src/url.ts` | `docs/web/url.md` | `contract/cases/url` |
-| values | crypto | Message digests | — | `src` | `src/crypto.ts` | `docs/web/crypto.md` | `contract/cases/crypto` |
-| delivery | subscriptions | Subscription lifetime and delivery of listener errors | — | `src/subscriptions` | — | `docs/web/events.md` | `contract/cases/subscriptions` |
-| delivery | performance | Performance marks, measures and observers | subscriptions | `src`, `src/performance` | `src/performance.ts` | `docs/web/performance.md` | `contract/cases/performance` |
-| delivery | abort | Cancellation signals, reasons and timeouts | subscriptions | `src`, `src/abort` | `src/abort.ts` | `docs/web/abort.md` | `contract/cases/abort` |
-| delivery | events | Event registration and dispatch | abort, performance, subscriptions | `src` | `src/events.ts` | `docs/web/events.md` | `contract/cases/events` |
-| delivery | timers | Timers and microtasks | subscriptions | `src`, `src/timers` | `src/timers.ts` | `docs/web/timers.md` | `contract/cases/timers` |
-| services | console | Console output and groups | — | `src`, `src/console` | `src/console.ts` | `docs/web/console.md` | `contract/cases/console` |
-| services | streams | Byte stream controllers, readers, writers and transforms | abort, subscriptions | `src`, `src/streams` | `src/streams.ts` | `docs/web/streams.md` | `contract/cases/streams` |
-| services | websocket | WebSocket messages and closing handshake | subscriptions | `src`, `src/websocket` | `src/websocket.ts` | `docs/web/websocket.md` | `contract/cases/websocket` |
-| services | fetch | Requests, responses, bodies, headers and form data | abort, streams, subscriptions, text, url | `src`, `src/fetch` | `src/fetch.ts` | `docs/web/fetch.md` | `contract/cases/fetch` |
-| tests | architecture | Source structure and callback retention | support | `test/architecture` | — | `docs/design.md` | `test/architecture` |
-| tests | api | Public signatures and checked client uses | — | `test/architecture/api` | — | `docs/design.md` | `test/architecture/api` |
-| tests | support | Installed builds and parsing helpers | api, peers, platform | `test/support` | — | `docs/design.md` | `test/support` |
-| tests | platform | Host clients, generated controls and their fixtures | — | `test/platform`, `test/platform/javascript` | — | `docs/design.md` | `test/platform` |
-| tests | peers | Live HTTP and WebSocket peers | — | `test/network` | — | `docs/design.md` | `test/network` |
+| values | number | Numeric parsing and predicates | — | `src` | `src/number.ts` | `docs/web/number.md` | `../test/cases/number` |
+| values | base64 | Latin-1 and Base64 conversion | — | `src` | `src/base64.ts` | `docs/web/base64.md` | `../test/cases/base64` |
+| values | math | Numeric constants and operations | number | `src`, `src/math` | `src/math.ts` | `docs/web/math.md` | `../test/cases/math` |
+| values | uri | URI and component encoding, decoding and legacy escapes | — | `src`, `src/uri` | `src/uri.ts` | `docs/web/uri.md` | `../test/cases/uri` |
+| values | text | UTF-8 encoding and incremental decoding | — | `src`, `src/text` | `src/text.ts` | `docs/web/text.md` | `../test/cases/text` |
+| values | date | Calendar, time zones and date values | — | `src`, `src/date` | `src/date.ts` | `docs/web/date.md` | `../test/cases/date` |
+| values | url | URL, search parameters and their shared state | — | `src`, `src/url` | `src/url.ts` | `docs/web/url.md` | `../test/cases/url` |
+| values | crypto | Message digests | — | `src` | `src/crypto.ts` | `docs/web/crypto.md` | `../test/cases/crypto` |
+| delivery | subscriptions | Subscription lifetime and delivery of listener errors | — | `src/subscriptions` | — | `docs/web/events.md` | `../test/cases/subscriptions` |
+| delivery | performance | Performance marks, measures and observers | subscriptions | `src`, `src/performance` | `src/performance.ts` | `docs/web/performance.md` | `../test/cases/performance` |
+| delivery | abort | Cancellation signals, reasons and timeouts | subscriptions | `src`, `src/abort` | `src/abort.ts` | `docs/web/abort.md` | `../test/cases/abort` |
+| delivery | events | Event registration and dispatch | abort, performance, subscriptions | `src` | `src/events.ts` | `docs/web/events.md` | `../test/cases/events` |
+| delivery | timers | Timers and microtasks | subscriptions | `src`, `src/timers` | `src/timers.ts` | `docs/web/timers.md` | `../test/cases/timers` |
+| services | console | Console output and groups | — | `src`, `src/console` | `src/console.ts` | `docs/web/console.md` | `../test/cases/console` |
+| services | streams | Byte stream controllers, readers, writers and transforms | abort, subscriptions | `src`, `src/streams` | `src/streams.ts` | `docs/web/streams.md` | `../test/cases/streams` |
+| services | websocket | WebSocket messages and closing handshake | subscriptions | `src`, `src/websocket` | `src/websocket.ts` | `docs/web/websocket.md` | `../test/cases/websocket` |
+| services | fetch | Requests, responses, bodies, headers and form data | abort, streams, subscriptions, text, url | `src`, `src/fetch` | `src/fetch.ts` | `docs/web/fetch.md` | `../test/cases/fetch` |
+| tests | architecture | Source structure and callback retention | support | `test/architecture` | — | `design/LLD.md` | `test/architecture` |
+| tests | api | Public signatures and checked client uses | — | `test/architecture/api` | — | `design/LLD.md` | `test/architecture/api` |
+| tests | support | Installed builds and parsing helpers | api, peers, platform | `test/support` | — | `design/LLD.md` | `test/support` |
+| tests | platform | Host clients, generated controls and their fixtures | — | `test/platform`, `test/platform/javascript` | — | `design/LLD.md` | `test/platform` |
+| tests | peers | Live HTTP and WebSocket peers | — | `test/network` | — | `design/LLD.md` | `test/network` |
 | tests | native-subscriptions | Lifetime of retained callbacks | subscriptions | `test/native/subscriptions` | — | `docs/web/events.md` | `test/native/subscriptions` |
 | tests | native-fetch | Cancellation and refusal before transport | fetch, websocket | `test/native/fetch` | — | `docs/web/fetch.md` | `test/native/fetch` |
 | tests | native-streams | Byte identity, tee order and cancellation | streams | `test/native/streams` | — | `docs/web/streams.md` | `test/native/streams` |
-| tests | cost | Paired measurements | — | `test/cost` | — | `docs/design.md` | `test/cost` |
+| tests | cost | Paired measurements | — | `test/cost` | — | `design/LLD.md` | `test/cost` |
 
 ### Structure check
 
@@ -75,7 +75,7 @@ Test programs may import modules by their path from the package root.
 Compare each folder and file inventory in both directions. Every
 file has one owner. Public entries are exactly the modules outside
 the private list in `tsonic.json`. The installed clients stand under
-`contract/cases` in folders named for their modules. Give every folder
+`../test/cases` in folders named for their modules. Give every folder
 a subject. Reject the folder names `internal`, `misc`, `common` and
 `helpers`. Only the test runner and its tools belong under `test/support`.
 
@@ -120,7 +120,7 @@ They belong to the language: `/…/`, `RegExp` and `Match`. The rules are in par
 
 ## 5. Date
 
-A `Date` is a whole number of milliseconds since the beginning of 1970 in UTC and does not change. It lies between -8,640,000,000,000,000 and 8,640,000,000,000,000. The calendar is computed in Tsonic with whole numbers. `Date.parse` reads `YYYY-MM-DD` and `YYYY-MM-DDTHH:MM`, with `:SS` and `.` and one to nine digits if wanted, and a zone, `Z`, `+HH:MM` or `-HH:MM`, for a text with a time. The zone is taken into account before the limits are checked. A text without a zone is read only if it has no time, and means UTC. A time needs a zone so that the result is independent of the host time zone. Digits behind the milliseconds are cut off before anything is computed, so `1969-12-31T23:59:59.9999Z` is -1. Years are taken as they are written, also in `UTC`: 99 means year 99. This keeps numeric construction consistent with the ISO year. Years have four digits, or a sign and six. Anything else, including a nonexistent day, yields `null` so callers can detect a bad date before any rollover. The [local time operations](web/date.md) use the host without changing these UTC rules.
+A `Date` is a whole number of milliseconds since the beginning of 1970 in UTC and does not change. It lies between -8,640,000,000,000,000 and 8,640,000,000,000,000. The calendar is computed in Tsonic with whole numbers. `Date.parse` reads `YYYY-MM-DD` and `YYYY-MM-DDTHH:MM`, with `:SS` and `.` and one to nine digits if wanted, and a zone, `Z`, `+HH:MM` or `-HH:MM`, for a text with a time. The zone is taken into account before the limits are checked. A text without a zone is read only if it has no time, and means UTC. A time needs a zone so that the result is independent of the host time zone. Digits behind the milliseconds are cut off before anything is computed, so `1969-12-31T23:59:59.9999Z` is -1. Years are taken as they are written, also in `UTC`: 99 means year 99. This keeps numeric construction consistent with the ISO year. Years have four digits, or a sign and six. Anything else, including a nonexistent day, yields `null` so callers can detect a bad date before any rollover. The [local time operations](../docs/web/date.md) use the host without changing these UTC rules.
 
 `src/date/local.ts` owns local construction for every target. Normalize
 the seven signed parts once using the shared calendar. Host operations
@@ -132,7 +132,7 @@ calendar queries. Only `getTimezoneOffset` truncates to whole minutes.
 
 ### Paired measurements
 
-Run the [paired measurements](https://github.com/tsoniclang/node-js/blob/main/docs/design.md#paired-measurements)
+Run the [paired measurements](https://github.com/tsoniclang/tsonic/blob/main/libs/modules/node/js/design/LLD.md#paired-measurements)
 on one core. Require identical results before comparing times. Keep
 measurements separate from declaration coverage and ordinary tests.
 
@@ -142,9 +142,9 @@ Check encoded length and bytes and decoded text.
 
 ### Contract checks
 
-`contract/cases/<module>/<name>.ts` has `main`, and `<name>.out` its output. `contract/cases/console` has longer programs that use many parts of the language together, such as a parser, a table and undo and redo. The first line says what each of them covers. `test/support/run.mjs` builds each program with the JavaScript library installed.
+`../test/cases/<module>/<name>.ts` has `main`, and `<name>.out` its output. `../test/cases/console` has longer programs that use many parts of the language together, such as a parser, a table and undo and redo. The first line says what each of them covers. `test/support/run.mjs` builds each program with the JavaScript library installed.
 
-The [installed client protocol](https://github.com/tsoniclang/node-js/blob/main/docs/design.md#installed-clients)
+The [installed client protocol](https://github.com/tsoniclang/tsonic/blob/main/libs/modules/node/js/design/LLD.md#installed-clients)
 applies here. `TSONIC_DRIVER` and `TSONIC_PROVIDER` select another installed
 target. The same runner generates `url/platform.ts` and its expected results
 from Node. `test/platform/date.mjs` supplies `date/zone.ts` and its direct Node
@@ -271,7 +271,7 @@ the required compiler features against the build that implements them.
 
 ### Retained callbacks
 
-The [subscription layer](web/events.md#retained-functions) owns the
+The [subscription layer](../docs/web/events.md#retained-functions) owns the
 JavaScript lifetime rule for every native file that keeps a function.
 It supplies the same helper by a pinned copy to node-js. A source
 detaches first, then requests the end of its owned function. Release
@@ -356,7 +356,7 @@ continue to enforce the ordinary owner of every other import.
 
 ## Explicit JavaScript operations
 
-Apply [the shared host boundary](../../common/LLD.md#explicit-javascript-operations)
+Apply [the shared host boundary](../../../../common/design/LLD.md#explicit-javascript-operations)
 to every module below src. Import each host file explicitly and ship its
 ordinary declaration. Each module page lists the files. Check retained
 callbacks from the declaration to their implementation and final release.

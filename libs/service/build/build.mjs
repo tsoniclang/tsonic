@@ -6,7 +6,7 @@ import { createProducer } from "./producer.mjs";
 import { serviceCommand } from "./command.mjs";
 import { prepareLocalService } from "./stage.mjs";
 
-const libs = dirname(import.meta.dirname);
+const libs = dirname(dirname(import.meta.dirname));
 const json = file => JSON.parse(readFileSync(file, "utf8"));
 const copy = (source, destination) => cpSync(source, destination, { recursive: true, force: false, errorOnExist: true });
 
@@ -21,7 +21,7 @@ function install(producer, rust, stageBackend) {
     const { dependencies, version } = json(join(producer, "package.json"));
     mkdirSync(packages, { recursive: true });
     for (const name of ["common", "platform-rust", "rust"]) {
-        const source = name === "rust" ? rust : join(libs, name);
+        const source = name === "rust" ? rust : join(libs, name === "platform-rust" ? "platform/rust" : name);
         const pkg = json(join(source, "package.json"));
         if (pkg.name !== "@tsonic/" + name || pkg.version !== version || dependencies[pkg.name] !== version) {
             throw Error("Incompatible service input " + source);

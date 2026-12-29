@@ -408,7 +408,7 @@ Keep the default index lookup for other packages. Never add an ambient wildcard 
 runtime operation or change compiler lookup to make TypeScript accept a
 program. Keep existing user settings unchanged.
 
-At packaging time `scripts/editor.mjs` reads the library's Tsonic files
+At packaging time `tools/release/src/editor.mjs` reads the library's Tsonic files
 under `src` and writes corresponding declarations under `types`. Preserve
 the target suffix and relative module paths. Work on an in-memory copy.
 Convert overload bodies to signatures before TypeScript selects an
@@ -466,12 +466,12 @@ The command, the frontend and a backend are one program. Its `main` is in the ba
 | `command` imports only what section 3 allows, compares nothing with the name of a target or library, and has every file in the table | `test/architecture` of `tsonic` |
 | `command/contract`: folders with a package, the words of the command, the expected output, exit code and files. The target is invented and written in Tsonic, and so are its libraries. One case for each row of the tables in this part. | run by each backend, because Tsonic code needs one to run |
 | The invented target refuses the whole question with and without imports. Only its finding appears. The refusal identifies a library in both cases. With no imports, also check the other answer for `main` and for a platform entry alone. | `command/contract` |
-| With no words or a wrong option, give the usage on the error stream and exit with 2. With `--help`, give the same usage on the output stream and exit with 0. | `test/cases/command/contract.mjs` |
+| With no words or a wrong option, give the usage on the error stream and exit with 2. With `--help`, give the same usage on the output stream and exit with 0. | `cli/command/test/contract.mjs` |
 | Compare short escapes and Unicode escapes of a setting. Refuse duplicate decoded keys. Report the first mistake in a number, word, escape, field or list at its own place. | `command/contract/settings.txt` |
-| End the file inside either form of escape. Exercise the depth limit with both lists and objects. | `test/cases/command/contract.mjs` |
+| End the file inside either form of escape. Exercise the depth limit with both lists and objects. | `cli/command/test/contract.mjs` |
 | `check` and `build` give the same findings | for every buildable case |
 | a failure at every call that changes files, alone and with all later ones, and an end of the program there: the older or the new output is complete, and no source has changed | each backend, in a temporary folder |
-| During a build, let two names lead to one file, a link lead elsewhere, another writer take the place of the older output, or the marker change. Check what the build leaves there and what a retry does. | `test/cases/command/contract.mjs`, with `faults.mjs` |
+| During a build, let two names lead to one file, a link lead elsewhere, another writer take the place of the older output, or the marker change. Check what the build leaves there and what a retry does. | `cli/command/test/contract.mjs`, with `faults.mjs` |
 | the package of the command and a program with a library, both packed, installed without network in an empty folder, and started there | the backend |
 | packages of the platform, native files, `new` followed by the tools of the platform, and the program that builds itself | the backend, as cases in the form of `command/contract` and with its own target |
 
@@ -524,7 +524,7 @@ Their bootstrap commands and compiler APIs are for local builds and tests.
 Only the separate launcher and the staged backend and binary manifests
 define the compiler packages for publication.
 
-`launcher/archives.mjs` accepts a snapshot of the repositories and the four native installations.
+`tools/release/src/archives.mjs` accepts a snapshot of the repositories and the four native installations.
 Pass the JavaScript and Mojo installations, their runtime library and notice directories,
 then the C# and Rust installations. Use a fresh folder under `.temp` for each run.
 
@@ -587,7 +587,7 @@ Use `launcher/README.md` for `tsonic` and the files in `launcher/readmes` for
 each backend and its native commands. Each library supplies its own `README.md`.
 For a partial trial, use `-` for each missing installation. Include the launcher,
 the wrapper, native command, Node and globals libraries of each selected target,
-all six private runtime packages and all five other shared libraries. For each selected target, run `launcher/starter.mjs`
+all six private runtime packages and all five other shared libraries. For each selected target, run `tests/release/starter.mjs`
 in a fresh project using `npm install` from the local archives. A partial
 trial lacks the other host's optional binary and proves nothing about the
 shared lock file.
@@ -618,7 +618,7 @@ contains its executable and target files. No Node-hosted compiler,
 checkout bootstrap or compiler API enters this distribution. The
 JavaScript backend still needs the reader and runtime for generated
 programs. Keep the build tool's runtime file list, licence, version and
-notice rules in `launcher/release.mjs`. A change of build tool can then
+notice rules in `tools/release/src/release.mjs`. A change of build tool can then
 supply a different installation tree and remove those tool-specific files
 without changing the launcher, the target layouts or the npm archive checks.
 

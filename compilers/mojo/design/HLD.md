@@ -1,6 +1,6 @@
 # High-level design
 
-[Shared part 0](https://github.com/tsoniclang/tsonic/blob/31840d91e/spec/current/lld/program/checked-program.md) defines meaning. [Shared part 24](https://github.com/tsoniclang/tsonic/blob/31840d91e/spec/current/lld/24-native-targets.md) supplies target queries.
+[Shared part 0](https://github.com/tsoniclang/tsonic/blob/main/compilers/shared/design/lld/program/checked-program.md) defines meaning. [Shared part 24](https://github.com/tsoniclang/tsonic/blob/main/compilers/shared/design/lld/24-native-targets.md) supplies target queries.
 
 ## 1. Task
 
@@ -23,7 +23,7 @@ Mojo and Pixi build the emitted modules. The native libraries `globals-mojo` and
 
 **Native callbacks.** The native package declares a trait for the signature it uses. Only the argument at a native call is wrapped in a struct with that trait. For incoming functions and interfaces use the selected outside dispatch case. Mojo checks calls and moves. [Part 4](lld/04-functions.md#6-function-values) defines the methods and [part 6](lld/06-libraries.md#8-native-files) defines the link.
 
-**Build host.** Node 26.13.1 on Linux x64 or macOS on Apple silicon builds the initial compiler. The [source checkouts](../../README.md#requirements) supply the shared compiler, the JavaScript target and the Node library. The finished native command runs without Node.
+**Build host.** Node 26.13.1 on Linux x64 or macOS on Apple silicon builds the initial compiler. The [source checkouts](../README.md#requirements) supply the shared compiler, the JavaScript target and the Node library. The finished native command runs without Node.
 
 **Version.** Mojo 1.3.0. It is pinned, and a newer version replaces it after all tests have passed with it. There is one version at a time and no code for older ones. Only names that the manual or the documentation of the library describes are used. The backend uses documented methods such as `__init__` and avoids private intrinsics such as `__mlir_op`.
 
@@ -47,7 +47,7 @@ For `for (const x of xs) use(x)` take the Advance from `request(loop)` and emit 
 | text | `src/printer` | the text of each module | [1](lld/01-output.md#5-printer) |
 | the order of the steps, start file, manifest | `src/project` | the files | [1](lld/01-output.md#9-files-of-a-build) |
 | runtime package copied into every output | `src/runtime` | | [1](lld/01-output.md#7-runtime) |
-| reading Mojo packages | `libraries` | descriptions and links | [6](lld/06-libraries.md) |
+| reading Mojo packages | `reader` | descriptions and links | [6](lld/06-libraries.md) |
 | the command line | `command` | | [7](lld/07-command.md) |
 
 The [tests](lld/08-tests.md) are part 8.
@@ -131,7 +131,7 @@ These differences are not reported by Mojo. Each has one owner here and tests of
 | **A Mojo closure can outlive a loan captured through a wildcard** (P25). | Pass a wrapper with the declared access. Its trait defines invocation and release. | `emit/adapters/foreign`, `emit/types/dispatch` |
 | **Division rounds down**, `%` follows it, and a float that does not fit gives an arbitrary integer (P4). | functions in the runtime, checks in place | `emit/values/number` |
 | **Checks of containers go away** with the option `ASSERT=none` of the user (P20). | the checks of the language are our own | `emit/operations/list` |
-| **Two search paths may provide the same package.** Mojo takes the first (P16). | Resolve each module once in the application's Pixi environment. | `command/describe`, `libraries/find` |
+| **Two search paths may provide the same package.** Mojo takes the first (P16). | Resolve each module once in the application's Pixi environment. | `command/describe`, `reader/find` |
 | Mojo has no variables at module scope. | Use typed constant accessors and the selected caller executor only where demanded. | `emit/values/constant`, `layout/executor` |
 
 ## 5. Limits and refusals
@@ -140,7 +140,7 @@ A refusal has a code, a message and, where a source caused it, a site. The comma
 
 | Code | When | Owner |
 | --- | --- | --- |
-| MOJO_LINK | A reached link is absent or duplicated, a native declaration or callback does not match, or a required trait is absent. | `command/links`, `libraries/native`, `selection/links`, `selection/arguments` |
+| MOJO_LINK | A reached link is absent or duplicated, a native declaration or callback does not match, or a required trait is absent. | `command/links`, `reader/native`, `selection/links`, `selection/arguments` |
 | MOJO_ATTRIBUTE | A requested attribute has no Mojo implementation, no distinct layout, insufficient alignment or an incompatible C entry. Deprecation remains information even where Mojo has no decorator. | `selection/attributes` |
 | `MOJO_EXPORT` | Shared `SelectionIssue` at the request or an incompatible native export. | command/target, selection/exports |
 | MOJO_DEPENDENCY | A reached package needs a missing or incompatible native dependency. Report it at the package settings. | `command/describe`, part 6 |

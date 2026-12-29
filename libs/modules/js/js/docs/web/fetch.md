@@ -377,7 +377,7 @@ streaming is concrete through the single `body` union and `body()`. There is no
 classes is omitted. `navigator.sendBeacon`, `XMLHttpRequest` and `window.fetch`
 are absent.
 
-**Installed clients.** `contract/cases/fetch` contains `basic.ts`, `bodies.ts`, `bytes.ts`, `empty.ts`, `live.ts`, `media.ts`, `sequence.ts`,
+**Installed clients.** `../test/cases/fetch` contains `basic.ts`, `bodies.ts`, `bytes.ts`, `empty.ts`, `live.ts`, `media.ts`, `sequence.ts`,
 `entities.ts`, `model.ts`, `edges.ts`, `ownership.ts`, `request.ts`, `formdata.ts` and `overloads.ts`.
 
 **Required checks.** get text, post bytes, headers case insensitive, headers set
@@ -389,7 +389,7 @@ values, response cancel body, response last owner, form data get all, request
 response no init, invalid header names.
 
 
-The installed examples in `contract/cases/fetch` check data URLs,
+The installed examples in `../test/cases/fetch` check data URLs,
 multipart files and media types, empty streams, cloning, chunk reads,
 repeated use, abort and loopback connection lifetime. `ownership.ts` checks
 absent bodies, transfer and clone, referrers, mode validation and Blob
@@ -443,20 +443,20 @@ See common LLD, JavaScript sequence boundaries.
 
 ### Files of fetch
 
-- `contract/cases/fetch/basic.out`, `contract/cases/fetch/basic.ts`
-- `contract/cases/fetch/bodies.out`, `contract/cases/fetch/bodies.ts`
-- `contract/cases/fetch/bytes.out`, `contract/cases/fetch/bytes.ts`
-- `contract/cases/fetch/edges.out`, `contract/cases/fetch/edges.ts`
-- `contract/cases/fetch/empty.out`, `contract/cases/fetch/empty.ts`
-- `contract/cases/fetch/entities.out`, `contract/cases/fetch/entities.ts`
-- `contract/cases/fetch/formdata.out`, `contract/cases/fetch/formdata.ts`
-- `contract/cases/fetch/live.out`, `contract/cases/fetch/live.ts`
-- `contract/cases/fetch/media.out`, `contract/cases/fetch/media.ts`
-- `contract/cases/fetch/model.out`, `contract/cases/fetch/model.ts`
-- `contract/cases/fetch/overloads.out`, `contract/cases/fetch/overloads.ts`
-- `contract/cases/fetch/ownership.out`, `contract/cases/fetch/ownership.ts`
-- `contract/cases/fetch/request.out`, `contract/cases/fetch/request.ts`
-- `contract/cases/fetch/sequence.out`, `contract/cases/fetch/sequence.ts`
+- `../test/cases/fetch/basic.out`, `../test/cases/fetch/basic.ts`
+- `../test/cases/fetch/bodies.out`, `../test/cases/fetch/bodies.ts`
+- `../test/cases/fetch/bytes.out`, `../test/cases/fetch/bytes.ts`
+- `../test/cases/fetch/edges.out`, `../test/cases/fetch/edges.ts`
+- `../test/cases/fetch/empty.out`, `../test/cases/fetch/empty.ts`
+- `../test/cases/fetch/entities.out`, `../test/cases/fetch/entities.ts`
+- `../test/cases/fetch/formdata.out`, `../test/cases/fetch/formdata.ts`
+- `../test/cases/fetch/live.out`, `../test/cases/fetch/live.ts`
+- `../test/cases/fetch/media.out`, `../test/cases/fetch/media.ts`
+- `../test/cases/fetch/model.out`, `../test/cases/fetch/model.ts`
+- `../test/cases/fetch/overloads.out`, `../test/cases/fetch/overloads.ts`
+- `../test/cases/fetch/ownership.out`, `../test/cases/fetch/ownership.ts`
+- `../test/cases/fetch/request.out`, `../test/cases/fetch/request.ts`
+- `../test/cases/fetch/sequence.out`, `../test/cases/fetch/sequence.ts`
 - `src/fetch/host.js`, `src/fetch/host.d.ts`, `src/fetch.ts`
 - `src/fetch/body-host.js`, `src/fetch/body-host.d.ts`, `src/fetch/body.ts`
 - `src/fetch/entities-host.js`, `src/fetch/entities-host.d.ts`, `src/fetch/entities.ts`

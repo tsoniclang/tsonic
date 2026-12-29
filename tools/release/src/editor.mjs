@@ -126,6 +126,6 @@ export function declarations(folder, out = join(folder, "types")) {
 }
 
 if (process.argv[1] && pathToFileURL(resolve(process.argv[1])).href === import.meta.url) {
-    if (process.argv.length !== 3) throw Error("Usage: node scripts/editor.mjs PACKAGE");
+    if (process.argv.length !== 3) throw Error("Usage: node tools/release/src/editor.mjs PACKAGE");
     declarations(resolve(process.argv[2]));
 }

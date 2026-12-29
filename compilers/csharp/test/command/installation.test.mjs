@@ -38,7 +38,7 @@ test("installed compiler uses its own runtime from another folder without Node",
 });
 
 test("the prepared SDK inspector works without invoking csc in check or build", async () => {
-    const {runtimeSources} = await import("../../scripts/target.mjs");
+    const {runtimeSources} = await import("../../build/target.mjs");
     const cwd = mkdtempSync(join(tmpdir(),"inspection "));
     const runtime = mkdtempSync(join(tmpdir(),"runtime "));
     const command = resolve(process.env.TSONIC_CSHARP_COMMAND);

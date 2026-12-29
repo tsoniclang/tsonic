@@ -73,10 +73,10 @@ export function main(): void {
 
 ## Reference
 
-- [Design](docs/design/HLD.md)
-- [Command, settings and installation](docs/design/lld/07-command.md)
-- [Shared specification coverage](docs/design/coverage.md)
+- [Design](design/HLD.md)
+- [Command, settings and installation](design/lld/07-command.md)
+- [Shared specification coverage](design/coverage.md)
 - [Decisions](docs/decisions.md)
 - [Work](docs/work.md)
 - [Libraries](docs/libraries.md)
-- [Measurements](docs/design/measurements.md)
+- [Measurements](design/measurements.md)

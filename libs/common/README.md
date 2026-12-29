@@ -15,7 +15,7 @@ On JavaScript, a complete message uses Node. Incremental hashing keeps
 the chaining state and a partial block in Tsonic so a worker can continue
 a transferred state. Each update reuses one schedule for consecutive
 complete blocks. For SHA-384 and SHA-512, only the compression loop
-splits the 64-bit words into high and low halves. See [the hash contract](LLD-crypto.md#2-hash-state).
+splits the 64-bit words into high and low halves. See [the hash contract](design/LLD-crypto.md#2-hash-state).
 
 ## Working with common:threads
 
@@ -45,4 +45,4 @@ export async function main(): Task<void> {
 the result or failure. Dropping the handle lets the worker finish and
 release the result. `pooled` submits to a worker pool and returns a Task.
 JavaScript accepts the import and refuses a reached handoff. See the
-[writer contract](LLD-tasks.md#writer-contract).
+[writer contract](design/LLD-tasks.md#writer-contract).

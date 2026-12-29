@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { cpSync, mkdirSync, writeFileSync } from "node:fs";
 import { compileClient } from "@tsonic/host/build";
-import { target } from "../../scripts/target.mjs";
+import { target } from "../../build/target.mjs";
 import { binary, generate, random } from "./generate.mjs";
 import { print } from "./lower.mjs";
 import { expected, floatValue, integerValue, parsed } from "./shape.mjs";

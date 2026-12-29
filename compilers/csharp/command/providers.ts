@@ -1,11 +1,11 @@
-import { selectedPack, ProjectReference, targetFramework, framework, type Project } from "../libraries/packages/sdk";
+import { selectedPack, ProjectReference, targetFramework, framework, type Project } from "../reader/packages/sdk";
 import { holds, within } from "@command/settings/paths";
 import { jsonOf } from "@command/package/metadata";
 import { readFileSync, realpathSync } from "node:fs";
 import { dirname, join } from "node:path";
-import { content } from "../libraries/packages/digest";
-import { projectImage } from "../libraries/packages/assets";
-import { Inputs, Reference } from "../libraries/packages/record";
+import { content } from "../reader/packages/digest";
+import { projectImage } from "../reader/packages/assets";
+import { Inputs, Reference } from "../reader/packages/record";
 import { listed, quoted } from "@command/output/json";
 
 export class ProjectFiles {

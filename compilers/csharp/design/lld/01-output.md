@@ -111,57 +111,8 @@ Check this list against the checkout in both directions. [Part 8](08-tests.md#1-
         messages.ts
         start.ts
       runtime/
-        Fault.cs
-        async/
-          AsyncSequence.cs
-          Background.cs
-          Closed.cs
-          Imports.cs
-          Loop.cs
-          Native.cs
-          Outcome.cs
-          Publication.cs
-          Registration.cs
-          Sequence.cs
-          Task.cs
-          Wait.cs
         catalog.ts
-        collections/
-          Arrays.cs
-          Fixed.cs
-          Items.cs
-          List.cs
-          ManagedArrays.cs
-          Slice.cs
-          TextArrays.cs
         files.ts
-        inspection/
-          Fields.cs
-        numbers/
-          Number.cs
-          NumberText.cs
-          Scalar.cs
-          SmallFloat.cs
-        sharing/
-          Bounded.cs
-        storage/
-          Binding.cs
-          Block.cs
-          Capacity.cs
-          Foreign.cs
-          Handles.cs
-          Interior.cs
-          Loan.cs
-          Managed.cs
-          Pending.cs
-          Place.cs
-          ReferenceHandles.cs
-          Word.cs
-        text/
-          Boundary.cs
-          Format.cs
-          Message.cs
-          Text.cs
       selection/
         arguments.ts
         assembly.ts
@@ -199,21 +150,57 @@ Check this list against the checkout in both directions. [Part 8](08-tests.md#1-
         statement.ts
         tree.ts
         type.ts
-    command/
-      build.ts
-      describe.ts
-      images.ts
-      links.ts
-      main.ts
-      manifest.ts
-      native.ts
-      providers.ts
-      raw.ts
-      settings.ts
-      setup.ts
-      source.ts
-      target.ts
-    libraries/
+    runtime/
+      Fault.cs
+      async/
+        AsyncSequence.cs
+        Background.cs
+        Closed.cs
+        Imports.cs
+        Loop.cs
+        Native.cs
+        Outcome.cs
+        Publication.cs
+        Registration.cs
+        Sequence.cs
+        Task.cs
+        Wait.cs
+      collections/
+        Arrays.cs
+        Fixed.cs
+        Items.cs
+        List.cs
+        ManagedArrays.cs
+        Slice.cs
+        TextArrays.cs
+      numbers/
+        Number.cs
+        NumberText.cs
+        Scalar.cs
+        SmallFloat.cs
+      sharing/
+        Bounded.cs
+      storage/
+        Binding.cs
+        Block.cs
+        Capacity.cs
+        Foreign.cs
+        Handles.cs
+        Interior.cs
+        Loan.cs
+        Managed.cs
+        Pending.cs
+        Place.cs
+        ReferenceHandles.cs
+        Word.cs
+      text/
+        Boundary.cs
+        Format.cs
+        Message.cs
+        Text.cs
+    reader/
+      inspection/
+        Fields.cs
       bytes.mjs
       bytes.ts
       callbacks.ts
@@ -250,7 +237,21 @@ Check this list against the checkout in both directions. [Part 8](08-tests.md#1-
       signatures.ts
       tool.mjs
       tool.ts
-    platform/
+    command/
+      build.ts
+      describe.ts
+      images.ts
+      links.ts
+      main.ts
+      manifest.ts
+      native.ts
+      providers.ts
+      raw.ts
+      settings.ts
+      setup.ts
+      source.ts
+      target.ts
+    host/
       backend/
         assets.ts
         bytes.ts
@@ -264,7 +265,7 @@ Check this list against the checkout in both directions. [Part 8](08-tests.md#1-
       unicode.ts
       utf8.ts
       words.ts
-    scripts/
+    build/
       binaries.mjs
       bootstrap.mjs
       build.mjs
@@ -283,14 +284,24 @@ Check this list against the checkout in both directions. [Part 8](08-tests.md#1-
         raw.mjs
         rules.ts
         structure.test.mjs
-      cases/
-        Machine.cs.in
-        cases.test.mjs
-        exits.mjs
-        generated.test.mjs
-        machine.test.mjs
-        machine.tsonic.ts
-        ticket.test.mjs
+      programs/
+        cases/
+          Machine.cs.in
+          cases.test.mjs
+          exits.mjs
+          generated.test.mjs
+          machine.test.mjs
+          machine.tsonic.ts
+          ticket.test.mjs
+        checked.test.mjs
+        control.test.mjs
+        memory.test.mjs
+        owners.test.mjs
+        places.test.mjs
+        programs.test.mjs
+        suppliers.test.mjs
+        union-storage.test.mjs
+        workers.test.mjs
       command/
         command.test.mjs
         common-step.test.mjs
@@ -318,19 +329,9 @@ Check this list against the checkout in both directions. [Part 8](08-tests.md#1-
         waits/
           Hand.cs
           clock.cs
-      libraries/
+      reader/
         client.mjs
         libraries.test.mjs
-      programs/
-        checked.test.mjs
-        control.test.mjs
-        memory.test.mjs
-        owners.test.mjs
-        places.test.mjs
-        programs.test.mjs
-        suppliers.test.mjs
-        union-storage.test.mjs
-        workers.test.mjs
       runtime/
         Services.cs
         closing.test.mjs
@@ -443,7 +444,7 @@ requests a runtime file.
 
 ## 8. Selection
 
-1. Call `select(program, choices)` once under [shared part 24, Selection](../../../../tsonic/spec/current/lld/24-native-targets.md#2-selection).
+1. Call `select(program, choices)` once under [shared part 24, Selection](../../../shared/design/lld/24-native-targets.md#2-selection).
    Pass no choices for an application. Keep library requests in order.
    Report the first SelectionIssue with its supplied position or whole request.
    Preserve ApplicationChoices, NoLibraryEntry, InvalidId, InvalidRoot,
@@ -508,7 +509,7 @@ project name. Use explicit namespace qualification and enable nullable annotatio
 ## 10. Tests
 
 The [structure checks](08-tests.md#5-structure) compare inventory, imports and names.
-Build the exit matrix in test/cases/exits.mjs, including break and continue through nested finalizers, with the SDK.
+Build the exit matrix in test/programs/cases/exits.mjs, including break and continue through nested finalizers, with the SDK.
 
 ## 11. Ordinary managed forms at the last use
 
@@ -536,7 +537,7 @@ P means the public form of a component. For a C# caller report the first incompa
 | Function, interface | Immediate delegate input or consuming single-method delegate input | Root through use. End the consumed target once. Return data instead of a callable. |
 | Bare null | No standalone representation | Use a nullable value for absence. |
 
-Follow [shared part 24, Public type names](../../../../tsonic/spec/current/lld/24-native-targets.md#15-public-type-names).
+Follow [shared part 24, Public type names](../../../shared/design/lld/24-native-targets.md#15-public-type-names).
 Use `selection.names` for selected roots, first alias, structural codes and collision extensions. Keep declaration names for classes and interfaces,
 qualify module conflicts by path and distinguish closed applications by code.
 Use the selected alias or shared kind and code for structural definitions.

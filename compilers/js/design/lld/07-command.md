@@ -2,9 +2,9 @@
 
 What the target `js` adds to the command line of the shared compiler.
 
-The command line is written in Tsonic in the folder `command` of the repository `tsonic`. [Part 21](../../../../tsonic/spec/current/lld/21-command.md) of its design has the commands, the settings, the rounds in which sources are found, and the interface `Target`. The rules for packages, files and names are in [part 13](../../../../tsonic/spec/current/lld/13-modules.md). This file says what this repository adds.
+The command line is written in Tsonic in the folder `command` of the repository `tsonic`. [Part 21](../../../../cli/command/design/21-command.md) of its design has the commands, the settings, the rounds in which sources are found, and the interface `Target`. The rules for packages, files and names are in [part 13](../../../shared/design/lld/13-modules.md). This file says what this repository adds.
 
-Report target-specific input paths to the [shared writer](../../../../tsonic/spec/current/lld/21-command.md#7-writing-the-output).
+Report target-specific input paths to the [shared writer](../../../../cli/command/design/21-command.md#7-writing-the-output).
 Its single ordered set includes every installation path and the resolved
 package folder, even when several paths identify the same installation.
 
@@ -70,16 +70,16 @@ into the output and include the relative `types` path on each export. Write its 
 
 ## 6. How the command is built
 
-The program consists of the frontend, `src`, `command` of `tsonic` and `command` of this repository. `commandSources` in `scripts/command-package.mjs` has this list. A name `@folder/name` is a path there. It is one library with these exports: `main` of `command/main.ts`, and the functions of `index.ts` of the frontend and of `src/index.ts`. So the command and the programming interface are the same modules, and the frontend is in the package once.
+The program consists of the frontend, `src`, `command` of `tsonic` and `command` of this repository. `commandSources` in `build/command-package.mjs` has this list. A name `@folder/name` is a path there. It is one library with these exports: `main` of `command/main.ts`, and the functions of `index.ts` of the frontend and of `src/index.ts`. So the command and the programming interface are the same modules, and the frontend is in the package once.
 
 | Build | By | Result |
 | --- | --- | --- |
 | the first compiler | the installed release 0.2.0, from the frontend and `src` | a folder in `.temp`. Nothing of it is in the package. |
-| the package, a part of `npm run build` | the first compiler, with `scripts/first-command.mjs`. It knows all files, so it has no settings, no patterns and no search. | `dist/compiler` |
-| by the command itself, a test | `node scripts/command-package.mjs FOLDER` writes the same sources as one package, with the exports in `tsonic.json`, and `tsonic-js build` builds it | the same modules as in `dist/compiler`. The build of the package writes no source maps, because the archive has no sources, and it names the native files and the sources of `@tsonic/node-js` from another folder. |
+| the package, a part of `npm run build` | the first compiler, with `build/first-command.mjs`. It knows all files, so it has no settings, no patterns and no search. | `dist/compiler` |
+| by the command itself, a test | `node build/command-package.mjs FOLDER` writes the same sources as one package, with the exports in `tsonic.json`, and `tsonic-js build` builds it | the same modules as in `dist/compiler`. The build of the package writes no source maps, because the archive has no sources, and it names the native files and the sources of `@tsonic/node-js` from another folder. |
 
 The first build and the self-build use the same checked external metadata, word validation and bindings. For `new Box(x)` use the declaration's constructor role to write `new Box(x)`. Never parse a provider id to tell a method from a constructor.
-The names that are exported are in `compiler/target.d.ts` and in the declarations of the frontend. Beside `dist/compiler` the build writes three files with a fixed form:
+The names that are exported are in `build/target.d.ts` and in the declarations of the frontend. Beside `dist/compiler` the build writes three files with a fixed form:
 
 | File | Contents |
 | --- | --- |
@@ -90,16 +90,16 @@ The package index reads the manifest, re-exports Direct functions unchanged, pas
 
 The native files are used in place. So `dist/compiler` refers to `../../command/reader.mjs` and to `./platform.mjs`, and `@tsonic/node-js` is a dependency of this package.
 
-`scripts/project.mjs` builds an in-memory project, handles compiler questions and facts from programmatic readers, and writes output. Stop at the first finding. Supply the compiler functions as inputs so each generation works without npm dependencies ([rebuild.md](../../../docs/rebuild.md)).
+`build/project.mjs` builds an in-memory project, handles compiler questions and facts from programmatic readers, and writes output. Stop at the first finding. Supply the compiler functions as inputs so each generation works without npm dependencies ([rebuild.md](../../docs/rebuild.md)).
 
-The installation test packs the checkout with `dist`, `libraries` and three native files of `command`. The exported compiler functions serve the bootstrap and tests in the checkout. The [release archives](../../../../tsonic/spec/current/lld/21-command.md#release-archives) supply the backend entry and its matching platform executable. They expose no programmatic compiler interface.
+The installation test packs the checkout with `dist`, `libraries` and three native files of `command`. The exported compiler functions serve the bootstrap and tests in the checkout. The [release archives](../../../../cli/command/design/21-command.md#release-archives) supply the backend entry and its matching platform executable. They expose no programmatic compiler interface.
 
 ### The command on a Mojo host
 
 The launcher script `tsonic` starts the native compiler in `@tsonic/javascript-linux-x64`
-or `@tsonic/javascript-darwin-arm64`. The [shared launcher](../../../../tsonic/spec/current/lld/21-command.md#12-installation-with-npm)
+or `@tsonic/javascript-darwin-arm64`. The [shared launcher](../../../../cli/command/design/21-command.md#12-installation-with-npm)
 owns selection, versions and host requirements. `bin/tsonic-js` is the private executable.
-The [compiler build](../../../../tsonic/spec/current/lld/10-self-build.md#native-commands) currently uses Mojo. The package builder of tsonic-mojo uses this target’s `commandSources` and substitutes its Mojo platform and `reader.mojo.ts` with the native operations in `reader.mojo`. The command on Node keeps calling `reader.mjs` directly.
+The [compiler build](../../../shared/design/lld/10-self-build.md#native-commands) currently uses Mojo. The package builder of tsonic-mojo uses this target’s `commandSources` and substitutes its Mojo platform and `reader.mojo.ts` with the native operations in `reader.mojo`. The command on Node keeps calling `reader.mjs` directly.
 
 The native command finds `share/tsonic-js` beside the directory of its executable in the same way as tsonic-mojo. It contains the version, runtime, reader and its JavaScript dependencies. Both commands built on Mojo use the same input conversion and JSON reader from tsonic-mojo. The native host looks for direct dependencies up the chain of `node_modules` folders, resolves links, reads package metadata and computes relative paths. A command that needs neither JavaScript files nor npm types works without Node.
 
@@ -117,17 +117,17 @@ The compiler as a project selects the functions of `index.ts` of the frontend an
 
 | File | Owns |
 | --- | --- |
-| scripts/build.mjs, target.mjs | building the package with the two builds of [section 6](#6-how-the-command-is-built): `dist` has the compiled files in `dist/compiler`, the runtime files in `dist/runtime` and the files with a fixed form. `target.mjs` supplies this repository root to `targetInputs` from `@tsonic/host/build`. The released compiler gets the explicit `uint32` import. The current compiler uses the same declarations without that header. |
-| scripts/command-package.mjs, first-command.mjs | the sources of the command, and its first build ([section 6](#6-how-the-command-is-built)) |
-| scripts/project.mjs | a project of files that a script knows, its check, and writing an output |
-| scripts/compiler/compiler-project.mjs | the compiler as a project: the exported frontend, and this repository if it is wanted. All files are roots. |
-| scripts/compiler/generate.mjs | emitting the compiler with its platform |
-| scripts/compiler/build-frontend.mjs, check-frontend.mjs | the commands of [rebuild.md](../../../docs/rebuild.md): the first uses the installed package, the second an emitted compiler |
-| scripts/load-compiler.mjs | the functions of an emitted compiler, by its manifest |
-| scripts/join.mjs | Link named exports of several generated modules into one file. Initialize each module once and preserve its live imports. |
-| scripts/platform/files.mjs, scripts/platform/verify.mjs | comparing the platform files with `runtime/node.json`, and showing that loading them does nothing |
-| scripts/platform/inputs.mjs | the files that the build reads, also those of the frontend and of `node-js` |
-| scripts/check-dist.mjs | that `dist` was built from these files, before packing |
+| build/build.mjs, target.mjs | building the package with the two builds of [section 6](#6-how-the-command-is-built): `dist` has the compiled files in `dist/compiler`, the runtime files in `dist/runtime` and the files with a fixed form. `target.mjs` supplies this repository root to `targetInputs` from `@tsonic/host/build`. The released compiler gets the explicit `uint32` import. The current compiler uses the same declarations without that header. |
+| build/command-package.mjs, first-command.mjs | the sources of the command, and its first build ([section 6](#6-how-the-command-is-built)) |
+| build/project.mjs | a project of files that a script knows, its check, and writing an output |
+| build/compiler/compiler-project.mjs | the compiler as a project: the exported frontend, and this repository if it is wanted. All files are roots. |
+| build/compiler/generate.mjs | emitting the compiler with its platform |
+| build/compiler/build-frontend.mjs, check-frontend.mjs | the commands of [rebuild.md](../../docs/rebuild.md): the first uses the installed package, the second an emitted compiler |
+| build/load-compiler.mjs | the functions of an emitted compiler, by its manifest |
+| build/join.mjs | Link named exports of several generated modules into one file. Initialize each module once and preserve its live imports. |
+| build/platform/files.mjs, build/platform/verify.mjs | comparing the platform files with `runtime/node.json`, and showing that loading them does nothing |
+| build/platform/inputs.mjs | the files that the build reads, also those of the frontend and of `node-js` |
+| build/check-dist.mjs | that `dist` was built from these files, before packing |
 
 ## 7. Tests
 
@@ -146,7 +146,7 @@ a user can install, @tsonic/node-js and @tsonic/globals-js.
 
 ## 8. Shared command and driver
 
-Under [shared part 21](../../../../tsonic/spec/current/lld/21-command.md)
+Under [shared part 21](../../../../cli/command/design/21-command.md)
 leave `plan.system` unset for portable output. Resolve the selected system
 branch on the running host. Use the installed package's ordinary source
 graph for a `launch` registration when present. Forward every declared

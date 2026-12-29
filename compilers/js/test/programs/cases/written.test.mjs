@@ -1,5 +1,5 @@
 import { test } from "node:test";
-import { engine, generated } from "../support/generated.mjs";
+import { engine, generated } from "../../support/generated.mjs";
 
 const { writtenComparisons } = await generated("written");
 

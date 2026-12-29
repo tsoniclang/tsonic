@@ -6,8 +6,8 @@ import { test } from "node:test";
 import * as api from "@tsonic/javascript";
 import ts from "typescript";
 import { allKinds, kindsOf, stated, support, supported } from "../../command/support.mjs";
-import { describe, find } from "../../libraries/describe.mjs";
-import { open } from "../../libraries/program.mjs";
+import { describe, find } from "../../reader/describe.mjs";
+import { open } from "../../reader/program.mjs";
 
 const { state } = await import(new URL("statements.mjs", import.meta.resolve("@tsonic/host/build")));
 

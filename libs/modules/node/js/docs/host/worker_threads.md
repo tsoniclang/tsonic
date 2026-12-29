@@ -10,7 +10,7 @@ Product tree:
     src/worker_threads/platform.ts        provider functions
     src/worker_threads/platform-host.js                platform operations and typed message delivery
     src/worker_threads/platform-host.d.ts         input, callback and failure facts
-    contract/cases/worker_threads/               installed clients, including a compiled worker
+    ../test/cases/worker_threads/               installed clients, including a compiled worker
 
 The options and native modules are private. Use the existing stream adapters and EventSubscription directly.
 
@@ -145,7 +145,7 @@ a port without exposing a getter. Clients cannot supply that input.
 - `receiveMessageOnPort`, `moveMessagePortToContext`, `MessageEvent` objects and `once` helpers: `receiveMessageOnPort` returns dynamic event records with transfer lists; `moveMessagePortToContext` requires JS contexts excluded by `docs/scope.md` (`vm`); `once` duplicates the single `EventSubscription` form.
 - `workerData` and `postMessage` numeric/boolean/array primitives beyond text and bytes, and `worker.on('message')` string dispatch: the closed value union is `string | uint8[]` plus transferred ports; the form has no `Unknown` or string event dispatch.
 
-### Required scenarios for `contract/cases/worker_threads`
+### Required scenarios for `../test/cases/worker_threads`
 
 `worker-is-main-thread`, `worker-thread-id-meaning`, `worker-spawn-text-message`, `worker-spawn-bytes-message`, `worker-message-copy-safety`, `worker-message-union-shape`, `worker-message-error-is-error`, `worker-data-text`, `worker-data-bytes`, `worker-data-both-error`, `worker-options-env`, `worker-options-argv`, `worker-options-exec-argv`, `worker-options-name`, `worker-options-resource-limits-null-defaults`, `worker-resource-limits-read`, `worker-resource-limits-copy`, `worker-thread-name`, `worker-options-stdin-null`, `worker-terminate-code`, `worker-terminate-twice-error`, `worker-exit-event`, `worker-error-event-missing-file`, `worker-stdin-write`, `worker-stdout-read`, `worker-stderr-read`, `worker-stdio-close-not-process-wide`, `worker-broadcast-text`, `worker-broadcast-bytes`, `worker-broadcast-name`, `worker-broadcast-close-error`, `worker-broadcast-is-closed`, `worker-channel-ports-present`, `worker-channel-port-transfer`, `worker-channel-close-alias`, `worker-channel-transfer-sender-closed`, `worker-port-on-message-ports`, `worker-parent-port-null-main`, `worker-parent-port-close-idempotent`, `worker-event-subscription-close`, `worker-no-import-side-effect`.
 
@@ -217,17 +217,17 @@ owned input.
 
 ### Files of worker_threads
 
-- `contract/cases/worker_threads/channel-release.out`, `contract/cases/worker_threads/channel-release.ts`
-- `contract/cases/worker_threads/port-release.out`, `contract/cases/worker_threads/port-release.ts`
-- `contract/cases/worker_threads/broadcast.out`, `contract/cases/worker_threads/broadcast.ts`
-- `contract/cases/worker_threads/channel.out`, `contract/cases/worker_threads/channel.ts`
-- `contract/cases/worker_threads/final.out`, `contract/cases/worker_threads/final.ts`
-- `contract/cases/worker_threads/exit.out`, `contract/cases/worker_threads/exit.ts`
-- `contract/cases/worker_threads/isolation.out`, `contract/cases/worker_threads/isolation.ts`
-- `contract/cases/worker_threads/limits.out`, `contract/cases/worker_threads/limits.ts`
-- `contract/cases/worker_threads/live.out`, `contract/cases/worker_threads/live.ts`
-- `contract/cases/worker_threads/transfer-buffer.out`, `contract/cases/worker_threads/transfer-buffer.ts`
-- `contract/cases/worker_threads/transfer.out`, `contract/cases/worker_threads/transfer.ts`
+- `../test/cases/worker_threads/channel-release.out`, `../test/cases/worker_threads/channel-release.ts`
+- `../test/cases/worker_threads/port-release.out`, `../test/cases/worker_threads/port-release.ts`
+- `../test/cases/worker_threads/broadcast.out`, `../test/cases/worker_threads/broadcast.ts`
+- `../test/cases/worker_threads/channel.out`, `../test/cases/worker_threads/channel.ts`
+- `../test/cases/worker_threads/final.out`, `../test/cases/worker_threads/final.ts`
+- `../test/cases/worker_threads/exit.out`, `../test/cases/worker_threads/exit.ts`
+- `../test/cases/worker_threads/isolation.out`, `../test/cases/worker_threads/isolation.ts`
+- `../test/cases/worker_threads/limits.out`, `../test/cases/worker_threads/limits.ts`
+- `../test/cases/worker_threads/live.out`, `../test/cases/worker_threads/live.ts`
+- `../test/cases/worker_threads/transfer-buffer.out`, `../test/cases/worker_threads/transfer-buffer.ts`
+- `../test/cases/worker_threads/transfer.out`, `../test/cases/worker_threads/transfer.ts`
 - `src/worker_threads.ts`
 - `src/worker_threads/platform-host.js`, `src/worker_threads/platform-host.d.ts`, `src/worker_threads/platform.ts`
 - `src/worker_threads/native.ts`

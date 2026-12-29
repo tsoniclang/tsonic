@@ -3,11 +3,11 @@ import { execFileSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, readFileSync, realpathSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { commandSources } from "../../scripts/command-package.mjs";
-import { bootstrap } from "../../scripts/bootstrap.mjs";
+import { commandSources } from "../../build/command-package.mjs";
+import { bootstrap } from "../../build/bootstrap.mjs";
 import test from "node:test";
 import { boundedClient, boundedFixture } from "./bounded.mjs";
-import { application, dependency, documentation, feature } from "../../libraries/tool.mjs";
+import { application, dependency, documentation, feature } from "../../reader/tool.mjs";
 const source = `
 pub struct Measure { pub width: i32 }
 #[allow(non_snake_case)]
@@ -561,7 +561,7 @@ test("standard imports require matching sources and target libraries", () => {
     const bare = join(folder, "bare");
     const installed = join(folder, "toolchains/stable-test-host");
     const bin = join(bare, "bin");
-    const tool = new URL("../../libraries/tool.mjs", import.meta.url).href;
+    const tool = new URL("../../reader/tool.mjs", import.meta.url).href;
     const env = { ...process.env, PATH: bin + ":" + process.env.PATH, RUSTUP_HOME: folder,
         RUSTC: join(bin, "rustc"), CARGO_BUILD_TARGET: "test-host" };
     const read = () => JSON.parse(execFileSync(process.execPath, ["--input-type=module", "-e",

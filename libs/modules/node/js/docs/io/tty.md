@@ -77,5 +77,5 @@ null rows and columns on pipes, default color count and closed handles. The pseu
 
 ### Files of tty
 
-- `contract/cases/tty/standard.out`, `contract/cases/tty/standard.ts`
+- `../test/cases/tty/standard.out`, `../test/cases/tty/standard.ts`
 - `src/tty.ts`

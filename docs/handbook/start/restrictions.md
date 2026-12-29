@@ -144,7 +144,7 @@ call such as `f(1);` gives `ATTR02`. Put the call inside the
 
 ## Look up a refused form
 
-The tables follow the order in the [language specification](https://github.com/tsoniclang/tsonic/blob/main/spec/current/LANGUAGE.md#forms-that-are-not-here). Each line is a separate example of syntax the compiler refuses. Names such as `a` and `b` stand for declarations in a program. The code is the first [diagnostic](../reference/errors.md) for the line.
+The tables follow the order in the [language specification](https://github.com/tsoniclang/tsonic/blob/main/docs/language/LANGUAGE.md#forms-that-are-not-here). Each line is a separate example of syntax the compiler refuses. Names such as `a` and `b` stand for declarations in a program. The code is the first [diagnostic](../reference/errors.md) for the line.
 
 ### Modules
 

@@ -7,15 +7,15 @@ import { commandResult, commandsForInputs, supplyRuntime } from "./cli.mjs";
 import { execFileSync, spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { symlink } from "node:fs/promises";
-import { manifest, roots, version } from "../../libraries/tool.mjs";
+import { manifest, roots, version } from "../../reader/tool.mjs";
 
 test("staging without the backend API reports the build step before creating any output", async () => {
     const root = mkdtempSync(join(tmpdir(), "rust unbuilt "));
-    const scripts = join(root, "scripts");
+    const scripts = join(root, "build");
     mkdirSync(scripts);
     await symlink(fileURLToPath(new URL("../../node_modules", import.meta.url)), join(root, "node_modules"), "dir");
     for (const file of ["command-package.mjs", "target-sources.mjs"]) {
-        copyFileSync(new URL("../../scripts/" + file, import.meta.url), join(scripts, file));
+        copyFileSync(new URL("../../build/" + file, import.meta.url), join(scripts, file));
     }
     const destination = join(root, "command");
     const result = spawnSync(process.execPath, [join(scripts, "command-package.mjs"), destination], { encoding: "utf8" });
@@ -27,7 +27,7 @@ test("staging without the backend API reports the build step before creating any
 test("the command package finds its native files through linked script and output folders", async () => {
     const folder = mkdtempSync(join(tmpdir(), "tsonic-rust-command-"));
     const scripts = join(folder, "scripts"), parent = join(folder, "deep", "inside"), link = join(folder, "link");
-    await symlink(fileURLToPath(new URL("../../scripts", import.meta.url)), scripts, "dir");
+    await symlink(fileURLToPath(new URL("../../build", import.meta.url)), scripts, "dir");
     mkdirSync(parent, { recursive: true });
     await symlink(parent, link, "dir");
     const { commandPackage } = await import(join(scripts, "command-package.mjs"));
@@ -36,7 +36,7 @@ test("the command package finds its native files through linked script and outpu
     const folder = join(output, "out/js");
     const from = hostFile(sources, "src/backend/libraries/bytes.ts", folder);
     const bytes = await import(join(parent, "package/out/js", from));
-    assert.equal(bytes.input, (await import("../../libraries/bytes.mjs")).input);
+    assert.equal(bytes.input, (await import("../../reader/bytes.mjs")).input);
 });
 
 function fields(toml) {

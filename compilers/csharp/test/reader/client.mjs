@@ -23,7 +23,7 @@ export async function runClient(folder, provider) {
     const providers = [];
     if (name === "@tsonic/node-csharp") {
         providers.push(["node-csharp", provider]);
-        providers.push(["globals-csharp", process.env.TSONIC_GLOBALS_CSHARP ?? join(dirname(provider), "globals-csharp")]);
+        providers.push(["globals-csharp", process.env.TSONIC_GLOBALS_CSHARP ?? join(dirname(provider), "../js/native")]);
     } else if (name === "@tsonic/globals-csharp") {
         providers.push(["globals-csharp", provider]);
     } else throw new Error("Unknown C# client provider " + name);

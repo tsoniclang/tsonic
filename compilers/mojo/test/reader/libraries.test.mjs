@@ -3,20 +3,20 @@ import assert from "node:assert/strict";
 import { cpSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import test from "node:test";
-import { contentOf, documentation } from "../../libraries/tool.mjs";
+import { contentOf, documentation } from "../../reader/tool.mjs";
 import { limited } from "../support/build.mjs";
 import { builtBy, command, folder, placed, run } from "../support/command.mjs";
 
-const acme = { name: "acme", version: "1.4.2", mojo: "test/libraries/acme" };
+const acme = { name: "acme", version: "1.4.2", mojo: "test/reader/acme" };
 
 // The third build belongs to a user who removes the checks of Mojo. The list has to hold there too.
 for (const options of [["-O0"], ["-O3"], ["-O3", "-D", "ASSERT=none"]]) test("each form, errors with their text, and the standard list with " + options.join(" "), () => {
-    const { code, errors } = builtBy(placed("forms" + options.join(""), "test/libraries/forms", [acme]), options);
+    const { code, errors } = builtBy(placed("forms" + options.join(""), "test/reader/forms", [acme]), options);
     assert.equal(code, 0, errors);
 });
 
 function findings(name, text) {
-    const at = placed(name, "test/libraries/forms", [acme]);
+    const at = placed(name, "test/reader/forms", [acme]);
     writeFileSync(join(at, "src/main.ts"), text);
     const { code, errors } = run(at, "check");
     assert.equal(code, 1, errors);
@@ -36,7 +36,7 @@ test("what is left out has its reason", () => {
 
 // Ask for every function, including the ones whose signatures the reader must reject.
 test("the frontend accepts every declaration of `std`", context => {
-    const at = placed("std", "test/libraries/forms", []);
+    const at = placed("std", "test/reader/forms", []);
     const doc = documentation(at, join(at, ".pixi/envs/default/lib/mojo/std.mojoc"), "");
     const modules = new Map();
     function collect(row, prefix) {
@@ -76,7 +76,7 @@ test("the frontend accepts every declaration of `std`", context => {
 });
 
 test("the manifest lists each described package once with its content", () => {
-    const at = placed("identities", "test/libraries/forms", [acme]);
+    const at = placed("identities", "test/reader/forms", [acme]);
     const { code, errors } = run(at, "build");
     assert.equal(code, 0, errors);
     const manifest = JSON.parse(readFileSync(join(at, "out/mojo/manifest.json"), "utf8"));
@@ -89,7 +89,7 @@ test("the manifest lists each described package once with its content", () => {
 });
 
 test("a native write is visible when the call fails", () => {
-    const at = placed("write-on-failure", "test/libraries/forms", [acme]);
+    const at = placed("write-on-failure", "test/reader/forms", [acme]);
     writeFileSync(join(at, ".pixi/envs/default/lib/mojo/acme/change.mojo"), [
         "def change(mut text: String) raises:",
         '    text += "!"',
@@ -111,7 +111,7 @@ test("a native write is visible when the call fails", () => {
 // Only the producer of the document is replaced. The command still finds the package, reads its
 // records, describes the requested modules, checks the declarations and displays the findings.
 function recorded(name, doc, source) {
-    const at = placed("doc-" + name, "test/libraries/forms", [acme]);
+    const at = placed("doc-" + name, "test/reader/forms", [acme]);
     const bin = join(at, ".pixi/envs/default/bin/mojo");
     writeFileSync(bin, '#!/bin/sh\ncase "$1" in\n--version) echo "Mojo 1.3.0";;\ndoc) cat answer.json;;\n*) exit 1;;\nesac\n');
     writeFileSync(join(at, "answer.json"), typeof doc === "string" ? doc : JSON.stringify({ decl: doc }));
@@ -213,7 +213,7 @@ for (const [first, second] of [["acme", "acme.child"], ["acme.child", "acme"]]) 
 }
 
 test("both imports keep the first package documentation failure", () => {
-    const at = placed("failed-doc", "test/libraries/forms", [acme]);
+    const at = placed("failed-doc", "test/reader/forms", [acme]);
     writeFileSync(join(at, "src/main.ts"), dualImports("acme", "acme.child"));
     writeFileSync(join(at, ".pixi/envs/default/bin/mojo"), [
         "#!/bin/sh", 'if [ "$1" = --version ]; then echo "Mojo 1.3.0"; exit 0; fi',
@@ -272,7 +272,7 @@ for (const [name, text, reason] of [
 });
 
 test("a native Mojo source package without a pixi record keeps its unversioned name", () => {
-    const at = placed("unversioned", "test/libraries/forms", []);
+    const at = placed("unversioned", "test/reader/forms", []);
     const root = join(at, ".pixi/envs/default");
     cpSync(acme.mojo, join(root, "lib/mojo/acme"), { recursive: true });
     writeFileSync(join(root, "conda-meta/history"), "not a record");
@@ -364,7 +364,7 @@ export declare class Meter {
 
 test("a program without a pixi environment names the missing search path", () => {
     const at = join(folder, "no-pixi");
-    cpSync("test/libraries/forms", at, { recursive: true });
+    cpSync("test/reader/forms", at, { recursive: true });
     writeFileSync(join(at, "src/main.ts"), 'import { flip } from "acme.numbers"; export function main(): void { unsafe(() => flip(true)); }');
     const path = dirname(process.env.TSONIC_MOJO ?? "mojo");
     const options = { cwd: at, env: { ...process.env, PATH: path + ":" + process.env.PATH } };
@@ -387,7 +387,7 @@ for (const [name, parameters, type] of [
     ["fixed", "", "Span[Int32, ImmStaticOrigin]"],
     ["mutable", "[o: MutOrigin, //]", "Span[Int32, o]"],
 ]) test("an imported span cannot supply a read overload with origin " + name, () => {
-    const at = placed("origin-" + name, "test/libraries/forms", [acme]);
+    const at = placed("origin-" + name, "test/reader/forms", [acme]);
     const body = name === "fixed" ? "print(value[0])" : "value[0] = 7";
     writeFileSync(join(at, ".pixi/envs/default/lib/mojo/acme/change.mojo"),
         "def change" + parameters + "(value: " + type + "):\n    " + body + "\n");
@@ -405,7 +405,7 @@ for (const [name, parameters, type] of [
 });
 
 test("a package accepts read spans with inferred, declared and explicit origins", () => {
-    const at = placed("origin-read", "test/libraries/forms", [acme]);
+    const at = placed("origin-read", "test/reader/forms", [acme]);
     writeFileSync(join(at, ".pixi/envs/default/lib/mojo/acme/read.mojo"), [
         "def inferred(value: Span[Int32, _]):",
         "    print(value[0])",

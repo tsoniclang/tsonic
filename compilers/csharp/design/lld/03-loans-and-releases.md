@@ -13,7 +13,7 @@ For the file inventory see [part 1](01-output.md).
 
 | Folder | Files |
 | --- | --- |
-| src/runtime/ | Fault.cs holds the failure, async/Closed.cs signals close and storage/Pending.cs queues deferred releases. |
+| runtime/ | Fault.cs holds the failure, async/Closed.cs signals close and storage/Pending.cs queues deferred releases. |
 
 ## 2. The forms of a loan
 
@@ -378,7 +378,7 @@ continuation, Install and Lose all belong to the caller. If only
 `pair.a` is initialized or `pair.b` moved, follow the supplied part
 steps. Never call the whole Pair end for a part.
 
-Key `Messages.cs` by check in [part 0, Language faults](../../../../tsonic/spec/current/lld/program/checked-program.md#language-faults).
+Key `Messages.cs` by check in [part 0, Language faults](../../../shared/design/lld/program/checked-program.md#language-faults).
 Use the fixed text verbatim. Each failing check records its checked body and operation,
 source path and one-based line and column. Keep these ids even for
 a hidden source line. Use the operation's own origin before placement.

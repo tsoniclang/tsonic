@@ -1,4 +1,4 @@
-// Usage: node scripts/native-command.mjs JS_BOOTSTRAP_ENTRY NODE_CSHARP FRESH_DESTINATION
+// Usage: node build/native-command.mjs JS_BOOTSTRAP_ENTRY NODE_CSHARP FRESH_DESTINATION
 // Each invocation of a compiler runs separately from restore and publish.
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";

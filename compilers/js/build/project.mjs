@@ -109,7 +109,7 @@ export function emitted(api, request, options) {
 }
 
 // Runtime modules import one another by their installed names.
-export async function runtimeFiles(root = fileURLToPath(new URL("../src/runtime/", import.meta.url))) {
+export async function runtimeFiles(root = fileURLToPath(new URL("../runtime/", import.meta.url))) {
     const files = new Map();
     for (const path of (await readdir(root, { recursive: true })).sort()) {
         if (!path.endsWith(".mjs")) continue;

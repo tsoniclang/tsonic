@@ -18,12 +18,12 @@ A path identifies one module and the files directly in its folder. A layer is th
 | Module folder | Owns | May import within layer | Public files | Part | Tests |
 | --- | --- | --- | --- | --- | --- |
 | `src/tree` | JavaScript data, names, marks and precedence | — | `binding.ts`, `block.ts`, `expression.ts`, `intrinsic.ts`, `literal.ts`, `mark.ts`, `module.ts`, `operator.ts`, `precedence.ts`, `routine.ts`, `rows.ts`, `run.ts`, `statement.ts`, `tree.ts` | 1 | `test/output/printer` |
-| `src/runtime/collections` | list, slice and block storage | `src/runtime` | `array.mjs`, `block.mjs`, `bytes.mjs`, `slice.mjs` | 2 | `test/runtime/collections` |
-| `src/runtime/text` | floating spelling for Join | `src/runtime`, `src/runtime/numbers` | `text.mjs` | 2 | `test/runtime/text` |
-| `src/runtime/sharing` | width-specific operations on local and shared Word storage | `src/runtime` | `atomic.mjs`, `place.mjs` | 5 | `test/runtime/sharing` |
-| `src/runtime/numbers` | target rounding, exponentiation and 128-bit storage | — | `power.mjs`, `round.mjs`, `wide.mjs` | 2 | `test/runtime/numbers`, `test/runtime/wide.test.mjs` |
-| `src/runtime/async` | library conversions, iteration and promise observation | `src/runtime` | `iterable.mjs`, `library.mjs`, `suspension.mjs` | 5 | `test/runtime/async` |
-| `src/runtime` | the runtime dependency closure and the common release and fault protocol | — | `catalog.ts`, `fault.mjs`, `files.ts`, `release.mjs` | 1 | `test/runtime` |
+| `runtime/collections` | list, slice and block storage | `runtime` | `array.mjs`, `block.mjs`, `bytes.mjs`, `slice.mjs` | 2 | `test/runtime/collections` |
+| `runtime/text` | floating spelling for Join | `runtime`, `runtime/numbers` | `text.mjs` | 2 | `test/runtime/text` |
+| `runtime/sharing` | width-specific operations on local and shared Word storage | `runtime` | `atomic.mjs`, `place.mjs` | 5 | `test/runtime/sharing` |
+| `runtime/numbers` | target rounding, exponentiation and 128-bit storage | — | `power.mjs`, `round.mjs`, `wide.mjs` | 2 | `test/runtime/numbers`, `test/runtime/wide.test.mjs` |
+| `runtime/async` | library conversions, iteration and promise observation | `runtime` | `iterable.mjs`, `library.mjs`, `suspension.mjs` | 5 | `test/runtime/async` |
+| `src/runtime` | the runtime dependency closure | — | `catalog.ts`, `files.ts` | 1 | `test/runtime` |
 | `src/printer` | rendering JavaScript and recording source positions | — | `module.ts`, `words.ts`, `writer.ts` | 1, 9 | `test/output/printer` |
 | `src/layout/model` | shapes and places of closed values | — | `input.ts`, `place.ts`, `shape.ts`, `union.ts`, `view.ts` | 2 | `test/output/layout/model` |
 | `src/layout/loans` | JavaScript addresses and keys for loans of the checked program | `src/layout/model` | `addresses.ts`, `forms.ts`, `place.ts` | 3 | `test/output/layout/loans` |
@@ -39,13 +39,12 @@ A path identifies one module and the files directly in its folder. A layer is th
 | `src/emit` | ordering operations within a body and assembling one output module | `src/emit/adapters`, `src/emit/control`, `src/emit/frame`, `src/emit/operations`, `src/emit/slots`, `src/emit/values` | `module.ts` | 4 | `test/output/emit` |
 | `src/project` | execution order, files, manifest and startup | — | `emission.ts`, `manifest.ts` | 1 | `test/selection` |
 | `src` | entry points available to a caller of the backend | — | `index.ts` | 1 | `test/selection` |
-| `libraries` | discovery and descriptions of installed libraries | — | `describe.mjs`, `find.mjs`, `homes.mjs`, `package.mjs` | 6 | `test/libraries` |
+| `reader` | discovery and descriptions of installed libraries | — | `describe.mjs`, `find.mjs`, `homes.mjs`, `package.mjs` | 6 | `test/reader` |
 | `command` | target options, command execution and package reader bindings | — | `main.ts`, `reader.mjs`, `steps.mjs`, `support.mjs` | 7 | `test/command` |
-| `compiler` | JavaScript caller declarations for the compiler package | — | `target.d.ts` | 1 | `test/selection` |
-| `runtime` | approved platform file identities for the self build | — | `node.json` | 1 | `test/architecture` |
-| `scripts/platform` | source discovery and checks on native platform inputs | — | `files.mjs`, `inputs.mjs`, `verify.mjs` | 1 | `test/architecture` |
-| `scripts` | bootstrap, compiler loading, command, reader and project writing | `scripts/platform` | `build.mjs`, `check-dist.mjs`, `load-compiler.mjs`, `project.mjs` | 1 | `test/architecture` |
-| `scripts/compiler` | self compilation and independent reproduction | `scripts`, `scripts/platform` | `build-frontend.mjs`, `check-frontend.mjs`, `generate.mjs` | 1 | `test/architecture` |
+| `runtime` | release and fault protocol and approved platform file identities for the self build | — | `node.json`, `fault.mjs`, `release.mjs` | 1 | `test/architecture` |
+| `build/platform` | source discovery and checks on native platform inputs | — | `files.mjs`, `inputs.mjs`, `verify.mjs` | 1 | `test/architecture` |
+| `build` | JavaScript caller declarations, bootstrap, compiler loading, command, reader and project writing | `build/platform` | `build.mjs`, `check-dist.mjs`, `load-compiler.mjs`, `project.mjs`, `target.d.ts` | 1 | `test/architecture` |
+| `build/compiler` | self compilation and independent reproduction | `build`, `build/platform` | `build-frontend.mjs`, `check-frontend.mjs`, `generate.mjs` | 1 | `test/architecture` |
 | `examples/audio` | audio operations and re-exported entry points | — | `audio.ts`, `levels.ts`, `mix.ts`, `ramp.ts`, `selector.ts` | 8 | `test/programs/examples` |
 | `examples/geometry` | geometric values and transformations | — | `geometry.ts`, `points.ts`, `transform.ts` | 8 | `test/programs/examples` |
 | `examples/resources` | retained state, guards and ownership in application code | — | `account.ts`, `meter.ts`, `readings.ts`, `reservation.ts`, `session.ts` | 8 | `test/programs/examples` |
@@ -63,17 +62,16 @@ This is the complete inventory of source, command, build and example files, incl
 | Module folder | Files in this folder |
 | --- | --- |
 | `command` | `command/describe.ts`, `command/links.ts`, `command/main.ts`, `command/manifest.ts`, `command/maps.ts`, `command/reader-process.mjs`, `command/reader.mjs`, `command/reader.mojo`, `command/reader.mojo.ts`, `command/reader.ts`, `command/settings.ts`, `command/steps.mjs`, `command/support.mjs`, `command/target.ts` |
-| `compiler` | `compiler/target.d.ts` |
 | `examples/application` | `examples/application/main.ts`, `examples/application/tick.ts` |
 | `examples/audio` | `examples/audio/audio.ts`, `examples/audio/levels.ts`, `examples/audio/mix.ts`, `examples/audio/ramp.ts`, `examples/audio/selector.ts` |
 | `examples/geometry` | `examples/geometry/geometry.ts`, `examples/geometry/points.ts`, `examples/geometry/transform.ts` |
 | `examples/measurements` | `examples/measurements/column.ts`, `examples/measurements/measurement.ts`, `examples/measurements/reader.ts`, `examples/measurements/series.ts` |
 | `examples/resources` | `examples/resources/account.ts`, `examples/resources/meter.ts`, `examples/resources/readings.ts`, `examples/resources/reservation.ts`, `examples/resources/session.ts` |
-| `libraries` | `libraries/describe.mjs`, `libraries/find.mjs`, `libraries/forms.mjs`, `libraries/homes.mjs`, `libraries/inputs.mjs`, `libraries/origins.mjs`, `libraries/package.mjs`, `libraries/program.mjs` |
-| `runtime` | `runtime/node.json` |
-| `scripts` | `scripts/build.mjs`, `scripts/check-dist.mjs`, `scripts/command-package.mjs`, `scripts/first-command.mjs`, `scripts/join.mjs`, `scripts/load-compiler.mjs`, `scripts/project.mjs`, `scripts/target.mjs` |
-| `scripts/compiler` | `scripts/compiler/build-frontend.mjs`, `scripts/compiler/check-frontend.mjs`, `scripts/compiler/compiler-project.mjs`, `scripts/compiler/generate.mjs` |
-| `scripts/platform` | `scripts/platform/files.mjs`, `scripts/platform/inputs.mjs`, `scripts/platform/verify.mjs` |
+| `reader` | `reader/describe.mjs`, `reader/find.mjs`, `reader/forms.mjs`, `reader/homes.mjs`, `reader/inputs.mjs`, `reader/origins.mjs`, `reader/package.mjs`, `reader/program.mjs` |
+| `runtime` | `runtime/fault.mjs`, `runtime/node.json`, `runtime/release.mjs` |
+| `build` | `build/build.mjs`, `build/check-dist.mjs`, `build/command-package.mjs`, `build/first-command.mjs`, `build/join.mjs`, `build/load-compiler.mjs`, `build/project.mjs`, `build/target.mjs`, `build/target.d.ts` |
+| `build/compiler` | `build/compiler/build-frontend.mjs`, `build/compiler/check-frontend.mjs`, `build/compiler/compiler-project.mjs`, `build/compiler/generate.mjs` |
+| `build/platform` | `build/platform/files.mjs`, `build/platform/inputs.mjs`, `build/platform/verify.mjs` |
 | `src` | `src/index.ts` |
 | `src/emit` | `src/emit/attributes.ts`, `src/emit/body.ts`, `src/emit/module.ts` |
 | `src/emit/adapters` | `src/emit/adapters/convert.ts`, `src/emit/adapters/helper.ts`, `src/emit/adapters/library.ts`, `src/emit/adapters/table.ts` |
@@ -88,12 +86,12 @@ This is the complete inventory of source, command, build and example files, incl
 | `src/layout/model` | `src/layout/model/input.ts`, `src/layout/model/place.ts`, `src/layout/model/shape.ts`, `src/layout/model/union.ts`, `src/layout/model/view.ts` |
 | `src/printer` | `src/printer/code.ts`, `src/printer/mapping.ts`, `src/printer/module.ts`, `src/printer/names.ts`, `src/printer/numbers.ts`, `src/printer/repeats.ts`, `src/printer/strength.ts`, `src/printer/words.ts`, `src/printer/writer.ts` |
 | `src/project` | `src/project/declarations.ts`, `src/project/emission.ts`, `src/project/files.ts`, `src/project/manifest.ts`, `src/project/start.ts`, `src/project/types.ts` |
-| `src/runtime` | `src/runtime/catalog.ts`, `src/runtime/fault.mjs`, `src/runtime/files.ts`, `src/runtime/release.mjs` |
-| `src/runtime/async` | `src/runtime/async/iterable.mjs`, `src/runtime/async/library.mjs`, `src/runtime/async/suspension.mjs` |
-| `src/runtime/collections` | `src/runtime/collections/array.mjs`, `src/runtime/collections/block.mjs`, `src/runtime/collections/bytes.mjs`, `src/runtime/collections/slice.mjs` |
-| `src/runtime/numbers` | `src/runtime/numbers/power.mjs`, `src/runtime/numbers/round.mjs`, `src/runtime/numbers/wide.mjs` |
-| `src/runtime/sharing` | `src/runtime/sharing/atomic.mjs`, `src/runtime/sharing/place.mjs` |
-| `src/runtime/text` | `src/runtime/text/text.mjs` |
+| `src/runtime` | `src/runtime/catalog.ts`, `src/runtime/files.ts` |
+| `runtime/async` | `runtime/async/iterable.mjs`, `runtime/async/library.mjs`, `runtime/async/suspension.mjs` |
+| `runtime/collections` | `runtime/collections/array.mjs`, `runtime/collections/block.mjs`, `runtime/collections/bytes.mjs`, `runtime/collections/slice.mjs` |
+| `runtime/numbers` | `runtime/numbers/power.mjs`, `runtime/numbers/round.mjs`, `runtime/numbers/wide.mjs` |
+| `runtime/sharing` | `runtime/sharing/atomic.mjs`, `runtime/sharing/place.mjs` |
+| `runtime/text` | `runtime/text/text.mjs` |
 | `src/selection` | `src/selection/async.ts`, `src/selection/conversion.ts`, `src/selection/diagnostic.ts`, `src/selection/entries.ts`, `src/selection/exports.ts`, `src/selection/failure.ts`, `src/selection/library.ts`, `src/selection/links.ts`, `src/selection/modules.ts`, `src/selection/native.ts`, `src/selection/options.ts`, `src/selection/owners.ts`, `src/selection/request.ts` |
 | `src/tree` | `src/tree/binding.ts`, `src/tree/block.ts`, `src/tree/expression.ts`, `src/tree/intrinsic.ts`, `src/tree/literal.ts`, `src/tree/mark.ts`, `src/tree/module.ts`, `src/tree/operator.ts`, `src/tree/precedence.ts`, `src/tree/routine.ts`, `src/tree/rows.ts`, `src/tree/run.ts`, `src/tree/statement.ts`, `src/tree/tree.ts` |
 
@@ -507,7 +505,7 @@ For `class Folder { children: Folder[]; }` in a public result with ordinary fiel
 | `linkText`, `linkNumber`, `linkTruth` `(options, name, value)`, `linkNothing(options, name)` | adds a field that the program does not see and that always has this value, or `null` |
 | `emitJavaScript(request, options)` | `JavaScriptEmission` for that program and these JS bindings |
 
-Use empty choices for an application. For a library pass `ById` or `ByName(root, name)` in request order. Only the command supplies all published entries when the filter is absent. Reuse the selection for discovery and emission. In `compiler/target.d.ts`, `LinkForm`, `LinkAccess` and `LinkConversion` admit exactly the external rows of section 8. A default export uses named access with the name `default`. Exclude internal native adapters. `TargetCode` lists exactly the public diagnostics including `JS_INTERNAL`. Check these sets as well as the function signatures.
+Use empty choices for an application. For a library pass `ById` or `ByName(root, name)` in request order. Only the command supplies all published entries when the filter is absent. Reuse the selection for discovery and emission. In `build/target.d.ts`, `LinkForm`, `LinkAccess` and `LinkConversion` admit exactly the external rows of section 8. A default export uses named access with the name `default`. Exclude internal native adapters. `TargetCode` lists exactly the public diagnostics including `JS_INTERNAL`. Check these sets as well as the function signatures.
 
 The compiler itself as a project is in [part 7](07-command.md#6-how-the-command-is-built).
 

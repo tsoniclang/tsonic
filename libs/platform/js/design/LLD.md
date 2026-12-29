@@ -46,8 +46,8 @@ the slice conversion and compare the outputs outside the measured calls.
 ## Thread operations
 
 The attributed declarations in `src/threads.ts` provide the dedicated handle, start and
-join declared in the [shared contract](../common/LLD-tasks.md#writer-contract).
-Applications use [`common:threads`](../common/README.md#running-work-on-another-thread). JavaScript accepts the declarations. The writer refuses a reachable spawn, join or pooled handoff at selection.
+join declared in the [shared contract](../../../common/design/LLD-tasks.md#writer-contract).
+Applications use [`common:threads`](../../../common/README.md#running-work-on-another-thread). JavaScript accepts the declarations. The writer refuses a reachable spawn, join or pooled handoff at selection.
 
 ## Scoped work, conditions and storage
 
@@ -59,7 +59,7 @@ with another lock returns false. No other execution could notify a
 blocked waiter, so report this at wait with the grant still held.
 Notifications have no current waiter and save no signal.
 
-Follow [the common slot and channel contract](../common/LLD-channels.md).
+Follow [the common slot and channel contract](../../../common/design/LLD-channels.md).
 Use one map of uint32 keys per scope. The selectors choose reserveProcess,
 reserveThread and reserveExecutor. The last takes the caller executor
 after the selector and key. Executor.enter passes that executor to the

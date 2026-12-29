@@ -4,7 +4,7 @@ import { SourceMap } from "node:module";
 import { join } from "node:path";
 import { test } from "node:test";
 import { compileClient } from "@tsonic/host/build";
-import { target } from "../../../scripts/target.mjs";
+import { target } from "../../../build/target.mjs";
 import { random } from "../generate.mjs";
 import { printed } from "../lower.mjs";
 import { started } from "../../support/boundary.mjs";

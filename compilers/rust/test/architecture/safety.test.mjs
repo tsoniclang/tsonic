@@ -115,7 +115,7 @@ function checkShrink(current) {
 }
 
 test("remaining Rust sites and the exact approved cases", async t => {
-    const decisions = cases(await readFile("docs/design/lowering.md", "utf8"));
+    const decisions = cases(await readFile("design/lowering.md", "utf8"));
     if (existsSync(shared) || process.env.TSONIC_UNSAFE_EXCEPTIONS) {
         assert.deepEqual(decisions, cases(await readFile(shared, "utf8")));
     }

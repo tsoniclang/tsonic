@@ -7,8 +7,8 @@ import test from "node:test";
 import { application, providerProject } from "../support/project.mjs";
 
 function client(name, source, extra = []) {
-    const root = process.env.TSONIC_LIBRARIES ?? resolve("../libs");
-    const folder = providerProject(source,[name,...extra].map(key => [key,join(root,key)]));
+    const root = process.env.TSONIC_LIBRARIES ?? resolve("../../libs");
+    const folder = providerProject(source,[name,...extra].map(key => [key,join(root,"packages",key)]));
     const options = {cwd:folder,timeout:60000};
     execFileSync("dotnet",["restore","Example.csproj"],options);
     execFileSync(process.execPath,[resolve(process.env.TSONIC_CSHARP_COMMAND),"build"],options);

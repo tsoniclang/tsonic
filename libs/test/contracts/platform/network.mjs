@@ -3,12 +3,12 @@ import { execFileSync } from "node:child_process";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dlopen } from "node:ffi";
 import { dirname, join, resolve } from "node:path";
-import { network } from "../../../service/network.mjs";
-import { prepareLibrary, packLibrary } from "../../../host/index.mjs";
-import { configuration } from "../../../host/scripts/configuration.mjs";
+import { network } from "../../../service/build/network.mjs";
+import { prepareLibrary, packLibrary } from "../../../../tools/bridge/index.mjs";
+import { configuration } from "../../../../tools/bridge/scripts/configuration.mjs";
 
-const platform = new URL("../../../platform-rust/", import.meta.url);
-const host = new URL("../../../host/", import.meta.url);
+const platform = new URL("../../../platform/rust/", import.meta.url);
+const host = new URL("../../../../tools/bridge/", import.meta.url);
 const fixture = new URL("network/", import.meta.url);
 const { roots, ...settings } = network({ resolution: true, sockets: true });
 const project = resolve(process.argv[3]);

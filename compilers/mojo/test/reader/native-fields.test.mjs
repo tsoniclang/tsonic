@@ -54,7 +54,7 @@ for (const kind of ["record", "dependency", "package"]) test("check and build pr
         writeFileSync(file, "[dependencies]\n");
         symlinkSync(file, join(at, "node_modules/greeter/pixi.toml"));
     } else {
-        cpSync("test/libraries/acme", join(output, "acme"), { recursive: true });
+        cpSync("test/reader/acme", join(output, "acme"), { recursive: true });
         symlinkSync(join(output, "acme"), join(pixi, "lib/mojo/acme"), "dir");
         writeFileSync(join(at, "src/main.ts"), 'import { shout } from "acme.text";\nexport function main(): void { let text = "hi"; unsafe(() => shout(text)); }\n');
     }

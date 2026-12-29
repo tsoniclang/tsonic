@@ -40,7 +40,7 @@ export const groups = {
 export async function prepare(group) {
     const root = import.meta.resolve("@tsonic/host/build");
     const local = group === "depth" || group === "construction";
-    const input = local ? new URL("./" + group + "/input.ts", import.meta.url) : new URL("../test/cost/" + group + ".ts", root);
+    const input = local ? new URL("./" + group + "/input.ts", import.meta.url) : new URL("../../../tests/cost/" + group + ".ts", root);
     const source = readFileSync(input, "utf8");
     const names = Object.keys(groups[group]);
     const sources = { "main.ts": source };

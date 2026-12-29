@@ -4,18 +4,18 @@ What is open, in which order it is written, and how it is checked. The design do
 
 ## 1. Checks and historical plan
 
-The original implementation plan is complete. Follow the [current design](design/HLD.md) for target-specific checks and refusals. For example, an attribute accepted by the shared compiler can require a Mojo refusal at its declaration.
+The original implementation plan is complete. Follow the [current design](../design/HLD.md) for target-specific checks and refusals. For example, an attribute accepted by the shared compiler can require a Mojo refusal at its declaration.
 
 | Command | What it does |
 | --- | --- |
 | `npm run build` | type-checks `src` and writes `dist` |
 | `node test/support/cases.mjs` | compiles all shared cases without Mojo, says why one has no output, and counts those without an entry |
 | `node test/support/cases.mjs lists/parts` | prints the output of the cases whose names begin so |
-| `node --test test/cases/cases.test.mjs` | runs every shared case with a call with Mojo and compares the results. It emits all other accepted cases that have an entry, and builds those that need no library. It builds the libraries of `support/signatures`. |
+| `node --test test/programs/cases/cases.test.mjs` | runs every shared case with a call with Mojo and compares the results. It emits all other accepted cases that have an entry, and builds those that need no library. It builds the libraries of `support/signatures`. |
 | `node --test test/runtime/runtime.test.mjs` | each file of the runtime, optimized and with the address checker. `--test-name-pattern=text` takes one of them. |
 | `node --test test/command/command.test.mjs` | type-checks and builds `command` and `libraries` with `tsonic-js`, and builds a package with the result |
 | `TSONIC_SELF=1 node --test test/self/self.test.mjs` | builds the finished command, lets it compile itself and compares the output |
-| `node scripts/unicode.mjs` | writes `src/runtime/text/unicode.mojo` |
+| `node build/unicode.mjs` | writes `runtime/text/unicode.mojo` |
 | `npm test` | the suite without the two self tests. Use `TSONIC_SELF=1 npm test` to include them. |
 
 For a self build set `TSONIC_JS_ROOT` to the absolute path of the built
@@ -42,15 +42,15 @@ A slice ends when nothing of it waits. Slices 2 to 7 are written broadly, one af
 | --- | --- | --- |
 | 1 | Numbers, truth values, texts with `+` and templates, functions, branches, loops, failures, modules, constants of these, external functions. **Done.** | |
 | 2 | The shared compiler of today, options of a user, refusals with a place. **Done.** | |
-| 3 | Loans in local variables, results and fields. **Done.** | the programs of [part 3](design/lld/03-loans-and-releases.md#11-tests) for loans |
+| 3 | Loans in local variables, results and fields. **Done.** | the programs of [part 3](../design/lld/03-loans-and-releases.md#11-tests) for loans |
 | 4 | Classes, records, releases with flags, constructors, copies, errors. **Done.** | the order of releases is the one that the shared programs state, and no block is left |
 | 5 | Unions, absence, fixed arrays, destructuring, constants of them. **Done.** | the shared cases about them |
 | 6 | Lists, slices, positions, floats as text, maps and sets, loops over all of these. **Done.** | the shared cases about them, and the cost against programs by hand |
 | 7 | Function values, interface values, `Shared`, `Weak`, `Atomic`, `Mutex`. **Done.** | a program with threads from a native file runs under both checkers |
-| 8 | Tasks, sequences, async generators, `for await`, `Pending`, the entry that waits. **Done**. | the proofs of [part 5](design/lld/05-tasks-and-threads.md#12-tests) |
-| 9 | The engine for patterns. **Done.** | the proofs of [part 4](design/lld/04-functions.md#14-tests) for patterns |
+| 8 | Tasks, sequences, async generators, `for await`, `Pending`, the entry that waits. **Done**. | the proofs of [part 5](../design/lld/05-tasks-and-threads.md#12-tests) |
+| 9 | The engine for patterns. **Done.** | the proofs of [part 4](../design/lld/04-functions.md#14-tests) for patterns |
 | 10 | The reader of packages, native files, `Unknown`, the command. **Done.** | `tsonic-mojo build` builds a program that uses `std` and a small package from pixi |
-| 11 | The compiler compiles itself with this backend; the native command. The output is equal. **Done.** | the two proofs at the end of [part 7](design/lld/07-command.md#7-tests) |
+| 11 | The compiler compiles itself with this backend; the native command. The output is equal. **Done.** | the two proofs at the end of [part 7](../design/lld/07-command.md#7-tests) |
 
 ## 4. The shared compiler
 
@@ -103,7 +103,7 @@ A slice ends when nothing of it waits. Slices 2 to 7 are written broadly, one af
 | `T.MAX`, `StringSpan(text)` as a result with `origin_of(text)` | `T.max`; take `StringSpan[o]` and give it | the bytes of a text have an origin of their own |
 | a `with` block that returns inside | a `return` after it as well | Mojo does not see that the block always leaves |
 | `Optional` from a `StaticString` constant | `Optional[String](x)` | the type is not found otherwise |
-| one C function with two signatures of `external_call` | one signature for the whole program ([part 6](design/lld/06-libraries.md)) | the second one is refused |
+| one C function with two signatures of `external_call` | one signature for the whole program ([part 6](../design/lld/06-libraries.md)) | the second one is refused |
 | the address of a buffer given to C as an `Int` | `_ = buffer^` behind the last read | a value ends after its last use, and an `Int` is none |
 | `list[i]` in a function that is written out in many places | `unsafe_ptr()[unsafe_offset=i]` after a check | the subscript is about 1,350 lines of LLVM at `-O0`, and this one about 10 |
 | `x.at().a = b` after `takefrom(x.at().a)` | `fillplace(x.at().a, b)` | the assignment releases what was moved out |
@@ -123,7 +123,7 @@ A slice ends when nothing of it waits. Slices 2 to 7 are written broadly, one af
 | Mojo's own compiler fails on unusual output, as `mojo doc` did once | output stays plain: no parameters except origins, no nested functions except closures for libraries |
 | Compile time: 41,000 lines need 28 to 33 s, and 12 s after a change of one function (P13). The compiler itself, 14 MB of Mojo, needs 232 to 274 s and 8.1 to 9.1 GB with `-O3`. | tests join many cases into one program; `-O3` needs less time and memory than `-O0`, and `--num-threads` limits the memory |
 | A finished program needs four shared libraries of Mojo | Whether they can be linked into the program, and what their license allows, has to be read before a release. It does not change the design. |
-| `pthread` layout differs on Linux x64 and macOS on Apple silicon | Select the [native mutex and condition layout](design/lld/05-tasks-and-threads.md) at compile time and exercise both hosts |
+| `pthread` layout differs on Linux x64 and macOS on Apple silicon | Select the [native mutex and condition layout](../design/lld/05-tasks-and-threads.md) at compile time and exercise both hosts |
 
 ## 7. Points for every target
 

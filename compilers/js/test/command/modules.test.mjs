@@ -71,7 +71,7 @@ test("explicit JavaScript sources belong to the reader inside an installed Tsoni
 });
 
 test("explicit JavaScript sources in the first command distinguish a relative alias and an installed file", async () => {
-    const { installedSources } = await import("../../scripts/first-command.mjs");
+    const { installedSources } = await import("../../build/first-command.mjs");
     const pkg = sandbox();
     mkdirSync(join(pkg, "src"));
     write(pkg, "tsonic.json", JSON.stringify({ name: "widget:", targets: ["js"] }));

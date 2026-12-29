@@ -3,7 +3,7 @@ import { existsSync, readFileSync, realpathSync } from "node:fs";
 import { createRequire } from "node:module";
 import { dirname, join, relative } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
-import { executable, lookedUp, packageOf, present, query } from "../libraries/package.mjs";
+import { executable, lookedUp, packageOf, present, query } from "../reader/package.mjs";
 import { answerSteps, linkSteps } from "./steps.mjs";
 import { support, supported } from "./support.mjs";
 
@@ -221,10 +221,10 @@ export function named(folder, paths) {
 
 // The installed command and its first build use one description and one resolution of emitted imports.
 export function readLibraries(folder, requests, members, inputs) {
-    const { findAll } = load("../libraries/find.mjs");
+    const { findAll } = load("../reader/find.mjs");
     const found = findAll(requests, inputs);
     const uses = requests.map(({ names }, position) => ({ library: found[position], names })).filter(row => row.library.found);
-    const modules = uses.length === 0 ? [] : supported(load("../libraries/describe.mjs").describe(folder, uses, members, inputs), support);
+    const modules = uses.length === 0 ? [] : supported(load("../reader/describe.mjs").describe(folder, uses, members, inputs), support);
     // Reject a requested, unsupported export at the import itself. A bad
     // sibling in the same package cannot hide a usable name.
     const answers = found.map((library, index) => {
@@ -238,7 +238,7 @@ export function readLibraries(folder, requests, members, inputs) {
 
 export function libraryLinks(folder, requests, sites, modules, inputs = new Set()) {
     if (modules.length === 0) return [];
-    const { loadsFrom } = load("../libraries/find.mjs"), { contentOf } = load("../libraries/homes.mjs");
+    const { loadsFrom } = load("../reader/find.mjs"), { contentOf } = load("../reader/homes.mjs");
     const selected = new Set(sites.map(site => site.id)), imports = [], files = new Set();
     for (const row of modules) for (const link of row.links) {
         if (!selected.has(link.id) || !link.access) continue;

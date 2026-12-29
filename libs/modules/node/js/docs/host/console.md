@@ -27,7 +27,7 @@ See [Console signatures](../scope/host.md#nodeconsole).
 
 ### Tests
 
-Installed cases in contract/cases/console cover two independent consoles,
+Installed cases in ../test/cases/console cover two independent consoles,
 the shared defaults, custom streams, both output channels, explicit and
 ignored failures, formatting, colors, grouped multiline output, counter
 reset, timer removal and clearing on a pipe. The custom console client checks the exact warnings for absent labels and a duplicate timer.
@@ -44,11 +44,11 @@ times come from the nondecreasing monotonic clock and need no clamping.
 
 ### Files of console
 
-- `contract/cases/console/default.out`, `contract/cases/console/default.ts`
-- `contract/cases/console/errors.out`, `contract/cases/console/errors.ts`
-- `contract/cases/console/groups.out`, `contract/cases/console/groups.ts`
-- `contract/cases/console/timers.out`, `contract/cases/console/timers.ts`
-- `contract/cases/console/writers.out`, `contract/cases/console/writers.ts`
+- `../test/cases/console/default.out`, `../test/cases/console/default.ts`
+- `../test/cases/console/errors.out`, `../test/cases/console/errors.ts`
+- `../test/cases/console/groups.out`, `../test/cases/console/groups.ts`
+- `../test/cases/console/timers.out`, `../test/cases/console/timers.ts`
+- `../test/cases/console/writers.out`, `../test/cases/console/writers.ts`
 - `src/console.ts`
 - `src/console/format.ts`
 - `src/console/state-host.js`, `src/console/state-host.d.ts`, `src/console/state.ts`

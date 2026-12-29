@@ -112,7 +112,7 @@ export function write(): int32[] {
 });
 
 test("joining a single text suffix allocates only the geometric destination buffers", () => {
-    const growth = readFileSync(new URL("../test/cost/growth.ts", import.meta.resolve("@tsonic/host/build")), "utf8");
+    const growth = readFileSync(new URL("../../../tests/cost/growth.ts", import.meta.resolve("@tsonic/host/build")), "utf8");
     const { project, diagnostic } = emit(growth);
     assert.equal(diagnostic, null);
     runClient(project, `

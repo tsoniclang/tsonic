@@ -623,11 +623,11 @@ no native type definitions.
   name. Follow public parts transitively. A private implementation detail
   alone never makes a type public.
 
-The [C# boundary](https://github.com/tsoniclang/tsonic-csharp/blob/main/docs/design/lld/01-output.md#5-public-clr-signatures-for-030)
+The [C# boundary](https://github.com/tsoniclang/tsonic/blob/main/compilers/csharp/design/lld/01-output.md#5-public-clr-signatures-for-030)
 projects slices, read results, maps, sets, sequences, reference handles
-and errors for CLR callers. The [Rust boundary](https://github.com/tsoniclang/tsonic-rust/blob/main/docs/design/lld/01-output.md#6-names)
+and errors for CLR callers. The [Rust boundary](https://github.com/tsoniclang/tsonic/blob/main/compilers/rust/design/lld/01-output.md#6-names)
 exposes `library::types` and constructors for ordinary records.
-[Mojo](https://github.com/tsoniclang/tsonic-mojo/blob/main/docs/design/lld/01-output.md)
+[Mojo](https://github.com/tsoniclang/tsonic/blob/main/compilers/mojo/design/lld/01-output.md)
 reports public type names and their defining modules in the manifest.
 
 Exercise two selections with an unrelated earlier export, a re-exported

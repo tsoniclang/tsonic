@@ -82,8 +82,9 @@ export function runtimeSources(key, source, input) {
     const project = join(source, "runtime");
     const names = files(project).filter(file => file.endsWith(rust ? ".rs" : ".cs"));
     if (rust) names.push("Cargo.toml");
+    else names.push("inspection/Fields.cs");
     for (const file of names) {
-        let expected = readFileSync(join(project, file));
+        let expected = readFileSync(join(file === "inspection/Fields.cs" ? join(source, "reader") : project, file));
         if (rust && file === "lib.rs") {
             const { stagedRoot } = createRequire(import.meta.url)(resolve(source, "build/pattern-reader.mjs"));
             expected = Buffer.from(stagedRoot(expected.toString("utf8")));
@@ -201,9 +202,9 @@ const digest = path => createHash("sha256").update(readFileSync(path)).digest("h
 
 // Require the solver's own installation of mojo-compiler and the matching notice directory.
 export function distribution(library, texts, snapshot) {
-    const standard = readFileSync(join(snapshot, "tsonic-mojo/libraries/standard.ts"), "utf8");
+    const standard = readFileSync(join(snapshot, "compilers/mojo/reader/standard.ts"), "utf8");
     const pin = /export const pinned = "([^"]+)"/.exec(standard);
-    assert.ok(pin, "Expected the Mojo version in libraries/standard.ts");
+    assert.ok(pin, "Expected the Mojo version in reader/standard.ts");
     const folder = resolve(library, "..");
     assert.equal(resolve(folder, "lib"), library);
     assert.equal(resolve(folder, "info/licenses"), texts);
@@ -225,7 +226,7 @@ export function distribution(library, texts, snapshot) {
 export function includeDistribution(binary, files, source, frontend) {
     mkdirSync(join(binary, "lib"));
     for (const [path, original] of files) copyFileSync(original, join(binary, path));
-    copyFileSync(join(frontend, "spec/LICENSE.md"), join(binary, "NOTICE-frontend.md"));
+    copyFileSync(join(frontend, "LICENSE.md"), join(binary, "NOTICE-frontend.md"));
     writeFileSync(join(binary, "LICENSE"), license + readFileSync(join(source, "LICENSE"), "utf8"));
 }
 
@@ -271,9 +272,10 @@ function runtimeEdges(name, version) {
 }
 
 export function checkLibrary(path, manifest, settings, version) {
-    const name = path.slice("libs/".length);
-    assert.equal(path, "libs/" + name);
-    assert.equal(manifest.name, "@tsonic/" + name);
+    const entries = libraryEntries(targets.keys());
+    assert.ok(entries.has(path), path);
+    assert.equal(manifest.name, entries.get(path));
+    const name = manifest.name.slice("@tsonic/".length);
     assert.equal(manifest.version, version);
     const provider = /^(globals|node)-(js|native)$/.exec(name);
     if (provider) {
@@ -292,7 +294,7 @@ export function checkLibrary(path, manifest, settings, version) {
         assert.deepEqual(given.toSorted(), expected.sort(), path);
         assert.deepEqual(settings.ambient ?? [], [], path);
     }
-    const shipped = new Set(libraries(targets.keys()).map(folder => "@tsonic/" + folder.slice("libs/".length)));
+    const shipped = new Set(entries.values());
     for (const field of ["dependencies", "peerDependencies", "optionalDependencies"]) {
         for (const [dep, pin] of Object.entries(manifest[field] ?? {})) {
             assert.ok(shipped.has(dep) && dep !== manifest.name, path + " asks for " + dep);
@@ -323,15 +325,27 @@ export function checkLibrary(path, manifest, settings, version) {
     }
 }
 
+// Checkout paths are independent of the installed package names.
+function libraryEntries(keys) {
+    const entries = new Map([["libs/service", servicePackage]]);
+    for (const key of targets.keys()) entries.set("libs/platform/" + key, platformPackage(key));
+    entries.set("libs/common", commonPackage);
+    for (const suffix of new Set([...keys].map(providerSuffix))) {
+        entries.set("libs/modules/node/" + suffix, "@tsonic/node-" + suffix);
+        entries.set("libs/modules/js/" + suffix, "@tsonic/globals-" + suffix);
+    }
+    for (const name of ["json", "simd", "gpu", "memory", "pointers"]) {
+        entries.set("libs/packages/" + name, "@tsonic/" + name);
+    }
+    return entries;
+}
+
 export function libraries(keys) {
-    const providers = new Set([...keys].map(providerSuffix));
-    return [servicePackage, ...platformPackages, commonPackage].map(name => "libs/" + name.slice("@tsonic/".length))
-        .concat([...providers].flatMap(suffix => ["libs/node-" + suffix, "libs/globals-" + suffix]))
-        .concat("libs/json", "libs/simd", "libs/gpu", "libs/memory", "libs/pointers");
+    return [...libraryEntries(keys).keys()];
 }
 
 export function packageNames(platforms, keys = [...targets.keys()]) {
-    const shared = ["tsonic", ...libraries(keys).map(path => "@tsonic/" + path.replace(/^libs\//, ""))];
+    const shared = ["tsonic", ...libraryEntries(keys).values()];
     for (const key of keys) {
         const backend = targets.get(key);
         shared.push(backend, ...platforms.map(row => backend + "-" + suffix(row)));

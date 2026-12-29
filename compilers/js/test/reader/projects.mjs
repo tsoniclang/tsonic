@@ -3,7 +3,7 @@ import { cpSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { describe, find } from "../../libraries/describe.mjs";
+import { describe, find } from "../../reader/describe.mjs";
 
 const root = fileURLToPath(new URL("../../", import.meta.url));
 export function host(context) {
@@ -39,7 +39,7 @@ export function project(context, packages) {
     }
     return made;
 }
-// A project with the packages of test/libraries/packages.
+// A project with the packages of test/reader/packages.
 export function installed(context) {
     const made = folder(context);
     cpSync(new URL("./packages/", import.meta.url), join(made, "node_modules"), { recursive: true });

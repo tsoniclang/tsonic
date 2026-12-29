@@ -4,8 +4,8 @@ import { cpSync, existsSync, mkdtempSync, readFileSync, readdirSync, realpathSyn
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import test from "node:test";
-import { commandSources, nativeSources, placed } from "../../scripts/command-package.mjs";
-import { nativeCommand } from "../../scripts/native-command.mjs";
+import { commandSources, nativeSources, placed } from "../../build/command-package.mjs";
+import { nativeCommand } from "../../build/native-command.mjs";
 import { emit } from "../output/source.mjs";
 import { application, runtime } from "../support/build.mjs";
 
@@ -13,10 +13,10 @@ const text = file => readFileSync(file, "utf8");
 const json = file => JSON.parse(text(file));
 const registry = "registry+https://github.com/rust-lang/crates.io-index";
 const crates = new Map([["libc", "https://github.com/rust-lang/libc"]]);
-const tools = new Map([["@tsonic/host", "../tsonic"], ["@tsonic/javascript", "../tsonic-js"], ["@tsonic/node-js", "../node-js"]]);
+const tools = new Map([["@tsonic/host", "../shared"], ["@tsonic/javascript", "../js"], ["@tsonic/node-js", "../../libs/modules/node/js"]]);
 
 test("the runtime inventory covers every handwritten and generated module", () => {
-    const doc = text("docs/design/lld/01-output.md").split("| Runtime file |")[1].split("\n\n")[0];
+    const doc = text("design/lld/01-output.md").split("| Runtime file |")[1].split("\n\n")[0];
     const files = [...doc.matchAll(/^\| `([^`]+\.rs)` \| \S.+ \|$/gm)].map(match => match[1]).sort();
     const sources = folder => readdirSync(folder, { recursive: true }).filter(file => file.endsWith(".rs")).sort();
     assert.deepEqual(files, [...sources("runtime"), "pattern_reader.rs"].sort());
@@ -64,7 +64,7 @@ test("emitted Rust application dependencies", context => {
     verify(context, folder, { application: folder, tsonic_runtime: runtime });
 });
 
-const libs = process.env.TSONIC_LIBS ?? resolve("../libs");
+const libs = process.env.TSONIC_LIBS ?? resolve("../../libs");
 
 test("native compiler dependencies", async context => {
     const folder = join(mkdtempSync(join(tmpdir(), "rust-dependencies-")), "command");
@@ -80,7 +80,7 @@ test("native compiler dependencies", async context => {
         assert.equal(existsSync(file.replace(/\.ts$/, ".rs")), false);
     }
     const bitcast = "frontend/platform/bitcast.ts";
-    assert.equal(text(join(folder, "src", bitcast)), text("platform/bitcast.ts"));
+    assert.equal(text(join(folder, "src", bitcast)), text("host/bitcast.ts"));
     const seed = await commandSources();
     assert.equal(seed.has(bitcast), false);
     assert.ok(seed.get("frontend/platform/ieee.ts").native);
@@ -97,7 +97,7 @@ test("native compiler dependencies", async context => {
 test("platform provider dependencies with all features", context => {
     const folder = join(mkdtempSync(join(tmpdir(), "rust-provider-")), "platform-rust");
     for (const file of ["Cargo.toml", "src", "Cargo.lock"]) {
-        cpSync(join(libs, "platform-rust", file), join(folder, file), { recursive: true });
+        cpSync(join(libs, "platform/rust", file), join(folder, file), { recursive: true });
     }
     verify(context, folder, { platform_rust: folder }, true);
 });
@@ -153,7 +153,7 @@ test("indirect, renamed and substituted dependencies fail the same checks", () =
     const renamed = { ...libc, source: "git+https://example.invalid/libc" };
     const local = new Map([["platform_rust", "/expected/Cargo.toml"]]);
     assert.deepEqual(denied([libc, indirect, fake, renamed], local), [indirect, fake, renamed]);
-    const packages = { "../tsonic": { name: "@tsonic/host", optionalDependencies: { "@tsonic/host": "npm:alien@1" } },
-        "node_modules/@tsonic/host": { link: true, resolved: "../tsonic" } };
+    const packages = { "../shared": { name: "@tsonic/host", optionalDependencies: { "@tsonic/host": "npm:alien@1" } },
+        "node_modules/@tsonic/host": { link: true, resolved: "../shared" } };
     assert.deepEqual(npmProblems({ packages }, [], new Set()), ["@tsonic/host -> @tsonic/host@npm:alien@1"]);
 });

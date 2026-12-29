@@ -3,7 +3,7 @@ import { spawnSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { stripTypeScriptTypes } from "node:module";
 import { join } from "node:path";
-import { roots } from "../../../service/selection.mjs";
+import { roots } from "../../../service/build/selection.mjs";
 
 function files(source) {
     const forwarded = source.match(/export\s*\{([^}]+)\}\s*from "\.\/bridge\/files";/);
@@ -38,7 +38,7 @@ function network(source) {
         const installed = functions(publicModule);
         const forwarded = publicModule.match(/export\s*\{([^}]+)\}\s*from "\.\.\/bridge\//);
         if (forwarded) installed.push(...forwarded[1].split(",").map(name => name.trim()));
-        const path = new URL("../../../platform-rust/src/" + module + ".ts", import.meta.url);
+        const path = new URL("../../../platform/rust/src/" + module + ".ts", import.meta.url);
         assert.deepEqual(installed.sort(), functions(readFileSync(path, "utf8")).sort());
     }
     assert.match(source("transfer.ts"), /export \{ channelPair, sendHandles, receiveHandles \}/);

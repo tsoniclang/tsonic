@@ -23,13 +23,14 @@ test("native providers are staged once per release and cover all three targets",
     assert.equal(packageNames([host]).length, 24);
     assert.deepEqual(libraries(["rust", "mojo", "csharp"]), libraries(["mojo"]));
     for (const family of ["node", "globals"]) {
-        const path = "libs/" + family + "-native";
+        const prefix = family === "globals" ? "js" : "node";
+        const path = "libs/modules/" + prefix + "/native";
         const dependencies = { "@tsonic/common": version };
         const manifest = { name: "@tsonic/" + family + "-native", version, dependencies, files: ["src", "tsonic.json"] };
         const settings = { name: family === "node" ? "node:" : "js:", targets: ["mojo", "rust", "csharp"] };
         assert.ok(libraries(["rust"]).includes(path));
         assert.ok(!libraries(["js"]).includes(path));
-        assert.ok(libraries(["js"]).includes("libs/" + family + "-js"));
+        assert.ok(libraries(["js"]).includes("libs/modules/" + prefix + "/js"));
         checkLibrary(path, manifest, settings, version);
         const bad = changes => checkLibrary(path, { ...manifest, ...changes }, settings, version);
         assert.throws(() => bad({ dependencies: {} }));
@@ -53,7 +54,7 @@ test("the service ships both systems once, and only node-js supplies Node declar
     assert.throws(() => check({ dependencies: { "@tsonic/common": version } }));
     assert.throws(() => check({}, { targets: ["mojo"] }));
     const provider = { name: "@tsonic/node-js", version, dependencies: { "@tsonic/common": version } };
-    const node = list => checkLibrary("libs/node-js", { ...provider, files: list }, { name: "node:", targets: ["js"] }, version);
+    const node = list => checkLibrary("libs/modules/node/js", { ...provider, files: list }, { name: "node:", targets: ["js"] }, version);
     node(["src", "tsonic.json", "node-types"]);
     assert.throws(() => node(["src", "tsonic.json"]), /node-types/);
     assert.throws(() => node(["src", "tsonic.json", "node-types", "lib/linux"]));
@@ -74,7 +75,7 @@ test("runtime dependencies are private and selected by target", () => {
     assert.throws(() => checkLibrary("libs/common", { ...manifest, files: [...manifest.files, "contracts"] }, settings, version));
     assert.throws(() => checkLibrary("libs/common", manifest, { ...settings, name: "platform:" }, version));
     for (const key of targets.keys()) {
-        const path = "libs/platform-" + key;
+        const path = "libs/platform/" + key;
         const service = key === "csharp" || key === "mojo";
         const edge = { "@tsonic/service": version };
         const supplier = { name: "@tsonic/platform-" + key, version, files: ["src", "tsonic.json"], dependencies: service ? edge : {} };
@@ -186,7 +187,8 @@ function reports(result) {
 test("C# archives require the prepared SDK inspector alongside its source", () => {
     const source = mkdtempSync(join(work, "csharp source "));
     const input = mkdtempSync(join(work, "csharp install "));
-    for (const folder of [join(source, "runtime"), input]) {
+    mkdirSync(join(source, "runtime"));
+    for (const folder of [join(source, "reader"), input]) {
         mkdirSync(join(folder, "inspection"), { recursive: true });
         writeFileSync(join(folder, "inspection/Fields.cs"), "class Fields {}");
     }

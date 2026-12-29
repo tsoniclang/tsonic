@@ -1,6 +1,6 @@
 # 10. Machine instructions and the native boundary
 
-This section implements the [shared writer contract](https://github.com/tsoniclang/tsonic/blob/31840d91e/spec/current/lld/program/writers.md),
+This section implements the [shared writer contract](https://github.com/tsoniclang/tsonic/blob/main/compilers/shared/design/lld/program/writers.md),
 part 26 and the platform inventory in library surface section 8.
 Read `program.types.carrier(id)` for carrier types and the Storage, Interior and Atomic families. Use the returned kind and element for representation and operations.
 The fixture interns its types in the same shared table and uses the same

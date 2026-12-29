@@ -89,7 +89,7 @@ All languages share one folder. The files of a target stand beside the files tha
 - Two paths that lead to files of the same module are the same module: from `src/csharp/text/markdown.ts` the import `../../text/shared.ts` is `text/shared.ts`.
 - P4 speaks of the default pattern. For another pattern the same rule holds for the names that this pattern makes.
 
-**Reason for one folder.** Every tool finds a relative path from the place of the file. With a separate folder `targets/js`, the import `./shared.ts` in a file of the target points to a file that is not there: Node reports ERR_MODULE_NOT_FOUND and TypeScript TS2307. Beside each other the same import works in Node, in an editor and in the compiler, without a setting. Tried with TypeScript 6.0, Node, .NET 11, Mojo 1.0 and Rust 1.98 in one folder.
+**Reason for one folder.** Every tool finds a relative path from the place of the file. With a separate folder `compilers/js`, the import `./shared.ts` in a file of the target points to a file that is not there: Node reports ERR_MODULE_NOT_FOUND and TypeScript TS2307. Beside each other the same import works in Node, in an editor and in the compiler, without a setting. Tried with TypeScript 6.0, Node, .NET 11, Mojo 1.0 and Rust 1.98 in one folder.
 
 ## 4. The file of a module
 

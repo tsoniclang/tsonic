@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { target } from "../../../scripts/target.mjs";
+import { target } from "../../../build/target.mjs";
 import { test } from "node:test";
 import { compileClient } from "@tsonic/host/build";
 

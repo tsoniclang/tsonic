@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import * as api from "../../dist/index.js";
-import { accepted, collect, position, prepared } from "../../scripts/project.mjs";
+import { accepted, collect, position, prepared } from "../../build/project.mjs";
 import { compile, exercise, inert } from "../support/project.mjs";
 
 const run = "export function run(): int32 { return 1; }";

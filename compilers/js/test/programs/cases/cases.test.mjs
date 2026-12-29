@@ -1,9 +1,9 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import * as api from "@tsonic/javascript";
-import { emit, links } from "../support/adapter.mjs";
-import { prepared } from "../../scripts/project.mjs";
-import { parsed } from "../output/shape.mjs";
+import { emit, links } from "../../support/adapter.mjs";
+import { prepared } from "../../../build/project.mjs";
+import { parsed } from "../../output/shape.mjs";
 
 // The cases of the frontend belong to its repository. Their calls run there with no backend.
 const cases = new URL("../test/cases/", import.meta.resolve("@tsonic/host/build"));

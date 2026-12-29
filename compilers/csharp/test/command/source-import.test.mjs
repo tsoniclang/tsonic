@@ -1,4 +1,4 @@
-import { commandPackage } from "../../scripts/command-package.mjs";
+import { commandPackage } from "../../build/command-package.mjs";
 import { application, moduleSource } from "../support/project.mjs";
 import assert from "node:assert/strict";
 import { spawnSync, execFileSync } from "node:child_process";
@@ -7,7 +7,7 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import test from "node:test";
 
-function project(main, first = "libraries/packages/assets.cs") {
+function project(main, first = "reader/packages/assets.cs") {
     const cwd = mkdtempSync(join(tmpdir(), "ordinary source "));
     application(cwd);
     for (const dir of ["left", "right"]) mkdirSync(join(cwd, "src", dir), {recursive: true});
@@ -59,7 +59,7 @@ export function main(): void { clock.Turns(); }`);
 
 test("explicit C# sources reject invalid compilation units at the import", () => {
     const cwd = project(`import { backend_libraries_packages_assets as Files } from "./left/tools.cs";
-export function main(): void { Files.image("abc", 42); }`, "libraries/packages/assets.ts");
+export function main(): void { Files.image("abc", 42); }`, "reader/packages/assets.ts");
     const result = build(cwd);
     assert.notEqual(result.status, 0);
     assert.match(result.output, /tools\.cs.*error CS\d+/);

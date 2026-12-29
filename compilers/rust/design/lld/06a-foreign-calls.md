@@ -31,11 +31,11 @@ extent, initialization, lifetime and release conditions of the operation.
 
 ## 2. Writer
 
-`libraries/forms.ts` projects a raw input to one initialized record
+`reader/forms.ts` projects a raw input to one initialized record
 or to a slice of initialized elements. Use the selected primitive type
 through aliases. Use bytes for c_void. For a const c_char accept the
 standard CString by a read loan. Require exclusive access for a mutable
-pointer. In `libraries/overloads.ts` publish the ordinary unsafe caller
+pointer. In `reader/overloads.ts` publish the ordinary unsafe caller
 condition, the call-only escape fact and the exact input conversion.
 The author guarantees no retention, the correct length and units for
 all counts, permitted effects, initialized values on return and the
@@ -54,11 +54,11 @@ expressions in the explicit pointer printer of part 6B. Other pointer
 spellings there still fail.
 
 For a free function taking a raw pointer to a native record,
-`libraries/shapes.ts` offers both a single record and a contiguous
+`reader/shapes.ts` offers both a single record and a contiguous
 slice of records. Each eligible input chooses independently. Use
 distinct declaration ids by the positions taking ranges. All retain
 the exact native path. The ordinary overload check selects by input
-type. `libraries/forms.ts` preserves the element and mutability for
+type. `reader/forms.ts` preserves the element and mutability for
 each choice. A mutable slice permits writing its contents. A mutable
 record permits replacing the record. No slice of owner wrappers may
 be reinterpreted as a slice of payloads. Keep the original caller
@@ -87,8 +87,8 @@ Check that cleanup changing errno cannot replace the captured error.
 
 ## 4. Throwing a native error
 
-`libraries/standard.ts` checks the defining core identity of the
-standard I/O error and `libraries/shapes.ts` marks that class head with
+`reader/standard.ts` checks the defining core identity of the
+standard I/O error and `reader/shapes.ts` marks that class head with
 nativeError. Neither a renamed import nor a lookalike changes that fact.
 The checked throw consumes the owned native error. In `machine/call` select ErrorAction.NativeError. Pass the original native value and site to the same host conversion as for a fallible call. Finish conversion once before cleanup. Use the checked throw exit. Check renamed errors, unmarked lookalikes,
 missing acknowledgement, a real clock read and a failed system call.
@@ -103,9 +103,9 @@ Plain value with an inferred element parameter. Convert the loan directly
 to a typed mutable pointer. Keep every write on success and failure.
 The element parameter selects the source and Rust storage type. Never
 apply it as a generic argument to a variadic Rust symbol. Use distinct
-declaration ids and the same native symbol. `libraries/shapes.ts`
+declaration ids and the same native symbol. `reader/shapes.ts`
 combines the argument list with the selected record ranges.
-`libraries/overloads.ts` verifies the C ABI and carries the same safety
+`reader/overloads.ts` verifies the C ABI and carries the same safety
 requirement on every form. The caller must supply the exact number
 and promoted types required by the operation. Other trailing argument
 lists have no matching signature. Do not infer them from constants or
@@ -115,7 +115,7 @@ For the two integer form check the native call with a fixed long before
 the two ints. Keep both values, including a literal zero. No packed
 array, inferred address or conversion to the width of the fixed input.
 
-For a mutable c_char range, `libraries/forms.ts` projects initialized
+For a mutable c_char range, `reader/forms.ts` projects initialized
 uint8 storage. Its alignment and width agree on both supported targets.
 Use the existing byte pointer conversion at the call. A typed pointer
 stored in a field or returned from a call retains its native signedness.
@@ -172,14 +172,14 @@ Check distinct overloads, independent choices at multiple positions,
 a record address with larger backing storage, an absent return and
 success and failure of an output. Check that a missing role is diagnosed.
 
-In libraries/signatures.ts keep the source type, conversion and required
-declarations together. In libraries/addresses.ts derive Plain storage
+In reader/signatures.ts keep the source type, conversion and required
+declarations together. In reader/addresses.ts derive Plain storage
 from the complete public record and its Copy implementation. A raw address
 field has pointer storage. Following its pointee to classify the record
 would loop on a linked list. Check the pointee separately when exposing
-that field. In libraries/forms.ts use the same element decision for the
-loan, raw address, result and field. In libraries/shapes.ts enumerate
-choices once. In libraries/overloads.ts carry the conversion and its
+that field. In reader/forms.ts use the same element decision for the
+loan, raw address, result and field. In reader/shapes.ts enumerate
+choices once. In reader/overloads.ts carry the conversion and its
 effects. A direct pointer input never claims to replace its own slot.
 
 In command/target.ts request common:pointers and in command/describe.ts
@@ -198,8 +198,8 @@ alias. This is a property of the element layout. It does not turn a
 pointer to that record into a pointer to its first field.
 
 Keep the width conversion of a native scalar on its field mapping.
-In libraries/addresses.ts check record storage with the same primitive
-and alias resolution as in libraries/forms.ts. In libraries/shapes.ts
+In reader/addresses.ts check record storage with the same primitive
+and alias resolution as in reader/forms.ts. In reader/shapes.ts
 retain the conversion of the field. In selection/structs.ts require the
 matching uint64 or int64. Convert the read to that width and the write
 back to the native width at the field, preserving the selected place and
@@ -218,7 +218,7 @@ thread cannot use the single ownership transfer of shared part 14 §9.
 The Unix process setup hook belongs to the separately approved
 platform operation. Do not recognize process functions by name or
 translate closure bodies into post-fork code. Check the omission for
-the native hook in test/libraries/libraries.test.mjs.
+the native hook in test/reader/libraries.test.mjs.
 
 ## 9. A single owned callback with an ordinary result
 
@@ -232,7 +232,7 @@ still fail, independently of its callback. Keep the original receiver,
 argument order and native error handling. Do not assume success for an
 arbitrary Tsonic function type.
 
-In libraries/forms.ts and libraries/overloads.ts distinguish this leaf
+In reader/forms.ts and reader/overloads.ts distinguish this leaf
 from a callback returning a Tsonic failure. Publish one owned transfer,
 native acceptance, foreign use during or after entry and no repetition
 or overlap. Keep the native Send and lifetime evidence for the closure.
@@ -266,7 +266,7 @@ for the transfer itself. Use tree/type.ts to mark this call form.
 Check the installed standard thread builder with the descriptor number
 captured from an abandoned child. Check a call with no captures, a
 plain return and a body with a failing exit. Check the thread and
-lifetime facts in test/libraries/libraries.test.mjs and the generated
+lifetime facts in test/reader/libraries.test.mjs and the generated
 closure and refusal in test/command/host-graph.test.mjs. The child
 owner decides what to do on failure to start the thread.
 
@@ -279,11 +279,11 @@ A null input supplies no storage. Only the caller can establish that
 the native operation permits it under the given conditions. Preserve
 the safety premise, counts and other obligations for each alternative.
 
-Use one choice per raw input row in libraries/addresses.ts and enumerate
-the combinations in libraries/shapes.ts. The suffix for absence is
-#nullable. followed by the position. In libraries/forms.ts use the
+Use one choice per raw input row in reader/addresses.ts and enumerate
+the combinations in reader/shapes.ts. The suffix for absence is
+#nullable. followed by the position. In reader/forms.ts use the
 optional address representation of a field of the same type. In
-libraries/overloads.ts publish the same read of the address without
+reader/overloads.ts publish the same read of the address without
 escape or assignment to its slot as for a non-null pointer. Leave an
 output pointer to pointer as a loan of an initialized optional slot.
 
@@ -291,6 +291,6 @@ Use the existing reverse field conversion in emit/adapters/conversion.ts
 and printer/runtime.ts. Pass a present address directly and pass the
 native const or mutable null pointer for absence. Do not inspect the
 pointee or create a temporary allocation. Check all three input forms
-and their effects in test/libraries/libraries.test.mjs. Check the
+and their effects in test/reader/libraries.test.mjs. Check the
 installed time query without output storage in
 test/command/host-graph.test.mjs and mixed choices on the Darwin reader.

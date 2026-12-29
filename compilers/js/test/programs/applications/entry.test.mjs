@@ -4,7 +4,7 @@ import { execFileSync } from "node:child_process";
 import { before, test } from "node:test";
 import { fileURLToPath } from "node:url";
 import { compileClient } from "@tsonic/host/build";
-import { target } from "../../../scripts/target.mjs";
+import { target } from "../../../build/target.mjs";
 import { store } from "../../support/build.mjs";
 import { main } from "./sources.mjs";
 

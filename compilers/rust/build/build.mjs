@@ -1,7 +1,7 @@
 import { build } from "@tsonic/host/build";
 import { target } from "./target.mjs";
 
-await build({ ...target, types: new URL("../compiler/target.d.ts", import.meta.url) });
+await build({ ...target, types: new URL("target.d.ts", import.meta.url) });
 
 // Build the reader only after the Rust backend API has been emitted.
 if (process.argv.includes("--runtime")) {

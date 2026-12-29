@@ -1,6 +1,6 @@
 # 9. Kernel output
 
-[Shared part 0](https://github.com/tsoniclang/tsonic/blob/31840d91e/spec/current/lld/program/checked-program.md) defines meaning. [Shared part 24](https://github.com/tsoniclang/tsonic/blob/31840d91e/spec/current/lld/24-native-targets.md) supplies target queries.
+[Shared part 0](https://github.com/tsoniclang/tsonic/blob/main/compilers/shared/design/lld/program/checked-program.md) defines meaning. [Shared part 24](https://github.com/tsoniclang/tsonic/blob/main/compilers/shared/design/lld/24-native-targets.md) supplies target queries.
 
 A local kernel function has the number of its device entry binding in its name. Mojo checks these names across all branches of the enclosing submit method.
 
@@ -19,7 +19,7 @@ not require a device or a kernel launch.
 | `src/emit/adapters/kernel.ts` | Emit the struct, capture encoding and submission. |
 | `src/emit/routine.ts`, `src/emit/body.ts` | Emit the selected device routines using the ordinary value and control forms. |
 | `src/emit/frame/link.ts` | Keep distinct bindings for host routines and device instances. |
-| `test/libraries/kernels.test.mjs` | Inspect emitted code, build and run a real launch on supported hardware. Include the provider’s alias rejection case `libs/gpu/test/host/aliases.ts` in the hardware group. |
+| `test/reader/kernels.test.mjs` | Inspect emitted code, build and run a real launch on supported hardware. Include the provider’s alias rejection case `libs/packages/gpu/test/host/aliases.ts` in the hardware group. |
 
 ## Submission
 
@@ -100,7 +100,7 @@ the printer. The backend never writes an unparsed source fragment.
 
 | Files | Responsibility |
 | --- | --- |
-| `command/links.ts`, `libraries/native.ts`, `compiler/target.d.ts` | Match launch parameters, view inputs and implicit positions |
+| `command/links.ts`, `reader/native.ts`, `build/target.d.ts` | Match launch parameters, view inputs and implicit positions |
 | `src/selection/kernels.ts`, `names.ts`, `callables.ts`, `src/project/emission.ts` | Name device environments and bind supplied links |
 | `src/tree/statement.ts`, `type.ts`, `src/printer/code.ts`, `types.ts` | Capturing definitions and associated types |
 | `src/emit/types/arrow.ts`, `dispatch.ts`, `src/emit/module.ts` | Separate host dispatch from submission |
@@ -150,7 +150,7 @@ Test before forming an address. Skip an invalid store. Read zero or lend zeroed 
 
 | Files | Responsibility |
 | --- | --- |
-| `libraries/document.ts`, `src/selection/links.ts` | Identify the native trait of a device input |
+| `reader/document.ts`, `src/selection/links.ts` | Identify the native trait of a device input |
 | `src/emit/adapters/combine.ts` | Direct calls from native operations |
 | `src/tree/item.ts`, `src/tree/expression.ts`, `src/printer/struct.ts`, `src/emit/frame/expression.ts` | Associated type declarations and member parameters |
 

@@ -4,8 +4,8 @@ import { copyFileSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { basename, join } from "node:path";
 import test from "node:test";
-import { engine } from "../support/adapter.mjs";
-import { application } from "../support/project.mjs";
+import { engine } from "../../support/adapter.mjs";
+import { application } from "../../support/project.mjs";
 
 const api = await engine();
 const provider = input => `using System;
@@ -70,7 +70,7 @@ function execute(program, input) {
     const cwd = mkdtempSync(join(tmpdir(), "csharp-ticket-"));
     application(cwd);
     for (const {path, text} of project.files) writeFileSync(join(cwd, basename(path)), text);
-    for (const path of project.runtime) copyFileSync(join("src/runtime", path), join(cwd, basename(path)));
+    for (const path of project.runtime) copyFileSync(join("runtime", path), join(cwd, basename(path)));
     writeFileSync(join(cwd, "TicketSource.cs"), provider(input));
     const run = args => execFileSync("dotnet", args, { cwd, encoding: "utf8", timeout: 60000 });
     run(["build", "Example.csproj", "--nologo", "-m:1", "--disable-build-servers", "-clp:ErrorsOnly"]);

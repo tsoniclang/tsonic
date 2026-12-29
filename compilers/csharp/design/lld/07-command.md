@@ -2,12 +2,12 @@
 
 The public command is `tsonic`. The launcher selects the C# backend
 with `tsonic build csharp` or the project's targets. `tsonic-csharp` is its native executable.
-The shared [command](../../../../tsonic/spec/current/lld/21-command.md)
+The shared [command](../../../../cli/command/design/21-command.md)
 owns the arguments, project, diagnostics and replacement of output. The npm
 distribution below uses its host table. Package contents and
 minimum system versions still require a release check.
 
-Report target-specific input paths to the [shared writer](../../../../tsonic/spec/current/lld/21-command.md#7-writing-the-output).
+Report target-specific input paths to the [shared writer](../../../../cli/command/design/21-command.md#7-writing-the-output).
 Its single ordered set includes every installation path and the resolved
 package folder, even when several paths identify the same installation.
 
@@ -285,15 +285,15 @@ must reproduce its generated C# sources and diagnostics from the same
 inputs. [Part 8](08-tests.md) defines comparison, packing and installation
 checks. The shared launcher already selects Linux x64 and macOS on Apple silicon.
 The C# packages still need self-build and validation on each host.
-See the [compiler build plan](../../../../tsonic/spec/current/lld/10-self-build.md#native-commands).
+See the [compiler build plan](../../../shared/design/lld/10-self-build.md#native-commands).
 
-Run `node scripts/native-command.mjs BOOTSTRAP NODE_CSHARP FRESH_DIRECTORY`
+Run `node build/native-command.mjs BOOTSTRAP NODE_CSHARP FRESH_DIRECTORY`
 with an absolute bootstrap entry and the real node provider. This maintainer
 script prepares the SDK inspector once. It emits into three fresh
 projects, compares the full output trees and invokes the SDK separately
-for each generation. `scripts/bootstrap.mjs` supplies the bootstrap input.
+for each generation. `build/bootstrap.mjs` supplies the bootstrap input.
 Check module identities and image origins against the selected references.
-At preparation, scripts/target.mjs compiles inspection/Fields.cs with
+At preparation, build/target.mjs compiles inspection/Fields.cs with
 the pinned SDK and reference pack to portable inspection/Fields.dll.
 Ship that file in the runtime. Both command hosts run it with the SDK's
 Roslyn dependencies and configuration. Check and build never compile
@@ -303,7 +303,7 @@ The application command queries MSBuild for project properties. It never
 restores, compiles or publishes the application. The native installation has
 `bin/tsonic-csharp` and `share/tsonic-csharp/{runtime,version}`.
 
-Run `node scripts/notices.mjs GENERATION INSTALL` on the same host, using
+Run `node build/notices.mjs GENERATION INSTALL` on the same host, using
 the project that produced the executable. The script reads the SDK and
 restored runtime, NativeAOT and platform ILCompiler packs recorded in
 `GENERATION/obj/project.assets.json`. It writes the combined LICENSE and
@@ -312,7 +312,7 @@ their source names. The list includes the SDK and components that
 trimming may omit. The packer adds the shared compiler's separate
 NOTICE-frontend.md from its source tree.
 
-Use `node scripts/binaries.mjs INSTALL INSTALL FRESH_DIRECTORY` with the
+Use `node build/binaries.mjs INSTALL INSTALL FRESH_DIRECTORY` with the
 shared launcher checkout, matching versions, the combined LICENSE and
 NOTICE-dotnet.txt for the linked distribution. The script stages the two
 local archives with the shared release functions. Publication is separate.
@@ -321,7 +321,7 @@ are release prerequisites.
 
 ### Editor files in the installation
 
-Follow [command part 21, section 8](../../../../tsonic/spec/current/lld/21-command.md).
+Follow [command part 21, section 8](../../../../cli/command/design/21-command.md).
 The `tsonic` launcher ships `types/index.d.ts`. The shared command selects
 `types: ["tsonic"]`, no ambient standard library, no emit, bundler resolution
 and `moduleSuffixes: [".csharp", ""]`. Keep an existing
@@ -330,7 +330,7 @@ noEmit, moduleResolution and moduleSuffixes settings manually if absent. Map `no
 and package subpaths to installed declarations and the specified
 source fallbacks. No ambient catch-all.
 
-At package time the shared `scripts/editor.mjs` translates an in-memory
+At package time the shared `build/editor.mjs` translates an in-memory
 copy of each library's `src` into `types`. Keep suffixes, re-exports,
 generic parameters, visibility and optional and rest inputs. Turn overload
 bodies into signatures first and omit origin arguments from access types.
@@ -347,7 +347,7 @@ module names. The bootstrap set uses the shared declarations and JavaScript
 provider. For a native host, place every source from selfBuildSources("utf16")
 once at the shared path. Use its text, units, IEEE, formatting and Wide
 bodies. Supply frontend/platform/bitcast.ts with four ordinary calls
-to BitConverter. Place platform/backend/assets.ts beside assets.cs. Its explicit
+to BitConverter. Place host/backend/assets.ts beside assets.cs. Its explicit
 relative path resolves to that file in the checkout and the catalog. Preserve numeric bits and reject any duplicate path.
 Use AppContext.BaseDirectory and System.IO for assets and the version.
 The JavaScript bootstrap retains its own distinct host sources.
@@ -374,7 +374,7 @@ For the JavaScript bootstrap, set `TSONIC_CSHARP_RUNTIME` to a prepared
 runtime tree including the SDK inspector. Resolve a relative
 override once from the command working directory. Without it the development
 command reads the source runtime and refuses operations needing a missing reader. Check the native source set separately with
-`node scripts/build.mjs check --platform` with TSONIC_CSHARP_COMMAND
+`node build/build.mjs check --platform` with TSONIC_CSHARP_COMMAND
 pointing at the built bootstrap. Assemble and restore the command
 project and check its actual catalog through the C# target. Resolve
 the installed backend beside node-csharp or use TSONIC_CSHARP_WRAPPER
@@ -428,7 +428,7 @@ publication. A missing platform operation has no implicit binary fallback.
 ### Installed source and driver inputs
 
 Keep `system` unset for portable output. Pass the registered exports
-through the shared project as [driver inputs](../../../../tsonic/spec/current/lld/program/writers.md#entry-and-executor).
+through the shared project as [driver inputs](../../../shared/design/lld/program/writers.md#entry-and-executor).
 Resolve explicit source references once in the active import graph.
 Use `program.driverRoots` for the checked identities. Select once
 with part 1. Only a `launch` input admits the private driver module.

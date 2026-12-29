@@ -1,6 +1,6 @@
 # 1. Output
 
-[Shared part 0](https://github.com/tsoniclang/tsonic/blob/31840d91e/spec/current/lld/program/checked-program.md) defines meaning. [Shared part 24](https://github.com/tsoniclang/tsonic/blob/31840d91e/spec/current/lld/24-native-targets.md) supplies target queries. From `Program` to the files that `mojo build` reads: `src/tree`, `src/printer`, `src/runtime`, `src/selection` and `src/project`. The form of values is in [part 2](02-values.md), the translation of functions in [part 4](04-functions.md).
+[Shared part 0](https://github.com/tsoniclang/tsonic/blob/main/compilers/shared/design/lld/program/checked-program.md) defines meaning. [Shared part 24](https://github.com/tsoniclang/tsonic/blob/main/compilers/shared/design/lld/24-native-targets.md) supplies target queries. From `Program` to the files that `mojo build` reads: `src/tree`, `src/printer`, `src/runtime`, `src/selection` and `src/project`. The form of values is in [part 2](02-values.md), the translation of functions in [part 4](04-functions.md).
 
 ## 1. Directory structure
 Each folder holds at most 20 direct units. Files sharing a stem, including `.test.mjs` companions, count once. Subfolders have their own counts. The same limit applies to tests, scripts and the native platform. Files have at most 600 lines. Prefer 500 and split by subject. Functions have at most five explicit inputs and span at most 60 lines.
@@ -34,31 +34,9 @@ This is the complete list. `test/architecture/structure.test.mjs` compares it wi
         types.ts              types, conventions, the growing text with the names in it
         words.ts              reserved words, identifiers in backticks, quoting
         writer.ts             the growing text with its indentation
-      runtime/                the complete package copied into each output
+      runtime/
         catalog.ts            the list of all functions and types of the runtime
-        fault.mojo            the error of the language
         files.ts              module names used by the catalog
-        async/                tasks, suspension and threads
-          callback.mojo         the common end of a native callback
-          producer.mojo         a synchronous sequence from a native file
-          frame.mojo            the frame of a body that waits, tasks and async sequences
-          task.mojo             results from native code, tasks in a block
-        collections/          lists and slices
-          list.mojo             what a list needs beside those of Mojo
-          slice.mojo            parts of a list
-        numbers/              numbers and conversions
-          number.mojo           scalar conversions, quotient, remainder and shifts
-          number_text.mojo      number formatting for interpolation
-        sharing/              iterative destruction
-          block.mojo            a block with one owner, and the list of a release by steps
-        text/                 strings and scalar operations
-          text.mojo             operations on texts
-        storage/              addresses and representation
-          arm.mojo              typed alternatives and origins
-          object.mojo           typed environment and receiver storage
-          place.mojo            the functions that make a loan
-          packed.mojo           native lane operations
-          slots.mojo            typed Block and interior access
       layout/                 how values and loans are represented
         pending.ts              storage groups for recursive release traversal
         box.ts                boxes for cycles in inline storage
@@ -210,8 +188,31 @@ This is the complete list. `test/architecture/structure.test.mjs` compares it wi
         files.ts              path and text of a generated file
         manifest.ts           the data of `manifest.json`
         start.ts              `start.mojo`
-    libraries/                reading Mojo packages, beside src
-      bytes.ts                an input of the compiler. `platform/backend/bytes.ts` has the code for Mojo.
+    runtime/                the complete package copied into each output
+      fault.mojo            the error of the language
+      async/                tasks, suspension and threads
+        callback.mojo         the common end of a native callback
+        producer.mojo         a synchronous sequence from a native file
+        frame.mojo            the frame of a body that waits, tasks and async sequences
+        task.mojo             results from native code, tasks in a block
+      collections/          lists and slices
+        list.mojo             what a list needs beside those of Mojo
+        slice.mojo            parts of a list
+      numbers/              numbers and conversions
+        number.mojo           scalar conversions, quotient, remainder and shifts
+        number_text.mojo      number formatting for interpolation
+      sharing/              iterative destruction
+        block.mojo            a block with one owner, and the list of a release by steps
+      text/                 strings and scalar operations
+        text.mojo             operations on texts
+      storage/              addresses and representation
+        arm.mojo              typed alternatives and origins
+        object.mojo           typed environment and receiver storage
+        place.mojo            the functions that make a loan
+        packed.mojo           native lane operations
+        slots.mojo            typed Block and interior access
+    reader/                reading Mojo packages, beside src
+      bytes.ts                an input of the compiler. `host/backend/bytes.ts` has the code for Mojo.
       bytes.mjs               the same function on Node
       describe.ts             the answer to the shared compiler
       conditions.ts           native condition evidence
@@ -230,9 +231,14 @@ This is the complete list. `test/architecture/structure.test.mjs` compares it wi
       tool.mjs                the same functions on Node, only for building
       tool.mojo               the same functions in the finished command
       installation.mojo       the location and version of a command built by Mojo
-    compiler/
+    build/                  building with the published compiler
       target.d.ts             the declarations of what `src/index.ts` exports, for a caller in JavaScript
-    platform/                 what the shared compiler leaves to the platform, for Mojo (part 7, section 6)
+      build.mjs               builds `dist`
+      native-command.mjs      the finished command: its program and the files beside it
+      node-command.mjs      bootstrap launcher
+      command-package.mjs     the command, `libraries`, `src` and the shared compiler as one package of Tsonic
+      target.mjs              what the build of the shared compiler has to know about this package
+    host/                 what the shared compiler leaves to the platform, for Mojo (part 7, section 6)
       bitcast.ts              equal-width reads of floating and integer bits
       choice.ts               one of two values
       core.ts                 failures of the compiler itself
@@ -244,12 +250,6 @@ This is the complete list. `test/architecture/structure.test.mjs` compares it wi
       words.ts                a hash of two words
       backend/                the modules that implement declarations of this backend
         bytes.ts                an input of the compiler from the bytes of a file
-    scripts/                  building with the published compiler
-      build.mjs               builds `dist`
-      native-command.mjs      the finished command: its program and the files beside it
-      node-command.mjs      bootstrap launcher
-      command-package.mjs     the command, `libraries`, `src` and the shared compiler as one package of Tsonic
-      target.mjs              what the build of the shared compiler has to know about this package
     command/
       build.ts                the build line for an application
       describe.ts             the answers of the reader as calls of the shared command
@@ -291,9 +291,9 @@ This is the complete list. `test/architecture/structure.test.mjs` compares it wi
         ticket/                (fixtures)
           proof.mjs            release counts of the ticket program
         lifetimes.test.mjs      combinations, lifetime proofs and thread transfers
-      cases/                  cases whose results depend on Mojo task or sequence cleanup (fixtures)
-        cases.test.mjs          shared and target-specific cases
-      libraries/              small Mojo packages, their descriptions; calls at the limits for `standard.ts` (fixtures)
+        cases/                  cases whose results depend on Mojo task or sequence cleanup (fixtures)
+          cases.test.mjs          shared and target-specific cases
+      reader/              small Mojo packages, their descriptions; calls at the limits for `standard.ts` (fixtures)
         libraries.test.mjs
         native-fields.test.mjs  native fields, public record aliases and the caller of a library
         kernels.test.mjs        device variants, captures, operations and queue recovery on the card
@@ -317,7 +317,7 @@ This is the complete list. `test/architecture/structure.test.mjs` compares it wi
           build/              compilation and modules
           functions/          function values, control and dispatch
           tasks/              suspension and scheduling
-          libraries/          native libraries and callbacks
+          reader/          native libraries and callbacks
       support/
         platform/             compiler provider for `self/self.test.mjs`
         adapter.mjs           selects the exports and links the operations of shared tests
@@ -346,11 +346,10 @@ The target folders are ordered `tree`, `runtime`, `printer`, `layout`, `selectio
 | Module folder | Public files |
 | --- | --- |
 | `command` | `main.ts` |
-| `compiler` | `target.d.ts` |
-| `libraries` | `bytes.ts`, `conditions.ts`, `describe.ts`, `document.ts`, `find.ts`, `homes.ts`, `links.ts`, `native.ts`, `requirements.ts`, `standard.ts`, `tool.ts` |
-| `platform` | `core.ts` |
-| `platform/backend` | — |
-| `scripts` | `command-package.mjs`, `native-command.mjs`, `target.mjs` |
+| `reader` | `bytes.ts`, `conditions.ts`, `describe.ts`, `document.ts`, `find.ts`, `homes.ts`, `links.ts`, `native.ts`, `requirements.ts`, `standard.ts`, `tool.ts` |
+| `host` | `core.ts` |
+| `host/backend` | — |
+| `build` | `target.d.ts`, `command-package.mjs`, `native-command.mjs`, `target.mjs` |
 | `src` | `index.ts` |
 | `src/emit` | `module.ts`, `routine.ts` |
 | `src/emit/adapters` | `apply.ts`, `checks.ts`, `device.ts`, `driver.ts`, `entry.ts`, `foreign.ts`, `hidden.ts`, `kernel.ts`, `library.ts`, `numeric.ts`, `slice.ts`, `subscription.ts`, `view.ts` |
@@ -373,7 +372,7 @@ The target folders are ordered `tree`, `runtime`, `printer`, `layout`, `selectio
 | `tree`, `printer` | `base`, `platform` |
 | `runtime` | `platform` for its TypeScript catalog |
 | layout, selection, emit, project | shared parts 0 and 24 |
-| `libraries` | `platform`, `command/package/metadata` and `command/settings/paths` |
+| `reader` | `platform`, `command/package/metadata` and `command/settings/paths` |
 | `command` | `base`, `platform`, `program` and the shared command. It also reads the target interface, selection, project types and `libraries`. |
 
 - Enforce shared part 24, Files, down to members and construction. Part 8 tests the boundary.
@@ -519,7 +518,7 @@ Complete planning for the selection before printing. A refusal leaves no files.
 
 - **`start.mojo`** is not part of a package. If it were, Mojo would have the module twice (P7).
 - **`tsonic_types.mojo`.** A closed record or union is one type in the whole program, so it has one struct in a place that every module can import. It imports the classes that it contains from their modules. Mojo allows modules that import each other in a circle, also for types that refer to each other (P7). Emit function descriptors only for the native uses in [part 4](04-functions.md#6-function-values).
-- **Native files** are compiled in place and not copied (rule B2 in [part 13 of the specification](https://github.com/tsoniclang/tsonic/blob/31840d91e/spec/current/lld/13-modules.md#8-building)). The import is `from tsonic_native.app.views.render import paint` ([part 6](06-libraries.md#8-native-files)). With `-I src` alone, the folders `views` of two packages would be the same module. A name that is no identifier, such as `my-views`, is written in backticks (P7).
+- **Native files** are compiled in place and not copied (rule B2 in [part 13 of the specification](https://github.com/tsoniclang/tsonic/blob/main/compilers/shared/design/lld/13-modules.md#8-building)). The import is `from tsonic_native.app.views.render import paint` ([part 6](06-libraries.md#8-native-files)). With `-I src` alone, the folders `views` of two packages would be the same module. A name that is no identifier, such as `my-views`, is written in backticks (P7).
 - The generated names use the prefix `tsonic_` to reduce collisions with library names.
 
 **Building an application.** The import folder contains the generated modules and runtime.

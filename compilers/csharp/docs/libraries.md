@@ -3,9 +3,9 @@
 ## 1. Contracts and installation
 
 The C# packages are under development. The public interfaces come from [shared
-part 16](https://github.com/tsoniclang/tsonic/blob/main/spec/current/lld/16-our-libraries.md),
-[globals-js](https://github.com/tsoniclang/globals-js/blob/main/docs/scope.md)
-and [node-js](https://github.com/tsoniclang/node-js/blob/main/docs/scope.md),
+part 16](https://github.com/tsoniclang/tsonic/blob/main/compilers/shared/design/lld/16-our-libraries.md),
+[globals-js](https://github.com/tsoniclang/tsonic/blob/main/libs/modules/js/js/docs/scope.md)
+and [node-js](https://github.com/tsoniclang/tsonic/blob/main/libs/modules/node/js/docs/scope.md),
 including their linked subject pages and contract cases. These references
 own names, signatures, overloads, errors, facts and availability. This
 document specifies how to supply them on .NET. The compiler has no
@@ -15,7 +15,7 @@ reserved provider for these modules.
 | --- | --- | --- | --- |
 | `globals-csharp` | `@tsonic/globals-csharp` | `js:` | `js:math`, `js:console` and section 4 |
 | `node-csharp` | `@tsonic/node-csharp` | `node:` | `node:fs`, `node:fs/promises` and section 5 |
-| `libs/json` | `@tsonic/json` | `@tsonic/json` | `@tsonic/json` |
+| `libs/packages/json` | `@tsonic/json` | `@tsonic/json` | `@tsonic/json` |
 
 Install Tsonic libraries with npm. Their package.json dependencies identify
 other Tsonic libraries. The shared reader resolves them through node_modules.
@@ -37,7 +37,7 @@ Each library states its own dependencies.
 Every public name in sections 4 and 5 denotes `src/<name>.ts`, including
 subpaths. A public module forwards or implements its contract. Keep
 ordinary computation, validation and typed state machines in Tsonic.
-Use [native files and checked facts](design/lld/06-libraries.md) for
+Use [native files and checked facts](../design/lld/06-libraries.md) for
 platform calls. The private module paths below are relative to `src/`.
 Exclude one public library entry file per module name from the
 20-unit limit. Count private helpers and implementation units normally.
@@ -62,7 +62,7 @@ units per folder. Never edit a checked-in generated copy by hand.
 | `src/system/{wait,subscription}` | Completion posts, stop and detach notifications for the owning thread. |
 | `src/text/{bytes,utf8,utf16,hex,base64,join}` | Byte and scalar helpers, encoding state, field joining. |
 | `src/network/{address,socket,tls,pool}` | Address conversion, asynchronous socket work, secure transport and connection lifetime. |
-| `scripts/{inventory,contract,pack}.mjs` | Record reference versions, compare exports and facts, produce local packages with licenses. |
+| `build/{inventory,contract,pack}.mjs` | Record reference versions, compare exports and facts, produce local packages with licenses. |
 | `test/{contract,native,install}/run.test.mjs` | Common clients, platform fixtures, restored consumer. |
 | `docs/{scope,design}.md` | Each export's source and status, platform limits, ownership and test links. |
 
@@ -96,7 +96,7 @@ be moved to another owner. Joining consumes the handle, including on a
 worker error. Dropping it detaches. A pooled result is an ordinary Task
 owned by its submitting dispatcher.
 
-Async completion enters the [same dispatcher](design/lld/05-tasks-and-threads.md)
+Async completion enters the [same dispatcher](../design/lld/05-tasks-and-threads.md)
 as language tasks. Use .NET asynchronous I/O where available. For a
 platform call that must wait, post owned, transferable data to a worker
 and marshal the completion. For a callback, retain its environment only
@@ -139,7 +139,7 @@ checked conversion or the shared rules for interpolation.
 | `fetch` | `fetch/{request,response,body,headers,formdata,blob,pool}`. Use the shared Tsonic HTTP/1 engine over `Socket` and `SslStream` with explicit redirect, decompression, header and body policy. Enforce one consumption and timely disposal on abort. |
 | `websocket` | `websocket/{frames,lifetime}`. Use the shared Tsonic WebSocket engine over `Socket` and `SslStream`. Preserve framing, text validation, close codes and failure ordering. |
 
-The [excluded globals](https://github.com/tsoniclang/globals-js/blob/main/docs/HLD.md)
+The [excluded globals](https://github.com/tsoniclang/tsonic/blob/main/libs/modules/js/js/design/HLD.md)
 stay excluded. Language types, tasks, atomics and collections have
 their own owners. Dynamic JavaScript evaluation, object reflection,
 collector-observable APIs, DOM-only classes, typed-array and BigInt APIs,
@@ -177,7 +177,7 @@ Use .NET cryptography first. Select OpenSSL 3 only for algorithms or options the
 
 
 
-Preserve the [Node scope exclusions](https://github.com/tsoniclang/node-js/blob/main/docs/HLD.md).
+Preserve the [Node scope exclusions](https://github.com/tsoniclang/tsonic/blob/main/libs/modules/node/js/design/HLD.md).
 These include private names, `sqlite`, `test` and its reporters, `vm`,
 `repl`, `module`, `v8`, inspector APIs, trace events, `cluster`,
 `async_hooks`, `diagnostics_channel`, `wasi`, `ffi`, `sea`, legacy
@@ -187,7 +187,7 @@ requires a named export, platform reason and a client showing the result.
 
 ## 6. Typed JSON
 
-Pack `libs/json/src/index.ts` with `reader.ts`, `generate.ts`, `writer.ts`
+Pack `libs/packages/json/src/index.ts` with `reader.ts`, `generate.ts`, `writer.ts`
 and `path.ts` unchanged. Add C# to supported targets when proved. Run
 the same `parse<T>` and `stringify<T>` clients, including indentation,
 duplicate names, exact 64-bit numbers, absent fields, union selection,
@@ -230,7 +230,7 @@ elements own resources with a user-defined drop hook fails with
 `CSHARP_EXPORT`. For example, clearing `mut<Item[]>` inside Tsonic
 runs each live item's drop hook. A CLR array of records cannot express
 those ownership transfers. This restriction applies to the signature,
-including calls with an empty array. See [part 6](design/lld/06-libraries.md).
+including calls with an empty array. See [part 6](../design/lld/06-libraries.md).
 
 ## Apple silicon dependency
 

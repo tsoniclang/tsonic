@@ -104,7 +104,7 @@ A shared client tests timeout delivery before `main` returns and
 checks that a long timer is pending. The JavaScript host test checks
 Node's distinct timeout overflow behavior after return.
 
-**Installed clients.** In `contract/cases/abort`, `exit.ts` ends with a pending minute-long signal and `live.ts` observes the timeout while waiting for another timer. `reason.ts` checks the result and `listener-error.ts` checks dispatch. The error client checks that the later listener runs and the program then exits with an uncaught listener failure.
+**Installed clients.** In `../test/cases/abort`, `exit.ts` ends with a pending minute-long signal and `live.ts` observes the timeout while waiting for another timer. `reason.ts` checks the result and `listener-error.ts` checks dispatch. The error client checks that the later listener runs and the program then exits with an uncaught listener failure.
 
 **Required checks.** abort before, listener close, timeout, timeout too large,
 throw if aborted, reason recorded, any first reason, any already aborted, any
@@ -112,11 +112,11 @@ empty.
 
 ### Files of abort
 
-- `contract/cases/abort/exit.out`, `contract/cases/abort/exit.ts`
-- `contract/cases/abort/live.out`, `contract/cases/abort/live.ts`
-- `contract/cases/abort/release.out`, `contract/cases/abort/release.ts`
-- `contract/cases/abort/return-error.out`, `contract/cases/abort/return-error.ts`
-- `contract/cases/abort/listener-error.out`, `contract/cases/abort/listener-error.ts`
-- `contract/cases/abort/reason.out`, `contract/cases/abort/reason.ts`
+- `../test/cases/abort/exit.out`, `../test/cases/abort/exit.ts`
+- `../test/cases/abort/live.out`, `../test/cases/abort/live.ts`
+- `../test/cases/abort/release.out`, `../test/cases/abort/release.ts`
+- `../test/cases/abort/return-error.out`, `../test/cases/abort/return-error.ts`
+- `../test/cases/abort/listener-error.out`, `../test/cases/abort/listener-error.ts`
+- `../test/cases/abort/reason.out`, `../test/cases/abort/reason.ts`
 - `src/abort/host.js`, `src/abort/host.d.ts`, `src/abort.ts`
 - `src/abort/handles.ts`

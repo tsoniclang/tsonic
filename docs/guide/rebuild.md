@@ -11,7 +11,7 @@ Use Linux x64 and Node 26.13.1 to rebuild the compiler. Running the
 prebuilt [JavaScript package](https://www.npmjs.com/package/@tsonic/javascript/v/0.2.0)
 requires no rebuild.
 
-In the frontend checkout, run `node scripts/build.mjs`. With
+In `compilers/shared`, run `node scripts/build.mjs`. With
 `TSONIC_BOOTSTRAP` unset the builder downloads the
 [0.2.0 tarball](https://registry.npmjs.org/@tsonic/javascript/-/javascript-0.2.0.tgz)
 directly from npm. It keeps the file in `.temp/bootstrap` and checks it each
@@ -47,15 +47,14 @@ runs without the archive, TypeScript or a source checkout.
 
 The recovery uses **two separate pairs** of sibling checkouts, each named
 `tsonic` and `tsonic-javascript`. Use Linux x64, Node 26.13.1 and npm 11.20.0.
-Set `current` to the absolute path of the current frontend checkout and `release`
-to the absolute path of the second pair's frontend directory. Keep the
-current JavaScript checkout next to `current`.
+Set `current` to the absolute path of `compilers/shared` and `release`
+to the absolute path of the second pair's frontend directory. The current JavaScript compiler is in `compilers/js`.
 
 1. The [historical frontend](https://github.com/tsoniclang/tsonic/tree/6d8543d7278b5901400040101dc6cdf2eec25a52)
-   and [historical target](https://github.com/tsoniclang/tsonic-js/tree/ef5b8df65345deaf6440e1c672035b8addc502e4)
+   and [historical target](https://github.com/tsoniclang/tsonic/tree/main/compilers/js) at its original revision `ef5b8df65345deaf6440e1c672035b8addc502e4`
    build the original compiler with TypeScript and their original npm locks.
 2. The [release frontend](https://github.com/tsoniclang/tsonic/tree/e516cbedfe41079f86e44dccb8473f5392f4ded5)
-   and [release target](https://github.com/tsoniclang/tsonic-js/tree/2d2cfb5fad10942e4f2091e89132cffcbf380807)
+   and [release target](https://github.com/tsoniclang/tsonic/tree/main/compilers/js) at its original revision `2d2cfb5fad10942e4f2091e89132cffcbf380807`
    use that compiler to produce the 0.2.0 files. This pair also contains
    the historical archive writer.
 
@@ -69,7 +68,7 @@ cd ../tsonic-javascript
 npm ci --ignore-scripts
 npm run build
 mkdir -p .temp
-node ../tsonic/scripts/frontend-project.mjs .temp/input
+node ../shared/scripts/frontend-project.mjs .temp/input
 node scripts/verify-platform.mjs .temp/input .temp/runtime
 node scripts/build-frontend.mjs .temp/input .temp/runtime .temp/one --target
 node scripts/check-frontend.mjs .temp/input .temp/one --target .temp/two
@@ -81,7 +80,7 @@ echo "ba96237abfe7fb048567e10c7e2e931439a250bd04e47c6390f42e44230370e5  $TSONIC_
 
 The historical run reproduced the 421,446-byte archive exactly. Only
 the release checkout reads that format. Build the second pair and stage
-the npm release with the [two original metadata files](https://github.com/tsoniclang/tsonic-js/tree/main/docs/recovery/0.2.0).
+the npm release with the [two original metadata files](https://github.com/tsoniclang/tsonic/tree/main/compilers/js/docs/recovery/0.2.0).
 The private source package has different metadata.
 
 ```sh
@@ -91,7 +90,7 @@ cd ../tsonic-javascript
 npm ci --ignore-scripts
 node scripts/build.mjs
 stage=$(mktemp -d "$PWD/.temp/npm.XXXXXXXX")
-metadata="$current/../tsonic-js/docs/recovery/0.2.0"
+metadata="$current/../js/docs/recovery/0.2.0"
 mkdir "$stage/examples"
 cp examples/tick.ts "$stage/examples/"
 cp -R dist "$stage/"
@@ -125,31 +124,31 @@ expression, and with nothing else.
 ## Build the compiler with itself
 
 The [low-level design](../../compilers/shared/design/lld/10-self-build.md) says which generations there are and which must be equal.
-Put `tsonic`, `tsonic-js` and [`libs`](https://github.com/tsoniclang/libs) side by side and start in `tsonic`.
+Start in `compilers/shared` in the same checkout.
 
 ```sh
 node scripts/build.mjs
-cd ../libs/node-js
+cd ../../libs/modules/node/js
 npm ci --ignore-scripts
-cd ../../tsonic-js
+cd ../../../../compilers/js
 npm ci --ignore-scripts
 npm run build
 mkdir -p .temp
-node ../tsonic/scripts/frontend-project.mjs .temp/input
-node scripts/platform/verify.mjs .temp/input .temp/runtime
-node scripts/compiler/build-frontend.mjs .temp/input .temp/runtime .temp/first --target
-node scripts/compiler/check-frontend.mjs .temp/input .temp/first --target .temp/second
-node scripts/compiler/check-frontend.mjs .temp/input .temp/second --target .temp/third
+node ../shared/scripts/frontend-project.mjs .temp/input
+node build/platform/verify.mjs .temp/input .temp/runtime
+node build/compiler/build-frontend.mjs .temp/input .temp/runtime .temp/first --target
+node build/compiler/check-frontend.mjs .temp/input .temp/first --target .temp/second
+node build/compiler/check-frontend.mjs .temp/input .temp/second --target .temp/third
 diff -qr .temp/first .temp/second
 diff -qr .temp/second .temp/third
 ```
 
-`npm run build` in `tsonic-js` also builds the command: the frontend, [`command`](../../cli/command/src) and the backend as one
+`npm run build` in `compilers/js` also builds the command: the frontend, [`command`](../../cli/command/src) and the backend as one
 program in `dist/compiler`, which `dist/start.mjs` starts. The command can build itself from the same sources. The
-[guide of the backend](https://github.com/tsoniclang/tsonic-js/blob/main/docs/rebuild.md#the-command) has the commands.
+[guide of the backend](https://github.com/tsoniclang/tsonic/blob/main/compilers/js/docs/rebuild.md#the-command) has the commands.
 
 The [exporter](../../compilers/shared/scripts/frontend-project.mjs) writes the sources of the frontend and the declarations of its external
-functions. Use new folders for each run. The backend has a [list of the files](https://github.com/tsoniclang/tsonic-js/blob/main/docs/rebuild.md#without-a-checkout)
+functions. Use new folders for each run. The backend has a [list of the files](https://github.com/tsoniclang/tsonic/blob/main/compilers/js/docs/rebuild.md#without-a-checkout)
 for a rebuild without the repositories and without any installed package.
 
 To build without a network, set `TSONIC_BOOTSTRAP` as described above for both builds.

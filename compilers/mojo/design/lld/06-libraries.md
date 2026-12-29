@@ -1,6 +1,6 @@
 # 6. Libraries
 
-[Shared part 0](https://github.com/tsoniclang/tsonic/blob/31840d91e/spec/current/lld/program/checked-program.md) defines meaning. [Shared part 24](https://github.com/tsoniclang/tsonic/blob/31840d91e/spec/current/lld/24-native-targets.md) supplies target queries.
+[Shared part 0](https://github.com/tsoniclang/tsonic/blob/main/compilers/shared/design/lld/program/checked-program.md) defines meaning. [Shared part 24](https://github.com/tsoniclang/tsonic/blob/main/compilers/shared/design/lld/24-native-targets.md) supplies target queries.
 
 Discovery (§§1–6) supplies declarations before checking. Emission uses the selected rows of shared parts 0 and 24 and native bindings.
 
@@ -10,26 +10,26 @@ See [part 6A](06a-boundaries.md) for archives, paths, native handles, foreign ca
 
 | File | Owns | Excludes |
 | --- | --- | --- |
-| `libraries/tool` | command and Mojo versions, runtime path, package search, `mojo doc` and file digests | reading the answer |
-| `libraries/installation`, `libraries/digest` | finding the installed command and hashing files in Mojo | reading declarations |
-| `libraries/bytes` | file bytes as a compiler input | package discovery |
+| `reader/tool` | command and Mojo versions, runtime path, package search, `mojo doc` and file digests | reading the answer |
+| `reader/installation`, `reader/digest` | finding the installed command and hashing files in Mojo | reading declarations |
+| `reader/bytes` | file bytes as a compiler input | package discovery |
 | Shared `command/package/metadata` | JSON rows from `mojo doc` and Pixi | field meanings |
-| `libraries/requirements` | native version ranges and a combined `pixi add` remedy for reached Tsonic packages | npm resolution |
-| `libraries/find` | from a name to a package or a compiled package on the disk | types |
-| `libraries/document` | what `mojo doc` gives, as rows | meaning |
-| `libraries/signatures` | the text of a type as a tree | forms |
-| `libraries/homes` | the names and the ids of the declarations | |
-| `libraries/native` | the functions and structs of the native files of a package against their declarations | which of them are used |
-| `libraries/forms` | the form of a type in Tsonic, for inputs and results | which function is chosen |
-| `libraries/overloads` | what one overload of Mojo is in Tsonic, for each number of inputs and each type of numbers, or why nothing | names, modules |
-| `libraries/describe` | modules, declarations, facts and omissions | the rules of the checker |
-| `libraries/standard` | the functions of Mojo's own library that need nothing, for the pinned version | everything about other packages |
-| `libraries/links` | for each id the function, the conversions and what the call needs | |
+| `reader/requirements` | native version ranges and a combined `pixi add` remedy for reached Tsonic packages | npm resolution |
+| `reader/find` | from a name to a package or a compiled package on the disk | types |
+| `reader/document` | what `mojo doc` gives, as rows | meaning |
+| `reader/signatures` | the text of a type as a tree | forms |
+| `reader/homes` | the names and the ids of the declarations | |
+| `reader/native` | the functions and structs of the native files of a package against their declarations | which of them are used |
+| `reader/forms` | the form of a type in Tsonic, for inputs and results | which function is chosen |
+| `reader/overloads` | what one overload of Mojo is in Tsonic, for each number of inputs and each type of numbers, or why nothing | names, modules |
+| `reader/describe` | modules, declarations, facts and omissions | the rules of the checker |
+| `reader/standard` | the functions of Mojo's own library that need nothing, for the pinned version | everything about other packages |
+| `reader/links` | for each id the function, the conversions and what the call needs | |
 | `command/describe`, `command/links` | answer to the shared command, checks against native files and links supplied to the backend | call emission |
 | `src/selection/native`, `src/selection/links` | closed signatures and link checking | package discovery |
 | `src/emit/adapters/library`, `src/emit/adapters/foreign` | arguments, conversions, wrappers, state, call and error handler | choosing the overload |
 
-The bootstrap command uses `tool.mjs` and `bytes.mjs`. The native command uses `tool.mojo` and `platform/backend/bytes.ts`.
+The bootstrap command uses `tool.mjs` and `bytes.mjs`. The native command uses `tool.mojo` and `host/backend/bytes.ts`.
 
 ## 2. Finding
 
@@ -95,7 +95,7 @@ Mojo imports and run the resulting program.
 
 ## 3. Reading
 
-`libraries/document` reads the tool’s output for imports and native files. Keep the tool’s message for a failed import. For a native link that lacks `std`, give the instruction to use `pixi run` once. Keep the application’s search path unchanged.
+`reader/document` reads the tool’s output for imports and native files. Keep the tool’s message for a failed import. For a native link that lacks `std`, give the instruction to use `pixi run` once. Keep the application’s search path unchanged.
 
 Run `mojo doc` once per package path. It gives JSON for a source package and for a compiled `.mojoc` without source. Reading existing JSON is data processing. Asking a tool to create or refresh it can execute third-party code. Use trusted packages and tools. The command does not initialize, restore, build or run the user application. On the small `shapes` package of P16, the runs took about 0.6 s each. The rows give input conventions, parameter bounds, `raises`, conditions, result origins and deprecation information. Resolve the packages for the shared question once, before looking up their members. All its imports share one snapshot of each installed package, including its first read failure. A new question starts with fresh search paths, versions and contents. Never carry names, failures or links from another snapshot. For parent and child imports check one invocation on failure and the same first cause at both uses. A wildcard adds no constraint to the other version bounds in §2.
 
@@ -160,7 +160,7 @@ Read the selected external rules under §7. A native function returning a typed 
 **Guarantee.** "A loan goes only where its origin stands" is the guarantee of Mojo for code without unsafe parts. Mojo does not mark unsafe code in a signature unless its name says so. A library that breaks its own signature is outside of what can be proved, as with every description. The guarantee is about where a loan goes. It says nothing about `requires`, about threads, or about whether two inputs may overlap.
 
 **Thread of a scalar computation.** The Mojo signature alone gives
-no thread guarantee. In `libraries/standard.ts` record the pure
+no thread guarantee. In `reader/standard.ts` record the pure
 numeric functions of the pinned `std.math` by defining module and
 complete documented signature. Use the source of the matching
 version to establish that only the arguments, local values, constants
@@ -171,7 +171,7 @@ and the fixed integer operations. Exclude pointer and span operations,
 arbitrary trait implementations, methods and unrecognized overloads.
 Do not infer purity from a name, an import path or scalar types.
 
-Carry this fact with the selected overload through `libraries/describe`.
+Carry this fact with the selected overload through `reader/describe`.
 `command/describe` supplies `any` for that row. The same definition
 found through its public module or its defining module gives the same
 answer. An unrecognized version, module or signature gives `program`,
@@ -184,7 +184,7 @@ precondition when present.
 **Who states that a call needs nothing.** There are two sources, and no setting in `tsonic.json` that trusts a package.
 
 1. The author states the contract in `attr(native(…))` on the declaration. Shared LLD 14 §4 checks that evidence before a writer can use it.
-2. **The list of this target for Mojo's own library**, `libraries/standard`. It says what is allowed. It holds only for the pinned version, and with another version of Mojo it states nothing. A function gets a row if both are true:
+2. **The list of this target for Mojo's own library**, `reader/standard`. It says what is allowed. It holds only for the pinned version, and with another version of Mojo it states nothing. A function gets a row if both are true:
    - Each row names the defining module, the exact signature and the sentence in the documentation that states the checked condition or result. The rows cover `atol`, `atof`, `b16decode`, `b64decode` and the equal-width scalar form of `bitcast` (§19).
    - A test calls it at its limits, with `-O0`, with `-O3`, and with `-O3 -D ASSERT=none`. All three give the documented result.
 
@@ -342,13 +342,13 @@ imposes no public field requirement. Extra native fields are allowed.
 
 These are provider examples. Match them by their closed external bindings. No module name grants a native operation or extra access.
 
-- [`@tsonic/simd`](https://github.com/tsoniclang/tsonic/blob/31840d91e/spec/current/lld/target-access/29-simd.md)
+- [`@tsonic/simd`](https://github.com/tsoniclang/tsonic/blob/main/compilers/shared/design/lld/target-access/29-simd.md)
   supplies `Vector` and `Mask` on the CPU. `gpu:core` exports the same types.
   `vector.mojo` uses exactly the requested number of elements, with scalar
   alignment. It operates on power-of-two SIMD blocks and handles the tail
   without reading padding. Keep the checks and reduction order of the
   library. A CPU import needs no GPU provider.
-- [`@tsonic/memory`](https://github.com/tsoniclang/tsonic/blob/31840d91e/spec/current/lld/target-access/30-memory.md)
+- [`@tsonic/memory`](https://github.com/tsoniclang/tsonic/blob/main/compilers/shared/design/lld/target-access/30-memory.md)
   uses `List[T](unsafe_uninit_length=…)` or `Array[T, N](uninitialized=True)`.
   The element type must be `Plain`. The caller must initialize each element
   before reading, copying or exposing it, even when the allocation happens to contain zeros. Preserve the same element type and fixed extent as in part 2. Zero is valid. On a failed fill free the storage without reading unwritten elements.
@@ -365,7 +365,7 @@ A library iterator is an ordinary selected advance call and a test of the return
 
 ## 10. Selected operations
 
-Only the representation operations in [the shared boundary table](https://github.com/tsoniclang/tsonic/blob/31840d91e/spec/current/lld/program/writers.md#selected-boundaries) have intrinsic native handling. Read the checked discriminant of the exact closed type or external id. Use one implementation per selected declaration and domain, in first-use order, including calls through values. Never request an ordinary companion for a representation operation. Reject duplicate, unknown or missing implementations at the source use.
+Only the representation operations in [the shared boundary table](https://github.com/tsoniclang/tsonic/blob/main/compilers/shared/design/lld/program/writers.md#selected-boundaries) have intrinsic native handling. Read the checked discriminant of the exact closed type or external id. Use one implementation per selected declaration and domain, in first-use order, including calls through values. Never request an ordinary companion for a representation operation. Reject duplicate, unknown or missing implementations at the source use.
 
 - Device and vector operations follow [part 9](09-kernels.md) and the selected vector width. Unfilled lists and arrays preserve the part 30 initialization proof.
 - [Part 6A](06a-boundaries.md#raw-addresses) owns raw addresses. A native allocator or a slice from a pointer is a regular linked call with its stated origins.
@@ -383,7 +383,7 @@ All package scheduling, process storage, locks, timers, thread entry, diagnostic
 3. For each function call `linkFunction(options, id, module, owner, name)`. The module is a dotted name and the owner is a struct name or the empty text. On the same options, `linkValue` appends the next conversion for this function, one per input in order and then the result. Use `""` for identity or `Int`, `UInt`, `StringSpan` as in section 5. Record the native failure bound and match the supplied executor evidence. `linkCallback(options, input, module, trait)` identifies the native trait of a function input by its zero-based position. A repeated callback position or an invalid parameter path gives MOJO_LINK at the use during emission. Finish these calls before starting the next function. For each closed signature, `linkParameter(options, site, input, path, trait)` supplies a bound. For a parameter to be written on the call, `linkExplicit(options, site, ordinal)` associates the last such bound with the zero-based explicit parameter position. The site is the position in `externals(program)`. Both input and type argument positions in the path are zero-based. The position after the inputs denotes the result.
 4. `emitMojo(program, options)` returns generated files and a manifest, or a diagnostic as in HLD §5. Locate a source failure with site and position. Include the runtime as in part 1.
 
-**Reader.** `command/describe` receives a shared `Question` and fills its `Answer` from `libraries/describe`. The shared command translates the answer into the calls in the [frontend guide](https://github.com/tsoniclang/tsonic/blob/main/docs/guide/frontend.md).
+**Reader.** `command/describe` receives a shared `Question` and fills its `Answer` from `reader/describe`. The shared command translates the answer into the calls in the [frontend guide](https://github.com/tsoniclang/tsonic/blob/main/docs/guide/frontend.md).
 
 | Field or call | Responsibility |
 | --- | --- |

@@ -3,7 +3,7 @@ import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { identity, platformFiles, verifyImport } from "./files.mjs";
 
-if (process.argv.length !== 4) throw new Error("Usage: node scripts/platform/verify.mjs INPUT NEW_RUNTIME");
+if (process.argv.length !== 4) throw new Error("Usage: node build/platform/verify.mjs INPUT NEW_RUNTIME");
 const source = resolve(process.argv[2]);
 const directory = resolve(process.argv[3]);
 const manifest = JSON.parse(await readFile(join(source, "project.json"), "utf8"));

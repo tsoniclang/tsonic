@@ -262,7 +262,7 @@ normal finish and premature close.
 
 ## Cases
 
-Under contract/cases/stream exercise a file sent to a server response, client
+Under ../test/cases/stream exercise a file sent to a server response, client
 request and stdout, a socket in each role, gzip followed by gunzip, five
 stages, a slow sink, a program transform and a failing flush. Check a split
 UTF-8 character, empty data, EOF, a previously ended stream, close during a
@@ -297,26 +297,26 @@ chunk that would overflow the count and closes the source.
 
 ### Files of stream
 
-- `contract/cases/stream/cleanup.out`, `contract/cases/stream/cleanup.ts`
-- `contract/cases/stream/lifecycle.out`, `contract/cases/stream/lifecycle.ts`
-- `contract/cases/stream/writers.out`, `contract/cases/stream/writers.ts`
-- `contract/cases/stream/waiting.out`, `contract/cases/stream/waiting.ts`
-- `contract/cases/stream/pressure.out`, `contract/cases/stream/pressure.ts`
-- `contract/cases/stream/iteration.out`, `contract/cases/stream/iteration.ts`
-- `contract/cases/stream/aliases.out`, `contract/cases/stream/aliases.ts`
-- `contract/cases/stream/break.out`, `contract/cases/stream/break.ts`
-- `contract/cases/stream/compose/close.out`, `contract/cases/stream/compose/close.ts`
-- `contract/cases/stream/compose/order.out`, `contract/cases/stream/compose/order.ts`
-- `contract/cases/stream/compose/pipeline.out`, `contract/cases/stream/compose/pipeline.ts`
-- `contract/cases/stream/consumers.out`, `contract/cases/stream/consumers.ts`
-- `contract/cases/stream/direct.out`, `contract/cases/stream/direct.ts`
-- `contract/cases/stream/drained.out`, `contract/cases/stream/drained.ts`
-- `contract/cases/stream/dispatch.out`, `contract/cases/stream/dispatch.ts`
-- `contract/cases/stream/failed-stage.out`, `contract/cases/stream/failed-stage.ts`
-- `contract/cases/stream/flush.out`, `contract/cases/stream/flush.ts`
-- `contract/cases/stream/last-owner.out`, `contract/cases/stream/last-owner.ts`
-- `contract/cases/stream/many.out`, `contract/cases/stream/many.ts`
-- `contract/cases/stream/pending.out`, `contract/cases/stream/pending.ts`
+- `../test/cases/stream/cleanup.out`, `../test/cases/stream/cleanup.ts`
+- `../test/cases/stream/lifecycle.out`, `../test/cases/stream/lifecycle.ts`
+- `../test/cases/stream/writers.out`, `../test/cases/stream/writers.ts`
+- `../test/cases/stream/waiting.out`, `../test/cases/stream/waiting.ts`
+- `../test/cases/stream/pressure.out`, `../test/cases/stream/pressure.ts`
+- `../test/cases/stream/iteration.out`, `../test/cases/stream/iteration.ts`
+- `../test/cases/stream/aliases.out`, `../test/cases/stream/aliases.ts`
+- `../test/cases/stream/break.out`, `../test/cases/stream/break.ts`
+- `../test/cases/stream/compose/close.out`, `../test/cases/stream/compose/close.ts`
+- `../test/cases/stream/compose/order.out`, `../test/cases/stream/compose/order.ts`
+- `../test/cases/stream/compose/pipeline.out`, `../test/cases/stream/compose/pipeline.ts`
+- `../test/cases/stream/consumers.out`, `../test/cases/stream/consumers.ts`
+- `../test/cases/stream/direct.out`, `../test/cases/stream/direct.ts`
+- `../test/cases/stream/drained.out`, `../test/cases/stream/drained.ts`
+- `../test/cases/stream/dispatch.out`, `../test/cases/stream/dispatch.ts`
+- `../test/cases/stream/failed-stage.out`, `../test/cases/stream/failed-stage.ts`
+- `../test/cases/stream/flush.out`, `../test/cases/stream/flush.ts`
+- `../test/cases/stream/last-owner.out`, `../test/cases/stream/last-owner.ts`
+- `../test/cases/stream/many.out`, `../test/cases/stream/many.ts`
+- `../test/cases/stream/pending.out`, `../test/cases/stream/pending.ts`
 - `src/stream.ts`
 - `src/stream/completion.ts`
 - `src/stream/composition.ts`

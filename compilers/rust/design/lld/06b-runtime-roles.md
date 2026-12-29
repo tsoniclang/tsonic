@@ -46,10 +46,10 @@ an impossible layout. Check that a pointer cannot cross threads.
 ## 4. Publication of native declarations
 
 For ordinary native bindings the reader must finish dependency selection
-before publishing any module. In `libraries/shapes.ts` generate one
+before publishing any module. In `reader/shapes.ts` generate one
 declaration and one storage field per projected wrapper identity within
-a crate. In `libraries/describe.ts` retain that home when requests grow.
-All other modules refer to the same declaration. In `libraries/links.ts`
+a crate. In `reader/describe.ts` retain that home when requests grow.
+All other modules refer to the same declaration. In `reader/links.ts`
 retain the public path of a checked forwarded type separately from its
 definition. A reexport neither clones a declaration nor makes a private
 module importable.
@@ -62,7 +62,7 @@ to an omission or let the absence of a required member change a type's
 storage. Keep unrelated declarations intact. Test two modules using the
 same wrapper, a required trait with an unrepresentable input and a
 reexport whose defining module is private in the standard library.
-`libraries/forms.ts` recognizes the canonical standard I/O error in its
+`reader/forms.ts` recognizes the canonical standard I/O error in its
 defining crate as well as its public path.
 
 ## 5. Selected failures

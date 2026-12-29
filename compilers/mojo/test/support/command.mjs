@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { cpSync, readFileSync, writeFileSync } from "node:fs";
 import { isAbsolute, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { commandPackage } from "../../scripts/command-package.mjs";
+import { commandPackage } from "../../build/command-package.mjs";
 import { limited, limitedAsync, scratch } from "./build.mjs";
 import { environment } from "./environment.mjs";
 
@@ -17,7 +17,7 @@ function javascriptRoot() {
     return fileURLToPath(new URL("..", import.meta.resolve("@tsonic/javascript")));
 }
 export const javascript = javascriptRoot();
-const compiler = fileURLToPath(new URL("../../scripts/node-command.mjs", import.meta.url));
+const compiler = fileURLToPath(new URL("../../build/node-command.mjs", import.meta.url));
 export const folder = scratch("command");
 export async function buildCommand(name, entry) {
     const own = join(folder, name);

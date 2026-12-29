@@ -5,7 +5,7 @@ import { join } from "node:path";
 import test from "node:test";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
-const provider = process.env.TSONIC_GPU ?? fileURLToPath(new URL("../../../libs/gpu/", import.meta.url));
+const provider = process.env.TSONIC_GPU ?? fileURLToPath(new URL("../../../../libs/packages/gpu/", import.meta.url));
 
 function kernel(name, title, source, inspect, options = []) {
     test(title, { skip: !process.env.GPU_MOJO }, async () => {

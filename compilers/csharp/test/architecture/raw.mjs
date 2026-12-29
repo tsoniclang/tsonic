@@ -5,7 +5,7 @@ import { readFileSync } from "node:fs";
 
 const printer = "src/printer/pointer.ts";
 const digests = new Map([
-    ["src/runtime/inspection/Fields.cs", "41340f2c844e23d3a20c913ebdc1ea6848fb98899e7934cc1eab4ae6c431783e"],
+    ["reader/inspection/Fields.cs", "41340f2c844e23d3a20c913ebdc1ea6848fb98899e7934cc1eab4ae6c431783e"],
     [printer, "ddefb890c67bf5bf1190fa061697fb6848f01c531ecdc2fe827c0ded807c89ba"],
     ["command/raw.ts", "3245d8fa79b25c1d72b21c3af91f65647fe4ded38f71e8e60e786790a264e814"]
 ]);

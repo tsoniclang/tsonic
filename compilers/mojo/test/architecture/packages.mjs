@@ -11,16 +11,21 @@ export function packageRoot(name, entries) {
 
 export async function packagePaths(base) {
     const roots = [];
-    for (const name of ["globals-mojo", "node-mojo"]) {
-        const root = packageRoot(name, await readdir(join(base, name)));
-        if (!root) throw new Error("Missing package " + name);
-        roots.push(root);
+    async function visit(directory) {
+        for (const entry of await readdir(join(base, directory), { withFileTypes: true })) {
+            if (!entry.isDirectory()) continue;
+            const name = directory + "/" + entry.name;
+            if (["libs/modules", "libs/modules/js", "libs/modules/node", "libs/platform", "libs/packages"].includes(name)) {
+                await visit(name);
+                continue;
+            }
+            const root = packageRoot(name, await readdir(join(base, name)));
+            if (root) roots.push(root);
+        }
     }
-    for (const entry of await readdir(join(base, "libs"), { withFileTypes: true })) {
-        if (!entry.isDirectory()) continue;
-        const name = "libs/" + entry.name;
-        const root = packageRoot(name, await readdir(join(base, name)));
-        if (root) roots.push(root);
+    await visit("libs");
+    for (const name of ["libs/modules/node/native", "libs/modules/js/native"]) {
+        if (!roots.some(row => row.name === name)) throw new Error("Missing package " + name);
     }
     return roots;
 }

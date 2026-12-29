@@ -93,11 +93,11 @@ overflow, signed zero.
 
 ### Files of math
 
-- `contract/cases/math/constants.out`, `contract/cases/math/constants.ts`
-- `contract/cases/math/host-operations.out`, `contract/cases/math/host-operations.ts`
-- `contract/cases/math/limits.out`, `contract/cases/math/limits.ts`
-- `contract/cases/math/min-max-rest.out`, `contract/cases/math/min-max-rest.ts`
-- `contract/cases/math/operations.out`, `contract/cases/math/operations.ts`
-- `contract/cases/math/roots-and-rounding.out`, `contract/cases/math/roots-and-rounding.ts`
+- `../test/cases/math/constants.out`, `../test/cases/math/constants.ts`
+- `../test/cases/math/host-operations.out`, `../test/cases/math/host-operations.ts`
+- `../test/cases/math/limits.out`, `../test/cases/math/limits.ts`
+- `../test/cases/math/min-max-rest.out`, `../test/cases/math/min-max-rest.ts`
+- `../test/cases/math/operations.out`, `../test/cases/math/operations.ts`
+- `../test/cases/math/roots-and-rounding.out`, `../test/cases/math/roots-and-rounding.ts`
 - `src/math/operations.js`, `src/math/operations.d.ts`, `src/math.ts`
-- `contract/cases/math/scene.out`, `contract/cases/math/scene.ts`
+- `../test/cases/math/scene.out`, `../test/cases/math/scene.ts`

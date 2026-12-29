@@ -1,13 +1,13 @@
-// Usage: node launcher/archives.mjs SNAPSHOT JS_INSTALL MOJO_INSTALL RUNTIME_LIB NOTICE_DIR [CSHARP_INSTALL|-] [RUST_INSTALL|-]
-// Usage: node launcher/archives.mjs --combine LINUX_PACKAGES DARWIN_PACKAGES NEW_DIRECTORY
-// SNAPSHOT contains tsonic, libs and the backend sources for each selected target.
+// Usage: node tools/release/src/archives.mjs SNAPSHOT JS_INSTALL MOJO_INSTALL RUNTIME_LIB NOTICE_DIR [CSHARP_INSTALL|-] [RUST_INSTALL|-]
+// Usage: node tools/release/src/archives.mjs --combine LINUX_PACKAGES DARWIN_PACKAGES NEW_DIRECTORY
+// SNAPSHOT is the root of a single checkout with the sources of every selected target.
 import assert from "node:assert/strict";
 import { execFileSync, spawnSync } from "node:child_process";
 import { copyFileSync, cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, statSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { basename, dirname, join, resolve } from "node:path";
 import { hosts, machine, suffix, targets } from "../../../cli/launcher/src/program.mjs";
-import { archiveName, binaryLicense, checkLibrary, distribution, files, includeDistribution, libraries, packageNames, readInventory, runtimeSources, stageNative, stageBackend, stageBinary, verifyDistribution } from "./release.mjs";
+import { archiveName, binaryLicense, checkLibrary, distribution, files, includeDistribution, libraries, packageNames, readInventory, runtimeSources, stageNative, stageLauncher, stageBackend, stageBinary, verifyDistribution } from "./release.mjs";
 
 function combine(inputs, output) {
     const { version } = JSON.parse(readFileSync(new URL("../../../cli/launcher/package.json", import.meta.url), "utf8"));
@@ -52,13 +52,14 @@ assert.equal(inputs.length, 5, "Expected snapshot, JS and Mojo installs, platfor
 const [root, js, mojo, library, notices] = inputs;
 assert.ok(js || mojo || cs || rs, "Expected at least one native installation");
 const host = machine();
-const launcher = join(root, "tsonic/launcher");
+const launcherSource = join(root, "cli/launcher");
 const json = path => JSON.parse(readFileSync(path, "utf8"));
 const manifest = folder => json(join(folder, "package.json"));
-const { version } = manifest(launcher);
+const { version } = manifest(launcherSource);
 const cache = join(root, ".temp");
 mkdirSync(cache, { recursive: true });
 const work = mkdtempSync(join(cache, "npm-"));
+const launcher = stageLauncher(launcherSource, join(work, "launcher"));
 console.log(work);
 const packages = join(work, "packages");
 mkdirSync(packages);
@@ -97,8 +98,8 @@ function relocate(folder, executable) {
     }
 }
 
-function stage(key, project, installation) {
-    const source = join(root, project);
+function stage(key, installation) {
+    const source = join(root, "compilers", key);
     assert.equal(manifest(source).version, version);
     const backend = join(work, key), binary = join(work, key + "-" + suffix(host));
     stageBackend(backend, key, version);
@@ -113,10 +114,10 @@ function stage(key, project, installation) {
     if (key === "js") {
         cpSync(join(share, "node_modules/typescript"), join(binary, "node_modules/typescript"), { recursive: true });
     }
-    includeDistribution(binary, release, source, join(root, "tsonic"));
+    includeDistribution(binary, release, source, join(root, "compilers/shared"));
     relocate(binary, executable);
     stageBinary(binary, key, version, host);
-    const descriptions = join(launcher, "readmes", basename(manifest(backend).name));
+    const descriptions = join(launcherSource, "readmes", basename(manifest(backend).name));
     copyFileSync(join(descriptions, "backend.md"), join(backend, "README.md"));
     copyFileSync(join(descriptions, suffix(host) + ".md"), join(binary, "README.md"));
     return [backend, binary];
@@ -142,14 +143,14 @@ function stageLibrary(path) {
     const source = join(root, path), data = manifest(source);
     checkLibrary(path, data, json(join(source, "tsonic.json")), version);
     if (data.scripts?.prepack) run(source, "npm", ["run", "prepack"]);
-    const folder = join(work, "libraries", basename(path));
+    const folder = join(work, "libraries", basename(data.name));
     mkdirSync(folder, { recursive: true });
     for (const name of ["package.json", "LICENSE", "README.md", ...data.files]) {
         const path = join(source, name);
-        const original = name === "LICENSE" && !existsSync(path) ? join(dirname(source), name) : path;
+        const original = name === "LICENSE" && !existsSync(path) ? join(root, "libs", name) : path;
         cpSync(original, join(folder, name), { recursive: true });
     }
-    run(folder, process.execPath, [join(root, "tsonic/scripts/editor.mjs"), folder]);
+    run(folder, process.execPath, [join(root, "tools/release/src/editor.mjs"), folder]);
     const declarations = files(join(folder, "types"));
     assert.ok(declarations.length > 0 && declarations.every(file => file.endsWith(".d.ts")), path);
     data.files.push("types");
@@ -196,12 +197,12 @@ function binaryFiles(source, folder, program) {
         const names = ["bin/" + program, "NOTICE-frontend.md", "README.md"];
         if (program === "tsonic-rust") return names.concat("NOTICE-rust.txt");
         const prefix = "share/tsonic-csharp/";
-        const runtime = runtimeSources("csharp", join(root, "tsonic-csharp"), join(folder, prefix, "runtime"));
+        const runtime = runtimeSources("csharp", join(root, "compilers/csharp"), join(folder, prefix, "runtime"));
         return names.concat("NOTICE-dotnet.txt", prefix + "version", runtime.map(f => prefix + "runtime/" + f));
     }
     const base = "share/" + program + "/";
     const expected = ["NOTICE-frontend.md", "README.md", "bin/" + program, base + "version", ...release.keys()];
-    const project = join(root, program);
+    const project = join(root, "compilers", program.slice("tsonic-".length));
     function same(path, original) {
         assert.ok(readFileSync(join(folder, path)).equals(readFileSync(original)), path);
         expected.push(path);
@@ -213,16 +214,20 @@ function binaryFiles(source, folder, program) {
         }
     }
     if (program === "tsonic-mojo") {
-        moduleTree("src/runtime", "mojo/tsonic_runtime/", ".mojo");
+        moduleTree("runtime", "mojo/tsonic_runtime/", ".mojo");
         expected.push(base + "mojo/tsonic_runtime/pattern_reader.mojo");
     } else {
         assert.equal(program, "tsonic-js");
-        moduleTree("libraries", "libraries/", ".mjs");
-        moduleTree("src/runtime", "runtime/", ".mjs");
+        moduleTree("reader", "libraries/", ".mjs");
+        moduleTree("runtime", "runtime/", ".mjs");
         expected.push(base + "runtime/reader.mjs");
         for (const name of ["reader", "reader-process", "steps", "support"]) {
             const path = "command/" + name + ".mjs";
-            same(base + path, join(project, path));
+            if (name === "reader") {
+                const text = readFileSync(join(project, path), "utf8");
+                assert.equal(readFileSync(join(folder, base, path), "utf8"), text.replaceAll('"../reader/', '"../libraries/'));
+                expected.push(base + path);
+            } else same(base + path, join(project, path));
         }
         const reader = "node_modules/typescript/";
         assert.equal(manifest(join(source, reader)).version, manifest(project).dependencies.typescript);
@@ -241,7 +246,7 @@ function expectedFiles(source, folder, data) {
         return always.concat("README.md", "start.mjs", "program.mjs", "settings.mjs", "types/index.d.ts");
     }
     if (data.tsonic?.target === "rust" && data.optionalDependencies) {
-        const crate = runtimeSources("rust", join(root, "tsonic-rust"), join(folder, "runtime"));
+        const crate = runtimeSources("rust", join(root, "compilers/rust"), join(folder, "runtime"));
         return always.concat("README.md", "program.mjs", crate.map(f => "runtime/" + f));
     }
     if (data.optionalDependencies) return always.concat("README.md", "program.mjs");
@@ -342,10 +347,10 @@ function archive(source) {
 }
 
 const sources = [launcher];
-if (js) sources.push(...stage("js", "tsonic-js", js));
-if (mojo) sources.push(...stage("mojo", "tsonic-mojo", mojo));
+if (js) sources.push(...stage("js", js));
+if (mojo) sources.push(...stage("mojo", mojo));
 for (const [key, installation] of [["csharp", cs], ["rust", rs]]) {
-    if (installation) sources.push(...stageNative(key, join(root, "tsonic-" + key), installation, installation, work));
+    if (installation) sources.push(...stageNative(key, join(root, "compilers", key), installation, installation, work));
 }
 const keys = [...targets.keys()].filter(key => ({ js, mojo, csharp: cs, rust: rs })[key]);
 for (const name of libraries(keys)) sources.push(stageLibrary(name));

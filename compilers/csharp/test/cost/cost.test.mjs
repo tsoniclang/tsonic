@@ -5,7 +5,7 @@ import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } fro
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { application, moduleSource } from "../support/project.mjs";
-import { host } from "../../scripts/command-package.mjs";
+import { host } from "../../build/command-package.mjs";
 import { groups, probes } from "./cases.mjs";
 
 const read = path => readFileSync(path, "utf8");

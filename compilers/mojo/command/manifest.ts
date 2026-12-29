@@ -2,7 +2,7 @@
 import { listed, quoted, texts } from "@command/output/json";
 import { rowAt, rowCount } from "@platform/list";
 import { MojoExport, MojoManifest, MojoType } from "../src/project/manifest";
-import { PackageIdentity } from "../libraries/describe";
+import { PackageIdentity } from "../reader/describe";
 
 // The reader gives the packages and the command supplies both versions.
 export function manifestText(manifest: MojoManifest, program: string, mojo: string, packages: Slice<PackageIdentity>): string {

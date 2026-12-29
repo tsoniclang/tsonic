@@ -33,9 +33,9 @@ invalid escapes, paired and isolated surrogates, and component round trips.
 
 ### Files of uri
 
-- `contract/cases/uri/address.out`, `contract/cases/uri/address.ts`
-- `contract/cases/uri/decode.out`, `contract/cases/uri/decode.ts`
-- `contract/cases/uri/encode.out`, `contract/cases/uri/encode.ts`
+- `../test/cases/uri/address.out`, `../test/cases/uri/address.ts`
+- `../test/cases/uri/decode.out`, `../test/cases/uri/decode.ts`
+- `../test/cases/uri/encode.out`, `../test/cases/uri/encode.ts`
 - `src/uri/component.ts`
 - `src/uri.ts`
-- `contract/cases/uri/host-conversions.out`, `contract/cases/uri/host-conversions.ts`
+- `../test/cases/uri/host-conversions.out`, `../test/cases/uri/host-conversions.ts`

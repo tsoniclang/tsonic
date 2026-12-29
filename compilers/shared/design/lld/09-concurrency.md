@@ -460,7 +460,7 @@ The existing check proves the bound at the application or through the generic de
 
 ### A task stays on its thread
 
-The frontend, JavaScript and [Mojo](https://github.com/tsoniclang/tsonic-mojo/blob/main/docs/design/lld/05-tasks-and-threads.md) implement this rule. The C# and Rust designs require the same scheduling and transfer checks. A callback invoked on another thread is a separate case covered by [part 14](14-descriptions.md#11-what-is-built-and-what-a-target-needs).
+The frontend, JavaScript and [Mojo](https://github.com/tsoniclang/tsonic/blob/main/compilers/mojo/design/lld/05-tasks-and-threads.md) implement this rule. The C# and Rust designs require the same scheduling and transfer checks. A callback invoked on another thread is a separate case covered by [part 14](14-descriptions.md#11-what-is-built-and-what-a-target-needs).
 
 **The rule.** A task runs on the thread that started it, from its first statement to its release. The same holds for the body of a `Sequence` and of an `AsyncSequence`: every step runs on the thread that made it. Whoever awaits, asks for an item or closes is on this thread too, because these three types are never `Send` or `Sync`.
 
@@ -587,7 +587,7 @@ A task has one owner. Awaiting it takes its outcome once. Moving it hands the du
 
 **Common checks.** Every target gets the same exits, including `closed` and the FailedEnd of each applicable action, outstanding obligations, live places, execution thread and possible failures. Checking a close is necessary even on a target that cannot force one. A close on another target must be safe and a running body must never retain a caller's loan. In particular CLOSE01, FINISH02, MOVE02 and SUSPEND03 apply on every target. A possible failure of cleanup still counts in the analysis of a handler and in the effects of the body.
 
-**JavaScript.** A task is a promise. Apply the task disposal rule in [part 0](program/checked-program.md#where-targets-may-differ). A stored task that fails early remains available to its eventual await. [The target design](https://github.com/tsoniclang/tsonic-js/blob/main/docs/design/lld/05-tasks-and-threads.md) specifies the checks and the observations of promises.
+**JavaScript.** A task is a promise. Apply the task disposal rule in [part 0](program/checked-program.md#where-targets-may-differ). A stored task that fails early remains available to its eventual await. [The target design](https://github.com/tsoniclang/tsonic/blob/main/compilers/js/design/lld/05-tasks-and-threads.md) specifies the checks and the observations of promises.
 
 **Immediate close on Mojo, C# and Rust.** Closing runs on the thread of the task. If an operation outside has not ended yet, exactly one of two things happens:
 
@@ -711,7 +711,7 @@ Apply the following diagnostic rules.
 - `test/verify`: hand-written bodies for `closed` and FailedEnd on each kind of exit, with nested finalizers that end normally, fail, return and jump; for chains over branches and loops; and for `verify/obligations/threads` with bodies in both orders and in a cycle.
 - `test/evaluate`: every kind of body with a suspension stops the evaluation with its trail.
 - Random bodies with suspensions, compared with the reference. A second implementation by enumeration of paths gives `live`, CLOSE01 and the releases of `closed`.
-- The interpreter does not run tasks. Every backend runs the emitted programs for completion, error, ownership and locks. Test input cleanup before first request on every target, including a failing end and an exceptional departure. Test immediate close at each suspension and its failures on each target with immediate close. JavaScript tests its refusals, late outcomes and native iterator closing. See [the JavaScript test design](https://github.com/tsoniclang/tsonic-js/blob/main/docs/design/lld/08-tests.md#3-shared-cases).
+- The interpreter does not run tasks. Every backend runs the emitted programs for completion, error, ownership and locks. Test input cleanup before first request on every target, including a failing end and an exceptional departure. Test immediate close at each suspension and its failures on each target with immediate close. JavaScript tests its refusals, late outcomes and native iterator closing. See [the JavaScript test design](https://github.com/tsoniclang/tsonic/blob/main/compilers/js/design/lld/08-tests.md#3-shared-cases).
 - Loops that wait: each kind of source and each owner; a source that is moved or gets another value in the loop, directly and through an arrow; an owned list on which another view exists; a loop in a loop, with the cursor of the outer one as the index; closing at the `await` and an error there, with a release that reads the item. The release runs once, after what the round made, and before that of the source.
 - 1,000 suspensions with 1,000 locals, of which few are used later, with the work that is charged.
 

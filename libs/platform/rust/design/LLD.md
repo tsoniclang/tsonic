@@ -344,7 +344,7 @@ Use the one opaque nominal runtime type `pointer.Pointer` and its
 closed operations `pointer.offset`, `pointer.read`, `pointer.write`,
 `pointer.heapAllocate`, `pointer.freeBlock` and `pointer.copyPrefix`.
 The three loan bridges remain with common. Check [pointer design
-§§2–4](../pointers/docs/design.md) and the exact six rows, including
+§§2–4](../../../packages/pointers/design/LLD.md) and the exact six rows, including
 the conditions of the receiver methods. Reject any missing role or
 incompatible identity before generating code. The writer owns the
 closed Rust element layout. No allocator callback or container policy
@@ -1226,5 +1226,5 @@ and memory checks on a real Mac remain open.
 ## Thread operations
 
 The attributed declarations in `src/threads.ts` provide the dedicated handle, start and
-join declared in the [shared contract](../common/LLD-tasks.md#writer-contract).
-Applications use [`common:threads`](../common/README.md#running-work-on-another-thread). The writer uses Rust's thread builder for each dedicated start. A pooled job runs on the executor worker pool.
+join declared in the [shared contract](../../../common/design/LLD-tasks.md#writer-contract).
+Applications use [`common:threads`](../../../common/README.md#running-work-on-another-thread). The writer uses Rust's thread builder for each dedicated start. A pooled job runs on the executor worker pool.

@@ -193,7 +193,7 @@ export function validateHeaderValue(name: string, value: string): void;
 ```
 
 The ASCII token rule in `src/network/token.ts` comes from
-[the shared transport](https://github.com/tsoniclang/globals-mojo/blob/main/docs/network/http.md).
+[the shared transport](https://github.com/tsoniclang/tsonic/blob/main/libs/modules/js/native/README.md).
 `test/native/http.mjs` checks the bytes of this private file.
 The public header container checks names with this rule and allows
 a leading colon only for a pseudo-header. HTTP/1 checks the full name
@@ -280,7 +280,7 @@ A synchronous operation throws at the call. A task delivers validation failures 
 
 Product paths: `src/http.ts`, `src/http/host.js`, `src/http/host.d.ts`.
 
-Installed clients under `contract/cases/http/` include `failure.ts`, `get.ts`, `options.ts`, `post.ts`, `trailers.ts`.
+Installed clients under `../test/cases/http/` include `failure.ts`, `get.ts`, `options.ts`, `post.ts`, `trailers.ts`.
 
 The following scenarios are test requirements.
 
@@ -455,25 +455,25 @@ original handle. Both refer to the same pool.
 
 ### Files of http
 
-- `contract/cases/http/wire.out`, `contract/cases/http/wire.ts`
-- `contract/cases/http/late-errors.out`, `contract/cases/http/late-errors.ts`
-- `contract/cases/http/break.out`, `contract/cases/http/break.ts`
-- `contract/cases/http/tail.out`, `contract/cases/http/tail.ts`
-- `contract/cases/http/request-errors.out`, `contract/cases/http/request-errors.ts`
-- `contract/cases/http/fields.out`, `contract/cases/http/fields.ts`
-- `contract/cases/http/delivery.out`, `contract/cases/http/delivery.ts`
-- `contract/cases/http/request-options.out`, `contract/cases/http/request-options.ts`
-- `contract/cases/http/callbacks.out`, `contract/cases/http/callbacks.ts`
-- `contract/cases/http/client.out`, `contract/cases/http/client.ts`
-- `contract/cases/http/failure.out`, `contract/cases/http/failure.ts`
-- `contract/cases/http/dropped-agent.out`, `contract/cases/http/dropped-agent.ts`
-- `contract/cases/http/get.out`, `contract/cases/http/get.ts`
-- `contract/cases/http/header-values.out`, `contract/cases/http/header-values.ts`
-- `contract/cases/http/options.out`, `contract/cases/http/options.ts`
-- `contract/cases/http/post.out`, `contract/cases/http/post.ts`
-- `contract/cases/http/server.out`, `contract/cases/http/server.ts`
-- `contract/cases/http/settings.out`, `contract/cases/http/settings.ts`
-- `contract/cases/http/trailers.out`, `contract/cases/http/trailers.ts`
+- `../test/cases/http/wire.out`, `../test/cases/http/wire.ts`
+- `../test/cases/http/late-errors.out`, `../test/cases/http/late-errors.ts`
+- `../test/cases/http/break.out`, `../test/cases/http/break.ts`
+- `../test/cases/http/tail.out`, `../test/cases/http/tail.ts`
+- `../test/cases/http/request-errors.out`, `../test/cases/http/request-errors.ts`
+- `../test/cases/http/fields.out`, `../test/cases/http/fields.ts`
+- `../test/cases/http/delivery.out`, `../test/cases/http/delivery.ts`
+- `../test/cases/http/request-options.out`, `../test/cases/http/request-options.ts`
+- `../test/cases/http/callbacks.out`, `../test/cases/http/callbacks.ts`
+- `../test/cases/http/client.out`, `../test/cases/http/client.ts`
+- `../test/cases/http/failure.out`, `../test/cases/http/failure.ts`
+- `../test/cases/http/dropped-agent.out`, `../test/cases/http/dropped-agent.ts`
+- `../test/cases/http/get.out`, `../test/cases/http/get.ts`
+- `../test/cases/http/header-values.out`, `../test/cases/http/header-values.ts`
+- `../test/cases/http/options.out`, `../test/cases/http/options.ts`
+- `../test/cases/http/post.out`, `../test/cases/http/post.ts`
+- `../test/cases/http/server.out`, `../test/cases/http/server.ts`
+- `../test/cases/http/settings.out`, `../test/cases/http/settings.ts`
+- `../test/cases/http/trailers.out`, `../test/cases/http/trailers.ts`
 - `src/http/host.js`, `src/http/host.d.ts`, `src/http.ts`
 - `src/http/base-native.mjs`
 - `src/http/client.ts`

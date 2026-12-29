@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import * as api from "@tsonic/javascript";
-import { prepared } from "../../scripts/project.mjs";
+import { prepared } from "../../build/project.mjs";
 import { compile, exercise, text } from "../support/project.mjs";
 
 const source = `

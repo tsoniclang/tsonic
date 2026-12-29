@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
-import { version } from "../../libraries/tool.mjs";
+import { version } from "../../reader/tool.mjs";
 
 const runtime = fileURLToPath(new URL("../../runtime/Cargo.toml", import.meta.url));
 const bootstrap = process.env.TSONIC_RUST_COMMAND;

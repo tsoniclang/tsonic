@@ -4,7 +4,7 @@ import { join, posix } from "node:path";
 
 export function checkStructure(root) {
     const read = file => readFileSync(join(root, file), "utf8");
-    const design = read("docs/design.md");
+    const design = read("design/LLD.md");
     const names = text => [...text.matchAll(/`([^`]+)`/g)].map(match => match[1]);
     const table = heading => design.split(heading)[1].split("\n\n")[0].split("\n").slice(2);
     const modules = table("| Module folder |").map(line => line.split(" | ").map(names));
@@ -18,7 +18,7 @@ export function checkStructure(root) {
             listed.push(file);
         }
     }
-    assert.deepEqual(files.sort(), listed.sort(), "File inventory in docs/design.md");
+    assert.deepEqual(files.sort(), listed.sort(), "File inventory in design/LLD.md");
     const { folders, edges } = inventory(files, read);
     assert.equal(modules.length, 1);
     const [[folder], , imports, published, , tests] = modules[0];

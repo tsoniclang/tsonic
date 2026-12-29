@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { compileClient } from "@tsonic/host/build";
-import { target } from "../../../../scripts/target.mjs";
+import { target } from "../../../../build/target.mjs";
 import { test } from "node:test";
 import { engine, generated } from "../../../support/generated.mjs";
 

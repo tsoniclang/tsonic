@@ -5,7 +5,7 @@ import { homedir, tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
 
-const table = readFileSync(new URL("../../libraries/standard.ts", import.meta.url), "utf8");
+const table = readFileSync(new URL("../../reader/standard.ts", import.meta.url), "utf8");
 const release = /const release = "([^"]+)"/.exec(table)[1];
 const exposed = /const exposed = "([^"]+)"/.exec(table)[1];
 const canonical = /const canonical = "([^"]+)"/.exec(table)[1];

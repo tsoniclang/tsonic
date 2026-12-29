@@ -5,11 +5,11 @@ import { readFileSync, readdirSync } from "node:fs";
 import { join, relative, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import ts from "typescript";
-import { described, installedSources } from "../../scripts/first-command.mjs";
-import { accepted, collect } from "../../scripts/project.mjs";
+import { described, installedSources } from "../../build/first-command.mjs";
+import { accepted, collect } from "../../build/project.mjs";
 
 export function collectUses(root, clients) {
-    const cwd = process.env.TSONIC_ROOT ?? resolve(root, "../tsonic");
+    const cwd = process.env.TSONIC_ROOT ?? resolve(import.meta.dirname, "../../../shared");
     // The timeout covers all clients. Checking 300 complete node: programs took 499.8 s under load.
     return JSON.parse(execFileSync(process.execPath, [fileURLToPath(import.meta.url), root], {
         cwd, input: JSON.stringify(clients), encoding: "utf8", timeout: 1_200_000, maxBuffer: 16 * 1024 * 1024,

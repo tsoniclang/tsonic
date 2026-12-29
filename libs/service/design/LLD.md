@@ -2,7 +2,7 @@
 
 ## Package boundary
 
-Follow shared part 21 section 12 and the [author tool](../host/HLD.md).
+Follow shared part 21 section 12 and the [author tool](../../../tools/bridge/design/HLD.md).
 C# and Mojo pin one installation of `@tsonic/service` at 0.3.0. It supplies
 `service:`. Rust and JavaScript do not depend on it. This package never
 imports common. One checked Rust project supplies the public operations.
@@ -23,7 +23,7 @@ close, acquire, release, descriptor, read, write and waitReady from
 bridge/io. Select open from bridge/transfer for the descriptor consumer.
 The source paths are relative to the Rust producer.
 Use the same roots for checking the emitted export list. The separate
-[network selection](../platform-rust/network-service.md) in `network.mjs`
+[network selection](../../platform/rust/design/network-service.md) in `network.mjs`
 supplies the project roots and private readers for resolution and sockets.
 
 Both consumers create hard links and symbolic links locally. Keep that
@@ -69,7 +69,7 @@ in the installed package.
 
 ## Checks
 
-Use the [pair test](../test/contracts/platform/together.mjs) for the clock,
+Use the [pair test](../../test/contracts/platform/together.mjs) for the clock,
 descriptor operations and coexistence with an unrelated library. In
 `test/contracts/platform/files.mjs` call the selected filesystem operations
 in a fresh directory. Supply hard links and symbolic links as fixtures.
@@ -89,7 +89,7 @@ accepting a release.
 
 Call `createProducer` in `producer.mjs` with a fresh path. Install the
 pinned inputs from its manifest in that project.
-Use the [author command](../host/README.md) to emit the writer manifest,
+Use the [author command](../../../tools/bridge/README.md) to emit the writer manifest,
 project graph and Rust sources together. In a clean checkout on each
 system import `prepareService` from `stage.mjs` and call it with the
 producer directory and a fresh staging path. In the returned `project`
@@ -107,8 +107,8 @@ outside library. A failure in either form blocks release.
 
 ## Portable endpoints
 
-Follow [typed resource leases](../host/LLD.md#typed-resource-leases)
-and [the file transfer contract](../host/LLD.md#transfer-of-file-ownership).
+Follow [typed resource leases](../../../tools/bridge/design/LLD.md#typed-resource-leases)
+and [the file transfer contract](../../../tools/bridge/design/LLD.md#transfer-of-file-ownership).
 The Rust supplier opens each file once and keeps its File in Endpoint.
 Use the same service Endpoint on every module boundary. Each consumer
 sees a portable slot and turn. No native class crosses the boundary.
@@ -212,7 +212,7 @@ and close each read end separately.
 
 ### Terminal state
 
-Follow [terminal ownership](../platform-rust/process-service.md).
+Follow [terminal ownership](../../platform/rust/design/process-service.md).
 Select terminalState, updateRawMode and retireTerminal alongside terminal
 in process/native. Use the program thread rule of rawMode for all three.
 The first operation returns one TerminalState. The second borrows it

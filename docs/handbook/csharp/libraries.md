@@ -87,7 +87,7 @@ report `ERR_TLS_UNSUPPORTED_OPTION`.
 
 Choose individual supported cipher suites. A mixed OpenSSL cipher
 expression can fail with `ERR_SSL_NO_CIPHER_MATCH`. See the
-[host differences](https://github.com/tsoniclang/libs/blob/main/node-native/docs/differences.md)
+[host differences](https://github.com/tsoniclang/tsonic/blob/main/libs/modules/node/native/docs/differences.md)
 for the full list of limits.
 
 ### TLS on macOS

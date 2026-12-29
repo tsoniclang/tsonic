@@ -1,5 +1,5 @@
 // Source assembly only. Keep the JS bootstrap and C# catalog at the same logical paths.
-import { readdir, readFile } from "node:fs/promises";
+import { readdir, readFile, realpath } from "node:fs/promises";
 import { join, posix, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
@@ -8,12 +8,13 @@ export function dependency(name, folder) {
     const siblings = process.env.TSONIC_WORKSPACE;
     return siblings ? resolve(siblings, folder) : join(root, "node_modules/@tsonic", name);
 }
-export const host = process.env.TSONIC_HOST ? resolve(process.env.TSONIC_HOST) : dependency("host", "tsonic");
+export const host = await realpath(process.env.TSONIC_HOST ?? dependency("host", "compilers/shared"));
 const { portable } = await import(pathToFileURL(join(host, "bootstrap/project.mjs")));
 const { targetSources, selfBuildSources } = await import(pathToFileURL(join(host, "bootstrap/target-sources.mjs")));
 
 function placed(path, bytes) {
-    return bytes.toString().replace(/^import .* from "tsonic\/core";\n/m, "")
+    return bytes.toString().replace(/ from "(\.\.\/)+reader\//g, prefix => prefix.replace("reader/", "libraries/"))
+        .replace(/^import .* from "tsonic\/core";\n/m, "")
         .replace(/ from "@([a-z0-9/-]+)";/g, (_, name) => {
             const to = name.startsWith("command/") ? name : "frontend/" + name;
             const relative = posix.relative(posix.dirname(path), to);
@@ -35,7 +36,7 @@ export async function commandPackage(native) {
         sources.set(path, path.endsWith(".ts") ? placed(path, data) : data);
     }
     async function platform(path, file) {
-        add(path, await readFile(join(root, "platform", file)));
+        add(path, await readFile(join(root, "host", file)));
     }
 
     const shared = native ? await selfBuildSources("utf16") : new Map();
@@ -66,9 +67,13 @@ export async function commandPackage(native) {
         add(dest, bytes);
         if (external != null) links.add(dest);
     }, () => {});
-    for (const folder of ["command","backend/command","backend/libraries"]) {
-        const base = folder === "command" ? join(host, folder) : join(root, folder.slice(8));
+    for (const [folder, base] of [
+        ["command", join(host, "../../cli/command/src")],
+        ["backend/command", join(root, "command")],
+        ["backend/libraries", join(root, "reader")],
+    ]) {
         for (const name of (await readdir(base,{recursive:true})).sort()) {
+            if (folder === "backend/libraries" && name.startsWith("inspection/")) continue;
             const path = posix.join(folder, name);
             if (native && folder === "backend/libraries") {
                 if (["bytes.ts","tool.ts","packages/assets.ts"].includes(name)) {

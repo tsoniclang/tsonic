@@ -89,7 +89,7 @@ descriptors are service operations. Use the same wait for socket-only sets under
 Do not sequentially poll disjoint parts of a mixed set.
 
 Re-export the network records and Option from service:network/types.
-These are [the common shapes](../common/LLD-network.md#63-contract-records).
+These are [the common shapes](../../../common/design/LLD-network.md#63-contract-records).
 Use the same nominal Address for both .NET resolution and the system
 resolver. Pass its results directly to the platform socket calls.
 Convert a validated numeric Address to IPAddress and IPEndPoint with
@@ -159,7 +159,7 @@ is open. The same rule applies to stream and positioned file transfers.
 
 ### 3.1. Nonblocking calls
 
-Apply [the shared result rule](../common/LLD-network.md#10-shared-io-results).
+Apply [the shared result rule](../../../common/design/LLD-network.md#10-shared-io-results).
 A direct managed progress result passes through unchanged. Socket APIs
 with no non-throwing equivalent retain the typed exception through the
 compiler's failure projection. Accept only publishes a newly configured
@@ -258,7 +258,7 @@ pinning of arbitrary managed values or hand-written native bridge.
 ### 8.1. Closed pointer operations
 
 Use the same opaque, non-sendable, non-shareable address role as the
-three range operations in [the pointer design](../pointers/docs/design.md).
+three range operations in [the pointer design](../../../packages/pointers/design/LLD.md).
 The six operations that address or transfer elements also need the
 physical element layout. Bind the checked roles pointer.Pointer,
 pointer.offset, pointer.read, pointer.write, pointer.heapAllocate,
@@ -289,7 +289,7 @@ These declarations do not supply that proof.
 
 ## 9. Generated service readers
 
-Use the [host generator](../host/LLD.md) for the exact module of the
+Use the [host generator](../../../../tools/bridge/design/LLD.md) for the exact module of the
 service: package. Import or re-export the checked function and its nominal types.
 There is one entry per selected operation. No duplicate status decoding,
 hidden call by name, handwritten native wrapper, or second wire layout.
@@ -493,7 +493,7 @@ Expose only `equal(a: Slice<uint8>, b: Slice<uint8>): boolean` from
 byte ranges. Retain neither range. Return the result or propagate the
 failure. This ordinary .NET call needs no unsafe acknowledgement.
 Keep state, copying, updates and digest production in
-[the common engine](../common/LLD-crypto.md#6-selecting-the-engine).
+[the common engine](../../../common/design/LLD-crypto.md#6-selecting-the-engine).
 
 The common engine’s C# selection owns IncrementalHash.CreateHash, AppendData,
 Clone, GetCurrentHash and Dispose through ordinary CLR bindings.
@@ -505,8 +505,8 @@ is required. See common LLD-crypto §6 for the lock and drop rules.
 ## Thread operations
 
 The attributed declarations in `src/threads.ts` provide the dedicated handle, start and
-join declared in the [shared contract](../common/LLD-tasks.md#writer-contract).
-Applications use [`common:threads`](../common/README.md#running-work-on-another-thread). The writer uses a new `System.Threading.Thread` for each dedicated start. Pooled jobs use the [package workers](LLD-services.md#16-platform-files-under-the-public-contracts).
+join declared in the [shared contract](../../../common/design/LLD-tasks.md#writer-contract).
+Applications use [`common:threads`](../../../common/README.md#running-work-on-another-thread). The writer uses a new `System.Threading.Thread` for each dedicated start. Pooled jobs use the [package workers](LLD-services.md#16-platform-files-under-the-public-contracts).
 
 Use the ordinary bindings of shared part 14 §4 for the operations
 of shared part 9 §§6–7. Bind Group, scope, Lock and WaitSet to

@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import test from "node:test";
 import { application } from "../support/project.mjs";
-import { host } from "../../scripts/command-package.mjs";
+import { host } from "../../build/command-package.mjs";
 
 function run(source, clock = false) {
     const cwd = mkdtempSync(join(tmpdir(), "union transfer "));
@@ -14,7 +14,7 @@ function run(source, clock = false) {
     writeFileSync(join(cwd, "tsonic.json"), JSON.stringify({ main: "src/main.ts", targets: ["csharp"] }));
     writeFileSync(join(cwd, "src/main.ts"), source);
     if (clock) {
-        copyFileSync(join(host, "test/cost/clock.ts"), join(cwd, "src/Clock.ts"));
+        copyFileSync(join(host, "../../tests/cost/clock.ts"), join(cwd, "src/Clock.ts"));
         writeFileSync(join(cwd, "src/Clock.cs"), `using System.Threading.Tasks;
 public static class Clock { public static async Task tick() { await Task.Yield(); } }`);
     }

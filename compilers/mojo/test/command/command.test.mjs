@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import test from "node:test";
-import { commandSources, onMojo } from "../../scripts/command-package.mjs";
+import { commandSources, onMojo } from "../../build/command-package.mjs";
 import { entryTests } from "./entry.mjs";
 import { limited, limitedAsync, memoryCheck } from "../support/build.mjs";
 import { environment } from "../support/environment.mjs";
@@ -147,7 +147,7 @@ test("a name of a package of Mojo that is not there", () => {
 });
 
 test("another version of Mojo is refused with both versions", () => {
-    const at = placed("old", "test/libraries/forms", []);
+    const at = placed("old", "test/reader/forms", []);
     writeFileSync(join(at, ".pixi/envs/default/bin/mojo"), "#!/bin/sh\necho 'Mojo 1.2.0 (abc)'\n");
     const { code, errors } = run(at, "check");
     assert.equal(code, 1);
@@ -994,7 +994,7 @@ test("explicit Mojo files keep their directory, overload and acknowledgement thr
     const src = join(at, "src");
     for (const [dir, module] of [["a", "numbers"], ["b", "text"]]) {
         mkdirSync(join(src, dir));
-        cpSync(join("test/libraries/acme", module + ".mojo"), join(src, dir, "unit.mojo"));
+        cpSync(join("test/reader/acme", module + ".mojo"), join(src, dir, "unit.mojo"));
     }
     writeFileSync(join(src, "a/public.ts"), 'export { flip as inverted } from "./unit.mojo";\n');
     const entry = join(src, "main.ts");

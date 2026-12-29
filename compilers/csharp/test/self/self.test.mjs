@@ -11,7 +11,7 @@ test("both native generations reproduce the bootstrap files", { skip: process.en
     await mkdir(".temp", { recursive: true });
     const destination = join(await mkdtemp(resolve(".temp/self-")), "command");
     // The native command build compares all three file sets and their bytes before returning.
-    execFileSync(process.execPath, ["scripts/native-command.mjs", command, provider, destination], { stdio: "inherit" });
+    execFileSync(process.execPath, ["build/native-command.mjs", command, provider, destination], { stdio: "inherit" });
     const root = join(destination, "generation-1/out/csharp");
     let files = 0, bytes = 0, links = 0;
     for (const entry of await readdir(root, { recursive: true, withFileTypes: true })) {

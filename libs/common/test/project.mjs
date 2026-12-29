@@ -4,7 +4,7 @@ import { resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 
 const compiler = process.env.TSONIC_COMPILER;
-const entry = compiler ? pathToFileURL(resolve(compiler, "dist/index.js")) : new URL("../../../tsonic/dist/index.js", import.meta.url);
+const entry = compiler ? pathToFileURL(resolve(compiler, "dist/index.js")) : new URL("../../../compilers/shared/dist/index.js", import.meta.url);
 const api = await import(entry);
 
 // Use the portable modules during evaluation. Only the requested platform
@@ -19,7 +19,7 @@ export function check(modules, roots, platform = "csharp", ambient = [], expecte
     function load(owner, file) {
         const key = owner + "/" + file;
         if (loaded.has(key)) return true;
-        const path = new URL("../../" + owner + "/src/" + file, import.meta.url);
+        const path = new URL("../../" + owner.replace(/^platform-/, "platform/") + "/src/" + file, import.meta.url);
         const text = owner === "common" ? modules.get(file) : undefined;
         if (text === undefined && !existsSync(path)) return false;
         api.addModule(p, owner, file, text === undefined ? readFileSync(path) : Buffer.from(text));

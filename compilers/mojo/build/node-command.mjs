@@ -5,9 +5,9 @@ import { join } from "node:path";
 import * as api from "@tsonic/javascript";
 import { commandSources, javascript } from "./command-package.mjs";
 
-const { installedSources, described, startText } = await import(new URL("scripts/first-command.mjs", javascript));
-const { accepted, collect, emitted, prepared, providers, position, write } = await import(new URL("scripts/project.mjs", javascript));
-const { compilerIndex } = await import(new URL("scripts/load-compiler.mjs", javascript));
+const { installedSources, described, startText } = await import(new URL("build/first-command.mjs", javascript));
+const { accepted, collect, emitted, prepared, providers, position, write } = await import(new URL("build/project.mjs", javascript));
+const { compilerIndex } = await import(new URL("build/load-compiler.mjs", javascript));
 const { libraryLinks, pathTo } = await import(new URL("command/reader.mjs", javascript));
 
 const calls = { function: "linkFunction", static: "linkStatic", value: "linkValue", object: "linkObject", field: "linkField" };
@@ -26,7 +26,7 @@ const { autoImport, main } = JSON.parse(await readFile(join(root, "tsonic.json")
 const entries = [
     [main, ["main"]],
     ["src/frontend/index.ts", await declared(new URL("host.d.ts", import.meta.resolve("@tsonic/host/build")))],
-    ["src/backend/src/index.ts", await declared(new URL("../compiler/target.d.ts", import.meta.url))],
+    ["src/backend/src/index.ts", await declared(new URL("target.d.ts", import.meta.url))],
 ];
 const sources = await commandSources(), node = "@tsonic/node-js", program = "project";
 sources.get(main.slice(4)).text = await readFile(join(root, main), "utf8");

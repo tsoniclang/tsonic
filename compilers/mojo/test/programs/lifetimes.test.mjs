@@ -11,7 +11,7 @@ import { compileFolder, write } from "../support/program.mjs";
 const fromHost = path => import(new URL("../test/" + path + ".mjs", import.meta.resolve("@tsonic/host/build")));
 const { combinations, compareCombinations, compareImmediateClear, compareStoredTasks } = await fromHost("cases/generated/combinations");
 const { runSet } = await fromHost("cases/generated/run");
-const { printing } = await fromHost("applications/run");
+const { printing } = await import("../../../../tests/programs/applications/run.mjs");
 
 const { limits } = await fromHost("cases/read");
 

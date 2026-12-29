@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import test from "node:test";
-import { target } from "../../scripts/target.mjs";
+import { target } from "../../build/target.mjs";
 import { runClient } from "../support/build.mjs";
 
 const host = import.meta.resolve("@tsonic/host/build");

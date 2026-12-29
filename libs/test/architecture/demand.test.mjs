@@ -108,10 +108,10 @@ function boundaryCases() {
     put("common/src/sample.ts", request + body);
     put("common/contracts/io.json", JSON.stringify({ read: operation }));
     assert.throws(() => checkDemand(root, ["platform-rust"]), /Missing supplier platform-rust/);
-    put("platform-mojo/src/io.ts", "export function read(): void {}");
-    put("platform-rust/src/other.ts", "export function available(): void {}");
+    put("platform/mojo/src/io.ts", "export function read(): void {}");
+    put("platform/rust/src/other.ts", "export function available(): void {}");
     assert.equal(checkDemand(root, ["platform-mojo"]).supplied, 2);
-    put("platform-mojo/src/io.ts", 'export { fetch as read } from "service:fs/watch";');
+    put("platform/mojo/src/io.ts", 'export { fetch as read } from "service:fs/watch";');
     put("service/src/fs/watch.ts", 'import { poll as next } from "../bridge/watch"; export { next as fetch };');
     const leaf = "service/src/bridge/watch.ts";
     put(leaf, "export declare function poll(): void;");
@@ -127,23 +127,23 @@ function boundaryCases() {
         put(leaf, invalid);
         assert.throws(() => checkDemand(root, ["platform-mojo"]), /Missing supplier platform-mojo/);
     }
-    put("platform-rust/src/other.ts", 'import type { Owner } from "common:stream"; export function take(): void {}');
+    put("platform/rust/src/other.ts", 'import type { Owner } from "common:stream"; export function take(): void {}');
     assert.throws(() => checkDemand(root), /cannot depend on common/);
-    put("platform-rust/src/other.ts", "export function available(): void {}");
+    put("platform/rust/src/other.ts", "export function available(): void {}");
     for (const file of [
-        "node-native/src/crypto/native.ts", "globals-native/src/crypto.ts",
-        "globals-native/src/intl/dates.ts", "node-native/src/intl/icu.ts", "node-native/src/intl.ts"
+        "modules/node/native/src/crypto/native.ts", "modules/js/native/src/crypto.ts",
+        "modules/js/native/src/intl/dates.ts", "modules/node/native/src/intl/icu.ts", "modules/node/native/src/intl.ts"
     ]) {
         put(file, request);
         assert.throws(() => checkDemand(root), /imports platform directly/);
         put(file, "");
     }
-    put("node-native/src/crypto-extra.ts", request);
+    put("modules/node/native/src/crypto-extra.ts", request);
     assert.throws(() => checkDemand(root), /imports platform directly/);
-    put("node-native/src/crypto-extra.ts", "");
-    put("node-native/src/sample.ts", request);
+    put("modules/node/native/src/crypto-extra.ts", "");
+    put("modules/node/native/src/sample.ts", request);
     assert.throws(() => checkDemand(root), /imports platform directly/);
-    put("node-native/src/sample.ts", "");
+    put("modules/node/native/src/sample.ts", "");
 }
 
 consumerCases();

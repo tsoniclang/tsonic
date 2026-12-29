@@ -64,7 +64,7 @@ independence after input mutation.
 
 ### Files of buffer
 
-- `contract/cases/buffer/bytes.out`, `contract/cases/buffer/bytes.ts`
+- `../test/cases/buffer/bytes.out`, `../test/cases/buffer/bytes.ts`
 - `src/buffer/host.js`, `src/buffer/host.d.ts`, `src/buffer.ts`
 - `src/buffer/encoding.ts`
 - `src/text/join.ts`

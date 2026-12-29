@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { test } from "node:test";
 import { command, run, sandbox, write } from "../../support/project.mjs";
 
-const { applications, runApplication } = await import(new URL("../test/applications/run.mjs", import.meta.resolve("@tsonic/host/build")));
+const { applications, runApplication } = await import(new URL("../../../tests/programs/applications/run.mjs", import.meta.resolve("@tsonic/host/build")));
 
 function runProgram(files, inputs) {
     const cwd = sandbox({ "tsonic.json": JSON.stringify({ main: "src/main.ts", targets: ["js"] }) });

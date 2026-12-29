@@ -1,10 +1,10 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import * as api from "@tsonic/rust";
-import { runClient } from "../support/build.mjs";
-import { engine, selected, shared, sourceProject } from "../support/adapter.mjs";
-import { interpreterCases } from "../support/miri.mjs";
-import { groups, runAll } from "../support/join.mjs";
+import { runClient } from "../../support/build.mjs";
+import { engine, selected, shared, sourceProject } from "../../support/adapter.mjs";
+import { interpreterCases } from "../../support/miri.mjs";
+import { groups, runAll } from "../../support/join.mjs";
 
 const { requests } = await shared("comparison/judge.mjs");
 const { calledCases, everyOutput, runCalls } = await shared("runner.mjs");

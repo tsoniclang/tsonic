@@ -1,4 +1,4 @@
-import { targetFramework } from "../libraries/packages/sdk";
+import { targetFramework } from "../reader/packages/sdk";
 import type { Providers } from "./providers";
 import { isFile } from "@command/package/sources";
 import { Output } from "@command/output/output";

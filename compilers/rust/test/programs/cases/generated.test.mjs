@@ -1,6 +1,6 @@
 import test from "node:test";
-import { engine, shared } from "../support/adapter.mjs";
-import { runAll } from "../support/join.mjs";
+import { engine, shared } from "../../support/adapter.mjs";
+import { runAll } from "../../support/join.mjs";
 
 // Each union program contains the full matrix of arm conversions.
 function runUnions(rows) {

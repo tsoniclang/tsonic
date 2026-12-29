@@ -1,10 +1,10 @@
 import { compileClient } from "@tsonic/host/build";
-import { accepted, collect, emitted, prepared } from "../../scripts/project.mjs";
-import { target } from "../../scripts/target.mjs";
-import { store } from "../support/build.mjs";
+import { accepted, collect, emitted, prepared } from "../../../build/project.mjs";
+import { target } from "../../../build/target.mjs";
+import { store } from "../../support/build.mjs";
 
 export function compiler() {
-    return compileClient("test/evaluate/session.ts", {
+    return compileClient("test/output/evaluate/session.ts", {
         contracts: target.contracts, roots: ["src/index.ts"], hostRoots: ["src/index.ts"],
     });
 }

@@ -10,7 +10,7 @@ Product tree:
     src/child_process/bindings.ts     private launch declarations
     src/child_process/bindings-host.js    process and event bindings
     src/child_process/bindings-host.d.ts  handle identity, failure and callback rules
-    contract/cases/child_process/            installed programs
+    ../test/cases/child_process/            installed programs
     test/platform/echo.mjs                    local child fixture copied by test/support/run.mjs
 
 The private options, native and platform modules are listed in tsonic.json. Use the existing stream and event modules directly. Text and byte result names stand for Node's encoding-dependent result types. The wait operation expresses the task for the exit or failure event.
@@ -188,7 +188,7 @@ Use a single typed synchronous spawn result for all sync forms. Preserve stdout 
 - `execFileSync`/`execSync` streaming output and `SpawnSyncResult.output` descriptor array: the synchronous result form is complete owned text or bytes, with no mixed per-descriptor record.
 - `ChildProcess.stdio` and `ChildProcessWithoutNullStreams`/`ChildProcessByStdio` distinct classes: the form has one `ChildProcess` with nullable pipe accessors and no duplicate class aliases.
 
-### Required scenarios for `contract/cases/child_process`
+### Required scenarios for `../test/cases/child_process`
 
 `child-exec-file-text`, `child-exec-file-bytes-output`, `child-exec-file-no-args`, `child-exec-file-options-only`, `child-exec-file-args-quoting`, `child-exec-file-nonzero-exit-code`, `child-exec-file-nonzero-result`, `child-exec-file-missing-error`, `child-exec-file-cwd-missing`, `child-exec-file-env-map`, `child-exec-file-env-inherit`, `child-exec-file-env-nul-error`, `child-exec-file-timeout-signal`, `child-exec-file-maxbuffer-error`, `child-exec-shell-command`, `child-exec-file-no-shell`, `child-shell-path`, `child-shell-empty-disabled`, `child-exec-file-sync-text`, `child-exec-file-sync-bytes`, `child-exec-file-sync-no-args`, `child-exec-file-sync-nonzero-exit-code`, `child-exec-sync-exit-code`, `child-spawn-no-args`, `child-spawn-options-only`, `child-spawn-pipes-stream-read`, `child-spawn-stdin-write-bytes`, `child-spawn-stdin-write-text`, `child-spawn-stdin-end`, `child-spawn-stderr-read`, `child-spawn-nonzero-wait-exit`, `child-spawn-wait-exit`, `child-spawn-wait-start-error`, `child-spawn-exit-event`, `child-spawn-close-event`, `child-spawn-error-event`, `child-spawn-event-subscription-close`, `child-spawn-kill-signal`, `child-spawn-kill-invalid`, `child-spawn-stdin-ignore-null-pipe`, `child-spawn-stdout-ignore-null-pipe`, `child-spawn-stderr-inherit-null-pipe`, `child-spawn-per-stream-choices-invalid`, `child-windows-verbatim-option`, `child-spawn-sync-input-bytes`, `child-spawn-sync-status`, `child-spawn-sync-spawn-error`, `child-spawn-sync-maxbuffer-error`, `child-stdio-close-not-process-wide`, `child-no-import-side-effect`.
 
@@ -224,17 +224,17 @@ limits. Wait explicitly for each expected listener before main returns.
 
 ### Files of child_process
 
-- `contract/cases/child_process/execfile.out`, `contract/cases/child_process/execfile.ts`
-- `contract/cases/child_process/inherited.out`, `contract/cases/child_process/inherited.ts`
-- `contract/cases/child_process/input.out`, `contract/cases/child_process/input.ts`
-- `contract/cases/child_process/duplex.out`, `contract/cases/child_process/duplex.ts`
-- `contract/cases/child_process/missing.out`, `contract/cases/child_process/missing.ts`
-- `contract/cases/child_process/option-values.out`, `contract/cases/child_process/option-values.ts`
-- `contract/cases/child_process/options.out`, `contract/cases/child_process/options.ts`
-- `contract/cases/child_process/overflow.out`, `contract/cases/child_process/overflow.ts`
-- `contract/cases/child_process/overloads.out`, `contract/cases/child_process/overloads.ts`
-- `contract/cases/child_process/spawn.out`, `contract/cases/child_process/spawn.ts`
-- `contract/cases/child_process/sync.out`, `contract/cases/child_process/sync.ts`
+- `../test/cases/child_process/execfile.out`, `../test/cases/child_process/execfile.ts`
+- `../test/cases/child_process/inherited.out`, `../test/cases/child_process/inherited.ts`
+- `../test/cases/child_process/input.out`, `../test/cases/child_process/input.ts`
+- `../test/cases/child_process/duplex.out`, `../test/cases/child_process/duplex.ts`
+- `../test/cases/child_process/missing.out`, `../test/cases/child_process/missing.ts`
+- `../test/cases/child_process/option-values.out`, `../test/cases/child_process/option-values.ts`
+- `../test/cases/child_process/options.out`, `../test/cases/child_process/options.ts`
+- `../test/cases/child_process/overflow.out`, `../test/cases/child_process/overflow.ts`
+- `../test/cases/child_process/overloads.out`, `../test/cases/child_process/overloads.ts`
+- `../test/cases/child_process/spawn.out`, `../test/cases/child_process/spawn.ts`
+- `../test/cases/child_process/sync.out`, `../test/cases/child_process/sync.ts`
 - `src/child_process.ts`
 - `src/child_process/native.ts`
 - `src/child_process/options.ts`

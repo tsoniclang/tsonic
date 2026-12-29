@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { compileClient } from "@tsonic/host/build";
-import { accepted, collect, prepared } from "../../../scripts/project.mjs";
-import { target } from "../../../scripts/target.mjs";
+import { accepted, collect, prepared } from "../../../build/project.mjs";
+import { target } from "../../../build/target.mjs";
 import { run } from "../../support/source.mjs";
 
 const pixel = `class Pixel {

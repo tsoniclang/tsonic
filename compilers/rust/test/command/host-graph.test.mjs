@@ -3,9 +3,9 @@ import { execFileSync } from "node:child_process";
 import { cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { buildCommand } from "../../scripts/bootstrap.mjs";
+import { buildCommand } from "../../build/bootstrap.mjs";
 import test from "node:test";
-import { commandPackage } from "../../scripts/command-package.mjs";
+import { commandPackage } from "../../build/command-package.mjs";
 import { executable, supplyRuntime } from "./cli.mjs";
 
 const json = file => JSON.parse(readFileSync(file, "utf8"));

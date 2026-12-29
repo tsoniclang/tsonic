@@ -172,7 +172,7 @@ with kind(), code() and name(). A native failure with no recognized
 mapping still returns Other. No message parsing, tag reflection,
 registration or dependence on the exception's offer state.
 
-Use the [common interface numbers](../common/LLD-text-and-graphs.md#native-fault-numbers).
+Use the [common interface numbers](../../../common/design/LLD-text-and-graphs.md#native-fault-numbers).
 Only common constructs the nominal HostKind and HostFailure. Preserve
 a Win32Exception's NativeErrorCode verbatim, including zero, and a
 SocketException's code independently of its semantic SocketError.

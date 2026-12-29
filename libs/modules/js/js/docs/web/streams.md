@@ -290,7 +290,7 @@ chunks are byte-only here. Encoding text is done with `TextEncoder` and
 high-water mark. Compression stream formats are limited to the three standard
 names. The `node:zlib` module remains separate.
 
-**Tests.** `contract/cases/streams/` covers locks, independent reader and
+**Tests.** `../test/cases/streams/` covers locks, independent reader and
 pipe branches, transform backpressure, abort, close and compression.
 `test/native/streams/identity.mjs` checks byte identity. `test/native/streams/tee.mjs` checks both consumption orders and
 cancellation and propagation of a source error to both branches at the
@@ -308,14 +308,14 @@ reason, including empty text. Forward that reason unchanged to the pipe.
 
 ### Files of streams
 
-- `contract/cases/streams/release.out`, `contract/cases/streams/release.ts`
-- `contract/cases/streams/backpressure.out`, `contract/cases/streams/backpressure.ts`
-- `contract/cases/streams/branches.out`, `contract/cases/streams/branches.ts`
-- `contract/cases/streams/codec.out`, `contract/cases/streams/codec.ts`
-- `contract/cases/streams/controllers.out`, `contract/cases/streams/controllers.ts`
-- `contract/cases/streams/flush.out`, `contract/cases/streams/flush.ts`
-- `contract/cases/streams/pipe.out`, `contract/cases/streams/pipe.ts`
-- `contract/cases/streams/tee.out`, `contract/cases/streams/tee.ts`
+- `../test/cases/streams/release.out`, `../test/cases/streams/release.ts`
+- `../test/cases/streams/backpressure.out`, `../test/cases/streams/backpressure.ts`
+- `../test/cases/streams/branches.out`, `../test/cases/streams/branches.ts`
+- `../test/cases/streams/codec.out`, `../test/cases/streams/codec.ts`
+- `../test/cases/streams/controllers.out`, `../test/cases/streams/controllers.ts`
+- `../test/cases/streams/flush.out`, `../test/cases/streams/flush.ts`
+- `../test/cases/streams/pipe.out`, `../test/cases/streams/pipe.ts`
+- `../test/cases/streams/tee.out`, `../test/cases/streams/tee.ts`
 - `src/streams/host.js`, `src/streams/host.d.ts`, `src/streams.ts`
 - `src/streams/handles.ts`
 - `src/streams/sequence.ts`

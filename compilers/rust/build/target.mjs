@@ -4,7 +4,7 @@ const root = new URL("..", import.meta.url);
 
 export const target = {
     bootstrap: "sha512-/k8CRiofrOlihJ9TpxLUo8OscfWUnYDb1yuzSTvTWq/aNxQLVeQLLvVfzuDv4QuRqiTg6eDSTboIi6HM6rAT/A==",
-    roots: ["src", "compiler", "scripts"],
+    roots: ["src", "build"],
     instance: "@tsonic/rust",
     ...targetInputs(root),
     target: "src/index.ts",

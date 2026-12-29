@@ -103,8 +103,8 @@ try {
 }
 
 async function checkPublicCalls(clients) {
-    process.env.TSONIC_ROOT ??= resolve(root, "../../tsonic");
-    const reader = process.env.TSONIC_USES ?? resolve(root, "../../tsonic-js/test/support/uses.mjs");
+    process.env.TSONIC_ROOT ??= resolve(root, "../../../compilers/shared");
+    const reader = process.env.TSONIC_USES ?? resolve(root, "../../../compilers/js/test/support/uses.mjs");
     const { collectUses } = await import(pathToFileURL(reader));
     const used = new Set(collectUses(root, clients).filter(row => row.module === "index.ts").map(row => row.start));
     const read = path => readFileSync(join(root, path), "utf8");
@@ -112,7 +112,7 @@ async function checkPublicCalls(clients) {
     const modules = readdirSync(join(root, "src"), { recursive: true })
         .filter(path => path.endsWith(".ts") && !internal.includes(path.slice(0, -3)));
     assert.deepEqual(modules, ["index.ts"], "Check client calls for each public module");
-    const design = read("docs/design.md");
+    const design = read("design/LLD.md");
     const source = read("src/index.ts");
     const declarations = [...source.matchAll(/^export .+/gm)];
     assert.ok(declarations.length, "No public functions found");

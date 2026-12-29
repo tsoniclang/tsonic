@@ -2,12 +2,12 @@ import assert from "node:assert/strict";
 import { mkdir, mkdtemp, readFile, readdir, symlink, writeFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { test } from "node:test";
-import { compilerIndex, loadCompiler } from "../../scripts/load-compiler.mjs";
-import { startText } from "../../scripts/first-command.mjs";
+import { compilerIndex, loadCompiler } from "../../build/load-compiler.mjs";
+import { startText } from "../../build/first-command.mjs";
 import { unicodeError, unicodeSource } from "../support/mappings.mjs";
 import { command as program, installCommand } from "../support/project.mjs";
 
-const shared = path => import(new URL("../test/cases/command/" + path, import.meta.resolve("@tsonic/host/build")));
+const shared = path => import(new URL("../../../cli/command/test/" + path, import.meta.resolve("@tsonic/host/build")));
 const { casesOf, exercise, launch } = await shared("cases.mjs");
 const { treeOf } = await shared("tree.mjs");
 const execute = (path, words, cwd) => launch(process.execPath, [path], cwd, words);

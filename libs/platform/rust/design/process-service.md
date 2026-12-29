@@ -19,4 +19,4 @@ use a process slot for a state that must restore on executor shutdown.
 The file mask lock and the signal table have process lifetime under S4.3.
 Their initialization and use must work from a synchronous service entry.
 The private producer supplies the signal classifier under
-[signal subscriptions](../service/LLD.md#signal-subscriptions).
+[signal subscriptions](../../../service/design/LLD.md#signal-subscriptions).

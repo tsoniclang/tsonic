@@ -33,7 +33,7 @@ copies with `clone()` on the value and text queries as receiver calls.
 Keep checks that depend on a single provider with that provider.
 
 Keep one entry per public js: and node: module in
-[test/modules/features.json](../test/modules/features.json). Use the
+[test/modules/features.json](../../test/modules/features.json). Use the
 same entry, expected result and timeout fields as the feature contracts.
 Stage the entry as src/main.ts in an isolated project with its target's
 matching pair of providers. Run the program with that project as its
@@ -636,7 +636,7 @@ A contract method uses Type.method and a receiver with its actual platform type,
 
 ### Executor and service contracts
 
-The common executor owns slot access, idle accounting and timer registration. The service keeps open resources behind a number and generation. In libs/host one generator reads checked signatures and emits both sides of each eligible Rust crossing, including status and result handling. It never exposes an executor slot or callback. Source demand is required for executor rows too.
+The common executor owns slot access, idle accounting and timer registration. The service keeps open resources behind a number and generation. In tools/bridge one generator reads checked signatures and emits both sides of each eligible Rust crossing, including status and result handling. It never exposes an executor slot or callback. Source demand is required for executor rows too.
 
 ### Caller-owned input buffers
 

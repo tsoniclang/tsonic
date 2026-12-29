@@ -1,4 +1,4 @@
-import { checkDependencies } from "../../../test/architecture/js-dependencies.mjs";
+import { checkDependencies } from "../../../../../test/architecture/js-dependencies.mjs";
 import assert from "node:assert/strict";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";

@@ -1,6 +1,6 @@
 # Cost of the output
 
-Run the [comparison procedure](../../docs/design/lld/08-tests.md#time-against-javascript-written-by-hand)
+Run the [comparison procedure](../../design/lld/08-tests.md#time-against-javascript-written-by-hand)
 after building the frontend and this repository. Each version of each function runs in a fresh process.
 Compare the smallest of fifteen measurements per side. All answers are checked.
 
@@ -26,4 +26,4 @@ node test/cost/compiler.mjs path/to/first/dist/compiler path/to/second/dist/comp
 The default is nine rounds. Alternate which build runs first. Each sample runs in a
 fresh process and writes to a fresh directory. A refusal or failed process stops the run.
 The table gives the median and range for checking, emission, total time through writing,
-and peak resident memory. Historical numbers are in the [measurement log](../../docs/design/measurements.md).
+and peak resident memory. Historical numbers are in the [measurement log](../../design/measurements.md).

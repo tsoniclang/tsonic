@@ -60,14 +60,17 @@ export async function assemble(folder, provider) {
 }
 
 export async function runtimeSources(folder) {
-    const path = join(root,"src/runtime");
+    const path = join(root,"runtime");
     for (const name of (await readdir(path,{recursive:true})).sort()) {
         if (!name.endsWith(".cs")) continue;
         const target = join(folder,name);
         await mkdir(dirname(target),{recursive:true});
         await copyFile(join(path,name),target);
     }
-    await inspector(join(folder,"inspection"));
+    const inspection = join(folder, "inspection");
+    await mkdir(inspection, { recursive: true });
+    await copyFile(join(root, "reader/inspection/Fields.cs"), join(inspection, "Fields.cs"));
+    await inspector(inspection);
 }
 
 // Portable IL. Roslyn and its dependencies come from the selected SDK at run time.

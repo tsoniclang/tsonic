@@ -4,7 +4,7 @@ import { cpSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { buildCommand } from "../../scripts/bootstrap.mjs";
+import { buildCommand } from "../../build/bootstrap.mjs";
 
 let staged;
 export async function executable() {
@@ -33,10 +33,10 @@ export function commandResult(command, cwd, action, status, env = process.env) {
 }
 
 export function supplyRuntime(dir) {
-    const libs = process.env.TSONIC_LIBS ?? fileURLToPath(new URL("../../../libs", import.meta.url));
+    const libs = process.env.TSONIC_LIBS ?? fileURLToPath(new URL("../../../../libs", import.meta.url));
     const packages = join(dir, "node_modules/@tsonic");
     cpSync(join(libs, "common"), join(packages, "common"), { recursive: true });
-    cpSync(join(libs, "platform-rust"), join(packages, "platform-rust"), { recursive: true });
+    cpSync(join(libs, "platform/rust"), join(packages, "platform-rust"), { recursive: true });
     writeFileSync(join(dir, "package.json"), JSON.stringify({ name: "probe", dependencies: {
         "@tsonic/common": "0.3.0", "@tsonic/rust": "0.3.0", "@tsonic/platform-rust": "0.3.0"
     } }));

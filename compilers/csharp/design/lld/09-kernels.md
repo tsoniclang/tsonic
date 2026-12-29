@@ -1,7 +1,7 @@
 # 9. GPU support
 
 Shared part 25 rejects GPU package imports during resolution. For published
-programs apply [shared part 24, Selection](../../../../tsonic/spec/current/lld/24-native-targets.md#2-selection).
+programs apply [shared part 24, Selection](../../../shared/design/lld/24-native-targets.md#2-selection).
 C# has no device provider. Before Supply refuse the first selected demand
 for Placement, DeviceCode or Device with CSHARP_LINK at its origin. For
 `gpu.each(n,step)` this is the host launch. Return no project. Only a

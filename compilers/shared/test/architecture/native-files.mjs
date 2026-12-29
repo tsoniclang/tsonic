@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { existsSync, lstatSync, readdirSync, readFileSync } from "node:fs";
-import { join } from "node:path";
+import { join, relative, resolve } from "node:path";
 
 const source = /\.(?:cs|csx|rs|mojo|🔥|c|h)$/i;
 const forbidden = /\.(?:c|h)$/i;
@@ -27,7 +27,10 @@ function snapshot(root, separate, prefix = "") {
 }
 
 function paths(root, separate) {
-    if (!existsSync(join(root, ".git"))) return snapshot(root, separate);
+    const repository = resolve(import.meta.dirname, "../../../..");
+    const local = relative(repository, root).replaceAll("\\", "/");
+    const component = /^(?:libs(?:\/modules\/(?:js|node)\/(?:js|native))?|compilers\/(?:js|csharp|mojo|rust))$/.test(local);
+    if (!existsSync(join(component ? repository : root, ".git"))) return snapshot(root, separate);
     // Include new files before git add. A tracked file remains visible even if ignored later.
     const files = execFileSync("git", ["ls-files", "-z", "--cached", "--others", "--exclude-standard"],
         { cwd: root, encoding: "utf8", maxBuffer: 16 * 1024 * 1024 });

@@ -1,5 +1,5 @@
 import * as api from "@tsonic/javascript";
-import { accepted, collect, emitted, prepared, providers } from "../../scripts/project.mjs";
+import { accepted, collect, emitted, prepared, providers } from "../../build/project.mjs";
 import { store } from "./build.mjs";
 
 // A single library root. Only declared functions are supplied by the test.

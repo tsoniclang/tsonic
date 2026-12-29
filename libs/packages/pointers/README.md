@@ -62,4 +62,4 @@ Construct a box with its first value followed by the allocator. Use
 `read()` and `write(value)` on the box.
 
 See [the arena client](test/cases/shared.ts), [its allocator](test/arena.ts)
-and the [design](https://github.com/tsoniclang/libs/blob/main/pointers/docs/design.md).
+and the [design](https://github.com/tsoniclang/tsonic/blob/main/libs/packages/pointers/design/LLD.md).

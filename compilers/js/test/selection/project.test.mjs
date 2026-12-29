@@ -3,7 +3,7 @@ import { execFileSync } from "node:child_process";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 import * as api from "@tsonic/javascript";
-import { accepted, collect, emitted, position, prepared } from "../../scripts/project.mjs";
+import { accepted, collect, emitted, position, prepared } from "../../build/project.mjs";
 import { quiet } from "../support/foreign.mjs";
 import { store, texts } from "../support/build.mjs";
 

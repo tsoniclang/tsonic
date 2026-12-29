@@ -6,7 +6,7 @@ import { runClient } from "../support/client.mjs";
 import { environment } from "../support/environment.mjs";
 import { buildCommand, command, folder, runBuilt } from "../support/command.mjs";
 
-const shared = path => import(new URL("../test/cases/command/" + path, import.meta.resolve("@tsonic/host/build")));
+const shared = path => import(new URL("../../../cli/command/test/" + path, import.meta.resolve("@tsonic/host/build")));
 const { checkContract } = await shared("contract.mjs");
 const { launch } = await shared("cases.mjs");
 const invented = await buildCommand("invented", "test/command/main.ts");
@@ -30,7 +30,7 @@ for (const row of shutdown) test("shutdown " + row.name, async () => {
     const at = join(folder, row.name);
     mkdirSync(join(at, "src"), { recursive: true });
     writeFileSync(join(at, "src/main.ts"), row.source);
-    const result = await runClient(at, resolve(process.env.TSONIC_NODE_MOJO_ROOT ?? "../node-mojo"));
+    const result = await runClient(at, resolve(process.env.TSONIC_NODE_MOJO_ROOT ?? "../../libs/modules/node/native"));
     assert.ok(result.ok, result.errors);
     assert.equal(result.code, row.code, result.errors);
     assert.equal(readFileSync(join(at, "trace"), "utf8"), row.trace);

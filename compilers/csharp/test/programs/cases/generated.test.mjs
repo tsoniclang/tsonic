@@ -1,6 +1,6 @@
 import test from "node:test";
-import { adapter, engine } from "../support/adapter.mjs";
-import { joined } from "../support/build.mjs";
+import { adapter, engine } from "../../support/adapter.mjs";
+import { joined } from "../../support/build.mjs";
 import { exitCases } from "./exits.mjs";
 
 const root = new URL("../test/cases/", import.meta.resolve("@tsonic/host/build"));

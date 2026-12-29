@@ -4,7 +4,7 @@ import { join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 
 const root = new URL("../", import.meta.url);
-const writer = resolve(process.argv[2] ?? "../../tsonic-rust");
+const writer = resolve(process.argv[2] ?? "../../compilers/rust");
 const target = targetInputs(pathToFileURL(writer + "/"));
 const reader = targetInputs(root);
 const declarations = await readFile(join(writer, "compiler/target.d.ts"), "utf8");

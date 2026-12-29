@@ -1,6 +1,6 @@
 # Libraries
 
-The installed packages `@tsonic/node-native` and `@tsonic/globals-native` provide `node:` and `js:`. Section 8 covers the common JSON package. This is the implementation plan. The common contract is [part 16](https://github.com/tsoniclang/tsonic/blob/main/spec/current/lld/16-our-libraries.md) of the specification and the scope of [node-js](https://github.com/tsoniclang/node-js/blob/main/docs/scope.md) and [globals-js](https://github.com/tsoniclang/globals-js/blob/main/docs/scope.md).
+The installed packages `@tsonic/node-native` and `@tsonic/globals-native` provide `node:` and `js:`. Section 8 covers the common JSON package. This is the implementation plan. The common contract is [part 16](https://github.com/tsoniclang/tsonic/blob/main/compilers/shared/design/lld/16-our-libraries.md) of the specification and the scope of [node-js](https://github.com/tsoniclang/tsonic/blob/main/libs/modules/node/js/docs/scope.md) and [globals-js](https://github.com/tsoniclang/tsonic/blob/main/libs/modules/js/js/docs/scope.md).
 
 The crate comparisons in sections 3 and 4 describe candidate implementations.
 The manifests in section 2 identify the dependencies used by an installation.
@@ -38,8 +38,8 @@ command and its shutdown clients use these Cargo dependencies.
 
 Use `cargo generate-lockfile --offline` with a prepared cache, then
 `cargo build --offline --locked`. The native command also needs the
-inspection dependencies in `scripts/native-command.mjs`. Part 6 of the
-[design](design/lld/06-libraries.md#8-native-files) specifies explicit
+inspection dependencies in `build/native-command.mjs`. Part 6 of the
+[design](../design/lld/06-libraries.md#8-native-files) specifies explicit
 imports and linkage. RUST_LINK identifies a missing or mismatched path.
 
 Preserve the import paths of public modules and submodules such as
@@ -48,7 +48,7 @@ the limit of 20 units per folder. Internal helpers count toward it.
 
 ## 3. The loop
 
-Our loop runs the tasks of a thread and waits for descriptors, times and signals from other threads ([part 5](design/lld/05-tasks-and-threads.md#5-the-loop-of-a-thread)). What a crate must have:
+Our loop runs the tasks of a thread and waits for descriptors, times and signals from other threads ([part 5](../design/lld/05-tasks-and-threads.md#5-the-calling-executor)). What a crate must have:
 
 | Kind of crate | Can our loop drive it? |
 | --- | --- |
@@ -146,7 +146,7 @@ the documented variation in their final digits. Keep strict language
 UTF-8 separate from a decoder that calls for replacement characters.
 No JavaScript value representation is needed.
 
-**JSON.** Package the same `@tsonic/json` sources from `libs/json` for
+**JSON.** Package the same `@tsonic/json` sources from `libs/packages/json` for
 Rust. Set `name` to `@tsonic/json` in the installed Tsonic manifest and
 include `rust` in its targets. The npm package includes the five files, the manifest and the license. It needs no Cargo entry, 
 native declarations, JSON intrinsic or Rust serialization dependency.

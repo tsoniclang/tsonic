@@ -14,7 +14,7 @@ if (platformCheck) {
     const stage = await mkdtemp(resolve(".temp/catalog-"));
     const cwd = join(stage, "command");
     const runtime = join(stage, "runtime");
-    await assemble(cwd, dependency("node-csharp", "node-csharp"));
+    await assemble(cwd, dependency("node-csharp", "libs/modules/node/native"));
     await runtimeSources(runtime);
     const env = { ...process.env, TSONIC_CSHARP_RUNTIME: runtime };
     for (const [command, ...args] of [

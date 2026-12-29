@@ -9,7 +9,7 @@ for the Mojo target. Never accept a historical binding as a request.
 
 ## 2. Scalar math
 
-[Public values §2](../common/LLD-public-values.md#2-jsmath) supplies
+[Public values §2](../../../common/design/LLD-public-values.md#2-jsmath) supplies
 the caller. Use the corresponding float64 functions from the installed
 std.math in src/math.ts. For atan2 preserve the argument order y, x.
 One scalar result is returned without retention or a callback. Preserve
@@ -162,7 +162,7 @@ boundary, including a failing host observation.
 ## 6. Addresses
 
 Use the single opaque `Pointer<T extends Plain>` of
-[the pointer package](../pointers/docs/design.md#3-machine-operations)
+[the pointer package](../../../packages/pointers/design/LLD.md#3-machine-operations)
 for the range bindings and machine operations. Identify
 the type by the checked `pointer.Pointer` runtime role. Keep the
 receiver a read input. Copy the address with identity, without a loan,

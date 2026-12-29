@@ -70,10 +70,10 @@ export function createProducer(directory) {
         if (!path.startsWith("consumer/")) continue;
         const file = join(directory, path);
         mkdirSync(dirname(file), { recursive: true });
-        copyFileSync(join(import.meta.dirname, "../platform-rust", path), file, constants.COPYFILE_EXCL);
+        copyFileSync(join(import.meta.dirname, "../../platform/rust", path), file, constants.COPYFILE_EXCL);
     }
     for (const path of ["package.json", "Cargo.toml", "Cargo.lock"]) {
-        copyFileSync(join(import.meta.dirname, "producer", path), join(directory, path), constants.COPYFILE_EXCL);
+        copyFileSync(join(import.meta.dirname, "../producer", path), join(directory, path), constants.COPYFILE_EXCL);
     }
     for (const [path, names] of Object.entries(roots)) {
         const module = path.slice("src/".length, -".ts".length);

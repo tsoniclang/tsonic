@@ -4,7 +4,7 @@ import { dirname, join, resolve } from "node:path";
 import test from "node:test";
 import { runMojo, scratch } from "../support/build.mjs";
 import { compileClient } from "@tsonic/host/build";
-import { target } from "../../scripts/target.mjs";
+import { target } from "../../build/target.mjs";
 
 const { limits } = await import(new URL("../test/cases/read.mjs", import.meta.resolve("@tsonic/host/build")));
 const api = await compileClient("test/selection/machine.ts", {

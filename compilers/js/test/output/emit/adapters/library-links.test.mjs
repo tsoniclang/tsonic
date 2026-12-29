@@ -4,12 +4,12 @@ import { join } from "node:path";
 import test from "node:test";
 import { pathToFileURL } from "node:url";
 import * as api from "@tsonic/javascript";
-import { accepted, collect, emitted, position, prepared, write } from "../../../../scripts/project.mjs";
+import { accepted, collect, emitted, position, prepared, write } from "../../../../build/project.mjs";
 import { built } from "../../../support/packages.mjs";
 import { exercise, sandbox } from "../../../support/project.mjs";
 import { lent, quiet } from "../../../support/foreign.mjs";
-import { Carrier } from "../../../libraries/carry.mjs";
-import { fields, folder, host, installed, members, needed, packages, wanted } from "../../../libraries/projects.mjs";
+import { Carrier } from "../../../reader/carry.mjs";
+import { fields, folder, host, installed, members, needed, packages, wanted } from "../../../reader/projects.mjs";
 
 const settle = async task => {
     try { return { ok: true, value: await task }; }

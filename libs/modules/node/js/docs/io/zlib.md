@@ -152,13 +152,13 @@ across concatenated frames and skips skippable frames.
 
 ### Files of zlib
 
-- `contract/cases/zlib/modes.out`, `contract/cases/zlib/modes.ts`
-- `contract/cases/zlib/chunk-size.out`, `contract/cases/zlib/chunk-size.ts`
-- `contract/cases/zlib/codecs.out`, `contract/cases/zlib/codecs.ts`
-- `contract/cases/zlib/dictionary.out`, `contract/cases/zlib/dictionary.ts`
-- `contract/cases/zlib/parameters.out`, `contract/cases/zlib/parameters.ts`
-- `contract/cases/zlib/pipeline.out`, `contract/cases/zlib/pipeline.ts`
-- `contract/cases/zlib/trailing.out`, `contract/cases/zlib/trailing.ts`
-- `contract/cases/zlib/tasks.out`, `contract/cases/zlib/tasks.ts`
+- `../test/cases/zlib/modes.out`, `../test/cases/zlib/modes.ts`
+- `../test/cases/zlib/chunk-size.out`, `../test/cases/zlib/chunk-size.ts`
+- `../test/cases/zlib/codecs.out`, `../test/cases/zlib/codecs.ts`
+- `../test/cases/zlib/dictionary.out`, `../test/cases/zlib/dictionary.ts`
+- `../test/cases/zlib/parameters.out`, `../test/cases/zlib/parameters.ts`
+- `../test/cases/zlib/pipeline.out`, `../test/cases/zlib/pipeline.ts`
+- `../test/cases/zlib/trailing.out`, `../test/cases/zlib/trailing.ts`
+- `../test/cases/zlib/tasks.out`, `../test/cases/zlib/tasks.ts`
 - `src/zlib.ts`, `src/zlib/options.ts`
 - `src/zlib/native.ts`, `src/zlib/native-host.js`, `src/zlib/native-host.d.ts`

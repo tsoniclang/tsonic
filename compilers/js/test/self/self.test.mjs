@@ -2,11 +2,11 @@ import assert from "node:assert/strict";
 import { mkdir, mkdtemp, readFile, readdir, readlink, rename, writeFile } from "node:fs/promises";
 import { join, relative, resolve } from "node:path";
 import { test } from "node:test";
-import { commandPackage } from "../../scripts/command-package.mjs";
-import { startText } from "../../scripts/first-command.mjs";
+import { commandPackage } from "../../build/command-package.mjs";
+import { startText } from "../../build/first-command.mjs";
 import { command } from "../support/project.mjs";
 
-const shared = path => import(new URL("../test/cases/command/" + path, import.meta.resolve("@tsonic/host/build")));
+const shared = path => import(new URL("../../../cli/command/test/" + path, import.meta.resolve("@tsonic/host/build")));
 const { launch } = await shared("cases.mjs");
 const { treeOf } = await shared("tree.mjs");
 

@@ -8,11 +8,11 @@ or macOS 13.5 or later on Apple silicon. The launcher uses Node 26 from 26.13.1.
 
 | Package | JavaScript | Mojo | C# | Rust |
 | --- | --- | --- | --- | --- |
-| [Typed JSON](json/README.md) · `@tsonic/json` | Yes | Yes | Yes | Yes |
-| [Unfilled storage](memory/README.md) · `@tsonic/memory` | Yes | Yes | Yes | Yes |
-| [CPU vectors and masks](simd/README.md) · `@tsonic/simd` | One element at a time | Yes | Yes | Yes |
-| [Raw pointers and allocators](pointers/README.md) · `@tsonic/pointers` | No | Yes | Yes | Yes |
-| [GPU kernels](gpu/README.md) · `@tsonic/gpu` | Checks kernels, reports no devices | Runs on compatible Linux hardware | No | No |
+| [Typed JSON](packages/json/README.md) · `@tsonic/json` | Yes | Yes | Yes | Yes |
+| [Unfilled storage](packages/memory/README.md) · `@tsonic/memory` | Yes | Yes | Yes | Yes |
+| [CPU vectors and masks](packages/simd/README.md) · `@tsonic/simd` | One element at a time | Yes | Yes | Yes |
+| [Raw pointers and allocators](packages/pointers/README.md) · `@tsonic/pointers` | No | Yes | Yes | Yes |
+| [GPU kernels](packages/gpu/README.md) · `@tsonic/gpu` | Checks kernels, reports no devices | Runs on compatible Linux hardware | No | No |
 
 Each README gives the [target-specific setup](https://github.com/tsoniclang/tsonic/blob/main/docs/handbook/reference/targets.md#which-features-can-i-use). For packages
 with native files, reference the installed project from the [C# application](https://github.com/tsoniclang/tsonic/blob/main/docs/handbook/csharp/libraries.md)

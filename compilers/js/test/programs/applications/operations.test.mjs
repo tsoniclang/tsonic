@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
 import { before, test } from "node:test";
 import { compileClient } from "@tsonic/host/build";
-import { target } from "../../../scripts/target.mjs";
-import { prepared } from "../../../scripts/project.mjs";
+import { target } from "../../../build/target.mjs";
+import { prepared } from "../../../build/project.mjs";
 import { store } from "../../support/build.mjs";
 
 let api;

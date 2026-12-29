@@ -1,8 +1,8 @@
 # Machine operations
 
-[Shared writer contract](../../../../tsonic/spec/current/lld/program/writers.md)
-and [machine actions](../../../../tsonic/spec/current/lld/program/checked-program.md#steps-of-built-in-calls)
-define the inputs. Use [shared part 26](../../../../tsonic/spec/current/lld/26-public-contracts.md)
+[Shared writer contract](../../../shared/design/lld/program/writers.md)
+and [machine actions](../../../shared/design/lld/program/checked-program.md#steps-of-built-in-calls)
+define the inputs. Use [shared part 26](../../../shared/design/lld/26-public-contracts.md)
 for operand, access and lifetime contracts. The shared checker publishes
 one `MachineTarget` with a typed action, closed type and optional view.
 Only whole-place exchange can have a view.

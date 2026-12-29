@@ -1,6 +1,6 @@
 # High-level design
 
-[Part 0](https://github.com/tsoniclang/tsonic/blob/31840d91e/spec/current/lld/program/checked-program.md) defines program meaning. [Part 24](https://github.com/tsoniclang/tsonic/blob/31840d91e/spec/current/lld/24-native-targets.md) defines the writer's queries. Parts 1–9 below are local.
+[Part 0](https://github.com/tsoniclang/tsonic/blob/main/compilers/shared/design/lld/program/checked-program.md) defines program meaning. [Part 24](https://github.com/tsoniclang/tsonic/blob/main/compilers/shared/design/lld/24-native-targets.md) defines the writer's queries. Parts 1–9 below are local.
 
 ## 1. Task
 
@@ -53,7 +53,7 @@ The command, library API and manifest share that single native index.
 | text | `src/printer` | the text of each module | [1](lld/01-output.md#5-printer) |
 | the order of the steps, root file, manifest | `src/project` | the files | [1](lld/01-output.md#9-files-of-a-build) |
 | the crate `tsonic_runtime` | `runtime` | | [1](lld/01-output.md#7-runtime) |
-| reading crates | `libraries` | descriptions and links | [6](lld/06-libraries.md) |
+| reading crates | `reader` | descriptions and links | [6](lld/06-libraries.md) |
 | the command line | `command` | | [7](lld/07-command.md) |
 
 The [tests](lld/08-tests.md) are part 8. [Part 9](lld/09-kernels.md) covers refusal of GPU execution.
@@ -130,7 +130,7 @@ Report the first unavailable use with its reason, remedy and part 0 `site` and `
 
 | Code | When | Owner |
 | --- | --- | --- |
-| RUST_LINK | unavailable native capability, missing or ambiguous provider, unsupported launch, field, trait, lifetime or failure contract | `libraries/native`, `selection/links` |
+| RUST_LINK | unavailable native capability, missing or ambiguous provider, unsupported launch, field, trait, lifetime or failure contract | `reader/native`, `selection/links` |
 | RUST_EXPORT | selection issue with its shared reason and position, or incompatible fixed public names | selection/exports |
 | RUST_VERSION | a required Rust tool is missing or too old, a declared version is incompatible, a signature format is unknown, the package has another edition than 2024, or `tsonic_runtime` has another version than the command | `command/describe` |
 | RUST_ATTRIBUTE | unsupported marker, layout requirement or C boundary | `layout/attributes`, `emit/routine` |

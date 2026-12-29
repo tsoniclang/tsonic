@@ -23,7 +23,7 @@
       base64.md            Latin-1 and Base64
       number.md            numeric parsing and predicates
 
-The [module map](../design.md#2-module-map) assigns the files to these
+The [module map](../../design/LLD.md#2-module-map) assigns the files to these
 subjects. The full paths appear in each module's part.
 
 Native files are thin Node/JS bridges for platform operations that existing
@@ -83,7 +83,7 @@ and native 64-bit integers are bigint.
   cancellation method or abort signal. A fetch body keeps a cancellation
   guard until it transfers ownership or the last owner releases the guard.
   See [fetch](fetch.md) for body ownership.
-- See [the native table](../design.md#8-javascript-implementation-boundary) for Promises, byte views, iterables and closing.
+- See [the native table](../../design/LLD.md#8-javascript-implementation-boundary) for Promises, byte views, iterables and closing.
 
 ## Native globals and DOM-only names
 
@@ -120,11 +120,11 @@ and reason travel in the `Error` message prefix.
 
 ## Test requirements
 
-`test/support/run.mjs` discovers grouped clients under `contract/cases` and generates
+`test/support/run.mjs` discovers grouped clients under `../test/cases` and generates
 `url/platform.ts` and `date/zone.ts`. The JavaScript runner
 also generates `javascript/date-zone.ts`. Module pages identify installed clients and list required
 scenarios. An item in a test plan alone does not establish coverage. Section 6
-of [the design](../design.md) describes the checks on both targets.
+of [the design](../../design/LLD.md) describes the checks on both targets.
 
 ## Language prerequisites
 
@@ -139,7 +139,7 @@ of [the design](../design.md) describes the checks on both targets.
 ## Global forms not included
 
 - JSON and regular expressions stay language/library matters as fixed by
-  `docs/design.md`.
+  `design/LLD.md`.
 - No `eval`, `Function`, `Proxy`, `Reflect`, prototype mutation or global
   object mutation.
 - No untyped `Unknown` or open record arguments.

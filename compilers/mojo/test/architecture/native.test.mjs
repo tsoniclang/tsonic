@@ -26,11 +26,18 @@ test("only core can admit a handwritten native file, including test inputs", () 
     const remaining = table(readFileSync(held, "utf8"));
     const approved = table(readFileSync(approval, "utf8"));
     checkNativeFiles(process.cwd(), approved, remaining);
-    if (!existsSync(".git")) return;
+    if (!existsSync("../../.git")) return;
     // Check uncommitted changes as well as the last change to the list.
     const git = (...args) => execFileSync("git", args, { encoding: "utf8" });
     const revisions = git("log", "-2", "--format=%H", "--", held).trim().split("\n").filter(Boolean);
-    for (const revision of revisions) subset(remaining, table(git("show", revision + ":" + held)));
+    for (const revision of revisions) {
+        const prior = table(git("show", revision + ":./" + held));
+        // The move preserved each frozen file and digest. Only its name in the old table differs.
+        const rows = prior.map(([path, lines, digest]) => [
+            path.replace(/^src\/runtime\//, "runtime/").replace(/^(test\/)?libraries\//, "$1reader/"), lines, digest,
+        ]);
+        subset(remaining, rows);
+    }
 });
 
 test("a replacement entry can disappear but cannot change or come back", () => {

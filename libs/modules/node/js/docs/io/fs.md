@@ -227,7 +227,7 @@ path, and preservation of a dangling link by the task form.
 
 The portable entry `src/fs/streams.ts` checks UTF-8, orders the range
 and supplies default flags. Require a positive read high-water mark
-as specified in [section 4](../design.md#4-how-the-form-differs-from-node).
+as specified in [section 4](../../design/LLD.md#4-how-the-form-differs-from-node).
 A write mark of zero is valid. It passes the path, flags and options to
 `src/fs/stream-open.ts`. There, apply JavaScript bounds from
 `src/fs/from-node.ts` and build the options for `stream-open-host.js`.
@@ -276,7 +276,7 @@ src/fs/stream-open.ts, src/fs/stream-open-host.js, src/fs/stream-open-host.d.ts
 src/fs/handles.ts, src/fs/handles-host.js, src/fs/handles-host.d.ts
 ```
 
-The installed clients under `contract/cases/fs/` include `handles/handle.ts`,
+The installed clients under `../test/cases/fs/` include `handles/handle.ts`,
 `handles/sync.ts`, `handles/options.ts`, `streams.ts` and `watch.ts`.
 The directory-defaults case checks omitted options and an empty iterator.
 The handles/zero case checks empty reads and writes and wrong-direction I/O.
@@ -354,7 +354,7 @@ These are the task forms of the same `node:fs` operations, with the same behavio
 
 **Omissions.** Numeric descriptors expose process-private host identities. The public handle keeps them private. A callback version of each task would duplicate its completion channel.
 
-The installed clients under `contract/cases/fs/promises/` are `bytes.ts`,
+The installed clients under `../test/cases/fs/promises/` are `bytes.ts`,
 `directories.ts`, `folders.ts`, `missing.ts`, `operations.ts`, `text.ts` and
 `watch.ts`. The operations case compares file and tree copy decisions,
 link targets, timestamp preservation, read and write access and recursive
@@ -375,7 +375,7 @@ transfers ownership without exposing a platform object.
 Check directory and junction link kinds, invalid kinds, incompatible copy
 flags, default glob exclusions, an explicitly auto-closing stream,
 nonfinite times and an invalid path when opening a stream.
-Use a named pipe in `contract/cases/fs/streams.ts` to check that an
+Use a named pipe in `../test/cases/fs/streams.ts` to check that an
 inclusive end of zero reads just one byte and that an explicit start
 of zero fails with `ESPIPE` on both reads and writes.
 
@@ -395,42 +395,42 @@ underlying iterator. Convert names and entry flags in Tsonic.
 
 ### Files of fs
 
-- `contract/cases/fs/promises/options.out`, `contract/cases/fs/promises/options.ts`
-- `contract/cases/fs/append.out`, `contract/cases/fs/append.ts`
-- `contract/cases/fs/link-kinds.out`, `contract/cases/fs/link-kinds.ts`
-- `contract/cases/fs/bytes.out`, `contract/cases/fs/bytes.ts`
-- `contract/cases/fs/empty.out`, `contract/cases/fs/empty.ts`
-- `contract/cases/fs/errors/copy-over.out`, `contract/cases/fs/errors/copy-over.ts`
-- `contract/cases/fs/errors/exists-already.out`, `contract/cases/fs/errors/exists-already.ts`
-- `contract/cases/fs/errors/mkdir-missing-parent.out`, `contract/cases/fs/errors/mkdir-missing-parent.ts`
-- `contract/cases/fs/errors/not-empty.out`, `contract/cases/fs/errors/not-empty.ts`
-- `contract/cases/fs/errors/read-missing.out`, `contract/cases/fs/errors/read-missing.ts`
-- `contract/cases/fs/errors/rm-missing.out`, `contract/cases/fs/errors/rm-missing.ts`
-- `contract/cases/fs/errors/symlink-missing.out`, `contract/cases/fs/errors/symlink-missing.ts`
-- `contract/cases/fs/errors/wrong-encoding.out`, `contract/cases/fs/errors/wrong-encoding.ts`
-- `contract/cases/fs/handles/zero.out`, `contract/cases/fs/handles/zero.ts`
-- `contract/cases/fs/handles/close.out`, `contract/cases/fs/handles/close.ts`
-- `contract/cases/fs/handles/handle.out`, `contract/cases/fs/handles/handle.ts`
-- `contract/cases/fs/handles/options.out`, `contract/cases/fs/handles/options.ts`
-- `contract/cases/fs/handles/sync.out`, `contract/cases/fs/handles/sync.ts`
-- `contract/cases/fs/nested-folders.out`, `contract/cases/fs/nested-folders.ts`
-- `contract/cases/fs/directory-defaults.out`, `contract/cases/fs/directory-defaults.ts`
-- `contract/cases/fs/option-values.out`, `contract/cases/fs/option-values.ts`
-- `contract/cases/fs/promises/bytes.out`, `contract/cases/fs/promises/bytes.ts`
-- `contract/cases/fs/promises/directories.out`, `contract/cases/fs/promises/directories.ts`
-- `contract/cases/fs/promises/folders.out`, `contract/cases/fs/promises/folders.ts`
-- `contract/cases/fs/promises/missing.out`, `contract/cases/fs/promises/missing.ts`
-- `contract/cases/fs/promises/operations.out`, `contract/cases/fs/promises/operations.ts`
-- `contract/cases/fs/promises/text.out`, `contract/cases/fs/promises/text.ts`
-- `contract/cases/fs/promises/watch.out`, `contract/cases/fs/promises/watch.ts`
-- `contract/cases/fs/rename.out`, `contract/cases/fs/rename.ts`
-- `contract/cases/fs/stat-everywhere.out`, `contract/cases/fs/stat-everywhere.ts`
-- `contract/cases/fs/stats.out`, `contract/cases/fs/stats.ts`
-- `contract/cases/fs/streams.out`, `contract/cases/fs/streams.ts`
-- `contract/cases/fs/symlink-stat.out`, `contract/cases/fs/symlink-stat.ts`
-- `contract/cases/fs/text-utf8.out`, `contract/cases/fs/text-utf8.ts`
-- `contract/cases/fs/recursive-watch.out`, `contract/cases/fs/recursive-watch.ts`
-- `contract/cases/fs/watch.out`, `contract/cases/fs/watch.ts`
+- `../test/cases/fs/promises/options.out`, `../test/cases/fs/promises/options.ts`
+- `../test/cases/fs/append.out`, `../test/cases/fs/append.ts`
+- `../test/cases/fs/link-kinds.out`, `../test/cases/fs/link-kinds.ts`
+- `../test/cases/fs/bytes.out`, `../test/cases/fs/bytes.ts`
+- `../test/cases/fs/empty.out`, `../test/cases/fs/empty.ts`
+- `../test/cases/fs/errors/copy-over.out`, `../test/cases/fs/errors/copy-over.ts`
+- `../test/cases/fs/errors/exists-already.out`, `../test/cases/fs/errors/exists-already.ts`
+- `../test/cases/fs/errors/mkdir-missing-parent.out`, `../test/cases/fs/errors/mkdir-missing-parent.ts`
+- `../test/cases/fs/errors/not-empty.out`, `../test/cases/fs/errors/not-empty.ts`
+- `../test/cases/fs/errors/read-missing.out`, `../test/cases/fs/errors/read-missing.ts`
+- `../test/cases/fs/errors/rm-missing.out`, `../test/cases/fs/errors/rm-missing.ts`
+- `../test/cases/fs/errors/symlink-missing.out`, `../test/cases/fs/errors/symlink-missing.ts`
+- `../test/cases/fs/errors/wrong-encoding.out`, `../test/cases/fs/errors/wrong-encoding.ts`
+- `../test/cases/fs/handles/zero.out`, `../test/cases/fs/handles/zero.ts`
+- `../test/cases/fs/handles/close.out`, `../test/cases/fs/handles/close.ts`
+- `../test/cases/fs/handles/handle.out`, `../test/cases/fs/handles/handle.ts`
+- `../test/cases/fs/handles/options.out`, `../test/cases/fs/handles/options.ts`
+- `../test/cases/fs/handles/sync.out`, `../test/cases/fs/handles/sync.ts`
+- `../test/cases/fs/nested-folders.out`, `../test/cases/fs/nested-folders.ts`
+- `../test/cases/fs/directory-defaults.out`, `../test/cases/fs/directory-defaults.ts`
+- `../test/cases/fs/option-values.out`, `../test/cases/fs/option-values.ts`
+- `../test/cases/fs/promises/bytes.out`, `../test/cases/fs/promises/bytes.ts`
+- `../test/cases/fs/promises/directories.out`, `../test/cases/fs/promises/directories.ts`
+- `../test/cases/fs/promises/folders.out`, `../test/cases/fs/promises/folders.ts`
+- `../test/cases/fs/promises/missing.out`, `../test/cases/fs/promises/missing.ts`
+- `../test/cases/fs/promises/operations.out`, `../test/cases/fs/promises/operations.ts`
+- `../test/cases/fs/promises/text.out`, `../test/cases/fs/promises/text.ts`
+- `../test/cases/fs/promises/watch.out`, `../test/cases/fs/promises/watch.ts`
+- `../test/cases/fs/rename.out`, `../test/cases/fs/rename.ts`
+- `../test/cases/fs/stat-everywhere.out`, `../test/cases/fs/stat-everywhere.ts`
+- `../test/cases/fs/stats.out`, `../test/cases/fs/stats.ts`
+- `../test/cases/fs/streams.out`, `../test/cases/fs/streams.ts`
+- `../test/cases/fs/symlink-stat.out`, `../test/cases/fs/symlink-stat.ts`
+- `../test/cases/fs/text-utf8.out`, `../test/cases/fs/text-utf8.ts`
+- `../test/cases/fs/recursive-watch.out`, `../test/cases/fs/recursive-watch.ts`
+- `../test/cases/fs/watch.out`, `../test/cases/fs/watch.ts`
 - `src/fs/host.js`, `src/fs/host.d.ts`, `src/fs.ts`
 - `src/fs/from-node.ts`
 - `src/fs/handles-host.js`, `src/fs/handles-host.d.ts`, `src/fs/handles.ts`

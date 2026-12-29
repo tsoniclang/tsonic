@@ -8,7 +8,7 @@
   },
   "files": [
     "dist",
-    "scripts",
+    "build",
     "src"
   ],
   "exports": {
@@ -18,12 +18,12 @@
     }
   },
   "scripts": {
-    "build": "node scripts/build.mjs",
-    "test": "npm run build && node --test --test-concurrency=1 \"test/*/*.test.mjs\""
+    "build": "node build/build.mjs",
+    "test": "npm run build && node --test --test-concurrency=1 \"test/**/*.test.mjs\""
   },
   "devDependencies": {
-    "@tsonic/host": "file:../tsonic",
-    "@tsonic/javascript": "file:../tsonic-js",
-    "@tsonic/node-js": "file:../node-js"
+    "@tsonic/host": "file:../shared",
+    "@tsonic/javascript": "file:../js",
+    "@tsonic/node-js": "file:../../libs/modules/node/js"
   }
 }

@@ -7,7 +7,7 @@ checks kernel reach, captures, static function inputs, Plain, barriers and
 device effects. The target emits the selected instances. A device function
 never owns host storage and never unwinds. This package owns the device
 operations, all feature and launch checks, queue order and resource lifetime.
-The [kernel side](kernel.md) describes the operations of a thread.
+The [kernel side](../docs/kernel.md) describes the operations of a thread.
 
 Vector clients depend on `@tsonic/simd` directly. The host and kernel use the same declarations.
 The npm package installs `src`, `tsonic.json` and `pixi.toml`. Both targets
@@ -569,7 +569,7 @@ for Mojo and check its version.
 `test/support/run.mjs` builds against the installed package and checks
 status, result and diagnostic. `test/support/structure.mjs` checks file
 ownership, limits, import edges and public roots. It reads TypeScript
-from TSONIC_ROOT (default ../../tsonic from the package root).
+from TSONIC_ROOT (default ../../../compilers/shared from the package root).
 `test/support/mojo.mjs` is the unchanged globals-js helper for Mojo
 structure checks. Clients in test/host, test/kernel and test/algorithms build for both
 targets except those marked `.mojo.ts`. Only Mojo permits dropping an

@@ -57,8 +57,8 @@ export function ifError(error: string | null): void;
 
 ### Tests
 
-The installed clients are `contract/cases/assert/synchronous.ts`, `contract/cases/assert/overloads.ts` and
-`contract/cases/assert/rejections.ts`. Required checks include the following.
+The installed clients are `../test/cases/assert/synchronous.ts`, `../test/cases/assert/overloads.ts` and
+`../test/cases/assert/rejections.ts`. Required checks include the following.
 
 - Exercise true and false assertions, supplied, empty and null messages,
   generated text, the error code prefix, `fail` and both `ifError` paths.
@@ -75,7 +75,7 @@ The installed clients are `contract/cases/assert/synchronous.ts`, `contract/case
 
 ### Files of assert
 
-- `contract/cases/assert/overloads.out`, `contract/cases/assert/overloads.ts`
-- `contract/cases/assert/rejections.out`, `contract/cases/assert/rejections.ts`
-- `contract/cases/assert/synchronous.out`, `contract/cases/assert/synchronous.ts`
+- `../test/cases/assert/overloads.out`, `../test/cases/assert/overloads.ts`
+- `../test/cases/assert/rejections.out`, `../test/cases/assert/rejections.ts`
+- `../test/cases/assert/synchronous.out`, `../test/cases/assert/synchronous.ts`
 - `src/assert.ts`

@@ -17,12 +17,12 @@ provider use at its site.
 
 | File | Responsibility |
 | --- | --- |
-| libraries/package.mjs, find.mjs | Resolve names, declaration paths, executable files and formats. |
-| libraries/program.mjs | Bind names and exports across declaration files. |
-| libraries/homes.mjs | Identify packages, modules and declared types. |
-| libraries/forms.mjs, inputs.mjs | Read a written type and the arguments of a single signature. |
-| libraries/origins.mjs | Give origins and ownership to callable values. |
-| libraries/describe.mjs | Produce the requested declarations, facts, omissions and links. |
+| reader/package.mjs, find.mjs | Resolve names, declaration paths, executable files and formats. |
+| reader/program.mjs | Bind names and exports across declaration files. |
+| reader/homes.mjs | Identify packages, modules and declared types. |
+| reader/forms.mjs, inputs.mjs | Read a written type and the arguments of a single signature. |
+| reader/origins.mjs | Give origins and ownership to callable values. |
+| reader/describe.mjs | Produce the requested declarations, facts, omissions and links. |
 
 | File | Owns | Excludes |
 | --- | --- | --- |
@@ -31,7 +31,7 @@ provider use at its site.
 | selection/native | the conversions of a native file, from the types of the program ([section 8](#values-of-a-native-file)) | what a conversion does |
 | emit/adapters/library | the function of a module for a function of a library: conversions, the call, the error ([section 7](#7-links-and-calls)) | which link a function has |
 | emit/adapters/convert | a value on its way into a library or out of it ([section 7](#7-links-and-calls)) | the call: `emit/adapters/library` |
-| src/runtime/async/library.mjs | foreign text and failure capture, promise and iterator adapters | package data layout |
+| runtime/async/library.mjs | foreign text and failure capture, promise and iterator adapters | package data layout |
 
 `libraries` imports nothing from `src`, and `src` nothing from it. `command/reader.mjs` is the only file of the command that uses the reader. It loads it when a program has a name for npm, because loading TypeScript takes about 0.2 seconds.
 
@@ -39,7 +39,7 @@ provider use at its site.
 
 1. A short built-in name such as `fs` denotes Node itself. Read the importing package's [local declarations](#local-node-declarations). The name `node:fs` belongs to the library with the prefix `node:`. Look it up by rule 2.
 2. Any other installed name is looked up as Node does for an `import`, from the folder of the package that asks: once for the file with the types, and once for the file that Node loads. `exports` can name different types for `import` and `require`, and `typesVersions` other ones for a version of TypeScript. The source that asks is a module, so the types for `import` count. The second file is not run. Its format is that of its ending, else the `type` of its package, else whether it has the syntax of a module.
-    If nothing is found, the answer says that no installed package provides the name, and which name a package has to declare for it: the part up to the first `:`, else the name of the package on npm. The text is the same for every name. The reader knows no library in Tsonic, also none of ours, because anybody can provide a name such as `sample:clock` ([part 13 of the design of the language](../../../../tsonic/spec/current/lld/13-modules.md), section 6). The handbook says which package to install.
+    If nothing is found, the answer says that no installed package provides the name, and which name a package has to declare for it: the part up to the first `:`, else the name of the package on npm. The text is the same for every name. The reader knows no library in Tsonic, also none of ours, because anybody can provide a name such as `sample:clock` ([part 13 of the design of the language](../../../shared/design/lld/13-modules.md), section 6). The handbook says which package to install.
 3. **Identity:** the name, the version, and the place of the package relative to the folder of the application. Resolve both folders to real paths before computing the relative path. So two copies of one version are two libraries, and the ids do not contain a path of the computer.
 4. **The types of Node in a package.** A package must supply the names used by its declarations. Resolve host imports within the declaring package. A missing global type remains unresolved. Never inject all Node names into the project.
 5. **Content:** a digest of `package.json` and of all files with types of this package that were read. `contentOf(origin)` computes it again from the disk, so that the command sees whether a package was changed after it was described.
@@ -176,7 +176,7 @@ For the second one the reader gives the folder of each described package and the
 
 Resolve the exact import, including its subpath, with the isolated Node lookup of section 8. Save the real executable file at description time. Use that file for the format. For each requested name keep the files of all its requesters, even where one declaration is shared. At description time batch distinct imports in one isolated Node query per requesting folder. At link time use one fresh batch for the output directory. Keep neither answer between commands. Require the same real declaration and the same real executable for every requester of that name. A missing file or a different copy is a located JS_PROVIDER refusal. Built-ins keep their canonical Node identity. Do not load package code.
 
-In `test/libraries/describe.test.mjs` install p at the root and another p below a dependency. Give them one hoisted @types/p. Exercise the same export from either and both requesters, a subpath, and a link to the same real file. Only matching executable identities pass.
+In `test/reader/describe.test.mjs` install p at the root and another p below a dependency. Give them one hoisted @types/p. Exercise the same export from either and both requesters, a subpath, and a link to the same real file. Only matching executable identities pass.
 
 A link has the native module, how the export is reached, the kind (`function`, `method`, `static`, `new`, `read`, `write`, `data`, and `make` for the constructor of plain data), the types of TypeScript for its inputs, and one conversion for each input and the result:
 
@@ -274,7 +274,7 @@ For a re-export of a built-in such as `export { Agent as NativeAgent } from "htt
 
 `named` gets the files of all libraries at once and asks Node: one new process in the folder of the output, or in the first folder above it that is there, calls `import.meta.resolve` with each name. This function asks from its own module, and a text that Node evaluates is a module of the current folder. The process starts without `NODE_OPTIONS` and without the options of the one that builds, so only the default conditions count. The real path of what it finds has to be the file. `require.resolve` has other conditions, and the lookup of TypeScript, which the reader uses for described packages ([section 7](#7-links-and-calls)), prefers types.
 
-A path or a name has the form of a URL. A native file is loaded when the output is loaded. It must do nothing then that can be noticed, also not through what it imports: it may prepare private data, and it may not print, open or write something, start a thread or register a function. Its author guarantees this ([boundaries](../../../../tsonic/spec/current/BOUNDARIES.md)); the compiler does not test it.
+A path or a name has the form of a URL. A native file is loaded when the output is loaded. It must do nothing then that can be noticed, also not through what it imports: it may prepare private data, and it may not print, open or write something, start a thread or register a function. Its author guarantees this ([boundaries](../../../../docs/language/BOUNDARIES.md)); the compiler does not test it.
 
 **Classes.** The native file exports the class with its name. Read the class and the constructor decision from the shared external operation. The link id is opaque. `Box.constructor` is `new Box(…)`, a method is called on its object, and a static function on the class. An object of a class with the category `handle` is what the file made, and the program only passes it on. A class with the category `value` has its fields in the object. The program reads them there and copies an object with exactly these fields, so the file must not expect the prototype in a value that it gets back. A method of such a class is therefore a static function in the file, which gets the value as its first input:
 
@@ -292,7 +292,7 @@ Report JS_PROVIDER at a native class when its provider cannot support a required
 
 ### Values of a native file
 
-A native file is ordinary JavaScript. It knows nothing of the runtime of the output, imports nothing from it, and its authors work by this table. It is not the table for a caller in JavaScript that uses an exported function of the program. Such a caller gets the values as the program has them ([embedding](../../../../tsonic/docs/handbook/javascript/embedding.md)).
+A native file is ordinary JavaScript. It knows nothing of the runtime of the output, imports nothing from it, and its authors work by this table. It is not the table for a caller in JavaScript that uses an exported function of the program. Such a caller gets the values as the program has them ([embedding](../../../../docs/handbook/javascript/embedding.md)).
 
 | Type | On the side of JavaScript |
 | --- | --- |
@@ -429,9 +429,9 @@ The words of [section 3](#3-reading) are the calls of `Answer`, and `command/des
 | Question of the shared command | Answered by |
 | --- | --- |
 | which packages can a package see | `command/target` delegates to the shared `command/package/npm.ts` |
-| what does a library contain | `describe` of `libraries/describe`, through `command/describe` |
+| what does a library contain | `describe` of `reader/describe`, through `command/describe` |
 | how the output reaches a host function | command/links reads the selected host providers and their native forms |
-| has the library changed since it was described | `contentOf` of `libraries/homes` |
+| has the library changed since it was described | `contentOf` of `reader/homes` |
 
 `command/target` says which file answers which question ([part 7](07-command.md#1-files)).
 
@@ -447,7 +447,7 @@ Check both directions for a nullable list and a present object with an absent fi
 
 The stand-in in `describe.test.mjs` keeps the rules of part 11 that the reader can break: an id is used once and declared before a fact names it, no kind comes twice, a member follows its class, every operation has `requires` and `thread`. It runs with these limits and with everything switched on.
 
-In `test/libraries/foreign.test.mjs` give an opaque `Deque<T>` numbered values with a traced hook. Pop one before exit. Try a retained sequence whose close fails. Require `JS_PROVIDER` at the native class and no output in both cases. A plain `Camera` must still work.
+In `test/reader/foreign.test.mjs` give an opaque `Deque<T>` numbered values with a traced hook. Pop one before exit. Try a retained sequence whose close fails. Require `JS_PROVIDER` at the native class and no output in both cases. A plain `Camera` must still work.
 
 The files are in [part 8](08-tests.md#1-files).
 
@@ -477,7 +477,7 @@ The declaration tree of a package has its own instance. Use the real `node-types
 
 ## Runtime keys and native failure
 
-Use the closed [writer boundaries](../../../../tsonic/spec/current/lld/program/writers.md#selected-boundaries). Only device, vector, unfilled memory, raw pointer, task suspension and reporting, native error transfer and system selection have representation-specific treatment. Use the checked system branch for `target.linux`. Call package services such as timers and thread creation through their selected bodies and links.
+Use the closed [writer boundaries](../../../shared/design/lld/program/writers.md#selected-boundaries). Only device, vector, unfilled memory, raw pointer, task suspension and reporting, native error transfer and system selection have representation-specific treatment. Use the checked system branch for `target.linux`. Call package services such as timers and thread creation through their selected bodies and links.
 
 Use the same closed shapes for memory.list and memory.array as for
 ordinary list or array construction. A byte list has data and count.

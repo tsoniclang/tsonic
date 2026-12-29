@@ -10,7 +10,7 @@ import { checkAccess } from "./access.mjs";
 const shared = name => import(new URL("../test/architecture/" + name, import.meta.resolve("@tsonic/host/build")));
 const [{ checkStructure, checkFunctions, inspect }, { unused }] = await Promise.all(["rules.ts", "unused.ts"].map(shared));
 
-const folders = ["src", "runtime", "libraries", "compiler", "platform", "scripts", "command", "test"];
+const folders = ["src", "runtime", "reader", "build", "host", "command", "test"];
 
 async function filesOf(folder) {
     if (!existsSync(folder)) return [];
@@ -74,13 +74,13 @@ test("a registered label owner must actually declare the choice", () => {
 
 test("the Rust writer and its public declarations use only the published program", async () => {
     const { checkTargetReads } = await shared("target-reads.mjs");
-    const { target } = await import("../../scripts/target.mjs");
+    const { target } = await import("../../build/target.mjs");
     const sources = new Map();
     await target.extend((path, bytes) => sources.set(path, bytes.toString()), () => {});
-    for (const file of [...await filesOf("compiler"), ...await filesOf("command")]) {
+    for (const file of [...await filesOf("build"), ...await filesOf("command")]) {
         if (file.endsWith(".ts")) sources.set(file, await readFile(file, "utf8"));
     }
-    assert.ok(sources.has(target.target) && sources.has("compiler/target.d.ts") && sources.has("command/links.ts"));
+    assert.ok(sources.has(target.target) && sources.has("build/target.d.ts") && sources.has("command/links.ts"));
     for (const contract of target.contracts) assert.ok(sources.has(contract.source));
     checkTargetReads(sources);
 });
@@ -95,7 +95,7 @@ test("the rules refuse a later folder and a stage of the frontend that a program
 });
 
 test("the files are the ones in the design", async () => {
-    const { written, planned, open } = listing(await readFile("docs/design/lld/01-output.md", "utf8"));
+    const { written, planned, open } = listing(await readFile("design/lld/01-output.md", "utf8"));
     const files = (await Promise.all(folders.map(filesOf))).flat();
     const listed = new Set(written);
     assert.deepEqual(files.filter(file => !listed.has(file) && !open.some(folder => file.startsWith(folder))), [], "not in the design, or still marked as not written");
@@ -104,7 +104,7 @@ test("the files are the ones in the design", async () => {
 });
 
 test("every link of the designs leads somewhere", async () => {
-    const pages = ["README.md", ...(await filesOf("docs")).filter(path => path.endsWith(".md"))];
+    const pages = ["README.md", ...[...await filesOf("docs"), ...await filesOf("design")].filter(path => path.endsWith(".md"))];
     const titles = new Map();
     for (const page of pages) titles.set(page, new Set([...(await readFile(page, "utf8")).matchAll(/^#+ (.*)$/gm)].map(([, title]) => anchor(title))));
     const wrong = [];
@@ -132,7 +132,7 @@ test("folder units and file lengths include native implementations and tests", a
             assert.ok(countLines(text) <= 600, file);
             if (/\.(mjs|ts|js)$/.test(file)) checkFunctions(file, text);
             if (root === "test") assert.notEqual(folder, "test", file);
-            if (root === "libraries" && file.endsWith(".ts")) {
+            if (root === "reader" && file.endsWith(".ts")) {
                 for (const [, path] of text.matchAll(/ from "([^"]+)"/g)) {
                     assert.match(path, /^(?:\.\/|@base\/|@platform\/)/, file);
                 }

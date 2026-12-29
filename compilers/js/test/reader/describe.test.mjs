@@ -3,12 +3,12 @@ import { cpSync, mkdirSync, mkdtempSync, readFileSync, symlinkSync, writeFileSyn
 import { join, resolve } from "node:path";
 import { test } from "node:test";
 import { Reader } from "../../command/reader.mjs";
-import { commandSources } from "../../scripts/command-package.mjs";
+import { commandSources } from "../../build/command-package.mjs";
 import { answerSteps, linkSteps } from "../../command/steps.mjs";
 import { support, supported } from "../../command/support.mjs";
-import { describe, find } from "../../libraries/describe.mjs";
-import { loadsFrom } from "../../libraries/find.mjs";
-import { contentOf } from "../../libraries/homes.mjs";
+import { describe, find } from "../../reader/describe.mjs";
+import { loadsFrom } from "../../reader/find.mjs";
+import { contentOf } from "../../reader/homes.mjs";
 import { StandIn } from "../support/standin.mjs";
 
 // These tests read the steps that the command gets. `npm.test.mjs` has the programs.
@@ -16,7 +16,7 @@ import { StandIn } from "../support/standin.mjs";
 mkdirSync(".temp", { recursive: true });
 
 
-// A project with the packages of test/libraries/packages and the types of Node, and with a package `sample` of these types.
+// A project with the packages of test/reader/packages and the types of Node, and with a package `sample` of these types.
 function installed(types = "export {};") {
     const made = mkdtempSync(resolve(".temp/describe-")), sample = join(made, "node_modules/sample");
     cpSync(new URL("./packages/", import.meta.url), join(made, "node_modules"), { recursive: true });

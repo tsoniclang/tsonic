@@ -1,6 +1,6 @@
 # Scope
 
-[Design](design.md)
+[Design](../design/LLD.md)
 
 The declarations below and the [stream and fetch declarations](scope/web.md) list the public `js:` modules.
 
@@ -270,7 +270,7 @@ As in JavaScript, months are 0 to 11 and the days of the week 0 to 6 from Sunday
 
 ## Regular expressions
 
-None. They belong to the language ([design](design.md), section 4).
+None. They belong to the language ([design](../design/LLD.md), section 4).
 
 ## performance.ts
 

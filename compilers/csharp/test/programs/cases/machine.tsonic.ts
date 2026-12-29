@@ -15,11 +15,11 @@ import { Runtime } from "../../src/runtime/catalog.js";
 import { requireMachine } from "../../src/selection/machine.js";
 import { runtimeFiles } from "../../src/runtime/files.js";
 import { messages } from "../../src/project/messages.js";
-import { readerCondition, statedCondition } from "../../libraries/conditions.js";
-import { Assemblies } from "../../libraries/packages/assemblies.js";
-import { Spellings } from "../../libraries/packages/identity.js";
-import { arrayHead, head } from "../../libraries/homes.js";
-import { Item, Link } from "../../libraries/links.js";
+import { readerCondition, statedCondition } from "../../../reader/conditions.js";
+import { Assemblies } from "../../../reader/packages/assemblies.js";
+import { Spellings } from "../../../reader/packages/identity.js";
+import { arrayHead, head } from "../../../reader/homes.js";
+import { Item, Link } from "../../../reader/links.js";
 
 class Selected implements SelectedServices {
     instance(id: InstanceId): Service {

@@ -145,10 +145,10 @@ async function sources(path, area, add) {
 }
 
 test("every source runtime file has one reason in the design", async () => {
-    const design = await read("docs/design/lowering.md");
+    const design = await read("design/lowering.md");
     const table = design.split("| Runtime file under ")[1];
     const rows = [...table.matchAll(/^\| \x60([^\x60]+\.mojo)\x60 \| [^|]+\|$/gm)].map(row => row[1]);
-    const disk = (await readdir("src/runtime", { recursive: true })).filter(path => path.endsWith(".mojo"));
+    const disk = (await readdir("runtime", { recursive: true })).filter(path => path.endsWith(".mojo"));
     assert.deepEqual(rows.sort(), disk.sort());
 });
 
@@ -167,7 +167,7 @@ test("reject indirect packages, misleading scopes, alias targets and nonstandard
 test("compiler dependencies including linked and indirect packages", async context => {
     const rows = inventory();
     await installed(resolve("."), new Set(), rows.add);
-    for (const path of ["dist", "scripts", "platform", "command", "libraries", "compiler", "src/runtime"]) {
+    for (const path of ["dist", "build", "host", "command", "reader", "runtime"]) {
         await sources(path, path, rows.add);
     }
     report(context, rows);

@@ -39,5 +39,5 @@ unknown encoding. Compare against the native decoder.
 
 ### Files of string_decoder
 
-- `contract/cases/string_decoder/partial.out`, `contract/cases/string_decoder/partial.ts`
+- `../test/cases/string_decoder/partial.out`, `../test/cases/string_decoder/partial.ts`
 - `src/string_decoder.ts`

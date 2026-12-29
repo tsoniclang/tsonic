@@ -4,10 +4,10 @@ import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { dependency, root } from "./command-package.mjs";
 
-const js = dependency("javascript", "tsonic-js");
+const js = dependency("javascript", "compilers/js");
 const load = path => import(pathToFileURL(join(js, path)));
-const { collect, accepted, compilerImports, prepared, providers, emitted, position, write } = await load("scripts/project.mjs");
-const { installedSources, described, startText } = await load("scripts/first-command.mjs");
+const { collect, accepted, compilerImports, prepared, providers, emitted, position, write } = await load("build/project.mjs");
+const { installedSources, described, startText } = await load("build/first-command.mjs");
 const { libraryLinks, planned } = await load("command/reader.mjs");
 
 function supply(api, options, [kind, ...args]) {
@@ -41,9 +41,9 @@ export async function bootstrap(action, sources, links, selected, output) {
     const api = await load("dist/index.js");
     const hosts = new Map([...links].map(path => ["src/" + path, join(js,"dist/compiler/platform.mjs")]));
     for (const stem of ["bytes", "tool", "packages/assets"]) {
-        hosts.set("src/backend/libraries/" + stem + ".ts", join(root, "libraries", stem + ".mjs"));
+        hosts.set("src/backend/libraries/" + stem + ".ts", join(root, "reader", stem + ".mjs"));
     }
-    const packages = new Map([["@tsonic/node-js", dependency("node-js", "node-js")]]);
+    const packages = new Map([["@tsonic/node-js", dependency("node-js", "libs/modules/node/js")]]);
     const { source, library, requests } = installedSources(packages, (instance, module) => {
         if (instance !== "project" || !module.startsWith("src/")) return null;
         const path = module.slice(4);

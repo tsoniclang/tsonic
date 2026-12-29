@@ -12,7 +12,7 @@ Check the absolute and relative forms, component setters, parse failure, duplica
 
 ### Files of url
 
-- `contract/cases/url/components.out`, `contract/cases/url/components.ts`
-- `contract/cases/url/live.out`, `contract/cases/url/live.ts`
+- `../test/cases/url/components.out`, `../test/cases/url/components.ts`
+- `../test/cases/url/live.out`, `../test/cases/url/live.ts`
 - `src/url/host.js`, `src/url/host.d.ts`, `src/url.ts`
 - `src/url/handles.ts`

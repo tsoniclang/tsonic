@@ -1,11 +1,11 @@
 # C# implementation history
 
 Earlier entries record the state at the time of each slice. For current
-support see [coverage](design/coverage.md) and the [remaining checks](#deferred-checks-after-the-rust-and-c-hold).
+support see [coverage](../design/coverage.md) and the [remaining checks](#deferred-checks-after-the-rust-and-c-hold).
 
 ## 1. Starting point
 
-This branch has [trials](design/measurements.md) and a [design](design/HLD.md).
+This branch has [trials](../design/measurements.md) and a [design](../design/HLD.md).
 Construction starts with scalar applications. The shared host checks these sources. Application execution and release evidence are pending. Native storage for lists, text and objects is decided.
 
 Write the cases with their slice. During the initial implementation only
@@ -45,7 +45,7 @@ After recursive lists and maps in slice 4, handle erased
 captures, interface boxes and finally shared payloads in slice 5.
 All must use bounded stack space across a mixed chain.
 
-Freeze current results first. Follow [part 10](design/lld/10-target-access.md)
+Freeze current results first. Follow [part 10](../design/lld/10-target-access.md)
 as shared contracts arrive. The first common test round includes the paired cost suite in part 8,
 all closed synchronous cases and the new target features. Report an unfinished
 cost case with the compiler diagnostic. Inline storage follows the closed byte limit in part 2.
@@ -88,7 +88,7 @@ installed editor setup remains in slice 10.
 | 10. Installation and libraries | Platform archives and launchers, npm libraries with native project references, reference inventory, local service fixtures and common clients. Start with portable modules, then stateful providers and full projects. | A clean install and standalone compiler on both hosts, real NativeAOT clients, matching signatures, documented platform limitations and complete evidence for each supported module. |
 | 11. Release comparison | Rebuild changed projects, replay unchanged evidence with the input conditions of part 8, compare documentation and package contents. | No temporary refusal or unaccounted case. Record all diagnostics, manual checks, platform gaps and costs before any release decision. |
 
-Use `npm test` as the future local entry for the checks in [part 8](design/lld/08-tests.md).
+Use `npm test` as the future local entry for the checks in [part 8](../design/lld/08-tests.md).
 Keep ordinary package commands usable outside the repository. The SDK
 owns native publish. Check release archive and application contents
 independently. A compiler that can compile its own sources can still
@@ -129,7 +129,7 @@ module. A partial assignment never counts as a finished module.
 | `node:tty` | N `tty.ts`, `isatty(fd: int32): boolean` and re-exports of process streams. Call reviewed `process/native.isTerminal` using Unix `isatty`. | `tty/standard.ts`, N `tty.ts`. Descriptor handling and streams must already be proved. |
 | `js:number` predicates only | G `number.ts`, `nativeIsFinite` and `nativeIsNaN`, each `(value: float64): boolean`. Use `double.IsFinite` and `double.IsNaN`. | `number/parsing.ts` plus finite, infinities, both zeros and NaN. G `number.ts` with `number.mojo` for the contract. Reviewer writes the first C# version. |
 | `js:math` selected calls only | G `math.ts`, `nativeAbs`, `nativeCeil`, `nativeFloor`, `nativeTrunc`, `nativeSqrt`, each `(x: float64): float64`. Use `System.Math.Abs`, `Ceiling`, `Floor`, `Truncate`, `Sqrt`. | `math/{operations,roots-and-rounding,limits}.ts` and direct edge cases. G `math.ts` and the finished C# predicates. Keep the separate rounding rule. |
-| `@tsonic/json` unchanged-source packaging | `libs/json/src/index.ts`, `parse<T>` and both `stringify<T>` forms. Include the same four private helpers and manifest. | `libs/json/test/{cases,refused}`, the existing `libs/json` distribution and one reviewed C# source package. No conversion edit. |
+| `@tsonic/json` unchanged-source packaging | `libs/packages/json/src/index.ts`, `parse<T>` and both `stringify<T>` forms. Include the same four private helpers and manifest. | `libs/packages/json/test/{cases,refused}`, the existing `libs/packages/json` distribution and one reviewed C# source package. No conversion edit. |
 
 Every handoff reports files, old and new declaration inventory, installed
 client, result and remaining difference. Any changed contract, missing
@@ -162,7 +162,7 @@ The easy subsets above are the only exceptions.
 
 ## 5. Test assignments
 
-The filenames below refer to [part 8 §1](design/lld/08-tests.md).
+The filenames below refer to [part 8 §1](../design/lld/08-tests.md).
 Each label covers the whole listed group unless narrowed explicitly.
 
 | Group | Easy after a reviewed model | Hard |
@@ -174,7 +174,7 @@ Each label covers the whole listed group unless narrowed explicitly.
 | `ownership` | None. | All places, moves, storage, regions, unwind and recursive groups. |
 | `functions` | Simple direct constructors and positive overload calls. | Indirect calls, closures, captures, interfaces, evaluation, dispatch and argument effects. |
 | `tasks` | None. | All thread, close, background, native, sequence and guard cases. |
-| `libraries` | Simple names, installed import and known missing export after the reader works. | Metadata, fact comparison, native, packages, conversion, callbacks and exports. |
+| `reader` | Simple names, installed import and known missing export after the reader works. | Metadata, fact comparison, native, packages, conversion, callbacks and exports. |
 | `command` | Template files, simple settings and known messages checked against shared cases. | Shared integration, stale inputs, builds, native errors, races and recovery. |
 | `release` | Run already validated example lists with unchanged expectations. | Self-build, installation, handbook comparison, whole projects, archive reuse and cost. |
 | Provider `contract` | Only the clients in §3. | All clients in §4, integration programs, subscription and process fixtures, reference comparison. |
@@ -182,7 +182,7 @@ Each label covers the whole listed group unless narrowed explicitly.
 
 ## 6. Design checks at each boundary
 
-Keep the [coverage map](design/coverage.md) and [decisions](decisions.md)
+Keep the [coverage map](../design/coverage.md) and [decisions](decisions.md)
 current at each slice. Check for a shared owner before introducing any
 target query. Reuse a native API only once its semantics and cost are
 known. Remove superseded paths in the same slice. Check that documentation,
@@ -205,7 +205,7 @@ Callbacks and additional exported signatures still need adapters. The end-to-end
 
 Literal matching, captures, lookaround, exact repetitions, Unicode sets,
 replacement and lazy enumeration use the target matcher. PatternData.cs
-comes from the host Unicode 17 tables via scripts/pattern-data.mjs.
+comes from the host Unicode 17 tables via build/pattern-data.mjs.
 Dynamic construction links the shared reader when staged. A missing reader
 still reached a temporary refusal. Generation and execution are pending. Never
 interpret an unchecked dynamic pattern in the instruction builder.
@@ -247,7 +247,7 @@ The missing-reference and installed-client fixtures have not run.
 
 The source assembler selects the ordinary JavaScript bootstrap or the
 C# private catalog. The private catalog type-checks on the JS host with
-`node scripts/build.mjs check --platform`. A small standalone .NET probe
+`node build/build.mjs check --platform`. A small standalone .NET probe
 compiled the ABI files and called the width, bit and digest functions.
 This does not exercise C# emission for the compiler. The first node-csharp provider is written. Its installed path and all
 emitted command calls still require validation. No self-build, generation comparison or native publish has run.
@@ -594,4 +594,4 @@ refusals. Build 87 passed Error message copying, re-export and closed generic an
 Release 28 linked 577 Node and 36 library operations. The split owner-array case also ran after
 including text conversion for platform owners.
 
-See [C# safety and native storage](design/measurements.md#c-safety-and-native-storage-linux-x64) for the Linux place and runtime checks.
+See [managed storage](../design/measurements.md#managed-storage-on-linux-x64) for the Linux place and runtime checks.

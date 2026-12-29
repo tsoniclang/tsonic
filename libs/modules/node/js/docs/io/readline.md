@@ -115,22 +115,22 @@ node:tty for cursor and screen operations.
 
 ### Files of readline
 
-- `contract/cases/readline/shared.out`, `contract/cases/readline/shared.ts`
-- `contract/cases/readline/output-failure.out`, `contract/cases/readline/output-failure.ts`
-- `contract/cases/readline/answers.out`, `contract/cases/readline/answers.ts`
-- `contract/cases/readline/cancel.out`, `contract/cases/readline/cancel.ts`
-- `contract/cases/readline/close.out`, `contract/cases/readline/close.ts`
-- `contract/cases/readline/history.out`, `contract/cases/readline/history.ts`
-- `contract/cases/readline/inputerror.out`, `contract/cases/readline/inputerror.ts`
-- `contract/cases/readline/lines.out`, `contract/cases/readline/lines.ts`
-- `contract/cases/readline/options.out`, `contract/cases/readline/options.ts`
-- `contract/cases/readline/pressure.out`, `contract/cases/readline/pressure.ts`
-- `contract/cases/readline/prompts.out`, `contract/cases/readline/prompts.ts`
-- `contract/cases/readline/question.out`, `contract/cases/readline/question.ts`
-- `contract/cases/readline/restart.out`, `contract/cases/readline/restart.ts`
-- `contract/cases/readline/shutdown.out`, `contract/cases/readline/shutdown.ts`
-- `contract/cases/readline/split.out`, `contract/cases/readline/split.ts`
-- `contract/cases/readline/terminal.out`, `contract/cases/readline/terminal.ts`
+- `../test/cases/readline/shared.out`, `../test/cases/readline/shared.ts`
+- `../test/cases/readline/output-failure.out`, `../test/cases/readline/output-failure.ts`
+- `../test/cases/readline/answers.out`, `../test/cases/readline/answers.ts`
+- `../test/cases/readline/cancel.out`, `../test/cases/readline/cancel.ts`
+- `../test/cases/readline/close.out`, `../test/cases/readline/close.ts`
+- `../test/cases/readline/history.out`, `../test/cases/readline/history.ts`
+- `../test/cases/readline/inputerror.out`, `../test/cases/readline/inputerror.ts`
+- `../test/cases/readline/lines.out`, `../test/cases/readline/lines.ts`
+- `../test/cases/readline/options.out`, `../test/cases/readline/options.ts`
+- `../test/cases/readline/pressure.out`, `../test/cases/readline/pressure.ts`
+- `../test/cases/readline/prompts.out`, `../test/cases/readline/prompts.ts`
+- `../test/cases/readline/question.out`, `../test/cases/readline/question.ts`
+- `../test/cases/readline/restart.out`, `../test/cases/readline/restart.ts`
+- `../test/cases/readline/shutdown.out`, `../test/cases/readline/shutdown.ts`
+- `../test/cases/readline/split.out`, `../test/cases/readline/split.ts`
+- `../test/cases/readline/terminal.out`, `../test/cases/readline/terminal.ts`
 - `src/readline.ts`
 - `src/readline/core.ts`
 - `src/readline/engine.ts`

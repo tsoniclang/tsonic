@@ -10,8 +10,8 @@ import { siteOf } from "@program/targets/refusal";
 import { OutputOrder } from "../src/selection/exports";
 import { linkCallback, linkClass, linkExplicit, linkFunction, linkNeeds, linkParameter, linkValue } from "../src/index";
 import { MojoOptions } from "../src/selection/options";
-import { Reader } from "../libraries/describe";
-import { NativeLink } from "../libraries/links";
+import { Reader } from "../reader/describe";
+import { NativeLink } from "../reader/links";
 
 const code = "MOJO_LINK";
 

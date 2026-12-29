@@ -2,7 +2,7 @@
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import * as api from "@tsonic/javascript";
-import { prepared, providers, write } from "../../scripts/project.mjs";
+import { prepared, providers, write } from "../../build/project.mjs";
 
 const { caseFolder } = await import(new URL("../test/cases/emitted.mjs", import.meta.resolve("@tsonic/host/build")));
 

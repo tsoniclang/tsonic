@@ -26,11 +26,11 @@ const approved = [
         "LLD 2 §9. Core A-2521 and A-2530 approve the bound wait set beside the private guard."]
 ];
 const remaining = [
-    ["libraries/packages/memory/src/index.rs", 47, "50fe7cd13fb0854dab3f1addb71c29ac096f535a23ebdc2c42a972021bc403c5"],
-    ["libraries/packages/pointers/src/index.rs", 101, "296e70456884348bce5b4602483bcd2fe1f5c1ec60d14cd8e35d6c3d70ed5ad4"],
-    ["libraries/packages/simd/src/vector.rs", 220, "69dc347f068b79ec35bded72a78fbce1732f943aa7638de225093b3937a3bced"],
-    ["libraries/tool.rs", 599, "54d6f8d633454db023b2bd945402da40adce296cf3d67da64b6e88baf4d0f0e7"],
-    ["libraries/workspace.rs", 137, "ca644d00c58f95f09c19b049f14412354beea96b796957987e855a0d5944d2c0"],
+    ["reader/packages/memory/src/index.rs", 47, "50fe7cd13fb0854dab3f1addb71c29ac096f535a23ebdc2c42a972021bc403c5"],
+    ["reader/packages/pointers/src/index.rs", 101, "296e70456884348bce5b4602483bcd2fe1f5c1ec60d14cd8e35d6c3d70ed5ad4"],
+    ["reader/packages/simd/src/vector.rs", 220, "69dc347f068b79ec35bded72a78fbce1732f943aa7638de225093b3937a3bced"],
+    ["reader/tool.rs", 599, "54d6f8d633454db023b2bd945402da40adce296cf3d67da64b6e88baf4d0f0e7"],
+    ["reader/workspace.rs", 137, "ca644d00c58f95f09c19b049f14412354beea96b796957987e855a0d5944d2c0"],
     ["runtime/async/events.rs", 372, "ac85a012991adf49e2cd6056e8e3fdb9aecb2d7b730857e6c6716a662ca8d5e2"],
     ["runtime/async/inbox.rs", 130, "8d98036a283a26112e6e1c4859ef834b7c6ecb55c0779d64ed460f4033fd5cfe"],
     ["runtime/async/poller.rs", 437, "f1b1e6a7cf78528b06425b08cb744d91e1fd504db8cd7eaeb4a9eeca428e819f"],
@@ -84,11 +84,14 @@ test("all native sources match the approved or frozen inventory", () => {
 
 test("the frozen inventory only shrinks", () => {
     for (const ref of ["HEAD", "HEAD^"]) {
-        const previous = spawnSync("git", ["show", ref + ":test/architecture/native.test.mjs"], { cwd: root, encoding: "utf8" });
+        const previous = spawnSync("git", ["show", ref + ":./test/architecture/native.test.mjs"], { cwd: root, encoding: "utf8" });
         if (previous.status !== 0) continue;
         const rows = previous.stdout.match(/const remaining = (\[[\s\S]*?\]);/);
         assert.ok(rows, "missing prior native inventory " + ref);
-        const frozen = new Map(JSON.parse(rows[1]).map(row => [row[0], row]));
+        const frozen = new Map(JSON.parse(rows[1]).map(([old, ...fields]) => {
+            const path = old.replace(/^(test\/)?libraries\//, "$1reader/");
+            return [path, [path, ...fields]];
+        }));
         for (const row of remaining) assert.deepEqual(row, frozen.get(row[0]), row[0] + " added or changed since " + ref);
     }
 });

@@ -12,10 +12,10 @@ Check callback order, refresh, ref flags, nested scheduling, release on exit or 
 
 ### Files of timers
 
-- `contract/cases/timers/callback-error.out`, `contract/cases/timers/callback-error.ts`
-- `contract/cases/timers/self-cancel.out`, `contract/cases/timers/self-cancel.ts`
-- `contract/cases/timers/release.out`, `contract/cases/timers/release.ts`
-- `contract/cases/timers/lifetime.out`, `contract/cases/timers/lifetime.ts`
-- `contract/cases/timers/nested.out`, `contract/cases/timers/nested.ts`
+- `../test/cases/timers/callback-error.out`, `../test/cases/timers/callback-error.ts`
+- `../test/cases/timers/self-cancel.out`, `../test/cases/timers/self-cancel.ts`
+- `../test/cases/timers/release.out`, `../test/cases/timers/release.ts`
+- `../test/cases/timers/lifetime.out`, `../test/cases/timers/lifetime.ts`
+- `../test/cases/timers/nested.out`, `../test/cases/timers/nested.ts`
 - `src/timers/host.js`, `src/timers/host.d.ts`, `src/timers.ts`
 - `src/timers/handles-host.js`, `src/timers/handles-host.d.ts`, `src/timers/handles.ts`

@@ -3,7 +3,7 @@ import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import test from "node:test";
 import { compileClient } from "@tsonic/host/build";
-import { target } from "../../../scripts/target.mjs";
+import { target } from "../../../build/target.mjs";
 import { binary, generate, random } from "../generate.mjs";
 import { print } from "../lower.mjs";
 import { expected, floatValue, parsed, wideValue } from "../shape.mjs";

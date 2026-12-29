@@ -48,7 +48,7 @@ const limits = {
 
 const turns = { asyncReady: 0, asyncWaiting: 98, bodyWaiting: 65 };
 
-const sharedCost = name => readFileSync(new URL("../test/cost/" + name, import.meta.resolve("@tsonic/host/build")), "utf8");
+const sharedCost = name => readFileSync(new URL("../../../tests/cost/" + name, import.meta.resolve("@tsonic/host/build")), "utf8");
 
 function clock(source) {
     const declaration = sharedCost("clock.ts");

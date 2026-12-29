@@ -3,8 +3,8 @@
 Import the subject that owns the operation. For example, `js:url` owns live addresses, `js:timers` owns cancellable handles and `js:text` owns decoding across chunks. The common scope excludes locale-dependent
 formatters on every target. Date retains local time zones, ordinary date
 and time text, UTC and ISO forms. The compiler has no cases for these names.
-The [checked scope](scope.md) defines the form for all targets.
-The [module designs](web/overview.md) define behavior and boundaries.
+The [checked scope](../docs/scope.md) defines the form for all targets.
+The [module designs](../docs/web/overview.md) define behavior and boundaries.
 Each provider implements every declaration in that scope. The exclusions
 below apply to all providers. Importing an absent name gives the ordinary
 missing-export finding. Difficulty of implementation does not justify
@@ -32,15 +32,15 @@ observable results on that target. Resolved uses of declarations come
 only from clients that pass all these checks. A missing declaration
 or one without a checked use fails the provider's tests.
 
-The [common design](design.md) governs the native boundary, portable
+The [common design](LLD.md) governs the native boundary, portable
 source files and testing. The public form includes ownership, thread
-requirements, failure timing and cleanup. The [target differences](differences.md)
+requirements, failure timing and cleanup. The [target differences](../docs/differences.md)
 identify the operations that use different host behavior. The module
 pages give the reasons.
 
 ## Layers and dependencies
 
-The [module map](design.md#2-module-map) assigns decisions, imports,
+The [module map](LLD.md#2-module-map) assigns decisions, imports,
 source paths, public entries and installed clients. Imports within a
 layer follow the map and cannot form a cycle. Each layer can use the
 preceding layers. A bare platform import goes to the host.
@@ -77,7 +77,7 @@ These boundaries apply across targets. A covered operation that a target has yet
 | `process`, `Buffer`, `MessageChannel`, `BroadcastChannel` | The `node:` library provides these facilities. |
 | `Object`, `Function`, `Symbol`, `Proxy`, `Reflect`, `eval`, `globalThis`, `require` | Dynamic JavaScript object access, evaluation and loading cannot be expressed by the portable interface. |
 | `WeakMap`, `WeakSet`, `FinalizationRegistry` | Their JavaScript garbage collector semantics cannot be guaranteed across targets. |
-| `CustomEvent`, `DOMException`, specialized event classes | The library uses simpler event values and language errors. The supported event types are in the [scope](scope.md). |
+| `CustomEvent`, `DOMException`, specialized event classes | The library uses simpler event values and language errors. The supported event types are in the [scope](../docs/scope.md). |
 | Typed arrays, `DataView`, `BigInt` | The public interface uses simpler typed collections, slices and numeric values. |
 | `navigator`, web storage, `WebAssembly`, `TextEncoderStream`, `TextDecoderStream`, `URLPattern`, `Temporal` | These APIs are outside the selected public surface. |
 | Byte streams that use a buffer supplied by the reader | The streams contract excludes this form of reading. |
@@ -88,4 +88,4 @@ Exclude TLS transport from the library. Retain plain HTTP. Check each
 attempt, including redirects, before opening a connection. The error
 is `ERR_TLS_UNAVAILABLE: TLS is not part of the library`.
 Only Node itself and project code may provide library operations.
-Enforce the native file review in the [design](design.md).
+Enforce the native file review in the [design](LLD.md).

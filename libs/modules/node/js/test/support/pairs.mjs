@@ -32,7 +32,7 @@ const groups = {
         decode: standard,
     },
     memory: {
-        unfilled: { js: 1.1, mojo: 1.5 }, // Loop placement affects the same byte instructions on Mojo. See libs/memory/docs/design.md.
+        unfilled: { js: 1.1, mojo: 1.5 }, // Loop placement affects the same byte instructions on Mojo. See libs/packages/memory/design/LLD.md.
         fixed: standard,
         // Wrap each checksum addition to uint32. The Node controls add Numbers.
         words: { js: 1.5, mojo: 1.1 },

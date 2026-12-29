@@ -4,11 +4,11 @@ import { copyFileSync, mkdirSync, readFileSync, symlinkSync, writeFileSync } fro
 import { dirname, join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 
-const root = resolve(import.meta.dirname, "../../..");
+const root = resolve(import.meta.dirname, "../../../../..");
 
 export function library(group, target) {
-    if (["json", "memory", "pointers"].includes(group)) return join(root, "libs", group);
-    return join(root, (group === "web" ? "globals-" : "node-") + target);
+    if (["json", "memory", "pointers"].includes(group)) return join(root, "packages", group);
+    return join(root, "modules", group === "web" ? "js" : "node", target === "js" ? "js" : "native");
 }
 
 function fixture(folder) {

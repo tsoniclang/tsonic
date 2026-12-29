@@ -11,7 +11,7 @@ import { Evaluation } from "@program/evaluation/evaluation";
 import { Error, is, move, type owned, type uint32 } from "@platform/core";
 import { rowAt } from "@platform/list";
 import { Scalar } from "@types/domains/value";
-import type { JavaScriptRequest } from "../../src/selection/request.js";
+import type { JavaScriptRequest } from "../../../src/selection/request.js";
 
 // The program stays read-only. The machine owns the returned log and its arrays.
 class Answer {

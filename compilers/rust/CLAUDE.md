@@ -1,2 +1,2 @@
-@../tsonic/docs/architecture/workspace-agent-policy.md
+@../../docs/architecture/workspace-agent-policy.md
 @AGENTS.md

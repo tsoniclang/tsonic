@@ -994,8 +994,8 @@ A reader can also describe a class for the types that the library names, as one 
 
 | Reader | Scope |
 | --- | --- |
-| [JavaScript](https://github.com/tsoniclang/tsonic-js/blob/main/docs/design/lld/06-libraries.md) | TypeScript declarations, including Node types, handles, data values and callbacks on the program thread. |
-| [Mojo](https://github.com/tsoniclang/tsonic-mojo/blob/main/docs/design/lld/06-libraries.md) | Module functions with a supported signature from `mojo doc`. A library struct or a coroutine needs a native file. The reader states the program thread for described calls. |
+| [JavaScript](https://github.com/tsoniclang/tsonic/blob/main/compilers/js/design/lld/06-libraries.md) | TypeScript declarations, including Node types, handles, data values and callbacks on the program thread. |
+| [Mojo](https://github.com/tsoniclang/tsonic/blob/main/compilers/mojo/design/lld/06-libraries.md) | Module functions with a supported signature from `mojo doc`. A library struct or a coroutine needs a native file. The reader states the program thread for described calls. |
 | .NET and Rust | The platform rules and examples above specify requirements. They make no claim of a complete reader. |
 
 A reader leaves out what it cannot describe with the available facts and gives a reason. New facts require a checker rule before they can authorize a use.

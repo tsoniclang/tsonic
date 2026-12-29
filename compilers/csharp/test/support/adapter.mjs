@@ -6,10 +6,10 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import { joined } from "./build.mjs";
 
 const root = new URL("../../", import.meta.url);
-const runtime = process.env.TSONIC_CSHARP_RUNTIME ?? fileURLToPath(new URL("src/runtime/", root));
+const runtime = process.env.TSONIC_CSHARP_RUNTIME ?? fileURLToPath(new URL("runtime/", root));
 // The host and the target share the same Program implementation.
 export async function engine() {
-    const command = fileURLToPath(new URL("../../scripts/build.mjs", import.meta.url));
+    const command = fileURLToPath(new URL("../../build/build.mjs", import.meta.url));
     const manifest = process.env.TSONIC_CSHARP_API ?? execFileSync(process.execPath,
         [command, "build", "--cases"], { timeout: 420000, encoding: "utf8" }).trim().split("\n").at(-1);
     const api = Object.create(null);

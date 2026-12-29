@@ -5,12 +5,12 @@ import { join, resolve } from "node:path";
 import test from "node:test";
 import { providerProject } from "../support/project.mjs";
 
-const { shutdown } = await import(new URL("../test/cases/command/shutdown.mjs", import.meta.resolve("@tsonic/host/build")));
+const { shutdown } = await import(new URL("../../../cli/command/test/shutdown.mjs", import.meta.resolve("@tsonic/host/build")));
 
 function trace({source, trace, code, error}) {
     const cwd = providerProject(source, [
-        ["node-csharp",process.env.TSONIC_NODE_CSHARP ?? resolve("../node-csharp")],
-        ["globals-csharp",process.env.TSONIC_GLOBALS_CSHARP ?? resolve("../globals-csharp")]
+        ["node-csharp",process.env.TSONIC_NODE_CSHARP ?? resolve("../../libs/modules/node/native")],
+        ["globals-csharp",process.env.TSONIC_GLOBALS_CSHARP ?? resolve("../../libs/modules/js/native")]
     ]);
     const options = {cwd, timeout:90000, encoding:"utf8"};
     execFileSync("dotnet",["restore","Example.csproj","--disable-parallel"],options);

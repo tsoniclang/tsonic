@@ -16,7 +16,7 @@ The ordinary test run includes every project.
 Choose a question specific to JavaScript. Use a shared program for a portable rule.
 In `corpus/<group>/<name>.json`, write the rule, build arguments, files including
 `tsonic.json`, client runs and expected result. Work out that result from the
-design and trace the program by hand. See [Whole programs](../../docs/design/lld/08-tests.md#8-whole-programs).
+design and trace the program by hand. See [Whole programs](../../design/lld/08-tests.md#8-whole-programs).
 
 Use `./out/@entry` in a client to import the first export’s module.
 Expected module names start at `module0.mjs` in order of first use.

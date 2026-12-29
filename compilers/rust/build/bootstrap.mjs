@@ -6,8 +6,8 @@ import { commandPackage } from "./command-package.mjs";
 
 const js = fileURLToPath(new URL("../", import.meta.resolve("@tsonic/javascript")));
 const load = path => import(pathToFileURL(join(js, path)));
-const { collect, accepted, prepared, providers, emitted, position, write } = await load("scripts/project.mjs");
-const { installedSources, described, startText } = await load("scripts/first-command.mjs");
+const { collect, accepted, prepared, providers, emitted, position, write } = await load("build/project.mjs");
+const { installedSources, described, startText } = await load("build/first-command.mjs");
 const { libraryLinks, hostSteps, planned } = await load("command/reader.mjs");
 const node = fileURLToPath(new URL("../node_modules/@tsonic/node-js", import.meta.url));
 
@@ -75,6 +75,6 @@ export async function buildCommand(directory, reader = null) {
 }
 
 if (import.meta.main) {
-    if (process.argv.length !== 3) throw new Error("Usage: node scripts/bootstrap.mjs NEW_DIRECTORY");
+    if (process.argv.length !== 3) throw new Error("Usage: node build/bootstrap.mjs NEW_DIRECTORY");
     await buildCommand(resolve(process.argv[2]));
 }

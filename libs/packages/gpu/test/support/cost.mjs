@@ -22,7 +22,7 @@ function samples(program) {
 const best = readings => Math.min(...readings.slice(1));
 const checked = samples("checked");
 const generated = samples("generated");
-// GTX 1070 warm ratios and the corresponding operations in docs/design.md.
+// GTX 1070 warm ratios and the corresponding operations in design/LLD.md.
 const limits = new Map([
     ["transpose", 1.40], // 1.164 including output initialization
     ["reduce", 1.45],    // 1.102 including the workspace, room checks and owned result

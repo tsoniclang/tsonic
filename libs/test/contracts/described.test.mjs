@@ -5,7 +5,7 @@ import { join, posix, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 
 const root = resolve(import.meta.dirname, "../..");
-const compiler = process.env.TSONIC_ROOT ?? join(root, "../tsonic");
+const compiler = process.env.TSONIC_ROOT ?? join(root, "../compilers/shared");
 const { current } = await import(pathToFileURL(join(compiler, "test/cases/current.mjs")));
 const { projectOf } = await import(pathToFileURL(join(compiler, "test/cases/read.mjs")));
 const example = file => readFileSync(join(root, "test/contracts/language/ast", file + ".tsonic.ts"), "utf8");

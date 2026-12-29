@@ -1,9 +1,9 @@
 import { assemblyInstance } from "../src/layout/platform";
 import { Answer, OmittedInput, OmittedType } from "@command/project/answer";
-import { Library } from "../libraries/describe";
+import { Library } from "../reader/describe";
 import { Unknown, None, Required, AboveMinimum, type ConditionEvidence } from "@source/conditions";
-import { readerCondition } from "../libraries/conditions";
-import { Item } from "../libraries/links";
+import { readerCondition } from "../reader/conditions";
+import { Item } from "../reader/links";
 
 function condition(row: Item, answer: mut<Answer>, subject: string, position: uint32): void {
     const evidence: ConditionEvidence = readerCondition(row, subject, position);

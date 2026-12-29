@@ -332,22 +332,22 @@ Check both deliveries with a listener and both completions without one.
 
 ### Files of net
 
-- `contract/cases/net/closed.out`, `contract/cases/net/closed.ts`
-- `contract/cases/net/late-errors.out`, `contract/cases/net/late-errors.ts`
-- `contract/cases/net/break.out`, `contract/cases/net/break.ts`
-- `contract/cases/net/tail.out`, `contract/cases/net/tail.ts`
-- `contract/cases/net/connection-errors.out`, `contract/cases/net/connection-errors.ts`
-- `contract/cases/net/lifecycle.out`, `contract/cases/net/lifecycle.ts`
-- `contract/cases/net/tcp-options.out`, `contract/cases/net/tcp-options.ts`
-- `contract/cases/net/prefixes.out`, `contract/cases/net/prefixes.ts`
-- `contract/cases/net/callbacks.out`, `contract/cases/net/callbacks.ts`
-- `contract/cases/net/addresses.out`, `contract/cases/net/addresses.ts`
-- `contract/cases/net/busy.out`, `contract/cases/net/busy.ts`
-- `contract/cases/net/cancel-read.out`, `contract/cases/net/cancel-read.ts`
-- `contract/cases/net/connections.out`, `contract/cases/net/connections.ts`
-- `contract/cases/net/echo.out`, `contract/cases/net/echo.ts`
-- `contract/cases/net/ip-comparison.out`, `contract/cases/net/ip-comparison.ts`
-- `contract/cases/net/option-values.out`, `contract/cases/net/option-values.ts`
+- `../test/cases/net/closed.out`, `../test/cases/net/closed.ts`
+- `../test/cases/net/late-errors.out`, `../test/cases/net/late-errors.ts`
+- `../test/cases/net/break.out`, `../test/cases/net/break.ts`
+- `../test/cases/net/tail.out`, `../test/cases/net/tail.ts`
+- `../test/cases/net/connection-errors.out`, `../test/cases/net/connection-errors.ts`
+- `../test/cases/net/lifecycle.out`, `../test/cases/net/lifecycle.ts`
+- `../test/cases/net/tcp-options.out`, `../test/cases/net/tcp-options.ts`
+- `../test/cases/net/prefixes.out`, `../test/cases/net/prefixes.ts`
+- `../test/cases/net/callbacks.out`, `../test/cases/net/callbacks.ts`
+- `../test/cases/net/addresses.out`, `../test/cases/net/addresses.ts`
+- `../test/cases/net/busy.out`, `../test/cases/net/busy.ts`
+- `../test/cases/net/cancel-read.out`, `../test/cases/net/cancel-read.ts`
+- `../test/cases/net/connections.out`, `../test/cases/net/connections.ts`
+- `../test/cases/net/echo.out`, `../test/cases/net/echo.ts`
+- `../test/cases/net/ip-comparison.out`, `../test/cases/net/ip-comparison.ts`
+- `../test/cases/net/option-values.out`, `../test/cases/net/option-values.ts`
 - `src/net/host.js`, `src/net/host.d.ts`, `src/net.ts`
 - `src/net/addresses.ts`
 - `src/net/blocklist.ts`

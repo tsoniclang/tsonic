@@ -8,23 +8,23 @@ See [native identities and omitted methods](06c-rustdoc.md) for publication of c
 
 | File | Owns | Excludes |
 | --- | --- | --- |
-| `libraries/tool` | locked Cargo metadata, compiler identity, rustdoc and signature cache I/O | reading the answer |
-| `libraries/workspace.rs` | inherited Cargo inputs and runtime dependency of the native probe | selecting dependencies |
-| `libraries/markers` | imported macro identity, sites, arguments and Rust path | checking source placement |
-| `libraries/bytes` | an input of the shared compiler from the content of a file | |
-| `libraries/json` | the form in which `cargo` and `rustdoc` answer | what the fields mean |
-| `libraries/cargo` | from a name to a crate, its version, its features and its folder | types |
-| `libraries/document` | what `rustdoc` gives, as rows: items, types, bounds, impls | meaning |
-| `libraries/homes` | the public path, the names and the ids of the declarations | |
-| `libraries/lifetimes` | where a loan of an input can go | |
-| `libraries/signatures` | structured Rust type inputs and paths | Tsonic mapping |
-| `libraries/forms` | the form of a type in Tsonic, for inputs and results, with its conversion | functions, classes |
-| `libraries/bounds` | what a bound of a type parameter says: an input that takes several types, a function, a trait with a form | |
-| `libraries/overloads` | what a function, a method or a constructor is in Tsonic, or why nothing | names, modules |
-| `libraries/shapes` | structs, enums, traits and constants: category, fields, copies, threads | |
-| `libraries/describe` | the answer: modules, declarations, facts, omissions | the rules of the checker |
-| `libraries/native` | the functions and structs of native files against their declarations | which of them are used |
-| `libraries/links` | for each id the path, the conversions and what the call needs | |
+| `reader/tool` | locked Cargo metadata, compiler identity, rustdoc and signature cache I/O | reading the answer |
+| `reader/workspace.rs` | inherited Cargo inputs and runtime dependency of the native probe | selecting dependencies |
+| `reader/markers` | imported macro identity, sites, arguments and Rust path | checking source placement |
+| `reader/bytes` | an input of the shared compiler from the content of a file | |
+| `reader/json` | the form in which `cargo` and `rustdoc` answer | what the fields mean |
+| `reader/cargo` | from a name to a crate, its version, its features and its folder | types |
+| `reader/document` | what `rustdoc` gives, as rows: items, types, bounds, impls | meaning |
+| `reader/homes` | the public path, the names and the ids of the declarations | |
+| `reader/lifetimes` | where a loan of an input can go | |
+| `reader/signatures` | structured Rust type inputs and paths | Tsonic mapping |
+| `reader/forms` | the form of a type in Tsonic, for inputs and results, with its conversion | functions, classes |
+| `reader/bounds` | what a bound of a type parameter says: an input that takes several types, a function, a trait with a form | |
+| `reader/overloads` | what a function, a method or a constructor is in Tsonic, or why nothing | names, modules |
+| `reader/shapes` | structs, enums, traits and constants: category, fields, copies, threads | |
+| `reader/describe` | the answer: modules, declarations, facts, omissions | the rules of the checker |
+| `reader/native` | the functions and structs of native files against their declarations | which of them are used |
+| `reader/links` | for each id the path, the conversions and what the call needs | |
 | `src/emit/adapters/foreign` | the call with its conversions | choosing |
 | `src/emit/adapters/callback` | a function value as a closure of Rust | |
 
@@ -55,7 +55,7 @@ Neither compiles the generated program.
 Before inspection, the reader checks the toolchain once per working
 folder. `toolVersion(folder, name)` in both hosts returns the output of
 `-V` for rustc, rustdoc or cargo, empty on failure. Honor RUSTC for
-rustc. Keep the minimum and version comparison in `libraries/cargo`.
+rustc. Keep the minimum and version comparison in `reader/cargo`.
 Reading standard library metadata needs the compiler identity. For a
 crate or native file also require Cargo and Rustdoc. The actual signature
 format remains a separate check on the document. Do not cache failures
@@ -69,7 +69,7 @@ or let a probe for a different folder satisfy the check.
   `target/tsonic/read/native` with the same locked dependency identities
   and paths to the originals. Use the installed library's own crate for
   its native modules. No probe contains generated application code.
-- `libraries/tool` confines inspection output and its index to
+- `reader/tool` confines inspection output and its index to
   `target/tsonic/read`, including build products of dependencies. Use
   locked, offline commands. Do not alter project files, fetch missing
   inputs or start a program. A build script is third-party code and can
@@ -202,7 +202,7 @@ This table describes Rust provider discovery before checking. It is not input to
 | `writes` | Omit the ordinary mutable input fact. Shared part 14 supplies `contents` for `&mut [T]` and `replace` for other `&mut T` on each possible exit. A field setter states `contents` for the receiver. |
 | `keeps` of an owned input | `yes` unless a stronger contract rules out retention |
 | `escapes` of a loan | `lifetimes`: `no` if its lifetime stands in nothing else; `result` if it stands in the result. If it stands in another input or the receiver, or is `'static`, the function is left out. A lifetime with a bound counts as those that it outlives. |
-| `thread` | In libraries/links.ts give every automatically imported Rust function item, field and value operation `any`. In libraries/overloads.ts keep each thread condition with the safety premise. Check Send, Sync and lifetimes independently. A written native declaration supplies its own thread fact. A missing one there gives EXTERNAL02. |
+| `thread` | In reader/links.ts give every automatically imported Rust function item, field and value operation `any`. In reader/overloads.ts keep each thread condition with the safety premise. Check Send, Sync and lifetimes independently. A written native declaration supplies its own thread fact. A missing one there gives EXTERNAL02. |
 | `sendable`, `shareable` | `Send`, `Sync`, which `rustdoc` gives for each struct also if the compiler has derived them: `yes`, `no`, or `if` with a bound |
 | `takes` | `any` |
 | `calls` of a function | Fn permits overlap, FnMut repeated use, FnOnce at most one. None proves timing. Use the declared contract or conservative effects, including possible retention. |
@@ -376,7 +376,7 @@ The Rust reader describes provider signatures before checking. Keep its internal
 | two versions of one crate in one program; a crate under another name; a crate with features | command |
 | a number of the format that is not known; a package with edition 2021; no `Cargo.lock` | command |
 | a retained callback without and with `'static`, including a named bound, and a borrowed callback used only during the call | command |
-| safe item and unsafe imports with and without a Safety section have `thread=any`, refusal without the premise, acknowledged call in a sendable release, and independent thread restriction on an explicit declaration | test/libraries/libraries.test.mjs, test/command/manifest.test.mjs |
+| safe item and unsafe imports with and without a Safety section have `thread=any`, refusal without the premise, acknowledged call in a sendable release, and independent thread restriction on an explicit declaration | test/reader/libraries.test.mjs, test/command/manifest.test.mjs |
 | a crate changing a lent slice and an ordinary mutable value in the same client | command |
 | a Task link omitting delivery or close failure permission in turn, with native Drop and plain completion as controls | selection |
 | a native file with a wrong input, result or error, and one that is missing | command |
@@ -476,8 +476,8 @@ A standard module reexport with no item in the local index has a
 destination in rustdoc paths. Resolve that module by its own document.
 For a type reexport keep the public spelling as its Rust call path,
 and ask the command to describe the defining module and pass its type
-through. In `libraries/homes.ts` map each definition path to its actual
-public home by rustdoc identity. In `libraries/describe.ts` resolve
+through. In `reader/homes.ts` map each definition path to its actual
+public home by rustdoc identity. In `reader/describe.ts` resolve
 a forwarded item through this index before queuing it. Bind that
 item and its members through the original public reexport. A request
 for a private module itself gains no access. Reject missing or

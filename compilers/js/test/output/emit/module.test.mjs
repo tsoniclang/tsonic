@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import * as target from "@tsonic/javascript";
-import { accepted, collect, emitted } from "../../../scripts/project.mjs";
+import { accepted, collect, emitted } from "../../../build/project.mjs";
 import { checked, run, selected } from "../../support/source.mjs";
 
 test("a module imports its runtime files once, and only what it uses", async () => {

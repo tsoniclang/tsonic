@@ -2,8 +2,8 @@ import assert from "node:assert/strict";
 import { readFileSync, readdirSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
-import { configuration } from "../../../host/scripts/configuration.mjs";
-import { bindings } from "../../../service/selection.mjs";
+import { configuration } from "../../../../tools/bridge/scripts/configuration.mjs";
+import { bindings } from "../../../service/build/selection.mjs";
 
 const root = resolve(process.argv[2], "src");
 const writer = resolve(process.argv[3]);

@@ -4,15 +4,15 @@ import { appendFileSync, cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, s
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { after, before, test } from "node:test";
-import { frontend, nodeLibrary, common } from "../../scripts/platform/inputs.mjs";
+import { frontend, nodeLibrary, common } from "../../build/platform/inputs.mjs";
 
 // This package with its `dist`, and copies of the frontend and of both libraries, all in another place.
-const work = mkdtempSync(join(tmpdir(), "tsonic-dist-")), own = join(work, "tsonic-js"), host = join(work, "tsonic"), library = join(work, "node-js");
+const work = mkdtempSync(join(tmpdir(), "tsonic-dist-")), own = join(work, "tsonic-js"), host = join(work, "compilers/shared"), library = join(work, "node-js");
 const runtime = join(work, "common");
 after(() => rmSync(work, { recursive: true }));
 before(() => {
-    for (const name of ["LICENSE", "README.md", "package.json", "dist", "src", "compiler", "command", "libraries", "scripts", "runtime"]) cpSync(name, join(own, name), { recursive: true });
-    for (const name of ["package.json", "src", "bootstrap", "command", "spec/LICENSE.md"]) cpSync(join(frontend, name), join(host, name), { recursive: true });
+    for (const name of ["LICENSE", "README.md", "package.json", "dist", "src", "build", "command", "reader", "runtime"]) cpSync(name, join(own, name), { recursive: true });
+    for (const name of ["package.json", "src", "bootstrap", "../../cli/command/src", "LICENSE.md"]) cpSync(join(frontend, name), join(host, name), { recursive: true });
     for (const name of ["package.json", "src", "node-types"]) cpSync(join(nodeLibrary, name), join(library, name), { recursive: true });
     cpSync(join(common, "src"), join(runtime, "src"), { recursive: true });
     mkdirSync(join(own, "node_modules/@tsonic"), { recursive: true });
@@ -23,14 +23,14 @@ function run(program, ...words) {
     const { status, stdout, stderr } = spawnSync(program, words, { cwd: own, encoding: "utf8", timeout: 60_000, env: { ...process.env, npm_config_offline: "true" } });
     return { status, text: stdout + stderr };
 }
-const checked = () => run(process.execPath, "scripts/check-dist.mjs"), packed = () => run("npm", "pack", "--dry-run", "--silent");
+const checked = () => run(process.execPath, "build/check-dist.mjs"), packed = () => run("npm", "pack", "--dry-run", "--silent");
 
 test("the same files in another place belong to this dist", () => {
     for (const { status, text } of [checked(), packed()]) assert.equal(status, 0, text);
 });
 
-for (const [name, path] of [["another frontend", join(host, "src/index.ts")], ["a frontend with another command", join(host, "command/run.ts")],
-    ["another build of the frontend", join(host, "bootstrap/project.mjs")], ["another licence", join(host, "spec/LICENSE.md")],
+for (const [name, path] of [["another frontend", join(host, "src/index.ts")], ["a frontend with another command", join(host, "../../cli/command/src/run.ts")],
+    ["another build of the frontend", join(host, "bootstrap/project.mjs")], ["another licence", join(host, "LICENSE.md")],
     ["another runtime", join(runtime, "src/failure.ts")], ["another declaration", join(library, "node-types/process.d.ts")],
     ["another node-js", join(library, "src/fs.ts")], ["another source of this package", join(own, "src/index.ts")]]) {
     test(name + " beside an old dist is refused, also by npm pack", () => {

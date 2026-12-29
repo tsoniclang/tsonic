@@ -230,8 +230,8 @@ Validation fails through the task for async operations and directly for synchron
 ## files and tests
 
 `src/dns.ts` owns the operations.
-`contract/cases/dns/localhost.ts` checks literal addresses. The record
-client `contract/cases/dns/records.ts` uses an IPv4 loopback server in
+`../test/cases/dns/localhost.ts` checks literal addresses. The record
+client `../test/cases/dns/records.ts` uses an IPv4 loopback server in
 `test/network/dns.mjs` with an ephemeral port. The runner closes the server after
 the client exits, including on failure. The same loopback fixture supplies an ordered pair of TLSA records.
 Verify both byte arrays in the order confirmed by Node. The lookup client
@@ -306,11 +306,11 @@ through a local DNS fixture. Shared data classes for lookup, records, resolver o
 
 ### Files of dns
 
-- `contract/cases/dns/lookup-options.out`, `contract/cases/dns/lookup-options.ts`
-- `contract/cases/dns/localhost.out`, `contract/cases/dns/localhost.ts`
-- `contract/cases/dns/missing.out`, `contract/cases/dns/missing.ts`
-- `contract/cases/dns/record-values.out`, `contract/cases/dns/record-values.ts`
-- `contract/cases/dns/records.out`, `contract/cases/dns/records.ts`
+- `../test/cases/dns/lookup-options.out`, `../test/cases/dns/lookup-options.ts`
+- `../test/cases/dns/localhost.out`, `../test/cases/dns/localhost.ts`
+- `../test/cases/dns/missing.out`, `../test/cases/dns/missing.ts`
+- `../test/cases/dns/record-values.out`, `../test/cases/dns/record-values.ts`
+- `../test/cases/dns/records.out`, `../test/cases/dns/records.ts`
 - `src/dns.ts`
 - `src/dns/platform-host.js`, `src/dns/platform-host.d.ts`, `src/dns/platform.ts`
 - `src/dns/records.ts`

@@ -34,7 +34,7 @@ const lease = [
 ];
 
 function template(path, rows, source = readFileSync(path, "utf8")) {
-    if (path === "command/raw.ts" || path === "src/printer/pointer.ts" || path === "src/runtime/inspection/Fields.cs") {
+    if (path === "command/raw.ts" || path === "src/printer/pointer.ts" || path === "reader/inspection/Fields.cs") {
         if (!rawTemplate(path, source)) rows.push(path + " altered raw projection");
         return;
     }
@@ -42,7 +42,7 @@ function template(path, rows, source = readFileSync(path, "utf8")) {
     const lines = source.split(/\r?\n/);
     for (const [i,line] of lines.entries()) {
         const body = line.trim();
-        if (path === "src/" + endpoint && body === lease[admitted]) {
+        if (path === endpoint && body === lease[admitted]) {
             ++admitted;
             continue;
         }
@@ -54,17 +54,17 @@ function template(path, rows, source = readFileSync(path, "utf8")) {
         const text = decode(body);
         if (names.test(text) || raw.test(text)) rows.push(path + "\t" + body);
     }
-    if (path === "src/" + endpoint && admitted !== lease.length) rows.push(path + " incomplete lease");
+    if (path === endpoint && admitted !== lease.length) rows.push(path + " incomplete lease");
 }
 
 export function remaining() {
     const rows = [];
-    for (const parent of ["src/printer", "src/runtime", "src/project"]) {
+    for (const parent of ["src/printer", "runtime", "src/project"]) {
         for (const file of readdirSync(parent, { recursive: true })) {
             if (/\.(?:cs|ts)$/.test(file)) template(join(parent,file).replaceAll("\\","/"),rows);
         }
     }
-    for (const parent of ["command","libraries","scripts","test/support"]) {
+    for (const parent of ["command","reader","build","test/support"]) {
         for (const file of readdirSync(parent, {recursive:true})) {
             if (/\.(?:cs|mjs|csproj|props|targets)$/.test(file)) template(join(parent,file).replaceAll("\\","/"),rows);
         }
@@ -127,10 +127,10 @@ function checkedImports(source) {
 
 export function inspectOutput(file, source) {
     if (file === endpoint) {
-        const original = readFileSync(new URL("../../src/" + endpoint, import.meta.url), "utf8");
+        const original = readFileSync(new URL("../../" + endpoint, import.meta.url), "utf8");
         if (source !== original) throw new Error(file + " altered endpoint implementation");
         const failures = [];
-        template("src/" + file, failures, source);
+        template(file, failures, source);
         if (failures.length) throw new Error(file + " forbidden lease operation");
         return;
     }
@@ -203,7 +203,7 @@ function testInput(key,text) {
         "public static unsafe int Next(int n) { int* p = &n; return *p + 1; }",
         `writeFileSync(ordinary, 'public class Plain { public const string Text = "unsafe"; }');`
     ].includes(text);
-    if (key !== "backend/test/libraries/libraries.test.mjs") return false;
+    if (key !== "backend/test/reader/libraries.test.mjs") return false;
     return [
         "<TargetFramework>net11.0</TargetFramework><AllowUnsafeBlocks>true</AllowUnsafeBlocks>",
         "public unsafe static int Flag;",
@@ -216,9 +216,10 @@ function testInput(key,text) {
 export function pending(onlyHandles = false) {
     const rows = new Map();
     sources("test","backend/test",rows,onlyHandles);
-    const root = process.env.TSONIC_WORKSPACE ?? resolve("..");
-    for (const [name,env] of [["libs","TSONIC_LIBRARIES"],["globals-csharp","TSONIC_GLOBALS_CSHARP"],["node-csharp","TSONIC_NODE_CSHARP"]]) {
-        sources(process.env[env] ?? join(root,name),name,rows,onlyHandles);
+    const root = process.env.TSONIC_WORKSPACE ?? resolve("../..");
+    sources(process.env.TSONIC_LIBRARIES ?? join(root, "libs"), "libs", rows, onlyHandles);
+    for (const [name, env] of [["globals-csharp", "TSONIC_GLOBALS_CSHARP"], ["node-csharp", "TSONIC_NODE_CSHARP"]]) {
+        if (process.env[env]) sources(process.env[env], name, rows, onlyHandles);
     }
     return Object.fromEntries([...rows].sort(([left],[right]) => left < right ? -1 : left > right ? 1 : 0));
 }

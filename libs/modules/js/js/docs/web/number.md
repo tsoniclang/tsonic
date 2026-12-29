@@ -31,5 +31,5 @@ range ends and overflow, negative zero mapped to integer zero, decimal prefixes,
 
 ### Files of number
 
-- `contract/cases/number/parsing.out`, `contract/cases/number/parsing.ts`
+- `../test/cases/number/parsing.out`, `../test/cases/number/parsing.ts`
 - `src/number.ts`

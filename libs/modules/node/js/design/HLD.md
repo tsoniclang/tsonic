@@ -16,7 +16,7 @@ emulates a second runtime.
 
 ## Layers and dependencies
 
-The [module map](design.md#2-module-map) assigns decisions, imports,
+The [module map](LLD.md#2-module-map) assigns decisions, imports,
 source paths, public entries and installed clients. Imports within a
 layer follow the map and cannot form a cycle. Each layer can use the
 preceding layers. A bare platform import goes to the host.
@@ -44,18 +44,18 @@ exceed the input limit. The module map names each one with its reason.
 
 ## Public surface
 
-[Scope](scope.md) and its group pages define the checked declarations.
-[The common design](design.md) gives the portability and error rules.
+[Scope](../docs/scope.md) and its group pages define the checked declarations.
+[The common design](LLD.md) gives the portability and error rules.
 The module pages specify behavior, implementation boundaries and test
 requirements. A target can omit an operation only as specified by F5.
 
 | Owner | Modules and detailed interfaces |
 | --- | --- |
-| Host | [path, path/posix, path/win32](host/path.md), [os](host/os.md), [process](host/process.md), [child_process](host/child_process.md), [worker_threads](host/worker_threads.md) |
-| Host | [crypto](host/crypto.md), [url](host/url.md), [querystring](host/querystring.md), [assert](host/assert.md), [util](host/util.md), [perf_hooks](host/perf_hooks.md), [console](host/console.md) |
-| Input and output | [fs, fs/promises](io/fs.md), [buffer](io/buffer.md), [string_decoder](io/string_decoder.md), [events](io/events.md), [stream, stream/consumers](io/stream.md) |
-| Input and output | [readline](io/readline.md), [timers/promises](io/timers.md), [tty](io/tty.md), [zlib](io/zlib.md) |
-| Network | [net](net/net.md), [http](net/http.md), [http2](net/http2.md), [dns](net/dns.md), [dgram](net/dgram.md) |
+| Host | [path, path/posix, path/win32](../docs/host/path.md), [os](../docs/host/os.md), [process](../docs/host/process.md), [child_process](../docs/host/child_process.md), [worker_threads](../docs/host/worker_threads.md) |
+| Host | [crypto](../docs/host/crypto.md), [url](../docs/host/url.md), [querystring](../docs/host/querystring.md), [assert](../docs/host/assert.md), [util](../docs/host/util.md), [perf_hooks](../docs/host/perf_hooks.md), [console](../docs/host/console.md) |
+| Input and output | [fs, fs/promises](../docs/io/fs.md), [buffer](../docs/io/buffer.md), [string_decoder](../docs/io/string_decoder.md), [events](../docs/io/events.md), [stream, stream/consumers](../docs/io/stream.md) |
+| Input and output | [readline](../docs/io/readline.md), [timers/promises](../docs/io/timers.md), [tty](../docs/io/tty.md), [zlib](../docs/io/zlib.md) |
+| Network | [net](../docs/net/net.md), [http](../docs/net/http.md), [http2](../docs/net/http2.md), [dns](../docs/net/dns.md), [dgram](../docs/net/dgram.md) |
 
 ### Network completion and replacement contexts
 
@@ -79,15 +79,15 @@ These decisions apply to the portable library on every target. A missing impleme
 | `async_hooks`, `diagnostics_channel` | Their resource and message values can have arbitrary JavaScript types. |
 | `wasi`, `ffi`, `sea` | WebAssembly hosting, foreign calls and single-executable packaging each require a separate design. |
 | `constants`, `domain`, `punycode`, `sys` | These are legacy names and APIs. |
-| [`util/types`](host/util-types.md) | JavaScript object identity predicates have no use with Tsonic's typed values. |
-| [`stream/web`](io/stream.md#nodestreamweb) | The web streams API belongs to the `js:` library. |
+| [`util/types`](../docs/host/util-types.md) | JavaScript object identity predicates have no use with Tsonic's typed values. |
+| [`stream/web`](../docs/io/stream.md#nodestreamweb) | The web streams API belongs to the `js:` library. |
 
 Names beginning with an underscore are private to Node.
 
 ## Evidence
 
 `test/architecture/api/scope.mjs` compares declarations and exports in both directions.
-`test/support/run.mjs` builds clients from `contract/cases` against the installed
+`test/support/run.mjs` builds clients from `../test/cases` against the installed
 library and compares their output. Section 6 of the common design specifies
 the comparisons between targets and with Node.
 
@@ -97,4 +97,4 @@ Exclude TLS transport from the library. Retain plain HTTP. Check each
 attempt, including redirects, before opening a connection. The error
 is `ERR_TLS_UNAVAILABLE: TLS is not part of the library`.
 Only Node itself and project code may provide library operations.
-Enforce the native file review in the [design](design.md).
+Enforce the native file review in the [design](LLD.md).

@@ -1,4 +1,4 @@
-import { backend_libraries_packages_assets as Assets } from "../../libraries/packages/assets.cs";
+import { backend_libraries_packages_assets as Assets } from "../../reader/packages/assets.cs";
 import { List } from "System.Collections.Generic";
 
 export function image(path: string, limit: uint32): uint8[] { return Assets.image(path, limit).toList(); }

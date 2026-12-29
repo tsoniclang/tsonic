@@ -12,7 +12,7 @@ function filesOf({ types, code, manifest, files }) {
 export function project(packages = {}) {
     const cwd = sandbox();
     mkdirSync(join(cwd, "node_modules"));
-    cpSync(new URL("../libraries/node-types/", import.meta.url), join(cwd, "node-types"), { recursive: true });
+    cpSync(new URL("../reader/node-types/", import.meta.url), join(cwd, "node-types"), { recursive: true });
     for (const [name, row] of Object.entries(packages)) {
         const { manifest, files } = filesOf(row), at = join(cwd, "node_modules", name);
         for (const [path, text] of Object.entries({ "package.json": JSON.stringify({ name, version: "1.0.0", ...manifest }), ...files })) {

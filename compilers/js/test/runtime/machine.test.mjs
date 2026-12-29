@@ -4,8 +4,8 @@ import { copyFile, mkdir, mkdtemp } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { compileClient } from "@tsonic/host/build";
-import { emitted, prepared, runtimeFiles, write } from "../../scripts/project.mjs";
-import { target } from "../../scripts/target.mjs";
+import { emitted, prepared, runtimeFiles, write } from "../../build/project.mjs";
+import { target } from "../../build/target.mjs";
 
 const { limits } = await import(new URL("../test/cases/read.mjs", import.meta.resolve("@tsonic/host/build")));
 let client, invoke, runtime, directory;

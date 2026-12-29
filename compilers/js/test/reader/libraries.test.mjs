@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import test from "node:test";
-import { describe, find } from "../../libraries/describe.mjs";
+import { describe, find } from "../../reader/describe.mjs";
 import { host, one, outside, project, sample } from "./projects.mjs";
 
 const texts = answer => answer.items.map(row => row.members === undefined ? row.text : row.text + " { " + row.members.map(one => one.text).join(" ") + " }");

@@ -1,17 +1,17 @@
 import { constants, copyFileSync, lstatSync, mkdirSync, readdirSync, readFileSync } from "node:fs";
 import { dirname, join, relative, resolve } from "node:path";
 import { isDeepStrictEqual } from "node:util";
-import { packLibrary, prepareLibrary, stageSystem } from "../host/index.mjs";
+import { packLibrary, prepareLibrary, stageSystem } from "../../../tools/bridge/index.mjs";
 import { bindings, roots } from "./selection.mjs";
 
 const json = path => JSON.parse(readFileSync(path, "utf8"));
-const settings = json(join(import.meta.dirname, "package.json"));
+const settings = json(join(import.meta.dirname, "../package.json"));
 const systems = ["linux", "macos"];
 const consumers = ["csharp", "mojo"];
 
 function checkProducer(source) {
     const pkg = json(join(source, "package.json"));
-    const producer = json(join(import.meta.dirname, "producer/package.json"));
+    const producer = json(join(import.meta.dirname, "../producer/package.json"));
     if (pkg.name !== producer.name || pkg.version !== settings.version || pkg.version !== producer.version) {
         throw Error("Wrong Rust supplier or version");
     }
@@ -58,7 +58,7 @@ function outputs(source) {
 }
 
 function place(source) {
-    const directory = import.meta.dirname;
+    const directory = dirname(import.meta.dirname);
     const files = outputs(source);
     for (const path of ["src", "lib", "tsonic.json"]) {
         if (lstatSync(join(directory, path), { throwIfNoEntry: false })) throw Error("Existing service output " + path);

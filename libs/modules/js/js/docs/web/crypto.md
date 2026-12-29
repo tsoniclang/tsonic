@@ -28,6 +28,6 @@ Check the empty SHA-256 digest, the four approved names, mixed case and rejectio
 
 ### Files of crypto
 
-- `contract/cases/crypto/bytes.out`, `contract/cases/crypto/bytes.ts`
-- `contract/cases/crypto/digests.out`, `contract/cases/crypto/digests.ts`
+- `../test/cases/crypto/bytes.out`, `../test/cases/crypto/bytes.ts`
+- `../test/cases/crypto/digests.out`, `../test/cases/crypto/digests.ts`
 - `src/crypto.ts`
