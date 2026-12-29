@@ -26,16 +26,16 @@ export function sourceHandle(row: DocStruct): SourceHandle | null {
         if (parameter.path !== "/std/traits/movable/Movable" || parameter.given || parameter.inferred) {
             return null;
         }
-        names.add(freeName(parameter.name));
+        names.push(freeName(parameter.name));
     }
-    const argumentsText = names.count === 0 ? "" : `<${names.join(", ")}>`;
-    return new SourceHandle(argumentsText, names.count, row.identifiable);
+    const argumentsText = names.len() === 0 ? "" : `<${names.join(", ")}>`;
+    return new SourceHandle(argumentsText, names.len(), row.identifiable);
 }
 
 // Type parameters have no global path. Never let a local type with the same
 // spelling as a builtin become evidence for a scalar in a binding.
 function named(row: DocStruct, handle: SourceHandle, name: string, path: string): string | null {
-    if (path.isEmpty) {
+    if (path.isEmpty()) {
         if (name === "Self") {
             return freeName(row.name) + handle.argumentsText;
         }
@@ -48,8 +48,8 @@ function named(row: DocStruct, handle: SourceHandle, name: string, path: string)
     if (path === "/std/builtin/bool/Bool" && name === "Bool") {
         return "boolean";
     }
-    if ((has(wholeNumbers, name) || has(floats, name)) && path === `/std/simd/#${name.lower()}`) {
-        return name.lower();
+    if ((has(wholeNumbers, name) || has(floats, name)) && path === `/std/simd/#${name.toLowercase()}`) {
+        return name.toLowercase();
     }
     return null;
 }
@@ -76,15 +76,15 @@ function output(row: DocStruct, handle: SourceHandle, method: DocFunction): stri
     if (method.name === "__init__") {
         return method.fixed && method.result === "Self" ? "" : null;
     }
-    if (method.result.isEmpty) {
+    if (method.result.isEmpty()) {
         return ": void";
     }
-    const start = method.result.start.after("ref[self] ");
+    const start = method.result.start().after("ref[self] ");
     const byReference = start !== null && method.result.startsWith("ref[self] ");
-    const result = byReference ? method.result.slice(start ?? method.result.start) : method.result;
+    const result = byReference ? method.result.slice(start ?? method.result.start()) : method.result;
     // The tool cannot tell whether an owner of an unconstrained T is independent
     // of a loan into the receiver. Only an authored binding gives that contract.
-    if (!byReference && method.resultPath.isEmpty && result !== "Self") {
+    if (!byReference && method.resultPath.isEmpty() && result !== "Self") {
         return null;
     }
     const type = named(row, handle, result, method.resultPath);
@@ -95,12 +95,12 @@ function output(row: DocStruct, handle: SourceHandle, method: DocFunction): stri
 }
 
 export function sourceMember(row: DocStruct, handle: SourceHandle, method: DocFunction): Overload | Omission {
-    if (method.waits || method.parameters.count !== 0 || method.signature.contains(" where ")) {
+    if (method.waits || method.parameters.len() !== 0 || method.signature.contains(" where ")) {
         return new Omission("the signature needs an additional bound or a task", false);
     }
     if (!method.fixed) {
         if (
-            method.inputs.count === 0 ||
+            method.inputs.len() === 0 ||
             method.inputs[0].type !== "Self" ||
             method.inputs[0].name !== "self" ||
             method.inputs[0].convention !== "imm"
@@ -111,20 +111,20 @@ export function sourceMember(row: DocStruct, handle: SourceHandle, method: DocFu
     let words: string[] = [];
     let conversions: string[] = [];
     if (!method.fixed) {
-        conversions.add("");
+        conversions.push("");
     }
-    for (let i: uint32 = method.fixed ? 0 : 1; i < method.inputs.count; i += 1) {
+    for (let i: uint32 = method.fixed ? 0 : 1; i < method.inputs.len(); i += 1) {
         const type = input(row, handle, method, i);
         if (type === null) {
             return new Omission("an input has no matching handle ABI", false);
         }
-        words.add(`${freeName(method.inputs[i].name)}: ${type}`);
-        conversions.add("");
+        words.push(`${freeName(method.inputs[i].name)}: ${type}`);
+        conversions.push("");
     }
     const result = output(row, handle, method);
     if (result === null) {
         return new Omission("the result type or its origin has no matching handle ABI", false);
     }
-    conversions.add("");
+    conversions.push("");
     return new Overload(`(${words.join(", ")})${result}`, "handle", move(conversions), [], false);
 }

@@ -1,97 +1,66 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import * as api from "@tsonic/rust";
-import { sourceProject } from "../support/adapter.mjs";
+import { application, build, execute } from "../support/build.mjs";
 
-const kinds = [
-    "NotFound",
-    "NotDirectory",
-    "PermissionDenied",
-    "AlreadyExists",
-    "IsDirectory",
-    "DirectoryNotEmpty",
-    "InvalidInput",
-    "ReadOnlyFilesystem",
-    "CrossesDevices",
-    "TooManyLinks",
-    "Busy",
-    "NameTooLong",
-    "NoSpace",
-    "TooManyOpenFiles",
-    "SystemFileLimit",
-    "NoBuffers",
-    "OutOfMemory",
-    "FamilyUnsupported",
-    "AddressUnavailable",
-    "ConnectionRefused",
-    "WouldBlock",
-    "BrokenPipe",
-    "Other",
-];
+function restoration(code, value) {
+    const project = api.createProject(true);
+    api.limitSource(project, 32, 65536, 65536, 100);
+    api.limitAnalysis(project, 128, 10_000_000, 100);
+    api.limitEvaluation(project, 10000, 100, 10000);
+    const body = `import { attr, native } from "lang:attributes";
 
-function emit(names, code = "null | string | int32") {
-    const p = sourceProject(false);
-    const input = 'export function fail(): never { throw new Error("test"); }';
-    const source = `
-        ${names.map(name => "export class " + name + " implements Copy {}").join("\n")}
-        export type Kind = ${names.join(" | ")};
-        export class Detail implements Copy {
-            readonly kind: Kind;
-            readonly nativeCode: ${code};
-            constructor(kind: Kind, code: ${code}) { this.kind = kind; this.nativeCode = code; }
-        }
-        export class Report {
-            readonly text: string;
-            readonly place: string;
-            offered: boolean;
-            readonly detail: Detail | null;
-            constructor(text: string, site: string, detail: Detail | null) {
-                this.text = text;
-                this.place = site;
-                this.offered = false;
-                this.detail = detail;
-            }
-        }
-        export function renamedFactory(text: string, place: string, value: Detail | null): Report {
-            return new Report(text, place, value);
-        }`;
-    api.addModule(p, "app", "main.ts", Buffer.from(input));
-    api.addRoot(p, "app", "main.ts");
-    api.addModule(p, "fixture", "report.ts", Buffer.from(source));
-    api.addProvider(p, "fixture", "report.ts");
-    const checked = api.checkSource(p);
-    assert.ok(checked.program, JSON.stringify(checked.diagnostics));
-    const options = api.createOptions();
-    api.selectReport(options, "fixture", "report.ts", "renamedFactory");
-    api.selectEntry(options, 0);
-    return api.emitRust(checked.program, options);
+attr(native({ runtime: "failure.host", thread: "any", requires: "nothing", fails: true, ends: false, reenters: false }), {
+    kind: native({ escapes: "no" }),
+    code: native({ escapes: "no" }),
+    message: native({ escapes: "no" }),
+    place: native({ escapes: "no" }),
+});
+export declare function restore(kind: uint32 | null, code: ${code}, message: string, place: string): never;
+
+export function main(): void {
+    restore(0, ${value}, "bad input", "from client");
+}
+`;
+    api.addModule(project, "app", "main.ts", Buffer.from(body));
+    api.addRoot(project, "app", "main.ts");
+    api.addDriver(project, "host", "app", "main.ts", "restore");
+    return api.checkSource(project);
 }
 
-test("host failure borrows the selected report and maps each nominal case by identity", () => {
-    const { project, diagnostic } = emit(kinds.toReversed());
-    assert.equal(diagnostic, null);
-    const runtime = project.files.find(f => f.path === "fault.rs").text;
-    const types = project.files.find(f => f.path === "tsonic_types.rs").text;
-    const imports = [...types.matchAll(/pub use tsonic_runtime::fault::([A-Za-z_][A-Za-z0-9_]*);/g)];
-    assert.ok(imports.some(([, name]) => name === "Report"));
-    assert.ok(imports.some(([, name]) => name === "Detail"));
-    const modules = project.files.filter(f => f.path.endsWith(".rs") && f.path !== "fault.rs");
-    for (const [, name] of imports) {
-        for (const file of modules) {
-            assert.ok(!file.text.includes("impl crate::tsonic_types::" + name + " {"), file.path);
-        }
+test("host failures keep the selected code alternative, message and place", () => {
+    for (const [type, value] of [
+        ["null | string | int32", "null"],
+        ["int32 | null | string", "-42"],
+        ["string | int32 | null", '"EBADF"'],
+    ]) {
+        const checked = restoration(type, value);
+        assert.equal(checked.issue, null);
+        assert.equal(checked.limit, null);
+        assert.deepEqual(checked.diagnostics, []);
+        const { project, diagnostic } = api.emitRust(checked.program, api.createOptions());
+        assert.equal(diagnostic, null);
+        assert.ok(!project.files.some(file => file.path === "fault.rs"));
+        const code = project.files.map(file => file.text).join("\n");
+        assert.match(code, /return Err\(tsonic_runtime::Failure::from_host\(/);
+        assert.match(code, /None => tsonic_runtime::fault::NativeCode::Absent,/);
+        assert.match(code, /NativeCode::Number\(payload\)/);
+        assert.match(code, /NativeCode::Name\(payload\)/);
+        const folder = application(project);
+        const run = execute(folder, build(folder, false), []);
+        assert.equal(run.status, 1);
+        assert.equal(run.stdout, "");
+        assert.equal(run.stderr, "Error: bad input\n    at from client\n");
     }
-    for (const kind of kinds) {
-        assert.ok(runtime.includes('=> "' + kind + '"'));
-    }
-    assert.match(runtime, /NativeCode::Text\(value\.as_str\(\)\)/);
-    assert.match(runtime, /NativeCode::Number\(\*value\)/);
-    assert.match(runtime, /None => NativeCode::Absent/);
-    assert.match(runtime, /let detail = self\.field3\.as_ref\(\)\?/);
-    assert.doesNotMatch(runtime, /fn status\(/);
 });
 
-test("host failure refuses incomplete kinds and a different native code domain", () => {
-    assert.equal(emit(kinds.slice(1)).diagnostic.code, "RUST_LINK");
-    assert.equal(emit(kinds, "null | string | uint32").diagnostic.code, "RUST_LINK");
+test("the shared role check rejects a missing or incorrectly typed native code arm", () => {
+    for (const type of ["null | string", "null | string | uint32"]) {
+        const result = restoration(type, "null");
+        assert.equal(result.program, null);
+        assert.ok(
+            result.diagnostics.some(row => row.code === "EXTERNAL02"),
+            JSON.stringify(result.diagnostics),
+        );
+    }
 });

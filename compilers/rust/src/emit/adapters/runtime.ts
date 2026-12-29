@@ -9,16 +9,28 @@ import {
     roleTargetLinux,
     roleTaskSuspend,
     roleFailureClaim,
+    roleFailureHost,
 } from "@source/facts";
+import type { Id } from "@base/identity/id";
 import { IdList } from "@base/identity/list";
 
 import type { ExternalId } from "@core/storage/key";
-import type { mut } from "@platform/core";
+import type { mut, uint32 } from "@platform/core";
 import { Refusal, siteOf } from "@program/targets/refusal";
 import { concat } from "../../platform/format.js";
 import { internal } from "../../selection/diagnostic.js";
 import { externalName } from "../../selection/names.js";
-import { RuntimeOperation } from "../../tree/expression.js";
+import {
+    Builtin,
+    type Expression,
+    Mapping,
+    Method,
+    Remap,
+    RuntimeOperation,
+    VariantPath,
+} from "../../tree/expression.js";
+import { kindInt32, kindString } from "@types/domains/domains";
+import { tag } from "../values/union.js";
 import { type Effects, Routine } from "../../tree/routine.js";
 import { Run } from "../../tree/run.js";
 import { Return, type Statement } from "../../tree/statement.js";
@@ -35,6 +47,38 @@ export function addresses(role: RuntimeRole | null): boolean {
         rolePointerRead.same(role) ||
         rolePointerWrite.same(role)
     );
+}
+
+function parameter(tree: mut<Tree>, inputs: Run<Parameter>, index: uint32): Id<Expression> {
+    const name = tree.parameters.at(tree.parameters.item(inputs, index)).name;
+    return tree.read(name);
+}
+
+// The signature check has established exactly three alternatives. Use the
+// selected loan names even if the source names the alternatives in another order.
+function restored(tree: mut<Tree>, forms: Forms, id: ExternalId, inputs: Run<Parameter>): Id<Expression> {
+    const signature = forms.program.external(id).signature;
+    const code = forms.program.input(forms.program.at(signature.inputs, 1)).type;
+    let arms = new IdList<Mapping>();
+    for (let i: uint32 = 0; i < forms.program.types.memberCount(code); i += 1) {
+        const arm = forms.program.types.member(code, i);
+        const kind = forms.program.types.kind(arm);
+        const text = kind.same(kindString);
+        const name = text ? "Name" : kind.same(kindInt32) ? "Number" : "Absent";
+        const path = new VariantPath(concat("tsonic_runtime::fault::NativeCode::", name), false);
+        const source = tag(tree, forms, code, arm, true);
+        arms.append(tree.mappings.add(new Mapping(source, path, text ? "read" : "same")));
+    }
+    let argumentsList = new IdList<Expression>();
+    argumentsList.append(parameter(tree, inputs, 0));
+    const value = parameter(tree, inputs, 1);
+    argumentsList.append(tree.expressions.add(new Remap(value, tree.mappings.run(arms), false, false)));
+    for (let i: uint32 = 2; i < 4; i += 1) {
+        const input = parameter(tree, inputs, i);
+        argumentsList.append(tree.expressions.add(new Method(input, "clone")));
+    }
+    const run = tree.expressions.run(argumentsList);
+    return tree.expressions.add(new Builtin("tsonic_runtime::Failure::from_host", run, false));
 }
 
 export function runtimeBody(
@@ -55,6 +99,7 @@ export function runtimeBody(
         !rolePointerCast.same(role) &&
         !roleTargetLinux.same(role) &&
         !roleFailureClaim.same(role) &&
+        !roleFailureHost.same(role) &&
         !roleTaskSuspend.same(role)
     ) {
         return new Refusal("RUST_LINK", concat("Unavailable Rust runtime operation ", role.key), site);
@@ -70,9 +115,12 @@ export function runtimeBody(
     if (result === null) {
         return internal("runtime result", site);
     }
-    const value = tree.expressions.add(new RuntimeOperation(role.key, inputs, element));
+    const host = roleFailureHost.same(role);
+    const value = host
+        ? restored(tree, forms, id, inputs)
+        : tree.expressions.add(new RuntimeOperation(role.key, inputs, element));
     let rows = new IdList<Statement>();
-    rows.append(tree.addStatement(new Return(value, effects.fails, false)));
+    rows.append(tree.addStatement(new Return(value, effects.fails && !host, host)));
     const body = tree.block(rows);
     tree.items.add(new Routine(externalName(id), inputs, result, body, effects));
     return null;

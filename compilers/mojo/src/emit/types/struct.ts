@@ -190,7 +190,7 @@ function unpacking(link: mut<Link>, type: TypeId, name: string): Method {
 export function writeStruct(link: mut<Link>, program: Program, layout: Layout, type: TypeId): void {
     const binding = link.struct(type);
     // Mojo copies the constants of a module into static memory.
-    const copies = link.program.copies(type) || link.layout.bits.has(type) ? copyWritten : copyNever;
+    const copies = link.program.implicit(type) || link.layout.bits.has(type) ? copyWritten : copyNever;
     const form = structForm(link, type, copies);
     let notes = new IdList<Deprecation>();
     const rows = fields(link, type, notes);

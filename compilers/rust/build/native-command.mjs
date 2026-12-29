@@ -63,7 +63,7 @@ export async function installProvider(destination, runtime, libs) {
     );
     const scope = join(destination, "node_modules/@tsonic");
     const { version } = await manifestOf(root);
-    await readFile(join(runtime, "pattern_reader.rs"));
+    await readFile(join(runtime, "lib.rs"));
     await mkdir(scope, { recursive: true });
     stageBackend(join(scope, "rust"), "rust", version);
     await cp(runtime, join(scope, "rust/runtime"), { recursive: true });

@@ -1,11 +1,9 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { emit } from "./source.mjs";
-import { readFileSync } from "node:fs";
-import { join } from "node:path";
 import * as api from "@tsonic/rust";
 import { sourceProject } from "../support/adapter.mjs";
-import { runClient, runtime, application, build, execute } from "../support/build.mjs";
+import { runClient, application, build, execute } from "../support/build.mjs";
 
 const keywords = [
     "as async await break const continue crate dyn else enum extern false fn for if impl in let loop match",
@@ -284,18 +282,6 @@ export function main(): void {
     assert.match(body, /let part\d+: i32/);
     assert.match(body, /#\[allow\(non_snake_case\)\][^{}]*fn readValue\(/);
     assert.doesNotMatch(body, /= \(_v\d+ != 4i32\);/);
-});
-
-test("the generated reader confines the remaining raw group allowances to statements", () => {
-    const reader = readFileSync(join(runtime, "pattern_reader.rs"), "utf8");
-    const groups = reader.match(/#\[allow\(unused_parens\)\]/g) ?? [];
-    assert.ok(groups.length <= 86, groups.length + " raw group allowances");
-    for (const line of reader.split("\n")) {
-        if (line.includes("#[allow(unused_parens)]")) {
-            assert.ok(line.includes("(unsafe {"), line);
-        }
-    }
-    assert.doesNotMatch(reader, /#!\[allow\(unused_parens\)\]/);
 });
 
 test("scalar calls and direct results use their granted expressions", () => {

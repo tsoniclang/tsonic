@@ -31,7 +31,7 @@ function supply(options: mut<MojoOptions>, row: NativeLink, id: string): void {
         linkCallback(options, callback.input, callback.module, callback.trait);
     }
     linkNeeds(options, row.raises, row.looped, row.state);
-    if (!row.boundary.isEmpty) {
+    if (!row.boundary.isEmpty()) {
         options.links.boundary(row.boundary);
     }
 }
@@ -60,26 +60,26 @@ export function supplied(program: Program, order: OutputOrder, options: mut<Mojo
         }
     }
     let needed = new Map<string, uint32>();
-    for (let i: uint32 = 0; i < reader.links.count; i += 1) {
+    for (let i: uint32 = 0; i < reader.links.len(); i += 1) {
         const row: borrow<NativeLink> = reader.links[i];
         supply(options, row, row.id);
         if (row.binding !== null) {
             supply(options, row, row.binding);
         }
-        if (row.required.count > 0) {
+        if (row.required.len() > 0) {
             needed.set(row.id, i);
             if (row.binding !== null) {
                 needed.set(row.binding, i);
             }
         }
     }
-    if (needed.count === 0) {
+    if (needed.len() === 0) {
         return;
     }
     for (let i: uint32 = 0; i < order.externals.count(); i += 1) {
         const key = order.externals.at(i);
         const id = program.external(key).rules.id;
-        if (needed.has(id)) {
+        if (needed.containsKey(id)) {
             parameters(options, reader.links[needed[id]], key.position);
         }
     }
@@ -117,9 +117,9 @@ export function link(
             return [];
         }
         options.links.archive(key);
-        if (!included.has(path)) {
-            included.add(path);
-            archives.add(path);
+        if (!included.contains(path)) {
+            included.insert(path);
+            archives.push(path);
         }
     }
     return move(archives);

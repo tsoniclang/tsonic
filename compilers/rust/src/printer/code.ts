@@ -510,7 +510,11 @@ function remap(out: mut<Writer>, tree: Tree, row: Remap): void {
             }
             out.text("; ");
         }
-        pattern(out, mapping.target, true);
+        if (mapping.source.path === "" && mapping.target.path !== "") {
+            out.text(mapping.target.path);
+        } else {
+            pattern(out, mapping.target, true);
+        }
         if (convert) {
             out.text(" }");
         }

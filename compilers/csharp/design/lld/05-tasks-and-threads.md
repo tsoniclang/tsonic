@@ -24,7 +24,7 @@ before acquiring any ref for its result.
 
 | Folder | Files |
 | --- | --- |
-| `runtime/async/` | `Loop.cs` holds the managed association with the selected executor. `Wait.cs` supplies the awaiter, `Closed.cs` the close signal, `Task.cs` the task owner and `Outcome.cs` the result. `Background.cs` hands off detached work, `Registration.cs` owns revocation, `Native.cs` observes foreign tasks, `Imports.cs` and `Publication.cs` convert answers. `Sequence.cs` and `AsyncSequence.cs` own cursor state. |
+| `runtime/async/` | `Wait.cs` supplies the awaiter, `Closed.cs` the close signal, `Task.cs` the task owner and `Outcome.cs` the result. `Background.cs` hands roots to the selected driver, `Registration.cs` owns the stop right, `Native.cs` observes foreign tasks, `Imports.cs` and `Publication.cs` convert answers. `Sequence.cs` and `AsyncSequence.cs` own cursor state. |
 | `runtime/sharing/` | `Bounded.cs` carries managed callback claims for region-scoped inputs. |
 
 ## 2. The frame
@@ -164,6 +164,20 @@ to one frame. Do not generate another pump or infer a driver from the
 presence of a Task. Exercise a synchronous post at idle, a last-turn
 failure and work started by a listener. Require the package to see each
 event once and the language frame to finish exactly once.
+
+The generated call supplies the selected executor, poll and end delegates
+and the independent flag. Read stop and wake from the checked result
+fields. Only the owner can take stop. A foreign notification can invoke
+the Send wake binding while live. Retirement prevents new calls and
+ends the binding after the last active call.
+
+On poll follow the outstanding child to its pending awaiter. Arm the
+leaf and recheck it before parking. Resume ready awaiters on the owner
+and walk back through completed children without recursion. A yielded
+item completes the current request. Retain the cursor root between
+requests and wake it for the next advance or cancellation. Use the
+caller's executor throughout. The managed runtime has no ready queue,
+idle test, liveness questions or ambient driver of its own.
 
 ## 6. Closing
 

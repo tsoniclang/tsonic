@@ -76,7 +76,7 @@ if (process.argv[2] === "--combine") {
 // A dash for one installation prepares a trial with only the available backend.
 // Optional C# and Rust paths each contain bin/tsonic-<target>, LICENSE and
 // NOTICE-dotnet.txt or NOTICE-rust.txt. C# supplies share/tsonic-csharp. Rust supplies the
-// staged runtime crate with its generated pattern reader under runtime/.
+// exact runtime crate under runtime/.
 assert.ok(process.argv.length <= 9, "Unexpected installation arguments");
 const [cs, rs] = process.argv.slice(7).map(path => (path === "-" ? null : realpathSync(path)));
 const inputs = process.argv.slice(2, 7).map((path, index) => (path === "-" && index > 0 ? null : realpathSync(path)));

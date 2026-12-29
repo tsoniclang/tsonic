@@ -68,7 +68,6 @@ import { parameter } from "./types.js";
 import { expression, printExpression } from "./code.js";
 import { binding, bindingAttributes, keyPattern } from "./names.js";
 import type { Writer } from "./writer.js";
-import { RuntimeOperation } from "../tree/expression.js";
 function single(out: mut<Writer>, tree: Tree, row: Statement): void {
     let part = out.statement();
     statement(part, tree, row);
@@ -350,12 +349,6 @@ function handled(out: mut<Writer>, tree: Tree, row: Handled): void {
 }
 function returned(out: mut<Writer>, tree: Tree, row: Return): void {
     const value = row.value;
-    if (value !== null) {
-        const action = tree.expressions.at(value);
-        if (is<RuntimeOperation>(action) && action.key === "failure.damaged") {
-            return expression(out, tree, value);
-        }
-    }
     out.text("return");
     if (row.failure) {
         out.text(" Err(");
