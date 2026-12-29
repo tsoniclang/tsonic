@@ -6,16 +6,12 @@ import { prepared, providers, write } from "../../build/project.mjs";
 
 const { caseFolder } = await import(new URL("../test/cases/emitted.mjs", import.meta.resolve("@tsonic/host/build")));
 
-const { addFrame, addExecutor } = await import(
+const { frameSource, withCaseDriver } = await import(
     new URL("../test/program/entry/executor.mjs", import.meta.resolve("@tsonic/host/build"))
 );
 
-// The shared cases run as library roots and can contain background operations.
-export function checkWithDriver(project) {
-    addFrame(api, project);
-    addExecutor(api, project);
-    return api.checkSource(project);
-}
+// Install the selected driver before the first library seals the sources.
+export const caseAPI = withCaseDriver(api, frameSource);
 
 export function links(request, options) {
     const functions = providers(api, request);

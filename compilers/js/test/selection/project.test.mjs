@@ -1,4 +1,4 @@
-import { checkWithDriver } from "../support/adapter.mjs";
+import { caseAPI } from "../support/adapter.mjs";
 import { projectOf } from "../../../shared/test/cases/read.mjs";
 import { build } from "../../../shared/test/cases/current.mjs";
 import { inlineDeclarations } from "../../../shared/test/program/build.mjs";
@@ -29,7 +29,7 @@ function project(files, { roots = ["main.ts"], application = false, rules, drive
         library: !application,
         ambient: { app: ["lang:all"] },
     });
-    return accepted(driver ? { checkSource: checkWithDriver } : api, build(api, input));
+    return accepted(api, build(driver ? caseAPI : api, input));
 }
 
 function choose(program, names) {
