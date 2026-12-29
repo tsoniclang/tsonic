@@ -137,8 +137,8 @@
             {
               "code": "BODY03",
               "at": "left",
-              "start": 45,
-              "end": 49,
+              "start": 61,
+              "end": 65,
               "related": []
             }
           ]
@@ -257,7 +257,7 @@
           "library": true,
           "refused": [
             {
-              "code": "BODY03",
+              "code": "BODY02",
               "at": "x *= y",
               "start": 69,
               "end": 75,
@@ -285,6 +285,25 @@
                   "at": "x: T",
                   "start": 29,
                   "end": 33
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "can-carry-a-loan",
+          "library": true,
+          "refused": [
+            {
+              "code": "BOUND01",
+              "at": "A",
+              "start": 195,
+              "end": 196,
+              "related": [
+                {
+                  "at": "Add<T, () => int32>",
+                  "start": 124,
+                  "end": 143
                 }
               ]
             }

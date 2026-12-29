@@ -12,8 +12,8 @@ import {
 } from "../../names/declarations/standard.js";
 import { type DeclarationId } from "../../names/declarations/declaration.js";
 import { ScalarSet } from "../builtins/open-numbers.js";
-import { type TypeId, type TypeRow, Variable } from "../rows/type-rows.js";
-import { type borrow, Error, is, move, type mut, type owned, type uint32 } from "../../platform/core.js";
+import { type TypeId, type TypeRow } from "../rows/type-rows.js";
+import { type borrow, Error, move, type mut, type owned, type uint32 } from "../../platform/core.js";
 import { PairIndex } from "../../base/identity/pair-index.js";
 
 // The position of the hidden parameter for every argument of `typefn<N>`. It has no bounds.
@@ -204,22 +204,6 @@ export class TypeBounds {
             return set.numeric();
         }
         return this.plain.lookup(owner.position, slot === null ? 0 : slot + 1) !== null;
-    }
-
-    // A type parameter or its application, if a value of any type can be there.
-    arbitrary(type: TypeRow): boolean {
-        if (!type.kind().open()) {
-            return false;
-        }
-        const shape = type.shape;
-        if (!is<Variable>(shape) || shape.asked) {
-            return true;
-        }
-        // A finite scalar set cannot contain a loan, even when it includes non-Plain text.
-        return (
-            this.numbers(shape.declaration, shape.position) === null &&
-            !this.plainBound(shape.declaration, shape.position)
-        );
     }
 
     private transfer(owner: DeclarationId, key: uint32): TransferCapability | null {

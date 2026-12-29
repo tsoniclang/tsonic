@@ -1,3 +1,4 @@
+import { expandOrigins } from "../../types/relations/origin-projection.js";
 import { OperatorRequirement } from "../../names/declarations/core.js";
 import { type NumericOperator, opAdd, operatorSlot } from "../../syntax/tokens/operators.js";
 import { OperatorBound } from "../../types/formation/bounds.js";
@@ -326,6 +327,12 @@ export function operatorEvidence(
                 }
                 chosen = match;
             }
+        }
+    }
+    if (chosen !== null) {
+        const paths = expandOrigins(types, chosen.result, true, reports, site);
+        if (paths === null || rowCount(paths) !== 0) {
+            return null;
         }
     }
     return chosen;
