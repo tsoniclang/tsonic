@@ -570,6 +570,11 @@ function end(out: mut<Writer>, tree: Tree, row: End): void {
     }
     if (value === null) {
         out.text("_closed");
+    } else if (row.range) {
+        printExpression(out, tree, value, false);
+        if (failed === null) {
+            return out.text(";");
+        }
     } else {
         out.text(endCall(true, row.executor));
         expression(out, tree, value);

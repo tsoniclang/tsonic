@@ -400,11 +400,13 @@ export class ReportEnd implements ImplicitlyCopyable {
 export type EndFailure = Remember | PassEnd | SaveEnd | Block | null;
 
 export class End implements ImplicitlyCopyable {
+    range: boolean;
     readonly value: Id<Expression> | null;
     readonly failed: EndFailure;
 
     readonly executor: boolean;
     constructor(value: Id<Expression> | null, failed: EndFailure, executor: boolean) {
+        this.range = false;
         this.executor = executor;
         this.value = value;
         this.failed = failed;

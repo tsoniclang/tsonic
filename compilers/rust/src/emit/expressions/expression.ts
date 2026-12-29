@@ -73,6 +73,8 @@ import { closureName, arrowPath } from "../../selection/names.js";
 import { concat } from "../../platform/format.js";
 import { Forms } from "../types/typing.js";
 import { plain, invocationEffect } from "../adapters/plain.js";
+import { entryBlock, RangeCall } from "../cleanup/entries.js";
+import { Arrive } from "@program/targets/control/cleanup";
 import { eventAt, outcomesAt } from "../frame/events.js";
 import { placeText } from "../frame/link.js";
 import { depart, directFinish } from "../statements/exits.js";
@@ -546,6 +548,9 @@ function writeCall(
         return null;
     }
     const checked = checkedValue(frame, page, id, value);
+    if (checked === null) {
+        return null;
+    }
     return page.program.types.kind(page.body.expression(id).type).same(kindNever)
         ? frame.expression(new Absurd(checked))
         : checked;
@@ -598,14 +603,21 @@ function arm(frame: mut<Frame>, page: Source, use: Use): ExpressionId {
     }
     return frame.expression(new TailValue(block, value));
 }
-function checkedValue(frame: mut<Frame>, page: Source, id: ExpressionRef, value: ExpressionId): ExpressionId {
+function checkedValue(frame: mut<Frame>, page: Source, id: ExpressionRef, value: ExpressionId): ExpressionId | null {
+    let delivered = value;
     const events: borrow<List<SharedEvent>> = page.body.expression(id).events;
     for (let i: uint32 = 0; i < rowCount(events); i += 1) {
         const event = rowAt(events, i);
         if (!event.reachable) {
             continue;
         }
-        const outcome: borrow<Outcome | null> = outcomesAt(page.body, event, frame.context).failed;
+        const outcomes = outcomesAt(page.body, event, frame.context);
+        const replacement = outcomes.replacement;
+        if (replacement !== null && !is<Arrive>(page.cleanup.first(replacement))) {
+            entryBlock(frame, page, replacement, new RangeCall(event.point, delivered));
+            return null;
+        }
+        const outcome: borrow<Outcome | null> = outcomes.failed;
         if (!is<Path>(outcome)) {
             continue;
         }
@@ -615,15 +627,15 @@ function checkedValue(frame: mut<Frame>, page: Source, id: ExpressionRef, value:
             directFinish(page, exit) &&
             !is<Task | SequenceBody | AsyncSequence>(page.body.form)
         ) {
-            return value;
+            continue;
         }
         frame.begin();
         depart(frame, page, exit, null, null);
         const failed = frame.end();
         const unit = page.program.types.kind(page.body.expression(id).type).same(kindVoid);
-        return frame.expression(new Fallible(value, failed, unit));
+        delivered = frame.expression(new Fallible(delivered, failed, unit));
     }
-    return value;
+    return delivered;
 }
 function hasCheck(frame: Frame, page: Source, id: ExpressionRef): boolean {
     const events: borrow<List<SharedEvent>> = page.body.expression(id).events;

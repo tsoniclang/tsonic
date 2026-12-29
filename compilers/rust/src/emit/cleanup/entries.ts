@@ -24,7 +24,7 @@ import type { SelectedBody } from "@program/targets/control/bodies";
 import type { Cleanup } from "@program/targets/control/cleanup";
 import type { List } from "@platform/list";
 import type { Region } from "@program/targets/control/cleanup";
-import type { BindingRef } from "@core/bodies/structure";
+import type { BindingRef, Point } from "@core/bodies/structure";
 
 export class Prepared implements ImplicitlyCopyable {
     readonly place: ExpressionId;
@@ -39,7 +39,16 @@ export class Prepared implements ImplicitlyCopyable {
     }
 }
 
-export type CleanupInput = Prepared | BindingRef | null;
+export class RangeCall implements ImplicitlyCopyable {
+    readonly at: Point;
+    readonly value: ExpressionId;
+    constructor(at: Point, value: ExpressionId) {
+        this.at = at;
+        this.value = value;
+    }
+}
+
+export type CleanupInput = Prepared | RangeCall | BindingRef | null;
 
 export function projectCleanup(body: SelectedBody, retained: List<BindingRef>): Cleanup {
     return body.cleanup(retained);

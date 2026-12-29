@@ -1,14 +1,14 @@
-import { Prepared } from "./entries.js";
+import { Prepared, RangeCall } from "./entries.js";
 import { Method } from "../../tree/expression.js";
 import type { EndFailure } from "../../tree/statement.js";
 import type { CleanupInput } from "./entries.js";
 import type { Source } from "../frame/source.js";
-import { type uint32, is } from "@platform/core";
+import { type uint32, is, Error } from "@platform/core";
 import { rowAt, rowCount } from "@platform/list";
 import { EndValue, EndRange, EndOffer } from "@program/targets/control/cleanup";
 import { Truth, Negated } from "../../tree/expression.js";
 import { End as EndCall, Destroy, Branch, Assign } from "../../tree/statement.js";
-import { BindingRef } from "@core/bodies/structure";
+import { BindingRef, samePoint } from "@core/bodies/structure";
 import { location } from "../expressions/places.js";
 
 import type { mut } from "@platform/core";
@@ -54,9 +54,11 @@ export function writeEnd(frame: mut<Frame>, page: Source, end: End, failed: EndF
         const action = new EndCall(null, failed, false);
         frame.statement(action);
     } else if (is<EndRange>(end)) {
-        const value = frame.local(end.source);
-        const executor = page.layout.releaseExecutor(end.element) !== null;
-        const action = new EndCall(value, failed, executor);
+        if (!is<RangeCall>(input) || !samePoint(input.at, end.bounds)) {
+            throw new Error("Range end has no matching Rust invocation");
+        }
+        let action = new EndCall(input.value, failed, false);
+        action.range = true;
         frame.statement(action);
     } else {
         const value = frame.local(end.binding);

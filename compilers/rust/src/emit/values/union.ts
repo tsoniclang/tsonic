@@ -2,7 +2,7 @@ import { is, Error } from "@platform/core";
 import { type ExpressionKind, Call, Read, Projection, Field, Element } from "@core/bodies/expressions";
 import { BindingRef } from "@core/bodies/structure";
 import { MachineTarget, projection } from "@core/operations/machine";
-import { Callable, type Invocation } from "@program/targets/control/bodies";
+import { Callable, type Invocation, type Target } from "@program/targets/control/bodies";
 import type { Suspension } from "@program/targets/control/events";
 import { pointer } from "../../layout/loan.js";
 import { readPassing } from "@types/rows/type-rows";
@@ -119,7 +119,7 @@ export function storedView(page: Source, use: Use): boolean {
     if (is<Call<Use, Invocation>>(kind)) {
         const signature = kind.target.signature;
         if (is<Id<TypeRow>>(signature)) {
-            const target = kind.target.target;
+            const target: borrow<Target> = kind.target.target;
             if (is<Callable>(target)) {
                 return page.program.types.resultBinding(signature).access.read();
             }
