@@ -22,7 +22,10 @@ import type { Occurrences } from "./occurrences.js";
 
 /**
  * [lld] Fill each selected row with its own site and type. A folded conditional, short circuit or coalescing
- * expression forwards only the selected result with the parent's actual take. For a nonempty surviving
+ * expression supplies only the selected result with the parent's actual take. A retained present
+ * extraction projects ArmValue of the result type from its one operand. Keep its acquisition on
+ * the projection so the typed result supplies its own save and the base keeps its own type.
+ * For a nonempty surviving
  * effect list keep Prefix at the original argument or child position. Preserve each use and its failure,
  * support and end before the next. Run the result only after all effects complete normally. Forward a bare
  * result when no effects remain. Remap existing prefixes on repeated selection. Preserve dynamic alternatives
