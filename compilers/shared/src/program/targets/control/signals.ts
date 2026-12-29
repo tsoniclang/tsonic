@@ -255,6 +255,7 @@ export class AlternativesAt {
     closed: StartId | null;
     replacement: StartId | null;
     completesReceiver: boolean;
+    conditionalReceiver: boolean;
 
     constructor(first: StartId) {
         this.first = first;
@@ -267,6 +268,7 @@ export class AlternativesAt {
         this.closed = null;
         this.replacement = null;
         this.completesReceiver = false;
+        this.conditionalReceiver = false;
     }
 
     include(this: mut<AlternativesAt>, code: Verified, actions: Actions, id: StartId): boolean {
@@ -275,6 +277,7 @@ export class AlternativesAt {
                 return false;
             }
             this.completesReceiver = true;
+            this.conditionalReceiver = code.conditionalReceiver(id);
         }
         let prior: StartId | null = null;
         const at = code.start(id).site;
@@ -426,6 +429,9 @@ export class Starts {
     }
 
     include(this: mut<Starts>, code: Verified, actions: Actions, at: Point, id: StartId): boolean {
+        if (code.conditionalReceiver(id) && !code.completesReceiver(id)) {
+            return false;
+        }
         if (code.completesReceiver(id)) {
             const node = at.node;
             if (!is<StatementRef>(node) || !is<Possible>(code.answer(id))) {

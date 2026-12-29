@@ -585,6 +585,11 @@ export class Verified {
         return this.facts.receiverCompletions.lookup(start.position, 0) !== null;
     }
 
+    conditionalReceiver(start: StartId): boolean {
+        const state = this.facts.receiverCompletions.lookup(start.position, 0);
+        return state !== null && state === 2;
+    }
+
     replaced(start: StartId): Replacement {
         const id = this.facts.replaced.at(start);
         if (id === null) {

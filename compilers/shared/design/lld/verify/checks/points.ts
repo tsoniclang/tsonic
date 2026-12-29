@@ -33,6 +33,8 @@ import type { Verified } from "../../core/bodies/verified.js";
  * each staged destination. The later delivery must take that exact
  * stage and fill the authored local of this pattern, never the reverse.
  * Reject unmatched deliveries and swapped destinations.
+ * Reject a preselected leavesFinalizer mark on a Protected statement.
+ * Only selection can determine it from the verified reachable leaves.
  * A type-test subject taken at Acquire has a single write to a whole
  * binding at that point, with no second evaluation in its selected arm.
  * Constants and empty phases may advance without an operation. A proof-only

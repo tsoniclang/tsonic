@@ -279,12 +279,20 @@ export type Arrival = Point | CatchAt | FinalizeAt | Finish;
 
 export class Waiting {
     readonly protect: Point;
+    readonly entry: uint32;
     readonly pending: Pending;
     readonly resume: List<Arrival>;
     readonly closing: List<Point>;
 
-    constructor(protect: Point, pending: Pending, resume: owned<List<Arrival>>, closing: owned<List<Point>>) {
+    constructor(
+        protect: Point,
+        entry: uint32,
+        pending: Pending,
+        resume: owned<List<Arrival>>,
+        closing: owned<List<Point>>,
+    ) {
         this.protect = protect;
+        this.entry = entry;
         this.pending = pending;
         this.resume = move(resume);
         this.closing = move(closing);
@@ -394,13 +402,16 @@ export class Completion {
     failed: Outcome | null;
     left: Outcome | null;
     completesReceiver: boolean;
+    conditionalReceiver: boolean;
     constructor(
         completed: owned<Outcome | null>,
         failed: owned<Outcome | null>,
         left: owned<Outcome | null>,
         completesReceiver: boolean,
+        conditionalReceiver: boolean,
     ) {
         this.completesReceiver = completesReceiver;
+        this.conditionalReceiver = conditionalReceiver;
         this.completed = move(completed);
         this.failed = move(failed);
         this.left = move(left);
@@ -436,6 +447,7 @@ export class Outcomes {
     readonly closed: Outcome | null;
     readonly replacement: EntryKey | null;
     readonly completesReceiver: boolean;
+    readonly conditionalReceiver: boolean;
     readonly delivered: TypeId | null;
 
     constructor(
@@ -462,6 +474,7 @@ export class Outcomes {
         alternatives.closed = null;
         this.replacement = replacement;
         this.completesReceiver = completion.completesReceiver;
+        this.conditionalReceiver = completion.conditionalReceiver;
         this.delivered = delivered;
     }
 }
@@ -597,6 +610,7 @@ function sameContext(left: Context, right: Context): boolean {
         const a = rowAt(left.waiting, i);
         const b = rowAt(right.waiting, i);
         if (
+            a.entry !== b.entry ||
             !samePoint(a.protect, b.protect) ||
             !samePending(a.pending, b.pending) ||
             !sameArrivals(a.resume, b.resume) ||

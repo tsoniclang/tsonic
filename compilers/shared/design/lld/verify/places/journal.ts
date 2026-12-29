@@ -117,10 +117,12 @@ export class Pause implements ImplicitlyCopyable {
  * it is rewound with the loop visit that supplied it.
  */
 export class ReceiverInstall implements ImplicitlyCopyable {
-    readonly missing: boolean;
+    /** [lld] Preserve the joined field state before the write, including both absent and present. */
+    readonly before: StateId;
+    /** [lld] The receiver is usable as a whole after installation on this visit. */
     readonly whole: boolean;
 
-    constructor(missing: boolean, whole: boolean) {
+    constructor(before: StateId, whole: boolean) {
         design();
     }
 }

@@ -433,9 +433,12 @@ function active(variant: uint32): Context {
     let saved = createList<Point>();
     appendRow(saved, new Point(statement, variant === 11 ? 1 : 0));
     let waits = createList<Waiting>();
-    appendRow(waits, new Waiting(protect, pending, move(resume), move(saved)));
-    if (variant === 12) {
-        appendRow(waits, new Waiting(point, pending, createList<Arrival>(), createList<Point>()));
+    appendRow(waits, new Waiting(protect, variant === 14 ? 1 : 0, pending, move(resume), move(saved)));
+    if (variant === 12 || variant === 15) {
+        appendRow(
+            waits,
+            new Waiting(point, variant === 15 ? 1 : 0, pending, createList<Arrival>(), createList<Point>()),
+        );
     }
     let closing = createList<Point>();
     appendRow(closing, new Point(new StatementRef(variant === 13 ? other : home, 0), 0));
@@ -443,7 +446,7 @@ function active(variant: uint32): Context {
 }
 
 function answer(variant: uint32): Outcomes {
-    const completion = new Completion(null, null, null, false);
+    const completion = new Completion(null, null, null, false, false);
     const alternatives = new Alternatives(null, null, null, null);
     return new Outcomes(move(completion), move(alternatives), active(variant), null, null);
 }

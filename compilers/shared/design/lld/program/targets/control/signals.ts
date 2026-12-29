@@ -75,6 +75,8 @@ export class AlternativesAt {
      * supplies the continuation at that phase. Reject duplicate or misplaced marks.
      */
     completesReceiver: boolean;
+    /** [lld] Keep the conditional mark of that same completion in this one context. */
+    conditionalReceiver: boolean;
     constructor(first: StartId) {
         design();
     }

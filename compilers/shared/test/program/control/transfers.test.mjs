@@ -29,6 +29,8 @@ function enteredAt(body, arrival) {
     assert.ok(Number.isInteger(destination.context) && destination.context < rows.length);
     const active = rows[destination.context].context;
     assert.ok(active.waiting.length);
+    assert.equal(active.waiting[0].entry, destination.context);
+    assert.equal(api.eventIndex(body.event(sequence.enter), active), destination.context);
     return active;
 }
 
@@ -159,9 +161,16 @@ test("only a finalizer that resumes without work can end directly", () => {
                             .transfer.arrival,
                 );
             assert.equal(new Set(arrivals.map(item => item.value.context)).size, 2);
-            assert.deepEqual(enteredAt(body, arrivals[0]), enteredAt(body, arrivals[1]));
-            // The two returns use the same result slot. Their verified
-            // entries remain separate even when the visible contexts agree.
+            const [first, second] = arrivals.map(arrival => enteredAt(body, arrival));
+            // Both returns share the result slot and every other field.
+            // Only their finalizer entries distinguish the active transfers.
+            assert.deepEqual(second, {
+                ...first,
+                waiting: [{ ...first.waiting[0], entry: arrivals[1].value.context }],
+            });
+            for (const active of [first, second]) {
+                assert.deepEqual(api.eventAt(event, api.eventIndex(event, active)).context, active);
+            }
             assert.equal(new Set(outcomes.map(row => row.completed.value.transfer.entry.position)).size, 2);
             for (const row of outcomes) {
                 assert.equal(api.variantReason(row.context.waiting[0].pending.reason), "ReturnResult");
@@ -275,6 +284,51 @@ test("replacing a whole owner preserves its first acquisition, moving it away br
                 assert.equal(ends[0].activeFrom, null);
             }
         }
+    }
+});
+
+test("a retained storage duty keeps its acquisition across occupied replacements only", () => {
+    const select = compile(`
+        function consume(values: owned<int32[]>): void {}
+        export function change(n: int32): int32 {
+            let values: int32[] = [];
+            values = [n];
+            values = [n + 1];
+            return values[0];
+        }
+        export function input(values: owned<int32[]>, n: int32): int32 {
+            values = [n];
+            return values[0];
+        }
+        export function refill(n: int32): int32 {
+            let values: int32[] = [];
+            consume(move(values));
+            values = [n];
+            return values[0];
+        }
+    `);
+    for (const name of ["change", "input", "refill"]) {
+        const body = select(name);
+        const scope = body.named("sequence")[0].value.scope;
+        const plan = api.cleanupOf(body.sample, true);
+        const region = plan.regions[scope.position];
+        assert.equal(api.variantRegion(region.form), "Ordered");
+        const ends = region.form.value.ends;
+        assert.equal(ends.length, 1);
+        const [end] = ends;
+        assert.equal(api.variantWork(end.work), "ReleaseStorage");
+        assert.equal(api.bindingAt(body.sample, end.work.value.binding).name, "values");
+        assert.equal(end.condition, null);
+        assert.equal(end.fails, false);
+        if (name === "input") {
+            assert.equal(api.variantAcquisition(end.activeFrom), "Enter");
+        } else if (name === "change") {
+            assert.equal(api.variantAcquisition(end.activeFrom), "Point");
+            assert.deepEqual(end.activeFrom.value, body.named("declare")[0].value.complete);
+        } else {
+            assert.equal(end.activeFrom, null);
+        }
+        assert.equal(api.cleanupOf(body.sample, false).regions[scope.position], null);
     }
 });
 

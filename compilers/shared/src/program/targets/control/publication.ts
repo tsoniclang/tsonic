@@ -3,7 +3,7 @@ import type { Body } from "../../../core/bodies/body.js";
 import { zeros } from "../../../base/identity/uint32-vector.js";
 import { behind } from "../../../core/bodies/fillers.js";
 import { Copy } from "../../../core/operations/transfer.js";
-import { InputSlot, isLocal } from "../../../core/storage/slot.js";
+import { InputSlot, isLocal, type SlotId } from "../../../core/storage/slot.js";
 import { Id } from "../../../base/identity/id.js";
 import {
     CallPoints,
@@ -85,6 +85,7 @@ import {
     ValueTarget,
 } from "../../../core/operations/call.js";
 import { MachineTarget } from "../../../core/operations/machine.js";
+import { Advance } from "../../../core/operations/control.js";
 import type { OperationId } from "../../../core/operations/operation.js";
 import type { BodyId, ClosureKey, ExternalId, ExternalKey, InstanceKey } from "../../../core/storage/key.js";
 import { roleAcknowledged, roleImplicitCopy } from "../../../core/storage/origin.js";
@@ -227,26 +228,68 @@ function choose(view: Observations, value: Choose<Child>): Choose<Use> {
     return new Choose<Use>(view.use(value.subject), move(arms), optionalRef(view, value.miss));
 }
 
-function protocol(view: Observations, value: Protocol<Child>): Protocol<Use> {
+function requestSource(view: Observations, at: Point): SlotId | null {
+    for (let i: uint32 = 0; i < view.points.count(at); i += 1) {
+        const op = view.code.body.row(view.points.operation(at, i)).operation;
+        if (is<Advance>(op)) {
+            return op.source;
+        }
+    }
+    return null;
+}
+
+function protocol(view: Observations, value: Protocol<Child>, request: Point): Protocol<Use> {
+    const slot = requestSource(view, request);
+    const progress = slot === null ? null : view.progress(view.binding(slot));
     if (is<Elements>(value)) {
         const index = value.index;
-        return new Elements(index === null ? null : binding(view, index));
+        return new Elements(index === null ? progress : binding(view, index));
     }
     if (is<Cursor<Child>>(value)) {
         return new Cursor<Use>(view.use(value.advance));
     }
     if (is<Scalars>(value)) {
-        return new Scalars();
+        return new Scalars(progress);
     }
     return new Producer();
+}
+
+function matchingSource(view: Observations, loop: Traversal<Child, Pause, Point>, source: Use): boolean {
+    const saved = source.save;
+    if (is<Cursor<Child>>(loop.protocol)) {
+        const at = loop.protocol.advance.expression;
+        const row = rowAt(view.code.body.structure().expressions, at.position);
+        if (!is<InvocationNode<Child, ProofTarget>>(row.kind) || row.kind.receiver === null || saved === null) {
+            return false;
+        }
+        const place = view.place(row.kind.receiver.expression);
+        return (
+            place !== null &&
+            is<BindingRef>(place.root) &&
+            place.root.position === saved.position &&
+            rowCount(place.path) === 0
+        );
+    }
+    const slot = requestSource(view, loop.request);
+    if (slot === null) {
+        return false;
+    }
+    const requested = view.binding(slot);
+    if (view.code.body.slot(slot).content.owned()) {
+        return saved !== null && saved.position === requested.position;
+    }
+    // A temporary collection can supply the saved owner of a borrowed view.
+    return view.progress(requested) === null || saved !== null;
 }
 
 function traversal(exits: Departures, value: Traversal<Child, Pause, Point>): Traversal<Use, Suspension, ItemDelivery> {
     const view: borrow<Observations> = exits.view;
     const waiting = value.waiting;
+    const source = view.use(value.source);
+    const selected = protocol(view, value.protocol, value.request);
     return new Traversal<Use, Suspension, ItemDelivery>(
-        view.use(value.source),
-        protocol(view, value.protocol),
+        move(source),
+        move(selected),
         waiting === null ? null : exits.suspension(waiting),
         new TraversalBounds<ItemDelivery>(
             view.point(value.request),
@@ -355,6 +398,7 @@ function statement(exits: Departures, op: SourceStatement): ClosedStatement {
             ref(view, op.body),
             handler(view, op.handler),
             optionalRef(view, op.finalizer),
+            exits.leavesFinalizer(op.finalizer),
             view.point(op.after),
         );
     }
@@ -878,7 +922,15 @@ export function publishBody(
         const key = new StatementRef(tree.owner, i);
         const row = rowAt(tree.statements, i);
         const site = siteOf(view.program, row.site.origin);
-        appendRow(statements, new Statement(site, statement(exits, row.kind), exits.events(key), exits.entered(key)));
+        const kind = statement(exits, row.kind);
+        if (
+            is<Traversal<Child, Pause, Point>>(row.kind) &&
+            is<Traversal<Use, Suspension, ItemDelivery>>(kind) &&
+            !matchingSource(view, row.kind, kind.source)
+        ) {
+            return new SelectionIssue(null, "Traversal request has no matching source", site, null);
+        }
+        appendRow(statements, new Statement(site, move(kind), exits.events(key), exits.entered(key)));
     }
     for (let i: uint32 = 0; i < rowCount(tree.expressions); i += 1) {
         const key = new ExpressionRef(tree.owner, i);

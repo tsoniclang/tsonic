@@ -12,6 +12,7 @@ import {
     type SelectedBody,
     type Statement,
 } from "../../../src/program/targets/control/bodies.js";
+import type { Context, Event, Outcomes } from "../../../src/program/targets/control/events.js";
 import type { Cleanup } from "../../../src/program/targets/control/cleanup.js";
 import {
     ById,
@@ -101,8 +102,20 @@ export function textBinding(body: SelectedBody, position: uint32): borrow<Bindin
     return body.binding(new BindingRef(body.owner, position));
 }
 
+export function eventAt(event: Event, index: uint32): borrow<Outcomes, event> {
+    return event.at(index);
+}
+
+export function eventIndex(event: Event, active: Context): uint32 {
+    return event.index(active);
+}
+
 export function textCleanup(body: SelectedBody): Cleanup {
     return body.cleanup(createList<BindingRef>());
+}
+
+export function textRetainedCleanup(body: SelectedBody, retained: List<BindingRef>): Cleanup {
+    return body.cleanup(retained);
 }
 
 export function textFullCleanup(body: SelectedBody): Cleanup {
