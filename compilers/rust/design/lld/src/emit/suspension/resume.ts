@@ -9,8 +9,14 @@ import type { Source } from "../frame/source.js";
 import { design } from "../../../design.js";
 import type { mut } from "@platform/core";
 import type { ExpressionId } from "../frame/frame.js";
-/** [lld] Consume a single selected task and read its delivered Rust value. */
-export function awaitValue(frame: mut<Frame>, page: Source, wait: Suspension, task: ExpressionId): ExpressionId {
+/** [lld] Consume one task through the supplied future or handle ABI. Preserve the selected resume and close paths. */
+export function awaitValue(
+    frame: mut<Frame>,
+    page: Source,
+    wait: Suspension,
+    task: ExpressionId,
+    direct: boolean,
+): ExpressionId {
     design();
 }
 import type { Frame } from "../frame/frame.js";

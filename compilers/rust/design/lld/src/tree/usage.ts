@@ -1,5 +1,5 @@
 /** [lld]
- * Owns: Bindings read or changed in a Rust expression.
+ * Owns: Names, constructors and invocations referenced by Rust declarations and expressions, including public exports.
  * Excludes: Source semantics or an executable copy of shared instructions.
  */
 
@@ -7,8 +7,6 @@ import { design } from "../../design.js";
 import { type mut } from "@platform/core";
 
 export class Usage {
-    privateTypes: boolean;
-
     constructor() {
         design();
     }

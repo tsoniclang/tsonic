@@ -4,6 +4,7 @@
  */
 
 import type { ImplicitlyCopyable } from "@platform/core";
+import type { Source } from "./source.js";
 import { design } from "../../../design.js";
 import { type LoopHead } from "../../tree/statement.js";
 import { IdList } from "@base/identity/list";
@@ -92,8 +93,8 @@ export class Frame {
     flag(this: mut<Frame>, guard: Guard): Id<Binding> {
         design();
     }
-    /** [lld] Read the chosen type of a present binding. */
-    type(id: BindingRef): Type {
+    /** [lld] Request the selected type only for a printed declaration, parameter or field. Inferred locals do not name a type. */
+    type(this: mut<Frame>, page: Source, id: BindingRef): Type {
         design();
     }
 

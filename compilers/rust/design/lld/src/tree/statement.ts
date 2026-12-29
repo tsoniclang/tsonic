@@ -291,14 +291,14 @@ export class Delivery implements ImplicitlyCopyable {
     readonly failed: Block | null;
     readonly closed: Block | null;
 
-    /** [lld] For a selected direct child, release the delivered content on cancellation. Null denotes an admitted Task with its own wait. */
-    readonly immediate: boolean;
+    /** [lld] Poll a native future directly. Only a handle has a wait method. Readiness is a separate shared fact. */
+    readonly direct: boolean;
     constructor(
         task: Id<Expression>,
         target: Id<Binding> | null,
         failed: Block | null,
         closed: Block | null,
-        immediate: boolean,
+        direct: boolean,
     ) {
         design();
     }
