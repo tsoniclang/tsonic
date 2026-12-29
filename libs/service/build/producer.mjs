@@ -37,10 +37,11 @@ function owner(module, name) {
 function signalSource(module) {
     const descriptor = module === "bridge/signal";
     const subscribe = descriptor ? "signalDescriptor" : "signalSource";
+    const source = descriptor ? "common:process/subscriptions" : "common:process/host";
     const result = descriptor ? "int32" : "Endpoint";
     return [
         'import { nativeCode } from "common:process/native-code";',
-        "import { " + subscribe + ' as subscribe } from "common:process/host";',
+        "import { " + subscribe + ' as subscribe } from "' + source + '";',
         ...(descriptor ? [] : ['import { Endpoint } from "platform:io";']),
         "export function signalSource(number: int32): " + result + " {",
         "    return subscribe(number, nativeCode);",

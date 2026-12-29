@@ -208,6 +208,6 @@
         "thread": "any",
         "requires": "nothing",
         "reason": "Transfer the file to a service reply as an owned descriptor. The sender must no longer close it.",
-        "demand": "common/src/process/host.rust.ts#intoDescriptor"
+        "demand": "common/src/process/subscriptions.ts#intoDescriptor"
     }
 }
