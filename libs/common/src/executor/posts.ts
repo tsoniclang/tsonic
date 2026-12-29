@@ -4,7 +4,7 @@ import { Clone } from "lang:capabilities";
 import { Mutex } from "../mutex";
 import { damaged } from "../host-failure";
 import { Inbox } from "../threads/inbox";
-import type { Wake } from "./broker";
+import type { Wake } from "./drive";
 
 // Numeric posts cannot block the thread which makes the next turn possible.
 export class Port implements Clone {
