@@ -1,23 +1,26 @@
 import { Box as nativeBox, Key as nativeKey } from "./box.mojo";
 import { Copy } from "lang:capabilities";
 import { attr, native } from "lang:attributes";
-attr(native({ binds: nativeBox, category: "owner", release: "platform", types: [{ takes: "any" }] }), {
-    constructor: native({ fails: false, thread: "any", requires: "nothing" }),
-    push: [
-        native({
-            fails: false,
-            thread: "any",
-            requires: "nothing",
-            receiver: { escapes: "no", writes: ["contents", "none"] },
-        }),
-        { item: native({ keeps: true }) },
-    ],
-    read: native({ fails: false, thread: "any", requires: "nothing", receiver: { escapes: "result" } }),
-    echo: [
-        native({ fails: false, thread: "any", requires: "nothing", receiver: { escapes: "no" } }),
-        { x: native({ keeps: false, escapes: "result" }) },
-    ],
-});
+attr(
+    native({ binds: nativeBox, category: "owner", release: "platform", types: [{ takes: "any", storage: "stored" }] }),
+    {
+        constructor: native({ fails: false, thread: "any", requires: "nothing" }),
+        push: [
+            native({
+                fails: false,
+                thread: "any",
+                requires: "nothing",
+                receiver: { escapes: "no", writes: ["contents", "none"] },
+            }),
+            { item: native({ keeps: true }) },
+        ],
+        read: native({ fails: false, thread: "any", requires: "nothing", receiver: { escapes: "result" } }),
+        echo: [
+            native({ fails: false, thread: "any", requires: "nothing", receiver: { escapes: "no" } }),
+            { x: native({ keeps: false, escapes: "result" }) },
+        ],
+    },
+);
 export declare class Box<T> {
     private items: T[];
     constructor();

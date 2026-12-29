@@ -187,7 +187,6 @@ export function argument(program: Program, site: External, bound: TypeBound): Ty
 export class SuppliedLinks {
     private archives: PairIndex;
     private signatures: List<string>;
-    private phantom: TextIndex;
     bounds: List<Bound>;
     required: List<TypeBound>;
     explicit: PairIndex;
@@ -201,7 +200,6 @@ export class SuppliedLinks {
     constructor() {
         this.archives = new PairIndex();
         this.signatures = createList<string>();
-        this.phantom = new TextIndex(0xffff_fff0);
         this.bounds = createList<Bound>();
         this.required = createList<TypeBound>();
         this.explicit = new PairIndex();
@@ -247,17 +245,6 @@ export class SuppliedLinks {
             throw new Error("A callback needs a function link");
         }
         appendRow(this.bounds, new Bound(count - 1, input, trait));
-    }
-
-    // A documented wait set has only the runtime set. The type parameter has no stored value.
-    unstored(this: mut<SuppliedLinks>, id: string): void {
-        if (this.phantom.intern(id) === null) {
-            throw new Error("Too many native wait sets");
-        }
-    }
-
-    stores(id: string): boolean {
-        return this.phantom.lookup(id) === null;
     }
 
     boundary(this: mut<SuppliedLinks>, form: string): void {

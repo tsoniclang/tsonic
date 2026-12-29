@@ -11,16 +11,9 @@ import { OutputOrder } from "../src/selection/exports";
 import { linkCallback, linkClass, linkExplicit, linkFunction, linkNeeds, linkParameter, linkValue } from "../src/index";
 import { MojoOptions } from "../src/project/options";
 import { Reader } from "../reader/describe";
-import { HandleLink, NativeLink } from "../reader/links";
+import { NativeLink } from "../reader/links";
 
 const code = "MOJO_LINK";
-
-function handle(options: mut<MojoOptions>, row: HandleLink, id: string): void {
-    linkClass(options, id, row.module, row.name);
-    if (row.phantom) {
-        options.links.unstored(id);
-    }
-}
 
 function supply(options: mut<MojoOptions>, row: NativeLink, id: string): void {
     linkFunction(options, id, row.module, row.owner, row.name);
@@ -54,9 +47,9 @@ function parameters(options: mut<MojoOptions>, found: NativeLink, position: uint
 
 export function supplied(program: Program, order: OutputOrder, options: mut<MojoOptions>, reader: Reader): void {
     for (const row of reader.handles) {
-        handle(options, row, row.id);
+        linkClass(options, row.id, row.module, row.name);
         if (row.binding !== null) {
-            handle(options, row, row.binding);
+            linkClass(options, row.binding, row.module, row.name);
         }
     }
     let needed = new Map<string, uint32>();

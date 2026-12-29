@@ -246,24 +246,46 @@ function signature(files, module, symbol) {
     return { name: found[1], mutable, types, result: found[3] === undefined ? null : outside(found[3]) };
 }
 
-// The arms of each union of an output, with their numbers.
+// Match only the owner. A read companion names its owner's fields in a different form.
 function unionsOf(files, position) {
     const text = files.find(row => row.path === "tsonic_types.mojo")?.text ?? "";
-    return [...text.matchAll(/^struct (Union_[a-f0-9]{8}(?:[a-f0-9]{8})?)[^]*?(?=^struct |^def |(?![^]))/gm)].map(
-        ([body, name]) => ({
-            name,
-            alias: name + "_of_" + position,
-            arms: [...body.matchAll(/\b(?:if|elif) self\.tag == (\d+):\n\s+return armloan.*unionarm\[(\w+)\]/g)].map(
-                ([, tag, type]) => ({ tag, type }),
-            ),
-        }),
-    );
+    const owners = /^struct (Union_(?:[a-f0-9]{8}){1,2})\b[^]*?(?=^struct |^def |(?![^]))/gm;
+    return [...text.matchAll(owners)].map(([body, name]) => {
+        const payload = /^    var payload: Variant\[(.+)\]$/m.exec(body)?.[1];
+        const arms = [...body.matchAll(/\b(?:if|elif) self\.tag == (\d+):\n\s+return armloan.*unionarm\[(\w+)\]/g)].map(
+            ([, tag, type]) => ({ tag, type }),
+        );
+        return { name, alias: name + "_of_" + position, arms, payload };
+    });
+}
+
+// A reader borrows from an owner kept alive until this single call returns.
+function variantInput(union, type, value, name) {
+    const arms = union.payload.split(", ");
+    const own = value === null ? "NoneType" : (typeOf(value) ?? arms.find(arm => /^(?:U?Int|Float)\d+$/.test(arm)));
+    if (!arms.includes(own)) {
+        throw new Error("No matching arm of " + union.name + " for " + JSON.stringify(value));
+    }
+    const item =
+        own === "NoneType"
+            ? "NoneType()"
+            : own === "String"
+              ? "String(" + literal(value, own) + ")"
+              : literal(value, own);
+    const make = union.alias + "(Variant[" + union.payload + "](" + item + "))";
+    return type === union.name
+        ? { before: "", input: make, union }
+        : { before: "var " + name + " = " + make, input: name + ".lent()", union };
 }
 
 const typeOf = value => (typeof value === "string" ? "String" : typeof value === "boolean" ? "Bool" : null);
 
 // The statements that a call needs before it, and its input.
 function given(value, type, name, unions) {
+    const variant = unions.find(row => row.payload && (type === row.name || type.split("[")[0] === row.name + "Read"));
+    if (variant) {
+        return variantInput(variant, type, value, name);
+    }
     if (value === null || !/^(?:UnionLoan|Optional\[Pointer)/.test(type)) {
         return {
             before: "",
@@ -294,6 +316,19 @@ function given(value, type, name, unions) {
 
 // Prints the arm that is there.
 function shown(union, name) {
+    if (union.payload) {
+        const lines = ["", "", "def " + name + "(value: " + union.alias + "):"];
+        for (const arm of union.payload.split(", ")) {
+            lines.push("    if value.payload.isa[" + arm + "]():");
+            if (arm === "NoneType") {
+                lines.push('        print("none", flush=True)', "        return");
+            } else {
+                lines.push("        return show(value.payload[" + arm + "])");
+            }
+        }
+        lines.push('    abort("Missing variant arm in the joined caller")', "");
+        return lines.join("\n");
+    }
     const arms = union.arms.map(
         ({ tag, type }) =>
             "    if value.tag == " + tag + ":\n        return show(unionarm[" + type + "](value.words))\n",
@@ -469,11 +504,13 @@ function valueOf(line) {
 }
 
 const start =
-    "from std.memory import bitcast\nfrom std.sys import argv\nfrom support import begin, blocks, hold, left, show, thrown, unexpected\nfrom tsonic_runtime.arm import UnionLoan, armof, unionarm\nfrom support import finish, retire, finishFrames\nfrom native.loop import Executor\nfrom tsonic_runtime.place import lend\n";
+    "from std.memory import bitcast\nfrom std.utils import Variant\nfrom std.os import abort\nfrom std.sys import argv\nfrom support import begin, blocks, hold, left, show, thrown, unexpected\nfrom tsonic_runtime.arm import UnionLoan, armof, unionarm\nfrom support import finish, retire, finishFrames\nfrom native.loop import Executor\nfrom tsonic_runtime.place import lend\n";
 
 // A call of the same program can read the state left by an earlier one.
 function together(rows) {
-    let result = "";
+    // notes creates the shared boundary counter on first use. Its lifetime is the executable's.
+    const notes = rows.find(row => row.release)?.release;
+    let result = notes ? "    _ = " + notes + "()\n" : "";
     for (let at = 0; at < rows.length;) {
         const row = rows[at++];
         result += "    if first <= " + row.position + ":\n        open = blocks()\n";

@@ -107,6 +107,7 @@ function module(row: DescribedModule, question: Question, answer: mut<Answer>): 
             answer.type(id, handle.name, native, `export declare class ${handle.name}${parameters}`);
             if (handle.link.phantom) {
                 answer.fact(id, "type", 0, "takes", "any");
+                answer.fact(id, "type", 0, "storage", "absent");
             }
             answer.fact(id, "whole", 0, "category", "owner");
             answer.fact(id, "whole", 0, "release", "platform");
