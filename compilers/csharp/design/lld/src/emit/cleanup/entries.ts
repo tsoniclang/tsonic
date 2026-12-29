@@ -28,7 +28,7 @@ export function reserveGuards(frame: mut<Frame>, source: Source): void {
     design();
 }
 
-/** [lld] Declare the region's initial values at its lexical entry. */
+/** [lld] Declare the region's initial values at its lexical entry. Read InitialFlag.initialRead. Keep the bool declaration in every case, writing the supplied initial value only when the projection says that read is possible. */
 export function declareGuards(frame: mut<Frame>, region: Region): void {
     design();
 }
