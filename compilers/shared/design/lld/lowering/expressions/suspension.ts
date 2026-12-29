@@ -4,7 +4,8 @@
  */
 
 import { design } from "../../design.js";
-import type { Pause } from "../../core/bodies/links.js";
+import type { Offer } from "../../core/bodies/statements.js";
+import type { Child, Pause } from "../../core/bodies/links.js";
 import type { Taken } from "../../core/storage/place.js";
 import type { SlotId } from "../../core/storage/slot.js";
 import type { mut } from "../../platform/core.js";
@@ -39,9 +40,15 @@ export function wait(frame: mut<Frame>, row: TypedExpression, task: Taken | null
 
 /** [lld]
  * Require a delivered operand before recording the Yield at its pause.
- * The caller attaches the child to its transfer. The producer retains
+ * Convert the child before its transfer and attach it to that point. The producer retains
  * the offer until acceptance, including on failed delivery and close.
  */
-export function give(frame: mut<Frame>, rows: TypedRows, node: NodeId, action: Yielding, given: Taken): Pause {
+export function give(
+    frame: mut<Frame>,
+    rows: TypedRows,
+    node: NodeId,
+    action: Yielding,
+    given: Taken,
+): Offer<Child, Pause> {
     design();
 }

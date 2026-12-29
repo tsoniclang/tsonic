@@ -36,6 +36,15 @@ export function widen(
     return conversion(frame, row, from, to, value).slot;
 }
 
+export function widenInput(frame: mut<Frame>, row: TypedExpression, to: TypeId, value: Taken | null): Taken | null {
+    if (value === null || !converts(frame, row.type, to)) {
+        return value;
+    }
+    const result = conversion(frame, row, row.type, to, value);
+    frame.occurrences.convert(result.at);
+    return result.slot;
+}
+
 export function widenArm(frame: mut<Frame>, row: TypedExpression, to: TypeId, value: Taken | null): Taken | null {
     if (value === null || !converts(frame, row.type, to)) {
         return value;

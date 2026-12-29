@@ -148,7 +148,13 @@ class Construction {
         const inputs = nodes.children(1, handoff);
         const invoke = builder.point(new Invoke());
         builder.append(block, origin, new Call(result, target, args), invoke);
-        const call = new Invocation<Child, Target>(target, null, null, move(inputs), new CallPoints(handoff, invoke));
+        const call = new Invocation<Child, Target>(
+            target,
+            null,
+            null,
+            move(inputs),
+            new CallPoints(handoff, invoke, null),
+        );
         nodes.endExpression(builder, move(call), ownedPassing, null);
         return result;
     }
@@ -157,7 +163,7 @@ class Construction {
         const transfer = builder.point(new Depart());
         const value = nodes.child(transfer);
         builder.append(block, this.origin, new Leave(new ReturnExit(this.result)), transfer);
-        nodes.endStatement(builder, new ReturnValue<Child>(value));
+        nodes.endStatement(builder, new ReturnValue<Child>(value, transfer, null));
     }
 
     fields(builder: mut<Builder>, nodes: mut<Occurrences>, block: mut<IdList<OperationRow>>): void {

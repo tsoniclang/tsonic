@@ -60,7 +60,7 @@ import { deliver } from "../places/transfers.js";
 import { Tested as TestedOperand, Fork, predicate } from "../values/conditions.js";
 import type { Frame } from "../frame/frame.js";
 import { partsOf } from "../calls/joining.js";
-import { converts, test, widen, widenArm } from "../places/unions.js";
+import { converts, test, widen, widenInput, widenArm } from "../places/unions.js";
 import { constant, resultOfExpression } from "../values/values.js";
 import {
     Arm,
@@ -774,7 +774,7 @@ class Expressions {
             } else if (is<ConvertInput>(task)) {
                 const source = rows.expressions.at(task.input);
                 const input = this.results.take();
-                const value = widen(frame, source, source.type, task.to, input);
+                const value = widenInput(frame, source, task.to, input);
                 this.results.put(deliver(frame, source.node, value, task.mode, new ProofOnly()));
             } else if (is<CopiedInput>(task)) {
                 const input = this.results.take();

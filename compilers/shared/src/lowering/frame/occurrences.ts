@@ -23,11 +23,13 @@ class Result implements ImplicitlyCopyable {
     readonly expression: ExpressionRef;
     readonly mode: PassingMode;
     readonly decision: Point | null;
+    convert: Point | null;
 
     constructor(expression: ExpressionRef, mode: PassingMode, decision: Point | null) {
         this.expression = expression;
         this.mode = mode;
         this.decision = decision;
+        this.convert = null;
     }
 }
 
@@ -164,7 +166,7 @@ export class Occurrences {
         const input = popRow(editRow(this.stack, top).values);
         this.statement(builder, origin);
         const point = builder.point(new Complete());
-        const value = new Child(input.expression, input.mode, point, null);
+        const value = new Child(input.expression, input.mode, point, null, input.convert);
         this.endStatement(builder, new Evaluate<Child>(value));
     }
 
@@ -189,13 +191,27 @@ export class Occurrences {
         return check;
     }
 
+    convert(this: mut<Occurrences>, point: Point): void {
+        const top = this.top();
+        let current = editRow(this.stack, top);
+        const count = rowCount(current.values);
+        if (count <= current.input) {
+            throw new Error("No completed input to convert");
+        }
+        let last = editRow(current.values, count - 1);
+        if (last.convert !== null) {
+            throw new Error("Input already converted");
+        }
+        last.convert = point;
+    }
+
     child(this: mut<Occurrences>, take: Point): Child {
         const top = this.top();
         let current = editRow(this.stack, top);
         const index = current.input;
         current.input += 1;
         const value = rowAt(current.values, index);
-        return new Child(value.expression, value.mode, take, value.decision);
+        return new Child(value.expression, value.mode, take, value.decision, value.convert);
     }
 
     children(this: mut<Occurrences>, count: uint32, take: Point): List<Child> {

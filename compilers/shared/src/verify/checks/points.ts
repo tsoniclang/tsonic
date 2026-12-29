@@ -10,6 +10,8 @@ import { Uint32Vector, zeros } from "../../base/identity/uint32-vector.js";
 import {
     AppendRange,
     Call as InvokeValue,
+    Cast,
+    Scalar,
     Coalesce,
     Conditional,
     Construct,
@@ -30,6 +32,9 @@ import {
     BreakLoop,
     Choose,
     ContinueLoop,
+    CloseBody,
+    ReturnValue,
+    ThrowValue,
     Cursor as IteratorCalls,
     Declare,
     Destructure,
@@ -77,9 +82,31 @@ import type { Verified } from "../../core/bodies/verified.js";
 import { BlockWalk, Cursor } from "../../core/bodies/walk.js";
 import { ListAction, type ListMethod, MachineTarget, listInsert, listLen } from "../../core/operations/machine.js";
 import { Call, openTarget, type Target } from "../../core/operations/call.js";
-import { below, Bound, Not, Test as Presence, through } from "../../core/operations/compute.js";
-import { Advance, Await, Background, Choose as Choice, Leave, Protect, Yield } from "../../core/operations/control.js";
+import {
+    Arithmetic,
+    below,
+    Bound,
+    Convert,
+    Unary,
+    Not,
+    Test as Presence,
+    through,
+} from "../../core/operations/compute.js";
+import {
+    Advance,
+    Await,
+    Background,
+    Choose as Choice,
+    Leave,
+    ReturnExit,
+    ThrowExit,
+    BreakExit,
+    ContinueExit,
+    Protect,
+    Yield,
+} from "../../core/operations/control.js";
 import type { Operation } from "../../core/operations/operation.js";
+import { InterfaceBuild } from "../../core/operations/build.js";
 import { Borrow, Copy, Move, Write } from "../../core/operations/transfer.js";
 import { type borrow, is, type mut, type uint32 } from "../../platform/core.js";
 import { rowAt, rowCount } from "../../platform/list.js";
@@ -247,9 +274,13 @@ function invocation(code: Verified, call: InvokeValue<Child, Target>, points: Po
         return false;
     }
     if (listOperation(call.target, listInsert)) {
-        return points.count(call.invoke) === 1 && is<Call>(code.body.row(points.operation(call.invoke, 0)).operation);
+        return (
+            call.bounds !== null &&
+            points.count(call.invoke) === 1 &&
+            is<Call>(code.body.row(points.operation(call.invoke, 0)).operation)
+        );
     }
-    return points.count(call.invoke) !== 0;
+    return call.bounds === null && points.count(call.invoke) !== 0;
 }
 
 function start(code: Verified, points: PointUses, id: ExpressionRef, kind: Start<Child>): boolean {
@@ -343,6 +374,38 @@ function expressions(code: Verified, points: PointUses): boolean {
                 is<Element<Child>>(kind.part) &&
                 (!owns(tree, id, kind.part.bounds) || !strictIndex(code, points, kind.part.bounds))
             ) {
+                return false;
+            }
+        } else if (is<Scalar<Child>>(kind)) {
+            const at = kind.compute;
+            const right = kind.right;
+            const take = right === null ? kind.left.take : right.take;
+            if (!owns(tree, id, at) || points.count(at) !== 1) {
+                return false;
+            }
+            if (
+                !samePoint(take, at) &&
+                (right === null ||
+                    !samePoint(take, kind.left.take) ||
+                    !owns(tree, id, take) ||
+                    !is<Complete>(phase(tree, take)) ||
+                    !is<Complete>(phase(tree, at)) ||
+                    take.phase >= at.phase ||
+                    points.count(take) !== 0)
+            ) {
+                return false;
+            }
+            const op = code.body.row(points.operation(at, 0)).operation;
+            if (right === null ? !is<Unary>(op) : !is<Arithmetic>(op)) {
+                return false;
+            }
+        } else if (is<Cast<Child>>(kind) && (kind.numeric !== null || kind.delivery !== null)) {
+            const at = kind.value.take;
+            if (!owns(tree, id, at) || points.count(at) !== 1) {
+                return false;
+            }
+            const op = code.body.row(points.operation(at, 0)).operation;
+            if (kind.numeric !== null ? !is<Convert>(op) : !is<InterfaceBuild>(op)) {
                 return false;
             }
         } else if (is<TypeTest<Child>>(kind)) {
@@ -607,9 +670,34 @@ class Statements {
                 phase(tree, kind.after) !== null
             );
         } else if (is<BreakLoop>(kind)) {
-            return this.enclosing(tree, id, kind.loop);
+            return (
+                owns(tree, id, kind.leave) &&
+                is<LeavePhase>(phase(tree, kind.leave)) &&
+                this.enclosing(tree, id, kind.loop)
+            );
         } else if (is<ContinueLoop>(kind)) {
-            return this.enclosing(tree, id, kind.loop);
+            return (
+                owns(tree, id, kind.leave) &&
+                is<LeavePhase>(phase(tree, kind.leave)) &&
+                this.enclosing(tree, id, kind.loop)
+            );
+        } else if (is<ReturnValue<Child>>(kind)) {
+            const child = kind.value;
+            const at = kind.install;
+            return (
+                owns(tree, id, kind.leave) &&
+                is<LeavePhase>(phase(tree, kind.leave)) &&
+                (child === null ? at === null : samePoint(child.take, kind.leave)) &&
+                (at === null || (owns(tree, id, at) && is<Install>(phase(tree, at)) && at.phase < kind.leave.phase))
+            );
+        } else if (is<ThrowValue<Child>>(kind)) {
+            return (
+                owns(tree, id, kind.leave) &&
+                is<LeavePhase>(phase(tree, kind.leave)) &&
+                samePoint(kind.error.take, kind.leave)
+            );
+        } else if (is<CloseBody>(kind)) {
+            return owns(tree, id, kind.leave) && is<LeavePhase>(phase(tree, kind.leave));
         } else if (is<Offer<Child, Pause>>(kind)) {
             return owns(tree, id, kind.transfer) && pause(tree, id, kind.waiting);
         }
@@ -1200,8 +1288,11 @@ function insertion(
     const tree = code.body.structure();
     const acquire = new Point(handoff.node, handoff.phase - 3);
     const invoke = new Point(handoff.node, handoff.phase - 2);
-    const check = new Point(handoff.node, handoff.phase - 1);
+    const check = kind.bounds;
     if (
+        check === null ||
+        !owns(tree, handoff.node, check) ||
+        check.phase + 1 !== handoff.phase ||
         !is<ProofOnly>(phase(tree, acquire)) ||
         !is<Invoke>(phase(tree, invoke)) ||
         !is<Check>(phase(tree, check)) ||
@@ -1235,6 +1326,43 @@ function checkedPhase(code: Verified, points: PointUses, at: Point, op: Operatio
     const step = phase(tree, at);
     if (step === null) {
         return false;
+    }
+    if (is<StatementRef>(at.node)) {
+        const row = rowAt(tree.statements, at.node.position);
+        const kind: borrow<StatementKind<Child, Pause, Point>> = row.kind;
+        if (is<ReturnValue<Child>>(kind)) {
+            const save = kind.install;
+            if (is<Write>(op) && is<Install>(step)) {
+                const value = kind.value;
+                const convert = value === null ? null : value.convert;
+                return (save !== null && samePoint(save, at)) || (convert !== null && samePoint(convert, at));
+            }
+            if (is<Leave>(op)) {
+                const exit = op.exit;
+                if (!samePoint(kind.leave, at) || !is<ReturnExit>(exit)) {
+                    return false;
+                }
+                if (save !== null) {
+                    if (!owns(tree, at.node, save) || points.count(save) !== 1) {
+                        return false;
+                    }
+                    const write = code.body.row(points.operation(save, 0)).operation;
+                    const slot = is<Write>(write) ? wholeSlot(code.body, write.place) : null;
+                    return slot !== null && exit.value !== null && slot.same(exit.value);
+                }
+                return true;
+            }
+        } else if (is<Leave>(op)) {
+            if (is<ThrowValue<Child>>(kind)) {
+                return is<ThrowExit>(op.exit) && samePoint(kind.leave, at);
+            }
+            if (is<BreakLoop>(kind)) {
+                return is<BreakExit>(op.exit) && samePoint(kind.leave, at);
+            }
+            if (is<ContinueLoop>(kind)) {
+                return is<ContinueExit>(op.exit) && samePoint(kind.leave, at);
+            }
+        }
     }
     if (is<Background>(op)) {
         const owner = at.node;

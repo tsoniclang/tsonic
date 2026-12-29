@@ -68,7 +68,7 @@ function read(builder: mut<Builder>, slot: SlotId, index: uint32): Child {
     const observed = builder.point(new Observe());
     const binding = builder.binding(slot);
     builder.endExpression(e, new Read(binding, null));
-    return new Child(e, ownedPassing, observed, null);
+    return new Child(e, ownedPassing, observed, null, null);
 }
 
 function pause(builder: mut<Builder>): Pause {
@@ -176,7 +176,7 @@ function construction(builder: mut<Builder>, slot: SlotId, ranges: boolean): Sta
     }
     const done = builder.point(new Complete());
     builder.endExpression(e, new Construct<Child>(binding, move(parts), done));
-    builder.endStatement(statement, new Evaluate<Child>(new Child(e, ownedPassing, done, null)));
+    builder.endStatement(statement, new Evaluate<Child>(new Child(e, ownedPassing, done, null, null)));
     return statement;
 }
 
@@ -396,9 +396,14 @@ function ternary(stamps: mut<BodyStamps>, effect: boolean): Body {
     const result = builder.point(new Complete());
     builder.endExpression(
         value,
-        new Conditional<Child>(new Child(test, ownedPassing, take, decision), yes, no, new ArmInstalls(null, null)),
+        new Conditional<Child>(
+            new Child(test, ownedPassing, take, decision, null),
+            yes,
+            no,
+            new ArmInstalls(null, null),
+        ),
     );
-    builder.endStatement(statement, new Evaluate<Child>(new Child(value, ownedPassing, result, null)));
+    builder.endStatement(statement, new Evaluate<Child>(new Child(value, ownedPassing, result, null, null)));
     let children = createList<StatementRef>();
     appendRow(children, statement);
     const end = builder.point(new Complete());

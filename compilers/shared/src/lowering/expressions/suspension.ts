@@ -1,7 +1,8 @@
 import { LocalDeclaration } from "../../core/bodies/builder.js";
-import type { Pause } from "../../core/bodies/links.js";
+import { Offer } from "../../core/bodies/statements.js";
+import type { Child, Pause } from "../../core/bodies/links.js";
 import { pause } from "../frame/occurrences.js";
-import { Observe as ObservePhase, Request as RequestPhase } from "../../core/bodies/structure.js";
+import { Acquire, Observe as ObservePhase, Request as RequestPhase } from "../../core/bodies/structure.js";
 import { Await, Start, Yield } from "../../core/operations/control.js";
 import { Origin, roleImplicitCopy, roleSuspension, roleWritten } from "../../core/storage/origin.js";
 import type { Taken } from "../../core/storage/place.js";
@@ -16,7 +17,7 @@ import type { Locals } from "../../typing/rows/locals.js";
 import type { Yielding } from "../../typing/rows/statements.js";
 import { type Frame, slotName } from "../frame/frame.js";
 import { through } from "../places/places.js";
-import { widen } from "../places/unions.js";
+import { widenInput } from "../places/unions.js";
 import { resultOfExpression } from "../values/values.js";
 
 // A generator owns its inputs and waits until somebody asks for the first value.
@@ -55,13 +56,21 @@ export function wait(frame: mut<Frame>, row: TypedExpression, task: Taken | null
     return result;
 }
 
-export function give(frame: mut<Frame>, rows: TypedRows, node: NodeId, action: Yielding, given: Taken): Pause {
+export function give(
+    frame: mut<Frame>,
+    rows: TypedRows,
+    node: NodeId,
+    action: Yielding,
+    given: Taken,
+): Offer<Child, Pause> {
     const source = rows.expressions.at(action.value);
-    const value = widen(frame, source, source.type, action.element, given);
+    const value = widenInput(frame, source, action.element, given);
     if (value === null) {
         throw new Error("Lost the value of a converted offer");
     }
+    const transfer = frame.builder.point(new Acquire());
+    const child = frame.occurrences.child(transfer);
     const waiting = pause(frame.builder);
     frame.emitAt(new Origin(node, roleWritten), new Yield(value), waiting.suspend);
-    return waiting;
+    return new Offer<Child, Pause>(child, transfer, waiting);
 }
