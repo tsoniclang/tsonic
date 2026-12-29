@@ -41,10 +41,13 @@ export function checkAsync(program: Program, layout: Layout, body: SelectedBody)
         return null;
     }
     const name = lost.field;
-    const message = name === null
-        ? "Await this task, hand it on, or call it as a statement to run it in the background."
-        : concat(concat("To keep an optional task, make field '", name),
-            "' nullable, move the task out and restore null before awaiting it.");
+    const message =
+        name === null
+            ? "Await this task, hand it on, or call it as a statement to run it in the background."
+            : concat(
+                  concat("To keep an optional task, make field '", name),
+                  "' nullable, move the task out and restore null before awaiting it.",
+              );
     let refusal = new Refusal(codeTask, message, lost.site);
     refusal.related = lost.related;
     return move(refusal);
@@ -56,6 +59,8 @@ export function checkDelivery(program: Program, layout: Layout, answer: Outcomes
         return null;
     }
     return new Refusal(
-        codeThen, "Promise resolution would unwrap this value. Put it in a record before returning or yielding it.", site,
+        codeThen,
+        "Promise resolution would unwrap this value. Put it in a record before returning or yielding it.",
+        site,
     );
 }

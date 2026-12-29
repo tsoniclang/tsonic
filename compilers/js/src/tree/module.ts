@@ -96,5 +96,4 @@ export class NamedDeprecation implements ImplicitlyCopyable {
     }
 }
 
-export type ModuleItem =
-    NamedDeprecation | Import | Export | Reexport | FunctionItem | ClassItem | ConstantItem;
+export type ModuleItem = NamedDeprecation | Import | Export | Reexport | FunctionItem | ClassItem | ConstantItem;

@@ -87,5 +87,7 @@ export async function checkReadings(api, observe = () => {}) {
     } catch (error) {
         failures.push(error);
     }
-    if (failures.length) throw new AggregateError(failures, "JavaScript typed body readings");
+    if (failures.length) {
+        throw new AggregateError(failures, "JavaScript typed body readings");
+    }
 }

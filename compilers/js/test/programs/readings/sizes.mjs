@@ -14,10 +14,14 @@ function lines(node) {
 function declarations(project) {
     const all = [];
     for (const file of project.files) {
-        if (!file.path.endsWith(".mjs")) continue;
+        if (!file.path.endsWith(".mjs")) {
+            continue;
+        }
         const body = ts.createSourceFile(file.path, file.text, ts.ScriptTarget.Latest, true, ts.ScriptKind.JS);
         for (const node of body.statements) {
-            if (ts.isFunctionDeclaration(node) || ts.isClassDeclaration(node)) all.push(node);
+            if (ts.isFunctionDeclaration(node) || ts.isClassDeclaration(node)) {
+                all.push(node);
+            }
         }
     }
     return all;
@@ -52,8 +56,11 @@ export function readingSizes(number, project) {
     } else if (number === 5) {
         let nested;
         function visit(node) {
-            if (ts.isArrowFunction(node) || ts.isFunctionExpression(node)) nested = node;
-            else ts.forEachChild(node, visit);
+            if (ts.isArrowFunction(node) || ts.isFunctionExpression(node)) {
+                nested = node;
+            } else {
+                ts.forEachChild(node, visit);
+            }
         }
         visit(root);
         const child = nested ?? named("add");

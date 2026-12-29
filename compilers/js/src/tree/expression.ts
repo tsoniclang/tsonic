@@ -129,7 +129,6 @@ export class FieldValue implements ImplicitlyCopyable {
 export class ObjectBuild implements ImplicitlyCopyable {
     readonly fields: Run<FieldValue>;
 
-
     constructor(fields: Run<FieldValue>) {
         this.fields = fields;
     }

@@ -63,7 +63,9 @@ export function guardSequence(open, end) {
             return iterator ? iterator.next(value) : done(undefined);
         },
         return(value) {
-            if (iterator) return iterator.return(value);
+            if (iterator) {
+                return iterator.return(value);
+            }
             if (end !== undefined) {
                 const close = end;
                 open = end = undefined;

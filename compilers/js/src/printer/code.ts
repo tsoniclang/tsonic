@@ -633,8 +633,12 @@ export class Code {
     private arrayPattern(this: mut<Code>, row: ArrayPattern): void {
         this.out.text("const [");
         for (let i: uint32 = 0; i < row.bindings.count; i += 1) {
-            if (i !== 0) this.out.text(", ");
-            if (row.rest && i + 1 === row.bindings.count) this.out.text("...");
+            if (i !== 0) {
+                this.out.text(", ");
+            }
+            if (row.rest && i + 1 === row.bindings.count) {
+                this.out.text("...");
+            }
             const binding = this.tree.bindings.item(row.bindings, i);
             this.name(binding);
         }

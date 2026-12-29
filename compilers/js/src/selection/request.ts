@@ -6,14 +6,7 @@ import { type borrow, is, move, type mut, type origins, type owned, type uint32 
 import { appendRow, createList, type List, rowAt, rowCount } from "@platform/list";
 import type { Entry } from "@program/rows/boundary";
 import type { Assembly, Program } from "@program/rows/program";
-import {
-    ById,
-    ByName,
-    type Choice,
-    select,
-    type Selection,
-    SelectionIssue,
-} from "@program/targets/control/select";
+import { ById, ByName, type Choice, select, type Selection, SelectionIssue } from "@program/targets/control/select";
 import type { ModuleKey } from "@source/project";
 
 export class JavaScriptChoices {

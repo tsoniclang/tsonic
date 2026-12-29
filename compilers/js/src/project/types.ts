@@ -131,7 +131,11 @@ export class PublicTypes {
             this.visit(queue, row.type);
         }
         for (let i: uint32 = 0; i < queue.count(); i += 1) {
-            for (let at = selection.facts.contents.first(queue.at(i)); at !== 0; at = selection.facts.contents.next(at)) {
+            for (
+                let at = selection.facts.contents.first(queue.at(i));
+                at !== 0;
+                at = selection.facts.contents.next(at)
+            ) {
                 const part = selection.facts.contents.edge(at);
                 // Dispatch objects and environments are private to the module.
                 if (part.exposure && !is<CapturePart | ImplementationPart>(part.path)) {
