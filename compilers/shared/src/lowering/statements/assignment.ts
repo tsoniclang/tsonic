@@ -41,7 +41,7 @@ import type { Frame } from "../frame/frame.js";
 import { partsOf } from "../calls/joining.js";
 import { pinParent, unpin } from "../places/pins.js";
 import { projected, through } from "../places/places.js";
-import { test, widen } from "../places/unions.js";
+import { test, widen, widenArm } from "../places/unions.js";
 import { deliverSlot, read, viewedAt } from "../places/transfers.js";
 import { operand } from "../values/values.js";
 
@@ -143,7 +143,7 @@ function settle(frame: mut<Frame>, rows: TypedRows, origin: Origin, action: Sett
         return;
     }
     const source = rows.expressions.at(action.store.value);
-    const value = widen(frame, source, source.type, target.type, input);
+    const value = widenArm(frame, source, target.type, input);
     unpin(frame, target.node, hold);
     const replace = frame.builder.point(new Activate());
     const child = frame.occurrences.child(replace);
