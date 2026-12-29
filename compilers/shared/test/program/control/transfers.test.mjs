@@ -640,3 +640,87 @@ test("implicit faults in finally share only failures that replace the pending tr
         );
     }
 });
+
+function checkGuardSources(plan) {
+    const sources = new Set();
+    const required = new Set();
+    const id = guard => [guard.scope.position, guard.position].join("/");
+    function changes(rows) {
+        for (const change of rows) {
+            (change.value ? sources : required).add(id(change.guard));
+            if (change.unless) {
+                required.add(id(change.unless));
+            }
+        }
+    }
+    for (const region of plan.regions) {
+        if (region === null) {
+            continue;
+        }
+        changes(region.initial);
+        for (const end of region.form.value.ends ?? []) {
+            if (end.condition !== null) {
+                required.add(id(end.condition));
+            }
+            changes(end.before);
+        }
+    }
+    for (const entry of plan.entries) {
+        for (const sample of entry.sample) {
+            required.add(id(sample));
+        }
+        changes(entry.changes);
+    }
+    for (const general of plan.generals) {
+        for (const { value } of general.steps) {
+            if (value.sample) {
+                required.add(id(value.sample));
+            } else {
+                changes(value.before);
+            }
+        }
+    }
+    for (const guard of required) {
+        assert.ok(sources.has(guard), "guard is sampled or cleared without a source " + guard);
+    }
+}
+
+test("a conditional discard sets presence on declaration completion before an early return", () => {
+    const body = compile(`
+        class File {
+            number: int32;
+            constructor(number: int32) { this.number = number; }
+            @drop close(this: mut<File>): void { this.number += 1; }
+        }
+        function discard(it: owned<File>): void {}
+        export function run(early: boolean, close: boolean): File | null {
+            const guard = new File(1);
+            const item = new File(2);
+            if (close) discard(move(guard));
+            if (early) return null;
+            return move(item);
+        }
+    `)();
+    const declaration = body.named("declare")[0].value;
+    const accepted = body.event(declaration.complete).outcomes.value;
+    assert.equal(accepted.replacement, null);
+    for (const keep of [false, true]) {
+        const plan = api.cleanupOf(body.sample, keep);
+        checkGuardSources(plan);
+        const region = plan.regions[body.named("sequence")[0].value.scope.position];
+        const [initial] = region.initial;
+        assert.equal(initial.value, false);
+        const entry = plan.entries[accepted.completed.value.transfer.entry.position];
+        assert.deepEqual(entry.changes, [{ guard: initial.guard, value: true, unless: null }]);
+        assert.ok(
+            plan.entries.some(row =>
+                row.changes.some(
+                    change =>
+                        !change.value &&
+                        change.guard.scope.position === initial.guard.scope.position &&
+                        change.guard.position === initial.guard.position,
+                ),
+            ),
+        );
+    }
+});

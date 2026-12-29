@@ -48,6 +48,7 @@ import { type borrow, invalidRange, is, type mut, type uint32 } from "../../../p
 import { type List, rowAt, rowCount } from "../../../platform/list.js";
 import { TypeRow, type TypeId } from "../../../types/rows/type-rows.js";
 import type { Program } from "../../rows/program.js";
+import type { Flags } from "./flags.js";
 import type { Facts } from "../selection/facts.js";
 
 export type Retained = TypeId | PlaceId | RemainingPartsId | ActionId;
@@ -307,13 +308,15 @@ function boundaries(code: Verified, pairs: mut<PairIndex>, a: StartId, b: StartI
     return pair(pairs, code.route(u.route).first, code.route(v.route).first);
 }
 
-function sameChanges(code: Verified, left: Action, right: Action): boolean {
-    if (left.changes.count !== right.changes.count) {
+function sameChanges(code: Verified, flags: Flags, first: StartId | ActionId, second: StartId | ActionId): boolean {
+    const left = flags.changes(first);
+    const right = flags.changes(second);
+    if (left.count() !== right.count()) {
         return false;
     }
-    for (let i: uint32 = 0; i < left.changes.count; i += 1) {
-        const x = code.change(code.at(left.changes, i));
-        const y = code.change(code.at(right.changes, i));
+    for (let i: uint32 = 0; i < left.count(); i += 1) {
+        const x = code.change(left.at(i));
+        const y = code.change(right.at(i));
         const a = x.unless;
         const b = y.unless;
         if (!x.flag.same(y.flag) || x.value !== y.value || (a === null ? b !== null : b === null || !a.same(b))) {
@@ -368,15 +371,9 @@ function sameFailure(code: Verified, a: Possible, b: Possible): boolean {
     return is<Handler>(u) && is<Handler>(v) && u.protect.same(v.protect) && u.error.same(v.error);
 }
 
-export function sameExit(
-    code: Verified,
-    failed: Uint32Vector,
-    changed: Uint32Vector,
-    left: StartId,
-    right: StartId,
-): boolean {
+export function sameExit(code: Verified, failed: Uint32Vector, flags: Flags, left: StartId, right: StartId): boolean {
     let pairs = new PairIndex();
-    if (!boundaries(code, pairs, left, right)) {
+    if (!sameChanges(code, flags, left, right) || !boundaries(code, pairs, left, right)) {
         return false;
     }
     for (let i: uint32 = 0; i < pairs.count(); i += 1) {
@@ -387,7 +384,7 @@ export function sameExit(
         if (
             !x.scope.same(y.scope) ||
             !sameDuty(code, pairs, x.work, y.work) ||
-            !sameChanges(code, x, y) ||
+            !sameChanges(code, flags, a, b) ||
             !pair(pairs, x.then, y.then)
         ) {
             return false;
@@ -402,8 +399,7 @@ export function sameExit(
                 !sameFailure(code, u, v) ||
                 p === 0 ||
                 q === 0 ||
-                changed.at(p - 1) !== 0 ||
-                changed.at(q - 1) !== 0 ||
+                !sameChanges(code, flags, new Id<Start>(p - 1), new Id<Start>(q - 1)) ||
                 !boundaries(code, pairs, new Id<Start>(p - 1), new Id<Start>(q - 1))
             ) {
                 return false;
