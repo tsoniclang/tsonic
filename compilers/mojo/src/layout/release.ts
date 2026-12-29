@@ -16,6 +16,11 @@ export function foreignClassName(program: Program, type: TypeId): string | null 
     return layout !== null && layout.form.external !== null ? layout.name : null;
 }
 
+export function providerOwns(layout: ClassLayout): boolean {
+    const category = layout.form.category;
+    return category !== null && category.same(categoryOwner);
+}
+
 // A provider ends each of its owners as one opaque value. A containing
 // list or record must still schedule those ends in language order.
 function countedTypes(program: Program, selection: Selection, environments: Environments): Uint32Vector {
@@ -27,8 +32,7 @@ function countedTypes(program: Program, selection: Selection, environments: Envi
         }
         const kind = program.types.kind(type);
         const layout: borrow<ClassLayout | null> = program.classLayout(type);
-        const category = layout === null ? null : layout.form.category;
-        if (category !== null && category.same(categoryOwner)) {
+        if (layout !== null && providerOwns(layout)) {
             own.replace(position, 1);
         }
         if (kind.same(kindCallable) && selection.outside.gives(type)) {

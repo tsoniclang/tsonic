@@ -3,7 +3,7 @@ import type { Inputs } from "../reader/packages/record";
 import type { Reader } from "../reader/describe";
 import type { Question, Use } from "@command/project/question";
 import { RawSources } from "./raw";
-import { type Providers } from "./providers";
+import type { Providers } from "./providers";
 
 export function moduleKey(use: Use): string {
     design();

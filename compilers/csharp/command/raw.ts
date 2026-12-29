@@ -65,10 +65,16 @@ function input(rows: mut<string[]>, path: string, digest: string): void {
 
 // Only the imported files classified by the inspector may join the
 // generated unit. Validate its inputs again even for an incremental build.
-export function rawTarget(rows: mut<string[]>, digest: string | null, raw: RawSources, folder: string): void {
+export function rawTarget(
+    rows: mut<string[]>,
+    digest: string | null,
+    raw: RawSources,
+    folder: string,
+    condition: string,
+): void {
     const native = raw.files.len() !== 0;
     const name = "Tsonic.Raw." + (native ? raw.identity() : (digest ?? ""));
-    rows.push("  <ItemGroup>");
+    rows.push(`  <ItemGroup ${condition}>`);
     if (digest !== null) {
         input(rows, "generated/RawStorage.cs", digest);
     }
@@ -81,7 +87,7 @@ export function rawTarget(rows: mut<string[]>, digest: string | null, raw: RawSo
     rows.push('    <Compile Remove="@(_TsonicUnit)" MatchOnMetadata="FullPath" MatchOnMetadataOptions="PathLike" />');
     rows.push("  </ItemGroup>");
     rows.push(
-        '  <Target Name="_TsonicStorage" BeforeTargets="ResolveAssemblyReferences" DependsOnTargets="ResolveTargetingPackAssets">',
+        `  <Target Name="_TsonicStorage" ${condition} BeforeTargets="ResolveAssemblyReferences" DependsOnTargets="ResolveTargetingPackAssets">`,
     );
     rows.push('    <GetFileHash Files="@(_TsonicUnit)" Algorithm="SHA256">');
     rows.push('      <Output TaskParameter="Items" ItemName="_TsonicChecked" />');

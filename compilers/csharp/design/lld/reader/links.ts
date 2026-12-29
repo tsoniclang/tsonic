@@ -40,7 +40,8 @@ export class Link {
     instance: boolean;
     exclusive: boolean;
     raw: boolean;
-    unmanaged: boolean;
+    requiresUnsafe: boolean;
+    unmanaged: string;
     defaults: uint32;
     bindingId(): string {
         design();

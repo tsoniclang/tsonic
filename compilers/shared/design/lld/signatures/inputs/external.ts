@@ -4,6 +4,8 @@
  * operation with no caller evidence, form the residual call premise here. Leave
  * the availability test for the thread and the checks of special contracts intact.
  * The same call premise applies to an ordinary authored external with no condition.
+ * Record statedRequires only for an explicit operation requires fact, before
+ * supplying a default premise or applying any special marker rule.
  * Excludes: loading providers
  */
 

@@ -3,6 +3,9 @@
 import assert from "node:assert/strict";
 import { readdirSync, readFileSync } from "node:fs";
 
+import { buildInstalled, emitInstalled, generated } from "../../command/installed.mjs";
+import { join, limited, memoryCheck, scratch } from "../../support/build.mjs";
+
 const here = new URL(".", import.meta.url);
 const contracts = new URL("../../../../../libs/test/contracts/language/", here);
 const read = (folder, name) => readFileSync(new URL(name, folder), "utf8");
@@ -92,7 +95,7 @@ function check(row, request, index) {
     return `const ${result} = ${call}; if (${changes.join(" || ")}) { ${failure} }`;
 }
 
-export function application(rows) {
+function application(rows) {
     const files = {};
     if (rows.some(row => row.turn)) {
         files["turn.ts"] = later;
@@ -107,14 +110,60 @@ export function application(rows) {
     const imports = [];
     const calls = [];
     for (const [index, row] of rows.entries()) {
-        const id = "exercise" + index;
-        const asynchronous = row.calls.some(request => waits(row.source, request.call));
-        const declaration = asynchronous ? "async function " + id + "(): Task<void>" : "function " + id + "(): void";
-        const checks = row.calls.map((request, i) => check(row, request, i));
-        files["unit" + index + ".ts"] = row.source + "\nexport " + declaration + " {\n" + checks.join("\n") + "\n}";
-        imports.push(`import { ${id} } from "./unit${index}";`);
-        calls.push((asynchronous ? "await " : "") + id + "();");
+        const units = row.boundary ? [row.calls] : row.calls.map(request => [request]);
+        let source = row.source;
+        const names = [];
+        for (const [offset, group] of units.entries()) {
+            const id = "exercise" + calls.length;
+            names.push(id);
+            const asynchronous = group.some(request => waits(row.source, request.call));
+            const declaration = asynchronous
+                ? "async function " + id + "(): Task<void>"
+                : "function " + id + "(): void";
+            const checks = group.map((request, i) => check(row, request, i + offset));
+            source += "\nexport " + declaration + " {\n" + checks.join("\n") + "\n}";
+            calls.push({ id, asynchronous, name: row.name + " call " + (offset + 1) });
+        }
+        files["unit" + index + ".ts"] = source;
+        imports.push(`import { ${names.join(", ")} } from "./unit${index}";`);
     }
-    files["main.ts"] = imports.join("\n") + "\nexport async function main(): Task<void> {\n" + calls.join("\n") + "\n}";
-    return files;
+    const entry = calls.some(call => call.asynchronous) ? "async function main(): Task<void>" : "function main(): void";
+    const lines = [];
+    if (calls.length > 1) {
+        imports.push('import { argv } from "common:process/current";');
+        lines.push("const selected = argv()[1];");
+    }
+    for (const { id, asynchronous } of calls) {
+        const invoke = (asynchronous ? "await " : "") + id + "();";
+        lines.push(calls.length === 1 ? invoke : `if (selected === "${id}") { ${invoke} return; }`);
+    }
+    if (calls.length > 1) {
+        lines.push('throw new Error("Unknown exercise");');
+    }
+    files["main.ts"] = imports.join("\n") + "\nexport " + entry + " {\n" + lines.join("\n") + "\n}";
+    return { files, calls };
+}
+
+export async function runInstalledCases(name, rows, { inspect, autoImport } = {}) {
+    const { files, calls } = application(rows);
+    const output = await emitInstalled(name, files, undefined, autoImport);
+    if (inspect) {
+        for (const [index, row] of rows.entries()) {
+            inspect(row.name, generated(output, "tsonic_program/project/unit" + index));
+        }
+    }
+    const blocks = join(scratch("blocks"), "blocks.o");
+    const compiled = limited("cc", ["-O2", "-c", "test/support/blocks.c", "-o", blocks]);
+    assert.equal(compiled.code, 0, compiled.errors);
+    const link = ["-Xlinker", blocks];
+    const env = { ...process.env, TSONIC_BLOCKS: "1" };
+    for (const options of [["-O3", ...link], memoryCheck(...link)]) {
+        const program = await buildInstalled(output, options);
+        for (const call of calls) {
+            const result = limited(program, calls.length === 1 ? [] : [call.id], { env }, options);
+            assert.equal(result.code, 0, call.name + "\n" + result.errors);
+            assert.equal(result.out, "", call.name);
+            assert.equal(result.errors, "blocks 0\n", call.name + "\n" + result.errors);
+        }
+    }
 }

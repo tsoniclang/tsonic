@@ -171,7 +171,13 @@ function make<T extends Target>(target: mut<T>, request: Request): int32 {
     if (settings === null) {
         return report(findings);
     }
-    let plan = new Plan(folder, settings.layout.source, joinPath(folder, settings.layout.output), request.test);
+    let plan = new Plan(
+        folder,
+        settings.layout.source,
+        joinPath(folder, settings.layout.output),
+        request.test,
+        request.command === "build",
+    );
     target.configure(own, plan);
     const writes = settings.main !== null || plan.entries.len() > 0;
     checkEntries(settings, plan, own);
@@ -179,8 +185,7 @@ function make<T extends Target>(target: mut<T>, request: Request): int32 {
     if (!findings.fields(settings.file, own)) {
         return report(findings);
     }
-    const build = request.command === "build";
-    if (build && !writes) {
+    if (plan.build && !writes) {
         complain(
             "This package is a library. It is installed with its sources, so there is nothing to build. Use check.",
         );
@@ -208,7 +213,7 @@ function make<T extends Target>(target: mut<T>, request: Request): int32 {
         collecting.wrapperImport(plan.imports[i], target);
     }
     if (collecting.findings.none()) {
-        collecting.run(target, plan.linux);
+        collecting.run(target, plan);
     }
     if (!collecting.findings.none()) {
         return report(collecting.findings);
@@ -229,19 +234,13 @@ function make<T extends Target>(target: mut<T>, request: Request): int32 {
         plan.packagePaths(row.instance, row.folder, row.sources());
     }
     if (writes) {
-        return finish(target, check.program, plan, collecting, build);
+        return finish(target, check.program, plan, collecting);
     }
     say(`Checked ${collecting.modules()} modules`);
     return done;
 }
 
-function finish<T extends Target>(
-    target: mut<T>,
-    program: Program,
-    plan: Plan,
-    collecting: Collecting,
-    build: boolean,
-): int32 {
+function finish<T extends Target>(target: mut<T>, program: Program, plan: Plan, collecting: Collecting): int32 {
     let archives = new Archives();
     for (const row of collecting.libraries.packages) {
         archives.register(row);
@@ -263,8 +262,8 @@ function finish<T extends Target>(
     }
     const place = shown(plan.output);
     const name = target.name();
-    const version = build ? target.program() : null;
-    const wrong = prepare(plan, output, name, build);
+    const version = plan.build ? target.program() : null;
+    const wrong = prepare(plan, output, name, plan.build);
     if (wrong !== null) {
         let findings = new Findings();
         findings.add(place, "FILE04", wrong);
@@ -272,6 +271,9 @@ function finish<T extends Target>(
     }
     if (version === null) {
         say(`Checked ${collecting.modules()} modules`);
+        for (const line of output.notices) {
+            say(line);
+        }
         return done;
     }
     const left = writeOutput(plan, output, name, version);

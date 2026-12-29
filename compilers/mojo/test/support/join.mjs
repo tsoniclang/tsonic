@@ -574,7 +574,7 @@ function builtWithout(folder, rows, refused, options, outputs = []) {
         } catch (failure) {
             const before = refused.size;
             for (const [, i, text] of (failure.output ?? "").matchAll(
-                /\/case_(\d+)(?:_(?:types|frames)\.mojo|\/).*? (?:error|warning): (.*)/g,
+                /\/case_(\d+)(?:_(?:types|frames|constants)\.mojo|\/).*? (?:error|warning): (.*)/g,
             )) {
                 if (!refused.has(Number(i))) {
                     refused.set(Number(i), "Mojo refuses it: " + text);
@@ -726,6 +726,3 @@ export async function runJoined(outputs) {
     }
     return answers;
 }
-
-// The same pending turn used by single-program output checks.
-export { support as turnSupport };

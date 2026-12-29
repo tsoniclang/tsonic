@@ -4,7 +4,7 @@
  */
 import { design } from "../design.js";
 import type { InspectionView } from "./inspect.js";
-import type { uint32, owned } from "../platform/core.js";
+import type { uint32, owned, mut } from "../platform/core.js";
 import type { List } from "../platform/list.js";
 
 export class ContextRow {
@@ -76,6 +76,11 @@ export class MemberRow {
 }
 
 export function inspectionContexts(view: InspectionView, node: uint32): List<ContextRow> | null {
+    design();
+}
+
+// [lld] Apply the receiver arguments to a declared member using the signature owner's cache.
+export function inspectionMemberType(view: mut<InspectionView>, receiver: uint32, template: uint32): uint32 | null {
     design();
 }
 

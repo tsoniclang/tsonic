@@ -1,8 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { buildInstalled, emitInstalled, generated } from "../../command/installed.mjs";
-import { limited } from "../../support/build.mjs";
-import { application, programs } from "./programs.mjs";
+import { programs, runInstalledCases } from "./programs.mjs";
 
 function storage(name, text) {
     if (name.startsWith("concurrency/waiting/optional-owners:")) {
@@ -32,13 +30,6 @@ const size = 16;
 for (let offset = 0; offset < rows.length; offset += size) {
     const group = rows.slice(offset, offset + size);
     test("installed releases and argument storage from " + group[0].name, async () => {
-        const app = await emitInstalled("lifetimes", application(group), undefined, ["lang:all"]);
-        for (const [index, row] of group.entries()) {
-            storage(row.name, generated(app, "tsonic_program/project/unit" + index));
-        }
-        const program = await buildInstalled(app, ["-O3"]);
-        const result = limited(program, []);
-        assert.equal(result.code, 0, result.errors);
-        assert.equal(result.out, "");
+        await runInstalledCases("lifetimes", group, { inspect: storage, autoImport: ["lang:all"] });
     });
 }

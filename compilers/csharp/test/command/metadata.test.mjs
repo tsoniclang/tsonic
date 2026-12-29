@@ -631,13 +631,25 @@ export function main(): void {
     const first = id<int32>(1);
     const second = id<uint32>(2);
 }`;
-    const valid = genericClient("T id<T>(T value) where T : struct");
-    build(valid, two);
-    execFileSync("dotnet", ["build", "--no-restore", "-c", "Release"], { cwd: valid, timeout: 60000 });
-    const invalid = genericClient("T id<T>(T value) where T : class");
-    assert.match(build(invalid, two, 1), /main\.ts:3:.*CSHARP_LINK.*CS0452/);
-    const partial = genericClient("T id<T>(T value) where T : System.IComparable<int>");
-    assert.match(build(partial, two, 1), /main\.ts:4:.*CSHARP_LINK.*CS0315/);
+    for (const [constraint, failure] of [
+        ["struct", null],
+        ["class", /CS0452.*int.*Native\.id/],
+        ["System.IComparable<int>", /CS0315.*uint.*Native\.id/],
+    ]) {
+        const cwd = genericClient("T id<T>(T value) where T : " + constraint);
+        build(cwd, two);
+        const result = spawnSync("dotnet", ["build", "--no-restore", "-c", "Release", ...sdkTargets(cwd)], {
+            cwd,
+            timeout: 60000,
+            encoding: "utf8",
+        });
+        assert.ifError(result.error);
+        const output = result.stdout + result.stderr;
+        assert.equal(result.status, failure === null ? 0 : 1, output);
+        if (failure !== null) {
+            assert.match(output, failure);
+        }
+    }
 });
 
 test("the first SDK inspection excludes explicit generated sources before path resolution", () => {
