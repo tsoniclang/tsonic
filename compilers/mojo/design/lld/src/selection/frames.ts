@@ -3,10 +3,11 @@
  * Excludes: Deriving call chains, input ownership or resumption facts.
  */
 
+import type { BindingRef } from "@core/bodies/structure";
+import type { Signature, SelectedBody } from "@program/targets/control/bodies";
 import { design } from "../../design.js";
 import type { borrow, ImplicitlyCopyable, mut, uint32 } from "@platform/core";
 import type { List } from "@platform/list";
-import type { SelectedBody } from "@program/targets/control/bodies";
 import type { Program } from "@program/rows/program";
 import type { OutputOrder } from "./exports.js";
 import type { ModuleId } from "@source/project";
@@ -100,4 +101,14 @@ export class FrameOrigins {
     changing(body: uint32, inputs: boolean): boolean {
         design();
     }
+}
+
+/** [lld] The exact source of a frame input. A Signature.homes target has priority. Otherwise a retained parameter or receiver names itself. The entry wrapper and field choice share this association. */
+export function inputFor(sig: Signature, position: uint32): BindingRef | null {
+    design();
+}
+
+/** [lld] Native fields cover inputs crossing from maker to step, selected suspended storage and captures. Supplied step arguments stay parameters. Frame origins include the stored result or item as well as the selected field contents. */
+export function frameField(body: SelectedBody, position: uint32): boolean {
+    design();
 }

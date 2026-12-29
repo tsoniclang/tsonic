@@ -34,7 +34,7 @@ export function appendRange(
     design();
 }
 
-/** [lld] Bind the spread value at group.binding before the dispatcher visits each selected initializer in order. Preserve even an empty group. Save every typed FieldGroup.parts binding from the corresponding source slot in layout order, including displaced values with a checked end. Only fields schedules installations. */
+/** [lld] Bind the spread value at group.binding before the dispatcher visits each selected initializer in order. Preserve even an empty group. Save every typed FieldGroup.parts binding from the corresponding source slot in layout order, including displaced values with a checked end. Only fields schedules installations. A source already saved at group.binding supplies the local directly. An installed part is read from its saved binding, never taken twice from the original object. */
 export function installGroup(reading: Reading, frame: mut<Frame>, group: FieldGroup<Use>, value: ExpressionId): void {
     design();
 }

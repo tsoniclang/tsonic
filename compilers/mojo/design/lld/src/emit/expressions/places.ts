@@ -46,3 +46,14 @@ export function readCarrier(reading: Reading, use: Use): boolean {
 export function reserveBackings(reading: Reading, frame: mut<Frame>, use: Use | null): void {
     design();
 }
+
+/** [lld] Preserve a copy or transfer supplied as the backing for a read. Use the supplied whole backing when separate, otherwise hold a fresh value in native storage before lending. Never turn an existing loan into a copy. */
+export function savedOperand(
+    reading: Reading,
+    frame: mut<Frame>,
+    use: Use,
+    id: BindingRef,
+    value: ExpressionId,
+): ExpressionId {
+    design();
+}
