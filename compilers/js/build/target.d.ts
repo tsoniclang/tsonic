@@ -83,7 +83,7 @@ export interface JavaScriptProject {
 export interface Refusal {
     readonly code: TargetCode;
     readonly message: string;
-    readonly site: { readonly instance: string; readonly source: string; readonly start: number } | null;
+    readonly site: { readonly instance: string; readonly source: string; readonly start: number; readonly end: number } | null;
     readonly related: Refusal["site"];
 }
 // A mistake in this repository. The diagnostic says what was written.

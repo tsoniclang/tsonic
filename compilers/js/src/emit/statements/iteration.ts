@@ -120,19 +120,19 @@ export function advanceCursor(frame: mut<Frame>, source: Source, loop: Walk, cur
     const empty = nothing(frame.link.tree);
     const done = binary(frame.link.tree, operatorEqual, item, empty);
     const branch = cursor.advance.decision;
-    frame.enter();
-    if (branch !== null) {
-        writeSignal(frame, source, eventAt(source.body, branch), signalYes, null);
+    if (branch === null) {
+        throw new Error("Missing cursor exhaustion decision");
     }
+    const test = eventAt(source.body, branch);
+    frame.enter();
+    writeSignal(frame, source, test, signalYes, null);
     exhaust(frame, source, loop);
     frame.statement(new Break(null));
     const items = frame.leave();
     const end = frame.link.tree.block(items);
     frame.statement(new If(done, end, null));
-    if (branch !== null) {
-        writeSignal(frame, source, eventAt(source.body, branch), signalNo, null);
-        complete(frame, source, branch);
-    }
+    writeSignal(frame, source, test, signalNo, null);
+    complete(frame, source, branch);
     deliver(frame, source, loop, saved);
 }
 

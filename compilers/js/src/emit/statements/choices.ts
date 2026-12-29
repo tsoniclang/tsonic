@@ -81,9 +81,6 @@ export function comparison(
         frame.statement(new If(accepted, hit, miss));
     } else {
         frame.effect(accepted);
-        if (miss !== null) {
-            frame.statement(new Group(null, miss));
-        }
     }
     if (guard !== null) {
         const end = guard.decision;
@@ -102,6 +99,9 @@ export function comparison(
         if (join !== null) {
             complete(frame, source, join);
         }
+    }
+    if (hit === null && miss !== null) {
+        frame.statement(new Group(null, miss));
     }
     const items = frame.leave();
     return frame.link.tree.block(items);

@@ -1,5 +1,5 @@
 import { comparison } from "./choices.js";
-import { decision, knownDecision, protectedOperation } from "../expressions/result.js";
+import { decision, knownDecision, protectedOperation, testInput } from "../expressions/result.js";
 import { runtimeDropBytes, runtimeGaps, runtimeLeaveOut, runtimeMakeBytes } from "../../runtime/catalog.js";
 import { intrinsicArray } from "../../tree/intrinsic.js";
 import {
@@ -408,7 +408,8 @@ function terminalMiss(node: Choose<Use>, position: uint32): boolean {
 }
 
 export function writeChoose(frame: mut<Frame>, source: Source, id: StatementRef, node: Choose<Use>): void {
-    const given = writeUse(frame, source, node.subject);
+    const subject = writeUse(frame, source, node.subject);
+    const given = testInput(frame, source, node.subject, subject);
     if (!simple(node)) {
         frame.effect(given.value);
         return guarded(frame, source, node);

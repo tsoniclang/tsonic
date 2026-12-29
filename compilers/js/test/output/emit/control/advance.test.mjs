@@ -167,3 +167,42 @@ test("a failed next consumes the producer and a synchronous body error loses to 
     `,
     );
 });
+
+test("a grouped switch evaluates its subject and runs its chosen body and finalizer once", () => {
+    traced(
+        `
+        function pick(k: int32): int32 | string | null {
+            note(k);
+            if (k === 0) return null;
+            if (k === 1) return "one";
+            return k;
+        }
+        export function grouped(k: int32, stop: boolean): int32 {
+            let result: int32 = 0;
+            try {
+                const x = pick(k);
+                switch (x) {
+                    case null:
+                    case is<string>:
+                        note(10);
+                        if (stop) return 7;
+                        result = 8;
+                    case is<int32>:
+                        note(20);
+                        result = x;
+                }
+                note(30);
+                return result;
+            } finally {
+                note(40);
+            }
+        }
+        `,
+        ["grouped"],
+        `
+        assert.equal(api.grouped(0, true), 7); events(0, 10, 40);
+        assert.equal(api.grouped(1, false), 8); events(1, 10, 30, 40);
+        assert.equal(api.grouped(2, true), 2); events(2, 20, 30, 40);
+        `,
+    );
+});

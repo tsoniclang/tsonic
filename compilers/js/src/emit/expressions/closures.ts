@@ -16,7 +16,7 @@ import { Routine } from "../../tree/routine.js";
 import { If, type Statement, Variable } from "../../tree/statement.js";
 import { endParameter, Parts } from "../cleanup/unwind.js";
 import { Closed } from "../frame/closed.js";
-import { type ExpressionId, integer, list, member, reference } from "../frame/expression.js";
+import { type ExpressionId, integer, list, member, nothing, reference } from "../frame/expression.js";
 import type { Frame } from "../frame/frame.js";
 import { ClosureSite } from "../frame/link.js";
 import type { Source } from "../frame/source.js";
@@ -36,6 +36,9 @@ export function closure(
     }
     if (is<Id<ClosureKey>>(target)) {
         const number = source.layout.selection.facts.bodies.closure(target);
+        if (!source.layout.selection.facts.index.body(number)) {
+            return nothing(frame.link.tree);
+        }
         const body = source.layout.selection.body(number, new Host());
         let environment = createList<Stored>();
         for (let i: uint32 = 0; i < rowCount(captures); i += 1) {
@@ -59,9 +62,18 @@ export function closure(
         frame.link.requestClosure(new ClosureSite(number, id, frame.depth, move(environment), pending));
         return result;
     }
-    const native = is<Id<InstanceKey>>(target)
-        ? frame.link.instance(source.program, target)
-        : frame.link.external(source.program, target);
+    if (is<Id<InstanceKey>>(target)) {
+        const number = source.layout.selection.facts.bodies.instance(target);
+        if (!source.layout.selection.facts.index.body(number)) {
+            return nothing(frame.link.tree);
+        }
+        const native = frame.link.instance(source.program, target);
+        return reference(frame.link.tree, native);
+    }
+    if (!source.layout.selection.facts.index.external(target)) {
+        return nothing(frame.link.tree);
+    }
+    const native = frame.link.external(source.program, target);
     return reference(frame.link.tree, native);
 }
 

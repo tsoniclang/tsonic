@@ -30,7 +30,10 @@ export function initialize(frame: mut<Frame>, source: Source): void {
             const initial = rowAt(region.initial, i);
             const id = frame.link.tree.bindings.add(new Binding("live"));
             frame.guards.insert(initial.guard.scope.position, initial.guard.position, id.position);
-            const value = region.enter === null ? frame.link.tree.addExpression(new TruthLiteral(initial.value)) : null;
+            const value =
+                initial.initialRead && region.enter === null
+                    ? frame.link.tree.addExpression(new TruthLiteral(initial.value))
+                    : null;
             frame.statement(new Variable(id, value));
         }
     }
@@ -43,6 +46,9 @@ export function activate(frame: mut<Frame>, source: Source, node: Sequence): voi
     }
     for (let i: uint32 = 0; i < rowCount(region.initial); i += 1) {
         const initial = rowAt(region.initial, i);
+        if (!initial.initialRead) {
+            continue;
+        }
         const target = flag(frame, initial.guard);
         const value = frame.link.tree.addExpression(new TruthLiteral(initial.value));
         const write = frame.link.tree.addExpression(new Assign(target, value));

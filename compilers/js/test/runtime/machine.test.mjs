@@ -8,6 +8,9 @@ import { emitted, prepared, runtimeFiles, write } from "../../build/project.mjs"
 import { target } from "../../build/target.mjs";
 
 const { limits } = await import(new URL("../test/cases/read.mjs", import.meta.resolve("@tsonic/host/build")));
+const { addFrame } = await import(
+    new URL("../test/program/entry/executor.mjs", import.meta.resolve("@tsonic/host/build"))
+);
 let client, invoke, runtime, directory;
 const site = ["machine", { packageInstance: "app", source: "fixture.ts" }, 9, 14];
 
@@ -255,6 +258,7 @@ function checked(text, launch = null) {
     if (launch !== null) {
         client.addModule(project, "driver", "entry.ts", Buffer.from(launch));
         client.addDriver(project, "launch", "driver", "entry.ts", "pump");
+        addFrame(client, project);
     }
     const result = client.checkSource(project);
     if (result.assembly === null) {
@@ -273,8 +277,10 @@ async function runApplication(text, name) {
 
 test("the selected driver enters once instead of main", async () => {
     const assembly = checked(
-        'export function main(): void { throw new Error("main"); }',
-        'import { once } from "lang:ownership"; export function pump(job: owned<once<() => void>>): void {}',
+        'export async function main(): Task<void> { throw new Error("main"); }',
+        `import { once } from "lang:ownership";
+        export function pump(job: owned<once<() => void>>): void {}
+        export function pump(job: owned<once<() => Task<void>>>): void {}`,
     );
     const request = prepared(client, assembly, client.createChoices());
     const project = emitted(client, request, client.createOptions(false));
