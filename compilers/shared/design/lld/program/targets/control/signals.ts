@@ -1,9 +1,10 @@
 /** [lld] Assign verified signals to the semantic point responsible for their effects. */
 import { design } from "../../../design.js";
-import type { RouteId, StartId } from "../../../core/bodies/release.js";
+import type { Uint32Vector } from "../../../base/identity/uint32-vector.js";
+import type { ActionId, RouteId, StartId } from "../../../core/bodies/release.js";
 import type { Point } from "../../../core/bodies/structure.js";
 import type { Verified } from "../../../core/bodies/verified.js";
-import type { borrow, ImplicitlyCopyable, mut, uint32 } from "../../../platform/core.js";
+import type { borrow, ImplicitlyCopyable, mut, owned, uint32 } from "../../../platform/core.js";
 import type { List } from "../../../platform/list.js";
 import type { Outline } from "../../rows/outline.js";
 import type { Actions } from "./exits.js";
@@ -86,7 +87,9 @@ export class Landing implements ImplicitlyCopyable {
 
 /** [lld]
  * A Next enters its linked occurrence through the first evaluated child
- * of a proof-only scope. A Completed arrives at that operation's
+ * of a proof-only scope. An empty scope for a branch condition
+ * enters its test child even when it needs no proof operation.
+ * A Completed arrives at that operation's
  * checked completion in the arriving context. Follow a proof-only wrapper
  * only across normal, effect-free steps. At the end of a finalizer link
  * the verified resumption entry, including all of its effects, after that
@@ -99,7 +102,15 @@ export class Landing implements ImplicitlyCopyable {
  */
 export class Landings {
     readonly conflict: Point | null;
-    constructor(code: Verified, points: List<Point | null>, actions: Actions) {
+    constructor(code: Verified, points: List<Point | null>, actions: Actions, failed: owned<Uint32Vector>) {
+        design();
+    }
+    /** [lld] One lookup for the failed end in cleanup projection and exit comparison. */
+    failure(action: ActionId): StartId | null {
+        design();
+    }
+    /** [lld] Compare the crossed scopes and complete cleanup continuations at two starts. */
+    sameWork(code: Verified, left: StartId, right: StartId): boolean {
         design();
     }
     /** [lld] The exact hidden completion entered next, for chaining its scope entries. */
@@ -165,5 +176,14 @@ export function resumption(code: Verified, id: StartId): boolean {
  * error. A local catch or differing displaced cleanup retains its context.
  */
 export function commonLeave(code: Verified, landings: Landings, rows: List<AlternativesAt>): boolean {
+    design();
+}
+
+/** [lld]
+ * Share a call across pending transfers only with equal local success
+ * and an equal escaping failure, including the cleanup of its arguments.
+ * Preserve the contexts of operands of explicit returns and throws.
+ */
+export function commonCall(code: Verified, landings: Landings, rows: List<AlternativesAt>): boolean {
     design();
 }

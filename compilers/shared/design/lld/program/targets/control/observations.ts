@@ -169,6 +169,9 @@ export class Observations {
      * calls, receiver dispatch and declared external writes on success or
      * failure. Stop at a proper projection. A changed content, a fresh local
      * or replacement of a loan handle cannot establish this obligation.
+     * Include whole writes through temporary loans when deciding whether
+     * an owned binding permits replacement. A moved capture owns its own
+     * binding. A write to it grants no permission on the enclosing one.
      * Use selected capture edges and reaching writes to distinguish capture,
      * later mutation and escape. Require a shared cell when distinct aliases
      * must observe the same writes. Set suspended from actual live frame

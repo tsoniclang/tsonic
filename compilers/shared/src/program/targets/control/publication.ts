@@ -70,6 +70,7 @@ import {
     type StatementKind,
     Store,
     StoreCondition,
+    StoreOperand,
     ThrowValue,
     Traversal,
     Update,
@@ -298,12 +299,14 @@ function statement(exits: Departures, op: SourceStatement): ClosedStatement {
             old === null
                 ? null
                 : new StoreCondition(view.point(old.old), old.presence, view.point(old.decision), old.when);
+        const previous = op.previous;
         return new Store<Use>(
             view.use(op.place),
             view.use(op.value),
             view.point(op.replace),
             view.point(op.install),
             condition,
+            previous === null ? null : new StoreOperand(view.point(previous.old), binding(view, previous.saved)),
         );
     }
     if (is<Update<Child>>(op)) {

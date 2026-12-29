@@ -10,11 +10,13 @@ export class LentPlace implements ImplicitlyCopyable {
     readonly place: PlaceId;
     // The last steps of the place that belong to the way.
     readonly steps: uint32;
+    readonly whole: boolean;
 
-    constructor(body: uint32, place: PlaceId, steps: uint32) {
+    constructor(body: uint32, place: PlaceId, start: PlaceStart) {
         this.body = body;
         this.place = place;
-        this.steps = steps;
+        this.steps = start.rest;
+        this.whole = start.whole;
     }
 }
 
@@ -70,10 +72,7 @@ export class LoanTable {
 
     // A loan of this place begins.
     lend(this: mut<LoanTable>, start: PlaceStart, to: uint32, body: uint32, place: PlaceId): void {
-        appendRow(
-            this.edges,
-            new LoanEdge(start.node, to, false, start.crosses, new LentPlace(body, place, start.rest)),
-        );
+        appendRow(this.edges, new LoanEdge(start.node, to, false, start.crosses, new LentPlace(body, place, start)));
     }
 
     // The part of a value is released with it, or an operation lends it.

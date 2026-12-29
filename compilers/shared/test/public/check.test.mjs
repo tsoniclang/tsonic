@@ -177,9 +177,15 @@ test("the text of a description declares what its row says, and has no code", ()
         api.stateFact(project, "S", "whole", 0, "category", "handle");
     };
     assert.equal(invalid(run, type(head)), null);
-    for (const text of ["export declare class T", "export class S"]) {
-        assert.deepEqual(invalid(run, type(text)), ["IN10", "declaration", "S"], text);
+    // A published type can have a different local name in its description.
+    // Its handle category still requires Copy, regardless of that spelling.
+    const use = 'import { S } from "files";\nexport function echo(x: S): S { return x; }';
+    const renamed = described(use, type("export declare class T implements Copy"));
+    assert.ok(renamed.program, JSON.stringify([renamed.issue, renamed.diagnostics]));
+    for (const local of ["S", "T"]) {
+        assert.deepEqual(invalid(run, type("export declare class " + local)), ["IN10", "EXTERNAL02", "S"]);
     }
+    assert.deepEqual(invalid(run, type("export class S")), ["IN10", "declaration", "S"]);
     for (const text of [
         "export declare class",
         "export declare function S(): void;",
@@ -213,6 +219,7 @@ test("the text of a description declares what its row says, and has no code", ()
     };
     const f = "export declare function f(): void;";
     assert.equal(invalid(run, item(f, plain)), null);
+    assert.deepEqual(invalid(run, item("export declare function g(): void;", plain)), ["IN10", "declaration", "f"]);
     assert.deepEqual(
         invalid(
             run,

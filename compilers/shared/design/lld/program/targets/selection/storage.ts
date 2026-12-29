@@ -88,7 +88,8 @@ export class StorageUses {
  * start from observed identity, returned loans and mutable arguments whose
  * referent can be replaced through that call. A change to a member alone
  * does not require an address for the whole. Carry each requirement back
- * through transfers and reborrows of the same whole referent. Stop at
+ * through transfers and reborrows of the same whole referent. Use
+ * LentPlace.whole, including an arm selected by narrowing. Stop at
  * proper projections and the common outside node. Neither a lexical capture
  * nor a pause supplies an address requirement on its own.
  *
