@@ -1,8 +1,8 @@
+import type { Invocation } from "@program/targets/control/bodies";
 // LLD 05 §§3–6. The driver owns admission and scheduling. Poll and end
 // borrow their executor on entry. The callbacks own only the root cell.
 import { Id } from "@base/identity/id";
 import { IdList } from "@base/identity/list";
-import type { OperationId } from "@core/operations/operation";
 import type { InstanceId } from "@core/storage/key";
 import { Error, move, type mut, type uint32 } from "@platform/core";
 import type { TypeId } from "@types/rows/type-rows";
@@ -56,7 +56,6 @@ import {
 } from "../frame/expression.js";
 import type { Frame } from "../frame/frame.js";
 import type { Link } from "../frame/link.js";
-import type { Source } from "../frame/source.js";
 import { ending } from "../releases/ending.js";
 import { emptiedRecord, movedOut } from "../slots/moved.js";
 import { closeFrames, stepFrames } from "../types/frames.js";
@@ -398,12 +397,11 @@ export function handoff(
 
 export function retained(
     frame: mut<Frame>,
-    source: Source,
-    id: OperationId,
+    call: Invocation,
     type: TypeId,
     value: ExpressionId,
 ): ExpressionId {
-    if (!source.layout.demand.retainsTask(source.body, id)) {
+    if (!call.retainsTask) {
         return value;
     }
     return start(frame.link, type, value, frame.loop, keep);

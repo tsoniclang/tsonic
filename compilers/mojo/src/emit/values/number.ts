@@ -1,6 +1,6 @@
+import type { NumericOperation, NumericConversion } from "@types/domains/operators";
 import type { Id } from "@base/identity/id";
 import { IdList } from "@base/identity/list";
-import type { Convert } from "@core/operations/compute";
 import {
     domainBFloat16,
     domainFloat16,
@@ -36,7 +36,6 @@ import {
 } from "@syntax/tokens/operators";
 import { floating } from "@types/domains/domains";
 import { signedInteger } from "@types/domains/numbers";
-import type { Arithmetic, Unary } from "@core/operations/compute";
 import {
     type Relation,
     relationEqual,
@@ -187,7 +186,7 @@ function symbol(operator: NumericOperator): BinaryOperator {
     throw new Error("Expected an operator that all numbers have");
 }
 
-function decimalNumber(link: mut<Link>, operation: Arithmetic, left: ExpressionId, right: ExpressionId): ExpressionId {
+function decimalNumber(link: mut<Link>, operation: NumericOperation, left: ExpressionId, right: ExpressionId): ExpressionId {
     const domain = operation.domain;
     if (operation.operator.same(opRemainder)) {
         if (domain.same(domainFloat16) || domain.same(domainBFloat16)) {
@@ -207,7 +206,7 @@ function decimalNumber(link: mut<Link>, operation: Arithmetic, left: ExpressionI
 // `//` and `%` of Mojo round down, which is the same as toward zero without a sign.
 function divided(
     link: mut<Link>,
-    operation: Arithmetic,
+    operation: NumericOperation,
     left: ExpressionId,
     right: ExpressionId,
     place: ExpressionId | null,
@@ -244,7 +243,7 @@ function unsigned(domain: NumericDomain): NumericDomain {
 // `>>>` fills with zeros: Mojo does that for an unsigned type.
 function filled(
     link: mut<Link>,
-    operation: Arithmetic,
+    operation: NumericOperation,
     left: ExpressionId,
     right: ExpressionId,
     place: ExpressionId | null,
@@ -274,7 +273,7 @@ function rightShift(
 
 function shifted(
     link: mut<Link>,
-    operation: Arithmetic,
+    operation: NumericOperation,
     left: ExpressionId,
     right: ExpressionId,
     place: ExpressionId | null,
@@ -298,7 +297,7 @@ function shifted(
 // The result of an operation with two operands. `place` is null if it cannot fail.
 export function arithmetic(
     link: mut<Link>,
-    operation: Arithmetic,
+    operation: NumericOperation,
     left: ExpressionId,
     right: ExpressionId,
     place: ExpressionId | null,
@@ -320,7 +319,7 @@ export function arithmetic(
     return operands(link, operation.domain, symbol(operator), left, right);
 }
 
-export function single(link: mut<Link>, operation: Unary, operand: ExpressionId): ExpressionId {
+export function single(link: mut<Link>, operation: NumericOperation, operand: ExpressionId): ExpressionId {
     if (operation.operator.same(opPositive)) {
         return operand;
     }
@@ -355,7 +354,7 @@ export function checked(
 
 export function convert(
     link: mut<Link>,
-    conversion: Convert,
+    conversion: NumericConversion,
     operand: ExpressionId,
     place: ExpressionId | null,
 ): ExpressionId {

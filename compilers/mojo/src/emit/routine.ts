@@ -1,143 +1,79 @@
-import { positionType } from "./values/position.js";
 import { Id } from "@base/identity/id";
 import { IdList } from "@base/identity/list";
-import type { InstanceId, InstanceKey } from "@core/storage/key";
-import type { Verified } from "@core/bodies/verified";
-import { type borrow, is, type mut, type uint32 } from "@platform/core";
-import { attrCname, attrDeprecated, attrInline } from "@program/rows/attributes";
-import type { Program } from "@program/rows/program";
-import { kindNever } from "@types/domains/domains";
-import { ownedPassing, type TypeId } from "@types/rows/type-rows";
-import type { Layout } from "../layout/layout.js";
+import type { BindingRef } from "@core/bodies/structure";
+import type { InstanceKey } from "@core/storage/key";
+import { is,type uint32 } from "@platform/core";
+import { rowAt,rowCount } from "@platform/list";
+import { attrCname,attrDeprecated,attrInline } from "@program/rows/attributes";
+import { Host,Executor,ConstructorBody } from "@program/targets/control/bodies";
 import { runtimeFailure } from "../runtime/catalog.js";
-import { ElementVariant } from "../selection/elements.js";
-import { reference } from "./frame/expression.js";
-import { receiver, Subscript } from "../tree/expression.js";
+import { receiver } from "../tree/expression.js";
+import { Deprecation,RoutineLabels } from "../tree/routine.js";
+import { Outcome } from "../tree/type.js";
+import { member,reference,type ExpressionId } from "./frame/expression.js";
+import { captureName } from "./types/environment.js";
+import { inputForm,loopParameter,resultType } from "./types/typing.js";
+import type { mut } from "@platform/core";
+import type { SelectedBody } from "@program/targets/control/bodies";
 import type { Block } from "../tree/block.js";
+import { Routine } from "../tree/routine.js";
 import type { Run } from "../tree/run.js";
-import { Deprecation, Routine, RoutineLabels } from "../tree/routine.js";
-import { type Parameter, Outcome, type Type } from "../tree/type.js";
-import { Writer } from "./body.js";
-import { Frame, inputHeld } from "./frame/frame.js";
-import { Incoming, inputSlot } from "./slots/incoming.js";
+import { Parameter } from "../tree/type.js";
+import type { Frame } from "./frame/frame.js";
 import type { Link } from "./frame/link.js";
-import { type Plan, planBody } from "./slots/plan.js";
-import { Source } from "./frame/source.js";
-import { contentType } from "./types/typing.js";
 
-// The type of the result, or null if there is none. `output` is the one in the source.
-function given(frame: mut<Frame>, source: Source, output: TypeId): Id<Type> | null {
-    if (source.returnsPosition) {
-        const paths = frame.link.names.elements.positions.returns.paths(source.body);
-        return positionType(frame.link, paths);
-    }
-    const result = source.code.body.result;
-    if (result !== null) {
-        return contentType(frame.link, result.type, result.content);
-    }
-    // Mojo has to know that nothing goes on after a call of a function that never returns.
-    return source.program.types.kind(output).same(kindNever) ? contentType(frame.link, output, ownedPassing) : null;
+export function bindInputs(frame: mut<Frame>): Run<Parameter> {
+    let inputs=new IdList<Parameter>();
+const sig=frame.body.signature;
+for(let i:uint32=0;i<rowCount(sig.implicit);i+=1){
+ const input=rowAt(sig.implicit,i);
+ if(is<Executor>(input.purpose)){
+ const loop=loopParameter(frame.link,inputs);
+ frame.loop=loop;
+ frame.bind(input.binding,loop);
+ }else{
+ const value=parameter(frame,input.binding,inputs);
+ frame.environment=value;
+ }
+}
+const object=sig.receiver;
+if(object!==null){
+ const id=frame.body.id;
+ if(is<Id<InstanceKey>>(id)&&frame.link.names.methods.name(id)!==null && is<Host>(frame.body.domain)){
+ const self=frame.link.tree.expressions.add(receiver);
+ frame.bind(object,self);
+ }else{parameter(frame,object,inputs);}
+}
+const form=frame.body.form;
+if(is<ConstructorBody>(form)){
+ const self=frame.link.tree.expressions.add(receiver);
+ frame.bind(form.receiver,self);
+}
+const environment=frame.environment;
+if(environment!==null){
+ for(let i:uint32=0;i<rowCount(sig.captures);i+=1){
+ const capture=rowAt(sig.captures,i);
+ const field=member(frame.link.tree,environment,captureName(i));
+ frame.bind(capture,field);
+ }
+}
+for(let i:uint32=0;i<rowCount(sig.parameters);i+=1){parameter(frame,rowAt(sig.parameters,i),inputs);}
+return frame.link.tree.parameters.run(inputs);
 }
 
-// The statements of a body. Its inputs have their names already.
-export function writeStatements(frame: mut<Frame>, source: Source, plan: Plan): void {
-    let writer = new Writer(frame, source, plan);
-    const object = source.object;
-    if (object !== null && writer.frame.link.gpu.device === null && !plan.homes.stored(object)) {
-        const self = writer.frame.link.tree.expressions.add(receiver);
-        writer.frame.settle(object, self);
-    }
-    writer.root();
+export function sourceRoutine(link: mut<Link>, body: SelectedBody, inputs: Run<Parameter>, code: Block): Routine {
+    const result=body.signature.result;
+const output=is<ConstructorBody>(body.form)?null:resultType(link,result.type,result.mode.owned(),result.mode.mutable());
+const error=body.signature.fails && is<Host>(body.domain)?link.runtimeType(runtimeFailure):null;
+const outcome=new Outcome(output,error);
+const key=body.id;
+if(!is<Id<InstanceKey>>(key)||link.program.attributes.count()===0){
+ return new Routine(inputs,outcome,code,false,null);
 }
-
-// The function of the output for a function of the program. `extra` are the inputs that the source does not have.
-export function instanceBody(
-    link: mut<Link>,
-    program: Program,
-    layout: Layout,
-    id: InstanceId,
-    extra: IdList<Parameter> | ElementVariant,
-): Routine {
-    const code: borrow<Verified> = program.instance(id).code;
-    let source = new Source(program, layout, code, layout.bodies.instance(id));
-    const result = program.instance(id).signature.result;
-    let frame = new Frame(link, code.body.slotCount());
-    if (is<ElementVariant>(extra)) {
-        if (extra.pair === null) {
-            source.returnPositions();
-        } else {
-            source.elements = extra.pair;
-        }
-        return writeBody(frame, source, result, new IdList<Parameter>());
-    }
-    source.method = frame.link.gpu.device === null && frame.link.names.methods.name(id) !== null;
-    return writeBody(frame, source, result, extra);
-}
-
-// The same input conventions serve ordinary functions and consuming producers.
-export function bindInputs(frame: mut<Frame>, source: Source, incoming: Incoming): void {
-    frame.loop = incoming.loop;
-    if (source.method) {
-        const self = frame.link.tree.expressions.add(receiver);
-        frame.settle(inputSlot(source, 0), self);
-    }
-    for (let position: uint32 = 0; position < incoming.bindings.count(); position += 1) {
-        const slot = inputSlot(source, source.method ? position + 1 : position);
-        const row = source.slot(slot);
-        const held = inputHeld(frame.link, row.type, row.content);
-        const name = incoming.bindings.at(position);
-        if (frame.link.tree.bindings.at(name).capture) {
-            frame.reads.append(name);
-        }
-        const owner = incoming.owner;
-        const elements = source.elements;
-        if (owner !== null && elements !== null && elements.projects(position)) {
-            const index = reference(frame.link.tree, name);
-            const value = frame.link.tree.expressions.add(new Subscript(owner, index));
-            frame.settle(slot, value);
-        } else {
-            frame.bind(slot, name, held);
-        }
-    }
-}
-
-// The function of the output for a body that does not wait. `output` is the type of its result in the source.
-export function writeBody(frame: mut<Frame>, source: mut<Source>, output: TypeId, extra: IdList<Parameter>): Routine {
-    const plan = planBody(source, frame.link);
-    const incoming = new Incoming(frame.link, source, extra);
-    bindInputs(frame, source, incoming);
-    writeStatements(frame, source, plan);
-    const body = frame.finish();
-    const object = source.object;
-    const type =
-        object === null
-            ? given(frame, source, output)
-            : frame.link.gpu.device === null
-              ? null
-              : contentType(frame.link, source.slot(object).type, ownedPassing);
-    const parameters = frame.link.tree.parameters.run(incoming.parameters);
-    const error =
-        frame.link.gpu.device === null && source.layout.selected.failures.body(source.body)
-            ? frame.link.runtimeType(runtimeFailure)
-            : null;
-    return sourceRoutine(frame.link, source.body, parameters, new Outcome(type, error), body);
-}
-
-// The declaration is shared by its closed instances. A device copy has no host symbol.
-export function sourceRoutine(
-    link: mut<Link>,
-    body: uint32,
-    inputs: Run<Parameter>,
-    outcome: Outcome,
-    code: Block,
-): Routine {
-    if (body >= link.layout.bodies.instances || link.program.attributes.count() === 0) {
-        return new Routine(inputs, outcome, code, false, null);
-    }
-    const id = new Id<InstanceKey>(body);
-    const subject = link.program.instance(id).origin;
+const id=key;
+const subject = link.program.instance(id).origin;
     const inline = link.program.attributes.find(subject, attrInline) !== null;
-    const name = link.gpu.device === null ? link.program.attributes.find(subject, attrCname) : null;
+    const name = is<Host>(body.domain) ? link.program.attributes.find(subject, attrCname) : null;
     const old = link.program.attributes.find(subject, attrDeprecated);
     const signature = link.program.instance(id).signature;
     let notes = new IdList<Deprecation>();
@@ -157,4 +93,16 @@ export function sourceRoutine(
     const message = old === null ? null : link.program.attributes.text(old);
     const labels = new RoutineLabels(symbol, message, link.tree.notes.run(notes));
     return new Routine(inputs, outcome, code, inline, labels);
+
+}
+
+function parameter(frame:mut<Frame>,id:BindingRef,inputs:mut<IdList<Parameter>>):ExpressionId{
+ const row=frame.body.binding(id);
+ const form=inputForm(frame.link,row.type,row.mode);
+ const name=frame.name(id);
+ const item=frame.link.tree.parameters.add(new Parameter(form.convention,name,form.type));
+ inputs.append(item);
+ const value=reference(frame.link.tree,name);
+ if(rowAt(frame.storage,id.position).field===null){frame.bind(id,value);}
+ return value;
 }

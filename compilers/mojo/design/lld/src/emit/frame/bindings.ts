@@ -31,7 +31,7 @@ export function binding(body: SelectedBody, id: BindingRef): borrow<Binding, bod
     design();
 }
 
-/** [lld] Use body.bindings in position order. Choose scalar, origin-qualified reference, stable cell, separate initialized parts or frame field. Preserve backing on escape and address demand. */
+/** [lld] Use body.bindings in position order. Choose scalar, origin-qualified reference, stable cell, separate initialized parts or frame field. Preserve backing for storage.requiresBacking, escape and address demand. Permit list specialization only from storage.list. Use facts.contents.hasRestrictedField and hasExplicitHook for owned contents. */
 export function homes(link: mut<Link>, body: SelectedBody): List<Home> {
     design();
 }
