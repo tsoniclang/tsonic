@@ -281,7 +281,10 @@ export class ContinueAt implements ImplicitlyCopyable {
     }
 }
 
-/** [lld] Carry the close of a suspended activation. */
+/** [lld]
+ * Carry the close of a suspended activation. A null payload closes it
+ * normally. A non-null payload is always the failure replacing that close.
+ */
 export class Closing implements ImplicitlyCopyable {}
 
 /** [lld] Identify the transfer pending while cleanup executes. */
@@ -345,7 +348,11 @@ export class Waiting {
     }
 }
 
-/** [lld] Distinguish activations sharing a site but resuming different transfers. */
+/** [lld]
+ * Match contexts across events by value, comparing the full ordered
+ * waiting and closing chains, including each protect, pending transfer,
+ * resume list and saved closing chain. An index is local to one event.
+ */
 export class Context {
     /** [lld] Suspended protected transfers, innermost first. */
     readonly waiting: List<Waiting>;
@@ -506,6 +513,7 @@ export class Outcomes {
     /** [lld]
      * Exact enclosing transfers still live at this phase. The single Leave
      * of a return or throw escaping a finalizer excludes displaced waits.
+     * A shared local completion leaves the surrounding context unchanged.
      */
     readonly context: Context;
     /** [lld] Local success, including delivery of a request or value. */
@@ -554,12 +562,34 @@ export class TestOnly implements ImplicitlyCopyable {}
 /** [lld] Selected emission policy. Acknowledgement never substitutes for a proof. */
 export type BoundPolicy = Proven | AlwaysCheck | TestOnly;
 
+/** [lld]
+ * The bound of a variable-length collection. Measure the selected base
+ * once at the named point and bind its length for the comparison. A target
+ * using a native checked access on the same unchanged collection with the
+ * same failure behavior needs no separate measurement. Measure only for a
+ * check the target emits itself. Never repeat the base or selector.
+ */
+export class MeasuredLength implements ImplicitlyCopyable {
+    /** [lld] Already evaluated collection of the indexed access or insertion. */
+    readonly base: ExpressionRef;
+    /** [lld] Length observation after selector evaluation and before comparison. */
+    readonly at: Point;
+    /** [lld] Result of the length observation, in the same selected body. */
+    readonly binding: BindingRef;
+
+    constructor(base: ExpressionRef, at: Point, binding: BindingRef) {
+        design();
+    }
+}
+
 /** [lld] Compare exactly the two evaluated operands at the event's fault site. */
 export class BoundCheck {
-    /** [lld] Already evaluated index or lower endpoint. */
+    /** [lld] Already evaluated index or lower endpoint. A dynamic selector saves
+     * this binding at Use.observe, before any later argument or measurement.
+     * Reuse it for the check and access, including an effectful selector. */
     readonly index: Location | ConstantId;
-    /** [lld] Already evaluated length or upper endpoint. Never reload a mutated collection. */
-    readonly length: Location | ConstantId;
+    /** [lld] Fixed extent, saved endpoint or measured collection length. Never reload a mutated collection. */
+    readonly length: Location | ConstantId | MeasuredLength;
     /** [lld] Accept equality for an inclusive endpoint. Otherwise require a strict upper bound. */
     readonly inclusive: boolean;
     /** [lld] Whether to emit a bounds failure check for the current build mode. */
@@ -567,7 +597,7 @@ export class BoundCheck {
 
     constructor(
         index: owned<Location | ConstantId>,
-        length: owned<Location | ConstantId>,
+        length: owned<Location | ConstantId | MeasuredLength>,
         inclusive: boolean,
         policy: BoundPolicy,
     ) {

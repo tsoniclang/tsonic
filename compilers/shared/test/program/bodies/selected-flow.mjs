@@ -84,9 +84,22 @@ export function selectedFlow(api, body, literal, script) {
                 return left === op.decisive ? left : expression(op.right);
             }
             case "Compare": {
-                assert.ok(["equal", "not equal"].includes(op.relation.label));
-                const equal = expression(op.left) === expression(op.right);
-                return op.relation.label === "equal" ? equal : !equal;
+                const left = expression(op.left);
+                const right = expression(op.right);
+                const relation = op.relation.label;
+                assert.ok(["equal", "not equal", "greater"].includes(relation));
+                const answer =
+                    relation === "greater" ? left > right : relation === "equal" ? left === right : left !== right;
+                if (script.comparisons) {
+                    script.log.push(relation + " " + answer);
+                }
+                return answer;
+            }
+            case "TypeTest": {
+                assert.deepEqual(op.types, [script.absent]);
+                const absent = expression(op.value) === null;
+                script.log.push("absent " + absent);
+                return absent;
             }
             case "Scalar": {
                 assert.equal(op.operation.policy.label, "Wrapping");
@@ -208,6 +221,43 @@ export function selectedFlow(api, body, literal, script) {
             case "Declare": {
                 values.set(op.binding.position, expression(op.initial));
                 return depart(event(op.complete).outcomes.value.completed, null);
+            }
+            case "Traversal": {
+                assert.equal(api.variantProtocol(op.protocol), "Elements");
+                assert.equal(api.variantDeliveryAccess(op.deliver.access), "Lend");
+                assert.equal(op.waiting, null);
+                const items = observe(op.source, expression(op.source));
+                for (const value of items) {
+                    assert.equal(api.phaseName(event(op.request).phase), "Request");
+                    assert.equal(api.phaseName(event(op.deliver.point).phase), "Deliver");
+                    script.log.push("observe " + value);
+                    values.set(op.item.position, value);
+                    const result = statement(op.body);
+                    if (result) {
+                        return result;
+                    }
+                    event(op.onContinue);
+                }
+                event(op.request);
+                event(op.exhausted);
+                script.log.push("exhausted");
+                break;
+            }
+            case "Update": {
+                const destination = api.textExpression(body, op.place.expression).kind;
+                assert.equal(api.variantExpression(destination), "Read");
+                assert.equal(op.operation.operator.label, "Add");
+                assert.equal(op.operation.policy.label, "Wrapping");
+                const binding = destination.value.root.value;
+                event(op.old);
+                const prior = get(binding);
+                const right = expression(op.right);
+                event(op.compute);
+                const value = (prior + right) | 0;
+                event(op.replace);
+                assert.equal(api.phaseName(event(op.install).phase), "Install");
+                values.set(binding.position, value);
+                break;
             }
             case "Store": {
                 assert.equal(op.condition, null);

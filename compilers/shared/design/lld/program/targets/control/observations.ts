@@ -18,7 +18,7 @@ import type { List } from "../../../platform/list.js";
 import type { Program } from "../../rows/program.js";
 import type { Facts } from "../selection/facts.js";
 import type { Binding, Domain } from "./bodies.js";
-import type { ItemDelivery, Location, Resumption, Use } from "./events.js";
+import type { ItemDelivery, Location, MeasuredLength, Resumption, Use } from "./events.js";
 
 /** [lld]
  * Carry outstanding observations forward over the checked paths. At a write,
@@ -73,6 +73,15 @@ export class Observations {
         design();
     }
 
+    /** [lld]
+     * Identify a length computed for this bound by its verified result and
+     * invocation point. Use the selected base of the element or insertion.
+     * An independently stored pattern count is an ordinary location.
+     */
+    measured(check: Point, length: PlaceId): MeasuredLength | null {
+        design();
+    }
+
     /** [lld] Resolve a read against the original binding for a proven direct switch predicate. */
     read(expression: ExpressionRef, root: BindingRef): BindingRef {
         design();
@@ -112,6 +121,9 @@ export class Observations {
      * preserves its acquisition for later reads. For a cursor traversal the
      * same acquisition rule saves the iterator result in the binding
      * borrowed by each advance, separately from its iterable backing.
+     * An element selector and the index input of an insertion save the
+     * checked index binding at observation. Reuse that value through
+     * intervening effects and the access. Constants need no binding.
      * Resolve activation at observation, deferred until the named child or
      * jointly at call handoff using the verified jointActivation proof. An
      * absent permission preserves the original grant and required saves.
