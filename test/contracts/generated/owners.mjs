@@ -16,10 +16,10 @@ function handles(name) {
     return {
         source: `import { ${name} as Owner } from "common:${name.toLowerCase()}";
 class MakerView<T> {
-    f: () => T;
-    constructor(f: owned<() => T>) { this.f = move(f); }
+    f: () => origins<T, never>;
+    constructor(f: owned<() => origins<T, never>>) { this.f = move(f); }
 }
-function produce<T>(maker: Owner<MakerView<T>>): T { return maker.value.f(); }
+function produce<T>(maker: Owner<MakerView<T>>): origins<T, never> { return maker.value.f(); }
 type Held = Owner<Bad>;
 function holdValue(): Held { const first = new Owner<Bad>(new Bad()); return first.clone(); }`,
         copied, invoke: "mk.value.f()",
