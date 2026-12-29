@@ -6,6 +6,8 @@ import { followCleanup } from "../bodies/selected-cleanup.mjs";
 import { build } from "../../cases/current.mjs";
 import { projectOf, readFileOfCases } from "../../cases/read.mjs";
 
+import { partialConstructor, listOperations, zeroFill } from "./shortening.mjs";
+
 let api;
 before(async () => {
     api = await bodyClient([
@@ -15,6 +17,11 @@ before(async () => {
         "test/program/bodies/coverage.tsonic.ts",
     ]);
 });
+
+test("a failed clear ends the partial receiver and then the unconsumed constructor argument", () =>
+    partialConstructor(api));
+test("resize, indexed replacement and pop have separate release sites", () => listOperations(api));
+test("a zero fill owns no previous element", () => zeroFill(api));
 
 function compile(text, driver = null) {
     const select = compileEntries(api, text, driver);
