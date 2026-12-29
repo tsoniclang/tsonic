@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
+import { followCleanup } from "./selected-cleanup.mjs";
 
 // Follow children, events and projected cleanup, never operation positions.
-export function selectedStores(api, body, names, literal, inputs, env) {
+export function selectedStores(api, body, literal, inputs, env) {
     const cleanup = api.textCleanup(body);
     const bindings = new Map(body.signature.parameters.map((ref, i) => [ref.position, inputs[i]]));
     function binding(root) {
@@ -24,47 +25,14 @@ export function selectedStores(api, body, names, literal, inputs, env) {
     }
 
     function follow(key, result, pending = null) {
-        const visited = new Set();
-        entries: for (;;) {
-            assert.ok(!visited.has(key.position), "cycle in selected cleanup");
-            visited.add(key.position);
-            const entry = cleanup.entries[key.position];
-            const start = api.variantStart(entry.start);
-            assert.ok(start === "StepRef" || start === "NoWork", start);
-            let ref = start === "StepRef" ? entry.start.value : null;
-            const seen = new Set();
-            while (ref !== null) {
-                const id = ref.plan.position + "/" + ref.position;
-                assert.ok(!seen.has(id), "cycle in selected plan");
-                seen.add(id);
-                const step = cleanup.generals[ref.plan.position].steps[ref.position].value;
-                const kind = api.variantWork(step.work);
-                const work = step.work.value;
-                if (kind === "EndValue") {
-                    const error = env.end(read(binding(work.value.root)));
-                    if (error) {
-                        result = error;
-                        key = step.failure.entry;
-                        continue entries;
-                    }
-                } else {
-                    assert.equal(kind, "Install");
-                    assert.ok(pending, "install without a pending store");
-                    assert.deepEqual(work.entry, pending.key);
-                    const install = cleanup.entries[work.entry.position].install;
-                    assert.deepEqual(binding(install.destination.root), pending.destination);
-                    assert.deepEqual(install.at, pending.at);
-                    write(pending.destination, pending.value);
-                    pending = null;
-                }
-                ref = step.success;
-            }
-            if (api.variantSuccess(entry.success) === "Arrive") {
-                assert.equal(pending, null, "store did not install");
-                return result;
-            }
-            key = entry.success.value;
-        }
+        return followCleanup(
+            api,
+            cleanup,
+            key,
+            result,
+            work => env.end(read(binding(work.value.root))),
+            pending === null ? null : { ...pending, write },
+        );
     }
 
     function expression(use) {
@@ -105,7 +73,7 @@ export function selectedStores(api, body, names, literal, inputs, env) {
                 const args = op.inputs.map(expression);
                 const type = api.variantTarget(target);
                 if (type === "Instance") {
-                    return env.invoke(names[target.value.position], args);
+                    return env.invoke(target.value, args);
                 }
                 assert.equal(type, "MachineTarget");
                 const { action } = target.value.operation.value;
