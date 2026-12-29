@@ -230,7 +230,9 @@ No package path chooses a launch, an intrinsic or a layout.
   issued pin before a store. Validate a staging read before submission.
 * completion.ts takes a checkpoint after a read or preceding work.
   Claim its snapshots once at submission. Move only the owned claim to
-  blocking. The wait synchronizes this one event, even if delivery is
+  the common worker pool. Its subscription owns delivery. No package
+  operation creates a task or a second queue for the event. The worker
+  synchronizes this one event, even if delivery is
   abandoned. Map the first nonzero code and the corresponding source
   place in common. Deliver the list, existing destination or pin after
   success. A submitted copy owns its pin until safe even if recording
