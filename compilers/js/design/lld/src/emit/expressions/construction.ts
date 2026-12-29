@@ -1,6 +1,6 @@
 /** [lld] Install each already evaluated construction component exactly once. */
 import { design } from "../../../design.js";
-import type { AppendRange, FieldGroup, Initializer } from "@core/bodies/expressions";
+import type { AppendRange, Initializer } from "@core/bodies/expressions";
 import type { mut } from "@platform/core";
 import type { Use } from "@program/targets/control/events";
 import type { ExpressionId } from "../frame/expression.js";
@@ -27,10 +27,5 @@ export function appendRange(
     part: AppendRange<Use>,
     value: Stored,
 ): void {
-    design();
-}
-
-/** [lld] Bind the evaluated spread source once, even for no fields. The caller then visits its field initializers in order through installField. */
-export function installGroup(frame: mut<Frame>, source: Source, group: FieldGroup<Use>, value: Stored): void {
     design();
 }

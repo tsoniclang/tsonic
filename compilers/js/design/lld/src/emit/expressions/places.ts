@@ -17,7 +17,7 @@ export function observe(frame: mut<Frame>, source: Source, use: Use, value: Stor
     design();
 }
 
-/** [lld] At a non-null Use.save call declare for the supplied home once, preserving a cell or a key where requested. Return a value read for owned storage, the original base and key for an address. Read a saved value directly from its base unless it occupies a cell. Only a saved location reads a declared key. */
+/** [lld] At a non-null Use.save call declare for the supplied home once, preserving a cell or a key where requested. Return a value read for owned storage, the original base and key for an address. The saved home controls its representation. Load a computed element into a direct read or value slot. Keep both coordinates in a keyed loan slot, and preserve the slot of a saved cell. */
 export function save(frame: mut<Frame>, source: Source, use: Use, value: Stored): Stored {
     design();
 }
