@@ -1,10 +1,12 @@
 import { Id } from "../../base/identity/id.js";
+import { Graph } from "../../base/order/graph.js";
 import { IdList } from "../../base/identity/list.js";
 import { PairIndex } from "../../base/identity/pair-index.js";
 import type { WorkAt } from "./sections.js";
 import { returnedTo } from "../../core/bodies/inputs.js";
 import { Edge, wayCompleted } from "../../core/bodies/edge.js";
 import {
+    Action,
     type ActionId,
     ByFlag,
     Possible,
@@ -36,6 +38,88 @@ import { incomplete, unsure, whole } from "../state/state.js";
 import { ArrivalSubject, FieldSubject, type Subject, type SubjectId } from "../state/subjects.js";
 import { Groups, type Routes } from "./routes.js";
 
+function sampled(facts: Facts, work: Work): FlagId | null {
+    if (is<Select>(work)) {
+        return work.flag;
+    }
+    if (is<RunEnd>(work)) {
+        const when = facts.releases.at(work.step).when;
+        if (is<ByFlag>(when)) {
+            return when.flag;
+        }
+    }
+    return null;
+}
+
+// Inside a transfer a clear can feed a later round, including the
+// residual after a failed end. No path from a failure goes through the
+// actions it skipped. Each action has an input and an output vertex.
+function arm(edges: mut<Graph>, last: Uint32Vector, choice: uint32, head: ActionId | null): void {
+    const n = last.count();
+    if (head === null) {
+        edges.connect(n + choice, choice);
+    } else {
+        edges.connect(head.position, choice);
+        edges.connect(n + choice, n + last.at(head.position));
+    }
+}
+
+function residual(facts: Facts, live: mut<Uint32Vector>): void {
+    const n = facts.actions.count();
+    let edges = new Graph(n + n);
+    let demand = new PairIndex();
+    let last = zeros(n);
+    for (let i: uint32 = 0; i < n; i += 1) {
+        const action = facts.actions.at(new Id<Action>(i));
+        const work = action.work;
+        const flag = sampled(facts, work);
+        if (flag !== null) {
+            demand.insert(i, flag.position, 1);
+        }
+        // Tails and both arms are built before their caller.
+        const next = action.then;
+        const end = next === null ? i : last.at(next.position);
+        last.replace(i, end);
+        if (next !== null) {
+            edges.connect(next.position, n + i);
+        }
+        if (is<Select>(work)) {
+            arm(edges, last, i, work.yes);
+            arm(edges, last, i, work.no);
+        } else {
+            edges.connect(n + i, i);
+        }
+        const failure = action.failure;
+        if (is<Possible>(failure)) {
+            const first = facts.routes.at(failure.route).first;
+            if (first !== null) {
+                edges.connect(first.position, n + i);
+            }
+        }
+    }
+    for (let i: uint32 = 0; i < demand.count(); i += 1) {
+        const node = demand.leftAt(i);
+        const flag = demand.rightAt(i);
+        let supplied = false;
+        if (node >= n) {
+            const rows = facts.actions.at(new Id<Action>(node - n)).changes;
+            for (let j: uint32 = 0; j < rows.count; j += 1) {
+                const id = facts.pool.at(rows, j);
+                const change = facts.changes.at(id);
+                if (change.flag.position === flag) {
+                    live.replace(id.position, 1);
+                    supplied = change.unless === null;
+                }
+            }
+        }
+        if (!supplied) {
+            for (let link = edges.first(node); link !== 0; link = edges.next(link)) {
+                demand.insert(edges.target(link), flag, 1);
+            }
+        }
+    }
+}
+
 // Demand is at the entrance to a change group. Its own snapshot cannot
 // observe a write in the group. Index only the points that change a guard.
 class Samples {
@@ -59,13 +143,14 @@ class Samples {
     }
 
     action(this: mut<Samples>, facts: Facts, point: uint32, work: Work, changes: Run<FlagChange, VerifiedPool>): void {
-        if (is<Select>(work)) {
-            this.demand.insert(point, work.flag.position, 1);
-        } else if (is<RunEnd>(work)) {
-            const when = facts.releases.at(work.step).when;
-            if (is<ByFlag>(when)) {
-                this.demand.insert(point, when.flag.position, 1);
-            }
+        const flag = sampled(facts, work);
+        if (flag !== null) {
+            this.demand.insert(point, flag.position, 1);
+        }
+        // Only installations survive the transfer. A consumption lasts
+        // until its scope ends or a replacement installs the next owner.
+        if (!is<Install>(work)) {
+            return;
         }
         for (let i: uint32 = 0; i < changes.count; i += 1) {
             const id = facts.pool.at(changes, i);
@@ -81,27 +166,15 @@ class Samples {
             return false;
         }
         const ids: borrow<IdList<FlagChange>> = rowAt(this.groups, index);
-        let installed = false;
-        for (let i: uint32 = 0; i < ids.count(); i += 1) {
-            const at = facts.changes.at(ids.at(i)).at;
-            if (!is<Id<Start>>(at) && is<Install>(facts.actions.at(at).work)) {
-                installed = true;
-                break;
-            }
-        }
         let definite = false;
         for (let i: uint32 = 0; i < ids.count(); i += 1) {
             const id = ids.at(i);
             const change = facts.changes.at(id);
-            const at = change.at;
-            if (installed && (is<Id<Start>>(at) || !is<Install>(facts.actions.at(at).work))) {
-                continue;
-            }
             live.replace(id.position, 1);
             const guard = change.unless;
             if (guard !== null) {
                 this.demand.insert(point, guard.position, 1);
-            } else if (installed || is<Id<Start>>(at)) {
+            } else {
                 definite = true;
             }
         }
@@ -124,6 +197,7 @@ class Samples {
             }
         }
         let live = zeros(facts.changes.count());
+        residual(facts, live);
         const points: borrow<Points> = records.points;
         for (let i: uint32 = 0; i < this.demand.count(); i += 1) {
             const point = this.demand.leftAt(i);
