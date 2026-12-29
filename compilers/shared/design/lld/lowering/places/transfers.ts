@@ -3,6 +3,7 @@
  * Excludes: Selection of a grant
  */
 
+import type { Point } from "../../core/bodies/structure.js";
 import { design } from "../../design.js";
 import { Origin } from "../../core/storage/origin.js";
 import type { PlaceId, Taken } from "../../core/storage/place.js";
@@ -21,6 +22,21 @@ export function read(frame: mut<Frame>, node: NodeId, place: PlaceId, mode: Pass
 }
 
 export function viewed(frame: mut<Frame>, node: NodeId, place: PlaceId, mode: PassingMode, view: TypeId): SlotId {
+    design();
+}
+
+/** [lld]
+ * Copy at the supplied Observe or lend at the supplied Acquire. The
+ * caller retains that exact point when the result is an old operand.
+ */
+export function viewedAt(
+    frame: mut<Frame>,
+    node: NodeId,
+    place: PlaceId,
+    mode: PassingMode,
+    view: TypeId,
+    at: Point,
+): SlotId {
     design();
 }
 
