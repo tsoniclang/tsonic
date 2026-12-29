@@ -79,6 +79,8 @@ Require the three identical generations described below and report file, byte an
   Restore the installed driver's CLR graph in the application fixture.
   Leave the project unrestored for checks of missing prerequisites and
   for tests that supply their own project references or package feed.
+  Complete the case provider's `later` at a marked ticket on the caller's
+  next turn. A thread pool yield could finish before the first await.
   Include duplicate provider names under node_modules. Change compile
   and runtime references separately, with the same name and different bytes.
   Check the identity, role and changed digest in the regenerated manifest.
