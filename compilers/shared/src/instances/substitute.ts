@@ -1,3 +1,5 @@
+import { OperatorBound } from "../types/formation/bounds.js";
+import { arithmeticFails } from "../types/builtins/faults.js";
 import { Id } from "../base/identity/id.js";
 import type { Ways } from "../core/bodies/ways.js";
 import { Body, BodyRows, Result } from "../core/bodies/body.js";
@@ -9,6 +11,7 @@ import {
     Capture,
     ClosureBuild,
     InterfaceBuild,
+    Join,
     Quoted,
     Widen,
 } from "../core/operations/build.js";
@@ -27,6 +30,7 @@ import {
     SharedStep,
     type Step,
     type Taken,
+    type Operand,
     TargetStep,
 } from "../core/storage/place.js";
 import { Run, type BodyPool } from "../core/storage/run.js";
@@ -35,7 +39,7 @@ import { isResult, isTemporary, Slot, type SlotId } from "../core/storage/slot.j
 import { Split } from "../core/operations/split.js";
 import { Borrow, Copy, Move, Write } from "../core/operations/transfer.js";
 import { Error, is, move, type borrow, type mut, type uint32 } from "../platform/core.js";
-import { kindNever, kindTask, kindVoid } from "../types/domains/domains.js";
+import { kindNever, kindTask, kindVoid, kindString } from "../types/domains/domains.js";
 import type { TypeId } from "../types/rows/type-rows.js";
 import { NumericConversion, NumericOperation } from "../types/domains/operators.js";
 import { allOf } from "./kept.js";
@@ -79,8 +83,40 @@ function idle(fields: SharedFields, rows: BodyRows, op: Write): boolean {
     return (isTemporary(slot) || isResult(slot)) && absent(fields, slot.type);
 }
 
+// The template prepared both operands as read inputs. A calculation reads through
+// the same loans and keeps the original evaluation order and failure site.
+function readOperand(rows: mut<BodyRows>, call: Call, position: uint32, type: TypeId): Operand {
+    const value = rows.taken.at(rows.pool.at(call.inputs, position));
+    if (!is<Id<Slot>>(value)) {
+        return value;
+    }
+    const path = rows.slots.at(value).content.value()
+        ? new Run<Step, BodyPool>(0, 0)
+        : rows.pool.single(rows.steps.add(new TargetStep(type)));
+    return rows.places.add(new Place(value, path, type));
+}
+
 function call(fields: SharedFields, map: Relocation, op: Call, rows: mut<BodyRows>): Operation {
     const target = op.target;
+    if (is<OperatorBound>(target)) {
+        const left = map.type(target.left);
+        const right = map.type(target.right);
+        const kind = fields.types.kind(left);
+        if (left.same(right) && (kind.numeric() || kind.same(kindString))) {
+            const result = op.result;
+            if (result === null) {
+                throw new Error("A scalar operator has a result");
+            }
+            if (kind.same(kindString)) {
+                return new Join(result, op.inputs);
+            }
+            const operation = NumericOperation.select(target.operator, fields.types.numericDomain(left));
+            const first = readOperand(rows, op, 0, left);
+            const second = readOperand(rows, op, 1, right);
+            return new Arithmetic(result, operation, first, second, arithmeticFails(operation, null));
+        }
+        return new Call(output(fields, rows, op.result), map.operator(target), op.inputs);
+    }
     if (is<CopyTarget>(target)) {
         const type = map.type(target.type);
         const clone = map.copy(type);

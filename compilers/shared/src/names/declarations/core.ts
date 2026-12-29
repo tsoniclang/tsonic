@@ -1,3 +1,11 @@
+import {
+    NumericOperator,
+    opAdd,
+    opSubtract,
+    opMultiply,
+    opDivide,
+    opRemainder,
+} from "../../syntax/tokens/operators.js";
 import { Arena } from "../../base/identity/arena.js";
 import { Id } from "../../base/identity/id.js";
 import { TextIndex } from "../../base/text/text-index.js";
@@ -151,6 +159,7 @@ type Meaning =
     | PlainCapability
     | ThreadCapability
     | Operation
+    | NumericOperator
     | Qualifier
     | Decoration
     | CoreMarker;
@@ -181,10 +190,15 @@ export class CoreDeclaration implements ImplicitlyCopyable {
     isPlain(): boolean {
         return is<PlainCapability>(this.meaning);
     }
+    operatorRequirement(): NumericOperator | null {
+        return is<NumericOperator>(this.meaning) ? this.meaning : null;
+    }
+
     isCapability(): boolean {
         return (
             this.isPlain() ||
             this.isNonNull() ||
+            this.operatorRequirement() !== null ||
             is<TransferCapability>(this.meaning) ||
             is<ThreadCapability>(this.meaning)
         );
@@ -348,6 +362,9 @@ export function valueRole(binding: CoreDeclaration | null): CoreDeclaration | nu
 }
 
 function spelling(meaning: Meaning): string {
+    if (is<NumericOperator>(meaning)) {
+        return meaning.label;
+    }
     if (is<NumericDomain>(meaning)) {
         return meaning.name();
     }
@@ -391,6 +408,11 @@ export class CoreCatalog {
         this.declare(dropDecorator, "lang:classes");
         this.declare(finishDecorator, "lang:classes");
         this.declare(mutableAccess, "lang:ownership");
+        this.declare(opAdd, "lang:capabilities");
+        this.declare(opSubtract, "lang:capabilities");
+        this.declare(opMultiply, "lang:capabilities");
+        this.declare(opDivide, "lang:capabilities");
+        this.declare(opRemainder, "lang:capabilities");
         this.declare(copyable, "lang:capabilities");
         this.declare(implicitlyCopyable, "lang:capabilities");
         this.declare(plainStorage, "lang:capabilities");

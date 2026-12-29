@@ -38,7 +38,7 @@ import type { TypedRows } from "../rows/body.js";
 import { OperatorUse } from "../calls/calls.js";
 import type { Context } from "../context/context.js";
 import { fail } from "../branches/exits.js";
-import { type ExpressionId, Faulty, type TypedExpression } from "../rows/expressions.js";
+import { BoundCalculation, type ExpressionId, Faulty, type TypedExpression } from "../rows/expressions.js";
 import { Destination } from "../places/findings.js";
 import { joins, sound } from "../branches/joining.js";
 import { writtenNumber } from "../values/literals.js";
@@ -138,6 +138,15 @@ export class CompoundWrite implements ImplicitlyCopyable {
         if (is<Faulty>(value.meaning)) {
             return null;
         }
+        const bound = context.headers.types().bounds.operatorFor(left.type, this.operator, value.type);
+        if (bound !== null) {
+            const call = rows.expression(this.node, bound.result, new BoundCalculation(bound, this.place, expression));
+            if (context.exits.active) {
+                rows.fail(call);
+                fail(context, context.bindings.syntax().span(this.node), reports);
+            }
+            return this.combine(context, rows, call, reports);
+        }
         const overloads = operatorOverloads(context, this.operator, left.type, value.type);
         if (overloads !== null) {
             return this.declared(context, rows, overloads, expression, reports);
@@ -193,6 +202,15 @@ export class CompoundWrite implements ImplicitlyCopyable {
         if (call === null) {
             return null;
         }
+        return this.combine(context, rows, call, reports);
+    }
+
+    private combine(
+        context: mut<Context>,
+        rows: mut<TypedRows>,
+        call: ExpressionId,
+        reports: mut<Reports>,
+    ): Combine | null {
         const result: TypedExpression = rows.expressions.at(call);
         if (is<Faulty>(result.meaning)) {
             return null;

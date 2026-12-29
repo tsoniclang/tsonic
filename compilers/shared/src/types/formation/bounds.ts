@@ -1,3 +1,6 @@
+import type { NumericOperator } from "../../syntax/tokens/operators.js";
+import type { NodeId } from "../../syntax/nodes/node.js";
+import type { ImplicitlyCopyable } from "../../platform/core.js";
 import type { HiddenStorage } from "../../source/facts.js";
 import { Id } from "../../base/identity/id.js";
 import { appendRow, createList, rowAt, rowCount, type List } from "../../platform/list.js";
@@ -36,7 +39,25 @@ export class ThreadPromise {
     }
 }
 
+export class OperatorBound implements ImplicitlyCopyable {
+    readonly site: NodeId;
+    readonly operator: NumericOperator;
+    readonly left: TypeId;
+    readonly right: TypeId;
+    readonly result: TypeId;
+
+    constructor(site: NodeId, operator: NumericOperator, left: TypeId, right: TypeId, result: TypeId) {
+        this.site = site;
+        this.operator = operator;
+        this.left = left;
+        this.right = right;
+        this.result = result;
+    }
+}
+
 export class TypeBounds {
+    private operations: List<OperatorBound>;
+    private operatorIndex: PairIndex;
     private readonly absent: null;
     private storageSlots: PairIndex;
     private storageFacts: List<HiddenStorage>;
@@ -65,6 +86,8 @@ export class TypeBounds {
     private defaults: PairIndex;
 
     constructor() {
+        this.operations = createList<OperatorBound>();
+        this.operatorIndex = new PairIndex();
         this.absent = null;
         this.storageSlots = new PairIndex();
         this.storageFacts = createList<HiddenStorage>();
@@ -87,6 +110,34 @@ export class TypeBounds {
         this.sets = new PairIndex();
         this.defaulted = new PairIndex();
         this.defaults = new PairIndex();
+    }
+
+    declareOperator(this: mut<TypeBounds>, bound: OperatorBound): OperatorBound | null {
+        for (let index: uint32 = 0; ; index += 1) {
+            const prior = this.operatorAt(bound.left, index);
+            if (prior === null) {
+                this.operatorIndex.insert(bound.left.position, index, rowCount(this.operations));
+                appendRow(this.operations, bound);
+                return null;
+            }
+            if (prior.operator.same(bound.operator) && prior.right.same(bound.right)) {
+                return prior;
+            }
+        }
+    }
+
+    operatorAt(left: TypeId, index: uint32): OperatorBound | null {
+        const at = this.operatorIndex.lookup(left.position, index);
+        return at === null ? null : rowAt(this.operations, at);
+    }
+
+    operatorFor(left: TypeId, operator: NumericOperator, right: TypeId): OperatorBound | null {
+        for (let index: uint32 = 0; ; index += 1) {
+            const bound = this.operatorAt(left, index);
+            if (bound === null || (bound.operator.same(operator) && bound.right.same(right))) {
+                return bound;
+            }
+        }
     }
 
     declareStorage(this: mut<TypeBounds>, owner: DeclarationId, slot: uint32, storage: HiddenStorage): boolean {

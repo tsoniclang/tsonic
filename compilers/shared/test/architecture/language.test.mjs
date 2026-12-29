@@ -29,13 +29,14 @@ function languageNames() {
 function catalog() {
     const core = parse(read("src/names/declarations/core.ts"));
     const standard = parse(read("src/names/declarations/standard.ts"));
+    const operators = parse(read("src/syntax/tokens/operators.ts"));
     const names = new Map();
     for (const { key, ctor, label } of vocabulary(standard)) {
         if (ctor === "NumericSpelling" || ctor === "LibraryInfo") {
             names.set(key, label);
         }
     }
-    for (const declaration of [...constants(core), ...constants(standard)]) {
+    for (const declaration of [...constants(core), ...constants(standard), ...constants(operators)]) {
         const value = declaration.initializer;
         if (value && ts.isNewExpression(value) && value.arguments?.length && ts.isStringLiteral(value.arguments[0])) {
             names.set(declaration.name.getText(), value.arguments[0].text);

@@ -1,0 +1,296 @@
+{
+  "rules": [
+    {
+      "rule": "An operator requirement selects the operation of each closed scalar type without a copy bound",
+      "cases": [
+        {
+          "name": "all-five",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": 6
+            }
+          ]
+        },
+        {
+          "name": "widths",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": 312
+            }
+          ]
+        },
+        {
+          "name": "text",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": "ab"
+            }
+          ]
+        },
+        {
+          "name": "forward",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": 7
+            }
+          ]
+        },
+        {
+          "name": "failure",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": 42
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "The operands choose a public static operator in either class and infer its independent result",
+      "cases": [
+        {
+          "name": "both-sides",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": 72
+            }
+          ]
+        },
+        {
+          "name": "forward-result",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": 12
+            }
+          ]
+        },
+        {
+          "name": "compound",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": 15
+            }
+          ]
+        },
+        {
+          "name": "no-claim",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": 12
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "Refuse missing evidence, a non-independent result or an incorrect ordered contract even for an unused declaration",
+      "cases": [
+        {
+          "name": "without-bound",
+          "library": true,
+          "refused": [
+            {
+              "code": "BODY03",
+              "at": "left",
+              "start": 45,
+              "end": 49,
+              "related": []
+            }
+          ]
+        },
+        {
+          "name": "one-argument",
+          "library": true,
+          "refused": [
+            {
+              "code": "SIG03",
+              "at": "Add<int32>",
+              "start": 21,
+              "end": 31,
+              "related": []
+            }
+          ]
+        },
+        {
+          "name": "conflict",
+          "library": true,
+          "refused": [
+            {
+              "code": "BIND01",
+              "at": "Add<T,int32>",
+              "start": 32,
+              "end": 44,
+              "related": [
+                {
+                  "at": "Add<T,T>",
+                  "start": 21,
+                  "end": 29
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "named-method",
+          "library": true,
+          "refused": [
+            {
+              "code": "BOUND01",
+              "at": "Add",
+              "start": 19,
+              "end": 22,
+              "related": []
+            }
+          ]
+        },
+        {
+          "name": "wrong-result",
+          "library": true,
+          "refused": [
+            {
+              "code": "BOUND01",
+              "at": "Add",
+              "start": 19,
+              "end": 22,
+              "related": []
+            }
+          ]
+        },
+        {
+          "name": "loan-result",
+          "library": true,
+          "refused": [
+            {
+              "code": "BOUND01",
+              "at": "Add",
+              "start": 19,
+              "end": 22,
+              "related": []
+            }
+          ]
+        },
+        {
+          "name": "no-number",
+          "library": true,
+          "refused": [
+            {
+              "code": "BOUND01",
+              "at": "boolean",
+              "start": 79,
+              "end": 86,
+              "related": [
+                {
+                  "at": "Add",
+                  "start": 24,
+                  "end": 27
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "mixed-number",
+          "library": true,
+          "refused": [
+            {
+              "code": "BOUND01",
+              "at": "int32",
+              "start": 92,
+              "end": 97,
+              "related": [
+                {
+                  "at": "Add<int16,int32>",
+                  "start": 24,
+                  "end": 40
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "cannot-store",
+          "library": true,
+          "refused": [
+            {
+              "code": "BODY03",
+              "at": "x *= y",
+              "start": 69,
+              "end": 75,
+              "related": [
+                {
+                  "at": "x",
+                  "start": 69,
+                  "end": 70
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "not-a-copy",
+          "library": true,
+          "refused": [
+            {
+              "code": "BODY04",
+              "at": "x",
+              "start": 47,
+              "end": 48,
+              "related": [
+                {
+                  "at": "x: T",
+                  "start": 29,
+                  "end": 33
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

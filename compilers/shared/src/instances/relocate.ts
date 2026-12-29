@@ -1,3 +1,4 @@
+import type { OperatorBound } from "../types/formation/bounds.js";
 import { MemoryOrder, type OrderArgument } from "../types/builtins/orders.js";
 import {
     Atomic,
@@ -59,6 +60,8 @@ const ofModule: uint32 = 1;
 export class Relocation {
     types: PairIndex;
     copies: PairIndex;
+    private operatorIndex: PairIndex;
+    private operators: List<Target>;
     targets: PairIndex;
     witnesses: Witnesses;
     externals: PairIndex;
@@ -83,6 +86,8 @@ export class Relocation {
         this.closures = new PairIndex();
         this.types = new PairIndex();
         this.copies = new PairIndex();
+        this.operatorIndex = new PairIndex();
+        this.operators = createList<Target>();
         this.targets = new PairIndex();
         this.witnesses = new Witnesses();
         this.externals = new PairIndex();
@@ -268,6 +273,20 @@ export class Relocation {
             return value;
         }
         return new MemoryOrder(types.staticValue(this.type(value)).bits.word3);
+    }
+
+    supplyOperator(this: mut<Relocation>, bound: OperatorBound, target: Target): void {
+        if (this.operatorIndex.insert(bound.site.position, 0, rowCount(this.operators)) === null) {
+            appendRow(this.operators, target);
+        }
+    }
+
+    operator(bound: OperatorBound): Target {
+        const index = this.operatorIndex.lookup(bound.site.position, 0);
+        if (index === null) {
+            throw new Error("Missing implementation of operator requirement");
+        }
+        return rowAt(this.operators, index);
     }
 
     copy(type: TypeId): InstanceId | null {
