@@ -455,3 +455,8 @@ uses the same initial poll and release policy as an internal start. Its hidden e
 loan at the public boundary. Retain the same executor inside a future that needs it. A native receiver
 callback takes the executor reference after source inputs and before the result conversion. Count and
 validate this reference separately from the arguments the source declared.
+
+Use the checked arrow form at a native callback too. Hold the concrete function in the native closure
+until its last use. A consuming adapter takes it once. An uncalled closure still releases its owner.
+A bare background statement can discard a task of any result type. The pending frame owns the release
+of that result. The driver does not convert it to a void future.

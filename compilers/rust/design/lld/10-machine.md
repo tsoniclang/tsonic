@@ -237,3 +237,6 @@ At ReplaceValue, keep the selected place, including evaluated indices,
 and save the incoming value before activating the exclusive Rust reference.
 For `replace(x, x + 4)` the addition reads the original x. A replacement
 with a failing computation performs no write on failure.
+
+When a shared interior read returns an optional payload loan, project the present payload in place
+and keep absence unchanged. Copying the enclosing option would move a potentially noncopyable owner.
