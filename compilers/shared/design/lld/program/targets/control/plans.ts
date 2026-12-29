@@ -77,6 +77,9 @@ import type { CleanupPlan } from "./projection.js";
  * A continued start reaches its own first entry only after preceding
  * work, including the end of a traversal cursor before its source and the
  * resumption of an outer transfer after finalizer cleanup.
+ * For each Select use its bound continuation as Guarded.join. For
+ * a conditional end this is both the skipped path and the successful
+ * end's successor. Record null at the end of the local plan.
  * Sample entry guards before changes. Test each unless against its group's
  * pre-change state. Keep changes specific to a retained action in Action.before
  * or OrderedEnd.before. Clear the consumed duty before calling an end.
