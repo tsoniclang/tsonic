@@ -528,7 +528,7 @@ export class Admitted {
                 return this.refused(InputIssue.row("driver"), problems);
             }
         }
-        const paths = new SourcePaths("", "", registration.module);
+        const paths = new SourcePaths("", "", "<generated driver>");
         this.wrappers = driver;
         this.included.append(this.catalog.add(key, paths, new SourceText(text, bytes), null, false));
         return true;

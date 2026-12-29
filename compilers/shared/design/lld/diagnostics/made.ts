@@ -58,6 +58,9 @@ export class MadeTexts {
         design();
     }
 
+    piece(span: Span): string | null {
+        design();
+    }
     count(): uint32 {
         design();
     }

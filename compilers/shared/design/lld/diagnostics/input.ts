@@ -8,6 +8,7 @@ import type { ImplicitlyCopyable } from "../platform/core.js";
 import type { EnvelopeField, InputCode, InvalidField, RowField } from "../platform/vocabulary.js";
 import type { ModuleKey } from "../source/project.js";
 import type { Budget } from "./dimensions.js";
+import type { Location } from "./location.js";
 
 export class ItemLabel implements ImplicitlyCopyable {
     readonly id: string;
@@ -18,18 +19,39 @@ export class ItemLabel implements ImplicitlyCopyable {
     }
 }
 
+// The value uses the span in the original text. The location uses the caller's units.
+export class InputSite implements ImplicitlyCopyable {
+    readonly location: Location;
+    readonly value: string | null;
+
+    constructor(location: Location, value: string | null) {
+        design();
+    }
+}
+
+export class InputCause implements ImplicitlyCopyable {
+    readonly code: string;
+    readonly site: InputSite;
+    readonly related: InputSite | null;
+
+    constructor(code: string, site: InputSite, related: InputSite | null) {
+        design();
+    }
+}
+
 export class InputIssue implements ImplicitlyCopyable {
     readonly code: InputCode;
     readonly field: InvalidField;
     readonly key: ModuleKey | null;
     readonly path: string | null;
     readonly item: ItemLabel | null;
+    readonly cause: InputCause | null;
 
     private constructor(
         code: InputCode,
         field: InvalidField,
         key: ModuleKey | null,
-        path: string | null,
+        detail: string | InputCause | null,
         item: ItemLabel | null,
     ) {
         design();
@@ -62,7 +84,7 @@ export class InputIssue implements ImplicitlyCopyable {
     static late(field: string, key: ModuleKey | null): InputIssue {
         design();
     }
-    static inside(key: ModuleKey, item: ItemLabel | null, code: string): InputIssue {
+    static inside(key: ModuleKey, item: ItemLabel | null, cause: InputCause): InputIssue {
         design();
     }
     static description(key: ModuleKey | null, item: string | null, rule: string): InputIssue {
