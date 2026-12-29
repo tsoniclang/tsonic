@@ -31,7 +31,6 @@ export class HeaderPart implements ImplicitlyCopyable {
 
 export const domainPart = new HeaderPart(0);
 export const defaultPart = new HeaderPart(1);
-export const headerPart = new HeaderPart(2);
 
 export class Subject implements ImplicitlyCopyable {
     readonly declaration: DeclarationId;

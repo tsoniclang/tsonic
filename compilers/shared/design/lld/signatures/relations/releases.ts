@@ -23,7 +23,6 @@ class Release implements ImplicitlyCopyable {
 export type { Release };
 
 export const releaseQuiet = new Release(0);
-export const releaseMethods = new Release(1);
 export const releaseOpen = new Release(2);
 export const releaseFails = new Release(3);
 

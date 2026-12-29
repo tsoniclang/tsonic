@@ -1,6 +1,6 @@
 /** [lld]
- * Data and work: An offset of a text in units of the platform as one in units of UTF-16: `Units(text)` for many places
- *   of a text. `toOutside` and `toInside` for one place, in both directions
+ * Data and work: Convert source offsets from platform units to UTF-16 with one `Units(text)` per text per pass.
+ *   `Extent` holds both ends of a span
  * Excludes: widths of a character, lines
  */
 
@@ -28,21 +28,4 @@ export class Units {
     extent(start: uint32, end: uint32): Extent {
         design();
     }
-}
-
-export class Converted implements ImplicitlyCopyable {
-    readonly offset: uint32 | null;
-    readonly read: uint32;
-
-    constructor(offset: uint32 | null, read: uint32) {
-        design();
-    }
-}
-
-export function toOutside(text: string, offset: uint32, utf16: boolean): Converted {
-    design();
-}
-
-export function toInside(text: string, offset: uint32, utf16: boolean): Converted {
-    design();
 }

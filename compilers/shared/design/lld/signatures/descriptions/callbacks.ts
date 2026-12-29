@@ -7,52 +7,13 @@
 import { design } from "../../design.js";
 import type { Reports } from "../../diagnostics/reports.js";
 import type { Bindings } from "../../names/resolution/scopes.js";
-import { type ImplicitlyCopyable, type mut, type uint32 } from "../../platform/core.js";
+import { type ImplicitlyCopyable, type mut } from "../../platform/core.js";
 import type { CallRule } from "../../source/external.js";
 import type { Span } from "../../source/span.js";
 import type { ResultMode } from "../../types/rows/origins.js";
 import type { TypeId } from "../../types/rows/type-rows.js";
 import type { Headers } from "../contracts/completed.js";
 import { type Place } from "../types/publication.js";
-
-class Way implements ImplicitlyCopyable {
-    readonly given: boolean;
-    readonly changed: boolean;
-
-    constructor(given: boolean, changed: boolean) {
-        design();
-    }
-
-    code(): uint32 {
-        design();
-    }
-    inside(): Way {
-        design();
-    }
-}
-
-export class Callbacks {
-    found: boolean;
-    open: boolean;
-
-    constructor() {
-        design();
-    }
-
-    learn(this: mut<Callbacks>, way: Way): void {
-        design();
-    }
-    lend(this: mut<Callbacks>): void {
-        design();
-    }
-    hide(this: mut<Callbacks>): void {
-        design();
-    }
-
-    refusal(rule: CallRule): string | null {
-        design();
-    }
-}
 
 export class Value implements ImplicitlyCopyable {
     readonly type: TypeId;

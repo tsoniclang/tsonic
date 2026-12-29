@@ -39,7 +39,6 @@ export class Admission implements ImplicitlyCopyable {
 
 export const admissionFits = new Admission(0);
 export const admissionIndependent = new Admission(1);
-export const admissionNever = new Admission(2);
 export const admissionInternal = new Admission(3);
 
 export class Installation implements ImplicitlyCopyable {

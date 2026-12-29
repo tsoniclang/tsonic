@@ -23,15 +23,6 @@ import { type ValueBinding } from "../../names/declarations/symbol.js";
 import type { Bindings } from "../../names/resolution/scopes.js";
 import type { Child, Siblings } from "../../syntax/nodes/children.js";
 
-export function onlyArgument(
-    syntax: Syntax,
-    callee: NodeId,
-    list: NodeId | null,
-    reports: mut<Reports>,
-): NodeId | null {
-    design();
-}
-
 export class Argument implements ImplicitlyCopyable {
     readonly declaration: DeclarationId;
 

@@ -9,15 +9,10 @@ import { type PlaceId } from "../../core/storage/place.js";
 import type { Reports } from "../../diagnostics/reports.js";
 import { type borrow, type mut, type uint32 } from "../../platform/core.js";
 import type { Span } from "../../source/span.js";
-import { type Kind } from "../../types/domains/domains.js";
 import type { TypeId } from "../../types/rows/type-rows.js";
 import { KernelChecks, KernelPlan } from "../rows/kernel-checks.js";
 import type { External } from "../rows/boundary.js";
 import type { Program } from "../rows/program.js";
-
-export function numberFeature(kind: Kind): string | null {
-    design();
-}
 
 export function nativeFeatures(program: Program, item: External, plan: mut<KernelPlan>, guard: uint32): boolean {
     design();

@@ -35,10 +35,6 @@ export function circularResult(
     design();
 }
 
-export function demandResult(bindings: Bindings, id: DeclarationId, reason: string, reports: mut<Reports>): boolean {
-    design();
-}
-
 export function inferable(bindings: Bindings, id: DeclarationId, data: Routine, reports: mut<Reports>): boolean {
     design();
 }

@@ -20,16 +20,6 @@ import {
     type ValueBinding,
 } from "../declarations/symbol.js";
 
-export function namespaceNamed(
-    syntax: Syntax,
-    links: Links,
-    heads: Heads,
-    site: NodeId,
-    space: string,
-): NamespaceValue | null {
-    design();
-}
-
 export class BehindModule {
     constructor(syntax: Syntax, links: Links, heads: Heads) {
         design();
