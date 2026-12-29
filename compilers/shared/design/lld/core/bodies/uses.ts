@@ -13,6 +13,7 @@ import type { OperationId } from "../operations/operation.js";
 import type { PlaceId } from "../storage/place.js";
 import type { Slot } from "../storage/slot.js";
 import type { ExpressionRef, Occurrence, Point } from "./structure.js";
+import type { Child } from "./links.js";
 import type { Body } from "./body.js";
 import { type ActionId, type Work } from "./release.js";
 import { type Facts, type Recipient, type Subject, type Use, type UseAction, type Verified } from "./verified.js";
@@ -70,10 +71,20 @@ export class PointUses {
      * its named invoke point, preserving the separate semantic handoff.
      * Before that mapping require the callee, receiver and arguments to
      * transfer at the owning call's exact Handoff. It must precede that
-     * call's Invoke. Validate these links in the common index used by
+     * call's Invoke. Bind a wait's task to the Await at its suspend point,
+     * preserving the earlier acquisition. Validate these links in the common index used by
      * verification and publication, including a call with no arguments.
      */
     parent(child: ExpressionRef): Occurrence {
+        design();
+    }
+
+    /** [lld]
+     * Return the one incoming edge recorded while validating parentage. Its
+     * take may belong to the expression itself. Keep the original mode and
+     * observation distinct from the proof operation that consumes the result.
+     */
+    edge(child: ExpressionRef): Child {
         design();
     }
 

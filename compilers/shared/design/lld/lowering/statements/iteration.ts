@@ -23,7 +23,11 @@ import type { Frame } from "../frame/frame.js";
  * value, location or required check uses that index.
  */
 export class Walk implements ImplicitlyCopyable {
-    /** [lld] One acquisition of the source or the iterator-producing call. */
+    /** [lld]
+     * One acquisition of the source or the iterator-producing call. Link
+     * the latter to the slot receiving its result. Record the whole place
+     * of this slot on the mutable receiver of the advance call.
+     */
     readonly acquired: Child;
     /** [lld] Request made at the start of a round. */
     readonly request: Point;

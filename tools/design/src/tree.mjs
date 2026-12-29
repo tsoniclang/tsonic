@@ -77,9 +77,13 @@ export function componentModule(request, command) {
 // Native host modules replace frontend/platform siblings at packaging.
 // Keep the written host path for diagnostics and prefer any local replacement.
 export function platformSibling(owner, file, request, hasLocal) {
-    if ((owner !== "rust" && owner !== "mojo") || posix.dirname(file) !== "host") return;
+    if ((owner !== "rust" && owner !== "mojo") || posix.dirname(file) !== "host") {
+        return;
+    }
     const path = modulePath(file, request);
-    if (!path || posix.dirname(path) !== "host" || hasLocal(path)) return;
+    if (!path || posix.dirname(path) !== "host" || hasLocal(path)) {
+        return;
+    }
     return "platform/" + posix.basename(path);
 }
 
