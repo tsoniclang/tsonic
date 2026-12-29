@@ -3,6 +3,7 @@ import type { ImplicitlyCopyable, origins, owned, uint32 } from "../../platform/
 import type { List } from "../../platform/list.js";
 import type { NumericOperation } from "../../types/domains/operators.js";
 import type { PassingMode } from "../../types/rows/type-rows.js";
+import type { ConstantId } from "../storage/constant.js";
 import type { BindingRef, Point, ScopeRef, StatementRef } from "./structure.js";
 
 export class Sequence {
@@ -66,7 +67,18 @@ export class Destructure<U> {
     readonly parts: List<Part<U>>;
     readonly complete: Point;
 
-    constructor(source: owned<U>, parts: owned<List<Part<U>>>, complete: Point) {
+    readonly count: BindingRef | null;
+    readonly skipped: BindingRef | null;
+
+    constructor(
+        source: owned<U>,
+        parts: owned<List<Part<U>>>,
+        complete: Point,
+        count: BindingRef | null,
+        skipped: BindingRef | null,
+    ) {
+        this.count = count;
+        this.skipped = skipped;
         this.source = move(source);
         this.parts = move(parts);
         this.complete = complete;
@@ -186,11 +198,18 @@ export class Branch<U> {
 
 export class Arm<U> {
     readonly keys: List<U>;
+    readonly constants: List<ConstantId> | null;
     readonly guard: origins<U | null, guard>;
     readonly body: StatementRef;
 
-    constructor(keys: owned<List<U>>, guard: owned<U | null>, body: StatementRef) {
+    constructor(
+        keys: owned<List<U>>,
+        guard: owned<U | null>,
+        body: StatementRef,
+        constants: owned<List<ConstantId> | null>,
+    ) {
         this.keys = move(keys);
+        this.constants = move(constants);
         this.guard = move(guard);
         this.body = body;
     }

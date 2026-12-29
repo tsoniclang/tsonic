@@ -334,7 +334,7 @@ function labels(stamps: mut<BodyStamps>, flag: ConstantId, guard: boolean, effec
     const body = empty(builder);
     const miss = empty(builder);
     let arms = createList<Arm<Child>>();
-    appendRow(arms, new Arm<Child>(move(keys), guard ? last : null, body));
+    appendRow(arms, new Arm<Child>(move(keys), guard ? last : null, body, null));
     builder.endStatement(statement, new Switch<Child>(subject, move(arms), miss));
     let children = createList<StatementRef>();
     appendRow(children, statement);

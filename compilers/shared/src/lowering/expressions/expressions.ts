@@ -98,7 +98,7 @@ import {
     UnaryCalculation,
     ValueCall,
 } from "../../typing/rows/expressions.js";
-import { buildArray, Fill, leading, Snapshot } from "./arrays.js";
+import { buildArray, Fill, leading, Snapshot, spreadInput } from "./arrays.js";
 import { close } from "./closures.js";
 import { presentArm, retained } from "./coalesce.js";
 import { emptyObject, quotedInput } from "../frame/construction.js";
@@ -342,7 +342,8 @@ class Expressions {
         const op = row.meaning;
         if (is<ListSource>(op)) {
             const lent = frame.targets.kind(rows.expressions.at(op.list).type).same(kindSlice);
-            this.push(Visit.value(op.list, lent ? readPassing : ownedPassing));
+            const input = spreadInput(frame, rows, row, op);
+            this.push(Visit.value(input, lent ? readPassing : ownedPassing));
             return;
         }
         if (is<RecordSource>(op)) {
@@ -670,13 +671,13 @@ class Expressions {
         if (selection === null) {
             this.push(Visit.value(id, mode));
         } else {
-            const child = rows.expressions.at(id);
-            if (!is<Present>(child.meaning)) {
-                open(frame, child);
+            const project = selection.project;
+            const transfer = project.transfer;
+            const result = selection.suffix === null ? id : transfer === null ? project.visit.id : transfer.operand;
+            if (!is<Present>(rows.expressions.at(id).meaning)) {
+                open(frame, rows.expressions.at(result));
             }
-            this.push(
-                new Project(Visit.value(id, mode), new Segment(id, selection.suffix), selection.project.transfer),
-            );
+            this.push(new Project(Visit.value(result, mode), new Segment(id, selection.suffix), transfer));
         }
     }
 
@@ -778,6 +779,17 @@ class Expressions {
             return;
         } else if (is<Comparison | Calculation>(op) || (is<OpenCalculation>(op) && op.right !== null)) {
             const right = popRow(this.values);
+            if (is<Comparison>(op) && frame.retained(op.left) !== null) {
+                if (is<Id<Constant>>(right)) {
+                    frame.label(right);
+                } else {
+                    const fixed = rows.known.constant(rows.expressions, op.right);
+                    if (fixed !== null) {
+                        const value = constant(frame, rows.expressions.at(op.right).type, fixed);
+                        frame.label(value);
+                    }
+                }
+            }
             value = binary(frame, row, popRow(this.values), right);
         } else {
             value = unary(frame, row, popRow(this.values));
@@ -970,7 +982,8 @@ class Expressions {
                 this.put(value);
                 const leaf = project.path.leaf;
                 if (!is<Present>(rows.expressions.at(leaf).meaning)) {
-                    const kind = pathKind(frame, rows, leaf);
+                    const outer = project.path.next === null ? leaf : project.visit.id;
+                    const kind = pathKind(frame, rows, outer);
                     end(frame, project.visit, move(kind));
                 }
             } else {

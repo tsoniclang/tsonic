@@ -29,7 +29,7 @@
 
 import { design } from "../../design.js";
 import { IdList } from "../../base/identity/list.js";
-import { type mut, type owned } from "../../platform/core.js";
+import { type ImplicitlyCopyable, type mut, type owned } from "../../platform/core.js";
 import type { Block } from "../storage/block.js";
 import { Body, BodyRows, type Result } from "./body.js";
 import { type LoopId, type ScopeId } from "../storage/marks.js";
@@ -43,6 +43,18 @@ import type { Child, OpenQuotation, OpenScalar, Pause } from "./links.js";
 import type { StatementKind } from "./statements.js";
 import type { ExpressionKind } from "./expressions.js";
 import type { Target } from "../operations/call.js";
+
+/** [lld] Bind the spelling, lifetime and mutability to the statement that introduces this local. */
+export class LocalDeclaration implements ImplicitlyCopyable {
+    readonly name: SlotName | null;
+    readonly scope: ScopeId;
+    readonly mutable: boolean;
+    readonly declaration: StatementRef;
+
+    constructor(name: SlotName | null, scope: ScopeId, mutable: boolean, declaration: StatementRef) {
+        design();
+    }
+}
 
 /** [lld]
  * One stack for written and generated occurrences. Reserve dense references
@@ -152,15 +164,7 @@ export class Builder {
     }
 
     /** [lld] Bind the source name or generated part to its declaring statement and scope. */
-    local(
-        this: mut<Builder>,
-        type: TypeId,
-        content: PassingMode,
-        name: SlotName | null,
-        scope: ScopeId,
-        mutable: boolean,
-        declaration: StatementRef,
-    ): SlotId {
+    local(this: mut<Builder>, type: TypeId, content: PassingMode, local: LocalDeclaration): SlotId {
         design();
     }
 
