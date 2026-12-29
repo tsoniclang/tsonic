@@ -7,8 +7,9 @@ import { DocFunction, DocInput, DocModule, DocParameter, DocStruct, documentOf }
 import { find, Installation } from "./find";
 import { Omission, wholeNumbers } from "./forms";
 import { freeName, functionId, has, modulePath } from "./homes";
-import { Before, CallbackLink, NativeLink, Requirement } from "./links";
+import { Before, CallbackLink, HandleLink, NativeLink, Requirement } from "./links";
 import { CallForm, Overload, overloadsOf, scalarCasts, scalarKeeps } from "./overloads";
+import { SourceHandle, sourceHandle, sourceMember } from "./structures";
 import { typeText } from "./signatures";
 import { independent, needsNothing, pinned, scalarCast, scalarKeep } from "./standard";
 import { contentOf, runtime, searched } from "./tool";
@@ -24,15 +25,18 @@ export class DescribedFunction {
     readonly condition: ConditionEvidence;
     readonly anyThread: boolean;
     readonly resultKind: boolean;
+    readonly fromReceiver: boolean;
     boundary: string;
 
     constructor(home: string, row: DocFunction, overload: Overload, version: string, method: boolean) {
         this.id = functionId(home, row.signature, overload.form);
         this.resultKind = overload.resultKind;
+        this.fromReceiver = method && !row.fixed && row.result.startsWith("ref[self] ");
         this.boundary = "";
-        this.name = freeName(row.name);
+        const initializing = method && row.name === "__init__";
+        this.name = initializing ? "constructor" : freeName(row.name);
         this.native = `${home}.${row.name}`;
-        const prefix = !method ? "export declare function " : row.fixed ? "static " : "";
+        const prefix = !method ? "export declare function " : row.fixed && !initializing ? "static " : "";
         this.text = `${prefix}${this.name}${overload.text};`;
         this.fails = row.raises;
         let changes: boolean[] = [];
@@ -64,28 +68,16 @@ export class DescribedOmission {
     }
 }
 
-export class HandleLink implements Copy {
-    readonly id: string;
-    readonly module: string;
-    readonly name: string;
-    phantom: boolean;
-
-    constructor(module: string, name: string) {
-        this.phantom = false;
-        this.id = `${module}#type#${name}`;
-        this.module = module;
-        this.name = name;
-    }
-}
-
 export class DescribedHandle {
     readonly link: HandleLink;
+    source: SourceHandle | null;
     readonly name: string;
     methods: DescribedFunction[];
     omissions: DescribedOmission[];
 
     constructor(link: HandleLink) {
         this.link = link;
+        this.source = null;
         this.name = freeName(link.name);
         this.methods = [];
         this.omissions = [];
@@ -97,6 +89,7 @@ export class DescribedModule {
     readonly instance: string;
     readonly module: string;
     readonly specifier: string;
+    readonly local: boolean;
     readonly identity: PackageIdentity;
     // The first declaration names a whole overload group for a forwarding module.
     first: Map<string, string>;
@@ -107,6 +100,7 @@ export class DescribedModule {
     omissions: DescribedOmission[];
 
     constructor(instance: string, module: string, identity: PackageIdentity, source: string) {
+        this.local = !source.isEmpty;
         this.specifier = source.isEmpty ? module : source;
         this.instance = instance;
         this.module = module;
@@ -898,6 +892,36 @@ function sourceFunction(home: DocModule, row: DocFunction, module: mut<Described
     return true;
 }
 
+function sourceStructure(home: DocModule, row: DocStruct, module: mut<DescribedModule>, reader: mut<Reader>): boolean {
+    const shape = sourceHandle(row);
+    if (shape === null) {
+        return false;
+    }
+    const link = new HandleLink(home.path, row.name);
+    let item = new DescribedHandle(link);
+    item.source = shape;
+    const path = `${home.path}.${row.name}`;
+    for (const method of row.functions) {
+        if (method.name.startsWith("_") && method.name !== "__init__") {
+            continue;
+        }
+        const form = sourceMember(row, shape, method);
+        if (is<Omission>(form)) {
+            const id = functionId(path, method.signature, `omitted${item.omissions.count}`);
+            const name = method.name === "__init__" ? "constructor" : freeName(method.name);
+            item.omissions.add(new DescribedOmission(id, name, form.reason, null));
+            continue;
+        }
+        let described = new DescribedFunction(path, method, form, "", true);
+        reader.links.add(linked(described.id, home.path, method, row.name, form));
+        item.methods.add(move(described));
+    }
+    reader.handles.add(link);
+    module.first.set(row.name, link.id);
+    module.handles.set(row.name, move(item));
+    return true;
+}
+
 function sourceDeclaration(home: DocModule, name: string, module: mut<DescribedModule>, reader: mut<Reader>): boolean {
     if (name.isEmpty || name.startsWith("_")) {
         return false;
@@ -921,7 +945,7 @@ function sourceDeclaration(home: DocModule, name: string, module: mut<DescribedM
     }
     for (const row of home.structs) {
         if (row.name === name) {
-            return boundedHandle(home, row, module, reader);
+            return boundedHandle(home, row, module, reader) || sourceStructure(home, row, module, reader);
         }
     }
     for (const row of home.functions) {

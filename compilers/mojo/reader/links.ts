@@ -76,3 +76,17 @@ export class NativeLink {
         this.state = before.state;
     }
 }
+
+export class HandleLink implements Copy {
+    readonly id: string;
+    readonly module: string;
+    readonly name: string;
+    phantom: boolean;
+
+    constructor(module: string, name: string) {
+        this.phantom = false;
+        this.id = `${module}#type#${name}`;
+        this.module = module;
+        this.name = name;
+    }
+}

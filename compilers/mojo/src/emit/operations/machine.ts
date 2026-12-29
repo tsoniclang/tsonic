@@ -32,6 +32,7 @@ import {
 import type { OperationId } from "@core/operations/operation";
 import { Error, is, type mut } from "@platform/core";
 import type { Carrier } from "@types/rows/carrier";
+import { ownedPassing } from "@types/rows/type-rows";
 import {
     type RuntimeName,
     runtimeAccesscell,
@@ -55,12 +56,13 @@ import { intrinsicUInt8, intrinsicUInt16, intrinsicUInt32 } from "../../tree/int
 import { operatorGreater } from "../../tree/operator.js";
 import { If, Raise, type Statement } from "../../tree/statement.js";
 import { runtimeCall, runtimeCall2 } from "../adapters/apply.js";
-import { binary, type ExpressionId, integer, invoke1, member, method0, typeValue } from "../frame/expression.js";
-import type { Frame } from "../frame/frame.js";
+import { binary, type ExpressionId, integer, invoke1, load, member, method0, typeValue } from "../frame/expression.js";
+import { type Frame, heldAs, heldValue } from "../frame/frame.js";
 import type { Source } from "../frame/source.js";
 import { released } from "../releases/ending.js";
 import { input, plainCall } from "../slots/operand.js";
 import { valueType } from "../types/typing.js";
+import { lentSpot, Spot } from "../values/place.js";
 import { armOut } from "../values/arm.js";
 import { machineList, part } from "./list.js";
 import { wordCall } from "./word.js";
@@ -121,15 +123,25 @@ function construct(frame: mut<Frame>, source: Source, call: Call, target: Machin
     return invoke1(frame.link.tree, make, item);
 }
 
-function storage(
-    frame: mut<Frame>,
-    source: Source,
-    id: OperationId,
-    call: Call,
-    row: Storage,
-    carrier: Carrier,
-): ExpressionId {
+// A runtime read projects an address. The destination may hold the loan as a whole value.
+function readResult(frame: mut<Frame>, source: Source, call: Call, pointer: ExpressionId): ExpressionId {
+    if (call.result === null) {
+        return pointer;
+    }
+    const slot = source.slot(call.result);
+    if (!heldAs(frame.link, slot.type, slot.content).same(heldValue)) {
+        return pointer;
+    }
+    const place = load(frame.link.tree, pointer, false);
+    return lentSpot(frame.link, new Spot(place, slot.type, ownedPassing), slot.content);
+}
+
+function storage(frame: mut<Frame>, source: Source, call: Call, row: Storage, carrier: Carrier): ExpressionId {
+    const id = frame.current;
     const result = plainCall(frame, source, id, call, storageName(row));
+    if (row.action.same(storageRead)) {
+        return readResult(frame, source, call, result);
+    }
     if (!row.action.same(storageEnd)) {
         return result;
     }
@@ -193,7 +205,7 @@ export function machineCall(
             return construct(frame, source, call, target);
         }
         if (is<Storage>(row)) {
-            return storage(frame, source, id, call, row, carrier);
+            return storage(frame, source, call, row, carrier);
         }
         if (is<Atomic>(row)) {
             return wordCall(frame, source, call, row, carrier, target.type);
@@ -205,7 +217,8 @@ export function machineCall(
             const cell = input(frame, source, call, 0);
             return method0(frame.link.tree, cell, "opencell");
         }
-        return plainCall(frame, source, id, call, interiorName(row));
+        const address = plainCall(frame, source, id, call, interiorName(row));
+        return row.action.same(interiorInspect) ? readResult(frame, source, call, address) : address;
     }
     if (is<ListAction>(row)) {
         return machineList(frame, source, id, call, row);
