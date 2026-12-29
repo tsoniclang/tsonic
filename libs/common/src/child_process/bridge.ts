@@ -3,7 +3,7 @@ import { replace } from "../ownership";
 import { type File, intoDescriptor } from "platform:io";
 import { type Request } from "platform:child_process/plan";
 import { type Files, type Ports, endpoints } from "platform:child_process/system";
-import { Handle as Child, startFiles, signalChild as signal, reapChild as reap } from "./system";
+import { Child, startFiles } from "./files";
 
 export type { Request } from "platform:child_process/plan";
 export type { Ports } from "platform:child_process/system";
@@ -16,12 +16,12 @@ export type Numbers = {
 };
 
 export class Handle {
-    readonly child: Child;
+    readonly child: Mutex<Child>;
     private readonly pending: Mutex<Files | null>;
 
     constructor(plan: owned<Request>) {
-        const { handle, files } = startFiles(plan);
-        this.child = move(handle);
+        const { child, files } = startFiles(plan);
+        this.child = new Mutex<Child>(move(child));
         this.pending = new Mutex<Files | null>(move(files));
     }
 
@@ -70,11 +70,13 @@ export function numbers(handle: Handle): Numbers {
 }
 
 export function signalChild(handle: Handle, number: int32): boolean {
-    return signal(handle.child, number);
+    let guard = handle.child.lock();
+    return guard.value.signal(number);
 }
 
 export function reapChild(handle: Handle): int32 {
-    return reap(handle.child);
+    let guard = handle.child.lock();
+    return guard.value.take();
 }
 
 export function retireChild(handle: owned<Handle>): void {
