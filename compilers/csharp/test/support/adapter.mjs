@@ -52,7 +52,7 @@ export function adapter(api) {
         const options = api.createOptions();
         options.identity = "case";
         options.internalOnly = internalOnly;
-        for (const id of api.externalIds(program)) {
+        for (const { id } of api.externals(program)) {
             if (!id.startsWith("boundary#") && id !== "turn#later") {
                 continue;
             }

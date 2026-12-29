@@ -18,7 +18,9 @@ export class Workers {
         design();
     }
 
-    prove(this: mut<Workers>, pending: Pending, rows: ProgramRows, demand: Demand): boolean {
+    // Record the thread capability proved for each closed capture, including
+    // environments reached through forwarded and nested callables.
+    prove(this: mut<Workers>, pending: Pending, rows: mut<ProgramRows>, demand: Demand): boolean {
         design();
     }
 }

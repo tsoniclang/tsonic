@@ -118,7 +118,11 @@ export class ProgramRows {
         design();
     }
 
-    closeNativeBounds(this: mut<ProgramRows>, types: Types): void {
+    requestBound(this: mut<ProgramRows>, type: TypeId, capability: ThreadCapability): void {
+        design();
+    }
+
+    closeThreadBounds(this: mut<ProgramRows>, types: Types): void {
         design();
     }
 

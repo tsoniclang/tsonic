@@ -10,7 +10,7 @@ import { slot, executor } from "../threads";
 import { damaged } from "../host-failure";
 import { suspend } from "../tasks";
 import { WaitSet } from "./wait";
-import { Port } from "./posts";
+import { Port, type Posted } from "./posts";
 
 type Resume = (error: owned<Error | null>) => void;
 
@@ -375,8 +375,6 @@ function detach(owner: Weak<Broker>, id: uint64, lease: Lease): void {
 
 // Resume actions stay in the book. Only this port and a non-reused id
 // are copied into the channel. The task owns its detach action.
-export type Posted = { port: Port; ticket: uint64; task: Task<void> };
-
 function removePost(broker: Broker, id: uint64): Resume | null {
     let guard = broker.book.lock();
     const action = guard.value.notifications.remove(id);
