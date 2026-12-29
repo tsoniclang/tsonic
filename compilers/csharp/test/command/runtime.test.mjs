@@ -81,7 +81,6 @@ test("a live endpoint lease delays retirement and projects only its exact closed
     writeFileSync(join(cwd, "tsonic.json"), '{"main":"src/main.ts","targets":["csharp"]}');
     writeFileSync(join(cwd, "src/main.ts"), endpointProgram);
     const entry = resolve(process.env.TSONIC_CSHARP_COMMAND);
-    execFileSync("dotnet", ["restore", "Example.csproj", "--disable-build-servers"], { cwd, timeout: 60000 });
     execFileSync(process.execPath, [entry, "build"], { cwd, timeout: 60000 });
     assert.match(moduleSource(cwd), /Io\.adoptFile\(/);
     execFileSync("dotnet", ["run", "--project", "Example.csproj", "--no-restore", "--disable-build-servers"], {
@@ -122,7 +121,6 @@ test("the common broker uses the selected subscription without a generated broke
     const build = () => execFileSync(process.execPath, [entry, "build"], { cwd, timeout: 60000 });
     const holder = join(cwd, "out/csharp/generated/Broker.cs");
     const runtime = join(cwd, "out/csharp/runtime/async/Readiness.cs");
-    execFileSync("dotnet", ["restore", "Example.csproj", "--disable-build-servers"], { cwd, timeout: 60000 });
     build();
     assert.equal(existsSync(holder), false);
     assert.equal(existsSync(runtime), false);
@@ -286,7 +284,7 @@ class Probe {
 test("CLR object inputs, enum values, native integers and explicit cursors keep their metadata", () => {
     const cwd = temporaryDirectory("CLR projections ");
     mkdirSync(join(cwd, "src"));
-    application(cwd);
+    application(cwd, { restore: false });
     writeFileSync(join(cwd, "tsonic.json"), '{"main":"src/main.ts","targets":["csharp"]}');
     writeFileSync(
         join(cwd, "src/main.ts"),

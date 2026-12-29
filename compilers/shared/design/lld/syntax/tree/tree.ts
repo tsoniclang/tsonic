@@ -92,6 +92,8 @@ export class Syntax {
         design();
     }
 
+    // The class header ends after its last header child. Each member ends at its own subtree,
+    // including when omitted private members leave gaps between definitions.
     definitionEnd(position: uint32): uint32 {
         design();
     }

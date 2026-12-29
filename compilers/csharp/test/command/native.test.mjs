@@ -210,7 +210,7 @@ test("ordinary builds work with AllowUnsafeBlocks disabled, absent, or enabled b
 test("the installed provider requires its actual file-scoped namespace", () => {
     const cwd = temporaryDirectory("csharp namespace ");
     invoke(cwd, "new", 0);
-    application(cwd);
+    application(cwd, { restore: false });
     const lib = join(cwd, "node_modules/provider");
     mkdirSync(join(lib, "src"), { recursive: true });
     const put = (name, value) => writeFileSync(join(lib, name), JSON.stringify(value));
@@ -271,7 +271,7 @@ export declare function answer(): int32;`,
 test("eight CLR tuple members explain the nested tail and named record alternative", () => {
     const cwd = temporaryDirectory("tuple signature ");
     invoke(cwd, "new", 0);
-    application(cwd);
+    application(cwd, { restore: false });
     const lib = join(cwd, "node_modules", "eight");
     mkdirSync(lib, { recursive: true });
     writeFileSync(
@@ -471,7 +471,7 @@ export function main(): void { const value = fetch(); }`,
 test("a provider references another provider and both compile the same linked source", () => {
     const cwd = temporaryDirectory("project links ");
     invoke(cwd, "new", 0);
-    application(cwd);
+    application(cwd, { restore: false });
     const app = join(cwd, "Example.csproj");
     const a = join(cwd, "node_modules", "alpha");
     const b = join(cwd, "node_modules", "beta");

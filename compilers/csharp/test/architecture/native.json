@@ -56,6 +56,6 @@
     ["test/cost/lists/Hand.cs", 123, "c43cbb70bfda675af84c0fced18bd495003ad8d6e96824f6c5e2776737b390c8"],
     ["test/cost/operations/Hand.cs", 221, "ca3e7fc76297fad60f2e1c69269172c18f4f10ad6c858b02b59b7752e8f057c7"],
     ["test/cost/waits/clock.cs", 13, "4a6c28c0985448e296c0cd3afd72a4f6527e04a2b91a643b863ab5381e6738fa"],
-    ["test/support/CaseProvider.cs", 164, "620994126fe564cb96872f80a2fd95201cf95c0a29aba4c91ff94df0e5c5b9e7"]
+    ["test/support/CaseProvider.cs", 169, "e09b42da7109d3c1cf265a74364dfc552aac02d2218b293ad0c7cd93bf61a43b", "Claude, 29 December 2026, 566, managed next-turn test ticket."]
   ]
 }

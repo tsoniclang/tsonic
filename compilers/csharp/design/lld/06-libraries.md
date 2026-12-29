@@ -379,6 +379,12 @@ Respect both write effects. For an omitted suffix compare the selected prefix
 and let the C# call use the declared defaults. Keep the complete signature
 and omitted count in the supplier identity.
 
+Keep the required InAttribute on a byref result as `readonly&` in its
+signature. Reject unknown required modifiers. A declared read loan of a
+CLR handle from a provider receiver requires that exact result and the
+checked receiver origin. Evaluate the method once and lend the managed
+reference with its original identity. The receiver keeps its release duty.
+
 Every native fixed result uses part 10, Fixed arrays in source providers,
 including nongeneric declarations. The public array conversion of part 1
 is a separate CLR client boundary. A synchronous never-returning

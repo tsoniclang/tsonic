@@ -21,7 +21,6 @@ function run(source, clock = false) {
 public static class Clock { public static async Task tick() { await Task.Yield(); } }`,
         );
     }
-    execFileSync("dotnet", ["restore", "Example.csproj", "--disable-build-servers"], { cwd, timeout: 60000 });
     execFileSync(process.execPath, [resolve(process.env.TSONIC_CSHARP_COMMAND), "build"], { cwd });
     const report = execFileSync("dotnet", ["run", "--project", "Example.csproj", "-c", "Release"], {
         cwd,
@@ -172,7 +171,6 @@ export function main(): void {
 }
 `,
     );
-    execFileSync("dotnet", ["restore", "Example.csproj", "--disable-build-servers"], { cwd, timeout: 60000 });
     execFileSync(process.execPath, [resolve(process.env.TSONIC_CSHARP_COMMAND), "build"], { cwd });
     const folder = join(cwd, "out/csharp/generated");
     const code = readdirSync(folder)

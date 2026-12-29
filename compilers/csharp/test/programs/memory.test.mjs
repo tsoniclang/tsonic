@@ -13,7 +13,6 @@ function client(name, source, extra = []) {
         [name, ...extra].map(key => [key, join(root, "packages", key)]),
     );
     const options = { cwd: folder, timeout: 60000 };
-    execFileSync("dotnet", ["restore", "Example.csproj"], options);
     execFileSync(process.execPath, [resolve(process.env.TSONIC_CSHARP_COMMAND), "build"], options);
     execFileSync("dotnet", ["run", "--project", "Example.csproj", "--no-restore"], options);
 }

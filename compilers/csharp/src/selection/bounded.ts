@@ -6,10 +6,11 @@ import { kindCallable, kindVoid } from "@types/domains/domains";
 import { boundFresh, boundReceiver } from "@source/external";
 import { optionalPayload } from "@program/types/type-contents";
 import { armTag } from "../layout/union.js";
-import { Name, constructed, close } from "./signature.js";
+import { Name, constructed, close, clrField } from "./signature.js";
 import { callback as delegate } from "./delegate.js";
 import { metadata, transport } from "./arguments.js";
-import { platformOwner, storedHandle } from "../layout/class.js";
+import { resultType } from "../layout/loan.js";
+import { clrHandle, platformOwner, storedHandle } from "../layout/class.js";
 import type { Layout } from "../layout/layout.js";
 import { qualified } from "../layout/platform.js";
 import { Adapter, Transport } from "../tree/binding.js";
@@ -29,7 +30,7 @@ export function providerCall(program: Program, row: External, link: Supplier): b
 }
 
 function definition(program: Program, layout: Layout, id: TypeId): string | null {
-    if (!platformOwner(program, id) && !storedHandle(program, id)) {
+    if (!platformOwner(program, id) && !storedHandle(program, id) && !clrHandle(program, id)) {
         return null;
     }
     const row: borrow<ClassLayout | null> = program.classLayout(id);
@@ -174,12 +175,21 @@ function parameter(
     if (program.types.kind(id).same(kindCallable)) {
         return action(program, layout, row, i, adapter);
     }
+    const isReceiver = i === 0 && row.signature.receiver;
+    if (clrHandle(program, id)) {
+        const handle = clrField(program, layout, id, input.content);
+        if (handle === null || input.content.mutable()) {
+            return null;
+        }
+        const token = handle.native;
+        adapter.inputs.push(handle);
+        return token;
+    }
     const type = layout.select(program, id);
     if (type === null) {
         return null;
     }
     let slot = new Transport(type, type, 0, type.keyword);
-    const isReceiver = i === 0 && row.signature.receiver;
     const owner = instanceName(program, layout, row, id);
     if (owner !== null) {
         const receiver = row.application.owner;
@@ -200,7 +210,29 @@ function parameter(
 }
 
 function resultOf(program: Program, layout: mut<Layout>, row: External): Transport | null {
-    const id = row.signature.result;
+    const sig = row.signature;
+    const id = sig.result;
+    if (!sig.content.owned()) {
+        const origins = program.types.binding(sig.origins);
+        if (
+            !sig.content.read() ||
+            !sig.receiver ||
+            origins.count() !== 1 ||
+            origins.at(0).parameter !== null ||
+            !clrHandle(program, id)
+        ) {
+            return null;
+        }
+        const handle = clrField(program, layout, id, sig.content);
+        if (handle === null) {
+            return null;
+        }
+        const address = resultType(handle.type, true, false, true);
+        return new Transport(address, handle.scalar, 0, "readonly&" + handle.native);
+    }
+    if (clrHandle(program, id)) {
+        return clrField(program, layout, id, sig.content);
+    }
     const type = layout.select(program, id);
     if (type === null) {
         return null;
