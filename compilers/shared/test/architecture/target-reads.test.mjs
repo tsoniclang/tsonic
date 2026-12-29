@@ -76,7 +76,7 @@ test("only the writer record permits marking handled signals", () => {
         import type {StatementRef} from "@core/bodies/structure";
         import {Emission, SelectedBody, signalCompleted, signalReplacement, writtenSignal} from "@program/targets/control/bodies";
         function emit(body:SelectedBody,event:Event,group:NativeGroup,cleanup:Cleanup,id:StatementRef) {
-            const record:Emission=body.emission();
+            const record:Emission=body.emission(cleanup);
             const row = event.at(group.representative);
             const answer = signalCompleted.outcome(row);
             const replacing = signalReplacement.replacing();
