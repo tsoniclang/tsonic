@@ -1,3 +1,4 @@
+import { BindingRef } from "@core/bodies/structure";
 import type { Sequence } from "@core/bodies/statements";
 import type { Fault } from "@types/domains/operators";
 import { Id } from "@base/identity/id";
@@ -106,8 +107,21 @@ export function applyChanges(frame: mut<Frame>, changes: List<Change>): void {
     }
 }
 
-export function nativeEnd(source: Source, work: End): boolean {
-    return !is<EndValue>(work) || work.hook !== null || source.layout.releasing.has(work.type);
+export function nativeEnd(frame: Frame, source: Source, work: End): boolean {
+    if (!is<EndValue>(work) || work.hook !== null) {
+        return true;
+    }
+    const producer = frame.delegated;
+    const root = work.value.root;
+    if (
+        producer !== null &&
+        is<BindingRef>(root) &&
+        root.position === producer.position &&
+        rowCount(work.value.path) === 0
+    ) {
+        return false;
+    }
+    return source.layout.releasing.has(work.type);
 }
 
 export function writeEnd(frame: mut<Frame>, source: Source, work: End, site: SourceSite): void {

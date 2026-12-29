@@ -559,7 +559,10 @@ export function writeOffer(frame: mut<Frame>, source: Source, id: StatementRef, 
     const offer = frame.link.tree.addExpression(new YieldValue(value.value, node.delegated));
     frame.enter();
     beginClose(frame);
+    const outer = frame.delegated;
+    frame.delegated = node.delegated ? node.value.save : null;
     closePaused(frame, source, waiting);
+    frame.delegated = outer;
     const end = frame.leave();
     if (end.count() === 0) {
         frame.effect(offer);
