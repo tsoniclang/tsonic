@@ -26,6 +26,8 @@ import {
     capturedAddress,
     closureUses,
     compileBodyClient,
+    projectedChanges,
+    syntheticActivation,
     entryHomes,
     entryReachability,
     indexedReading,
@@ -115,6 +117,8 @@ test("every admitted root publishes both cleanup projections in each reached dom
     await context.test("list each selected callable widening once in supplier order", () => callablePairs(api));
     await context.test("prove every value use of a local closure is a direct call", () => closureUses(api));
     await context.test("forward whole writes and stop at fields", () => inputReplacement(api));
+    await context.test("publish only guard changes of the retained projection", () => projectedChanges(api));
+    await context.test("initialize guards without a lexical sequence", () => syntheticActivation(api));
     await context.test("carry writes through a moved closure home", () => captureWrites(api));
     await context.test("preserve whole replacement across union narrowing", () => narrowedAddress(api));
     await context.test("follow whole replacements through a retained loan field", () => retainedAddresses(api));

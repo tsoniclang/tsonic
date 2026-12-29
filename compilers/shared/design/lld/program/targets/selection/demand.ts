@@ -125,6 +125,12 @@ export class SelectedKernels {
     }
 }
 
+/** [lld]
+ * For each selected host and device body, request layout for the types of
+ * its slots, places and typed expression results. Include operands without a
+ * distinct storage or operation, such as a cast that changes only the view.
+ * Use the same first-demand index. Layout alone never selects executable work.
+ */
 export class Discovery {
     jobs: Jobs;
     requests: Requests;

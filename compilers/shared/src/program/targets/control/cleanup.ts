@@ -1,7 +1,7 @@
 import { move } from "../../../platform/core.js";
 import type { ImplicitlyCopyable, owned, uint32 } from "../../../platform/core.js";
 import type { List } from "../../../platform/list.js";
-import type { BindingRef, BodyStamp, Point, ScopeRef } from "../../../core/bodies/structure.js";
+import type { BindingRef, BodyStamp, Enter, Point, ScopeRef } from "../../../core/bodies/structure.js";
 import type { ConstantId } from "../../../core/storage/constant.js";
 import type { InstanceId, ExternalId } from "../../../core/storage/key.js";
 import type { TypeId } from "../../../types/rows/type-rows.js";
@@ -219,9 +219,9 @@ export class InitialFlag implements ImplicitlyCopyable {
 
 export class EndSite implements ImplicitlyCopyable {
     readonly site: SourceSite;
-    readonly activeFrom: Point | null;
+    readonly activeFrom: Enter | Point | null;
 
-    constructor(site: SourceSite, activeFrom: Point | null) {
+    constructor(site: SourceSite, activeFrom: Enter | Point | null) {
         this.site = site;
         this.activeFrom = activeFrom;
     }
@@ -232,7 +232,7 @@ export class OrderedEnd {
     readonly condition: Guard | null;
     readonly before: List<Change>;
     readonly site: SourceSite;
-    readonly activeFrom: Point | null;
+    readonly activeFrom: Enter | Point | null;
     readonly fails: boolean;
 
     constructor(

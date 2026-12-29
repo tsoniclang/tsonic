@@ -44,7 +44,7 @@ import type { Constant } from "../core/storage/constant.js";
 import { ClosureKey, ModuleConstantKey } from "../core/storage/key.js";
 import { Error, is, move, type mut, type uint32 } from "../platform/core.js";
 import { appendRow, createList, type List, rowAt, rowCount } from "../platform/list.js";
-import { kindUnion, kindTask } from "../types/domains/domains.js";
+import { kindUnion } from "../types/domains/domains.js";
 import { NumericConversion, NumericOperation } from "../types/domains/operators.js";
 import type { TypeId } from "../types/rows/type-rows.js";
 import { type Occurrences, Specialization } from "./occurrences.js";
@@ -341,11 +341,7 @@ function expression(
         return invocation(ids, rows, op);
     }
     if (is<Start<Child>>(op)) {
-        const type = translated(ids, rowAt(ids.source.expressions, op.task.expression.position).type);
-        return new Start<Child>(
-            ids.child(op.task),
-            op.background && (!is<Specialization>(change) || change.fields.types.kind(type).same(kindTask)),
-        );
+        return new Start<Child>(ids.child(op.task), op.background);
     }
     return new Wait<Child, Pause>(ids.child(op.task), ids.pause(op.waiting));
 }
