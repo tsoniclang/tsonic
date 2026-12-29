@@ -46,7 +46,10 @@ export class CleanupPlan {
      * including the writes on which those guards depend. Project the samples
      * and changes together. A change alone keeps an entry effective even
      * when its last physical action disappears. Drop a choice only when both
-     * resulting arms agree. Keep keys stable and return a fresh projection
+     * resulting arms agree. Redirect Guarded.join through omitted work
+     * and renumber it in the same plan as the arms. If nothing remains
+     * in the shared continuation its local join is null.
+     * Keep keys stable and return a fresh projection
      * on each call without changing any event or departure. Preserve
      * the destination context of a FinalizeAt through failure projection.
      * Equal finalizer bodies with different entry indices are different
