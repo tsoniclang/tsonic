@@ -4,7 +4,8 @@ import { type List } from "@platform/list";
 import type { External } from "@program/rows/boundary";
 import type { Program } from "@program/rows/program";
 import type { NativeSlots } from "@source/facts";
-import { JavaScriptChoices, type JavaScriptRequest, PreparationIssue } from "./selection/request.js";
+import type { SelectionIssue } from "@program/targets/selection/selection";
+import { JavaScriptChoices, type JavaScriptRequest } from "./selection/request.js";
 import { plain } from "./layout/model/shape.js";
 import { type JavaScriptEmission } from "./project/emission.js";
 import { JavaScriptOptions } from "./selection/options.js";
@@ -31,7 +32,7 @@ export function selectEntry(choices: mut<JavaScriptChoices>, entry: uint32): voi
 
 export class JavaScriptPreparation {
     readonly request: origins<JavaScriptRequest | null, program>;
-    readonly issue: PreparationIssue | null;
+    readonly issue: SelectionIssue | null;
 
     constructor(program: Program, choices: JavaScriptChoices) {
         design();

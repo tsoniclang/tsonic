@@ -82,6 +82,11 @@ export class DemandIndex {
         design();
     }
 
+    // First Code demand for a body. Its requester precedes it in discovery order.
+    cause(number: uint32): uint32 | null {
+        design();
+    }
+
     body(number: uint32): boolean {
         design();
     }

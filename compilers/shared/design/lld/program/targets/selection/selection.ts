@@ -3,6 +3,7 @@
  * Excludes: Choosing the public platform facade
  */
 
+import type { SourceSite } from "../refusal.js";
 import { design } from "../../../design.js";
 import type { Requirement } from "../../../core/storage/layout.js";
 import { Driver } from "../../rows/driver.js";
@@ -46,10 +47,15 @@ export class ByName implements ImplicitlyCopyable {
 export type Choice = ById | ByName;
 
 export class SelectionIssue implements ImplicitlyCopyable {
+    // Only an entry lookup has a choice position. A demand failure belongs
+    // to the requesting package call, with the failed operation related.
     readonly position: uint32 | null;
     readonly reason: string;
 
-    constructor(position: uint32 | null, reason: string) {
+    readonly site: SourceSite | null;
+    readonly related: SourceSite | null;
+
+    constructor(position: uint32 | null, reason: string, site: SourceSite | null, related: SourceSite | null) {
         design();
     }
 }
@@ -73,6 +79,11 @@ export class Selection {
     readonly driver: Driver;
 
     constructor(program: Program, entries: owned<List<Entry>>) {
+        design();
+    }
+
+    // Follow the same first-demand chain as for a missing job supplier or driver.
+    providerIssue(program: Program, demand: Demand, reason: string): SelectionIssue {
         design();
     }
 
