@@ -9,7 +9,7 @@ import { terminalClear, loopClear, waitClear, protectedClear } from "./guards.mj
 import { priorAssignments, fieldAssignments } from "./history.mjs";
 import { presentPayload, specializedStores } from "./specialization.mjs";
 import { partialConstructor, listOperations, zeroFill } from "./shortening.mjs";
-import { emissionCoverage, labelCoverage, reachableEmission } from "./emission.mjs";
+import { emissionCoverage, labelCoverage, reachableEmission, sequentialCoverage } from "./emission.mjs";
 
 let api;
 before(async () => {
@@ -40,6 +40,7 @@ test("handling one signal covers exactly its own selected rows, irrespective of 
     emissionCoverage(api));
 test("unreachable phases carry no signal obligations and reject handling", () => reachableEmission(api));
 test("native labels cover only their constant keys and joint decision", () => labelCoverage(api));
+test("native order covers a local completion but never a break or test", () => sequentialCoverage(api));
 
 function compile(text, driver = null) {
     const select = compileEntries(api, text, driver);

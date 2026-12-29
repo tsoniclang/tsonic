@@ -57,6 +57,74 @@ function handle(api, emission, action) {
     api.emissionHandle(emission, event, group.representative, group, signal, how);
 }
 
+export async function sequentialCoverage(api) {
+    const isBreak = (body, event) => {
+        const node = event.point.node;
+        return (
+            api.variantOccurrence(node) === "StatementRef" &&
+            api.variantStatement(api.textStatement(body, node.value).kind) === "BreakLoop"
+        );
+    };
+    const { body, events } = await subject(api, "unions/switch", "a-loop-in-a-case", (rows, b) =>
+        rows.some(e => isBreak(b, e)),
+    );
+    for (const plan of [api.textCleanup(body), api.textFullCleanup(body)]) {
+        const actions = calls(api, events, plan);
+        const answer = a => api.eventAt(a.event, a.group.representative)[a.signal];
+        const entry = a => plan.entries[answer(a).value.transfer.entry.position];
+        const empty = a => {
+            const start = entry(a);
+            return (
+                api.variantStart(start.start) === "NoWork" &&
+                api.variantSuccess(start.success) === "Arrive" &&
+                start.install === null &&
+                start.sample.length === 0 &&
+                start.changes.length === 0
+            );
+        };
+        const jump = actions.find(a => a.signal === "left" && isBreak(body, a.event));
+        assert.ok(jump && empty(jump));
+        const plain = actions.find(
+            a =>
+                a.signal === "completed" &&
+                api.variantOutcome(answer(a)) === "Path" &&
+                api.variantArrival(answer(a).value.transfer.arrival) === "Point" &&
+                empty(a),
+        );
+        const local = actions.find(a => a.signal === "completed" && api.variantOutcome(answer(a)) === "ContinueHere");
+        assert.ok(plain && local);
+        for (const missing of [
+            jump,
+            actions.find(a => a.signal === "yes"),
+            actions.find(a => a.signal === "no"),
+            actions.find(a => a.how === "impossible"),
+        ]) {
+            assert.ok(missing);
+            const record = api.openEmission(body, plan);
+            for (const a of actions) {
+                if (a !== plain && a !== local && a !== missing) {
+                    handle(api, record, a);
+                }
+            }
+            assert.throws(() => api.checkEmission(record), new RegExp("Unhandled " + missing.signal + " in body "));
+            handle(api, record, missing);
+            api.checkEmission(record);
+        }
+        // One effective flag write changes the obligation on this same completion.
+        const changed = structuredClone(plan);
+        changed.entries[entry(plain).key.position].changes.push({});
+        const record = api.openEmission(body, changed);
+        for (const a of actions) {
+            if (a !== plain) {
+                handle(api, record, a);
+            }
+        }
+        assert.throws(() => api.checkEmission(record), /Unhandled completed/);
+        handle(api, record, plain);
+        api.checkEmission(record);
+    }
+}
+
 export async function reachableEmission(api) {
     for (const [file, name, outcome] of [
         ["records/instances/creation", "a-loop-that-never-ends", "Path"],
@@ -72,16 +140,18 @@ export async function reachableEmission(api) {
         const { body, events } = await subject(api, file, name, rows => rows.some(excluded));
         const event = events.find(excluded);
         const plan = api.textFullCleanup(body);
-        const record = api.openEmission(body);
+        const record = api.openEmission(body, plan);
         const how = "native";
         for (const group of [null, api.nativeGroups(plan, event)[0]]) {
             assert.throws(() => api.emissionHandle(record, event, 0, group, "completed", how), /Unreachable emission/);
         }
         const actions = calls(api, events, plan);
-        const last = actions.pop();
+        const last = actions.find(a => a.signal !== "completed" || a.how === "impossible");
         assert.ok(last);
         for (const action of actions) {
-            handle(api, record, action);
+            if (action !== last) {
+                handle(api, record, action);
+            }
         }
         assert.throws(() => api.checkEmission(record), new RegExp("Unhandled " + last.signal + " in body "));
         handle(api, record, last);
@@ -98,8 +168,6 @@ export async function labelCoverage(api) {
         const statement = api.textStatement(body, id);
         const { arms, subject: input } = statement.kind.value;
         const plan = api.textFullCleanup(body);
-        const record = api.openEmission(body);
-        const explicit = api.openEmission(body);
         const labels = new Set();
         const at = point => {
             const node = point.node;
@@ -109,6 +177,12 @@ export async function labelCoverage(api) {
                     : api.textExpression(body, node.value);
             return row.events[point.phase];
         };
+        // Force an obligation on the subject even in a plan with no physical
+        // switch storage. The label helper must never pay it for the writer.
+        const subjectEntry = api.eventAt(at(input.handoff), 0).completed.value.transfer.entry;
+        plan.entries[subjectEntry.position].changes.push({});
+        const record = api.openEmission(body, plan);
+        const explicit = api.openEmission(body, plan);
         for (const [i, arm] of arms.entries()) {
             if (arm.constants === null) {
                 assert.equal(arm.labelPoints, null);
@@ -179,10 +253,10 @@ export async function emissionCoverage(api) {
     );
     const clear = events.find(isClear);
     assert.throws(() => api.emissionOutcome(api.eventAt(clear, 0), "replacement"), /Replacement has an entry key/);
-    const omitted = api.openEmission(body);
     for (const plan of [api.textCleanup(body), api.textFullCleanup(body)]) {
         const all = calls(api, events, plan);
-        const kept = api.openEmission(body);
+        const kept = api.openEmission(body, plan);
+        const omitted = api.openEmission(body, plan);
         for (const action of all) {
             handle(api, kept, action);
             if (action.event !== clear || action.signal !== "replacement") {
@@ -211,16 +285,19 @@ export async function emissionCoverage(api) {
             () => api.emissionHandle(kept, clear, 0, foreign, "replacement", "written"),
             /Foreign emission group/,
         );
+        api.emissionHandle(omitted, clear, 0, null, "replacement", "written");
+        api.checkEmission(omitted);
     }
-    api.emissionHandle(omitted, clear, 0, null, "replacement", "written");
-    api.checkEmission(omitted);
     const other = await subject(api, "failure/results/waiting", "replace-during-return", rows =>
         rows.some(e => Array.isArray(e.outcomes.value) && e.outcomes.value.length > 1),
     );
-    const grouped = calls(api, other.events, api.textFullCleanup(other.body));
-    const shared = grouped.find(a => a.group.indices.length > 1);
+    const plan = api.textFullCleanup(other.body);
+    const grouped = calls(api, other.events, plan);
+    const shared = grouped.find(
+        a => a.group.indices.length > 1 && (a.signal !== "completed" || a.event.resumesWaiting),
+    );
     assert.ok(shared);
-    const native = api.openEmission(other.body);
+    const native = api.openEmission(other.body, plan);
     for (const action of grouped) {
         if (action === shared) {
             api.emissionHandle(native, action.event, action.group.representative, null, action.signal, action.how);
@@ -234,5 +311,6 @@ export async function emissionCoverage(api) {
     );
     handle(api, native, shared);
     api.checkEmission(native);
-    assert.throws(() => handle(api, omitted, shared), /Foreign emission event/);
+    assert.throws(() => handle(api, api.openEmission(body, api.textCleanup(body)), shared), /Foreign emission event/);
+    assert.throws(() => api.openEmission(body, plan), /Foreign emission cleanup/);
 }
