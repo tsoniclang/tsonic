@@ -1,17 +1,31 @@
 {
-  "rule": "JS 2 §9 and 5. Use a shared lock only for an exposed transferable payload",
+  "rule": "JS 5 §10. A lock protects the payload in the agent that created it.",
   "arguments": [
     "build"
   ],
   "files": {
-    "main.ts": "import { Mutex } from \"common:mutex\";\nimport { Atomic } from \"common:atomic\";\n\n\n    export function create(n: int32): Mutex<int32> { return new Mutex<int32>(n); }\n    export function flag(): Atomic<int32> { return new Atomic<int32>(0); }\n    export function mark(a: Atomic<int32>, n: int32): void { a.store(n); }\n    export function observe(a: Atomic<int32>): int32 { return a.load(); }\n    export function hold(m: Mutex<int32>, gate: Atomic<int32>): int32 {\n        let guard = m.lock();\n        guard.value += 1;\n        while (gate.load() === 0) {}\n        return guard.value;\n    }\n    export function update(m: Mutex<int32>, d: int32): int32 {\n        let guard = m.lock();\n        guard.value += 1;\n        return guard.value / d;\n    }\n    export function pair(a: Mutex<int32>, b: Mutex<int32>): int32 {\n        let first = a.lock();\n        let second = b.lock();\n        return first.value + second.value;\n    }\n",
-    "tsonic.json": "{\"targets\":{\"js\":{\"exports\":{\"main.ts\":[\"create\",\"flag\",\"mark\",\"observe\",\"hold\",\"update\",\"pair\"]}}},\"source\":\".\",\"output\":\"out\"}",
-    "package.json": "{\"type\":\"module\",\"private\":true,\"dependencies\":{\"@tsonic/common\":\"*\"}}"
+    "main.ts": "import { Mutex } from \"common:mutex\";\n\n\n    export function create(n: int32): Mutex<int32> { return new Mutex<int32>(n); }\n    export function update(m: Mutex<int32>, d: int32): int32 {\n        let guard = m.lock();\n        guard.value += 1;\n        return guard.value / d;\n    }\n    export function pair(a: Mutex<int32>, b: Mutex<int32>): int32 {\n        let first = a.lock();\n        let second = b.lock();\n        return first.value + second.value;\n    }\n",
+    "tsonic.json": "{\"targets\":{\"js\":{\"exports\":{\"main.ts\":[\"create\",\"update\",\"pair\"]}}},\"source\":\".\",\"output\":\"out\"}",
+    "package.json": "{\"type\":\"module\",\"private\":true,\"dependencies\":{\"@tsonic/common\":\"*\"}}",
+    "run1.mjs": "import assert from \"node:assert/strict\";\nimport * as api from \"./out/@entry\";\nconst m = api.create(40);\nassert.equal(api.update(m, 1), 41);\nassert.throws(() => api.pair(m, m), /The lock is already held/);\nassert.equal(api.pair(m, api.create(1)), 42);\nassert.throws(() => api.update(m, 0), {category: \"ZeroDivisor\"});\nassert.equal(api.pair(m, api.create(0)), 42);\n"
   },
-  "runs": [],
+  "runs": [
+    {
+      "arguments": [
+        "run1.mjs"
+      ],
+      "environment": {}
+    }
+  ],
   "expected": {
     "result": "accepted",
-    "runs": [],
+    "runs": [
+      {
+        "status": 0,
+        "output": "",
+        "error": null
+      }
+    ],
     "manifest": {
       "target": "js",
       "program": "tsonic-js 0.3.0",
@@ -23,46 +37,6 @@
           "types": "module0.d.ts",
           "name": "create",
           "parameters": [
-            "Direct"
-          ],
-          "result": "Direct",
-          "takeBack": []
-        },
-        {
-          "module": "module0.mjs",
-          "types": "module0.d.ts",
-          "name": "flag",
-          "parameters": [],
-          "result": "Direct",
-          "takeBack": []
-        },
-        {
-          "module": "module0.mjs",
-          "types": "module0.d.ts",
-          "name": "mark",
-          "parameters": [
-            "Direct",
-            "Direct"
-          ],
-          "result": "Direct",
-          "takeBack": []
-        },
-        {
-          "module": "module0.mjs",
-          "types": "module0.d.ts",
-          "name": "observe",
-          "parameters": [
-            "Direct"
-          ],
-          "result": "Direct",
-          "takeBack": []
-        },
-        {
-          "module": "module0.mjs",
-          "types": "module0.d.ts",
-          "name": "hold",
-          "parameters": [
-            "Direct",
             "Direct"
           ],
           "result": "Direct",
@@ -91,7 +65,13 @@
           "takeBack": []
         }
       ],
-      "bindings": []
+      "bindings": [
+        {
+          "id": "553df4f8a1635a1bf13b4893251f0eed",
+          "name": "constructor",
+          "specifier": "@tsonic/platform-js/src/native/threads.js"
+        }
+      ]
     }
   }
 }

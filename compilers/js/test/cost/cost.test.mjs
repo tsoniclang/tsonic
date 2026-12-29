@@ -128,6 +128,7 @@ test("literal names stay ordinary data, including a field named __proto__", () =
 });
 
 const escaping = field => `
+        import { Copy } from "lang:capabilities";
         class Tag implements Copy {
             ${field}: uint32;
             constructor(code: uint32) { this.code = code; }

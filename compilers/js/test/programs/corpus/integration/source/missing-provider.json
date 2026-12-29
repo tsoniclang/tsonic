@@ -16,11 +16,7 @@
     "diagnostics": [
       {
         "code": "JS_PROVIDER",
-        "place": "events.ts:1:1"
-      },
-      {
-        "code": "JS_PROVIDER",
-        "place": "events.ts:2:1"
+        "place": "main.ts:14:5"
       }
     ]
   }

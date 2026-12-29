@@ -143,6 +143,7 @@ test("link checks built-in aliases by identity and refuses missing names", async
 
 test("link records both requested file spellings when a re-export follows a symlink", async context => {
     const root = await fixture(context, {
+        "package.json": '{"type":"module"}',
         "main.js": 'export * from "./part.mjs"; export { n as other } from "./alias.mjs";',
         "part.mjs": 'export function n() {} throw Error("not executed");',
     });
@@ -157,7 +158,7 @@ test("link records both requested file spellings when a re-export follows a syml
             .steps()
             .filter(([word]) => word === "inputFile")
             .map(([, file]) => file),
-        [main, part, alias],
+        [main, join(root, "package.json"), part, alias],
     );
 });
 
