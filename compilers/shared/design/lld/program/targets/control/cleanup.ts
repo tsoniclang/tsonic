@@ -351,6 +351,8 @@ export class General {
 export class Region {
     /** [lld] Owning scope. */
     readonly scope: ScopeRef;
+    /** [lld] Owning Sequence.enter, or null for initialization at fresh routine entry. */
+    readonly enter: Point | null;
     /** [lld]
      * Initialize at Sequence.enter for a lexical scope. For a scope with
      * no Sequence initialize once on fresh routine entry. Published changes
@@ -361,7 +363,12 @@ export class Region {
     /** [lld] Form of this lexical exit only. A local store has a separate entry and plan. */
     readonly form: Ordered | GeneralRef;
 
-    constructor(scope: ScopeRef, initial: owned<List<InitialFlag>>, form: owned<Ordered | GeneralRef>) {
+    constructor(
+        scope: ScopeRef,
+        enter: Point | null,
+        initial: owned<List<InitialFlag>>,
+        form: owned<Ordered | GeneralRef>,
+    ) {
         design();
     }
 }

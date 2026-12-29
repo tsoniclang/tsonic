@@ -6,6 +6,10 @@ import type { Departures } from "./departures.js";
 import type { CleanupPlan } from "./projection.js";
 
 /** [lld]
+ * Bind the owning Sequence.enter once per scope. Only the root sequence
+ * owns the root scope. Empty specialized arms borrowing that scope never
+ * reinitialize it. A scope without a sequence uses fresh routine entry.
+ *
  * Reserve an entry per departure and crossed scope. Cut each route at
  * ScopeExit.first and after. Chain the last successful entry through
  * any invisible continuation to retain all checked scope crossings.
