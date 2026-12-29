@@ -309,9 +309,13 @@ heap allocation. A managed view uses a slice of the retained memory.
 Check the byte interval in native width against the original memory before
 narrowing an element index or count. Empty views read no element. For an
 aligned view of the original type, slice in elements. For a changed type,
-take just the covering source elements and cast that window. A start inside
-an element needs a byte slice of that window, whose length must fit a CLR
-byte span. Never save a physical address into movable storage.
+cast the smallest covering source window and slice in destination elements
+when the displacement within the first source element is a whole number of
+destination elements, otherwise slice the window in bytes before casting.
+A covering cast or intermediate byte span longer than int.MaxValue throws
+OverflowException, as in `RawStorage.Project<byte>(RawStorage.Keep<long>(new long[268435456]), 0, int.MaxValue)`
+where the last source element is required and the cast needs 2147483648 bytes.
+Never save a physical address into movable storage.
 
 Pin the isolated bridge forms before emission. Each generic bridge has one
 unmanaged T and calls one inspected method with T. Convert only the address
