@@ -55,6 +55,11 @@ export function invocation(view: Observations, expression: ExpressionRef, suppli
  * selects the helper, never on an unrelated use of the same declaration.
  * An unresolved required destination or conflicting choice stops publication.
  *
+ * For each device has and fail call, bind the last written input as a
+ * Literal of the checked text constant. Preserve its site, order, events
+ * and the other uses of the same name. Only that input receives this
+ * substitution, including for a module constant or an unchanged local.
+ *
  * On a device resolve each function capture from this instance's binding
  * environment at the original capture position. Publish its DeviceSupplier
  * on that Binding before any use. Preserve the environment for a function
