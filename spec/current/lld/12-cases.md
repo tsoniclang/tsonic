@@ -387,7 +387,7 @@ at the application and relate it to the end in the body.
 | `results` | inference of result types, written results, calls and cycles |
 | `slices` | views, loans, ends and splitting |
 | `text` | characters, conversion, members, positions, templates and joining |
-| `unknown` | values of unknown type, accepted uses and refusals |
+| `unknown` | a local class named Unknown |
 
 Paths below are relative to `test/cases/corpus`. The programs of a file stand in the folder of the same name beside it ([format](details/12-case-format.md)), and the table does not list them. The limit of 20 files in a folder does not count them. A group can have files of its own and folders for larger subjects. A subject can have subfolders. Each file contains the rules for its named part of the subject. Select either the whole group or one path prefix. A comparison that names an intended difference gives its full path, including the subject even when the other entries in its list have the same group.
 
@@ -408,7 +408,7 @@ Paths below are relative to `test/cases/corpus`. The programs of a file stand in
 | `syntax` | `arrays.json`, `arrow-endpoint.json`, `arrow-groups.json`, `bound-members.json`, `declarations.json`, `diagnostics.json`, `groups.json`, `import-aliases.json`, `incomplete-expressions.json`, `index-errors.json`, `keyword-names.json`, `left-out.json`, `member-names.json`, `names.json`, `operator-keys.json`, `recovery.json`, `source-surfaces.json`, `statement-operands.json`, `statements.json` |
 | `text` | `characters.json`, `joining.json`, `members.json`, `numbers.json`, `places.json`, `templates.json` |
 | `unions` | `advice.json`, `arms-that-end.json`, `closed-selection.json`, `coalesce.json`, `conditional-flow.json`, `copies.json`, `copy-on-membership.json`, `disjunctions.json`, `moved-arms.json`, `narrow-loans.json`, `never.json`, `null-results.json`, `open-parts.json`, `owners-in-another-union.json`, `switch.json`, `two-tests.json`, `type-tests.json`, `union.json`, `value-cases.json` |
-| `unknown` | `libraries.json`, `values.json` |
+| `unknown` | `values.json` |
 | `arrays/index` | `evaluation.json`, `grants.json`, `reads.json`, `storage.json` |
 | `closures/arrows` | `context.json`, `control.json`, `cuts.json`, `grants.json`, `inputs.json`, `instances.json`, `lexical.json`, `sizes.json`, `unions.json` |
 | `closures/callbacks` | `class-substitutions.json`, `integers.json`, `retaining-conversions.json`, `persistent.json`, `retention.json`, `storage-substitutions.json`, `substitutions.json`, `views.json` |
@@ -425,7 +425,7 @@ Paths below are relative to `test/cases/corpus`. The programs of a file stand in
 | `constants/failure/cleanup` | `conditional.json`, `constants.json`, `inputs.json`, `requests.json` |
 | `constants/narrowing` | `narrowed-inputs.json`, `patterns.json`, `tested-inputs.json`, `types-of-a-test.json`, `union-inputs.json`, `values-in-a-test.json` |
 | `constants/requests` | `advice.json`, `comptime.json`, `dependencies.json`, `early-code.json`, `local-inputs.json`, `module-constants.json`, `order.json`, `program-initializers.json`, `question-locals.json` |
-| `constants/values` | `calls.json`, `collections.json`, `captured-values.json`, `copied-values.json`, `moved-inputs.json`, `number-text.json`, `operations.json`, `paths.json`, `positions.json`, `results.json`, `returned-receiver.json`, `text-costs.json`, `unicode.json`, `union-members.json`, `writable-arguments.json` |
+| `constants/values` | `calls.json`, `collections.json`, `captured-values.json`, `copied-values.json`, `moved-inputs.json`, `number-text.json`, `operations.json`, `paths.json`, `results.json`, `returned-receiver.json`, `text-costs.json`, `union-members.json`, `writable-arguments.json` |
 | `failure/handlers` | `constructors.json`, `errors.json`, `facts.json`, `messages.json`, `paths.json`, `released-handlers.json` |
 | `failure/releases` | `automatic.json`, `cleanup.json`, `failed-releases.json`, `open-releases.json`, `order.json`, `partial-fields.json`, `remaining-parts.json` |
 | `failure/results` | `replaced-values.json`, `returned-before-handler.json`, `taken-inputs.json`, `waiting.json` |
@@ -478,8 +478,6 @@ The following files have these particular obligations. The check of each branch 
 | `concurrency/threads/transfer-bounds.json` | send and share bounds of tasks, views and protected state, and failed checked claims on classes |
 | `constants/values/collections.json` | contents after copying, moving, removing, replacing a key or replacing the entire collection, including failure |
 | `constants/values/number-text.json` | reading and writing numbers in the evaluator |
-| `constants/values/positions.json` | finding a position and testing its text, order and offset during evaluation |
-| `constants/values/unicode.json` | the values of the bytes and characters of a constant, malformed sequences and whitespace |
 | `failure/results/suspended-results.json` | results waiting for a finalizer in a task or sequence |
 | `failure/results/returned-before-handler.json` | the pending result when a release reaches a handler or finalizer |
 | `functions/selection/loops.json` | cycles through back edges and nested statements |
