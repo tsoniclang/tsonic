@@ -8,11 +8,24 @@ import { design } from "../../design.js";
 import type { borrow } from "../../platform/core.js";
 import type { Fillers } from "./fillers.js";
 import type { Child } from "./links.js";
-import type { Occurrence } from "./structure.js";
+import type { Test as Presence } from "../operations/compute.js";
+import type { SlotId } from "../storage/slot.js";
+import type { ExpressionRef, Occurrence } from "./structure.js";
 import type { Use, Verified } from "./verified.js";
 
 /** [lld] Compare family, body stamp and position. */
 export function sameNode(left: Occurrence, right: Occurrence): boolean {
+    design();
+}
+
+/** [lld]
+ * Trace the result of the coalescing decision through its unique producer.
+ * Return the test on the subject, allowing one outer negation of the absent
+ * alternatives. Each step must be a reached observation of the same parent,
+ * in order. Compare the test result with the supplied slot to tell whether
+ * the decision takes the test directly or its negation.
+ */
+export function observedPresence(code: Verified, makers: Fillers, parent: ExpressionRef, result: SlotId): Presence | null {
     design();
 }
 
