@@ -387,7 +387,7 @@ The target folders are ordered `tree`, `runtime`, `printer`, `layout`, `selectio
 | `tree`, `printer` | `base`, `platform` |
 | `runtime` | `platform` for its TypeScript catalog |
 | layout, selection, emit, project | the checked program and writer interface |
-| `reader` | `platform`, `command/package/metadata` and `command/settings/paths` |
+| `reader` | `platform`, `cli/command/src/package/metadata` and `cli/command/src/settings/paths` |
 | `command` | `base`, `platform`, `program` and the shared command. It also reads the target interface, selection, project types and `libraries`. |
 
 - Enforce the import restrictions, down to members and construction. Part 8 tests the boundary.

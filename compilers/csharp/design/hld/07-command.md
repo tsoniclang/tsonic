@@ -342,7 +342,7 @@ noEmit, moduleResolution and moduleSuffixes settings manually if absent. Map `no
 and package subpaths to installed declarations and the specified
 source fallbacks. No ambient catch-all.
 
-At package time the shared `build/editor.mjs` translates an in-memory
+At package time the shared `tools/release/src/editor.mjs` translates an in-memory
 copy of each library's `src` into `types`. Keep suffixes, re-exports,
 generic parameters, visibility and optional and rest inputs. Turn overload
 bodies into signatures first and omit origin arguments from access types.

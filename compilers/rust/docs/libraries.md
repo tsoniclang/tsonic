@@ -28,7 +28,7 @@ package supplies its own `package.json`, `tsonic.json` and `src`.
 | `@tsonic/platform-rust` | `platform:` | Tsonic declarations and the `platform_rust` crate |
 
 Use one installed instance of the runtime under `@tsonic/rust/runtime`.
-The Rust platform crate uses `src/native.rs` as its library root. The
+The Rust platform crate uses [src/native/lib.rs](../../../libs/platform/rust/src/native/lib.rs) as its library root. The
 command and its shutdown clients use these Cargo dependencies.
 
     [dependencies]
@@ -175,20 +175,17 @@ its command. Never mutate the host environment with `set_var` or
 
 ## CPU vectors, memory and pointers
 
-Use the Rust entries in the shared `libs` packages. Each package lists
-Rust in `tsonic.json` and uses `src/native.rs` as its crate root.
-Paths here are relative to the package.
+The [platform crate](../../../libs/platform/rust/Cargo.toml) owns the Rust
+sources. The three public packages expose Tsonic modules.
 
-- `@tsonic/simd` checks indexes and slice extents in `src/vector.ts`.
-  `src/vector.rs:152–258` indexes lanes in array order, selects by mask
-  and interprets gather positions as element indexes. Integer shifts
-  wrap the distance in `src/whole.rs:10`.
-- `@tsonic/memory` provides unfilled lists and arrays for Plain values.
-  `src/index.rs:9–38` initializes zero-valid storage before exposing a
-  typed value. No user allocator is an input of these two operations.
-- `@tsonic/pointers` stores the selected allocator in AllocatedList and
-  AllocatedBox. `src/index.ts:49–67` allocates before replacing a block,
-  copies only the initialized prefix and increments length after writing.
-  Lines 87–116 release the original capacity or single element through
-  that allocator. Only Heap uses the global allocation pair in
-  `src/index.rs:46–72`. Plain elements require no per-element drop.
+- [@tsonic/simd](../../../libs/packages/simd/src/index.ts) exports Vector and
+  Mask from [common:simd](../../../libs/common/src/simd.ts). Its
+  [integer operations](../../../libs/packages/simd/src/whole.ts) work on the lanes.
+- [@tsonic/memory](../../../libs/packages/memory/src/index.ts) provides
+  unfilled lists and arrays for Plain values. [common:memory](../../../libs/common/src/memory.ts)
+  declares the two operations the writer must supply. Write every element
+  before reading or exposing the storage.
+- [@tsonic/pointers](../../../libs/packages/pointers/src/index.ts) exports
+  AllocatedList and AllocatedBox from [common:pointers](../../../libs/common/src/pointers.ts).
+  Both keep the selected allocator for release. Heap uses the
+  [Rust pointer operations](../../../libs/platform/rust/src/native/pointers.rs).

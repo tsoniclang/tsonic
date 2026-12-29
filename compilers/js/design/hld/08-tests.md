@@ -2,7 +2,7 @@
 
 Check parts 1–7 and 9 against P0 and P24. Whole programs exercise the current JavaScript command and its clients.
 
-The shared `build/handbook.mjs` uses `--target=js` by default. It
+The shared `tests/handbook/handbook.mjs` uses `--target=js` by default. It
 checks printed diagnostics as well as codes on this target.
 
 ## 1. Files

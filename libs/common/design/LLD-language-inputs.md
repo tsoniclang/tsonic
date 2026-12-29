@@ -104,7 +104,7 @@ Retain the declared element bounds and the individual access contracts.
 
 ### Text bindings and nullable results
 
-The four Rust text bindings in platform-rust/src/text.ts run on any
+The four Rust text bindings in libs/platform/rust/src/text.ts run on any
 thread without reentry. They retain no inputs. Under the language text
 size limit, unitLength and scalarAt cannot fail. At a non-boundary
 scalarAt returns null. Keep the failure paths of sliceUnits and

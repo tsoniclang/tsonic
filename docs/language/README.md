@@ -1,6 +1,6 @@
 # Tsonic: current design
 
-Tsonic is a strict language in the syntax of TypeScript. One frontend decides what a program means. Its result is a checked program: closed functions with typed operations, in which every selection, conversion, copy, move and release is explicit. A backend turns this program into code for one target and decides nothing about the language. The target repositories are `tsonic-js` for JavaScript, `tsonic-mojo` for Mojo, `tsonic-csharp` for C# and `tsonic-rust` for Rust.
+Tsonic is a strict language in the syntax of TypeScript. One frontend decides what a program means. Its result is a checked program: closed functions with typed operations, in which every selection, conversion, copy, move and release is explicit. A backend turns this program into code for one target and decides nothing about the language. The [compilers](../../compilers/) directory contains the shared frontend and the JavaScript, Mojo, C# and Rust backends.
 
 ## One place for each statement
 
@@ -11,7 +11,7 @@ These pages specify the language. The [shared design](../../compilers/shared/des
 | rules of the language | here | |
 | shared compiler | `compilers/shared/design` | repeat a language rule |
 | what only one target decides: forms of values, output, reading its libraries | `compilers/<target>/design` for the target | repeat a rule from here. It refers to it. |
-| what one of our libraries offers | the repository of the library | |
+| what one of our libraries offers | the package under [libs](../../libs/) | |
 | explanation with examples, for users | the [handbook](../handbook/README.md), the [guides](../README.md) and the website | state a rule that is not here |
 
 A statement stands on one page, and other pages refer to it. If two pages differ, the page that owns the subject is right and the other one is corrected.

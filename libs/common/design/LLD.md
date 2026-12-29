@@ -687,7 +687,7 @@ unexpected exports.
 Use the operation field in common/contracts/gpu.json. Device count is
 requested on mojo and js. Only mojo has a device, so all other device
 operations are requested there. The JS package provides its zero count
-directly in platform-js/src/gpu.ts. It has the private platform: prefix,
+directly in libs/platform/js/src/gpu.ts. It has the private platform: prefix,
 only the js target, the common version and no dependencies. The JSON,
 memory and SIMD entries use ordinary language operations on JS. No
 dummy supplier or kernel execution path is required. Check included

@@ -86,7 +86,7 @@ For a new decision of the design this means:
 
 `tsonic build` writes the target files without generating a platform project or manifest, prints the next command as text and stops. The user initializes the platform project, installs and restores dependencies, and invokes the platform tools to compile, bundle, publish and run. Tsonic starts none of those steps and forwards no options. Platform settings belong to the platform manifest. Reading imported types may require `mojo doc`, locked offline `cargo metadata` or `rustdoc`. C# reads existing assembly metadata.
 
-The shared compiler lives in `tsonic`. The four target compilers live in `tsonic-js`, `tsonic-csharp`, `tsonic-rust` and `tsonic-mojo`. All libraries live in `libs`, including the common runtime source. Repository names do not determine package identity.
+The shared compiler lives in `compilers/shared`. The four target compilers live in `compilers/js`, `compilers/csharp`, `compilers/rust` and `compilers/mojo`. All libraries live in `libs`, including the common runtime source. Repository names do not determine package identity.
 
 All Tsonic packages come through npm. Platform package managers supply platform libraries. A program can import an installed package by name or an ordinary native source file by its explicit relative path. Both use the same target reader. The backend reads its types and describes the declarations that have a form in Tsonic. Using a declaration that has no such form gives `LINK10` at the use, with the reason. A small [native file](../../../docs/handbook/modules/native-files.md) can wrap such an operation.
 
@@ -182,14 +182,14 @@ private helpers and re-exports.
 | project | input inventory, limits, collecting, the answers of a target | - |
 | public | rows of the result for a caller in JavaScript | kind of result |
 
-Beside `src`, in the same repository:
+The [source tree](../../../docs/architecture/structure.md) also includes these directories.
 
 | Folder | Owns | Must not |
 | --- | --- | --- |
-| command | the command line of every backend, written in Tsonic: `tsonic.json`, files of a target, installed packages, the loop of collecting | use anything but our libraries `node:` and `js:`; be imported by `src` |
-| launcher | the npm package `tsonic`, which starts `tsonic-js build` for `tsonic js build` ([files](../test/architecture/coverage.json)) | contain a compiler, read settings, have dependencies |
-| bootstrap, scripts | building the frontend with the released compiler, and exporting it for the build of a backend ([files](../test/architecture/coverage.json)) | be imported by `src` or `command` |
-| test | Tests for every module in the [module map](hld/modules.md). Modules may share a test folder. `architecture` checks section 10, `model` holds data for several stages, `fixtures` and `owners` supply shared test inputs, and `cases` holds [whole programs](../test/architecture/target-reads.mjs). | know a backend, except where a command gets one as an input |
+| `cli/command/src` | the command line of every backend, written in Tsonic: `tsonic.json`, files of a target, installed packages, the loop of collecting | use anything but our libraries `node:` and `js:`; be imported by `src` |
+| `cli/launcher` | the npm package `tsonic`, which starts `tsonic-js build` for `tsonic build js` ([files](../test/architecture/coverage.json)) | contain a compiler, read settings, have dependencies |
+| `compilers/shared/bootstrap`, `compilers/shared/scripts` | building the frontend with the released compiler, and exporting it for the build of a backend ([files](../test/architecture/coverage.json)) | be imported by `src` or `command` |
+| `compilers/shared/test` | Tests for every module in the [module map](hld/modules.md). Modules may share a test folder. `architecture` checks section 10, `model` holds data for several stages, `fixtures` and `owners` supply shared test inputs, and `cases` holds [whole programs](../test/cases/corpus/). | know a backend, except where a command gets one as an input |
 
 `flow` is the one implementation of facts over control: `Facts<K, V>` with fork, join, loop round, collected exits and undo. Narrowing in typing, every rule in verify and the answers of tests in instances use it with their own `V`. Nobody writes a second join.
 
@@ -396,7 +396,7 @@ An operation’s `Origin` names its syntax node and role. The body containing th
 
 ## 9. Backends
 
-Each backend has its own repository and native executable. The public
+Each backend has its own directory and native executable. The public
 [`tsonic` script](../../../cli/command/design/21-command.md#12-installation-with-npm) starts the selected
 compiler, or the configured compilers in project order. The [compiler build](../../../docs/guide/rebuild.md)
 is independent of the language of the generated files. All use the same frontend and [command](../../../cli/command/design/21-command.md). The backend reads [`Program`](lld/program/rows/program.ts) and uses the general data structures of `base`. Decisions that are the same on every target belong to the shared compiler.
