@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 
 // Execute proof blocks, including the write action on each actual route.
 // A failed end selects another route and can leave its write still pending.
-export function verifiedStores(api, code, names, literal, inputs, env) {
+export function verifiedStores(api, code, literal, inputs, env) {
     const { body, facts } = code;
     const rows = body.rows;
     const positions = run => rows.pool.positions.rows.slice(run.first, run.first + run.count);
@@ -70,7 +70,7 @@ export function verifiedStores(api, code, names, literal, inputs, env) {
     function call(target, values) {
         const kind = api.variantTarget(target);
         if (kind === "Instance") {
-            return env.invoke(names[target.value.position], values);
+            return env.invoke(target.value, values);
         }
         assert.equal(kind, "MachineTarget");
         const { action } = target.value.operation.value;

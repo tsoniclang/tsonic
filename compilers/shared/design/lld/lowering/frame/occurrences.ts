@@ -70,6 +70,16 @@ export class Occurrences {
         design();
     }
 
+    /** [lld] Count completed inputs still belonging to the innermost evaluation. */
+    remaining(): uint32 {
+        design();
+    }
+
+    /** [lld] Form an evaluation statement from the non-returning loop test, without a decision. */
+    testEffect(this: mut<Occurrences>, builder: mut<Builder>, origin: Origin): void {
+        design();
+    }
+
     /** [lld]
      * Read the decision reserved on the next completed test before consuming it.
      * Preserve that point through both arms. Reject a child without a decision.

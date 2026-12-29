@@ -72,6 +72,9 @@ export function arrowsOf(rows: TypedRows, first: uint32): Arrows {
  * order and enter its body without an additional fallthrough path.
  * A conditional chain stays a Branch.
  * Keep initializer, test position, step and destinations on each loop.
+ * A non-returning test runs as an evaluation at its original position.
+ * It replaces both successors of a branch, the body of a pre-test loop
+ * or the decision after a post-test loop body. No choice follows it.
  * A protected region includes its handler binding, finalizer and after point.
  * Record Protect at Enter of that region, before any child runs. Its
  * Complete point is the continuation after the handler and finalizer.
@@ -79,10 +82,10 @@ export function arrowsOf(rows: TypedRows, first: uint32): Arrows {
  * The exit operation and payload take share one Leave. Await and Yield
  * link to the suspension point of the very Wait or Offer that owns them.
  * A never-returning payload has a child but no successful exit operation.
- * Before returning a group with a switch key or guard, supply one
+ * Before returning a group with a loop test, switch key or guard, supply one
  * ScalarConstant of boolean type and value false in this group's constant
  * range. Reuse the first such literal there or append it once, including
- * for switches in nested arrows. The same rule applies to operand groups.
+ * for predicates in nested arrows. The same rule applies to operand groups.
  * Formation cannot know which tests will retain effects after substitution.
  * Specialization uses this ConstantId for Prefix(effects, false) when a
  * reached test folds to false but its required effects must still run.

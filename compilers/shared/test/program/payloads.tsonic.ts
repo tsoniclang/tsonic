@@ -1,5 +1,5 @@
 import { Id } from "../../src/base/identity/id.js";
-import { Call, Conditional, Element, Literal, Projection } from "../../src/core/bodies/expressions.js";
+import { Call, Conditional, Element, Literal, Prefix, Projection } from "../../src/core/bodies/expressions.js";
 import { TextConstant } from "../../src/core/storage/constant.js";
 import type { Invocation } from "../../src/program/targets/control/bodies.js";
 import type { Use } from "../../src/program/targets/control/events.js";
@@ -313,4 +313,31 @@ export function projectedChoice(program: Program, owner: BodyStamp): boolean {
         }
     }
     return false;
+}
+
+export function interruptedInputs(program: Program, owner: BodyStamp): string {
+    const facts = select(program);
+    const view = new Observations(program, facts, facts.bodies.instance(program.entry(0).instance), new Host(), owner);
+    const tree = view.code.body.structure();
+    let trace = createText();
+    for (let i: uint32 = 0; i < rowCount(tree.expressions); i += 1) {
+        const row = rowAt(tree.expressions, i);
+        if (is<Call<Child, Target>>(row.kind)) {
+            appendText(trace, "call ");
+        } else if (is<Prefix<Child>>(row.kind)) {
+            for (let j: uint32 = 0; j < rowCount(row.kind.effects); j += 1) {
+                const value = rowAt(tree.expressions, rowAt(row.kind.effects, j).expression.position);
+                if (!is<Call<Child, Target>>(value.kind)) {
+                    return "wrong effect";
+                }
+                appendText(trace, "effect ");
+            }
+            const last = rowAt(tree.expressions, row.kind.result.expression.position);
+            if (!is<Call<Child, Target>>(last.kind)) {
+                return "wrong result";
+            }
+            appendText(trace, "stop ");
+        }
+    }
+    return finishText(trace);
 }
