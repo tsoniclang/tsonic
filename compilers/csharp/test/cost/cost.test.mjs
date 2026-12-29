@@ -1,8 +1,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { copyFileSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { temporaryDirectory } from "../support/temporary.mjs";
 import { join, resolve } from "node:path";
 import { application, moduleSource } from "../support/project.mjs";
 import { host } from "../../build/command-package.mjs";
@@ -67,7 +67,7 @@ ${body}
 for (const group of Object.keys(groups)) {
     test("cost relative to handwritten C# for " + group, () => {
         const dir = join(import.meta.dirname, group);
-        const cwd = mkdtempSync(join(tmpdir(), "csharp-cost-"));
+        const cwd = temporaryDirectory("csharp-cost-");
         const shared = join(host, "../../tests/cost");
         const imports = group === "waits" ? 'import { Sequence, AsyncSequence } from "lang:sequences";\n' : "";
         const source = imports + read(join(shared, group + ".ts"));

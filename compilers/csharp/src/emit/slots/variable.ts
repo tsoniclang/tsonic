@@ -75,10 +75,11 @@ export class ListInputs {
         }
         const item = type.viewItem;
         const read = this.reads.contains(group);
-        const range = read && needs.readProjection;
+        // The final body, including its frame and callers, decides whether
+        // the slice can become a call-bounded span in ordinary().
         const name = grows ? `global::System.Collections.Generic.List<${item}>` : `${item}[]`;
-        let result = new Type(range ? `Slice<${item}>` : read ? `global::System.ReadOnlySpan<${item}>` : name);
-        result.listForm = range ? "slice" : read ? "read" : grows ? "list" : "array";
+        let result = new Type(read ? `Slice<${item}>` : name);
+        result.listForm = read ? "slice" : grows ? "list" : "array";
         result.viewItem = item;
         result.view = read && is<InputSlot>(slot.role);
         result.block = !read;

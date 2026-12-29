@@ -8,20 +8,12 @@ import { joined } from "./build.mjs";
 const root = new URL("../../", import.meta.url);
 const runtime = process.env.TSONIC_CSHARP_RUNTIME ?? fileURLToPath(new URL("runtime/", root));
 // The host and the target share the same Program implementation.
-const { addFrame, addExecutor } = await import(
+const { withCaseDriver, caseFrame } = await import(
     new URL("../test/program/entry/executor.mjs", import.meta.resolve("@tsonic/host/build"))
 );
 
 export async function caseEngine() {
-    const api = await engine();
-    return {
-        ...api,
-        checkSource(project) {
-            addFrame(api, project);
-            addExecutor(api, project);
-            return api.checkSource(project);
-        },
-    };
+    return withCaseDriver(await engine(), caseFrame);
 }
 
 export async function engine() {
@@ -75,6 +67,10 @@ export function adapter(api) {
         }
         for (const site of api.externals(program)) {
             const { id, instance, source, constructs } = site;
+            if (instance === "driver" && source === "frame.ts") {
+                api.supplySerialSource(program, options, id, "CaseFrames", site.name);
+                continue;
+            }
             const described = id.startsWith("boundary#");
             const authored =
                 instance === "app" && (source === "boundary" || (source === "turn" && site.name === "later"));

@@ -5,7 +5,7 @@
   ],
   "files": {
     "main.ts": "function spin(): int32 {\n    let n: int32 = 0;\n    while (true) { n = 1 - n; }\n    return n;\n}\nexport function main(): void { const x = comptime(spin()); }\n",
-    "tsonic.json": "{\"main\":\"main.ts\",\"targets\":{\"js\":{}},\"source\":\".\",\"output\":\"out\"}"
+    "tsonic.json": "{\"main\":\"main.ts\",\"targets\":{\"js\":{}},\"source\":\".\",\"output\":\"out\",\"autoImport\":[\"lang:all\"]}"
   },
   "runs": [],
   "expected": {

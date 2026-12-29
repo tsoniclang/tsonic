@@ -22,6 +22,7 @@ Generated program files are output. Splitting those follows part 1.
 * `support/` holds shared builders, the adapter, external caller and boundary fixtures.
 
 Release temporary test directories at test exit, including on failure.
+Read linked shared, command and library documentation to check local paths and anchors.
 
 Only the complete run invokes `npm run test:self` for `test/self/self.test.mjs`.
 With `TSONIC_SELF=1`, pass the JavaScript-hosted command (`TSONIC_CSHARP_COMMAND`)

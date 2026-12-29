@@ -51,9 +51,11 @@ Never move the saved extent through a label or a cleanup.
 
 A scalar optional local in a task may use Nullable if all touched
 positions accept it, including its frame slot. Keep external signatures,
-wait outputs, kept places and escaping aggregate representations intact.
+wait and cursor outputs, kept places and escaping aggregate representations intact.
 A private direct-only synchronous entry may take a read span when all
-its uses fit the ordinary call-bounded proof. A direct call may consume
+its uses fit the ordinary call-bounded proof. Keep a managed slice until
+that proof, including for a read before the first suspension of a heap frame.
+A direct call may consume
 a scalar snapshot alongside literal operands. Preserve genuine callee
 and argument side effects. Use the local runtime name resolver for
 small float rounding and binding release actions. Map projected reads,

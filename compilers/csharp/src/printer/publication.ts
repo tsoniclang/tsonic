@@ -1,4 +1,3 @@
-import { admission } from "./runtime/frame.js";
 import type { Symbols } from "./types.js";
 import type { Notices } from "./attribute.js";
 import { typeName } from "./types.js";
@@ -198,7 +197,7 @@ function method(symbols: Symbols, output: mut<Output>, row: Publication, index: 
     const transfer = row.result.handleId !== null;
     if (row.result.needsFrame) {
         output.calls.push(
-            `            global::System.Action<global::Tsonic.Runtime.Root, bool> admit = ${admission(symbols)};`,
+            `            global::System.Action<global::Tsonic.Runtime.Root, bool> admit = ${symbols.admission()};`,
         );
     }
     const exported = transfer
@@ -207,7 +206,7 @@ function method(symbols: Symbols, output: mut<Output>, row: Publication, index: 
     const empty = row.result.native === "void";
     if (row.waits) {
         const method = empty ? "Publish" : `Publish<${row.result.native}>`;
-        const admit = row.result.needsFrame ? "admit" : admission(symbols);
+        const admit = row.result.needsFrame ? "admit" : symbols.admission();
         const capture = row.result.needsFrame ? "" : "static ";
         const task = `${call}.${method}(${admit}, ${capture}result => ${exported}${transfer ? ", true" : ""})`;
         if (!plan.waits) {

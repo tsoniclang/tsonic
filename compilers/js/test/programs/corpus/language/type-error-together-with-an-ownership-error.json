@@ -5,7 +5,7 @@
   ],
   "files": {
     "main.ts": "class Token {\n    n: int32;\n    constructor(n: int32) { this.n = n; }\n    @drop end(this: mut<Token>): void {}\n}\nfunction take(token: owned<Token>): void {}\nexport function main(): void {\n    const token = new Token(1);\n    take(move(token));\n    take(move(token));\n    const wrong: int32 = \"text\";\n}\n",
-    "tsonic.json": "{\"main\":\"main.ts\",\"targets\":{\"js\":{}},\"source\":\".\",\"output\":\"out\"}"
+    "tsonic.json": "{\"main\":\"main.ts\",\"targets\":{\"js\":{}},\"source\":\".\",\"output\":\"out\",\"autoImport\":[\"lang:all\"]}"
   },
   "runs": [],
   "expected": {

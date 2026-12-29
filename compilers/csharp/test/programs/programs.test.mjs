@@ -1,13 +1,13 @@
 import { application, moduleSource } from "../support/project.mjs";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { temporaryDirectory } from "../support/temporary.mjs";
 import { join, resolve } from "node:path";
 import test from "node:test";
 
 test("compile and run a scalar call and branch from another directory", () => {
-    const root = mkdtempSync(join(tmpdir(), "csharp project "));
+    const root = temporaryDirectory("csharp project ");
     const cwd = join(root, "app");
     mkdirSync(join(cwd, "src"), { recursive: true });
     application(cwd);
@@ -40,7 +40,7 @@ export function main(): void {
 });
 
 test("a record is passed by value with its fields in checked layout order", () => {
-    const cwd = mkdtempSync(join(tmpdir(), "csharp record "));
+    const cwd = temporaryDirectory("csharp record ");
     mkdirSync(join(cwd, "src"));
     application(cwd);
     writeFileSync(join(cwd, "tsonic.json"), JSON.stringify({ main: "src/main.ts", targets: ["csharp"] }));
@@ -61,7 +61,7 @@ export function main(): void {
 });
 
 test("checked arithmetic follows the handler and the finalizer can replace a result", () => {
-    const cwd = mkdtempSync(join(tmpdir(), "csharp control "));
+    const cwd = temporaryDirectory("csharp control ");
     mkdirSync(join(cwd, "src"));
     application(cwd);
     writeFileSync(join(cwd, "tsonic.json"), JSON.stringify({ main: "src/main.ts", targets: ["csharp"] }));
@@ -91,7 +91,7 @@ export function main(): void {
 });
 
 test("a constructor, a local loan and a move preserve native identity and contents", () => {
-    const cwd = mkdtempSync(join(tmpdir(), "csharp owner "));
+    const cwd = temporaryDirectory("csharp owner ");
     mkdirSync(join(cwd, "src"));
     application(cwd);
     writeFileSync(join(cwd, "tsonic.json"), JSON.stringify({ main: "src/main.ts", targets: ["csharp"] }));
@@ -121,7 +121,7 @@ export function main(): void {
 });
 
 test("a user hook receives the original storage on ordinary and exceptional exits", () => {
-    const cwd = mkdtempSync(join(tmpdir(), "csharp hook "));
+    const cwd = temporaryDirectory("csharp hook ");
     mkdirSync(join(cwd, "src"));
     application(cwd);
     writeFileSync(join(cwd, "tsonic.json"), JSON.stringify({ main: "src/main.ts", targets: ["csharp"] }));
@@ -149,7 +149,7 @@ export function main(): void {
 });
 
 test("zero in an optional integer remains distinct from absence", () => {
-    const cwd = mkdtempSync(join(tmpdir(), "csharp union "));
+    const cwd = temporaryDirectory("csharp union ");
     mkdirSync(join(cwd, "src"));
     application(cwd);
     writeFileSync(join(cwd, "tsonic.json"), JSON.stringify({ main: "src/main.ts", targets: ["csharp"] }));
@@ -173,7 +173,7 @@ export function main(): void {
 });
 
 test("list mutation and lending use the same storage", () => {
-    const cwd = mkdtempSync(join(tmpdir(), "csharp list "));
+    const cwd = temporaryDirectory("csharp list ");
     mkdirSync(join(cwd, "src"));
     application(cwd);
     writeFileSync(join(cwd, "tsonic.json"), JSON.stringify({ main: "src/main.ts", targets: ["csharp"] }));
@@ -195,7 +195,7 @@ test("list mutation and lending use the same storage", () => {
 });
 
 test("a copied text keeps its prefix as another owner grows", () => {
-    const cwd = mkdtempSync(join(tmpdir(), "csharp text "));
+    const cwd = temporaryDirectory("csharp text ");
     mkdirSync(join(cwd, "src"));
     application(cwd);
     writeFileSync(join(cwd, "tsonic.json"), JSON.stringify({ main: "src/main.ts", targets: ["csharp"] }));
@@ -214,7 +214,7 @@ test("a copied text keeps its prefix as another owner grows", () => {
 });
 
 test("spread, pop, skipped elements and a short rest", () => {
-    const cwd = mkdtempSync(join(tmpdir(), "csharp rest "));
+    const cwd = temporaryDirectory("csharp rest ");
     mkdirSync(join(cwd, "src"));
     application(cwd);
     writeFileSync(join(cwd, "tsonic.json"), JSON.stringify({ main: "src/main.ts", targets: ["csharp"] }));
@@ -234,7 +234,7 @@ test("spread, pop, skipped elements and a short rest", () => {
 });
 
 test("positions, scalar decoding and UTF-8 through optional values", () => {
-    const cwd = mkdtempSync(join(tmpdir(), "csharp positions "));
+    const cwd = temporaryDirectory("csharp positions ");
     mkdirSync(join(cwd, "src"));
     application(cwd);
     writeFileSync(join(cwd, "tsonic.json"), JSON.stringify({ main: "src/main.ts", targets: ["csharp"] }));
@@ -262,7 +262,7 @@ test("positions, scalar decoding and UTF-8 through optional values", () => {
 });
 
 test("text list range copies survive shrinking and moving the source", () => {
-    const cwd = mkdtempSync(join(tmpdir(), "csharp split "));
+    const cwd = temporaryDirectory("csharp split ");
     mkdirSync(join(cwd, "src"));
     application(cwd);
     writeFileSync(join(cwd, "tsonic.json"), JSON.stringify({ main: "src/main.ts", targets: ["csharp"] }));
@@ -283,7 +283,7 @@ test("text list range copies survive shrinking and moving the source", () => {
 });
 
 test("dynamic errors freeze a message that can be read twice", () => {
-    const cwd = mkdtempSync(join(tmpdir(), "csharp error "));
+    const cwd = temporaryDirectory("csharp error ");
     mkdirSync(join(cwd, "src"));
     application(cwd);
     writeFileSync(join(cwd, "tsonic.json"), JSON.stringify({ main: "src/main.ts", targets: ["csharp"] }));
@@ -306,7 +306,7 @@ export function main(): void {
 });
 
 test("a weak upgrade holds the original payload and a guard releases its lock", () => {
-    const cwd = mkdtempSync(join(tmpdir(), "csharp sharing "));
+    const cwd = temporaryDirectory("csharp sharing ");
     mkdirSync(join(cwd, "src"));
     application(cwd);
     writeFileSync(join(cwd, "tsonic.json"), JSON.stringify({ main: "src/main.ts", targets: ["csharp"] }));
@@ -338,7 +338,7 @@ export function main(): void {
 });
 
 test("map replacement transfers optional text owners through clear", () => {
-    const cwd = mkdtempSync(join(tmpdir(), "csharp map "));
+    const cwd = temporaryDirectory("csharp map ");
     mkdirSync(join(cwd, "src"));
     application(cwd);
     writeFileSync(join(cwd, "tsonic.json"), JSON.stringify({ main: "src/main.ts", targets: ["csharp"] }));
@@ -362,7 +362,7 @@ export function main(): void {
 });
 
 test("named function values use the chosen implementation and pass inputs once", () => {
-    const cwd = mkdtempSync(join(tmpdir(), "csharp functions "));
+    const cwd = temporaryDirectory("csharp functions ");
     mkdirSync(join(cwd, "src"));
     application(cwd);
     writeFileSync(join(cwd, "tsonic.json"), JSON.stringify({ main: "src/main.ts", targets: ["csharp"] }));
@@ -385,7 +385,7 @@ export function main(): void {
 });
 
 test("a local arrow borrows its variable and an escaping arrow keeps its own copy", () => {
-    const cwd = mkdtempSync(join(tmpdir(), "csharp captures "));
+    const cwd = temporaryDirectory("csharp captures ");
     mkdirSync(join(cwd, "src"));
     application(cwd);
     writeFileSync(join(cwd, "tsonic.json"), JSON.stringify({ main: "src/main.ts", targets: ["csharp"] }));
@@ -411,7 +411,7 @@ export function main(): void {
 });
 
 test("one interface call site uses two concrete deliveries", () => {
-    const cwd = mkdtempSync(join(tmpdir(), "csharp deliveries "));
+    const cwd = temporaryDirectory("csharp deliveries ");
     mkdirSync(join(cwd, "src"));
     application(cwd);
     writeFileSync(join(cwd, "tsonic.json"), JSON.stringify({ main: "src/main.ts", targets: ["csharp"] }));
@@ -441,7 +441,7 @@ export function main(): void {
 });
 
 test("constant projections preserve sparse changes and zero rows are independent", () => {
-    const cwd = mkdtempSync(join(tmpdir(), "csharp constants "));
+    const cwd = temporaryDirectory("csharp constants ");
     mkdirSync(join(cwd, "src"));
     application(cwd);
     writeFileSync(join(cwd, "tsonic.json"), JSON.stringify({ main: "src/main.ts", targets: ["csharp"] }));
@@ -467,7 +467,7 @@ export function main(): void {
 });
 
 test("a checked read retains the original failure site and loads only once", () => {
-    const cwd = mkdtempSync(join(tmpdir(), "csharp read "));
+    const cwd = temporaryDirectory("csharp read ");
     mkdirSync(join(cwd, "src"));
     application(cwd);
     writeFileSync(join(cwd, "tsonic.json"), JSON.stringify({ main: "src/main.ts", targets: ["csharp"] }));
@@ -496,7 +496,7 @@ export function main(): void {
 });
 
 test("lists retain record text and release shared handles once", () => {
-    const cwd = mkdtempSync(join(tmpdir(), "csharp records "));
+    const cwd = temporaryDirectory("csharp records ");
     mkdirSync(join(cwd, "src"));
     application(cwd);
     writeFileSync(join(cwd, "tsonic.json"), JSON.stringify({ main: "src/main.ts", targets: ["csharp"] }));
@@ -522,7 +522,7 @@ export function main(): void {
 });
 
 test("read union loans retain the original member through widening and common fields", () => {
-    const cwd = mkdtempSync(join(tmpdir(), "csharp loans "));
+    const cwd = temporaryDirectory("csharp loans ");
     mkdirSync(join(cwd, "src"));
     application(cwd);
     writeFileSync(join(cwd, "tsonic.json"), JSON.stringify({ main: "src/main.ts", targets: ["csharp"] }));
@@ -544,7 +544,7 @@ export function main(): void {
 });
 
 test("retained union conversions move a single active payload and map misses supply null", () => {
-    const cwd = mkdtempSync(join(tmpdir(), "csharp retained "));
+    const cwd = temporaryDirectory("csharp retained ");
     mkdirSync(join(cwd, "src"));
     application(cwd);
     writeFileSync(join(cwd, "tsonic.json"), JSON.stringify({ main: "src/main.ts", targets: ["csharp"] }));
@@ -572,7 +572,7 @@ export function main(): void {
 });
 
 test("return storage survives a finalizer and a replacement return takes precedence", () => {
-    const cwd = mkdtempSync(join(tmpdir(), "csharp pending "));
+    const cwd = temporaryDirectory("csharp pending ");
     mkdirSync(join(cwd, "src"));
     application(cwd);
     writeFileSync(join(cwd, "tsonic.json"), JSON.stringify({ main: "src/main.ts", targets: ["csharp"] }));
@@ -592,7 +592,7 @@ export function main(): void {
 });
 
 test("fixed scalar storage uses the inclusive byte limit and a zero marker", () => {
-    const cwd = mkdtempSync(join(tmpdir(), "fixed storage "));
+    const cwd = temporaryDirectory("fixed storage ");
     mkdirSync(join(cwd, "src"));
     application(cwd);
     writeFileSync(join(cwd, "tsonic.json"), JSON.stringify({ main: "src/main.ts", targets: ["csharp"] }));
@@ -620,7 +620,7 @@ test("fixed scalar storage uses the inclusive byte limit and a zero marker", () 
 });
 
 test("generated loops and cleanup build without warnings in a strict project", () => {
-    const cwd = mkdtempSync(join(tmpdir(), "clean control flow "));
+    const cwd = temporaryDirectory("clean control flow ");
     mkdirSync(join(cwd, "src"));
     application(cwd);
     writeFileSync(join(cwd, "tsonic.json"), JSON.stringify({ main: "src/main.ts", targets: ["csharp"] }));
@@ -651,7 +651,7 @@ export function main(): void {
 });
 
 test("nested local iteration returns early and break propagates generator cleanup failure", () => {
-    const cwd = mkdtempSync(join(tmpdir(), "nested iteration "));
+    const cwd = temporaryDirectory("nested iteration ");
     mkdirSync(join(cwd, "src"));
     application(cwd);
     writeFileSync(join(cwd, "tsonic.json"), JSON.stringify({ main: "src/main.ts", targets: ["csharp"] }));
@@ -682,7 +682,7 @@ export function main(): void {
 });
 
 test("right shifts distinguish signed and logical modes at the selected width", () => {
-    const cwd = mkdtempSync(join(tmpdir(), "csharp right shifts "));
+    const cwd = temporaryDirectory("csharp right shifts ");
     mkdirSync(join(cwd, "src"));
     application(cwd);
     writeFileSync(join(cwd, "tsonic.json"), JSON.stringify({ main: "src/main.ts", targets: ["csharp"] }));

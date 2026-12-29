@@ -63,7 +63,10 @@ export class Growth implements ImplicitlyCopyable {
     readonly fails: boolean;
     readonly executor: boolean;
 
-    constructor(routine: RoutineName, fails: boolean, executor: boolean) {
+    readonly contract: boolean;
+
+    constructor(routine: RoutineName, fails: boolean, executor: boolean, contract: boolean) {
+        this.contract = contract;
         this.routine = routine;
         this.fails = fails;
         this.executor = executor;

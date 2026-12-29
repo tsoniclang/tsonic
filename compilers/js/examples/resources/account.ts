@@ -1,3 +1,4 @@
+import { Mutex } from "common:mutex";
 class Account {
     balance: int64;
 
@@ -19,11 +20,11 @@ function withdraw(account: mut<Account>, amount: int64): boolean {
 }
 
 export function pay(account: Mutex<Account>, amount: int64): boolean {
-    using guard = account.lock();
+    let guard = account.lock();
     return withdraw(guard.value, amount);
 }
 
 export function available(account: Mutex<Account>): int64 {
-    using guard = account.lock();
+    let guard = account.lock();
     return guard.value.balance;
 }

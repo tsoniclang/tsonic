@@ -1,3 +1,4 @@
+import type { DriverCalls } from "./driver.js";
 import { Uint32Vector } from "@base/identity/uint32-vector";
 import { Usage } from "./usage.js";
 import { PairIndex } from "@base/identity/pair-index";
@@ -59,6 +60,8 @@ import type { Parameter, Type } from "./type.js";
 
 // One output module. Its items are printed in the order in which they were added.
 export class Tree {
+    driver: DriverCalls | null;
+    installed: boolean;
     unicodeModule: boolean;
     usesAlloc: boolean;
     usage: Usage;
@@ -271,19 +274,25 @@ export class Tree {
     // Repeated copies of the same leading store in finalizer routes are a
     // single initialization when they are the only writes to the binding.
     private routes(this: mut<Tree>, row: Cases): void {
+        let places = new PairIndex();
         let target: Id<Binding> | null = null;
         for (let i: uint32 = 0; i < row.arms.count; i += 1) {
             const arm = this.statement(row.arms, i);
             if (!is<Resume>(arm) || arm.body.count === 0) {
                 return;
             }
-            const name = this.storeName(this.statement(arm.body, 0));
+            const first = this.statement(arm.body, 0);
+            if (!is<Store>(first)) {
+                return;
+            }
+            places.insert(first.place.position, 0, 1);
+            const name = this.storeName(first);
             if (name === null || (target !== null && name.position !== target.position)) {
                 return;
             }
             target = name;
         }
-        if (target !== null && this.placeWrites.at(target.position) === row.arms.count) {
+        if (target !== null && this.placeWrites.at(target.position) === places.count()) {
             this.placeWrites.replace(target.position, 1);
         }
     }
@@ -532,6 +541,8 @@ export class Tree {
     }
 
     constructor() {
+        this.driver = null;
+        this.installed = false;
         this.unicodeModule = false;
         this.usesAlloc = false;
         this.usage = new Usage();

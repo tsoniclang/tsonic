@@ -1,5 +1,4 @@
 import { withCaller } from "./runtime/executor.js";
-import { admission } from "./runtime/frame.js";
 import { retainedPlace } from "./loan.js";
 import type { Routine } from "../tree/routine.js";
 import { Aggregate, DefaultValue, MachineUnit } from "../tree/expression.js";
@@ -95,7 +94,20 @@ export const leaveWait = "} finally { if (!wasInterrupted && Interrupted) {";
 
 function suspension(symbols: Symbols, value: Background | Wait): string {
     if (is<Background>(value)) {
-        return `${symbols.slots[value.task]}.Background(${admission(symbols)});`;
+        const root = symbols.root;
+        if (root === null || root.report === null) {
+            throw new Error("Missing selected background report");
+        }
+        const report = root.report;
+        const failure = symbols.taskFailure;
+        const args = withCaller(
+            symbols.executor.methods.contains(report),
+            `${symbols.support("ErrorValue")}.Hold(${failure}), true`,
+        );
+        return (
+            `try { ${symbols.slots[value.task]}.Background(${symbols.admission()}); } ` +
+            `catch (${symbols.support("Fault")} ${failure}) { M0.${symbols.method(report)}(${args}); }`
+        );
     }
     if (is<Wait>(value)) {
         const call = `await ${symbols.slots[value.task]}.Wait(this)`;

@@ -129,7 +129,7 @@ export class CSharp implements Target {
         const targets =
             raw.files.len() !== 0 || extra.len() !== 0 || options.names.images.len() !== 0 || digest !== null;
         if (targets) {
-            imageTargets(options.names.images, digest, raw, extra, plan, output);
+            output.text("Tsonic.targets", imageTargets(options.names.images, digest, raw, extra, plan));
         }
         write(project, this.references, output, targets ? join(plan.output, "Tsonic.targets") : null);
     }

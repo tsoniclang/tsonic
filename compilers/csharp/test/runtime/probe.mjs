@@ -1,10 +1,10 @@
 import { execFileSync } from "node:child_process";
-import { readFileSync, mkdtempSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { readFileSync, writeFileSync } from "node:fs";
+import { temporaryDirectory } from "../support/temporary.mjs";
 import { basename, isAbsolute, join } from "node:path";
 
 export function run(files, source, replacements = {}) {
-    const cwd = mkdtempSync(join(tmpdir(), "csharp runtime "));
+    const cwd = temporaryDirectory("csharp runtime ");
     const all = new Set(files);
     if (all.has("Fault.cs")) {
         writeFileSync(

@@ -16,7 +16,11 @@ function sources(subject, ...modules) {
 // to each published convention, so callers never rely on a module ordinal.
 function client(subject, root, names, body, ...others) {
     test("example " + root, () => {
-        const { cwd, manifest } = compile(sources(subject, root, ...others), { root: root + ".ts", names });
+        const { cwd, manifest } = compile(sources(subject, root, ...others), {
+            root: root + ".ts",
+            names,
+            dependencies: { "@tsonic/common": "*" },
+        });
         assert.deepEqual(manifest.exports.map(e => e.name).sort(), [...names].sort());
         const imports = manifest.exports
             .map(({ name, module }) => "import { " + name + ' } from "./out/' + module + '";')

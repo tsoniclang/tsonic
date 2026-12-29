@@ -18,8 +18,8 @@ with `verified.at` and program runs with `program.at`. Dispatch by
 action before requesting a carrier. Compare payload-free actions and
 carrier kinds with their named constants.
 Use `layout/carrier.ts` for Storage, Interior and Atomic, `selection/machine.ts`
-for the closed C# instruction and `printer/machine.ts` for its spelling,
-`printer/indexed.ts` for list and slice actions and `printer/word.ts` for
+for the closed C# instruction and `printer/machine/machine.ts` for its spelling,
+`printer/indexed.ts` for list and slice actions and `printer/machine/word.ts` for
 atomic instructions. Read the old view on ReplaceValue, the selected
 clone on Resize and the orders on the individual atomic action. Selection
 and emission store only C# operations, physical types and local method

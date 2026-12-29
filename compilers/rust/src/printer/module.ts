@@ -1,3 +1,4 @@
+import { driverModule } from "./driver.js";
 import { walker } from "./walk.js";
 import { binding, functionSpelling, typeSpelling } from "./names.js";
 import { Error, is, type mut, type uint32 } from "@platform/core";
@@ -107,8 +108,11 @@ function routine(out: mut<Writer>, tree: Tree, row: Routine): void {
     if (row.effects.yields) {
         producer(out, tree, row);
     } else {
-        out.text(" ");
+        out.text(row.holdsExecutor ? " { let ts0_executor = &ts0_executor; " : " ");
         block(out, tree, row.body);
+        if (row.holdsExecutor) {
+            out.text(" }");
+        }
         endImplementation(out, row);
     }
     if (symbol !== null) {
@@ -251,6 +255,10 @@ export function printModule(tree: Tree, publicTypes: Tree | null): string {
     let out = new Writer();
     if (publicTypes !== null) {
         prelude(out, tree, publicTypes);
+    }
+    const calls = tree.driver;
+    if (calls !== null) {
+        driverModule(out, tree, calls);
     }
     for (let i: uint32 = 0; i < tree.items.count(); i += 1) {
         const item = tree.items.row(i);
@@ -413,7 +421,7 @@ function exported(out: mut<Writer>, tree: Tree, item: Export, name: string): voi
         out.text(" }");
     }
     if (gate.waits && site !== null) {
-        taskResult(out, gate.release, site);
+        taskResult(out, gate.release, site, false);
         out.text(" }");
         return;
     }

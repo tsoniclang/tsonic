@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { copyFileSync, mkdtempSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { copyFileSync, writeFileSync } from "node:fs";
+import { temporaryDirectory } from "../../support/temporary.mjs";
 import { basename, join } from "node:path";
 import test from "node:test";
 import { engine } from "../../support/adapter.mjs";
@@ -75,7 +75,7 @@ function execute(program, input) {
     }
     const { project, diagnostic } = api.emitCSharp(program, options);
     assert.equal(diagnostic, null);
-    const cwd = mkdtempSync(join(tmpdir(), "csharp-ticket-"));
+    const cwd = temporaryDirectory("csharp-ticket-");
     application(cwd);
     for (const { path, text } of project.files) {
         writeFileSync(join(cwd, basename(path)), text);

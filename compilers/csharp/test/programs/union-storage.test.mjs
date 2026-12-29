@@ -1,14 +1,14 @@
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { copyFileSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
+import { temporaryDirectory } from "../support/temporary.mjs";
 import { join, resolve } from "node:path";
 import test from "node:test";
 import { application } from "../support/project.mjs";
 import { host } from "../../build/command-package.mjs";
 
 function run(source, clock = false) {
-    const cwd = mkdtempSync(join(tmpdir(), "union transfer "));
+    const cwd = temporaryDirectory("union transfer ");
     mkdirSync(join(cwd, "src"));
     application(cwd);
     writeFileSync(join(cwd, "tsonic.json"), JSON.stringify({ main: "src/main.ts", targets: ["csharp"] }));
@@ -154,7 +154,7 @@ export function main(): void {
 });
 
 test("two checks on one line keep distinct source sites through cleanup and rethrow", () => {
-    const cwd = mkdtempSync(join(tmpdir(), "fault origins "));
+    const cwd = temporaryDirectory("fault origins ");
     mkdirSync(join(cwd, "src"));
     application(cwd);
     writeFileSync(join(cwd, "tsonic.json"), JSON.stringify({ main: "src/main.ts", targets: ["csharp"] }));

@@ -5,7 +5,7 @@
   ],
   "files": {
     "child.mjs": "export function init() { console.log(\"ready\"); }",
-    "foreign.ts": "import { attr, native } from \"lang:attributes\";\nattr(native({ fails: false, reenters: false, thread: \"any\", requires: \"nothing\" }));\nexport declare function init():void;\n",
+    "foreign.ts": "import { init as host_init } from \"./foreign.mjs\";\nimport { attr, native } from \"lang:attributes\";\nattr(native({ binds: host_init, fails: false, reenters: false, thread: \"any\", requires: \"nothing\" }));\nexport declare function init():void;\n",
     "main.ts": "\n        import { init } from \"./foreign.js\";\n        export function run():void { init(); }\n        export function plain():int32 { return 42; }\n",
     "provider.mjs": "export { init } from \"./child.mjs\";",
     "run1.mjs": "import \"./out/module0.mjs\";",

@@ -525,10 +525,40 @@ impl<A: Send + 'static> WakeRight<A> {
 
 // An installed application gives its checked driver these two owner-local
 // callbacks. Only a clone of the notification waker leaves the owner.
-pub type PollRoot = Box<dyn Fn() -> Result<Option<bool>, Failure>>;
-pub type EndRoot = Box<dyn Fn() -> Result<(), Failure>>;
+trait Root {
+    fn resume(&self) -> Result<Option<bool>, Failure>;
+    fn end(&self) -> Result<(), Failure>;
+}
+
+pub struct PollRoot(Rc<dyn Root>);
+pub struct EndRoot(Rc<dyn Root>);
+pub struct Deliver(Rc<Subscription>);
 pub type Stop = Box<dyn FnOnce(bool) -> Result<(), Failure>>;
-pub type Deliver = Box<dyn Fn(Option<Failure>) -> Result<(), Failure>>;
+
+impl PollRoot {
+    pub fn call(&self) -> Result<Option<bool>, Failure> { self.0.resume() }
+}
+impl EndRoot {
+    pub fn call(&self) -> Result<(), Failure> { self.0.end() }
+}
+impl Deliver {
+    pub fn call(&self, error: Option<Failure>) -> Result<(), Failure> { self.0.deliver(error) }
+}
+
+// Dropping an action releases its Rc. The frame or subscription owns cancellation.
+macro_rules! driver_end {
+    ($callback:ty) => {
+        impl crate::TryRelease for $callback {
+            fn try_release(self) -> Result<(), Failure> { Ok(()) }
+        }
+        impl<E> crate::TryReleaseWith<E> for $callback {
+            fn try_release_with(self, _: &E) -> Result<(), Failure> { Ok(()) }
+        }
+    };
+}
+driver_end!(PollRoot);
+driver_end!(EndRoot);
+driver_end!(Deliver);
 
 pub struct Rights<S = Stop> {
     stop: S,
@@ -608,6 +638,9 @@ impl<T> Slot<T> {
         }
     }
 
+}
+
+impl<T> Root for Slot<T> {
     fn resume(&self) -> Result<Option<bool>, Failure> {
         if let Some(ready) = self.outcome.take() {
             debug_assert!(self.detached.get());
@@ -662,9 +695,7 @@ impl<T: 'static> Installed<T> {
         independent: bool,
         admit: impl FnOnce(PollRoot, EndRoot, bool) -> Result<Rights<S>, Failure>,
     ) -> Result<S, Failure> {
-        let poll = self.slot.clone();
-        let end = self.slot.clone();
-        let rights = admit(Box::new(move || poll.resume()), Box::new(move || end.end()), independent)?;
+        let rights = admit(PollRoot(self.slot.clone()), EndRoot(self.slot.clone()), independent)?;
         self.slot.notify.replace(Some((rights.waker, rights.revoke)));
         Ok(rights.stop)
     }
@@ -750,8 +781,7 @@ pub fn subscription(
         result: RefCell::new(None),
         waiter: RefCell::new(None),
     });
-    let deliver = slot.clone();
-    let mut ticket = Some(install(Box::new(move |error| deliver.deliver(error)))?);
+    let mut ticket = Some(install(Deliver(slot.clone()))?);
     let waiting = poll_fn(move |cx| {
         if closing(cx) {
             slot.waiter.take();
@@ -854,15 +884,15 @@ mod installed {
 
         fn turn(&self) -> Result<bool, Failure> {
             let (poll, end) = self.frame.take().expect("scheduled turn");
-            match poll() {
-                Ok(Some(true)) => { end()?; Ok(true) }
+            match poll.call() {
+                Ok(Some(true)) => { end.call()?; Ok(true) }
                 Ok(_) => { self.frame.replace(Some((poll, end))); Ok(false) }
-                Err(error) => { end()?; Err(error) }
+                Err(error) => { end.call()?; Err(error) }
             }
         }
 
         fn finish(&self) -> Result<(), Failure> {
-            if let Some((_, end)) = self.frame.take() { end()?; }
+            if let Some((_, end)) = self.frame.take() { end.call()?; }
             Ok(())
         }
     }
@@ -922,7 +952,7 @@ mod installed {
         let queue = Queue::default();
         let task = subscription(|deliver| Ok(Box::new(move |cancel| {
             assert!(cancel);
-            deliver(None)?;
+            deliver.call(None)?;
             Err(Failure::new(crate::Text::literal("cancel"), "test"))
         }))).unwrap();
         let task = task.retain(false, |p, e, i| queue.admit(p, e, i)).unwrap();
@@ -955,8 +985,8 @@ mod installed {
         stop(false).unwrap();
         assert!(!queue.turn().unwrap());
         let complete = notification.take().unwrap();
-        complete(Some(Failure::new(crate::Text::literal("failed"), "test"))).unwrap();
-        complete(None).unwrap();
+        complete.call(Some(Failure::new(crate::Text::literal("failed"), "test"))).unwrap();
+        complete.call(None).unwrap();
         assert_eq!(queue.posts.load(SeqCst), 1);
         assert!(queue.turn().is_err());
         assert_eq!(queue.ends.load(SeqCst), 2);

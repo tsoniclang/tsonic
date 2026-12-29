@@ -47,6 +47,8 @@ function body(symbols: Symbols, lines: mut<string[]>, row: Adapter): void {
         lines.push("        if (offered) { return false; }");
         lines.push("        offered = true;");
         lines.push("        return true;");
+    } else if (row.operation === "Background") {
+        lines.push(`        return a0.Background(${symbols.admission()}).TakeStop();`);
     } else if (row.operation === "Suspend") {
         suspend(symbols, lines, row);
     } else if (row.operation === "IsLinux") {

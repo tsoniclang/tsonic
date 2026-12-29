@@ -87,7 +87,7 @@ export function pinned(out: mut<Writer>, tree: Tree, row: PinnedFrame): void {
         out.text(index);
         out.text(", ");
         expression(out, tree, future);
-        taskResult(out, row.release, null);
+        taskResult(out, row.release, null, false);
     }
     if (manual) {
         out.text(") }");

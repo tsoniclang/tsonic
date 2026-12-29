@@ -1,3 +1,4 @@
+import { PairIndex } from "@base/identity/pair-index";
 import type { Id } from "@base/identity/id";
 import { Error, is, move, type mut, type uint32 } from "@platform/core";
 import { type Uint32Vector, zeros } from "@base/identity/uint32-vector";
@@ -141,7 +142,13 @@ function fixedRoot(tree: Tree, run: Run<Expression>, i: uint32): Id<Binding> | n
     if (item === null) {
         return null;
     }
-    const owner = tree.expressions.at(item.list);
+    let owner = tree.expressions.at(item.list);
+    while (is<Element>(owner)) {
+        if (!owner.fixed || owner.packed || owner.premise !== null || !is<Literal>(tree.expressions.at(owner.index))) {
+            return null;
+        }
+        owner = tree.expressions.at(owner.list);
+    }
     if (is<Load>(owner) && !owner.safe) {
         const input = tree.expressions.at(owner.pointer);
         if (is<Variable>(input) && tree.reference(input.name)) {
@@ -201,6 +208,65 @@ export function groupElements(out: mut<Writer>, tree: Tree, run: Run<Expression>
     return move(groups);
 }
 
+function part(out: mut<Writer>, level: uint32, first: uint32): void {
+    out.text("ts0_element");
+    out.text(decimal(level));
+    out.text("_");
+    out.text(decimal(first));
+}
+
+// Make one path per operand, from the innermost position back to the root.
+function indices(tree: Tree, run: Run<Expression>, first: uint32, groups: Uint32Vector): PairIndex {
+    let paths = new PairIndex();
+    for (let i = first; i < run.count; i += 1) {
+        if (groups.at(i) !== first + 1) {
+            continue;
+        }
+        const item = fixedElement(tree, run, i);
+        if (item === null) {
+            throw new Error("Missing checked element");
+        }
+        let node: Expression = item;
+        let depth: uint32 = 0;
+        while (is<Element>(node)) {
+            const index = tree.expressions.at(node.index);
+            if (!is<Literal>(index)) {
+                throw new Error("Missing checked position");
+            }
+            depth += 1;
+            paths.insert(i, depth, index.bits.word3);
+            node = tree.expressions.at(node.list);
+        }
+        paths.insert(i, 0, depth);
+    }
+    return move(paths);
+}
+
+function split(out: mut<Writer>, root: string, level: uint32, parent: uint32, children: PairIndex): void {
+    out.text("let [");
+    for (let i: uint32 = 0; i < children.count(); i += 1) {
+        if (i !== 0) {
+            out.text(", ");
+        }
+        part(out, level, children.valueAt(i));
+    }
+    out.text("] = ");
+    if (level === 0) {
+        out.text(root);
+    } else {
+        part(out, level - 1, parent);
+    }
+    out.text(".get_disjoint_mut([");
+    for (let i: uint32 = 0; i < children.count(); i += 1) {
+        if (i !== 0) {
+            out.text(", ");
+        }
+        out.text(decimal(children.leftAt(i)));
+        out.text("usize");
+    }
+    out.text(']).expect("verified disjoint indices"); ');
+}
+
 export function groupedElement(
     out: mut<Writer>,
     tree: Tree,
@@ -215,38 +281,57 @@ export function groupedElement(
     if (root === null) {
         throw new Error("Missing fixed array");
     }
-    out.text("{ [");
+    const paths = indices(tree, run, i, groups);
+    let parents = zeros(run.count);
     for (let j = i; j < run.count; j += 1) {
-        if (groups.at(j) !== i + 1) {
-            continue;
+        if (groups.at(j) === i + 1) {
+            parents.replace(j, i + 1);
         }
-        if (j !== i) {
-            out.text(", ");
-        }
-        argumentName(out, j);
     }
-    out.text("] = ");
-    out.text(binding(tree, root));
-    out.text(".get_disjoint_mut([");
-    for (let j = i; j < run.count; j += 1) {
-        if (groups.at(j) !== i + 1) {
-            continue;
+    out.text("{ ");
+    // Equal outer indices share a single loan until the first differing step.
+    for (let level: uint32 = 0; ; level += 1) {
+        let next = zeros(run.count);
+        let more = false;
+        for (let parent = i; parent < run.count; parent += 1) {
+            if (parents.at(parent) !== parent + 1) {
+                continue;
+            }
+            let children = new PairIndex();
+            for (let j = parent; j < run.count; j += 1) {
+                if (parents.at(j) !== parent + 1) {
+                    continue;
+                }
+                const depth = paths.lookup(j, 0);
+                if (depth === null || depth <= level) {
+                    throw new Error("Incomplete checked path");
+                }
+                const index = paths.lookup(j, depth - level);
+                if (index === null) {
+                    throw new Error("Missing checked index");
+                }
+                const previous = children.insert(index, 0, j);
+                if (depth > level + 1) {
+                    next.replace(j, (previous ?? j) + 1);
+                    more = true;
+                }
+            }
+            split(out, binding(tree, root), level, parent, children);
+            for (let j: uint32 = 0; j < children.count(); j += 1) {
+                const leaf = children.valueAt(j);
+                if (next.at(leaf) === 0) {
+                    argumentName(out, leaf);
+                    out.text(" = ");
+                    part(out, level, leaf);
+                    out.text("; ");
+                }
+            }
         }
-        const item = fixedElement(tree, run, j);
-        if (item === null) {
-            throw new Error("Missing fixed element");
+        if (!more) {
+            break;
         }
-        const index = tree.expressions.at(item.index);
-        if (!is<Literal>(index)) {
-            throw new Error("Missing checked index");
-        }
-        if (j !== i) {
-            out.text(", ");
-        }
-        out.text(decimal(index.bits.word3));
-        out.text("usize");
+        parents = move(next);
     }
-    out.text(']).expect("verified disjoint indices"); ');
     argumentName(out, i);
     out.text(" }");
 }

@@ -1,3 +1,4 @@
+import { comptime } from "lang:comptime";
 export class Ramp {
     position: float32;
     step: float32;

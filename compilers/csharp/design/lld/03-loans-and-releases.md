@@ -59,6 +59,8 @@ Never combine alternatives into an invented alias or permission.
    Propagate retained demand from call results back to their returned places
    and through the same formal inputs as local reborrows. Use one return
    convention for all implementations and callers of a dispatch.
+   A ref scoped to a join cannot escape through a reborrow or another
+   ref-returning call. Carry that CLR restriction to the result.
    For `writeAfterCall(o.a,allocate())` save `ref int n=ref o.a` first.
    C# keeps that interior location valid if the next operand collects.
 3. For retained results, fields, callbacks and suspension keep the

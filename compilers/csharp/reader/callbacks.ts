@@ -20,19 +20,12 @@ export function callback(type: Type): boolean {
     return false;
 }
 
-import { Spellings } from "./packages/identity";
+import { Scope } from "./find";
 import { Nulls } from "./packages/attributes";
 import { annotated } from "./forms";
 import { Item, Fact } from "./links";
 
-export function delegate(
-    type: Type,
-    flags: mut<Nulls>,
-    item: mut<Item>,
-    slot: uint32,
-    names: Spellings,
-    authored: boolean,
-): string {
+export function delegate(type: Type, flags: mut<Nulls>, item: mut<Item>, slot: uint32, scope: Scope): string {
     const name = type.name;
     const action = name === "System.Action" || name.startsWith("System.Action\u0060");
     const result = name.startsWith("System.Func\u0060");
@@ -53,7 +46,7 @@ export function delegate(
             throw new Error("Nested or by-reference delegate");
         }
         const last = result && i + 1 === type.args.len();
-        const form = annotated(arg, !last, flags, false, names);
+        const form = annotated(arg, !last, flags, false, scope.names);
         if (form.conversion === "span") {
             throw new Error("Delegate exposes borrowed storage");
         }
@@ -67,7 +60,7 @@ export function delegate(
         }
         conversions.push(form.conversion);
     }
-    if (!authored) {
+    if (!scope.source.project) {
         for (const mode of ["during", "later", "foreign", "repeated", "overlapping"]) {
             item.facts.push(new Fact("input", slot, "calls", mode, ""));
         }

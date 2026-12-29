@@ -2,6 +2,7 @@ import {
     roleMemoryArray,
     roleMemoryList,
     roleTaskSuspend,
+    roleTaskBackground,
     roleTargetLinux,
     roleFailureClaim,
     roleFailureHost,
@@ -76,6 +77,9 @@ function runtimeMethod(role: RuntimeRole): string | null {
     }
     if (roleFailureClaim.same(role)) {
         return "ClaimFault";
+    }
+    if (roleTaskBackground.same(role)) {
+        return "Background";
     }
     if (roleTaskSuspend.same(role)) {
         return "Suspend";

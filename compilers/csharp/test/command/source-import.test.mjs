@@ -2,13 +2,13 @@ import { commandPackage } from "../../build/command-package.mjs";
 import { application, moduleSource } from "../support/project.mjs";
 import assert from "node:assert/strict";
 import { spawnSync, execFileSync } from "node:child_process";
-import { copyFileSync, mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { copyFileSync, mkdirSync, writeFileSync } from "node:fs";
+import { temporaryDirectory } from "../support/temporary.mjs";
 import { join, resolve } from "node:path";
 import test from "node:test";
 
 function project(main, first = "reader/packages/assets.cs") {
-    const cwd = mkdtempSync(join(tmpdir(), "ordinary source "));
+    const cwd = temporaryDirectory("ordinary source ");
     application(cwd);
     for (const dir of ["left", "right"]) {
         mkdirSync(join(cwd, "src", dir), { recursive: true });

@@ -100,9 +100,11 @@ export function environment(tree: mut<Tree>, forms: Forms, id: ClosureId): boole
     const body = forms.layout.selection.bodies.closure(id);
     let form = new StructForm(new CopyForm(false, false), false, null, false, null);
     form.lifetime = forms.layout.environments.lifetime(body, true);
+    const arrow = forms.program.closure(id).type;
+    const independent = forms.layout.environments.independent(arrow, body);
     const end = forms.layout.environments.nativeEnd(body)
         ? null
-        : new Cleanup(block, true, recursive, false, forms.layout.releaseExecutor(forms.program.closure(id).type));
+        : new Cleanup(block, true, recursive, false, independent ? null : forms.layout.releaseExecutor(arrow));
     tree.items.add(new Struct(environmentName(id), run, form, end, null));
     return true;
 }
