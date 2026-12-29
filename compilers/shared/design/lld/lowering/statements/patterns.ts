@@ -5,6 +5,9 @@
 
 import { design } from "../../design.js";
 import { type mut } from "../../platform/core.js";
+import type { PatternDelivery } from "../../core/bodies/statements.js";
+import type { SlotId } from "../../core/storage/slot.js";
+import type { Origin } from "../../core/storage/origin.js";
 import type { NodeId } from "../../syntax/nodes/node.js";
 import type { TypedRows } from "../../typing/rows/body.js";
 import { type Expecting, Unpacking, type UnpackingList, type Sequence } from "../../typing/rows/statements.js";
@@ -28,6 +31,21 @@ export class PatternBindings {
         design();
     }
 
+    /** [lld] Reserve the authored local and the optional checked staging slot. */
+    declare(this: mut<PatternBindings>, frame: mut<Frame>, rows: TypedRows, input: LocalId): void {
+        design();
+    }
+
+    /** [lld] Return the slot taking the element at the original unpack operation. */
+    storage(frame: Frame, input: LocalId): SlotId {
+        design();
+    }
+
+    /** [lld] Move the checked element exactly once after its length check. */
+    deliver(frame: mut<Frame>, rows: TypedRows, action: Expecting, origin: Origin): PatternDelivery | null {
+        design();
+    }
+
     /** [lld] Identify a declaration already acquired by the pattern. */
     input(destination: LocalId): LocalId | null {
         design();
@@ -47,12 +65,18 @@ export function unpack(
     rows: TypedRows,
     node: NodeId,
     action: Unpacking | UnpackingList,
-    bindings: PatternBindings,
+    bindings: mut<PatternBindings>,
 ): void {
     design();
 }
 
 /** [lld] At this exact sequence position, attach the limit and emit Bound at PatternCheck.check. */
-export function expect(frame: mut<Frame>, node: NodeId, action: Expecting): void {
+export function expect(
+    frame: mut<Frame>,
+    rows: TypedRows,
+    node: NodeId,
+    action: Expecting,
+    bindings: PatternBindings | null,
+): void {
     design();
 }

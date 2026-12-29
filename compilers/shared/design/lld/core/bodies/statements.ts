@@ -61,7 +61,11 @@ export class Part<U> {
     readonly binding: BindingRef | null;
     /** [lld] Collect the remaining components at this position. */
     readonly rest: boolean;
-    /** [lld] Point at which the component becomes the receiver's responsibility. */
+    /** [lld]
+     * Acquisition of the component by the pattern. A required counted
+     * element first enters staging and its PatternDelivery owns the later
+     * transfer. In both cases binding names the actual destination.
+     */
     readonly acquire: Point;
 
     constructor(
@@ -99,6 +103,21 @@ export class Destructure<U> {
     }
 }
 
+/** [lld]
+ * A required list position can be absent during unpacking. Keep its
+ * staging slot in the pattern scope. Transfer its checked payload into
+ * the authored binding only on success of the corresponding bound.
+ */
+export class PatternDelivery implements ImplicitlyCopyable {
+    readonly staged: BindingRef;
+    readonly binding: BindingRef;
+    readonly acquire: Point;
+
+    constructor(staged: BindingRef, binding: BindingRef, acquire: Point) {
+        design();
+    }
+}
+
 /** [lld] A required bound at its written position between pattern steps. */
 export class PatternCheck<U> {
     /** [lld] Stored count or selected extent. */
@@ -108,7 +127,10 @@ export class PatternCheck<U> {
     /** [lld] Check before any following acquisition or default. */
     readonly check: Point;
 
-    constructor(limit: owned<U>, index: uint32, check: Point) {
+    /** [lld] The successful move for a required name, absent for a check alone. */
+    readonly delivery: PatternDelivery | null;
+
+    constructor(limit: owned<U>, index: uint32, check: Point, delivery: PatternDelivery | null) {
         design();
     }
 }
