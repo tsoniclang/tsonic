@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { mkdirSync } from "node:fs";
-import { join } from "node:path";
+import { mkdirSync, symlinkSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
 import { test } from "node:test";
 import { command, run, sandbox, write } from "../../support/project.mjs";
 
@@ -10,12 +11,32 @@ const { applications, runApplication } = await import(
 );
 
 function runProgram(files, inputs) {
-    const cwd = sandbox({ "tsonic.json": JSON.stringify({ main: "src/main.ts", targets: ["js"] }) });
+    const settings = { main: "src/main.ts", targets: ["js"], slash: { module: "common:pattern", export: "literal" } };
+    const cwd = sandbox({ "tsonic.json": JSON.stringify(settings) }, { "@tsonic/common": "*" });
+    const common = dirname(fileURLToPath(import.meta.resolve("@tsonic/common/tsonic.json")));
+    symlinkSync(common, join(cwd, "../node_modules/@tsonic/common"), "dir");
     mkdirSync(join(cwd, "src"));
     for (const [name, text] of Object.entries(files)) {
-        write(cwd, "src/" + name, text);
+        const binding =
+            name === "console.ts"
+                ? `import { print as writeLine } from "./print.js";
+import { attr, native } from "lang:attributes";
+attr(native({binds:writeLine, thread:"program", requires:"nothing", fails:false, reenters:false}));
+`
+                : "";
+        write(cwd, "src/" + name, binding + text);
     }
-    write(cwd, "src/console.mjs", 'export function print(text) { process.stdout.write(text + "\\n"); }\n');
+    // A drop hook may print. Report a failed test output through the process status.
+    write(
+        cwd,
+        "src/print.js",
+        `import { writeSync } from "node:fs";
+export function print(text) {
+    try { writeSync(1, text + "\\n"); }
+    catch { process.exitCode = 1; }
+}
+`,
+    );
     run(cwd, [command, "build"]);
     const child = spawnSync(process.execPath, ["out/js/start.mjs", ...inputs], {
         cwd,

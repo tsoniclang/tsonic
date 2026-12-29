@@ -151,5 +151,5 @@ Follow [the writer interface](../../shared/design/hld/writers.md).
 Only a project with a `launch` input admits a private driver module. Use the
 selected start or call a synchronous main directly. A package supplies ordinary data, methods, callbacks and cleanup. A declared name
 never changes the representation or chooses a helper. A declaration file supplies
-types only. The command must resolve an executable binding for each reached
+types only. When an authored native declaration binds a JavaScript export, the declaration owns its types and effects. The reader checks the JavaScript export, its members and arities. A direct JavaScript import needs a TypeScript declaration. The command must resolve an executable binding for each reached
 external before writing output.

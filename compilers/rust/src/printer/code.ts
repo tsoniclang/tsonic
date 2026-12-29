@@ -13,7 +13,7 @@ import {
     closeCall,
     taskResult,
 } from "./types.js";
-import { atomicEnd, addressEnd, addressStart, slotStart, slotEnd, runtimeExpression } from "./runtime.js";
+import { atomicEnd, addressEnd, addressStart, runtimeExpression } from "./runtime.js";
 import { iteratorStart, iteratorStep, iteratorEnd, acknowledgedCall, nativeError, nativePath } from "./foreign.js";
 import type { Id } from "@base/identity/id";
 import { is, type mut, type uint32 } from "@platform/core";
@@ -21,7 +21,6 @@ import { concat, decimal } from "../platform/format.js";
 import { forwarded, rawPlace, scope, groupElements, groupedElement, readReference } from "./access.js";
 import {
     ByteStep,
-    OwnerSlot,
     RuntimeOperation,
     AtomicMethod,
     VerifiedAccess,
@@ -117,10 +116,6 @@ export function plain(out: mut<Writer>, tree: Tree, id: Id<Expression>, propagat
     } else if (is<NativeResult>(row)) {
         expression(out, tree, row.value);
         nativeError(out, row);
-    } else if (is<OwnerSlot>(row)) {
-        slotStart(out, tree, row);
-        printExpression(out, tree, row.call, false);
-        slotEnd(out, tree, row);
     } else if (is<RuntimeOperation>(row)) {
         runtimeExpression(out, tree, row);
     } else if (is<Detached>(row)) {

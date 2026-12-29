@@ -80,7 +80,7 @@ The [`@drop` method](cleanup.md) runs before the fields. An object releases fiel
 
 Removing and reinserting a map key puts it last. Growing a list leaves the existing items alive. A temporary nobody takes lasts to the end of the full expression, including when that expression is the condition of a loop. The last temporary acquired goes first.
 
-Releasing recursive data does not need a deeper native stack for each link. Closing a chain of tasks waiting on one another does make nested calls and can reach the stack limit.
+Releasing recursive data through fields and lists does not need a deeper native stack for each link. A `@drop` method that ends another owner makes a nested call for each level, and so do `Rc`, `Arc` and `Map` from the library. A chain of very many `Rc` values can reach the stack limit when it is released. Closing a chain of tasks waiting on one another does make nested calls and can reach the stack limit.
 
 ## Catch an error from closing a task
 

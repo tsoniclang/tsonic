@@ -62,7 +62,7 @@ export class JavaScript implements Target {
         let options = createOptions(this.worker);
         options.test = plan.test;
         let choices = createChoices();
-        if (plan.entries.count === 0 && program.main === null) {
+        if (plan.entries.len() === 0 && program.main === null) {
             for (let i: uint32 = 0; i < program.entries(); i += 1) {
                 selectEntry(choices, i);
             }
@@ -75,7 +75,7 @@ export class JavaScript implements Target {
         const issue = preparation.issue;
         if (issue !== null) {
             const at = issue.position;
-            if (at !== null && at < plan.entries.count) {
+            if (at !== null && at < plan.entries.len()) {
                 const entry: borrow<Entry> = plan.entries[at];
                 output.refuse("JS_EXPORT", `${issue.reason} concrete function export ${entry.name} in ${entry.module}`);
             } else {
@@ -88,7 +88,7 @@ export class JavaScript implements Target {
             throw new Error("Missing prepared selection");
         }
         link(request, plan, options, this.reader, output);
-        if (output.refusals.count > 0) {
+        if (output.refusals.len() > 0) {
             return;
         }
         const emission = emitJavaScript(request, options);

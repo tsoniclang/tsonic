@@ -1,5 +1,5 @@
 import type { Instruction } from "../machine/instruction.js";
-import type { Arity, ArrowForm, Parameter, Type, WorkerCall } from "./type.js";
+import type { Arity, ArrowForm, Parameter, Type } from "./type.js";
 import type { RoutineName } from "./routine.js";
 import type { ImplicitlyCopyable, uint32 } from "@platform/core";
 import type { Binding } from "./binding.js";
@@ -299,38 +299,16 @@ export class RuntimeOperation implements ImplicitlyCopyable {
     readonly key: string;
     readonly inputs: Run<Parameter>;
     readonly element: Type | null;
-    readonly site: string;
-    readonly worker: WorkerCall | null;
-    constructor(key: string, inputs: Run<Parameter>, element: Type | null, site: string, worker: WorkerCall | null) {
-        this.worker = worker;
+    constructor(key: string, inputs: Run<Parameter>, element: Type | null) {
         this.key = key;
         this.inputs = inputs;
         this.element = element;
-        this.site = site;
-    }
-}
-
-export class OwnerSlot implements ImplicitlyCopyable {
-    scope: uint32;
-    readonly owner: Type;
-    readonly factory: Id<Binding>;
-    readonly call: Id<Expression>;
-    readonly allocate: string;
-    readonly site: string;
-    constructor(owner: Type, factory: Id<Binding>, call: Id<Expression>, allocate: string, site: string) {
-        this.scope = 0;
-        this.owner = owner;
-        this.factory = factory;
-        this.call = call;
-        this.allocate = allocate;
-        this.site = site;
     }
 }
 
 export type Expression =
     | Instruction
     | ByteStep
-    | OwnerSlot
     | RuntimeOperation
     | VerifiedAccess
     | Detached

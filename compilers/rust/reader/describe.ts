@@ -10,20 +10,20 @@ import { Crate, Library, Link, Reference, Item, Forward } from "./links";
 import { describeItem, wrappers } from "./shapes";
 
 function header(lib: mut<Library>, rows: string[]): uint32 {
-    if (rows.count < 7 || !rows[0].isEmpty) {
+    if (rows.len() < 7 || !rows[0].isEmpty()) {
         lib.code = "RUST_LINK";
-        lib.error = rows.count === 0 ? "missing documentation" : rows[0];
+        lib.error = rows.len() === 0 ? "missing documentation" : rows[0];
         return 0;
     }
-    const count = uint32.parse(rows[3]);
-    if (count === null || count > rows.count - 7) {
+    const count = parseUint32(rows[3]);
+    if (count === null || count > rows.len() - 7) {
         lib.code = "RUST_LINK";
         lib.error = "invalid input file count";
         return 0;
     }
     lib.instance = rows[1];
     lib.content = rows[2];
-    if (!rows[4].isEmpty) {
+    if (!rows[4].isEmpty()) {
         lib.crate = new Crate(rows[4], rows[5], rows[6]);
     }
     return count + 7;
@@ -47,8 +47,8 @@ function selected(folder: string, module: string, requested: string[], reader: m
 export function applicationModules(folder: string, modules: string[], reader: mut<Reader>): Library[] {
     reader.folder = folder;
     let paths: string[] = [];
-    for (let i: uint32 = 0; i < modules.count; i += 2) {
-        paths.add("crate::" + modules[i]);
+    for (let i: uint32 = 0; i < modules.len(); i += 2) {
+        paths.push("crate::" + modules[i]);
     }
     const all: string[] = [];
     return indexed("crate", application(folder, modules), paths, all, reader);
@@ -64,7 +64,7 @@ export function installedSource(folder: string, alias: string, file: string, rea
         return move(lib);
     }
     for (let i: uint32 = 7; i < offset; i += 1) {
-        reader.files.add(rows[i]);
+        reader.files.insert(rows[i]);
     }
     const doc = new Document(new Json(move(rows), offset));
     let homes = new Homes(doc, alias);
@@ -78,7 +78,7 @@ export function installedSource(folder: string, alias: string, file: string, rea
     lib.module = path;
     const requested: string[] = [];
     let result: Library[] = [];
-    result.add(move(lib));
+    result.push(move(lib));
     inspect(doc, homes, requested, reader, result);
     return result.remove(0);
 }
@@ -87,7 +87,7 @@ function atSource(doc: Document, item: uint32, folder: string, file: string): bo
     const span = doc.json.get(item, "span");
     const name = doc.json.field(span, "filename");
     // Cargo invokes rustdoc from the producer, including for path dependencies.
-    return !name.isEmpty && resolve(folder, name) === file;
+    return !name.isEmpty() && resolve(folder, name) === file;
 }
 
 function sourceModule(doc: Document, homes: Homes, alias: string, folder: string, file: string): string | null {
@@ -118,8 +118,8 @@ function collectSymbols(j: Json, symbols: mut<Set<string>>): void {
         const attrs = j.get(item, "attrs");
         for (let attr = j.first(attrs); attr !== 0; attr = j.next(attrs, attr)) {
             const name = j.text(attr) === "no_mangle" ? j.field(item, "name") : j.field(attr, "export_name");
-            if (!name.isEmpty) {
-                symbols.add(name);
+            if (!name.isEmpty()) {
+                symbols.insert(name);
             }
         }
     }
@@ -138,13 +138,13 @@ function indexed(
     for (const path of modules) {
         let lib = new Library(path);
         offset = header(lib, rows);
-        result.add(move(lib));
+        result.push(move(lib));
     }
     if (offset === 0) {
         return move(result);
     }
     for (let i: uint32 = 7; i < offset; i += 1) {
-        reader.files.add(rows[i]);
+        reader.files.insert(rows[i]);
     }
     const doc = new Document(new Json(move(rows), offset));
     let homes = new Homes(doc, root);
@@ -171,12 +171,12 @@ function inspect(
     }
     homes.partial = reader.partial;
     for (const name of reader.members) {
-        homes.members.add(name);
+        homes.members.insert(name);
     }
-    if (root !== "core" && doc.usesCoreAliases() && !reader.folder.isEmpty) {
+    if (root !== "core" && doc.usesCoreAliases() && !reader.folder.isEmpty()) {
         const issue = reader.index(reader.folder, "core");
-        if (!issue.isEmpty) {
-            for (let i: uint32 = 0; i < result.count; i += 1) {
+        if (!issue.isEmpty()) {
+            for (let i: uint32 = 0; i < result.len(); i += 1) {
                 result[i].code = "RUST_LINK";
                 result[i].error = issue;
             }
@@ -186,9 +186,9 @@ function inspect(
             homes.aliases.set(entry.key, entry.value);
         }
     }
-    for (let i: uint32 = 0; i < result.count; i += 1) {
+    for (let i: uint32 = 0; i < result.len(); i += 1) {
         inModule(result[i], doc, homes, requested);
-        if (result[i].error.isEmpty) {
+        if (result[i].error.isEmpty()) {
             wrappers(result[i], reader.wrapperHomes);
         }
     }
@@ -201,11 +201,11 @@ function inModule(lib: mut<Library>, doc: Document, homes: Homes, requested: str
         lib.error = "Expected rustdoc JSON format 60, found " + doc.version;
         return;
     }
-    if (doc.root === 0 || !homes.modules.has(module)) {
+    if (doc.root === 0 || !homes.modules.contains(module)) {
         lib.code = "RUST_LINK";
         const path = module.split("::");
         let prefix = path[0];
-        for (let i: uint32 = 1; i < path.count; i += 1) {
+        for (let i: uint32 = 1; i < path.len(); i += 1) {
             prefix += "::" + path[i];
             const destination = homes.redirects.get(prefix);
             if (destination !== null) {
@@ -238,8 +238,8 @@ export class Reader {
 
     remember(this: mut<Reader>, lib: Library): void {
         const row = lib.crate;
-        if (row !== null && this.described.add(lib.instance)) {
-            this.crates.add(row);
+        if (row !== null && this.described.insert(lib.instance)) {
+            this.crates.push(row);
         }
     }
 
@@ -278,7 +278,7 @@ export class Reader {
     // A private use in a native file creates no public re-export. Only
     // an identity already selected through its defining crate can name it.
     imports(doc: Document, homes: mut<Homes>, libraries: mut<Library[]>): void {
-        if (this.standardIds.count === 0) {
+        if (this.standardIds.len() === 0) {
             return;
         }
         const j: borrow<Json> = doc.json;
@@ -288,26 +288,26 @@ export class Reader {
                 continue;
             }
             const id = j.key(row);
-            if (j.field(row, "crate_id") === "0" || homes.imported.has(id)) {
+            if (j.field(row, "crate_id") === "0" || homes.imported.containsKey(id)) {
                 continue;
             }
             const path = this.definitions.get(doc.canonical(id));
-            if (path === null || path.isEmpty) {
+            if (path === null || path.isEmpty()) {
                 continue;
             }
             const identity = this.standardIds.get(path);
-            if (identity === null || identity.isEmpty) {
+            if (identity === null || identity.isEmpty()) {
                 continue;
             }
             homes.imported.set(id, path);
-            for (let i: uint32 = 0; i < libraries.count; i += 1) {
+            for (let i: uint32 = 0; i < libraries.len(); i += 1) {
                 libraries[i].standards.set(path, identity);
             }
         }
     }
 
     index(this: mut<Reader>, folder: string, root: string): string {
-        if (this.inspected.has(root)) {
+        if (this.inspected.contains(root)) {
             return "";
         }
         let rows = documentation(folder, root);
@@ -317,7 +317,7 @@ export class Reader {
             return lib.error;
         }
         for (let i: uint32 = 7; i < offset; i += 1) {
-            this.files.add(rows[i]);
+            this.files.insert(rows[i]);
         }
         const doc = new Document(new Json(move(rows), offset));
         if (doc.version !== "60") {
@@ -328,23 +328,23 @@ export class Reader {
         if (root === "core") {
             doc.coreAliases(this.aliases);
         }
-        this.inspected.add(root);
+        this.inspected.insert(root);
         return "";
     }
 
     private forwards(this: mut<Reader>, folder: string, lib: mut<Library>): void {
-        for (let i: uint32 = 0; i < lib.forwards.count; i += 1) {
+        for (let i: uint32 = 0; i < lib.forwards.len(); i += 1) {
             const module = lib.forwards[i].module;
             const issue = this.index(folder, module.split("::")[0]);
             const path = module + "::" + lib.forwards[i].target;
             const resolved = this.definitions.get(path);
-            if (!issue.isEmpty || resolved === null || resolved.isEmpty) {
+            if (!issue.isEmpty() || resolved === null || resolved.isEmpty()) {
                 lib.code = "RUST_LINK";
-                lib.error = issue.isEmpty ? "No unique public Rust home for " + path : issue;
+                lib.error = issue.isEmpty() ? "No unique public Rust home for " + path : issue;
                 return;
             }
             const visible = lib.forwards[i].exposed;
-            if (!this.exposed.has(resolved)) {
+            if (!this.exposed.containsKey(resolved)) {
                 this.exposed.set(resolved, visible);
             }
             let next = new Forward(lib.forwards[i].name, resolved, lib.forwards[i].exported, visible);
@@ -357,7 +357,7 @@ export class Reader {
         let link = item.link.copy();
         const parts = item.path.split("::");
         let path = parts[0];
-        for (let i: uint32 = 1; i < parts.count; i += 1) {
+        for (let i: uint32 = 1; i < parts.len(); i += 1) {
             path += "::" + parts[i];
             const exposed = this.exposed.get(path);
             if (exposed !== null && (link.path === path || link.path.startsWith(path + "::"))) {
@@ -378,7 +378,7 @@ export class Reader {
         parts[0] = parts[0].replaceAll("-", "_");
         let lib = selected(folder, parts.join("::"), requested, this);
         this.remember(lib);
-        if (!lib.redirect.isEmpty) {
+        if (!lib.redirect.isEmpty()) {
             const destination = lib.redirect;
             lib = selected(folder, destination, requested, this);
             this.remember(lib);
@@ -388,31 +388,31 @@ export class Reader {
     }
 
     register(this: mut<Reader>, folder: string, lib: mut<Library>): void {
-        if (lib.error.isEmpty) {
+        if (lib.error.isEmpty()) {
             this.forwards(folder, lib);
         }
         for (const item of lib.items) {
-            if (this.ids.has(item.id)) {
+            if (this.ids.containsKey(item.id)) {
                 continue;
             }
-            if (!item.field.isEmpty && !item.link.receiver && item.reason.isEmpty) {
+            if (!item.field.isEmpty() && !item.link.receiver && item.reason.isEmpty()) {
                 const owner = this.ids.get(item.owner);
                 const parts = item.path.split("::");
                 if (owner !== null) {
-                    this.links[owner].fields.add({
+                    this.links[owner].fields.push({
                         source: item.name,
-                        native: parts[parts.count - 1],
+                        native: parts[parts.len() - 1],
                         type: item.field,
                         storage: item.fieldForm,
                     });
                 }
             }
-            if (item.type && standard(lib.module.split("::")[0]) && item.link.parameters.count === 0) {
+            if (item.type && standard(lib.module.split("::")[0]) && item.link.parameters.len() === 0) {
                 const known = this.standardIds.get(item.path);
                 this.standardIds.set(item.path, known === null || known === item.id ? item.id : "");
             }
-            this.ids.set(item.id, this.links.count);
-            this.links.add(this.linked(item));
+            this.ids.set(item.id, this.links.len());
+            this.links.push(this.linked(item));
         }
     }
 
@@ -429,17 +429,17 @@ export class Reader {
     }
 
     identifies(id: string, dependency: string, item: Item): boolean {
-        if (!this.ids.has(id)) {
+        if (!this.ids.containsKey(id)) {
             return false;
         }
         const root = dependency.split("::")[0];
         if (item.link.path.startsWith(root + "::")) {
             const suffix = "::" + item.path;
             const end = item.id.findLast(suffix);
-            return end !== null && id === item.id.slice(item.id.start, end) + "::" + dependency;
+            return end !== null && id === item.id.slice(item.id.start(), end) + "::" + dependency;
         }
         const canonical = this.definitions.get(dependency) ?? dependency;
-        return !canonical.isEmpty && (this.standardIds.get(canonical) ?? "") === id;
+        return !canonical.isEmpty() && (this.standardIds.get(canonical) ?? "") === id;
     }
 
     find(id: string): Link | null {
@@ -471,21 +471,21 @@ function collect(lib: mut<Library>, doc: Document, homes: Homes, requested: stri
     let wanted = new Set<string>();
     let types = new Set<string>();
     for (const name of requested) {
-        wanted.add(name);
+        wanted.insert(name);
     }
     for (const home of homes.entries) {
         if (home.module !== lib.module || doc.json.key(doc.inner(home.item)) === "module") {
             continue;
         }
         const name = homes.sourceName(doc, home);
-        if (homes.derives.has(home.path)) {
+        if (homes.derives.contains(home.path)) {
             const kind = doc.json.key(doc.inner(home.item));
             if (home.item !== 0 && kind !== "proc_macro" && kind !== "trait") {
-                conflicts.add(home.path);
+                conflicts.insert(home.path);
             }
         }
-        if (!names.add(name)) {
-            repeated.add(name);
+        if (!names.insert(name)) {
+            repeated.insert(name);
         }
     }
     let again = true;
@@ -499,19 +499,23 @@ function collect(lib: mut<Library>, doc: Document, homes: Homes, requested: stri
             if (home.module !== lib.module || doc.json.key(doc.inner(home.item)) === "module") {
                 continue;
             }
-            if (requested.count !== 0 && !wanted.has(name) && (!types.has(home.path) || name !== spelling(home.name))) {
+            if (
+                requested.len() !== 0 &&
+                !wanted.contains(name) &&
+                (!types.contains(home.path) || name !== spelling(home.name))
+            ) {
                 continue;
             }
-            if (!written.add(name)) {
+            if (!written.insert(name)) {
                 continue;
             }
-            if (homes.derives.has(home.path) && !conflicts.has(home.path)) {
+            if (homes.derives.contains(home.path) && !conflicts.contains(home.path)) {
                 const marker = new Marker(lib.instance, home.path, true);
                 lib.add(marker.describe(name));
-            } else if (home.item === 0 && homes.redirects.has(home.path)) {
-                const exported = requested.count === 0 || wanted.has(name);
-                lib.forwards.add(new Forward(name, homes.redirects.get(home.path) ?? "", exported, home.path));
-            } else if (repeated.has(name)) {
+            } else if (home.item === 0 && homes.redirects.containsKey(home.path)) {
+                const exported = requested.len() === 0 || wanted.contains(name);
+                lib.forwards.push(new Forward(name, homes.redirects.get(home.path) ?? "", exported, home.path));
+            } else if (repeated.contains(name)) {
                 let item = new Item(lib.instance, name, home.path, "");
                 item.reason = "multiple Rust items have this spelling";
                 lib.add(move(item));
@@ -519,19 +523,19 @@ function collect(lib: mut<Library>, doc: Document, homes: Homes, requested: stri
                 let row = reference(home, lib, homes, true);
                 const owner = row.module;
                 if (owner !== null && owner === lib.module) {
-                    wanted.add(spelling(homes.names.get(home.item) ?? ""));
+                    wanted.insert(spelling(homes.names.get(home.item) ?? ""));
                 }
-                lib.references.add(move(row));
+                lib.references.push(move(row));
             } else {
-                const first = lib.items.count;
+                const first = lib.items.len();
                 describeItem(lib, doc, homes, home, name);
-                for (let i = first; i < lib.items.count; i += 1) {
+                for (let i = first; i < lib.items.len(); i += 1) {
                     for (const path of lib.items[i].dependencies) {
-                        types.add(path);
+                        types.insert(path);
                     }
                 }
             }
-            again = requested.count !== 0;
+            again = requested.len() !== 0;
         }
     }
     importedTypes(lib, doc, homes, types, written);
@@ -545,41 +549,41 @@ function importedTypes(
     written: mut<Set<string>>,
 ): void {
     for (const entry of lib.standards) {
-        if (!types.has(entry.key)) {
+        if (!types.contains(entry.key)) {
             continue;
         }
         const parts = entry.key.split("::");
-        const name = spelling(parts[parts.count - 1]);
-        if (!written.add(name)) {
+        const name = spelling(parts[parts.len() - 1]);
+        if (!written.insert(name)) {
             lib.code = "RUST_LINK";
             lib.error = "Ambiguous type " + name + " in " + lib.module;
             return;
         }
-        lib.references.add(new Reference(null, name, entry.value, false));
+        lib.references.push(new Reference(null, name, entry.value, false));
     }
-    for (let i: uint32 = 0; i < lib.forwards.count; i += 1) {
-        if (types.has(lib.forwards[i].exposed)) {
+    for (let i: uint32 = 0; i < lib.forwards.len(); i += 1) {
+        if (types.contains(lib.forwards[i].exposed)) {
             lib.forwards[i].local = true;
         }
     }
-    if (types.has("alloc::ffi::c_str::CString") && written.add("CString")) {
-        lib.forwards.add(new Forward("CString", "alloc::ffi::c_str::CString", false, "std::ffi::CString"));
+    if (types.contains("alloc::ffi::c_str::CString") && written.insert("CString")) {
+        lib.forwards.push(new Forward("CString", "alloc::ffi::c_str::CString", false, "std::ffi::CString"));
     }
     for (const home of homes.entries) {
         if (home.module === lib.module && home.item !== 0) {
             continue;
         }
         const name = homes.sourceName(doc, home);
-        if (!types.has(home.path)) {
+        if (!types.contains(home.path)) {
             continue;
         }
-        if (home.item === 0 && homes.redirects.has(home.path) && written.add(name)) {
-            lib.forwards.add(new Forward(name, homes.redirects.get(home.path) ?? "", false, home.path));
+        if (home.item === 0 && homes.redirects.containsKey(home.path) && written.insert(name)) {
+            lib.forwards.push(new Forward(name, homes.redirects.get(home.path) ?? "", false, home.path));
         }
-        if (!namedType(doc, home.item) || (homes.paths.get(home.item) ?? "") !== home.path || !written.add(name)) {
+        if (!namedType(doc, home.item) || (homes.paths.get(home.item) ?? "") !== home.path || !written.insert(name)) {
             continue;
         }
         let row = reference(home, lib, homes, false);
-        lib.references.add(move(row));
+        lib.references.push(move(row));
     }
 }

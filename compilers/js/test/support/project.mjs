@@ -15,14 +15,18 @@ export function installCommand(folder) {
     symlinkSync(dirname(dirname(command)), join(modules, "javascript"), "dir");
 }
 
-export function sandbox(files = {}) {
+export function sandbox(files = {}, dependencies = {}) {
     const parent = resolve(process.env.TMPDIR || ".temp");
     mkdirSync(parent, { recursive: true });
     const folder = mkdtempSync(join(parent, "tsonic-js-"));
     installCommand(folder);
     const cwd = join(folder, "project");
     mkdirSync(cwd);
-    write(cwd, "package.json", '{"type":"module","private":true}');
+    const manifest = { type: "module", private: true };
+    if (Object.keys(dependencies).length) {
+        manifest.dependencies = dependencies;
+    }
+    write(cwd, "package.json", JSON.stringify(manifest));
     for (const [file, text] of Object.entries(files)) {
         write(cwd, file, text);
     }

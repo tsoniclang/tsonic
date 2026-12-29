@@ -220,6 +220,11 @@ A native panic is outside source failure. Use the panic policy of part 6. No pan
 
 ## 8. Releases that fail
 
+A protected block saves the route and possible error before entering
+its finalizer. A single continuation can leave either or both values
+unused. Give those two compiler temporaries leading underscores. Retain
+the checked dispatch and read the error only on the raising arms.
+
 For each action retain the old waiting and closing context until the selected arrival. A false guard follows success without executing the end. On actual error, save the new error in place of the old and follow this action's failure answer. Never append the original suffix after the supplied failure route. Respect Install and Lose on either path. A missing required failure route stops emission.
 
 Write a common suffix once. Each failing action in the chain must name exactly its normal next action as the first action of its failure route. All such failures must have one Rust destination and surviving context. Keep the last error, applying each FailedEnd start's changes only on that failure. After the suffix take the supplied error destination if an error was saved. Otherwise take the original destination. Do not join across a Select arm boundary.

@@ -52,6 +52,8 @@ import type { Slot } from "../../../src/core/storage/slot.js";
 import { is, type mut, type uint32 } from "../../../src/platform/core.js";
 import { ownedPassing, readPassing, type TypeId, type TypeRow } from "../../../src/types/rows/type-rows.js";
 
+import { ticketFrame } from "./ticket-frame.tsonic.js";
+
 // The ticket body awaits tick. Its selected executor is external and independent of Ticket.
 export function ticketDriver(types: mut<Types>, rows: mut<ProgramRows>, site: Origin): Driver {
     const name = new Id<Declaration>(2);
@@ -62,7 +64,7 @@ export function ticketDriver(types: mut<Types>, rows: mut<ProgramRows>, site: Or
     rows.addClass(new ClassLayout(site, type, "Executor", form, new Run<Field, ProgramPool>(0, 0)));
     rows.addEvidence(type, false, false);
     rows.addCleanup(new Cleanup(type, null, new Run<CleanupPart, ProgramPool>(0, 0)));
-    return new Driver(new DriverBodies(null, null, null), type, null, null, null);
+    return new Driver(new DriverBodies(null, null, ticketFrame(types, rows, site)), type, null, null, null);
 }
 
 function oneUse(

@@ -257,6 +257,11 @@ Apply [part 10](10-machine.md) only to a closed carrier row. The fields of a lib
 
 An implicit `Copy` duplicates the selected representation without calling a hook. A retained text needs a second claim on its backing, with no user call. Keep a loan component's access and origins, including after reassignment of the source. Never infer copy permission from a Rust trait.
 
+Only `program.implicit(type)` permits deriving Clone or Copy from
+representation and field layout. In particular, a wrapper with a
+checked clone hook can contain a field with no native Clone. Its
+callers use that hook. A native bound still requires actual evidence.
+
 An explicit `x.clone()` may be that same representation copy, an ordinary call to the selected hook or an ordinary call to a made instance. For the last two use [part 4](04-functions.md#3-instances). The checked body takes the live fields in construction order and its failure route ends the completed prefix in reverse. A native trait method is available only under its selected external contract. A selected method bound requires a Rust implementation, otherwise report RUST_LINK.
 
 ## 11. Constants

@@ -298,6 +298,17 @@ class Parts {
     }
 }
 
+// The containment graph must still reach stored arguments for escape,
+// finish and thread checks. Ending a copied handle cannot end its payload.
+export function copiedHandle(program: Program, type: TypeId): boolean {
+    const layout: borrow<ClassLayout | null> = program.classLayout(type);
+    if (layout === null) {
+        return false;
+    }
+    const category = layout.form.category;
+    return category !== null && category.called("handle") && program.copies(type);
+}
+
 // Local effects before ownership propagation. Each level includes the previous duty.
 const finishOnly: uint32 = 1;
 const visibleEnd: uint32 = 2;
@@ -364,6 +375,12 @@ class Duties {
         // A block owns its storage, but its implicit release has no live slots.
         // The explicit End call selects the element release at the point of removal.
         parts.owned.spreadExcept(this.finish, empty);
+        for (let i: uint32 = 0; i < count; i += 1) {
+            const type = new Id<TypeRow>(i);
+            if (!program.types.open(type) && copiedHandle(program, type)) {
+                empty.replace(i, 1);
+            }
+        }
         parts.owned.spreadExcept(this.visible, empty);
         parts.owned.spreadExcept(this.failures, empty);
     }

@@ -167,6 +167,11 @@ export function activeType(program: Program, type: TypeId, value: ConstantId): T
     design();
 }
 
+// [lld] True for a native handle that is Copy. Its release never ends the stored arguments.
+export function copiedHandle(program: Program, type: TypeId): boolean {
+    design();
+}
+
 export function optionalPayload(program: Program, type: TypeId): TypeId | null {
     design();
 }

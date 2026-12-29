@@ -1,20 +1,7 @@
 import {
+    successOrder,
     Storage,
-    Allocate,
-    Capacity,
-    Put,
-    Read,
-    Edit,
-    Take,
-    End,
-    Transfer,
-    Slide,
-    Free,
     Interior,
-    Enclose,
-    Open,
-    Exclusive,
-    Access,
     Atomic,
     Init,
     Load,
@@ -22,29 +9,64 @@ import {
     Exchange,
     CompareExchange,
     ListAction,
-    Len,
-    Push,
-    Insert,
-    Append,
-    AppendOwned,
-    Pop,
-    Remove,
-    Swap,
-    Clear,
-    Reserve,
     SliceAction,
-    PartToChange,
     ScalarUnit,
-    CharCode,
-    Code8,
-    FromCode,
+    scalarCode8,
     ErrorAction,
-    NativeError,
+    errorMessage,
+    errorNativeError,
+    interiorAccess,
+    interiorEnclose,
+    interiorExclusive,
+    interiorOpen,
+    listAppend,
+    listAppendOwned,
+    listClear,
+    listInsert,
+    listLen,
+    listPop,
+    listPush,
+    listRemove,
+    listReserve,
+    listSwap,
+    scalarCharCode,
+    scalarFromCode,
+    slicePartToChange,
+    storageAllocate,
+    storageCapacity,
+    storageEdit,
+    storageEnd,
+    storageFree,
+    storagePut,
+    storageRead,
+    storageSlide,
+    storageTake,
+    storageTransfer,
 } from "@core/operations/machine";
+
 import { kindArray } from "@types/domains/domains";
 import { Error, is, type mut, type uint32 } from "@platform/core";
 import { endCall, endTail } from "../printer/step.js";
-import { order } from "../emit/values/shared.js";
+import { MemoryOrder, relaxed, acquire, release, acquireRelease, sequential } from "@types/builtins/orders";
+function order(value: MemoryOrder): string {
+    if (value.same(relaxed)) {
+        return "Relaxed";
+    }
+    if (value.same(acquire)) {
+        return "Acquire";
+    }
+    if (value.same(release)) {
+        return "Release";
+    }
+    if (value.same(acquireRelease)) {
+        return "AcqRel";
+    }
+    if (value.same(sequential)) {
+        return "SeqCst";
+    }
+    throw new Error("Invalid checked memory order");
+}
+
 import { atomicName } from "../layout/shape.js";
 import { atomic, expression } from "../printer/code.js";
 import { ioConstructor } from "../printer/foreign.js";
@@ -76,33 +98,35 @@ function argumentsTo(out: mut<Writer>, tree: Tree, row: Instruction, place: bool
 
 function storage(out: mut<Writer>, tree: Tree, row: Instruction, op: Storage, propagate: boolean): void {
     const a = op.action;
-    const end = is<End>(a);
+    const end = storageEnd.same(a);
     if (end) {
         out.text(row.element.policy === 0 ? "{ let _ = " : endCall(row.element.policy === 2, row.element.executor));
     }
-    const raw = !out.access && !is<Allocate | Capacity | Put | Free>(a);
+    const raw =
+        !out.access &&
+        !(storageAllocate.same(a) || storageCapacity.same(a) || storagePut.same(a) || storageFree.same(a));
     if (raw) {
         out.text("unsafe { ");
     }
-    if (is<Free>(a)) {
+    if (storageFree.same(a)) {
         out.text("drop");
     } else {
         out.text("tsonic_runtime::machine::");
-        if (is<Allocate>(a)) {
+        if (storageAllocate.same(a)) {
             out.text("allocate");
-        } else if (is<Capacity>(a)) {
+        } else if (storageCapacity.same(a)) {
             out.text("capacity");
-        } else if (is<Put>(a)) {
+        } else if (storagePut.same(a)) {
             out.text("put");
-        } else if (is<Read>(a)) {
+        } else if (storageRead.same(a)) {
             out.text("read");
-        } else if (is<Edit>(a)) {
+        } else if (storageEdit.same(a)) {
             out.text("edit");
-        } else if (is<Take | End>(a)) {
+        } else if (storageTake.same(a) || storageEnd.same(a)) {
             out.text("take");
-        } else if (is<Transfer>(a)) {
+        } else if (storageTransfer.same(a)) {
             out.text("transfer");
-        } else if (is<Slide>(a)) {
+        } else if (storageSlide.same(a)) {
             out.text("slide");
         }
     }
@@ -122,18 +146,18 @@ function storage(out: mut<Writer>, tree: Tree, row: Instruction, op: Storage, pr
 
 function cell(out: mut<Writer>, tree: Tree, row: Instruction, op: Interior): void {
     const a = op.action;
-    const raw = !out.access && !is<Enclose | Open | Exclusive>(a);
+    const raw = !out.access && !(interiorEnclose.same(a) || interiorOpen.same(a) || interiorExclusive.same(a));
     if (raw) {
         out.text("unsafe { ");
     }
-    if (is<Enclose>(a)) {
+    if (interiorEnclose.same(a)) {
         out.text("std::cell::UnsafeCell::new");
-    } else if (is<Open>(a)) {
+    } else if (interiorOpen.same(a)) {
         out.text("std::cell::UnsafeCell::into_inner");
-    } else if (is<Exclusive>(a)) {
+    } else if (interiorExclusive.same(a)) {
         out.text("std::cell::UnsafeCell::get_mut");
     } else {
-        out.text(is<Access>(a) ? "tsonic_runtime::machine::access" : "tsonic_runtime::machine::inspect");
+        out.text(interiorAccess.same(a) ? "tsonic_runtime::machine::access" : "tsonic_runtime::machine::inspect");
     }
     argumentsTo(out, tree, row, false);
     if (raw) {
@@ -155,9 +179,9 @@ function word(out: mut<Writer>, tree: Tree, row: Instruction, op: Atomic): void 
         out.text(pointer ? ".as_ptr())" : ")");
         return;
     }
-    const success = op.order;
-    const failure = op.failure;
-    if (success === null) {
+    const success = successOrder(a);
+    const failure = is<CompareExchange>(a) ? a.failure : null;
+    if (!is<MemoryOrder>(success) || (failure !== null && !is<MemoryOrder>(failure))) {
         throw new Error("Missing atomic order");
     }
     const name = is<Load>(a)
@@ -234,17 +258,17 @@ function resize(out: mut<Writer>, tree: Tree, row: Instruction, propagate: boole
 
 function list(out: mut<Writer>, tree: Tree, row: Instruction, op: ListAction, propagate: boolean): void {
     const a = op.action;
-    if (is<Len>(a)) {
+    if (listLen.same(a)) {
         out.text("tsonic_runtime::list::count((");
         input(out, tree, row, 0);
         return out.text(").len())");
     }
-    if (is<Pop>(a)) {
+    if (listPop.same(a)) {
         out.text("(");
         input(out, tree, row, 0);
         return out.text(").pop()");
     }
-    if (is<Reserve>(a)) {
+    if (listReserve.same(a)) {
         out.text("{ let (ts0_items, ts0_extra) = ");
         argumentsTo(out, tree, row, false);
         out.text("; let ts0_total = tsonic_runtime::list::count(ts0_items.len()).checked_add(ts0_extra)");
@@ -252,25 +276,25 @@ function list(out: mut<Writer>, tree: Tree, row: Instruction, op: ListAction, pr
             ".unwrap_or_else(|| std::process::abort()); tsonic_runtime::list::reserve(ts0_items, ts0_total) }",
         );
     }
-    const check = is<Remove | Swap>(a);
+    const check = listRemove.same(a) || listSwap.same(a);
     const policy = row.element.policy;
-    if (is<Push>(a)) {
+    if (listPush.same(a)) {
         out.text("tsonic_runtime::list::add");
-    } else if (is<Insert>(a)) {
+    } else if (listInsert.same(a)) {
         out.text("tsonic_runtime::list::insert");
-    } else if (is<Append>(a)) {
+    } else if (listAppend.same(a)) {
         out.text("tsonic_runtime::list::spread_slice");
-    } else if (is<AppendOwned>(a)) {
+    } else if (listAppendOwned.same(a)) {
         out.text(
             row.element.kind.same(kindArray)
                 ? "tsonic_runtime::list::spread_array"
                 : "tsonic_runtime::list::spread_list",
         );
-    } else if (is<Remove>(a)) {
+    } else if (listRemove.same(a)) {
         out.text("tsonic_runtime::list::remove");
-    } else if (is<Swap>(a)) {
+    } else if (listSwap.same(a)) {
         out.text("tsonic_runtime::list::exchange");
-    } else if (is<Clear>(a)) {
+    } else if (listClear.same(a)) {
         if (row.element.executor) {
             out.text("{ ");
             if (policy === 2) {
@@ -296,7 +320,7 @@ function list(out: mut<Writer>, tree: Tree, row: Instruction, op: ListAction, pr
         return resize(out, tree, row, propagate);
     }
     argumentsTo(out, tree, row, check);
-    if (propagate && (check || (is<Clear>(a) && policy === 2))) {
+    if (propagate && (check || (listClear.same(a) && policy === 2))) {
         out.text("?");
     }
 }
@@ -305,7 +329,7 @@ function slice(out: mut<Writer>, tree: Tree, row: Instruction, op: SliceAction, 
     const count = row.inputs.count;
     out.text("tsonic_runtime::slice::");
     out.text(count === 1 ? "whole" : count === 2 ? "from" : "part");
-    if (is<PartToChange>(op.action)) {
+    if (slicePartToChange.same(op.action)) {
         out.text("_mut");
     }
     argumentsTo(out, tree, row, count !== 1);
@@ -316,20 +340,20 @@ function slice(out: mut<Writer>, tree: Tree, row: Instruction, op: SliceAction, 
 
 function scalar(out: mut<Writer>, tree: Tree, row: Instruction, op: ScalarUnit, propagate: boolean): void {
     const a = op.action;
-    if (is<FromCode>(a)) {
+    if (scalarFromCode.same(a)) {
         out.text("char::from_u32(");
         input(out, tree, row, 0);
         out.text(").ok_or_else(|| tsonic_runtime::fault::conversion(");
         quote(out, row.place);
         return out.text(propagate ? "))?" : "))");
     }
-    out.text(is<CharCode>(a) ? "(" : "match (");
+    out.text(scalarCharCode.same(a) ? "(" : "match (");
     input(out, tree, row, 0);
     out.text(")");
-    if (is<CharCode>(a)) {
+    if (scalarCharCode.same(a)) {
         out.text(" as u32");
     } else {
-        narrow(out, is<Code8>(a), row.place, propagate);
+        narrow(out, scalarCode8.same(a), row.place, propagate);
     }
 }
 
@@ -354,7 +378,11 @@ export function machineExpression(out: mut<Writer>, tree: Tree, row: Instruction
         return scalar(out, tree, row, op, propagate);
     }
     if (is<ErrorAction>(op)) {
-        if (is<NativeError>(op.action)) {
+        if (errorMessage.same(op.action)) {
+            out.text("tsonic_runtime::Failure::message");
+            return argumentsTo(out, tree, row, false);
+        }
+        if (errorNativeError.same(op.action)) {
             ioConstructor(out);
         } else {
             const value = tree.expressions.at(tree.expressions.item(row.inputs, 0));

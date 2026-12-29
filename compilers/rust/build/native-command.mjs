@@ -2,7 +2,7 @@
 import { cp, mkdir, readFile, writeFile } from "node:fs/promises";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { nativeSources } from "./command-package.mjs";
+import { compilerImports, nativeSources } from "./command-package.mjs";
 
 const root = fileURLToPath(new URL("..", import.meta.url));
 
@@ -91,7 +91,7 @@ async function install(destination, runtime, libs) {
     await writeFile(join(destination, "Cargo.toml"), manifest(version));
     await writeFile(
         join(destination, "tsonic.json"),
-        JSON.stringify({ main: "src/backend/command/main.ts", autoImport: ["lang:all"], targets: ["rust"] }),
+        JSON.stringify({ main: "src/backend/command/main.ts", autoImport: compilerImports, targets: ["rust"] }),
     );
 }
 

@@ -65,13 +65,3 @@ export class Parameter implements ImplicitlyCopyable {
         this.type = type;
     }
 }
-
-export class WorkerCall implements ImplicitlyCopyable {
-    readonly plain: boolean;
-    readonly result: uint32;
-
-    constructor(plain: boolean, result: uint32) {
-        this.plain = plain;
-        this.result = result;
-    }
-}

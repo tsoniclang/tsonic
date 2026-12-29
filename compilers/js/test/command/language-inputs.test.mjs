@@ -6,6 +6,7 @@ import { compile, exercise, text } from "../support/project.mjs";
 
 const source = `
 export function identity(c: char): char { return c; }
+export function spelling(c: char): string { return \`\${c}\${char("😀")}\${c.code}\`; }
 export function zero(): char { const a = new char[2](); return a[1]; }
 export function last(): char { return char("😀"); }
 export function byte(c: char): uint8 { return c.code8; }
@@ -39,7 +40,19 @@ export function cleanup(value: string): uint32 {
 `;
 
 test("default characters are numbers and a text step consumes one scalar", () => {
-    const names = ["identity", "zero", "last", "byte", "unit", "scalar", "label", "before", "collect", "cleanup"];
+    const names = [
+        "identity",
+        "spelling",
+        "zero",
+        "last",
+        "byte",
+        "unit",
+        "scalar",
+        "label",
+        "before",
+        "collect",
+        "cleanup",
+    ];
     const program = compile({ "main.ts": source }, { names });
     const declaration = text(program, program.manifest.exports.find(e => e.name === "identity").types);
     assert.match(declaration, /declare function identity\(c: number\): number;/);
@@ -49,6 +62,8 @@ test("default characters are numbers and a text step consumes one scalar", () =>
         assert.equal(api.zero(), 0);
         assert.equal(api.last(), 0x1f600);
         assert.equal(api.identity(0x10ffff), 0x10ffff);
+        assert.equal(api.spelling(98), "b😀98");
+        assert.equal(api.spelling(0x1f600), "😀😀128512");
         assert.equal(api.scalar(0x10ffff), 0x10ffff);
         assert.equal(api.byte(127), 127);
         assert.equal(api.unit(65535), 65535);

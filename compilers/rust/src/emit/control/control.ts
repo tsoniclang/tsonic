@@ -15,10 +15,10 @@ import {
     Start,
     Suspend,
 } from "@core/bodies/release";
-import { Advance, Element, Entry, Loop, Produce, Scalar, Scope } from "@core/operations/control";
+import { Advance, Element, Loop, Produce, Scalar, Scope } from "@core/operations/control";
 import type { Program } from "@program/rows/program";
 import { pointer } from "../../layout/loan.js";
-import { Address, Builtin, type Expression, Method } from "../../tree/expression.js";
+import { Address, type Expression, Method } from "../../tree/expression.js";
 import { Traversal } from "../../tree/statement.js";
 import type { Tree } from "../../tree/tree.js";
 import type { Frame } from "../frame/frame.js";
@@ -150,15 +150,6 @@ export function traversal(
             source = tree.dereference(source);
         }
         source = tree.expressions.add(new Address(source, false, true));
-    }
-    if (is<Entry>(item)) {
-        let args = new IdList<Expression>();
-        args.append(source);
-        const run = tree.expressions.run(args);
-        return new Traversal(
-            request.position,
-            tree.expressions.add(new Builtin("tsonic_runtime::map::entries", run, false)),
-        );
     }
     if (is<Scalar>(item)) {
         const text = tree.expressions.add(new Method(source, "as_str"));

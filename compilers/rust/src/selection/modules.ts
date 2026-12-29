@@ -65,12 +65,11 @@ function occupyRoot(words: mut<RustNames>, path: string | null): void {
     }
 }
 
-export function rootNames(aliases: List<string>, structs: OutputStructs, links: List<Link | string>): RustNames {
+export function rootNames(aliases: List<string>, structs: OutputStructs, links: List<Link | null>): RustNames {
     let words = new RustNames();
     words.occupy("", "core");
     words.occupy("", "std");
     words.occupy("", "tsonic_types");
-    words.occupy("", "tsonic_driver");
     words.occupy("", "tsonic_runtime");
     if (structs.exposed !== 0 || structs.sequences.count() !== 0) {
         words.occupy("", "types");
@@ -83,7 +82,7 @@ export function rootNames(aliases: List<string>, structs: OutputStructs, links: 
     }
     for (let i: uint32 = 0; i < rowCount(links); i += 1) {
         const row = rowAt(links, i);
-        if (is<string>(row)) {
+        if (row === null) {
             continue;
         }
         occupyRoot(words, row.path);

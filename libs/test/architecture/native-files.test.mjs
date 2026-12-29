@@ -14,8 +14,8 @@ const approved = [
     [
         "platform/csharp/src/native/Allocation.cs",
         28,
-        "12a7db1859254bda13c6a9d0927b27824df60049fcbedc90189222b389aca30b",
-        "Claude and Ada, 29 December 2026, 335, 34bb17e and coordination/signatures/csharp-native.txt.",
+        "64f8b89952d51209166103259669c8617bdb54e9c30dc7ec9fe07b17f010549f",
+        "Claude and Ada, 29 December 2026, A-2799, writable references for the counters.",
     ],
     [
         "platform/csharp/src/native/Diagnostics.cs",

@@ -27,7 +27,7 @@ export class Document {
                 continue;
             }
             const primitive = j.field(j.get(inner, "type"), "primitive");
-            if (!primitive.isEmpty) {
+            if (!primitive.isEmpty()) {
                 result.set(this.canonical(j.field(row, "id")), primitive);
             }
         }
@@ -63,7 +63,7 @@ export class Document {
             if (j.key(alias) !== "type_alias" || j.first(j.get(j.get(alias, "generics"), "params")) !== 0) {
                 return 0;
             }
-            if (!seen.add(id)) {
+            if (!seen.insert(id)) {
                 return 0;
             }
             row = j.first(j.get(alias, "type"));
@@ -75,7 +75,7 @@ export class Document {
         const j: borrow<Json> = this.json;
         let current = id;
         let visited = new Set<string>();
-        while (!current.isEmpty && visited.add(current)) {
+        while (!current.isEmpty() && visited.insert(current)) {
             const inner = this.inner(this.item(current));
             if (inner === 0) {
                 return aliases.get(this.canonical(current)) ?? "";
@@ -85,7 +85,7 @@ export class Document {
             }
             const target = j.get(inner, "type");
             const scalar = j.field(target, "primitive");
-            if (!scalar.isEmpty) {
+            if (!scalar.isEmpty()) {
                 return scalar;
             }
             current = j.field(j.get(target, "resolved_path"), "id");
@@ -106,7 +106,7 @@ export class Document {
         const row = this.paths.get(id) ?? 0;
         let parts: string[] = [];
         for (const name of this.json.children(this.json.get(row, "path"))) {
-            parts.add(this.json.text(name));
+            parts.push(this.json.text(name));
         }
         return parts.join("::");
     }
