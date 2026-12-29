@@ -122,7 +122,7 @@ The shared library exposes individually listed operations. Give every input and 
 
 Contain panics at entry points and worker roots. Report an internal fault and retire affected state. An abort cannot be caught. Workers own requests and enqueue owned replies for the submitting executor. Cancellation and shutdown quiesce delivery before ending the state. No signature or call becomes admissible before its contract and inventory agree.
 
-Use the standard sleeping mutex for supported payloads. Check reentry by current thread identity before any native lock unless the shared proof excludes it. Retain the owner until the guard releases, including unwinding. A shared wait service must retain a wake sent before the wait, release all waiters on shutdown and preserve a registration for the other direction on a partial cancellation. The Mojo loop still owns ordering, logical tokens and deadlines. Only the system wait, wake and thread services that lack a public Mojo primitive cross the boundary. See [part 5](lld/05-tasks-and-threads.md).
+Use the standard sleeping mutex for supported payloads. Check reentry by current thread identity before any native lock unless the shared proof excludes it. Retain the owner until the guard releases, including unwinding. A shared wait service must retain a wake sent before the wait, release all waiters on shutdown and preserve a registration for the other direction on a partial cancellation. The Mojo loop still owns ordering, logical tokens and deadlines. Only the system wait, wake and thread services that lack a public Mojo primitive cross the boundary. See [part 5](hld/05-tasks-and-threads.md).
 
 For remainder use a common exact reduction on host and device. Interpret the absolute significands as unsigned integers, align by the exponent difference and reduce modulo the nonzero divisor in shifts that fit the working width. Normalize the residue and restore the sign of the dividend, including zero. A zero divisor, a nonfinite dividend or a NaN divisor produces NaN. A finite dividend modulo infinity returns the dividend. Apply the same rule to both half widths. Check large finite inputs, subnormals, ties at exponent boundaries and negative zero against independent bit patterns.
 
@@ -134,7 +134,7 @@ This is the dependency rule for the compiler, generated projects, runtime, build
 
 The architecture test lists direct and indirect package edges, including development, optional and peer dependencies and linked-package lock records. Check the actual package identity. A similar name or scope is insufficient. Scan native modules, the command and generated files for imports. Include our package trees and native dependency manifests in the release check. Reject a missing required inventory, unknown module, unsupported dependency declaration or outside package. Check the foreign operations separately under section 2. Compare every source runtime file with the following table in both directions. A file with no remaining consumer goes away with the use it served.
 
-[LLD 8A](lld/08a-dependencies.md#runtime-files) owns the runtime inventory and the reason for each file. A listed file still requires native admission.
+[LLD 8A](hld/08a-dependencies.md#runtime-files) owns the runtime inventory and the reason for each file. A listed file still requires native admission.
 
 ## 10. A checked index does not create a pointer (7, 11, 22)
 
@@ -242,7 +242,7 @@ Use the shared failure report of the library contract throughout a program. Requ
 
 Use that record as the type of an error. Every generated routine, handler, pending transfer, cancellation, listener and task answer must agree on the type. The generated fault module names the selected type and calls the checked factory. Do not copy a competing definition from the runtime or rewrite native source. A plain error has null detail. A host failure with no code still owns a detail. Reading that detail copies the immutable value and leaves the error unchanged. Transfer the complete report through handling and replacement. Text and place alone cannot reconstruct it.
 
-Use the ordinary reachable reader and [part 6 §13](lld/06a-boundaries.md#13-selected-archive-calls). Status interpretation stays in that reader. Only the checked failure.host operation constructs a host failure. No operation-specific symbol or status type belongs to this target.
+Use the ordinary reachable reader and [part 6 §13](hld/06a-boundaries.md#13-selected-archive-calls). Status interpretation stays in that reader. Only the checked failure.host operation constructs a host failure. No operation-specific symbol or status type belongs to this target.
 
 ## 21. Text path arguments and owned native handles (21)
 
@@ -257,7 +257,7 @@ the type once where it is defined. Read its methods from the same document
 and distinguish a read, a change and a consuming call. The latter transfers
 the receiver even on failure. Do not supply an implicit constructor, copy,
 field accessor, second close or separate handle table. Use the ordinary
-native call and the original source place. See [part 6 §14](lld/06a-boundaries.md#14-path-arguments-and-owned-handles).
+native call and the original source place. See [part 6 §14](hld/06a-boundaries.md#14-path-arguments-and-owned-handles).
 
 A new form in the reader is independent of proof that a call needs no
 acknowledgement. Preserve the existing condition and thread defaults
@@ -481,7 +481,7 @@ of a one-turn main with the installed common driver.
 ### 23.1. A call to the checked symbol
 
 Use a distinct selected archive binding for the reached external.
-Require the link verified under [part 6 §13](lld/06a-boundaries.md#13-selected-archive-calls).
+Require the link verified under [part 6 §13](hld/06a-boundaries.md#13-selected-archive-calls).
 A runtime operation and a named module binding cannot supply this call.
 Keep the shared declaration as the only authority for the symbol, result,
 input types and the count for each span. Require system ABI and a fixed
