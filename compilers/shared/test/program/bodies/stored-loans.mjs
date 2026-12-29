@@ -99,10 +99,12 @@ export function storedOrigins(api) {
         edit +
             `
         class Box { n: int32; constructor() { this.n = 0; } }
-        export function run(box: mut<Box>): void { const e = new Edit(box.n); }
+        function work(box: mut<Box>): void { const e = new Edit(box.n); }
+        export function run(): void { let box = new Box(); work(box); }
     `,
     );
-    const box = fieldOf(api.textBody(projected, "run", null), "box");
+    const box = fieldOf(api.textBody(projected, "work", null), "box");
+    assert.equal(fieldOf(api.textBody(projected, "run", null), "box").addressRequired, false);
     assert.equal(box.storedLoan, true);
     assert.equal(box.addressRequired, false);
     assert.equal(box.replacesInput, false);
@@ -153,14 +155,20 @@ export function storedExternal(api) {
             ${attribute}
             declare function lend(x: mut<int32>, y: mut<int32>): ${result};
             class Holder { n: mut<int32, n>; constructor(n: mut<int32>) { this.n = n; } }
-            export function run(x: mut<int32>, y: mut<int32>): void { const h = ${use}; }
+            function work(x: mut<int32>, y: mut<int32>): void { const h = ${use}; }
+            export function run(): void { let a = 1; let b = 2; work(a, b); }
         `,
         );
-        const body = api.textBody(selected, "run", null);
-        for (const name of ["x", "y"]) {
+        const body = api.textBody(selected, "work", null);
+        const caller = api.textBody(selected, "run", null);
+        for (const [name, local] of [
+            ["x", "a"],
+            ["y", "b"],
+        ]) {
             const input = fieldOf(body, name);
             assert.equal(input.storedLoan, stored && name === "x", result + " " + use + " " + name);
-            assert.equal(input.addressRequired, stored && name === "x", result + " " + use + " " + name);
+            assert.equal(input.addressRequired, true, result + " " + use + " " + name);
+            assert.equal(fieldOf(caller, local).addressRequired, true, local);
             assert.equal(input.replacesInput, false);
         }
     }

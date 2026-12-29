@@ -92,7 +92,7 @@ const schema = {
     Prefix: { effects: "Use", result: "Use" },
     Conditional: { test: "Use", yes: "Use", no: "Use" },
     ShortCircuit: { left: "Use", right: "Use" },
-    Coalesce: { left: "Use", fallback: "Use" },
+    Coalesce: { left: "Use", fallback: "Use", acquire: "Point" },
     Initializer: { value: "Use", install: "Point" },
     AppendRange: { source: "Use", install: "Point" },
     FieldGroup: { source: "Use", binding: "BindingRef", fields: "Initializer", parts: "BindingRef" },

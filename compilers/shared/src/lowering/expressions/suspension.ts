@@ -7,7 +7,7 @@ import { Origin, roleImplicitCopy, roleSuspension, roleWritten } from "../../cor
 import type { Taken } from "../../core/storage/place.js";
 import type { SlotId } from "../../core/storage/slot.js";
 import { Copy } from "../../core/operations/transfer.js";
-import type { mut, uint32 } from "../../platform/core.js";
+import { Error, type mut, type uint32 } from "../../platform/core.js";
 import type { NodeId } from "../../syntax/nodes/node.js";
 import { ownedPassing } from "../../types/rows/type-rows.js";
 import type { TypedRows } from "../../typing/rows/body.js";
@@ -55,12 +55,13 @@ export function wait(frame: mut<Frame>, row: TypedExpression, task: Taken | null
     return result;
 }
 
-export function give(frame: mut<Frame>, rows: TypedRows, node: NodeId, action: Yielding, given: Taken | null): Pause {
+export function give(frame: mut<Frame>, rows: TypedRows, node: NodeId, action: Yielding, given: Taken): Pause {
     const source = rows.expressions.at(action.value);
     const value = widen(frame, source, source.type, action.element, given);
-    const waiting = pause(frame.builder);
-    if (value !== null) {
-        frame.emitAt(new Origin(node, roleWritten), new Yield(value), waiting.suspend);
+    if (value === null) {
+        throw new Error("Lost the value of a converted offer");
     }
+    const waiting = pause(frame.builder);
+    frame.emitAt(new Origin(node, roleWritten), new Yield(value), waiting.suspend);
     return waiting;
 }
