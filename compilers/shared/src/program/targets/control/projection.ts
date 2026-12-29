@@ -299,7 +299,10 @@ function context(source: Departure): Context {
     let waiting = createList<Waiting>();
     for (let i: uint32 = 0; i < rowCount(source.context.waiting); i += 1) {
         const item = rowAt(source.context.waiting, i);
-        appendRow(waiting, new Waiting(item.protect, item.pending, arrivals(item.resume), points(item.closing)));
+        appendRow(
+            waiting,
+            new Waiting(item.protect, item.entry, item.pending, arrivals(item.resume), points(item.closing)),
+        );
     }
     return new Context(move(waiting), points(source.context.closing));
 }

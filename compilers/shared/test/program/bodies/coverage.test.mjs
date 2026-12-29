@@ -7,7 +7,7 @@ import { compare } from "../../cases/comparison/compare.mjs";
 import { rejectChangedStart } from "./access-damage.mjs";
 import { compareCalls } from "./call-order.mjs";
 import { compareConditionalEnd, compareScope, rejectHiddenEnd } from "./scope-order.mjs";
-import { compareFlow } from "./flow-order.mjs";
+import { compareFlow, compareWaitingReturns } from "./flow-order.mjs";
 import { compareStores } from "./store-order.mjs";
 import { storeCases } from "./store-cases.mjs";
 import { build, outcomeOf } from "../../cases/current.mjs";
@@ -148,6 +148,9 @@ test("every admitted root publishes both cleanup projections in each reached dom
     for (const n of [1, 2]) {
         await context.test("reading 11, visit(" + n + ")", () => compareScope(api, n));
     }
+    await context.test("the finalizer resumes the matching return and ends the other argument", () =>
+        compareWaitingReturns(api),
+    );
     for (const entry of ["loop", "values", "run"]) {
         await context.test("control order " + entry, () => compareFlow(api, entry));
     }
