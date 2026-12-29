@@ -352,6 +352,7 @@ Check this list against the checkout in both directions. [Part 8](08-tests.md#1-
         self.test.mjs
       support/
         Caller.cs
+        CaseFrames.cs
         CaseProvider.cs
         adapter.mjs
         build.mjs
@@ -360,8 +361,12 @@ Check this list against the checkout in both directions. [Part 8](08-tests.md#1-
         locations.mjs
         process-slot.mjs
         project.mjs
+        temporary.mjs
 
 ## 2. Imports
+
+The reader imports its own files, `@base/`, `@platform/` and exactly
+`lang:attributes` and `lang:storage` for native declarations and replacement.
 
 The program-reading folders may import `@source/facts` under the shared symbol rules and `lang:storage` for ownership transfers. These two entries match exact module names.
 
