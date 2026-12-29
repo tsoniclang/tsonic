@@ -88,6 +88,7 @@ test("a saved decision comes from its own observation and the controlling statem
     assert.equal(points.decisionInput(1), false, "copy from another input");
     assert.equal(points.decisionInput(2), false, "missing installation");
     assert.equal(points.decisionInput(3), false, "installed by a different statement");
+    assert.equal(points.decisionInput(4), false, "decision bypasses the saved truth installation");
 });
 
 test("a retained left operand names the result of the copy at its observation", () => {

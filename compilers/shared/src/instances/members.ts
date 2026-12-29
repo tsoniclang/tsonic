@@ -23,7 +23,7 @@ import {
     type Step,
     stepType,
 } from "../core/storage/place.js";
-import { Slot, type SlotId } from "../core/storage/slot.js";
+import { isTemporary, Slot, type SlotId } from "../core/storage/slot.js";
 import { type Borrow, Copy, Move, type Pin, type Unpin, Write } from "../core/operations/transfer.js";
 import type { Reports } from "../diagnostics/reports.js";
 import { Facts } from "../flow/facts.js";
@@ -166,7 +166,10 @@ export class Members {
         const place: Place = this.rows.places.at(id);
         const root = place.root;
         // In the source there is only the place that a temporary has lent.
-        const loan = is<Id<Slot>>(root) && place.steps.count !== 0 ? this.fillers.loan(root) : null;
+        const loan =
+            is<Id<Slot>>(root) && place.steps.count !== 0 && isTemporary(this.rows.slots.at(root))
+                ? this.fillers.lent(root)
+                : null;
         const direct = loan === null;
         let region =
             loan !== null

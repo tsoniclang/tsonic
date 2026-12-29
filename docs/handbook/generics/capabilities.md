@@ -194,9 +194,13 @@ The bound checks the type. This call runs on the current thread. The compiler de
 Use `Add` when two inputs and their sum have the same type. Combine bounds with `&` when the function uses several operations.
 
 ```ts {file="calculate.ts" call='result()' gives='6'}
-import { Add, Subtract, Multiply, Divide, Remainder } from "lang:capabilities";
+import {
+    Add, Subtract, Multiply, Divide, Remainder,
+} from "lang:capabilities";
 
-function calculate<T extends Add & Subtract & Multiply & Divide & Remainder>(x: T, y: T): T {
+function calculate<
+    T extends Add & Subtract & Multiply & Divide & Remainder
+>(x: T, y: T): T {
     return ((x + y) * y - x) / y % x;
 }
 
