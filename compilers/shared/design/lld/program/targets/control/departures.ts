@@ -21,9 +21,13 @@ import type { Observations } from "./observations.js";
  * level, innermost first. Resolve each destination from its linked occurrence,
  * including an empty block, step, loop exit, handler, finalizer and caller.
  * At the Leave of an explicit return or throw escaping a finalizer,
- * publish one departure for the new transfer without the displaced waiting
- * contexts. Preserve cleanup of displaced payloads, guards, failed ends and
- * the surviving destination in that entry. Never resume the displaced work.
+ * exclude displaced waits from the new transfer. Preserve cleanup of
+ * displaced payloads, guards, failed ends and the surviving destination.
+ * Never resume displaced work. For Store or Update at replace and Leave at
+ * left, publish one Outcomes when all incoming transfers agree on changes,
+ * ends, installation, residual failures, payload and destination. Preserve
+ * surviving waits. Otherwise retain each distinct entry, even with equal
+ * visible contexts. No writer may choose a representative.
  * Evaluate the operand first in its incoming context. An inner catch that
  * keeps the finalizer active and normal fallthrough retain their resumptions.
  * Reserve entry keys before following failed ends or saved continuations.
