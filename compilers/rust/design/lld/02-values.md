@@ -499,3 +499,10 @@ ask Selection.endWork for retained source duties before Rust adds physical destr
 | `Origin.Condition` | `if (ok) f()` | Predicate | `if ok { f() }` |
 | `Origin.Omitted` | `const cb: (x: int32) => int32 = () => 1` | Missing arguments | `\|_\| 1` |
 | `Origin.Suspension` | `function* rows() { yield x; }` | Pause site | `items.give(x,end).await` |
+
+### Stores in finalizer routes
+
+The write count belongs to the emitted place. Count each distinct store
+place once across the mutually exclusive resume arms. A shared store
+printed in two arms still has one place. Never subtract a preceding
+initializer when coalescing those copies.
