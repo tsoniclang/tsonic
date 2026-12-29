@@ -36,6 +36,11 @@ export function writeStatement(frame: mut<Frame>, page: Source, id: StatementRef
     design();
 }
 
+/** [lld] Emit the selected form. The public wrapper records ordinary native flow only after commitment. */
+function dispatch(frame: mut<Frame>, page: Source, id: StatementRef): void {
+    design();
+}
+
 /** [lld] Enter the exact scope and emit its children in order. Attach the fallthrough and reachable cleanup join even for an empty sequence. */
 function writeSequence(frame: mut<Frame>, page: Source, id: StatementRef, node: Sequence): void {
     design();

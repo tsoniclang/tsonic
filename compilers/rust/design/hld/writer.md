@@ -57,6 +57,24 @@ For a captured binding, homes receives the environment binding before allocating
 
 Use one native home for the assembled receiver, declared outside the statement that first assigns it. Route subsequent accesses to that home. The assembly point comes from the active outcome. A sibling arm starts with its own incoming homes. Reuse the receiver for return and cleanup. Record the actual field home as the destination of an initial write, including when a second write precedes completion. Use the selected incoming state for a join that can have both representations.
 
+### Checking emitted outcomes
+
+Follow [Checking emitted outcomes](../../../shared/design/hld/writers.md#checking-emitted-outcomes). Every Frame starts with its selected body's emission record. After writing the block and before accepting the routine, check the record, also for a task, a sequence, an arrow or a selected device routine. Never mark a signal during selection, preflight, inlining tests, lookup or cleanup comparison. A failed check is an error in the writer. There is no second emission attempt.
+
+The operation that commits a native construct registers its own edges in frame/events. Use the active context index or its exact projected NativeGroup. Within a finalizer use the current Waiting.entry arm. A native join serving the selected group accounts for its members together. No representative can speak for a different group. A suspension selects the checked case on the wait point, with the corresponding context on its other points.
+
+| Signal | Responsible writer |
+| --- | --- |
+| completed | A written statement or expression supplies its ordinary native fallthrough on a continuation or an empty projected path to a point. An explicit completion, including a finalizer residual, belongs to proceed, point, residual or delivery. |
+| yes, no | The written predicate or pattern supplies each selected native branch independently. An impossible arm uses impossibleSignal. |
+| left | The transfer, implicit loop edge or fused return that actually leaves the interval. |
+| failed | The checked expression, index or split, sequence request, await or selected shortcut. Use nativeSignal for native propagation and writtenSignal for an emitted error branch. |
+| exhausted | The traversal or resumed request supplies its exhaustion edge. |
+| closed | The emitted pause, initial close or fused close path owns only its selected close. |
+| replacement | The selected store or shortening operation at the point where it writes the projected entry or the direct native operation. A failure check has no effect on this signal. |
+
+A shortcut owns the exact native statements it replaces. Record the component invocations, returns, wait delivery, close and sequence fallthrough at commitment of the common chain, caught return or terminal wait. A discarded alternative in a planning check owns nothing. Test the negative case with the shared emission fixture. Omit just the clearing call's replacement in a generic constructor after all the reads and require rejection. Keep the native trace of the ordered releases as a separate check.
+
 ### Constructor paths with a mixed receiver
 
 At a selected completion with Outcomes.conditionalReceiver mark the receiver and its separate field homes as mixed in the native tree. This mark applies to the declaration and every use, including earlier loop entries. Record it in the one body visit. No target walk of predecessors is needed. If no completion supplies this fact keep plain Rust locals. In that case a first write to a separate field uses the field's Event.priorWrite, and assignments of the completed receiver in independent branches are each an initialization.

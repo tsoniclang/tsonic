@@ -5,9 +5,12 @@
 
 import { design } from "../../../design.js";
 import type { Point } from "@core/bodies/structure";
-import type { borrow, uint32 } from "@platform/core";
-import type { SelectedBody } from "@program/targets/control/bodies";
-import type { Event, FinalizeAt, Outcomes, Resumption, Suspension } from "@program/targets/control/events";
+import type { borrow, mut, uint32 } from "@platform/core";
+import type { Frame } from "./frame.js";
+import type { Source } from "./source.js";
+import type { List } from "@platform/list";
+import type { Disposition, Signal, SelectedBody } from "@program/targets/control/bodies";
+import type { Event, FinalizeAt, Outcome, Outcomes, Resumption, Suspension } from "@program/targets/control/events";
 
 /** [lld] Read the indicated statement or expression and its events at point.phase. The point must name this exact event and owner. */
 export function eventAt(body: SelectedBody, point: Point): borrow<Event, body> {
@@ -31,5 +34,30 @@ export function deliveryAt(
     wait: Suspension,
     active: Resumption,
 ): borrow<Outcomes, event> {
+    design();
+}
+
+/** [lld] Account for one emitted signal at the checked index or the one group serving this site. */
+export function handled(frame: mut<Frame>, page: Source, event: Event, signal: Signal, how: Disposition): void {
+    design();
+}
+
+/** [lld] Record the emitted branch, ordinary continuation or selected impossibility at its owning operation. */
+export function written(frame: mut<Frame>, page: Source, event: Event, signal: Signal, outcome: Outcome | null): void {
+    design();
+}
+
+/** [lld] Native fallthrough or branch to a point without outstanding projected work. Never covers errors, close or replacement. */
+function nativeEdge(frame: mut<Frame>, page: Source, event: Event, signal: Signal, outcome: Outcome | null): void {
+    design();
+}
+
+/** [lld] On committing a native construct, account for plain continuations and the selected test arms supplied by its syntax. */
+export function nativeFlow(frame: mut<Frame>, page: Source, events: List<Event>): void {
+    design();
+}
+
+/** [lld] A fused return or loop transfer emits its selected left edge as part of the enclosing construct. */
+export function writtenExit(frame: mut<Frame>, page: Source, events: List<Event>): void {
     design();
 }

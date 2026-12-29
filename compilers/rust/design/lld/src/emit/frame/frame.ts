@@ -18,7 +18,7 @@ import type { ClosureId } from "@core/storage/key";
 import type { BindingRef, ExpressionRef, Point } from "@core/bodies/structure";
 import type { mut, owned, uint32 } from "@platform/core";
 import type { List } from "@platform/list";
-import type { SelectedBody } from "@program/targets/control/bodies";
+import type { Emission, SelectedBody } from "@program/targets/control/bodies";
 
 import type { Block } from "../../tree/block.js";
 import type { Resume, Statement } from "../../tree/statement.js";
@@ -45,6 +45,8 @@ export class FinalizerRoute implements ImplicitlyCopyable {
 
 /** [lld] Writer state for one Rust routine, independent of the runtime frame choice. */
 export class Frame {
+    /** [lld] Independent record required before this routine can be sealed. */
+    emission: Emission;
     /** [lld] Output tree of the selected module. */
     tree: mut<Tree, tree>;
     /** [lld] Stamp of the selected binding table. */

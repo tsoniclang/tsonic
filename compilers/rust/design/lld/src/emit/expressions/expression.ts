@@ -56,6 +56,11 @@ export function writeExpression(frame: mut<Frame>, page: Source, use: Use): Expr
     design();
 }
 
+/** [lld] Emit the selected form. The public wrapper records ordinary native flow only after commitment. */
+function dispatch(frame: mut<Frame>, page: Source, use: Use): ExpressionId | null {
+    design();
+}
+
 /** [lld] Use the selected constant id and expression type for exact bits, text or a module accessor. */
 function writeLiteral(frame: mut<Frame>, page: Source, id: ExpressionRef, node: Literal): ExpressionId | null {
     design();
