@@ -41,7 +41,7 @@ export function replace(
     if (entry !== null) {
         const work: borrow<InstallValue | null> = rowAt(reading.cleanup.entries, entry.position).install;
         let given = value;
-        let empty = false;
+
         let pointer: uint32 | null = null;
         if (work !== null) {
             const root = work.destination.root;
@@ -58,11 +58,10 @@ export function replace(
                 if (reading.body.binding(input).mode.owned() && frame.link.layout.releasing.has(type)) {
                     const incoming = followed(frame.link.tree, value) ? value : frame.temporary(value, false);
                     given = movedOut(frame.link, type, incoming);
-                    empty = true;
                 }
             }
         }
-        const installation = new Installation(place, given, pointer, empty);
+        const installation = new Installation(place, given, pointer, false);
         entryBlock(reading, frame, entry, installation);
         return true;
     }

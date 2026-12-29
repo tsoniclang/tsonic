@@ -99,7 +99,8 @@ export function deliver(
 ): void {
     const access = loop.deliver.access;
     const type = reading.body.binding(loop.item).type;
-    const value = is<MoveValue>(access) ? movedOut(frame.link, type, item) : item;
+    const fromPlace = is<Elements>(loop.protocol) && is<MoveValue>(access);
+    const value = fromPlace ? movedOut(frame.link, type, item) : item;
     save(reading, frame, loop.item, value);
     complete(reading, frame, loop.deliver.point);
 }

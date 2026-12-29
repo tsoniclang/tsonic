@@ -1,4 +1,4 @@
-import { type Installation, install } from "../statements/stores.js";
+import { Installation, install } from "../statements/stores.js";
 import { passThrough, onFailure } from "../statements/exits.js";
 import type { Departure } from "@program/targets/control/events";
 import {
@@ -54,22 +54,27 @@ export function writeStep(reading: Reading, frame: mut<Frame>, at: StepRef, inst
         frame.begin();
     }
     const work: borrow<Work> = step.work;
+    let remaining = installation;
     if (is<Install>(work)) {
         const value: borrow<InstallValue | null> = rowAt(reading.cleanup.entries, work.entry.position).install;
         if (value === null) {
             throw new Error("Install step without prepared value");
         }
         install(reading, frame, value, installation);
+        remaining = null;
     } else {
-        writeEnd(reading, frame, work, step.site, installation);
+        const empty = writeEnd(reading, frame, work, step.site, installation);
+        if (empty && installation !== null) {
+            remaining = new Installation(installation.place, installation.value, installation.pointer, true);
+        }
     }
     if (failure !== null && !passThrough(reading, frame, failure)) {
         const body = frame.end();
-        const handler = onFailure(reading, frame, failure, installation);
+        const handler = onFailure(reading, frame, failure, remaining);
         frame.statement(new Protect(body, handler, null));
     }
     const next = step.success;
     if (next !== null) {
-        writeStep(reading, frame, next, installation);
+        writeStep(reading, frame, next, remaining);
     }
 }

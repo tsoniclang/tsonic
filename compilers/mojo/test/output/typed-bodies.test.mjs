@@ -1,4 +1,5 @@
 import { test } from "node:test";
+import { runReading } from "../support/reading-values.mjs";
 import { readings, renderReading } from "../support/readings.mjs";
 import { measureReadings, readingSpan } from "../support/reading-sizes.mjs";
 
@@ -9,3 +10,10 @@ test("all fourteen typed bodies reach the Mojo writer within their reviewed size
     });
     measureReadings(rows);
 });
+
+for (const reading of readings) {
+    const [number, name] = reading;
+    test("typed body " + number + " " + name + " runs natively", () => {
+        runReading(number, renderReading(reading));
+    });
+}

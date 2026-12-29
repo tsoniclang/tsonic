@@ -1,3 +1,4 @@
+import { followed, still, movedOut } from "../slots/moved.js";
 import type { Installation } from "../statements/stores.js";
 import { Assign, If, Evaluate } from "../../tree/statement.js";
 import { receiver, type Expression } from "../../tree/expression.js";
@@ -20,7 +21,6 @@ import { foreignCall } from "../adapters/foreign.js";
 import { location } from "../expressions/places.js";
 import { eventAt } from "../frame/events.js";
 import { ending, hooked } from "../releases/ending.js";
-import { movedOut } from "../slots/moved.js";
 import { constantOperand } from "../values/constant.js";
 import type { Frame } from "../frame/frame.js";
 import type { SourceSite } from "@program/rows/program";
@@ -31,7 +31,7 @@ export function writeEnd(
     end: End,
     site: SourceSite,
     installation: Installation | null,
-): void {
+): boolean {
     if (is<ReleaseStorage>(end)) {
         const form = rowAt(frame.storage, end.binding.position);
         if (form.guarded) {
@@ -39,11 +39,11 @@ export function writeEnd(
             const drop = method0(frame.link.tree, home, "empty");
             frame.statement(new Evaluate(drop, true));
         }
-        return;
+        return false;
     }
     if (is<EndRange>(end)) {
         if (!frame.link.layout.releasing.has(end.element)) {
-            return;
+            return false;
         }
         const source = frame.local(end.source);
         const bound: borrow<Fault | BoundCheck | null> = eventAt(reading.body, end.bounds).check;
@@ -57,21 +57,21 @@ export function writeEnd(
         const removed = take(frame.link.tree, detached);
         const action = ending(frame.link, type, removed, frame.loop);
         frame.statement(move(action));
-        return;
+        return false;
     }
     if (is<EndOffer>(end)) {
         if (!frame.link.layout.releasing.has(reading.body.binding(end.value).type)) {
-            return;
+            return false;
         }
         const value = frame.local(end.value);
         const type = reading.body.binding(end.value).type;
         const given = movedOut(frame.link, type, value);
         const action = ending(frame.link, type, given, frame.loop);
         frame.statement(move(action));
-        return;
+        return false;
     }
     if (end.hook === null && !frame.link.layout.releasing.has(end.type)) {
-        return;
+        return false;
     }
     const root = end.value.root;
     const outstanding = frame.outstanding;
@@ -89,7 +89,7 @@ export function writeEnd(
             const endChild = method0(frame.link.tree, head, "end_child");
             frame.statement(new Evaluate(endChild, true));
         }
-        return;
+        return false;
     }
     const prepared = installation === null ? null : installation.place;
     const pointer = installation === null ? null : installation.pointer;
@@ -112,7 +112,7 @@ export function writeEnd(
             const call = foreignCall(frame.link, frame.loop, hook, values);
             frame.statement(new Evaluate(call, true));
         }
-        return;
+        return false;
     }
     let item: ExpressionId;
     if (replacing) {
@@ -125,6 +125,7 @@ export function writeEnd(
     }
     const action = ending(frame.link, end.type, item, frame.loop);
     frame.statement(move(action));
+    return replacing || (!followed(frame.link.tree, place) && !still(reading.program, end.type));
 }
 
 export function applyChanges(frame: mut<Frame>, changes: List<Change>): void {
