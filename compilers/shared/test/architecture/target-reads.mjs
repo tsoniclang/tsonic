@@ -216,7 +216,7 @@ allow(
 allow(
     "core/bodies/statements",
     `Sequence Evaluate Declare Part Destructure PatternCheck PatternDelivery StoreCondition StoreOperand Store Update Split Branch Arm
-    Choose Loop Elements Scalars Cursor Producer Protocol Traversal Handler Protected ReturnValue
+    Choose Loop Elements Scalars Cursor Producer Protocol Traversal Handler Protected ProtectedOffers ReturnValue
     ThrowValue BreakLoop ContinueLoop CloseBody Offer StatementKind`,
 );
 allow(
