@@ -50,16 +50,16 @@ A waiting or yielding body has a typed record with its control point, active req
 - Apply the suspension rules, equally to named, reassigned, temporary and loop loans. For `use(rows()[at],await step())` save the backing, rights and evaluated index. Pin or reproject with the same authority, parents first, without repeating any effect or check. Keep support through the last use or end on immediate or delayed delivery, failure, loss and close.
 - A saved function descriptor retains its environment by the native convention in [part 4 §6](04-functions.md#6-function-values).
 - Reserve `base`, `step`, `drop`, `Executor`, `StepInput` and `self` before naming frame fields. Each field is also an input to the fieldwise initializer. Mojo 1.3 treats `self` as its receiver even in backticks. A slot with a reserved name gets a free numbered name at construction and keeps it in every step.
-- **Storage.** `Keep` holds a whole optional value. Its final native destruction may see only automatic residue. Take any precisely timed owner before that. A `Space` uses the supplied actions, flags and live parts and has no implicit end. Do not transfer a live cell when initializing the frame. Build the empty frame first. An unread delivery remains with the outstanding request. The ready home at Yield has a single occupancy.
+- **Storage.** `Keep` holds a whole optional value. Its final native destruction may see only automatic residue. Take any precisely timed owner before that. Follow the supplied actions, flags and live parts for each separately stored occupant under [part 3 §12](03-loans-and-releases.md#12-typed-homes-and-remaining-operations). Build the empty frame first. An unread delivery remains with the outstanding request. The ready home at Yield has a single occupancy.
 
 - A frame field can be live at one pause and dead at the next. On actual suspension relinquish whole automatic Storage absent from this start, retaining live backing and indices. Use the pending transfer to distinguish starts inside a finalizer. On immediate delivery do no such work.
 - The logical obligation and physical occupancy can differ after a pause. For whole automatic storage in a field or local shared across entry groups, use Keep even under a checked flag. A subsequent plain end empties any residue and tolerates an empty home. Never take an empty payload. Holes and planned cleanup still need their exact actions.
 - `step` is generic in nothing. It gives `stepwaits`, `stepitem` or `stepends`, and an error by `raises`.
 ### Origins of stored fields
 
-Choose the parameters of each frame before emitting any module. Use the slot plan of the step. Count the delivered value inside `Base`, each slot actually stored by `Homes.field`, an environment kept inline, the pointer to a captured environment and each embedded child record. An unopened record contains only its input fields and any captured pointer. Neither the header nor the address of request storage is a loan parameter. A temporary used entirely within a step cannot contribute a parameter.
+Choose the parameters of each frame before emitting any module. Use the slot plan of the step. Count the delivered value inside `Base`, each slot actually stored by `Homes.field`, the real capture loans of a borrowed or embedded environment and each embedded child record. An unopened record includes only its inputs and capture requirements. A header, saved position or request ticket adds no loan parameter. A temporary used entirely within a step cannot contribute a parameter.
 
-Use the same representation as the field. A scalar read passed by value adds no loan. A reference contributes its actual access and the parameters of its pointee. A captured pointer adds a change origin even if its environment has no parameters. Follow typed containment from the child to the parent, separately for request frames and unopened records. A traversal using only the unopened record brings no parameter from an absent request cell.
+Use the same representation as the field. A scalar read passed by value adds no loan. A reference contributes its actual access and the parameters of its pointee. A mutable reference into an environment adds a change origin even if the environment has no parameters. Follow typed containment from the child to the parent, separately for request frames and unopened records. A traversal using only the unopened record brings no parameter from an absent request cell.
 
 Use the resulting pair of read and change requirements at the declaration and every reference to that type. A step over a concrete frame can use `self` directly. Check a task with a local list and a child that returns a number, a frame storing a real loan and a synchronous generator with different input and step storage. Verify the delivered values and the order of ends.
 
@@ -203,14 +203,14 @@ on its Walking conformance. Borrow the selected executor at next,
 release and every visitor call. A producer without a visitor needs
 neither a registration nor an executor slot.
 
-Use the suspension liveness. At each reached Produce ask `Frames.walk(body, loop, running)`. Only a synchronous producer's run entry sets running. Use run on a positive answer for unopened program inputs if the visitor can capture its locals. Check every outer binding the visitor uses. Mojo cannot capture storage with a wildcard origin, including a function parameter, or take an uninitialized outer return variable. Omit wildcard inputs from the visitor's `imm` list. Listing an unused input would capture it too. Use requests when the visitor needs such storage, on a negative answer, for a started handle or a request-only provider. Read the handle state once. Never restart a sequence.
+Use suspension liveness. At each reached Produce ask `Frames.walk(body, loop, running)`. Only the synchronous producer's run entry sets running. For unopened program inputs with a positive answer use run when the typed visitor can capture its locals. Check each required outer binding. Omit unused inputs from the visitor's `imm` list. Do not capture uninitialized return storage. Use requests when the required capture cannot be expressed, on a negative answer, for a started handle or a request-only provider. Read handle state once. Never restart a sequence.
 
 Keep one owner and one set of inputs. Evaluate the call and transfer inputs at its checked position. Reach Start, doing no work beyond that gate. A close before the first request follows Start.closed. Only at Advance may a consumer start running the producer. Use the same verified blocks and exits for both entries. Generate only entries that selected uses and the public boundary can require.
 
-- With a positive `Stays.inside(program, call)` a fixed-size input record may stay in the caller through its actual end, even in a recursive run. Use independent storage for an escaping record. If a visitor would have to capture an outer stack cell with wildcard origins, keep the loop in the caller and use requests. For a producer offering run, state zero of Head identifies the input record. It holds only the capture, arguments and an optional address for request storage from §2. It embeds no child frame. Use makerOf and frameBody for the known creator. Storage grants neither transfer nor a proof of state. Take the record once at run, first request or early close. The last two enter the request frame at Start with its entry origins and follow the request or closed edge. Only that frame can have a positive state on handoff.
+- With a positive `Stays.inside(program, call)` a fixed-size input record may stay in the caller through its actual end, even in a recursive run. Use independent storage for an escaping record. For a producer offering run, state zero of Head identifies the unopened record. It holds the capture and arguments, with a typed reservation for request storage only where §2 requires it. It embeds no child frame. Use makerOf and frameBody for the known creator. Storage grants neither transfer nor a proof of state. Take the record once at run, first request or early close. The last two enter the request frame at Start with its entry origins and follow the request or closed edge. Only that frame can have a positive state on handoff.
 - With `Frames.traversal(body, call, running)` pass the actual round as a typed function parameter. Use the same running bit as for walk. A recursive run can have this answer without frame containment. Keep the inputs under the rule above. Never use traversal as a storage grant. No run-time choice of producer or round belongs in the item loop. Adding another maker of the same sequence type cannot change that. For a request keep the frame placement of §2.
-- For a handle in a field, a parameter or a choice, dispatch to the unopened producer once per traversal. Pass the callback as a thin function with the context of part 3 §5. This boundary carries the loop, the item by ownership and a Boolean answer. It carries neither the caller’s exception nor its return type. Do not allocate a closure or an item box. A sequence with an indirect consumer implements Walking with its item type. The runtime lends the visitor to the consuming method for that call only. The method selects run by state zero and producer number. For any remaining handle, repeatedly use the existing next and release methods. Take each item once and set the same stop bit before release.
-- A step that lends its frame to a synchronous consumer keeps one address for that step if the frame carries wildcard origins. Mojo cannot capture such a frame in a closure. Take its stable address at entry and recover the same typed place with `placeat` throughout the step. The consumer returns before the next suspension. It neither copies the frame nor extends the loan. Check `concurrency/async/generators:every-form`, where a loop updates a sum in the caller after an asynchronous loop.
+- For a handle in a field, parameter or choice, dispatch to the unopened producer once per traversal. Pass the typed visitor and its context under part 3 §5. This boundary carries the loop, the item by ownership and a Boolean answer. It carries neither the caller’s exception nor its return type. Do not allocate a closure or an item box. A sequence with an indirect consumer implements Walking with its item type. Lend the visitor to the consuming method for that call only. Select run by state zero and producer number. For any remaining handle repeatedly use the existing next and release methods. Take each item once and set the same stop bit before release.
+- A synchronous consumer borrows the actual frame projections for this step only. It returns before the next suspension. Do not copy the frame or save its address. If an outer projection cannot be captured for the whole call, keep the loop in the caller on the request path. Check `concurrency/async/generators:every-form`, where a loop updates a sum in the caller after an asynchronous loop.
 - At Yield, deliver the prepared item once. The consumer runs the checked item bindings, body and step, including all local cleanup. True continues at Yield.completed. False takes Yield.closed. Normal producer completion takes Advance.ended. A failure of production takes Advance.failed. A failure during close belongs to the corresponding producer end.
 - Only `Frames.relay(body, loop)` names unchanged forwarding. In run, pass the very same consumer through each such producer, even in a recursive call. Each run takes any selected executor and the same mutable stop bit on a relay. The visitor takes the item and any selected executor. Set the stop bit on False before following Yield.closed, so a failing close remains distinct from a failing Advance even across recursive calls. Take the identified Yield.closed at each level. Deliver an inner failed end to its checked route. For `yield x + 1` emit the intervening round. Request entry always suspends at Yield.
 
@@ -296,3 +296,93 @@ In native queue integrations exercise startup refusal twice, successful executio
 Only Fresh and Receiver carry special bounded input forms. Read the checked operand number including the receiver. With Receiver the synchronous callback uses the receiver as executor. Preserve its access, invocation count, region and release on every exit. Use the supplied grant ends and the selected suppliers for bounded handoff. A scoped job keeps its permitted backing through join on either outcome. Never extend it to static storage or let a native callback escape.
 
 Only a registered launch admits a private driver module. Without launch, Targets.job is null and a fresh input passes directly. An executor registration without launch is invalid at admission. With launch, shared closes all suppliers including calls and ends, then chooses one ordinary plain or fresh instance at the input's evaluation. Read `selection.index.target(body, operation, call)`. Plain moves the job and fresh captures it once for launch. Neither invokes it during preparation. Emit only the selected edge. Pass the result unchanged. Close just the executor created by that launch. Preserve the normal end of the prepared input on a later failure.
+
+## 15. Typed frames and workers
+
+This section accounts for the other 70 runtime lines of
+[part 3 §12](03-loans-and-releases.md#12-typed-homes-and-remaining-operations).
+The additional 14 direct platform calls below are a separate count.
+Review of a handwritten file fixes its contents at a revision. Only
+an exact boundary decision can admit an operation.
+
+### One owner for each frame
+
+Keep the producer number and the existing typed stores of §3. A
+contained frame uses its actual local or field until the checked end.
+An independent frame uses the selected typed owner. For a queued
+continuation use the package ticket with its kind, slot and generation.
+Check all three and liveness before each lookup, including a wake
+after reuse. Never reissue a generation that can still be observed.
+A stale notification cannot drive the new occupant. A broken internal
+link follows the existing fault route. Do not add a second registry or
+derive ownership from the ticket.
+
+During a step project the actual typed frame. End the access before
+reentry, a wait or a change that can move its storage. Retain the
+selected owner and position of [part 3A](03a-projections.md) when the
+loan survives. Resume from those fields, including at close. No cast
+from a common prefix can establish the frame type. Retire once after
+the last stop, delivery and end obligations have been handled. A
+revoked ticket cannot invalidate a separately retained outcome.
+
+| Runtime module and lines | Lines | Owner and required form |
+| --- | ---: | --- |
+| `async/frame` 4, 156, 164, 166, 167, 177, 178, 180, 186, 194 | 10 | Choose typed contained or independent storage once. Construct before exposing it, use the same concrete type at entry and retirement and end only initialized fields. A contained frame has no independent allocation to free. |
+| `async/frame` 200–202, 204 | 4 | Transfer the unopened typed record once by §7. Failure or early close consumes only the still-owned inputs. No read after take. |
+| `async/frame` 210, 224, 233, 248, 294, 470, 485, 499, 509 | 9 | Recover the typed entry for request, step, close and each waiter link. Detach before cleanup, preserve iterative close, the last failure and the outstanding result. Do not store a borrowed header across a callback. |
+| `async/producer` 105, 123 | 2 | Borrow the concrete visitor under §7. Carry its actual context and access through the one dispatch. Neither side converts the context to an erased pointer. |
+| `async/pool` 8, 26–28, 52–54, 60–62 | 10 | A typed job contains the owned inputs. Select by its real kind. Transfer once to a successful start or consume the unstarted owner on refusal. The job entry and the unopened end take mutually exclusive paths. |
+| `async/pool` 108, 131 | 2 | Protect one optional typed outcome with the same lock for publisher and joiner. A shared claim retains the cell. Only the lock grants mutation. End all projections before waiting. Recheck the predicate on return and take once. |
+| `async/pool` 218, 219, 228, 229 | 4 | The pool and its workers hold typed claims on one stable owner. Close admission and detach the unclaimed suffix under the lock. Release it outside the lock. Reclaim storage only after the last worker relinquishes its claim. |
+| `async/pool` 354, 360–362, 374, 384, 402, 405–410 | 13 | Use the package thread scope and its explicit open or retiring state. Detach once, prevent recursive reinstallation during retirement, and keep thread and process owners distinct. Never use a key address as a sentinel. |
+| `async/pool` 417–419, 431–434, 442, 445 | 9 | The closed type selects its own cell. The package records successful publications in order, including nested initializers. Roll back an abandoned claim. Drain in reverse publication order on true exit with the §10 failure rule. |
+| `async/inbox` 5, 25, 26, 34, 52, 53, 61 | 7 | Use an owned sleeping lock and condition with a stable identity. Keep both alive while any waiter can use them. Never allocate guessed native storage, adopt its layout or free it under a waiter. |
+
+### Replacing the 14 direct calls
+
+Apply [the platform boundary](08a-dependencies.md#platform-boundary)
+to each operation. First use a public facility of the pinned Mojo
+standard library, including experimental modules, if it implements
+the whole contract. Use the common ets implementation for the policy
+already in `common/src/threads`, `sync` and `executor`. Only a missing
+primitive may go through the shared ets library built for Rust and
+used there too. Prefer its existing operation. A new entry needs its
+own core row before use, with fixed name, widths, ownership, status,
+affinity, failure and release proof. No row here permits a C call.
+Remove the corresponding imports, callbacks and representation once
+their last uses go. Apply the same rule to platform package helpers.
+
+| Current direct calls | Count | Replacement obligation |
+| --- | ---: | --- |
+| `async/inbox` 28, 32, 38, 42 · `pthread_mutex_init`, `pthread_mutex_destroy`, `pthread_mutex_lock`, `pthread_mutex_unlock` | 4 | Keep a typed lock owner. Handle creation failure before publication. Preserve exclusion, reentry behavior and one release by the holder. Destroy only after the last use. A spinning lock cannot implement a sleeping wait. |
+| `async/inbox` 55, 59, 65, 68, 71 · `pthread_cond_init`, `pthread_cond_destroy`, `pthread_cond_wait`, `pthread_cond_signal`, `pthread_cond_broadcast` | 5 | Bind the condition to the right lock. Enroll and relinquish the grant atomically, reacquire before observing state, retest on every return. Publish before notification. Preserve one versus all and wake every waiter on shutdown. |
+| `async/pool` 78, 82 · `pthread_create`, `pthread_detach` | 2 | A successful launch transfers exactly one typed job. Preserve independent progress, scoped join, detached claims, dedicated completion and startup refusal. After launch no later failure can return the job as unstarted. |
+| `async/pool` 333, 338, 341 · `pthread_key_create`, `pthread_getspecific`, `pthread_setspecific` | 3 | Select the actual current thread's scope. Isolate threads across reuse of an executor, admit nested initialization, preserve failure and retire even on an external thread's true exit. No per-job retirement of a pool thread. |
+
+A Rust worker can own Rust requests and deliver owned replies to the
+submitting executor. It cannot enter Mojo to run an arbitrary Mojo job
+or thread destructor. For a dedicated Mojo job that must run while the
+submitter sleeps, a reply on that submitter would change progress. If
+the pinned native facilities cannot supply the required entry or exit
+hook, return that concrete program and missing facility to core. Do not
+turn a thread into a synchronous call, drop foreign-thread retirement
+or route a callback through an unapproved bridge.
+
+### Completion
+
+Change each producer, storage form, dispatch, close and last consumer
+together. Inspect runtime, generated code and package boundaries under
+part 8A, including indirect aliases, calls and the separate origin
+spellings of part 3 §12. Preserve negative cases and shrink the open
+inventory with each removal. Do not count a file approval as a
+primitive decision.
+
+After the batch exercise a ready and a parked result, a late wake after
+reuse, recursive close with a failing end, a never-started sequence,
+an indirect visitor with changing captures, and shutdown during
+publication. Include two refused starts and one surviving worker,
+an abandoned receiver, multiple waiters, a scoped failure and two jobs
+sharing one real worker thread. Verify order, worker identity, balanced
+claims, correct retirement and the last failure at both optimization
+levels with the host memory check. Measure any proposed hot-path
+regression with the same inputs before adopting it.
