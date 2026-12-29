@@ -1,3 +1,8 @@
+import { Id } from "../../base/identity/id.js";
+import { wholeSlot } from "../../core/bodies/fillers.js";
+import type { Constant } from "../../core/storage/constant.js";
+import type { SlotId } from "../../core/storage/slot.js";
+import type { Place } from "../../core/storage/place.js";
 import { Uint32Vector, zeros } from "../../base/identity/uint32-vector.js";
 import {
     AppendRange,
@@ -25,6 +30,7 @@ import {
     Elements,
     Loop,
     Offer,
+    PatternCheck,
     Protected,
     type Protocol,
     Sequence,
@@ -35,7 +41,12 @@ import {
     Update,
 } from "../../core/bodies/statements.js";
 import {
+    Activate,
     BindingRef,
+    Check,
+    Install,
+    Observe,
+    SelectPlace,
     Close,
     Deliver,
     ExpressionRef,
@@ -55,10 +66,10 @@ import { PointUses } from "../../core/bodies/uses.js";
 import type { Verified } from "../../core/bodies/verified.js";
 import { BlockWalk } from "../../core/bodies/walk.js";
 import { Call, openTarget, type Target } from "../../core/operations/call.js";
-import { Bound } from "../../core/operations/compute.js";
+import { below, Bound, Test as Presence } from "../../core/operations/compute.js";
 import { Advance, Await, Choose as Choice, Leave, Protect, Yield } from "../../core/operations/control.js";
 import type { Operation } from "../../core/operations/operation.js";
-import { Write } from "../../core/operations/transfer.js";
+import { Copy, Write } from "../../core/operations/transfer.js";
 import { type borrow, is, type mut, type uint32 } from "../../platform/core.js";
 import { rowAt, rowCount } from "../../platform/list.js";
 
@@ -435,10 +446,15 @@ class Statements {
                     return false;
                 }
             }
-        } else if (is<Store<Child>>(kind)) {
+        } else if (is<PatternCheck<Child>>(kind)) {
             return (
-                owns(tree, id, kind.replace) && owns(tree, id, kind.install) && kind.replace.phase < kind.install.phase
+                owns(tree, id, kind.check) &&
+                is<Check>(phase(tree, kind.check)) &&
+                owns(tree, id, kind.limit.take) &&
+                kind.limit.take.phase === kind.check.phase
             );
+        } else if (is<Store<Child>>(kind)) {
+            return storePoints(tree, id, kind);
         } else if (is<Update<Child>>(kind)) {
             return (
                 owns(tree, id, kind.old) &&
@@ -526,6 +542,104 @@ class Statements {
     }
 }
 
+function storePoints(tree: Structure, id: StatementRef, store: Store<Child>): boolean {
+    const select = store.place.take;
+    const take = store.value.take;
+    if (
+        !owns(tree, id, select) ||
+        !owns(tree, id, take) ||
+        !owns(tree, id, store.replace) ||
+        !owns(tree, id, store.install) ||
+        !is<SelectPlace>(phase(tree, select)) ||
+        !is<Activate>(phase(tree, store.replace)) ||
+        !is<Install>(phase(tree, store.install)) ||
+        take.phase !== store.replace.phase ||
+        select.phase >= take.phase ||
+        take.phase >= store.install.phase
+    ) {
+        return false;
+    }
+    const condition = store.condition;
+    return (
+        condition === null ||
+        (owns(tree, id, condition.old) &&
+            owns(tree, id, condition.decision) &&
+            is<Observe>(phase(tree, condition.old)) &&
+            is<Test>(phase(tree, condition.decision)) &&
+            select.phase < condition.old.phase &&
+            condition.old.phase < condition.decision.phase &&
+            condition.decision.phase < take.phase)
+    );
+}
+
+function replacement(code: Verified, points: PointUses, store: Store<Child>, writing: mut<Uint32Vector>): boolean {
+    const condition = store.condition;
+    if (condition === null) {
+        return true;
+    }
+    if (
+        points.count(condition.old) !== 1 ||
+        points.count(condition.decision) !== 1 ||
+        points.count(store.install) !== 1
+    ) {
+        return false;
+    }
+    const observed = code.body.row(points.operation(condition.old, 0)).operation;
+    const decision = points.operation(condition.decision, 0);
+    const branch = code.body.row(decision).operation;
+    const install = points.operation(store.install, 0);
+    const write = code.body.row(install).operation;
+    if (!is<Choice>(branch) || !is<Write>(write)) {
+        return false;
+    }
+    let previous: SlotId;
+    if (is<Presence>(observed) && condition.presence && observed.place.same(write.place)) {
+        previous = observed.result;
+    } else if (is<Copy>(observed) && !condition.presence && observed.place.same(write.place)) {
+        previous = observed.result;
+    } else {
+        return false;
+    }
+    const test = branch.test;
+    if (is<Id<Place>>(test)) {
+        const value = wholeSlot(code.body, test);
+        if (value === null || !value.same(previous)) {
+            return false;
+        }
+    }
+    const retained = condition.when ? branch.no : branch.yes;
+    if (retained.count !== 0) {
+        return false;
+    }
+    const written = condition.when ? branch.yes : branch.no;
+    for (let i: uint32 = 0; i < written.count; i += 1) {
+        const id = code.body.operation(written, i);
+        writing.replace(id.position, decision.position + 1);
+    }
+    return writing.at(install.position) === decision.position + 1;
+}
+
+// The statement order walk already visits a containing block before its arms.
+// Mark the writing block once and carry that identity through nested choices.
+function checks(code: Verified, points: PointUses, writing: mut<Uint32Vector>): boolean {
+    const tree = code.body.structure();
+    for (let i: uint32 = 0; i < rowCount(tree.statements); i += 1) {
+        const kind: borrow<StatementKind<Child, Pause, Point>> = rowAt(tree.statements, i).kind;
+        if (is<PatternCheck<Child>>(kind)) {
+            if (points.count(kind.check) !== 1) {
+                return false;
+            }
+            const op = code.body.row(points.operation(kind.check, 0)).operation;
+            if (!is<Bound>(op) || !op.comparison.same(below) || !is<Id<Constant>>(op.index)) {
+                return false;
+            }
+        } else if (is<Store<Child>>(kind) && !replacement(code, points, kind, writing)) {
+            return false;
+        }
+    }
+    return true;
+}
+
 function checkedPhase(tree: Structure, at: Point, op: Operation): boolean {
     const step = phase(tree, at);
     if (step === null) {
@@ -538,7 +652,27 @@ function checkedPhase(tree: Structure, at: Point, op: Operation): boolean {
         return is<Test>(step);
     }
     if (is<Call>(op)) {
-        return is<Invoke>(step) && openTarget(op.target) === null;
+        const owner = at.node;
+        if (!is<ExpressionRef>(owner) || openTarget(op.target) !== null) {
+            return false;
+        }
+        const row = rowAt(tree.expressions, owner.position);
+        const kind: borrow<ExpressionKind<Child, Target, Pause> | OpenScalar | OpenQuotation> = row.kind;
+        if (is<Invoke>(step)) {
+            return is<InvokeValue<Child, Target>>(kind) && kind.invoke.phase === at.phase;
+        }
+        if (is<Install>(step) && is<Construct<Child>>(kind)) {
+            for (let i: uint32 = 0; i < rowCount(kind.parts); i += 1) {
+                const part = rowAt(kind.parts, i);
+                if (is<AppendRange<Child>>(part) && part.install.phase === at.phase) {
+                    return part.source.take.phase === at.phase;
+                }
+                if (is<Initializer<Child>>(part) && part.install.phase === at.phase) {
+                    return part.value.take.phase === at.phase;
+                }
+            }
+        }
+        return false;
     }
     return true;
 }
@@ -548,13 +682,19 @@ function checkedPhase(tree: Structure, at: Point, op: Operation): boolean {
 // second evaluation in the block. The verifier already checked its reentry.
 function ordered(code: Verified, statements: Statements, points: PointUses): boolean {
     const tree = code.body.structure();
+    let writing = zeros(code.body.operationCount());
+    if (!checks(code, points, writing)) {
+        return false;
+    }
     let blocks = new BlockWalk(code.body);
     let visited = zeros(rowCount(tree.statements));
     let last = zeros(rowCount(tree.statements));
     let blockId: uint32 = 0;
     while (blocks.more()) {
         blockId += 1;
-        const block = blocks.next(code.body).block;
+        const entry = blocks.next(code.body);
+        const block = entry.block;
+        const inherited: uint32 = entry.owner === 0 ? 0 : writing.at(entry.owner - 1);
         for (let i: uint32 = 0; i < block.count; i += 1) {
             const id = code.body.operation(block, i);
             const link = tree.link(id);
@@ -564,9 +704,29 @@ function ordered(code: Verified, statements: Statements, points: PointUses): boo
             ) {
                 return false;
             }
+            if (inherited !== 0) {
+                writing.replace(id.position, inherited);
+            }
             let node = link.point.node;
+            let operand: ExpressionRef | null = null;
             while (is<ExpressionRef>(node)) {
+                operand = node;
                 node = points.parent(node);
+            }
+            const kind: borrow<StatementKind<Child, Pause, Point>> = rowAt(tree.statements, node.position).kind;
+            if (is<Store<Child>>(kind) && kind.condition !== null) {
+                const decision = points.operation(kind.condition.decision, 0);
+                const selected = writing.at(id.position) === decision.position + 1;
+                if (operand !== null && selected !== (operand.position === kind.value.expression.position)) {
+                    return false;
+                }
+                if (
+                    operand === null &&
+                    (link.point.phase === kind.replace.phase || link.point.phase === kind.install.phase) &&
+                    !selected
+                ) {
+                    return false;
+                }
             }
             while (node.position !== tree.root.position) {
                 const parent = statements.parent(node);
