@@ -97,29 +97,18 @@ borrow and a conflict with a field-only marker in both orders.
 
 ## 3. CPU vectors
 
-The C# native files of `@tsonic/simd`, `@tsonic/memory` and
-`@tsonic/pointers` belong to their packages in libs. Install the annotated declarations
-and native project as one unit.
-Use the provider id, closed application and static lane argument. Select a fixed
-`System.Runtime.Intrinsics` representation when width, lane order and operation
-match. Keep a stable layout across machines. A machine-dependent width cannot
-be a public layout. For wider shapes compose fixed pieces or individual lanes
-if the shared operation admits an exact implementation. Special instructions
-require the corresponding provider and the specified feature contract.
+Select the five SIMD operations by checked runtime role. The common
+library owns the arithmetic, masks and bounds proof. Use the closed
+element and extent for storage. The Packed value is an inline scalar
+row within the part 2 budget and immutable ReadOnlyMemory over a fresh
+array above it. It has no explicit release. Packing and returning lanes
+each make an independent snapshot. A copy of a wide pack shares only
+immutable data.
 
-The provider in `libs/packages/simd` stores each closed Packed value
-in a generated inline array of the scalar type. The CLR type parameter
-supplies the storage layout. The constructor and each instance call take
-the unsigned width as their final argument. Zero lanes have an empty
-marker and perform no accesses. A wider value uses a managed array
-when it exceeds the inline budget of part 2. Keep immutable backing
-private. A physical copy shares it and a write produces a new value.
-Instruction selection belongs to the SIMD package in libs/packages/simd/design/LLD.md.
-Use the same ABI for direct Vector128, Vector256 and Vector512 arithmetic
-on matching inline shapes, multiple blocks, scalar tails and scalar fallback.
-Preserve the source arithmetic of Half and Bfloat16, including conversion
-order and saturation bounds for integer arithmetic.
-Check the special lane conversions against the already converted argument.
+Use checked spans for contiguous transfers. Copy full supported blocks
+with Vector128 when accelerated and the remaining lanes without padding.
+Gather in index order. Zero lanes do not access either input. Preserve
+all bits including floating point payloads. See libs/packages/simd/design/LLD.md.
 
 Evaluate arguments once. Preserve masks, signedness, NaNs, negative zero,
 rounding and the specified reduction order. Never fuse separate operations.
