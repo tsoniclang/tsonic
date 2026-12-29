@@ -9,8 +9,8 @@ with a narrowed outgoing view. A name cannot substitute for that query.
 ## 1. Input and ownership
 
 `lang:storage` supplies Block and replace, `lang:cell` supplies UnsafeCell and `lang:atomic` supplies Word. Read the closed Carrier on the type row and the operation on MachineTarget.
-Validate shape against the shared predicates before writing a tree. Reject an
-unsupported width, address space or alignment before emission. Types, orders,
+Shared validates shape, operand types and memory orders before publication.
+Mojo rejects unsupported widths, address spaces or alignment before emission. Types, orders,
 view and clone id come from the action that owns them. They occupy no actual argument.
 Read operand runs with the body, verification runs with the verified body
 and signature runs with the program. Match data-free actions and runtime
