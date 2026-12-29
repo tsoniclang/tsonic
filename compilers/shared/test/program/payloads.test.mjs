@@ -263,3 +263,19 @@ test("a never projection or interrupted comparison cannot control a branch", () 
         () => {},
     );
 });
+
+test("a stopped list keeps only the elements installed before the failing operand", () => {
+    for (const [parts, expected] of [
+        ["stop(), ...a", "stop"],
+        ["0, stop(), ...a", "input stop"],
+        ["...a, stop(), ...a", "spread stop"],
+        ["0, ...a, 2, stop(), ...a", "element spread element stop"],
+    ]) {
+        const source = `function stop(): never { throw new Error("no"); }
+            export function run(): int32 {
+                try { const a: int32[] = [1]; const xs: int32[] = [${parts}]; return xs[0]; }
+                catch { return 7; }
+            }`;
+        assert.equal(read(source, api.interruptedList), expected);
+    }
+});

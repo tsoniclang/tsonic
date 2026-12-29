@@ -734,8 +734,10 @@ class Expressions {
             return;
         } else if (is<ListValue>(op)) {
             const made = popRow(this.values);
-            const receiver = is<Id<Slot>>(made) ? made : frame.temporary(row.type);
-            const binding = frame.builder.binding(receiver);
+            if (!is<Id<Slot>>(made)) {
+                throw new Error("Missing completed list");
+            }
+            const binding = frame.builder.binding(made);
             const parts = popRow(this.lists);
             const complete = frame.builder.point(new Complete());
             this.put(deliver(frame, row.node, made, visit.mode));
@@ -943,8 +945,13 @@ class Expressions {
         if (size === 0 || rowAt(this.values, size - 1) !== null) {
             return;
         }
+        let initial = false;
         for (let i = rowCount(this.pending); i > 0; i -= 1) {
             const next = rowAt(this.pending, i - 1);
+            if (is<Fill>(next)) {
+                initial = initial || next.initial();
+                continue;
+            }
             if (is<Visit | ConvertInput | CopiedInput | JobInput>(next)) {
                 continue;
             }
@@ -952,7 +959,8 @@ class Expressions {
                 return;
             }
             const mode = next.visit.mode;
-            const op = rows.expressions.at(next.visit.id).meaning;
+            const row = rows.expressions.at(next.visit.id);
+            const op = row.meaning;
             if (
                 !is<
                     | DirectCall
@@ -969,6 +977,7 @@ class Expressions {
                     | Shown
                     | Joining
                     | ArrayValue
+                    | ListValue
                     | Awaiting
                 >(op)
             ) {
@@ -980,6 +989,29 @@ class Expressions {
             }
             for (let j: uint32 = 0; j < count; j += 1) {
                 popRow(this.values);
+            }
+            if (is<ListValue>(op)) {
+                const parts = popRow(this.lists);
+                if (!initial) {
+                    const receiver = popRow(this.values);
+                    if (!is<Id<Slot>>(receiver)) {
+                        throw new Error("Missing installed list");
+                    }
+                    const binding = frame.builder.binding(receiver);
+                    const complete = frame.builder.point(new Complete());
+                    const made = new Construct<Child>(binding, move(parts), complete);
+                    const origin = new Origin(row.node, roleWritten);
+                    frame.occurrences.stopConstruction(
+                        frame.builder,
+                        origin,
+                        row.type,
+                        move(made),
+                        mode ?? ownedPassing,
+                    );
+                    this.put(null);
+                    continue;
+                }
+                initial = false;
             }
             frame.occurrences.stopExpression(frame.builder, mode ?? ownedPassing);
             this.put(null);
