@@ -181,7 +181,7 @@ export function boundary(program, options) {
     const providers = new Set();
     for (const [i, site] of api.externals(program).entries()) {
         if (site.id === "turn#later" || (fixture(site, "turn") && site.name === "later")) {
-            api.linkApplication(options, program, i, "crate::boundary::later");
+            api.linkApplication(options, program, i, "crate::case_driver::later");
             api.linkValue(options, "direct");
             api.linkNeeds(options, "none", "failure", null, "safe");
             used.add(site.id);

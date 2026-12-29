@@ -1,10 +1,10 @@
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
 use std::collections::BTreeMap;
 use std::future::poll_fn;
-use std::pin::pin;
+use std::pin::{Pin, pin};
 use std::rc::Rc;
 use std::sync::{Mutex, atomic::{AtomicI32, Ordering}};
-use std::task::{Poll, Waker};
+use std::task::{Context, Poll, Waker};
 use tsonic_runtime::Failure;
 
 #[derive(Clone, Default)]
@@ -26,8 +26,26 @@ struct Frame {
 }
 
 thread_local! {
+    static TURN: Cell<u64> = const { Cell::new(0) };
     static FRAMES: RefCell<BTreeMap<i32, Rc<Frame>>> = const { RefCell::new(BTreeMap::new()) };
 }
+
+// Polling a child again in the same driver turn does not deliver a new event.
+pub struct Turn(u64);
+pub fn later() -> Turn { Turn(TURN.get()) }
+
+impl Future for Turn {
+    type Output = Result<(), Failure>;
+    fn poll(self: Pin<&mut Self>, cx: &mut Context<'_>) -> Poll<Self::Output> {
+        if self.0 != TURN.get() {
+            return Poll::Ready(Ok(()));
+        }
+        cx.waker().wake_by_ref();
+        Poll::Pending
+    }
+}
+
+pub fn close_later(_: Pin<&mut Turn>) -> Result<(), Failure> { Ok(()) }
 
 // Only the ticket and the client's waker can cross threads. A live ticket
 // without a waker is ready. Never hold either registry across a callback.
@@ -104,6 +122,7 @@ pub async fn drive<T>(entry: impl Future<Output = Result<T, Failure>>) -> Result
     let mut entry = pin!(entry);
     let mut result = None;
     poll_fn(|cx| {
+        TURN.set(TURN.get().wrapping_add(1));
         if result.is_none() {
             match entry.as_mut().poll(cx) {
                 Poll::Ready(Ok(value)) => result = Some(value),
@@ -134,7 +153,7 @@ pub async fn drive<T>(entry: impl Future<Output = Result<T, Failure>>) -> Result
 // thread, including a wake delivered while an entry is being polled.
 pub fn finish<T>(entry: impl Future<Output = Result<T, Failure>>) -> Result<T, Failure> {
     use std::sync::Arc;
-    use std::task::{Context, Wake};
+    use std::task::Wake;
     use std::thread;
 
     struct Owner(thread::Thread);
