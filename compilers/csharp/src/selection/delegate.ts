@@ -1,4 +1,3 @@
-import { replace } from "lang:storage";
 import { type Field, type ClassLayout, Cleanup, type InterfaceLayout } from "@core/storage/layout";
 import { optionalText } from "../layout/union.js";
 import { fieldAt, ownStruct } from "../layout/class.js";
@@ -200,7 +199,7 @@ export function callback(
     return slot;
 }
 
-class Results {
+export class Results {
     active: Set<uint32>;
     position: uint32;
     calls: DelegateCall[];
@@ -275,14 +274,12 @@ export function delegateResult(
     layout: mut<Layout>,
     id: TypeId,
     rules: InputRules,
-    calls: mut<DelegateCall[]>,
+    search: mut<Results>,
 ): Transport | null {
     const field = member(program, id);
     if (field === null && !program.types.kind(id).same(kindCallable)) {
         return null;
     }
-    let search = new Results();
     const value = search.result(program, field ?? id, rules);
-    calls = replace(search.calls, []);
     return field === null ? value : record(layout, program, id, value);
 }
