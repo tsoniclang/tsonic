@@ -20,27 +20,20 @@ function project(source, replace) {
 }
 
 const pure = "export function main(): void {}";
-test("an unused failure provider contributes no factory to the output", () => {
+test("an unused driver contributes no host failure call to the output", () => {
     const cwd = project(pure);
     run(cwd, [command, "build"]);
     const out = join(cwd, "out/js");
     for (const file of readdirSync(out).filter(file => file.endsWith(".mjs"))) {
-        assert.doesNotMatch(readFileSync(join(out, file), "utf8"), /installFailure|makeReport/);
+        assert.doesNotMatch(readFileSync(join(out, file), "utf8"), /raiseFailure|claimFailure/);
     }
 });
 
-test("the wrapper needs the installed version and the checked factory", () => {
-    for (const replace of [
-        metadata => {
-            metadata.dependencies["@tsonic/common"] = "0.0.0";
-        },
-        metadata => {
-            metadata.tsonic.runtime.failure.factory = "missing";
-        },
-    ]) {
-        const cwd = project(pure, replace);
-        assert.match(run(cwd, [command, "build"], { status: 1 }).stderr, /FILE05/);
-    }
+test("the wrapper and installed common package must agree on the version", () => {
+    const cwd = project(pure, metadata => {
+        metadata.dependencies["@tsonic/common"] = "0.0.0";
+    });
+    assert.match(run(cwd, [command, "build"], { status: 1 }).stderr, /FILE05/);
 });
 
 test("a Node failure keeps its checked kind and code through a second read and rethrow", () => {
@@ -71,11 +64,12 @@ export function main(): void {
     writeFileSync(
         join(cwd, "src/native.ts"),
         `import { attr, native } from "lang:attributes";
-attr(native({ fails: true, thread: "program", reenters: false, requires: "nothing" }));
+import { fail as failNative } from "./provider.js";
+attr(native({ binds: failNative, fails: true, thread: "program", reenters: false, requires: "nothing" }));
 export declare function fail(): void;`,
     );
     writeFileSync(
-        join(cwd, "src/native.mjs"),
+        join(cwd, "src/provider.js"),
         `import { readFileSync } from "node:fs";
 export function fail() { readFileSync(new URL("missing", import.meta.url)); }`,
     );
@@ -83,7 +77,7 @@ export function fail() { readFileSync(new URL("missing", import.meta.url)); }`,
     run(cwd, ["out/js/start.mjs"]);
 });
 
-test("claim alone selects a report for each index failure", () => {
+test("each index failure has its own claim", () => {
     const cwd = project(`import { claim } from "common:host-failure";
 function at(index: uint32): int32 {
     const values: int32[] = [42];
@@ -117,10 +111,9 @@ export declare function value(): void;`,
     assert.match(run(cwd, [command, "build"], { status: 1 }).stderr, /JS_PROVIDER.*foreign archive/s);
 });
 
-test("native conversion captures code before text, uses the selected tags and preserves the first place", async () => {
+test("native conversion captures code before text and preserves the first place and claim", async () => {
     const { errorFrom } = await import("../../dist/runtime/library.mjs");
-    const { installFailure, failureDetail, claimFailure } = await import("../../dist/runtime/fault.mjs");
-    installFailure((text, place, detail) => ({ text, place, offered: false, detail }), { NotFound: 42, Other: 3 });
+    const { claimFailure } = await import("../../dist/runtime/fault.mjs");
     const native = new Error();
     let code = "ENOENT";
     Object.defineProperties(native, {
@@ -139,18 +132,13 @@ test("native conversion captures code before text, uses the selected tags and pr
     const failure = errorFrom(native, "main.ts:2:5");
     assert.equal(failure.message, "missing\ufffd");
     assert.equal(errorFrom(failure, "other.ts:7:1"), failure);
-    assert.equal(failure.report.place, "main.ts:2:5");
-    const report = failure.report;
-    const owner = { failure };
-    assert.equal(claimFailure(owner, "failure"), true);
+    assert.equal(failure.place, "main.ts:2:5");
+    assert.equal(failure.code, "ENOENT");
+    assert.equal(failure.cause, native);
+    assert.equal(claimFailure({ failure }, "failure"), true);
     assert.equal(claimFailure([await Promise.resolve(errorFrom(failure))], 0), false);
-    assert.equal(failure.report, report);
-    assert.equal(report.offered, true);
-    assert.equal(report.place, "main.ts:2:5");
-    const first = failureDetail(failure);
-    assert.equal(first.kind.tag, 42);
-    first.kind.tag = 3;
-    assert.deepEqual(failureDetail(failure), { kind: { tag: 42, value: {} }, nativeCode: "ENOENT" });
+    assert.equal(failure.offered, true);
+    assert.equal(failure.code, "ENOENT");
     const denied = new Proxy(
         {},
         {
@@ -159,7 +147,7 @@ test("native conversion captures code before text, uses the selected tags and pr
             },
         },
     );
-    assert.equal(failureDetail(errorFrom(denied)), null);
+    assert.equal(errorFrom(denied).code, null);
 });
 
 const { suspension } = await import(

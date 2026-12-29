@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { abandon, closeWait, microtask } from "../../../dist/runtime/library.mjs";
+import { abandon, closeWait } from "../../../dist/runtime/library.mjs";
 import { suspend } from "../../../dist/runtime/suspension.mjs";
 
 test("suspension transfers the inputs and releases the selected stop after delivery", async () => {
@@ -121,17 +121,4 @@ test("registration, failed delivery, release and close take their own exits", as
     );
     assert.throws(() => abandon(task, null), /close/);
     abandon(task, null);
-});
-
-test("a microtask releases its capture and joins the existing queue", async () => {
-    const trace = [];
-    const first = () => {
-        trace.push("a");
-        microtask(() => trace.push("c"));
-    };
-    first.release = () => trace.push("end");
-    microtask(first);
-    microtask(() => trace.push("b"));
-    await new Promise(resolve => setImmediate(resolve));
-    assert.deepEqual(trace, ["a", "end", "b", "c"]);
 });

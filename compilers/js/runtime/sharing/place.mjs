@@ -1,11 +1,5 @@
 // The address of a field or indexed place consists of its owner and key.
 // Local words and UnsafeCell are inline. A standalone home supplies key 0.
-export function inline(value) {
-    return value;
-}
-export function projectPlace(owner, key) {
-    return owner;
-}
 export function loadPlace(owner, key) {
     return owner[key];
 }
