@@ -5,7 +5,7 @@ import { projectOf } from "../read.mjs";
 import { runBatch } from "../runner.mjs";
 
 export function prepare(compiler, source, turn, boundary) {
-    const project = projectOf({ source, library: true, turn, boundary });
+    const project = projectOf({ source, library: true, turn, boundary, ambient: { app: ["lang:all"] } });
     return { project, ...compiler.prepare(project) };
 }
 

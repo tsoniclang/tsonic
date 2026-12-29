@@ -1,3 +1,4 @@
+import { releaseOrder, startLog } from "../../support/owners.mjs";
 import assert from "node:assert/strict";
 import { random } from "./random.mjs";
 import { base, error, hash, sequences } from "./releases.mjs";
@@ -9,9 +10,9 @@ const ways = {
     other: { type: "Node | int32 | null", rows: 1, make: ([row]) => row ?? "7" },
     list: { type: "Node[]", rows: 3, make: rows => `[${rows.join(", ")}]` },
     pair: { type: "(Node | null)[2]", rows: 2, make: ([first = "null", second = "null"]) => `[${first}, ${second}]` },
-    map: { type: "Map<int32, Node>", rows: 2, make: rows => `map${rows.length}(${rows.join(", ")})` },
-    shared: { type: "Shared<Node> | null", rows: 1, make: ([row]) => row === undefined ? "null" : `new Shared<Node>(${row})` },
-    cell: { type: "Shared<Mutex<Node | null>>", rows: 1, make: ([row = "null"]) => `new Shared<Mutex<Node | null>>(new Mutex<Node | null>(${row}))` },
+    map: { type: "Items<Node>", rows: 2, make: rows => `map${rows.length}(${rows.join(", ")})` },
+    shared: { type: "Owner<Node> | null", rows: 1, make: ([row]) => row === undefined ? "null" : `new Owner<Node>(${row})` },
+    cell: { type: "Owner<Owner<Node | null>>", rows: 1, make: ([row = "null"]) => `new Owner<Owner<Node | null>>(new Owner<Node | null>(${row}))` },
     view: { type: "Named | null", rows: 1, make: ([row]) => row ?? "null" },
     call: { type: "(() => int32) | null", rows: 1, make: ([row]) => row === undefined ? "null" : `closure(${row})` },
 };
@@ -29,15 +30,15 @@ interface Named { count(): int32; }
     count(): int32 { return this.hook.id; }
 }
 function closure(node: owned<Node>): () => int32 { return move(() => { const own: borrow<Node> = node; return own.hook.id; }); }
-function map0(): Map<int32, Node> { return new Map<int32, Node>(); }
-function map1(a: owned<Node>): Map<int32, Node> { let result = new Map<int32, Node>(); result.set(1, move(a)); return move(result); }
-function map2(a: owned<Node>, b: owned<Node>): Map<int32, Node> { let result = map1(move(a)); result.set(2, move(b)); return move(result); }
+function map0(): Items<Node> { return new Items<Node>(); }
+function map1(a: owned<Node>): Items<Node> { let result = new Items<Node>(); result.push(move(a)); return move(result); }
+function map2(a: owned<Node>, b: owned<Node>): Items<Node> { let result = map1(move(a)); result.push(move(b)); return move(result); }
 ${body}`;
 }
-const caught = make => `const log = new Shared<Log>(new Log());
+const caught = make => `${startLog()}
     let text = "";
     try { ${make} } catch (e) { text = e.message; }
-    return \`\${text} \${log.value.n.load()}\`;`;
+    return \`\${text} \${countOf(log.value.n)}\`;`;
 const expected = order => `${error(order) ?? ""} ${hash(order)}`;
 
 // The fields are released from the last to the first. So the hook runs before the rest of the chain, or after it.
@@ -48,9 +49,9 @@ export const chains = Object.entries(ways).flatMap(([name, { type }]) => [true, 
 function chain({ name, outside, title }, fixture, links) {
     const fields = outside ? [name, "hook"] : ["hook", name], { make } = ways[name];
     const count = links ?? (name === "next" ? 1_000_000 : 200_000), places = [count / 2, count / 4];
-    const node = (id, bad, inside) => `new Node(${fields.map(field => field === "hook" ? `new Hook(copy(log), ${id}, ${bad})` : make(inside)).join(", ")})`;
+    const node = (id, bad, inside) => `new Node(${fields.map(field => field === "hook" ? `new Hook(log.clone(), ${id}, ${bad})` : make(inside)).join(", ")})`;
     const source = program(fixture, fields, `
-function build(log: Shared<Log>, bad: boolean): void {
+function build(log: Logs, bad: boolean): void {
     let node = ${node(1, false, [])};
     for (let id = 2; id <= ${count}; id += 1) node = ${node("id", `bad && (id === ${places[0]} || id === ${places[1]})`, ["move(node)"])};
 }
@@ -78,13 +79,13 @@ function tree(r, fields, depth, ids) {
     for (const name of fields) {
         if (name === "wait" || name === "hook") {
             const row = { id: ids.next += 1, bad: r.chance(20) }, there = name === "hook" || r.chance(40);
-            texts.push(there ? `new ${name === "hook" ? "Hook" : "Wait"}(copy(log), ${row.id}, ${row.bad})` : "null");
+            texts.push(there ? `new ${name === "hook" ? "Hook" : "Wait"}(log.clone(), ${row.id}, ${row.bad})` : "null");
             order.unshift(...there ? [row] : []);
             continue;
         }
         const inside = Array.from({ length: depth === 0 ? 0 : r.below(ways[name].rows + 1) }, () => tree(r, fields, depth - 1, ids));
         texts.push(ways[name].make(inside.map(one => one.text)));
-        order.unshift(...inside.toReversed().flatMap(one => one.order));
+        order.unshift(...releaseOrder(inside).flatMap(one => one.order));
     }
     return { text: `new Node(${texts.join(", ")})`, order };
 }

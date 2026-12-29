@@ -9,12 +9,15 @@ function entry({ initial, change, signal = false, awaited = false, fail = false 
             ${fail ? 'throw new Error("question");' : "return state.value.load();"}
         })`;
     const update = change === undefined ? "" : `
-    const next = copy(flag);
+    const next = flag.clone();
     microtask(move((): void => {
         next.value.store(${change});
         trace("changed");
     }));`;
-    return `import { suspend, background, microtask } from "common:tasks";
+    return `import { Arc } from "common:arc";
+import { Atomic } from "common:atomic";
+import { clone } from "lang:ownership";
+import { suspend, background, microtask } from "common:tasks";
 import { appendFileSync } from "node:fs";
 import { threadId } from "node:worker_threads";
 import { setImmediate, TimerOptions } from "node:timers/promises";
@@ -37,10 +40,10 @@ function register(resume: owned<Resume>): void {
 
 function pause(): Task<void> {
     const owner = threadId();
-    const flag = new Shared<Atomic<boolean>>(new Atomic<boolean>(${initial ?? true}));
-    const done = new Shared<Atomic<boolean>>(new Atomic<boolean>(false));
-    const retired = copy(done);
-    const state = copy(flag);
+    const flag = new Arc<Atomic<boolean>>(new Atomic<boolean>(${initial ?? true}));
+    const done = new Arc<Atomic<boolean>>(new Atomic<boolean>(false));
+    const retired = done.clone();
+    const state = flag.clone();
     const task = suspend(register,
         move((): void => {
             if (threadId() !== owner) throw new Error("foreign detach");

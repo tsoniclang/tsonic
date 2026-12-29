@@ -145,10 +145,10 @@
           "source": {
             "parts": [
               {
-                "repeat": "class Wrap{399-i} implements ImplicitlyCopyable{left:Wrap{398-i}|null;right:Wrap{398-i}|null;constructor(){this.left=null;this.right=null;}}",
+                "repeat": "class Wrap{399-i} implements Copy{left:Wrap{398-i}|null;right:Wrap{398-i}|null;constructor(){this.left=null;this.right=null;}}",
                 "times": 399
               },
-              "class Wrap0 implements ImplicitlyCopyable{left:Leaf|null;right:Leaf|null;constructor(){this.left=null;this.right=null;}}class Leaf implements ImplicitlyCopyable{}export function main(): void {}"
+              "class Wrap0 implements Copy{left:Leaf|null;right:Leaf|null;constructor(){this.left=null;this.right=null;}}class Leaf implements Copy{}export function main(): void {}"
             ]
           },
           "accepted": true
@@ -158,21 +158,21 @@
           "source": {
             "parts": [
               {
-                "repeat": "class Wrap{399-i} implements ImplicitlyCopyable{left:Wrap{398-i}|null;right:Wrap{398-i}|null;constructor(){this.left=null;this.right=null;}}",
+                "repeat": "class Wrap{399-i} implements Copy{left:Wrap{398-i}|null;right:Wrap{398-i}|null;constructor(){this.left=null;this.right=null;}}",
                 "times": 399
               },
-              "class Wrap0 implements ImplicitlyCopyable{left:Leaf|null;right:Leaf|null;constructor(){this.left=null;this.right=null;}}class Leaf implements Copyable{}export function main(): void {}"
+              "class Wrap0 implements Copy{left:Leaf|null;right:Leaf|null;constructor(){this.left=null;this.right=null;}}class Leaf implements Clone{}export function main(): void {}"
             ]
           },
-          "refused": [{ "code": "CAP03", "at": "Leaf|null", "start": 50791, "end": 50800, "related": [{ "at": "ImplicitlyCopyable", "start": 50767, "end": 50785 }] }, { "code": "CAP03", "at": "Leaf|null", "start": 50807, "end": 50816, "related": [{ "at": "ImplicitlyCopyable", "start": 50767, "end": 50785 }] }]
+          "refused": [{ "code": "CAP03", "at": "Leaf|null", "start": 45191, "end": 45200, "related": [{ "at": "Copy", "start": 45181, "end": 45185 }] }, { "code": "CAP03", "at": "Leaf|null", "start": 45207, "end": 45216, "related": [{ "at": "Copy", "start": 45181, "end": 45185 }] }]
         },
         {
           "name": "recursive-stored-claims-cannot-justify-4",
           "source": {
             "parts": [
-              "class Leaf implements ImplicitlyCopyable{}class Wrap0 implements ImplicitlyCopyable{left:Leaf|null;right:Leaf",
+              "class Leaf implements Copy{}class Wrap0 implements Copy{left:Leaf|null;right:Leaf",
               {
-                "repeat": "|null;constructor(){this.left=null;this.right=null;}}class Wrap{i+1} implements ImplicitlyCopyable{left:Wrap{i}|null;right:Wrap{i}",
+                "repeat": "|null;constructor(){this.left=null;this.right=null;}}class Wrap{i+1} implements Copy{left:Wrap{i}|null;right:Wrap{i}",
                 "times": 399
               },
               "|null;constructor(){this.left=null;this.right=null;}}export function main(): void {}"

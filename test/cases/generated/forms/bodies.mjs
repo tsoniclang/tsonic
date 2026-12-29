@@ -12,7 +12,7 @@ export class Random {
     of(list) { return list[this.below(list.length)]; }
 }
 
-const saved = "const log2 = copy(log);";
+const saved = "const log2 = log.clone();";
 
 // The variables that a statement can use: those that it can write, all that it can read, and those of this block.
 class Block {
@@ -133,8 +133,8 @@ export class Body {
     }
 
     map(block) {
-        const name = this.name(), change = this.random.of([`${name}.set(1, make());`, `${name}.clear();`, `${name}.remove(1);`, ""]);
-        block.add(`let ${name} = new Map<int32, ⟨T⟩>(); ${name}.set(1, make()); ${name}.set(2, make()); ${change}`);
+        const name = this.name(), change = this.random.of([`${name}.set(0, make());`, `${name}.clear();`, `${name}.remove(0);`, ""]);
+        block.add(`let ${name} = new Items<⟨T⟩>(); ${name}.push(make()); ${name}.push(make()); ${change}`);
     }
 
     protected(block, number) {
@@ -191,9 +191,11 @@ export class Body {
 
     // The same for a task or a sequence, which owns its inputs.
     handOver(block, name, callee, type, value) {
-        const made = this.name(), maker = this.name(), inputs = `(copy(log), [${value}], move(${maker}))`;
-        block.add(`{ const ${made} = copy(mk); const ${maker} = new Shared<Maker<${type}>>(new Maker<${type}>(`
-            + `move((): ${type} => ${value.replace("make()", `${made}.value.f()`)}))); `);
+        const made = this.name(), maker = this.name(), inputs = `(log.clone(), [${value}], move(${maker}))`;
+        const keep = this.fixture.handles?.keep ?? "mk.share()";
+        const invoke = this.fixture.handles?.invoke.replace("mk.", made + ".") ?? made + ".f()";
+        block.add(`{ const ${made} = ${keep}; const ${maker} = new Owner<Maker<${type}>>(new Maker<${type}>(`
+            + `move((): ${type} => ${value.replace("make()", invoke)}))); `);
         if (this.kind === "sequence") {
             const use = this.random.of(["if (flip(log)) break;", "", `yield ${name};`, "break;"]);
             block.add(`for (const ${name} of `, callee, `${inputs}) { note(log, ${name}); ${use} } }`);
@@ -221,7 +223,7 @@ export class Body {
 
     box(block) {
         const name = this.name();
-        block.add(this.random.of([`let ${name} = new Box<⟨T⟩>(make()); ${name}.v = make();`, `const ${name} = new Shared<Box<⟨T⟩>>(new Box<⟨T⟩>(make()));`,
+        block.add(this.random.of([`let ${name} = new Box<⟨T⟩>(make()); ${name}.v = make();`, `const ${name} = new Owner<Box<⟨T⟩>>(new Box<⟨T⟩>(make()));`,
             `let ${name} = new Cell<⟨T⟩>(make()); ${name}.v = make();`]));
     }
 

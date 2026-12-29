@@ -2,7 +2,7 @@
 // Passing the two operands to the exported functions keeps both operations live.
 import { runSet } from "./run.mjs";
 
-const zero = "Division by zero", overflow = "The result does not fit the type", shift = "The shift count is out of range";
+const zero = "Division by zero", shift = "The shift count is out of range";
 const bitsOf = width => value => width === 64 ? { integer: String(value) } : Number(value);
 const spelling = (width, signed) => (signed ? "int" : "uint") + width;
 
@@ -47,11 +47,9 @@ export function integer(width, signed) {
     const top = signed ? low : limit / 2n;
     const source = `
 export function add(a: ${type}, b: ${type}): ${type} { return a + b; }
-export function safe(a: ${type}, b: ${type}): ${type} { return checked(a + b); }
 export function square(a: ${type}): ${type} { return a * a; }
 export function divide(a: ${type}, b: ${type}): ${type} { return a / b; }
-export function strict(a: ${type}, b: ${type}): ${type} { return checked(a / b); }
-export function rem(a: ${type}, b: ${type}): ${type} { return checked(a % b); }
+export function rem(a: ${type}, b: ${type}): ${type} { return a % b; }
 export function left(a: ${type}, k: uint32): ${type} { return a << k; }
 export function right(a: ${type}, k: uint32): ${type} { return a >> k; }
 ${edges.map((n, i) => `export function edge${i}(): ${type} { return ${n}; }`).join("\n")}`;
@@ -63,18 +61,15 @@ ${edges.map((n, i) => `export function edge${i}(): ${type} { return ${n}; }`).jo
         ...typeof answer === "string" ? { throws: answer } : { gives: value(answer) },
     });
     expect("add", high, 1n, low);
-    expect("safe", high - 1n, 1n, high);
     expect("square", high, undefined, 1n);
     expect("left", 1n, width - 1, top);
     expect("right", high, 1, high / 2n);
-    expect("safe", high, 1n, overflow);
     expect("divide", 1n, 0n, zero);
     expect("rem", 1n, 0n, zero);
     expect("left", 1n, width, shift);
     if (signed) {
         vectors.push([`divide(${low}, -1)`, value(low)], [`rem(${low}, -1)`, value(0n)], ["rem(-7, 3)", value(-1n)]);
         expect("divide", low, -1n, low);
-        expect("strict", low, -1n, overflow);
         expect("rem", low, -1n, 0n);
         expect("rem", -7n, 3n, -1n);
         expect("right", -1n, 1, -1n);
@@ -86,7 +81,6 @@ export function powers(width, signed) {
     const type = spelling(width, signed), value = bitsOf(width);
     const source = `
 export function power(a: ${type}, e: uint32): ${type} { return a ** e; }
-export function exact(a: ${type}, e: uint32): ${type} { return checked(a ** e); }
 export function fill(a: ${type}, k: uint32): ${type} { return a >>> k; }
 export function assign(a: ${type}, e: uint32): ${type} { let b = a; b **= e; b >>>= 1; return b; }`;
     const wrap = n => signed ? BigInt.asIntN(width, n) : BigInt.asUintN(width, n);
@@ -101,7 +95,6 @@ export function assign(a: ${type}, e: uint32): ${type} { let b = a; b **= e; b >
             const exact = a ** BigInt(e), wrapped = wrap(exact);
             expect("power", a, e, wrapped);
             expect("assign", a, e, wrap(BigInt.asUintN(width, wrapped) >> 1n));
-            expect("exact", a, e, exact === wrapped ? exact : overflow);
         }
         for (let k = 0; k < width; k++) expect("fill", a, k, wrap(BigInt.asUintN(width, a) >> BigInt(k)));
         expect("fill", a, width, shift);
@@ -111,10 +104,8 @@ export function assign(a: ${type}, e: uint32): ${type} { let b = a; b **= e; b >
     if (signed) large.push([-1n, last, -1n], [-1n, last - 1, 1n]);
     for (const [a, e, answer] of large) {
         expect("power", a, e, answer);
-        expect("exact", a, e, answer);
     }
     expect("power", 2n, last, 0n);
-    expect("exact", 2n, last, overflow);
     return { name: type + " powers", source, calls };
 }
 

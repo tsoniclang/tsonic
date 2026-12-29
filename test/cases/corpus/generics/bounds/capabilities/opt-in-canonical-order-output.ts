@@ -1,9 +1,9 @@
-class First implements Clone,Movable,Copy {
+class First implements Clone,Copy {
   value: int32;
   constructor(value: int32) { this.value = value; }
   get(): int32 { return this.value; }
 }
-class Second implements Copy,Movable,Clone {
+class Second implements Copy,Clone {
   value: int32;
   constructor(value: int32) { this.value = value; }
   get(): int32 { return this.value; }

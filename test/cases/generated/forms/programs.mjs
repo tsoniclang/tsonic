@@ -1,3 +1,4 @@
+import { startLog } from "../../../support/owners.mjs";
 import assert from "node:assert/strict";
 import { runSet } from "../run.mjs";
 import { Body, Random } from "./bodies.mjs";
@@ -9,8 +10,8 @@ import { answer, copied, owned, prelude, probes, questions, sequences, unprobed 
 // was released once.
 const helpers = new Map([
     ["sink", "(u: owned<⟨T⟩>): void { }"],
-    ["keep", "(log: Shared<Log>, u: owned<⟨T⟩>): void { GUARD note(log, 2); const w = move(u); note(log, 5); }"],
-    ["look", "(log: Shared<Log>, u: ⟨T⟩): void { GUARD note(log, 8); }"],
+    ["keep", "(log: Logs, u: owned<⟨T⟩>): void { GUARD note(log, 2); const w = move(u); note(log, 5); }"],
+    ["look", "(log: Logs, u: ⟨T⟩): void { GUARD note(log, 8); }"],
     ["later", "async (u: owned<⟨T⟩>): Task<int32> { await none(); return 1; }"],
     ["parts", "* (u: owned<⟨T⟩>): Sequence<int32> { yield 1; try { yield 2; } finally { const w = 1; } yield 3; }"],
 ]);
@@ -27,7 +28,7 @@ function helper(name, parameters) {
 
 function probe(name, type, { id, arm }) {
     const note = id === null ? "" : "note(log, v.id); ";
-    return `function ${name}(log: Shared<Log>, v: ${type}): void { try { if (${id ?? "!yes()"}) { ${note}const w = 1; } else { note(log, 12); } ${arm} } finally { note(log, 15); } }`;
+    return `function ${name}(log: Logs, v: ${type}): void { try { if (${id ?? "!yes()"}) { ${note}const w = 1; } else { note(log, 12); } ${arm} } finally { note(log, 15); } }`;
 }
 
 class Program {
@@ -37,7 +38,7 @@ class Program {
         this.seed = seed;
         this.copyable = random.below(2) === 0;
         this.kind = ["plain", "async", "sequence"][seed % 3];
-        this.values = this.copyable ? copied : owned(fixture);
+        this.values = this.copyable ? copied(fixture) : owned(fixture);
         const count = 2 + random.below(2);
         this.bodies = [];
         for (let i = 0; i < count; i += 1) this.bodies.push(new Body(random, i, this.copyable, this.kind, fixture).parts());
@@ -54,22 +55,22 @@ class Program {
     value(type) { return this.copyable ? this.values[type] : `[${this.values[type]}]`; }
 
     inputs() {
-        if (this.kind === "plain") return "(log: Shared<Log>, x: mut<⟨T⟩[]>, make: () => ⟨T⟩): int32";
-        return `(log: owned<Shared<Log>>, xs: owned<⟨T⟩[]>, mk: owned<Shared<Maker<⟨T⟩>>>): ${this.kind === "async" ? "Task" : "Sequence"}<int32>`;
+        if (this.kind === "plain") return "(log: Logs, x: mut<⟨T⟩[]>, make: () => ⟨T⟩): int32";
+        return `(log: owned<Logs>, xs: owned<⟨T⟩[]>, mk: owned<Owner<Maker<⟨T⟩>>>): ${this.kind === "async" ? "Task" : "Sequence"}<int32>`;
     }
 
     define(name, parameters, body) {
         const text = `${words[this.kind]} ${name}${parameters}${this.inputs()} ${body}`;
-        return this.kind === "plain" ? text : text.replaceAll("make()", "mk.value.f()");
+        return this.kind === "plain" ? text : text.replaceAll("make()", this.fixture.handles?.invoke ?? "mk.share().f()");
     }
 
     // The function that uses the last body with each type. `callee` gives the name for a type.
     run(callee) {
         const uses = this.types.map(type => this.kind === "plain" ? this.use(type, callee(type)) : this.start(type, callee(type)));
         const result = this.kind === "async" ? "Task<string>" : "string";
-        return `export ${this.kind === "async" ? "async " : ""}function run(): ${result} { const log = new Shared<Log>(new Log()); let out = "";
+        return `export ${this.kind === "async" ? "async " : ""}function run(): ${result} { ${startLog()} let out = "";
 ${uses.map(use => `{ note(log, 77); try { ${use} } catch (e) { note(log, 99); out += "e "; } }`).join("\n")}
-return \`\${out}\${log.value.n.load()} live \${log.value.live.load()}\`; }`;
+return \`\${out}\${countOf(log.value.n)} live \${countOf(log.value.live)}\`; }`;
     }
 
     use(type, callee) {
@@ -77,8 +78,8 @@ return \`\${out}\${log.value.n.load()} live \${log.value.live.load()}\`; }`;
     }
 
     start(type, callee) {
-        const shape = this.shape(type), value = this.value(type), call = `${callee}(copy(log), [${value}], move(m))`;
-        const maker = `const l = copy(log); const m = new Shared<Maker<${shape}>>(new Maker<${shape}>(move((): ${shape} => ${value.replace(/\blog\b/g, "l")})));`;
+        const shape = this.shape(type), value = this.value(type), call = `${callee}(log.clone(), [${value}], move(m))`;
+        const maker = `const l = log.clone(); const m = new Owner<Maker<${shape}>>(new Maker<${shape}>(move((): ${shape} => ${value.replace(/\blog\b/g, "l")})));`;
         if (this.kind === "sequence") return `${maker} let n: int32 = 0; for (const r of ${call}) { out += \`\${r} \`; n += 1; if (n > ${this.seed % 7}) break; }`;
         if (this.seed % 5 !== 0) return `${maker} const r = await ${call}; out += \`r\${r} \`;`;
         return `${maker} const r = ${call}; await none(); await none(); note(log, 8);${this.fixture.await("r")}`;
@@ -92,7 +93,7 @@ return \`\${out}\${log.value.n.load()} live \${log.value.live.load()}\`; }`;
     }
 
     generic() {
-        const bound = this.copyable ? "<T extends Copyable>" : "<T>";
+        const bound = this.copyable ? "<T extends Clone>" : "<T>";
         const open = text => text.replace(helped, "$1<T>").replaceAll("⟨T⟩", this.shape("T")).replaceAll("⟨U⟩", "T");
         const spell = parts => parts.map(part => typeof part === "string" ? part : part.call !== undefined ? `f${part.call}<${part.arg}>`
             : `if (${questions[part.test].text}(${part.on})) { ${spell(part.yes)} } else { ${spell(part.no)} }`).join(" ");

@@ -1,3 +1,4 @@
+import { guard } from "../../support/owners.mjs";
 // Part 12. No answer is obtained by executing source or by inspecting a checked program.
 import assert from "node:assert/strict";
 import { runSet } from "./run.mjs";
@@ -50,7 +51,7 @@ class Item implements Seen {
 }
 export function events(): int32[] { return notes(); }`;
 
-const transfer = `function give<T extends Sendable>(input: owned<T>): T { return move(input); }`;
+const transfer = `function give<T extends Send>(input: owned<T>): T { return move(input); }`;
 
 // A direct use of a loan here would demand the capability of the referent. Keep the loan in a field instead.
 const forbidden = {
@@ -58,20 +59,20 @@ const forbidden = {
     owning: "const item = new Item(1); const held = move((): int32 => item.n);",
     loan: "const item = new Item(1); const held = new View(item);",
     interface: "const held: Seen = new Item(1);",
-    guard: "const gate = new Mutex<int32>(1); using held = gate.lock();",
+    guard: "let gate: int32 = 1; let held = new Guard<int32>(gate);",
 };
 
 function sent(holder) {
     const view = holder === "loan" ? "class View { item: borrow<Item, x>; constructor(x: Item) { this.item = x; } }" : "";
     return `${view}
-function requireSend<T extends Sendable>(input: T): void {}
+function requireSend<T extends Send>(input: T): void {}
 export function run(): void { ${forbidden[holder]} requireSend(held); }`;
 }
 
 function stage(holder, id, cut = "", exit = "", send = false) {
     const owner = send ? "give(new Item(choice))" : "new Item(" + id + ")";
     const body = fragments[holder].replaceAll("OWNER", owner).replaceAll("ID", id).replace("CUT", cut);
-    const check = holder === "guard" ? "using again = gate.lock(); note(30 + again.value);" : "";
+    const check = holder === "guard" ? "const again = new Guard<int32>(gate); note(30 + again.value);" : "";
     return `try {
     ${body}
     ${exit}
@@ -79,7 +80,7 @@ function stage(holder, id, cut = "", exit = "", send = false) {
 }
 
 function program(holder, place, split) {
-    const setup = "let total: int32 = 0;" + (holder === "guard" ? " const gate = new Mutex<int32>(0);" : "");
+    const setup = "let total: int32 = 0;" + (holder === "guard" ? " let gate: int32 = 0;" : "");
     const one = stage(holder, "1"), two = stage(holder, "2");
     const sync = body => `export function run(choice: int32): int32 { ${setup} ${body} return total; }`;
     switch (place) {
@@ -122,7 +123,7 @@ export function combinations(thread) {
         if (thread !== (place === "thread")) continue;
         for (const holder of holders) {
             const name = holder + " / " + place, turn = place === "await" || place === "task";
-            const prefix = (turn ? 'import { later } from "./turn";\n' : "") + common + "\n";
+            const prefix = (turn ? 'import { later } from "./turn";\n' : "") + common + "\n" + (holder === "guard" ? guard + "\n" : "");
             const pause = place === "await" || place === "yield";
             const borrowed = holder === "borrowing" || holder === "loan";
             const stageCase = split => ({
@@ -143,8 +144,7 @@ export function combinations(thread) {
                 rows.push({ name: name + " / caller", source: prefix + body, boundary: true, turn, refused: ["SUSPEND03"] });
             }
             if (thread && holder !== "owner") {
-                const code = holder === "guard" ? "LOCK01" : "SEND01";
-                rows.push({ name: name + " / forbidden", source: prefix + sent(holder), boundary: true, turn, refused: [code] });
+                rows.push({ name: name + " / forbidden", source: prefix + sent(holder), boundary: true, turn, refused: ["SEND01"] });
             }
         }
     }
@@ -246,7 +246,7 @@ const fragments = {
     loan: keep("const item = new Item(ID); const held: borrow<Item> = item;", "held.n"),
     owner: keep("const held = OWNER;", "held.n"),
     borrowing: keep("const item = new Item(ID); const held = (): int32 => item.n;", "held()"),
-    guard: keep("using held = gate.lock(); held.value = ID;", "held.value"),
+    guard: keep("let held = new Guard<int32>(gate); held.value = ID;", "held.value"),
     interface: keep("const held: Seen = new Item(ID);", "held.read()"),
     owning: keep("const item = new Item(ID); const held = move((): int32 => item.n);", "held()"),
 };

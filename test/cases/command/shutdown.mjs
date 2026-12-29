@@ -4,17 +4,20 @@
 // decides the order. A target may also check its own close and handler trace.
 function entry(handled, main) {
     const subscribe = handled ? `
-    const signal = copy(gate);
+    const signal = gate.clone();
     onUnhandledRejection(move((message: string): void => {
         appendFileSync("trace", "accepted\\n");
         signal.value.ready.store(true);
     }));
-    const second = copy(gate);
+    const second = gate.clone();
     onUncaughtException(move((message: string, code: string): void => {
         appendFileSync("trace", "accepted\\n");
         second.value.ready.store(true);
     }));` : "";
-    return `import { appendFileSync } from "node:fs";
+    return `import { Arc } from "common:arc";
+import { Atomic } from "common:atomic";
+import { clone } from "lang:ownership";
+import { appendFileSync } from "node:fs";
 import { setImmediate } from "node:timers/promises";
 ${handled ? 'import { onUnhandledRejection, onUncaughtException } from "node:process";' : ""}
 class Gate {
@@ -26,13 +29,13 @@ async function failLater(): Task<void> {
     appendFileSync("trace", "failed\\n");
     throw new Error("shutdown");
 }
-async function saveLater(gate: owned<Shared<Gate>>): Task<void> {
+async function saveLater(gate: owned<Arc<Gate>>): Task<void> {
     appendFileSync("trace", "saving\\n");
     while (!gate.value.ready.load()) await setImmediate();
     appendFileSync("trace", "saved\\n");
 }
 export ${main ? "async " : ""}function main(): ${main ? "Task<void>" : "void"} {
-    const gate = new Shared<Gate>(new Gate());${subscribe}
+    const gate = new Arc<Gate>(new Gate());${subscribe}
     ${main ? "saveLater(move(gate));\n    await failLater();" : "failLater();\n    saveLater(move(gate));"}
 }
 `;
