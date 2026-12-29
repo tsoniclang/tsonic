@@ -121,6 +121,11 @@ export class Observations {
      * begins at availability and runs through every last use, dependent end,
      * held transfer and resume. Use stable-address obligations, occupancy
      * evidence and exact live parts for addressRequired, conditional and partial.
+     * For replacesInput propagate LoanFlow.replaced to the mutable inputs
+     * along selected paths preserving the whole referent, including reborrows,
+     * calls, receiver dispatch and declared external writes on success or
+     * failure. Stop at a proper projection. A changed content, a fresh local
+     * or replacement of a loan handle cannot establish this obligation.
      * Use selected capture edges and reaching writes to distinguish capture,
      * later mutation and escape. Require a shared cell when distinct aliases
      * must observe the same writes. Set suspended from actual live frame
