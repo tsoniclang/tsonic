@@ -1,3 +1,5 @@
+import type { Stored } from "../values/place.js";
+import type { ExpressionId } from "../frame/expression.js";
 import type { Block } from "../../tree/block.js";
 import type { ExpressionId } from "../frame/expression.js";
 /** [lld] Dispatch the selected statement directly. Keep recursion in this file and use native fragments for children requiring preparation. */
@@ -141,5 +143,15 @@ function interval(frame: mut<Frame>, value: ExpressionId, first: uint32, limit: 
 
 /** [lld] Visit the selected statement once in a nested native block. */
 export function block(frame: mut<Frame>, source: Source, id: StatementRef): Block {
+    design();
+}
+
+/** [lld] Emit the Leave event and return the selected pending payload home, if any. */
+function leave(frame: mut<Frame>, source: Source, id: StatementRef): BindingRef | null {
+    design();
+}
+
+/** [lld] Evaluate a return or error once before explicit exit work. Bind the selected pending home for cleanup, including loss of a displaced result. A silent exit uses the native expression. */
+function exitingValue(frame: mut<Frame>, source: Source, id: StatementRef, result: Stored): ExpressionId {
     design();
 }

@@ -83,6 +83,10 @@ A full unmodified range of a dense array with identity element copies can use ar
 
 ## Control and cleanup
 
+One native declaration owns a selected home. A staged Construct declares its receiver before the parts and uses the same value identity for the result. If an operand save already has that direct home, keep it. A copy or a different home still needs its own binding. Use the native identities kept by Homes, without inspecting the emitted expression.
+
+Evaluate a return value or a thrown error before explicit cleanup. If the departure names a pending payload, store it at that home so a failing end can consume the displaced value. Carry it on the native stack for a silent departure. A fallible end followed by exactly the same unconditional Install on either outcome can use a native finally if the failure path has no other changes or work outside already open finalizers. Keep the installation at its original position relative to every residual action.
+
 Read an event by point, then by the enclosing waiting and closing context. Keep success, failure, left, yes, no, exhausted and closed separate. Null means the signal does not apply. Impossible cannot run. ContinueHere reaches its named point. A Path carries the exact pending transfer and fault site. Preserve its arrival and subsequent destinations when control crosses a handler or finalizer. The native stack can carry a simple pending return or exception. Bind a payload explicitly when its displacement requires work.
 
 JavaScript carries pending transfers through a native finally. An event with several incoming contexts can use that single native continuation when every applicable path projects to no explicit JS action and carries the same delivery. A replacement may accompany this event only if every case supplies that event's immediate installation. Use the same directInstall decision as the store. This emits a single assignment on the authored path. A guarded action, another end, a changed guard or a transfer to further work requires a distinct case. Never select a representative for differing work. Apply all event changes independently of this choice.

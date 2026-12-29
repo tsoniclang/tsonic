@@ -105,7 +105,7 @@ export function writeCoalesce(frame: mut<Frame>, source: Source, id: ExpressionR
     design();
 }
 
-/** [lld] Write an ordinary dense list literal for representation-preserving items when every part is a plain inline read or literal with silent observation and installation. Spread only a dense list with AppendRange.whole and no growth grant. Other ranges use the actual source and remaining count. */
+/** [lld] Write an ordinary dense list literal for representation-preserving items when every part is a plain inline read or literal with silent observation and installation. Spread only a dense list with AppendRange.whole and no growth grant. Other ranges use the actual source and remaining count. In staged construction declare the receiver in its selected home first and return that home's value. A save may name the very same receiver. */
 export function writeConstruct(frame: mut<Frame>, source: Source, id: ExpressionRef, node: Construct<Use>): Stored {
     design();
 }

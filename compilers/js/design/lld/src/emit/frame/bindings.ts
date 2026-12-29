@@ -55,7 +55,7 @@ export function retained(): List<BindingRef> {
     design();
 }
 
-/** [lld] Install an acquired value, cell or base and key pair into its chosen home. */
+/** [lld] Install an acquired value, cell or base and key pair into its chosen home. A direct reference already supplied by this exact home needs no second declaration. Compare only identities issued by Homes. */
 export function declare(frame: mut<Frame>, source: Source, id: BindingRef, input: Stored | null): void {
     design();
 }

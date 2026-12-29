@@ -1,3 +1,5 @@
+import type { Action } from "@program/targets/control/cleanup";
+import type { Departure, EntryKey } from "@program/targets/control/events";
 /** [lld] Render a supplied local or conditional cleanup plan as native blocks. Never run the verifier graph in the output. */
 import { design } from "../../../design.js";
 import type { mut } from "@platform/core";
@@ -15,5 +17,10 @@ export function writeGeneral(
     start: StepRef,
     installation: Block | null,
 ): void {
+    design();
+}
+
+/** [lld] Use a native finally when both successors of a fallible end immediately install the same entry and failure has no other work outside active finalizers. */
+function installOnBoth(frame: Frame, source: Source, step: Action, failure: Departure, owner: EntryKey): boolean {
     design();
 }

@@ -1,3 +1,4 @@
+import type { StepRef } from "@program/targets/control/cleanup";
 import type { Uint32Vector } from "@base/identity/uint32-vector";
 import type { Cleanup } from "@program/targets/control/cleanup";
 /** [lld] Read the point attached to the selected construct. Numeric positions only index one family of one stamped body. */
@@ -44,5 +45,10 @@ export function samePoint(left: Point, right: Point): boolean {
 
 /** [lld] Follow explicit success references. A native finally handles only the ordered suffix open in this lexical frame. Null limits admit only NoWork. */
 export function silentChain(cleanup: Cleanup, key: EntryKey, limits: Uint32Vector | null): boolean {
+    design();
+}
+
+/** [lld] A single unconditional installation of the named value, without preconditions or another step. Use for direct stores and both arms of a fallible end. */
+export function soleInstall(cleanup: Cleanup, start: StepRef, expected: EntryKey): boolean {
     design();
 }
