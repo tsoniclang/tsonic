@@ -57,8 +57,7 @@ Each row gives the guarantee that would be lost with an ordinary call.
 The shared compiler chooses the meaning and order of operations and proves the obligations of each departure. The target chooses a native representation and executes those answers. A target does not recover a traversal, a place relationship or a cleanup decision from a pattern of smaller operations.
 
 The [core program](#5-core-program) defines the work. The [backend boundary](#9-backends)
-separates checked decisions from representation choices. [Derived views](lld/program/reads)
-serve compilation or presentation and confer no further semantics.
+separates checked decisions from representation choices. The [closed typed body](hld/bodies.md) is the single executable interface to every writer. Its attached proof records ordering, access, transfers and exits.
 
 ## First condition: native first
 
@@ -287,7 +286,7 @@ scale of 1200 in either direction a nonzero retained magnitude overflows or roun
 
 ## 5. Core program
 
-A body is a tree of blocks holding flat operations. An `Operand` reads a place or a constant. A `Taken` supplies a prepared temporary or a constant. For example, `combine(first, await second())` can borrow first into t0, call second into t1, await t1 into t2 and call combine with t0 and t2. The usual suspension rules apply to the loan in t0.
+The typed body retains the program’s constructs. Its private verification form is a tree of blocks holding flat operations. Lowering records which evaluation and phase owns each operation. An `Operand` reads a place or a constant. A `Taken` supplies a prepared temporary or a constant. For example, `combine(first, await second())` can borrow first into t0, call second into t1, await t1 into t2 and call combine with t0 and t2. The usual suspension rules apply to the loan in t0.
 
 A [place](lld/core/storage/place.ts) names storage by a root and a path. For example, a loan of a field keeps both the way to that field and the access it requires.
 
@@ -307,7 +306,7 @@ Record logical occupancy even when there is no observable hook. Keep the conditi
 
 The [operation rules](lld/core/operations) define the possible outcomes. Verification applies them with the selected call effects and publishes `Verified.fails` for the operation. A later cleanup failure has its own departure. Every operation has an `Origin` with its syntax node and role for diagnostics.
 
-The [block tree](lld/program/rows/outline.ts) determines execution order. The shared walker (`core/bodies/walk`) identifies structured control and its children, including the exhaustion block of `Advance`. All consumers follow that order. A target can express every body without an unstructured jump.
+The [block tree](lld/program/rows/outline.ts) determines execution order. The shared walker (`core/bodies/walk`) identifies structured control and its children, including the exhaustion block of `Advance`. The verifier and shared interpreter follow that order. Shared checks the correspondence to the typed children, including all departures and suspensions, before delivery. A target follows the supplied children and proof sites.
 
 **Values of many elements.** `T[N]` is a value with its elements in place. `T[]` is one owner of one block. `Slice<T>` is no value but a place of many elements, lent from one of the two. `Map` and `Set` are classes of a library. ([Arrays](../../../docs/handbook/collections/arrays.md), [text and maps](../../../docs/handbook/basics/strings.md))
 
@@ -381,9 +380,9 @@ findings, names, types and selected calls to clients of each compiler package.
 The [writer contract](hld/writers.md) defines selection, delivery, executor demands,
 machine instructions and the representation obligations of all four targets.
 
-`Program`: modules, declarations, types, constants, admitted closed bodies with ordered actions, live backing, guarded cleanup and exact destinations in stable order, external requirements. All as the unions above, read only. Program supplies the closed call contract of each interface slot, including slots without a local implementation. The exact types are in the [low-level design of core and Program](lld/program/rows/program.ts). The [optional placement view](lld/program/reads/late-reads.ts) gives independent permissions to evaluate at a use and to read the original place. A writer can still retain a temporary for native reasons.
+`Program` owns modules, declarations, types, constants, closed bodies and external requirements. It supplies the closed call contract of each interface slot, including slots without a local implementation. See the [internal tables](lld/program/rows/program.ts). A writer receives a read-only selection with [typed bodies and proven uses](hld/bodies.md#2-interface). It can retain a necessary native binding. Verification tables, their walkers and the indexes into them stay in shared.
 
-`Program` lends [rows and layouts](#5-core-program)
+`Program` lends selected declarations and layouts
 to the backend. A [`Kind`](lld/types/domains/domains.ts) is
 a position in the shared type vocabulary. A backend can copy a position
 and consult the vocabulary without copying a row.
@@ -416,7 +415,7 @@ The [JavaScript design](https://github.com/tsoniclang/tsonic/blob/main/compilers
 | printer | rendering the tree in the format of the target |
 | layout | representation of values, places and captures |
 | selection | entries, reachability, names and links to external declarations |
-| emit | operations of the checked program to nodes of the target tree |
+| emit | closed typed constructs and their proven facts to nodes of the target tree |
 | project | order of the steps, files, manifest and launcher |
 
 **Execution order.** The project selects entries and finds what they reach. On [JavaScript](https://github.com/tsoniclang/tsonic/blob/main/compilers/js/design/HLD.md), linking needs the shapes of values, so layout precedes linking. On [Mojo](https://github.com/tsoniclang/tsonic/blob/main/compilers/mojo/design/HLD.md), layout needs to know which external calls take the loop. On [C#](https://github.com/tsoniclang/tsonic/blob/main/compilers/csharp/design/HLD.md), layout needs assembly identities and calling conventions. Mojo and C# therefore link first. On [Rust](https://github.com/tsoniclang/tsonic/blob/main/compilers/rust/design/HLD.md), layout is independent of links. Both stages can refuse the program, so link first to report a binding failure before a layout error. Each target then emits its tree and prints it. The target designs give their implementation status.

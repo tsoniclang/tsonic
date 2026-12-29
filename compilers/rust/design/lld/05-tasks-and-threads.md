@@ -1,5 +1,7 @@
 # 5. Tasks, sequences and threads
 
+Visit the same [typed body](../../../shared/design/hld/bodies.md#6-waiting-generators-and-close) for ordinary, generated, waiting and producer code. For each wait, yield and request use the supplied entry, timing, live values, supports, active transfers, resume and close facts. Keep native async and iterator constructs where they implement that contract. Where they cannot, split Rust control only at those sites. No verification instruction, block number or search for the next step reaches the writer.
+
 Pin Rust futures before polling. Resume each wait with a typed outcome including close. Drop cannot run a fallible finalizer. Use the allowed target differences, for disposal and entry.
 
 ## 1. Files

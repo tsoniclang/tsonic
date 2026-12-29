@@ -217,6 +217,8 @@ ignored or failed results and any timeout fail the run.
 
 ## 5. Structure
 
+- Apply the [shared boundary tests](../../../shared/design/hld/bodies.md#7-boundary-tests). Reject dependencies on proof instructions even through a public alias. Count source and output for Account, sum, longest, broker and retire. Add failing calls in one scope without changing the live owners. The number of emitted ends for those owners must stay fixed. Test an extra live prefix, two failed ends, replacement and close separately. Compare a private parametric identity and an application with a selected conversion. Only the first can share a generic definition.
+
 - Check part 1's exact inventory and the import restrictions. Resolve aliases, relative paths, type imports, re-exports, generated and transitive dependencies. Check symbols, members and construction. Compile an allowed reader per group.
 - Reject a checker re-export, private constructor, hidden table, checked write, fabricated proof, missing answer defaulted to false or second route selector matching work. Verify reached demand and exhaustive the checked program dispatch.
 - Enforce layer order, no cycles or dead declarations and function limits of 120 lines and five inputs.

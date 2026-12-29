@@ -1,0 +1,109 @@
+# Typed bodies for the four writers
+
+[Program and selection](writers.md#delivery) own the answers. JavaScript, C#, Rust and Mojo start emission at the root of a **closed typed body**. A writer visits the declaration, loop, call or expression that the program means to execute. It chooses a native representation for that construct. It never searches instructions for a source construct.
+
+## 1. One body and its proof
+
+Typing builds the tree. Lowering records the correspondence as it produces the operations used for verification. A typed node can have several evaluations. For example, two arms can evaluate the same projection. Give each occurrence its own children and proof sites. Preserve a single evaluation shared by two users as a binding and two reads.
+
+Keep the typed structure needed for execution. Discard trial rows, open requirements, type inference state, unreachable alternatives and source-only syntax. Share the tree's immutable parts across instances. The closed body owns its references to resolved types, targets, places, bindings and occurrences. Do not retain a second copy of a value, signature, literal, operation or proof for presentation. The proof is indexed by body and occurrence. The syntax origin identifies the location for a diagnostic or source map. It cannot identify an evaluation.
+
+A verification operation has exactly one owning occurrence and phase. For example, one assignment can select an element, check the index, read the old value, evaluate the right operand, replace the old value and install the result. Other nodes may refer to the same proof. A child owns its own events. A constant may have no operation. A step needed only for verification has an owner and no native instruction. No target enumerates steps to emit a body.
+
+## 2. Interface
+
+Use the existing selected body number and execution domain. The following queries describe the public contract. Results borrow their owner. A child, binding, event, exit or suspension id is local to that body. Never combine answers across a selection, domain or activation.
+
+| Query | Answer |
+| --- | --- |
+| `selection.body(number, domain)` | Selected closed signature, parameters, captures, result, implicit inputs, source definition and actuals where present, root block and execution form. One entry for a reached instance or closure in this domain. |
+| `body.definition()` | Optional proof that selected instances of one declaration are substitutions of the same complete typed definition. Supply its parameters, uses, closed substitutions and corresponding sites. Preserve each actual body id. |
+| `body.block(id)` | Scope, declarations, ordered statement children, entry and fallthrough including an empty block. The declaring statement owns each initializer. |
+| `body.statement(id)` | One closed statement with named children, original site and its proof sites. A declaration supplies binding and initializer. Assignment supplies destination, operation and input. An exit names its target and any payload. |
+| `body.expression(id)` | One closed expression with type, value or place, selected meaning, ordered children, origin and its proof sites. A call includes the selected callee, receiver, arguments, conversions, captures where applicable and handoff. |
+| `body.binding(id)` | Source name and declaration when written, scope, closed type, access and required storage interval including pending reads, cleanup and suspension. Distinct declarations keep distinct ids even when names coincide. |
+| `body.use(parent, role, index)` | The exact child evaluation, delivery by value, move, copy or loan, place and saved selectors, supporting owners, rights, interval, required ordering and result use. An observation of an original place names its complete support through intervening conversions. |
+| `body.event(id)` | Reached and completing outcomes, proof of the required action, direct fault and source site, changes to ownership, each possible departure and evidence for impossible ones. Events have named phases within a node. |
+| `body.departure(event, outcome, context)` | Checked start, ordered changes, crossed scopes, bound payload, reason, arrival and continuation. Context carries the active waiting and closing entries. |
+| `body.cleanup(retained)` | The one projection of the selected exits for the native storage that must remain live. Index its region by scope, its entry by departure and its work by action. Use the same selection as for the body. |
+| `body.suspension(id)` | Await, yield or request, start and delivery sites, ready and pending outcomes, live bindings and supports, resume, close, pending transfers, execution owner and required timing. |
+
+Only attest a common definition if substitution commutes with every selected child, type, value, call, conversion, access, check, suspension, effect, end and continuation. Use the template's recorded correspondence during closure. Never generalize from two equal printed bodies. A writer may still need separate native layouts, symbols or ABIs. Shared can supply a verified size for an existing native hint without exposing any instructions.
+
+The writer can inspect these facts directly. It cannot submit a candidate sequence to be recognized. A missing required fact is a compiler error at publication. An absent optional native permission keeps the explicit **typed** construct with the necessary bindings and exits.
+
+### Statement and expression families
+
+* A block owns an ordered sequence. A binding, destructuring pattern or field initializer carries its named parts, holes, acquisition order and completion. A store carries its selected place. An update also carries the old read, operation, width and overflow policy. A split carries the two rights and interval.
+* A branch has its test and two children. A selection has its one subject, ordered keys, guards, arms and miss, including the order of effectful tests. Preserve a written switch when typing its cases. An ordinary chain of conditional statements stays a chain. It need not be recognized as a switch.
+* A loop has its initializer, test and test position, body, step and exact continue and break destinations. A traversal has its source evaluated once, item binding, selected element, scalar, cursor or producer protocol, request, item delivery, body, exhaustion and close. Include the index only when its value, location or check is needed. A delegated yield names its producer and transfer.
+* A protected statement has body, optional handler with its error binding, optional finalizer and the bound continuations. A jump, return, throw or close carries its checked reason even when it has no work. A yield carries the offered value and its ownership until acceptance.
+* Expressions include constants, named reads, projections, tests, conversions, arithmetic, comparison, conditional values, short circuit, coalescing, construction, interpolation, function values, calls, starts, waits and machine operations. Keep the chosen operator or call and evaluation domain. For a short circuit record the decisive value and which child runs on each arm. A skipped operand has no evaluation or cleanup on that path.
+
+Use closed alternatives and typed references throughout. An external without a body has a selected contract and no invented block. A written call and an implicit call use the same call form. A selected machine operation keeps its exact instruction, types, permission, bounds and fault policy.
+
+## 3. Build the correspondence forwards
+
+1. Commit only the final typing round. Keep expression and statement ids local to their typed owner. Preserve the source names and scope of bindings. Keep the structured alternatives at the point typing chooses them, including switch arms before they become branches.
+2. On entry to a construct, open its occurrence under the parent role and index. When creating an instruction, record the occurrence and phase with the new id. Record empty regions, conditional children, generated bindings and the move into a receiver or argument at construction. A list of consecutive instruction numbers cannot represent nested arms.
+3. Carry these links in the same substitution and numbering passes as the instructions. Close types, static choices, constants, selected operations, fields, closure owners, targets and ownership modes. Remove a discarded event from its owner. When a generic read requires a new conversion, give the read and conversion distinct phases of that use in order. Remap retained children, references and exits together. Reject stale ids.
+4. Verification still proves each reachable operation, use, storage transition, departure and suspension. Bind those answers at the recorded sites. For each selected domain use the selection's actual suppliers, effects, loan and end answers. A total signature does not rule out a locally caught failure. A failed end alone can reach a handler.
+5. Check coverage before publishing. Every reachable semantic effect, required check, delivery and exit has one execution site on its path. Every retained event belongs to a reachable construct or has a verified reason for omission. Check typed child order against the verified order including the first and later loop visits, failed handoffs, partial construction and close. An unmatched event, duplicate execution, cross-body reference or changed effect fails publication. This is a check of recorded links, never a search for a replacement tree.
+
+For a compiler-created body, the creating component builds the typed construct and its proof sites together. For a structural clone these are field reads in the selected order, calls or copies, field installations and completion, with cleanup for each failed prefix. A generated binding receives an id and scope even without a written name. Attribute diagnostics to the requesting declaration or use. A compile-time fragment that leaves only a constant publishes the constant. An arrow has its own closed body and captures. Native adapters implement the selected boundary only.
+
+If an expansion copies a body, remap occurrences, bindings, scopes, proof sites, returns and continuations into that invocation. Keep the callee's diagnostic site and the caller's handoff and surrounding destinations. A native inline hint changes no ids and creates no new typed body. Never paste an unverified expression or transfer a template proof to a different instantiation.
+
+## 4. Evaluation and storage
+
+A writer receives typed nodes and attached answers only. The operation tables, block walker, proof instruction ids and numbering maps are private to shared. A proof site exposes its semantic answer through the interface above. It exposes no operation or link to an instruction stream. This also applies to layout, captures, selection queries consumed by a target, native clients, device code, generated methods and suspended bodies.
+
+At each child specify what must already have happened, when its value is observed, when its rights activate and when the parent takes it. Use child order for ordinary strict operands. Represent conditional execution by the appropriate child arm. Give a saved value or selector a binding at the original evaluation point when it must survive a later effect. Preserve the distinction between selecting a place and observing its contents.
+
+Compute these answers while visiting the recorded uses and verified changes in execution order. Carry outstanding observations to their consumers. At a write, move, call, release, branch join or suspension, retain an earlier observation when it cannot safely be delayed. Join alternatives only with the evidence common to all arriving paths. A later read through a loan must still have the original backing, selectors, rights and lifetime. Include conversions and intervening support in the shared loan graph. A binding may support an end or a resumed use even when it has no other reader.
+
+The writer chooses a direct expression when the native evaluation rules meet those requirements. Otherwise it binds just the affected child at its checked point. For a language that evaluates the right side before the target of a store, bind the earlier selectors and required checks first. Never use a second copy to force the order. Preserve a required evaluation even when its result is unused. Never reserve a declaration or an empty output line for an internal verification temporary.
+
+| Typed construct | Required observation |
+| --- | --- |
+| `use(xs.count, change(xs))` | Observe the count before changing the collection. A later length read changes the answer. |
+| `xs[index()] += right()` | Select and check the index once, read the old value, run the right side, compute at the selected width and activate the write. Failure before replacement leaves the old value. |
+| `call(make(), fail())` | The caller owns the first argument until handoff. Failure of the second ends the first in the caller. Failure in the callee does not. |
+| `a && b()` | Call and end the second operand only on the true arm. |
+| `new Pair(f(), g())` | Keep the completed prefix on failure. Assemble one value on success. No address may cover a missing field. |
+
+## 5. One cleanup per scope
+
+Shared supplies a region for each scope with explicit work. It has entry points for the live prefixes, the ordered actions, guards and changes, any conditional order, failed-end continuations and the outward transfers. Intersect the projected work with the retained native storage once. Partition at scope boundaries using the checked crossed scopes. Entry changes stay at entry. A departure through a child reaches the child's cleanup first, then the supplied parent entry. Empty scope exits still have their destinations.
+
+Represent the common work once per scope. Build a common suffix from the checked action identity, place and ownership, guard snapshot, changes, success and failure transitions and surviving context. Carry a differing reason or payload into that work as data. Do not duplicate it per reason, throwing expression or waiting parent. A late declaration can use a shorter entry into the same cleanup. For two conditional field orders keep the supplied selection. For an action whose failed successor differs, branch to that successor only. Never merge solely because two actions invoke the same function.
+
+1. Save the pending normal, return, error, break, continue or close transfer, including ownership of its payload. A native block can carry this implicitly. Distinguish only the alternatives still needed at a join.
+2. Sample guards on entry before any corresponding change. Clear the consumed duty before calling its end. A false guard performs neither the end nor its changes. Use the supplied order, including reverse acquisition for a partial object. Preserve independent flag changes even when no physical work remains.
+3. Follow the checked success or failed-end transition. A later escaping failure replaces the pending failure. Continue the remaining required ends. Run a required installation exactly once after the old end, including its failed path, before a handler can observe the destination. A shortened collection exposes its new length before ending the removed items.
+4. Run each finalizer once for that activation. A locally handled failure leaves the enclosing pending transfer intact. On replacement, end the displaced payload at its specified boundary. Its failed end can change the outgoing error again. Select the saved continuation only where execution actually differs.
+5. Native ownership or a lexical cleanup suffices when it consumes precisely the live parts at the specified time, in order and with the same effects. An infallible unlock can still be observable. A native automatic end cannot report a fallible hook through an unrelated exception or panic. Use explicit typed control for any difference. No raw storage, address cast, invented initial value, per-action callback list or runtime copy of the verifier graph.
+
+For a body with many failure sites and two live owners, each failure transfers only its reason and required inputs. The same two end sites serve all exits. A replacement end in the body and the later scope end of the new occupant are distinct events.
+
+## 6. Waiting, generators and close
+
+A function that waits and each kind of producer have the same structured body as a synchronous function. The waiting child carries the selected executor, launch, ready and pending deliveries, error and close entries, live places including backing and partial values, and any active handler, finalizer and held transfer. A yield also distinguishes the offered item, acceptance, rejection and close while the item is still held. An asynchronous traversal has separate request and item handoff sites.
+
+Use native waiting or iteration only when start timing, suspension, resumption, failure and explicit close agree. A ready result may still owe a turn or a cancellation opportunity. For a native form that cannot express the complete contract, the target splits its **native** control at the supplied suspension sites. Preserve the enclosing child position, active iteration phase and continuations. Save only the indicated live values, loans, owners and pending work. An activation resumes after the completed child. It never repeats the prefix, input handoff, selector or condition. Closing an unopened producer ends its owned inputs. Closing a paused activation enters the same scoped cleanup with its stored context.
+
+| Writer | Native choice |
+| --- | --- |
+| JavaScript | Expressions, block bindings, native loops and compatible `try` and `finally`. Use native async or generator constructs where their delivery and close agree. Keep the required executor turn. |
+| C# | Direct locals, references and managed ownership. Use `foreach`, `await`, iterator blocks and CLR handlers where their effects agree. Use an explicit pending transfer outside a CLR finalizer when control must escape it. Never keep a managed byref across a wait. |
+| Rust | Places, moves, references, patterns, iterators and `Result`. Native `async` and `.await` express waiting. An eager start, a fallible close or a stored producer may need additional native control. Never rely on dropping a future to report a failed end. |
+| Mojo | Native bindings, moves, loops, calls and raising functions where applicable. Form a typed frame for a pending request or resumable producer that the native construct cannot express. Keep origin lifetimes and consume each offered value once. |
+
+For `use(first(), await second())`, save the first value before starting the second. On immediate delivery continue once. On suspension carry the first value with its support. Failure or close before handoff ends it in the caller. Success transfers it once. No state machine is a second input language for writers.
+
+## 7. Boundary tests
+
+* Compare the ordered effects of typed nodes against independent verification traces for small bodies. Include empty blocks, untaken children, repeated rounds and changes in failure order. Reject a mismatched parent, role, type, owner, scope, handoff, context or missing close path.
+* Check a written switch with several labels, a conditional chain, a general loop with a step on continue, a traversal, an effectful left operand, a generic read that acquires a conversion, a generated clone with a failed second field and an expanded body used twice.
+* Compare native event logs for normal exit, each failed argument, failed replacement, failed cleanup alone, two failing ends, nested catch in a finalizer, lost return, cancellation, unopened and suspended close and ownership of an unclaimed offer.
+* Check all four dependency graphs and exported types. A writer cannot import verification steps, their walkers, typed front-end arenas or the old pattern searches through an alias, adapter or re-export. Verify public and installed clients too. No alternative body reader, including for native helpers or tests of generated output.

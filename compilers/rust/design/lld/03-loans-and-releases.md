@@ -18,7 +18,7 @@ Which form a loan has in Rust, which rules this backend keeps for it, and how th
 | `emit/releases/release` | action work including the selected element end | inferring omitted ends |
 | `emit/releases/flags` | native representation of ordered changes | adding language changes |
 | `emit/releases/step` | direct and iterative release of ordered parts | following a borrowed edge |
-| `runtime/storage/place`, `runtime/storage/space` | safe projections and conditional duties in a place that Rust does not follow | |
+| `runtime/storage/place` | safe projections. Conditional duties use ordinary typed bindings in the generated scope | |
 
 ## 2. The forms of a loan
 
@@ -125,7 +125,7 @@ callable, and the checked release of an element taken out of a block.
 At RunEnd, Always takes unconditionally. ByFlag samples its named bit. IfReady takes the Yield item directly from `Frame.ready` as in part 5. Use the slot or place `end` proof for a function's release only. None retains the full effect. Some with no closure has no environment. Some with a closure uses that nonthrowing environment end. For a hook consult its verified body effect, including release failure.
 
 Use FunctionEnd only for its occupant. Use the action guard and LiveParts for occupancy, Frame.live for suspension and replaced(start) at a write. Close the producer once. Its own state selects the unopened inputs or the closed route.
-For R11 ask `Verified.end(place)` before requesting native storage
+For R11 use the selected end fact on the place before requesting native storage
 in `emit/slots/space`. A named function or empty arrow with a proved
 absent environment requires no release of that occupant. Do not create
 manual storage just for such an end on a guarded move or a resumed
@@ -155,7 +155,7 @@ Both the hook and the log end can fail through cleanup.
 
 **What Rust checks.** A release takes the value, so a second release or a later use of the variable is an error of `cargo build` (E0382). A release that was forgotten is not an error for Rust. The tests find it by the order of releases that each program writes, and by the memory that Miri finds left.
 
-**Exits.** Use direct Rust blocks when the checked paths agree with them. For a failed call and successful return that both end tx, each branch consumes tx once.
+**Exits.** Use direct Rust blocks when the checked paths agree with them. The failed call and successful return share one end of tx.
 
     export function save(items: int32[]): int32 {
         const tx = new Tx(1);
@@ -165,17 +165,9 @@ Both the hook and the log end can fail through cleanup.
 
     pub fn save(items: &Vec<i32>) -> Result<i32, Failure> {
         let mut tx = Tx::new(1);
-        let count: i32;
-        'ok_1: {
-            let failure = 'failed_1: {
-                count = match write(&mut tx, items) { Ok(value) => value, Err(failure) => break 'failed_1 failure };
-                break 'ok_1;
-            };
-            Tx::release(tx)?;
-            return Err(failure);
-        }
+        let pending = write(&mut tx, items);
         Tx::release(tx)?;
-        return Ok(count);
+        pending
     }
 
 Use `?` only for a complete direct propagation, including the equivalent ends of every live owner. Inputs prepared before a later failing argument remain in their checked locations until transfer. For `use(new P(),fail())` the failed second argument leaves P with its caller. Match the failure and end P before the next effect.
@@ -232,7 +224,9 @@ the checked dispatch and read the error only on the raising arms.
 
 For each action retain the old waiting and closing context until the selected arrival. A false guard follows success without executing the end. On actual error, save the new error in place of the old and follow this action's failure answer. Never append the original suffix after the supplied failure route. Respect Install and Lose on either path. A missing required failure route stops emission.
 
-Write a common suffix once. Each failing action in the chain must name exactly its normal next action as the first action of its failure route. All such failures must have one Rust destination and surviving context. Keep the last error, applying each FailedEnd start's changes only on that failure. After the suffix take the supplied error destination if an error was saved. Otherwise take the original destination. Do not join across a Select arm boundary.
+Use the [shared projection](../../../shared/design/hld/bodies.md#5-one-cleanup-per-scope) once per scope. A failed input, body return and fallthrough with the same live work all enter that work. A block yielding `Result` is enough for one normal destination and one error destination. For distinct continuations keep only the discriminant and live typed payload that differ. A shorter live prefix enters at its supplied action. Use structured guards for paths with different occupancy. Branch on the supplied order where selection is required. Share identical successors without joining distinct changes or contexts.
+
+The end of a value that can fail needs an explicit call. It does not require a storage wrapper. Use an ordinary Rust binding, a separate binding per unfinished field or an `Option<T>` for genuinely conditional ownership. Consume the old binding and install a replacement even when the old end failed. Keep only the last escaping failure and perform each required change at its event. Never implement this with raw storage, an uninitialized read, a dummy occupant, a panic in Drop or a stack of closures. For a suspension carry the same typed pending outcome and live values in part 5.
 
 For Clear detach the live prefix before any end, keeping capacity. For a shrinking Resize detach only the suffix. End each detached value from last to first, replacing the saved failure only on a later failure. A handler observes the resulting length even after a failed end. Storage.End empties the selected slot before beginning the same work. No transferred value can also be released by the source.
 
@@ -290,14 +284,14 @@ out of a Drop type. Put the hook in Drop alone. The selected Release
 entry consumes the owner by dropping it, including when called from
 a collection or a replacement.
 
-At a direct synchronous return to Caller or CallerError with only one
-action, ask shared wholeEnd for that action. For a Drop type in an
-ordinary Rust binding let scope exit consume that owner after the result
-has been saved. Preserve flag changes at the action. This rule excludes
-construction, manual storage, pending values, suspended frames, walks,
-and held replacements. Keep explicit ends at all other destinations
-and where several actions require a particular order. Never extend
-permission from one occurrence to another.
+For each unconditional whole end use the attached whole-owner permission.
+An ordinary binding may end automatically after saving the result when
+all its exits match Rust scope exit, including the order relative to
+other owners. Check each owner and the complete order together. A
+guard, flag change, partial value, replacement, intervening effect or
+different lifetime can require an explicit end. Preserve such an end
+at its checked position. Never extend one permission to a different
+occurrence. A moved binding has no second duty.
 
 ## 11. Tests
 

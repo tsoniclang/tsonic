@@ -1,6 +1,6 @@
 # 4. Functions
 
-How a verified body becomes a function of Rust: `src/emit` without the parts of bodies that wait, which are in [part 5](05-tasks-and-threads.md). Loans and releases are in [part 3](03-loans-and-releases.md).
+Emission of a [closed typed body](../../../shared/design/hld/bodies.md) as a Rust function uses `src/emit` without the parts of bodies that wait, which are in [part 5](05-tasks-and-threads.md). Loans and releases are in [part 3](03-loans-and-releases.md).
 
 ## 1. Files
 
@@ -8,11 +8,11 @@ How a verified body becomes a function of Rust: `src/emit` without the parts of 
 | --- | --- | --- |
 | `emit/routine` | the function of a body: its inputs, its result, its error, whether it is async | the statements |
 | `emit/routine` | the inputs of a function and their names | |
-| `emit/body` | one body: its operations in their order, `Protect`, `Leave` | |
-| `emit/slots/space`, `emit/routine` | the variables that stand before an operation, and those that Rust cannot follow | which slots these are |
-| `emit/frame/source` | the body and the answers about its slots: written at its use, only the name of a place, or a variable | |
+| `emit/body` | typed statements and expressions, protected blocks and departures | |
+| `emit/slots/space`, `emit/routine` | typed bindings that require conditional initialization | which slots these are |
+| `emit/frame/source` | the selected body, its bindings, uses and events | |
 | `emit/routine`, `emit/frame/source` | the blocks of the output, and the place where the variable of a slot is declared | |
-| `emit/frame/frame` | names of slots, open expressions, statements written so far | |
+| `emit/frame/frame` | binding identities, current native scope and statements written so far | |
 | `emit/types/typing` | the type of Rust for a value, a loan, an input and a function value | |
 | `emit/slots/operand` | an operand as an expression, and where a result goes | how a place is written |
 | `emit/operations/compute`, `emit/values/number` | arithmetic, comparison, conversion, their checks | places |
@@ -31,7 +31,7 @@ See [values](02-values.md), [loans](03-loans-and-releases.md), [suspensions](05-
 
 ## 2. Operations
 
-Dispatch the operation steps, on each reached row. Match exhaustively.
+Visit each reached typed construct from its parent. Match exhaustively. The names below identify meanings carried by those constructs and their proof sites. They never identify instructions for the writer to walk. One store, for example, can have selection, hold, check, write and release facts.
 
 | Checked form | Source example | Shared fact | Rust or condition |
 |---|---|---|---|
@@ -81,32 +81,26 @@ Dispatch the operation steps, on each reached row. Match exhaustively.
 
 Use the closed signature and form from the program tables. Ordinary enters the Rust function directly. Task enters the eager wrapper. Sequence and AsyncSequence package a synchronous or waiting producer. Constructor(receiver) uses part 2's result storage. Closures have only the first four forms. Do not recognize a form from the return type.
 
-Emit one function per closed instance. A missing slot name gets an id-based binding. Preserve every input position, including an ignored one with end work. Use this body's own ids even if another instance shares a native helper.
+Keep one identity per closed instance. A missing slot name gets an id-based binding. Preserve every input position, including an ignored one with end work. Use this body's own ids even if another instance shares a native helper.
+
+A private ordinary function may have one generic Rust definition for several reached applications of the same declaration. Shared must attest that the selected bodies are substitutions of a single typed definition. Compare corresponding children, sites, constants, selected calls, conversions, effects, moves, loans, checks, destinations and ends with the declared parameter left symbolic. Require the same execution domain and implicit inputs. A collapsed union, a new conversion, a different release or a type-dependent choice defeats this permission. Never compare generated text or group by name.
+
+Rust must also express the signature, layout, body and lifetimes by those same substitutions without a new bound, adapter, dispatch, allocation, public name or change of callable identity. Preserve closed demand, diagnostics and call ids. For example, two private uses of `fn pass<T>(x: T) -> T { x }` can share the definition under these conditions. A routine constructing a distinct nominal record per application cannot, unless that record already has one matching generic representation. Keep distinct definitions whenever either test fails. Rust may still monomorphize a shared definition. This is a source reduction only.
 
 Test `made()` before reading an instance declaration. A made copy has only its closed owner, no declaration, type arguments or quotes. Intern and name it by that type, using the supplied module and the first request site for messages. Do not attach it as a source method. Direct calls, function references and the clone edge of Resize use the same selected instance id. Its inputs, failure and release obligations follow the ordinary body convention.
 
 ## 4. Order of reading
 
-Read `nesting(verified, Late)` once for mixed Rust evaluation (the import restrictions). For every ordered use read `at(site)`. Only `here` allows nesting. Only `original` permits the source of that implicit copy through `via`. At a text Compare use each directly granted original with an empty via as a read through the existing loan binding. Keep claims on the other inputs. Retain conversions. Null keeps the temporary, as in `const n=xs.count; change(xs); use(n)`.
+Start with the selected expression. Emit its children in their required order with their actual modes and observations. Preserve receiver evaluation, selected conversions, short circuit and branch results. Use source names for written bindings. Use a native binding only for a saved observation, multiple uses, native ordering or lifetime, suspension, cleanup or a native expression limit. Place it at the original evaluation in the smallest enclosing scope covering its uses. Never declare a name for each proof event.
 
-Three places need care:
-
-| Place | Rust | Output |
-| --- | --- | --- |
-| a store, `place = value` | computes the value first and the place afterwards | The parts of the place, such as an index, that the value can change get names before. |
-| a loan as an input | is an address that is read later, by the function | the same as in core: a loan is a loan. G4 of part 3 keeps the changes out. |
-| a type test or a choice inside of an expression | runs at its place | nothing |
-
-- Nest only a consecutive suffix in operand order. Include a numeric or boolean Copy in a scalar expression or test only at its granted use when it cannot fail and has no physical end. Keep the saved old value across later effects. Name earlier siblings before emitting a statement.
-- Include a direct, synchronous call on scalar values in the granted suffix when its inputs and answer need no ownership work and it cannot fail. Preserve an input through a later write or failure unless its own placement is granted.
-- At the return handoff read the placement of the result store too. One whole fill of a numeric or boolean result may go directly into a return expression if that leave leads straight to the caller without an action. Keep pending storage, other exits, cleanup and the original order of the first store. A placement at the handoff alone gives no permission to cross a cleanup.
-- Several resumed paths can print the same Install. At each one, identify its destination by the whole checked slot before resolving the operand. Substitution is for reads. A previous expression cannot supply the destination of the current installation.
-- An expression is at most 100 deep.
+- Rust assignment evaluates its input before the destination. For `xs[i()] += f()`, save the checked index and old observation before evaluating `f`. Reacquire the proved place at the store. A fixed local needs no saved address. Preserve check sites and the specified arithmetic policy.
+- A read by value and an input loan differ. Keep `let n = xs.len(); change(xs); use_count(n);` when the earlier count is required. Use the supplied original backing only for the granted observation and interval, including any intervening conversion. Never change a read to a move.
+- Build a struct literal in the supplied field evaluation order when native field lifetimes and failure match. Otherwise bind completed fields and run their pending ends on a failed prefix. Assemble once on success. Use a typed conditional binding only for variable occupancy.
+- Return the expression directly when the handoff and all effects match. Keep a held result across cleanup or a finalizer that can replace it. Split an expression deeper than 100 at a child evaluation without lifting it out of its arm or changing temporary lifetimes.
 - **Taking inputs.** For `Pair(owner, fail())` evaluate places and earlier reads in order and preserve the checked owner until handoff. If `fail` throws, end the indicated value in the caller. For `Pair(load(), fail())` this includes the result of `load`. Name it before computing the next argument when its evaluation or end is observable. On entry to `Pair` transfer the inputs once. Failure inside `Pair` does not repeat their caller ends. Use native drop only where it implements that interval and order.
 - **Slots.** Declare each local in the smallest Rust block covering every use, including support, cleanup and resumed uses. Use a single assignment at first write where possible. With a join or partial move use the storage in part 3.
 - **Loans.** For `let t=c?view(a):view(b); use(t)` use `let t=if c { &a } else { &b }; use_view(t);`. If the selected backing is a temporary, declare it outside the branch. Keep its conditional initialization. A temporary argument before a later failure remains available to its failed-call route.
-- Inline only Rust expressions whose order, storage and exits are identical to the emitted statements.
-- **A temporary of Rust** ends with its statement. So no address is taken of a value that has no variable. Rust refuses it (E0745).
+- End native temporaries at the required statement boundary. Bind the backing of any loan that must outlive that boundary.
 
 ## 5. Calls and results
 
@@ -122,12 +116,12 @@ Three places need care:
 | any of these, in an async function or a generator | [part 5](05-tasks-and-threads.md#4-await) | |
 
 - InstanceId calls the named function. SlotTarget uses the receiver trait slot. ExternalId enters part 6. MachineTarget uses part 10. Read the selected call target before dispatch. ValueTarget borrows a repeatable callee through invocation and takes a consuming one by value under part 5 §16. A known instance, closure or external can call its adapter directly. Null uses the dynamic table. Preserve the callee owner and its scheduled end in all cases.
-- The physical order of the inputs is that of `Call.inputs`. The receiver is the first one.
+- The physical order of the inputs is that of the selected call’s uses. The receiver is the first one.
 - **Inputs that lend to the result** use native lifetimes where expressible. Preserve the actual receiver and contributing fields. Reborrow from the original backing for the approved interval. Only erase when necessary under part 3. The declared ABI and callers must agree.
 - **Result.** Use `T` or `Result<T,Failure>` according to the checked effect. For `borrow<X,x>` with a single external input use `fn get(x:&X)->&X`. Preserve independent origins on aggregates.
 - Use `?` only for bare propagation. A discarded native result may drop at the statement only when its permitted end is exactly there. Otherwise retain its checked storage.
-- **R3.** In `emit/releases/ending` prove bare propagation from the one possible failed edge of a completing operation. Require an ordinary fallible body, no flag updates at the start, no pending or closing context at either end, no release action and a direct CallerError for the raised slot. Keep failed ends of shortened ranges, mandatory failures, catch and finalizer transfers, tasks and generators on their checked paths. In `emit/body` retain the guarded statement at its position. For bare propagation alone omit its failure block in `tree/statement`. In `printer/statement` put one `?` on the result in that case. Otherwise match the result with the explicit exit. Keep destination storage and success work unchanged. Exercise direct return and discard, a handler, finalization, cleanup and mandatory failure in `test/output/propagation.test.mjs`.
-- Give synchronous receiver methods up to 64 verified operations the ordinary Rust `#[inline]` hint. This includes the common path of an allocator-backed list insertion even with its cold growth branch. Rust still decides whether to inline. Give no automatic hint to an exported C symbol, task or generator. Test a task beside a synchronous receiver. Keep explicit attributes separate.
+- **R3.** Use `?` where the failed departure is exactly propagation to the enclosing Rust result boundary. This includes infallible automatic ends that consume the checked owners at the required time in the required order. No outstanding guard change, explicit end, catch, lost result, suspension or closing transition may be skipped. A local immediately invoked closure returning `Result` can delimit a group of such sites only when it preserves captures, moves, borrowing and lifetimes. Otherwise use a labelled block and `match` to leave it with the pending outcome. Run its one cleanup after the block. Keep success and failure sites. Test return, discard, handler, finalization, cleanup and mandatory failure in `test/output/propagation.test.mjs`.
+- Give synchronous receiver methods with a shared verified cost of at most 64 operations the ordinary Rust `#[inline]` hint. This includes the common path of an allocator-backed list insertion even with its cold growth branch. Rust still decides whether to inline. Give no automatic hint to an exported C symbol, task or generator. Test a task beside a synchronous receiver. Keep explicit attributes separate.
 
 **R1. Local class members.** Use the checked application owner to place each
 selected local class constructor and receiver method in an inherent `impl`.
@@ -302,15 +296,15 @@ accept references for borrowed receivers. An owned slot takes `self: Box<Self>` 
 | Caller | `return value;` or `return Ok(value);` |
 | CallerError or Handler | `return Err(e);` or `break 'handler e;` |
 
-Read `guard(code, nesting, loop)` for the checked entry, using the same Late placement as section 4. Only a LoopBody answer replaces the specified scope, choice and exit. Emit its preparation and test once per entry, inside a condition block if statements remain. Leave failed operands on their original routes. A bare true test has no exit and becomes `loop`, preserving the Rust never type on a path without a return. Keep a non-completing test with its preparation in the body if a header would introduce a Rust unit result. The remaining body starts after that scope. A LoopStep answer keeps the test after the body and step work. Null leaves all tests and edge actions in place. Never infer a guard from Rust syntax.
+Read the loop's initializer, test position, body and step. Emit `while` for a head test, including a block expression for any preparation with matching scope. Use `loop` for an unconditional loop and a tail test after the body for a post-test loop. Retain a diverging test inside the loop when a header would change the Rust result type. A failed test uses its own departure. A labelled block is needed only to reach a real step or a different enclosing destination.
 
 Before making a jump, inspect the checked destination and the origin of this route. For LoopStep from an empty body or the last completion or leave in the same ordinary loop body, finish all actions and fall through to the step. A trailing scope can fall through only if it too is last. A choice arm, traversal, failure or resumed transfer keeps its own destination. Count only actual jumps when deciding whether to label the step. For a local exit use plain `break` or `continue` wherever Rust reaches the checked destination. Preserve an explicit target across another loop or labelled block. Keep the traversal exit protocol of section 9. Drop an empty else. Invert the predicate when only the false arm does work. Evaluate a test with effects even when both arms are empty. Select only the reached block of a literal truth value.
 
 A label is written only where a way needs it. Labels have the names `loop`, `next`, `ok`, `failed`, `choice` and `finally` with a number. Names of labels are apart from all others in Rust.
 
-Use `chain(program, code, nesting, choice)` from `program/reads/chain` with the same Late placement as section 4. Consult the outer choice first. Before declaring temporaries or emitting operations, `frame/choices` assigns each granted test, placed observation and predicate store to the match. Keep the first observation at its granted position. Emit no comparison or temporary for a consumed operation. Preserve all preceding work including the evaluation of a switch operand.
+Visit a selection with its single subject and ordered arms. Emit `match` when the keys and guards preserve the exact tests, binding lifetimes and miss route. Keep effectful tests on the paths that reach them. A conditional chain remains ordinary ordered control.
 
-Use Rust integer patterns at the checked width, boolean patterns, string literals on `as_str()` and single variant patterns on a closed union or option. A variant pattern ignores the payload so the arm can still borrow or move it. Keep the checked body, start and exits of each original choice. A miss takes the final false edge to the original remainder, including its first preparation. Omit a wildcard only when the native patterns exhaust the type and the remaining edge cannot run. For a null answer or a key without an equivalent Rust pattern keep ordinary control. No target search for equal tests.
+Use Rust integer patterns at the checked width, boolean patterns, string literals on `as_str()` and single variant patterns on a closed union or option. A variant pattern ignores the payload so the arm can still borrow or move it. Keep the checked body, start and exits of each original choice. A miss takes the final false edge to the original remainder, including its first preparation. Omit a wildcard only when the native patterns exhaust the type and the remaining edge cannot run. For a key without an equivalent Rust pattern keep ordinary control. No target search for equal tests.
 
 For `switch(f()){case 1: return a; case 2: return b; default: return c}` the result of `f()` can feed `match n { 1 => return a, 2 => return b, _ => return c }`. A subsequent case that calls another function stays on the miss path.
 
@@ -318,7 +312,7 @@ For a chain assigning `x`, emit `'choice0: { if a { x = 1; break 'choice0; } let
 
 ## 9. Loops over values
 
-Read `request(loop)` once. Null uses section 8 including numeric and user Indexed loops. Keep count and reached at calls. Otherwise emit the named Advance per the traversal rules. Prepare source and support once. These examples abbreviate the actual Borrow and Write sites.
+Use the traversal child and its selected protocol. Prepare its source and backing once. Choose a native `for` for an ordinary traversal with corresponding round and close behavior. Emit an index only when needed. Preserve explicit user count and access calls. A cursor carries its selected request, absence test, delivery and close. An ordinary numeric loop stays in section 8.
 
     // Element on a slice. The slice already includes the base offset.
     for (i, element) in source.iter().enumerate() {
@@ -351,9 +345,9 @@ Read `request(loop)` once. Null uses section 8 including numeric and user Indexe
 
 The wait adapter performs the first closed action under part 5. `close_request(c)` follows its outcome without ending the request again. For waits=false use part 5 §7 when the loop may consume without pausing. Otherwise match the request directly and omit Closed. A direct error return assumes bare propagation. A null item is present. Delegation uses the supplied Yield.
 
-For Element and Scalar use `let Some(pattern) = iter.next() else { … };` at Advance. The else block is the supplied end and leaves the round. Bind the item in the pattern and set the checked position or scalar only on success. For example, `let Some((at, item)) = iter.next() else { break 'outer0; }; index = at as u32;` keeps one binding for the reference and does not move it through a second place.
+For an explicit element or scalar request use `let Some(pattern) = iter.next() else { … };` at that request. The else block is the supplied end and leaves the round. Bind the item in the pattern and set the checked position or scalar only on success. For example, `let Some((at, item)) = iter.next() else { break 'outer0; }; index = at as u32;` keeps one binding for the reference and does not move it through a second place.
 
-The iterator holds progress. Keep the current position independently for every dependent access. For Element bind both the relative position and the reference returned by the iterator. The checked ElementStep with that private position uses the reference directly. Other indices still use part 2. Save the live bindings through suspension as in part 5. When an address cannot survive a pause, use a Rust loop with a saved cursor over the same backing. Nested loops have separate state. No second probe or advance occurs on resume.
+The iterator holds progress. Keep the current position independently for every dependent access. Bind the relative position only if needed independently. The current item uses the iterator reference directly. Other indices still use part 2. Save the live bindings through suspension as in part 5. When an address cannot survive a pause, use a Rust loop with a saved cursor over the same backing. Nested loops have separate state. No second probe or advance occurs on resume.
 
 Initialize the round on request, including exhaustion. Where initialization or work cannot fold into `for`, use `loop { init_round(); match iter.next() { … } }`. Normal exhaustion alone runs the ended block. Enclose the loop and that block in a labelled Rust block. An outward break takes the supplied cleanup and skips the exhaustion code via `break 'after`. A local continue reaches the empty step only after its route, including any finalizer. Close only a still-held producer via the supplied action. Failure and exhaustion have consumed it.
 
@@ -392,12 +386,12 @@ For `const [a,,c,...tail]=move(xs)` and length two, Rust `let mut it=xs.into_ite
         count = 0;
     }
 
-Use the exit and cleanup plan, via the writer interface's projection. Read starts for each operation and boundaries for each scope. Bind the optional body error home when needed. EnterBody, Empty, Edge, Replace, Shorten, Suspend and FailedEnd index the start together with waiting and closing. For Edge use completed, failed, closed, left, yes, no or ended exactly at its corresponding event. ReturnExit, ThrowExit, BreakExit and ContinueExit use left. Impossible emits no code for any proof (Unreachable, ExcludedArm, ResolvedEffect, ProvedCheck, NoSuchOutcome).
+Use the attached departures and [scope projection](../../../shared/design/hld/bodies.md#5-one-cleanup-per-scope). The verifier's instruction starts stay private.
 
-1. EnterBody enters the root block, empty or not. Select the Start by site and actual waiting and closing contexts. An impossible answer has its supplied proof. A missing answer stops emission. On a nonempty block take the last completed edge once. Only an empty block uses Empty.
-2. Read the possible route, then each ActionId. Apply the changes under the entry snapshot of guards. Select takes one arm before the shared suffix. Work and failure follow part 3. On failed work take that FailedEnd with the active context. Never also run the old success suffix.
-3. At arrival adopt the destination context. First and Next enter their block or operation. Completed enters the enclosing completed edge without executing the composite again. LoopBody, LoopStep and AfterLoop name the Rust control point. A continue from the step enters the body. Never run the step a second time. Handler initializes its scope then takes its error. Caller and CallerError return the selected result. Stop has no following operation. Paused and Closer are in part 5.
-4. Finalizer saves the given Waiting row with its parent, pending value or error, close and resume route. Use continuations(protect) to index its entries. Emit one Rust block for that finalizer. Distinguish arrivals with locals or typed variants only where native control joins them. An internal catch retains the outer reason. Only ResumeWaiting consumes the saved transfer normally. A replacement consumes the specified Lose or ends on its own route.
+1. Use the actual event, outcome and active waiting and closing context. The body and each block have entry and fallthrough even when empty. A proved impossible outcome produces no code. An absent required answer stops emission.
+2. Transfer to the supplied scope entry, retaining the pending reason and payload. Emit shared work once as in part 3. A failed end takes its supplied successor once. Sample guards before changing them.
+3. Adopt the arrival's context. Continue at the named child, loop phase, handler, finalizer, close, resume or caller. Never repeat a completed child. A continue from the step enters the next head test. Handler entry takes its error after initializing its scope. See part 5 for paused and closing control.
+4. Finalizer saves the given Waiting row with its parent, pending value or error, close and resume route. Use the protected statement’s bound continuations. Emit one Rust block for that finalizer. Distinguish arrivals with locals or typed variants only where native control joins them. An internal catch retains the outer reason. Only ResumeWaiting consumes the saved transfer normally. A replacement consumes the specified Lose or ends on its own route.
 5. Render Normal as ordinary flow, Returning as the held Void or Value, Raising as the error home, Breaking and Continuing as labelled destinations, ClosingBody as close with an optional error. Use `arrival` even for a route without work.
 
 For `try{return make()}finally{note()}` with no other cleanup, failure of make must still run note. If note fails after make succeeded and the result has a fallible end, the lost result goes through its own failure path. With a direct last-error route the Rust shape is
@@ -537,11 +531,11 @@ Keep the registration, delivery and stop functions of a suspension on their sele
 | `Block` | `{ use(x) }` | Root or Scope | `{ f() }` |
 | `Statement.If` | `if (ok) a(); else b()` | Choose and reached arms | `if b { f() }` |
 | `Short circuit` | `ok && ready()` | Choose and selected arm | `p && q()` |
-| `Conditional value` | `ok ? x : y` | Choose, branch stores and nesting | `if c { x } else { y }` |
-| `While` | `while (ok) f()` | Leading guard in Loop.body | `loop { if !ready() { break } step() } until a shared header grant` |
-| `Do` | `do { f() } while (ok)` | Trailing guard in Loop.step | `loop { body(); if !cond() { break } }` |
+| `Conditional value` | `ok ? x : y` | Condition and two result children | `if c { x } else { y }` |
+| `While` | `while (ok) f()` | Head test and body | `while ok { f(); }` |
+| `Do` | `do { f() } while (ok)` | Tail test after the body | `loop { body(); if !cond() { break } }` |
 | `For` | `for (let i = 0; i < n; i += 1) f(i)` | Initializer, guard, Loop.step | `loop { if done() { break } body(); step() }` |
-| `Traversal` | `for (const v of xs) f(v)` | request(loop), walk, traversal or relay | `for v in &xs { f(v) }` |
+| `Traversal` | `for (const v of xs) f(v)` | Traversal and selected protocol | `for v in &xs { f(v) }` |
 | `Await traversal` | `for await (const v of stream) f(v)` | Produce.waits and frame | `stream.next().await` |
 | `Element` | `for (const v of xs) f(v)` | Relative index, one source | `iter.next()` |
 | `Scalar` | `for (const c of s) f(c)` | Unicode scalar number | `s.as_str().chars().next()` |

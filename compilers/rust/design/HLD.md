@@ -6,7 +6,7 @@
 
 Rust output uses the shared program and selection. Parts 1–9 specify the proposed writer, boundary, build and tests.
 
-Cargo builds the generated Rust modules. The writer uses closed types, verified bodies and the program interface directly. No source tree, checker pass or later grant of access is needed.
+Cargo builds the generated Rust modules. The writer uses closed types and [selected typed bodies](../../shared/design/hld/bodies.md) directly, including generated code, waiting functions and producers. The proof instructions remain private to shared. No source tree, checker pass or later grant of access is needed.
 
 Rust checks ordinary moves, patterns, references and `Result`. [Part 1](lld/01-output.md#selection-rules) selects ordinary Rust forms. Forbid unsafe code in generated and runtime trees. Only an individually approved native boundary may live outside them. A foreign binding or platform feature we cannot support gets a diagnostic at its use.
 
@@ -48,7 +48,7 @@ The command, library API and manifest share that single native index.
 | native files, spellings and ABI for selected demand | `src/selection` | Rust index | [1](lld/01-output.md) |
 | how each type and each loan is represented | `src/layout` | types of Rust | [2](lld/02-values.md), [3](lld/03-loans-and-releases.md) |
 | checked machine calls and executor arguments | `src/emit/operations`, `src/layout`, `src/tree`, `src/printer` | typed instructions | [10](lld/10-machine.md) |
-| operations to statements, in a form that keeps the rules for loans | `src/emit` | a tree for each module | [3](lld/03-loans-and-releases.md), [4](lld/04-functions.md), [5](lld/05-tasks-and-threads.md) |
+| typed constructs to Rust expressions, bindings, statements and one cleanup per scope | `src/emit` | a tree for each module | [3](lld/03-loans-and-releases.md), [4](lld/04-functions.md), [5](lld/05-tasks-and-threads.md) |
 | Rust as data | `src/tree` | | [1](lld/01-output.md#4-tree) |
 | text | `src/printer` | the text of each module | [1](lld/01-output.md#5-printer) |
 | the order of the steps, root file, manifest | `src/project` | the files | [1](lld/01-output.md#9-files-of-a-build) |
@@ -73,7 +73,7 @@ Emit the supplied control routes, including failed ends. Local labels may share 
 
 | Subject | Form | Reason | Part |
 | --- | --- | --- | --- |
-| instances | one struct or function for each closed instance | Rust makes one copy for each instance as well | [2](lld/02-values.md#2-the-form-of-each-type) |
+| instances | closed layouts and calls, one generic definition only under [part 4](lld/04-functions.md#3-instances) | preserve instance identity and permit Rust specialization | [2](lld/02-values.md#2-the-form-of-each-type) |
 | classes, records, arrays | inline unless the Rust size graph or a stable address needs indirection | Keep ordinary moves visible to rustc. | [2](lld/02-values.md) |
 | unions | `enum` | native. Rust stores the tag in unused bits where it can. | [2](lld/02-values.md#4-absence-and-unions) |
 | absence | `Option` | native | [2](lld/02-values.md#4-absence-and-unions) |

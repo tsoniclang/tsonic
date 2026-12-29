@@ -1,6 +1,6 @@
 # Interface for the four writers
 
-[Program rows](../lld/program/rows/program.ts) · [Queries and selection](../lld/program/targets/selection/selection.ts) · [Source contracts](../../test/cases/public-contracts.test.mjs)
+[Typed bodies](bodies.md) · [Internal Program rows](../lld/program/rows/program.ts) · [Queries and selection](../lld/program/targets/selection/selection.ts) · [Source contracts](../../test/cases/public-contracts.test.mjs)
 
 Use this interface for JavaScript, C#, Rust and Mojo. Program owns closed
 meaning and all possible routes. Selection owns the reachable subset and
@@ -136,14 +136,12 @@ remains reusable when its full key still matches.
    project. Resolve the active source edges under [module resolution](../../../../docs/language/LANGUAGE.md#project-and-names)
    before native discovery. Bind once. The same selected declarations feed
    verification, constant evaluation, emission and linking.
-2. Obtain the immutable `Program` from the [frontend](../../../../docs/guide/frontend.md). Index operations within
-   each verified body. Read `Run<Row, Family>` only through its owner.
-   Use `program.at` for ProgramPool, `body.at` for BodyPool and
-   `verified.at` for VerifiedPool. For example, with `body = verified.body`
-   read a call input as `body.taken(body.at(call.inputs, i))`. A run
-   stores only its first offset and count. The family is a static type.
-   No writer sees open instances, evaluates the slash factory or invents
-   missing effects for a described function.
+2. Obtain the immutable program handle from the [frontend](../../../../docs/guide/frontend.md).
+   A writer can read selected declarations and layouts. For a body it
+   uses only the [typed interface](bodies.md#2-interface), including for
+   generated code, kernels, waits and producers. The shared compiler alone
+   indexes proof operations and reads verification pools. No open instance,
+   slash factory or inferred foreign effect crosses this boundary.
 3. Call `select(program, choices)` once per output. The shared compiler owns that
    fixed point. Use `selection.bodies` for body numbers, `index` for
    membership, `demand` for home, reason and first site, `dispatch` for
@@ -153,10 +151,12 @@ remains reusable when its full key still matches.
    code and `attributes` for emitted annotations. Never combine answers
    from different selections. Unsupported selected requirements identify
    the first use and the missing target facility. No partial output.
-4. Emit reached layouts, constants, external links and closed code exactly
-   once per id and domain. Use the body's control routes for handlers,
-   replacements, failure while ending, close and residual work. A platform
-   optimization must preserve the same exits and first-fault locations.
+4. Visit each reached id and domain once. Emit the selected layouts,
+   constants, external links and closed code. For each body start at its
+   root block and follow typed children. Use the attached transfers and
+   [scoped cleanup](bodies.md#5-one-cleanup-per-scope) for handlers,
+   replacements, failed ends, close and residual work. Preserve the same
+   exits and first-fault locations through native representation choices.
 
 ## Types and instructions
 
@@ -178,8 +178,10 @@ MachineOp     = Storage(action) | Interior(action) | Atomic(action)
 Order         = Relaxed | Acquire | Release | AcqRel | SeqCst
 ```
 
-Read the selected target of a call with `selection.index.target(body, operation, call)`. For a machine instruction this is the original `Call.target`. Read `program.driverRoots` for the checked inputs and `selection.driver` for the reached subset. The call holds the result slot and
-ordered `Taken` inputs. The type is the closed carrier for the first
+Read the target on the selected call expression. A machine call carries its
+closed action. Use `program.driverRoots` for the checked inputs and
+`selection.driver` for the reached subset. The call owns its result and
+ordered input uses. The type is the closed carrier for the first
 three families, the storage or scalar operand type for list, slice and
 scalar, the constructed Error for error conversion and the declared place
 type for exchange of a value. Only ReplaceValue may have `view`, the
@@ -219,8 +221,8 @@ a call to a method called clone.
 | --- | --- |
 | Explicit clone | A direct or interface call for a hook or a checked structural body. Plain representation duplication alone uses Copy. Follow the ordinary failure edge and prefix cleanup. |
 | Imported receiver and order overloads | One selected instance, slot call or external, with receiver first. No extension lookup, tag decoding or overload choice during emission. |
-| `x.value`, `x[k]` on a user class | Call the chosen read or change method once into a loan slot. TargetStep denotes the referent. Reuse that loan for the entire update. No payload step, repeated call or projected move. |
-| User iteration, including Map and Set | Scope over the source and cursor, loop with one ordinary advance call and absence test, fresh item binding and ordered departures. ResultOrigin carries the substituted backing. No entry type, key/value step or special Advance variant. |
+| `x.value`, `x[k]` on a user class | Call the chosen read or change method once. The typed place names its loan and referent. Reuse that loan for the entire update. No payload step, repeated call or projected move. |
+| User iteration, including Map and Set | Traversal over the source and cursor with one ordinary advance call per request, absence test, fresh item binding, substituted backing and ordered departures. No entry type, key/value step or special Advance variant. |
 | Map lookup, membership, replacement, ordering | Ordinary search body, branches, addresses and results. No Find, presence query or target hash contract. |
 | Checked arithmetic and extent wrappers | Reachable library body using scalar operations and explicit checks or an acknowledged bound with its test check. No lexical policy propagation or privileged index type. |
 | Text methods, positions, regex, reflection records and unknown values | Ordinary classes, records, constants, calls and selected native boundaries. Slash produces constant data. An AST request is discharged before executable publication. No pattern constant, position walk, table generator or dynamic-value switch in a writer. |
@@ -334,7 +336,7 @@ fail, suspend, invoke the job or leave an additional completion duty.
 If a later argument fails, retire the returned value in its normal place.
 
 For a retained one-shot native input, inspect the possible suppliers at
-that selected operation and input through `Suppliers.input`. Keep each
+the selected call and input through its attached supplier answer. Keep each
 supplier's source, its invoked body and the executor demands of invoking
 it and of ending the owned captures without invocation. An unresolved
 path establishes no proof. Two actions with the same type can have
@@ -357,9 +359,8 @@ aliased source still prevents a closed proof. Include the calls and
 releases of the suppliers. Select `fresh` if
 any supplier needs an executor, otherwise `plain`. Reject unresolved
 suppliers. An `executor` input without `launch` was refused at admission.
-Store the choice by body and
-operation in the shared selection. Read `selection.index.target(body,
-operation, call)` for the ordinary selected target. All discovery, effect,
+Store the choice by body and call occurrence in the shared selection.
+Publish the selected target on that call. All discovery, effect,
 release and writer reads use that same decision. The unused alternative
 contributes no demand or edges at this site. Keep verified rows immutable.
 The writer passes the supplied value on unchanged. Rejection must retire
@@ -486,7 +487,7 @@ ends. A later await transfers the pending work to the waiting chain, or
 takes the stored outcome. Retire the old wake before transfer or close.
 Never poll from an installer or run two drivers for the same task.
 
-Use `selection.index.retainsTask(body, operation)` at a reached Call
+Use the selected call’s task retention answer
 with an owned task result. Register after success only if the result is
 pending and has no root. A local binding, a stored field or passing the
 task on as data can keep it. Temporary moves into an immediate await,
