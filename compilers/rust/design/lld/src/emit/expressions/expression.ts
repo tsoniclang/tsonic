@@ -37,13 +37,19 @@ import type { ExpressionId, Frame } from "../frame/frame.js";
 export function operand(frame: mut<Frame>, page: Source, use: Use): ExpressionId {
     design();
 }
-/** [lld] Visit this child at its source position. Apply observe, save, selectors, support, activation, decision and handoff as given. A void or stopped child has no native value. */
-export function writeUse(frame: mut<Frame>, page: Source, use: Use): ExpressionId | null {
+/** [lld] Visit this child at its source position. Apply observe, save, selectors, support, activation, decision and handoff as given. The consumer completes its own installation point once. A void or stopped child has no native value. */
+export function writeUse(frame: mut<Frame>, page: Source, use: Use, owner: Point | null): ExpressionId | null {
     design();
 }
 
-/** [lld] Apply the published observation and handoff to a child once, including a future consumed directly by Wait. A never child stops at its own expression. */
-function finishUse(frame: mut<Frame>, page: Source, use: Use, child: ExpressionId | null): ExpressionId | null {
+/** [lld] Apply the published observation and handoff to a child once, including a future consumed directly by Wait. Evaluate an unsaved value before any distinct handoff work. Defer a matching owner to its consumer. A never child stops at its own expression. */
+function finishUse(
+    frame: mut<Frame>,
+    page: Source,
+    use: Use,
+    child: ExpressionId | null,
+    owner: Point | null,
+): ExpressionId | null {
     design();
 }
 

@@ -164,12 +164,14 @@ export class Notice implements ImplicitlyCopyable {
 }
 
 export class StaticValue implements ImplicitlyCopyable {
+    /** [lld] A non-lazy bitwise module constant with no escaping address can be a native const. */
+    readonly constant: boolean;
     readonly index: uint32;
     readonly type: Type;
     readonly value: Id<Expression>;
     readonly lazy: boolean;
 
-    constructor(index: uint32, type: Type, value: Id<Expression>, lazy: boolean) {
+    constructor(index: uint32, type: Type, value: Id<Expression>, lazy: boolean, constant: boolean) {
         design();
     }
 }
