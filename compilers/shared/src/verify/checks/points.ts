@@ -51,7 +51,6 @@ import {
     Close,
     Deliver,
     ExpressionRef,
-    Handoff,
     Invoke,
     type Occurrence,
     type Phase,
@@ -233,37 +232,9 @@ function construction(tree: Structure, id: ExpressionRef, value: Construct<Child
     return value.complete.phase >= first;
 }
 
-function handed(input: Child, at: Point): boolean {
-    const node = input.take.node;
-    const parent = at.node;
-    return (
-        is<ExpressionRef>(node) &&
-        is<ExpressionRef>(parent) &&
-        node.position === parent.position &&
-        input.take.phase === at.phase
-    );
-}
-
-function invocation(code: Verified, node: ExpressionRef, call: InvokeValue<Child, Target>, points: PointUses): boolean {
-    const tree = code.body.structure();
-    if (
-        openTarget(call.target) !== null ||
-        !owns(tree, node, call.handoff) ||
-        !owns(tree, node, call.invoke) ||
-        !is<Handoff>(phase(tree, call.handoff)) ||
-        !is<Invoke>(phase(tree, call.invoke)) ||
-        call.handoff.phase >= call.invoke.phase
-    ) {
+function invocation(code: Verified, call: InvokeValue<Child, Target>, points: PointUses): boolean {
+    if (openTarget(call.target) !== null) {
         return false;
-    }
-    const receiver = call.receiver;
-    if (receiver !== null && !handed(receiver, call.handoff)) {
-        return false;
-    }
-    for (let i: uint32 = 0; i < rowCount(call.inputs); i += 1) {
-        if (!handed(rowAt(call.inputs, i), call.handoff)) {
-            return false;
-        }
     }
     if (listOperation(call.target, listInsert)) {
         return points.count(call.invoke) === 1 && is<Call>(code.body.row(points.operation(call.invoke, 0)).operation);
@@ -315,7 +286,7 @@ function expressions(code: Verified, points: PointUses): boolean {
                 return false;
             }
         } else if (is<InvokeValue<Child, Target>>(kind)) {
-            if (!invocation(code, id, kind, points)) {
+            if (!invocation(code, kind, points)) {
                 return false;
             }
         } else if (is<Wait<Child, Pause>>(kind) && !pause(tree, id, kind.waiting)) {

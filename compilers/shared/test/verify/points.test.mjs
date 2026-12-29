@@ -92,4 +92,22 @@ test("a retained left operand names the result of the copy at its observation", 
     assert.equal(points.oldValue(2), false, "not the observation");
     assert.equal(points.oldValue(3), false, "use did not read the source");
     assert.equal(points.oldValue(4), false, "source binding instead of the saved value");
+    assert.equal(points.oldValue(5), false, "another temporary at the computation");
+    assert.equal(points.oldValue(6), false, "different right operand at the computation");
+});
+
+test("coalescence decides on the presence of the same borrowed input", () => {
+    assert.equal(points.coalesced(0), true);
+    assert.equal(points.coalesced(1), false, "another binding");
+    assert.equal(points.coalesced(2), false, "another loan");
+    assert.equal(points.coalesced(3), false, "the loan itself instead of its target");
+    assert.equal(points.coalesced(4), false, "wrong owner of the presence observation");
+    assert.equal(points.coalesced(5), false, "another decision result");
+    assert.equal(points.coalesced(6), false, "different access mode");
+});
+
+test("a common handoff preserves the order of nested results of the same type", () => {
+    assert.equal(points.orderedArguments(false, false), true);
+    assert.equal(points.orderedArguments(true, false), false);
+    assert.equal(points.orderedArguments(false, true), false, "take at invocation hides the missing handoff");
 });
