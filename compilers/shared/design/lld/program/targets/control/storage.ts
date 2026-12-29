@@ -119,3 +119,18 @@ export function directCalls(code: Verified, makers: Fillers): Uint32Vector {
 export function directSubjects(code: Verified, points: PointUses, counts: Uint32Vector): Uint32Vector {
     design();
 }
+
+/** [lld]
+ * Decide once whether a value must be saved between its maker and its actual use.
+ * Suspension or different blocks require storage. Only reached, infallible copies
+ * and borrows can intervene. Apply this to early reads, handoffs and updates.
+ */
+export function requiresSave(
+    code: Verified,
+    outline: Outline,
+    maker: OperationId,
+    site: OperationId,
+    suspended: boolean,
+): boolean {
+    design();
+}
