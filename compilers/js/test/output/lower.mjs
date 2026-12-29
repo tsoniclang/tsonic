@@ -91,7 +91,7 @@ function addExpression(state, row) {
         case "assign":
             return state.api.assign(state.b, expression(state, row.target), expression(state, row.value));
         case "yield":
-            return state.api.suspend(state.b, maybe(state, row.value));
+            return state.api.suspend(state.b, expression(state, row.value));
         case "invoke": {
             const callee = expression(state, row.callee);
             values(state, row.inputs);
@@ -219,9 +219,6 @@ export function printed(api, items) {
                 break;
             case "reexport":
                 state.api.reexportItem(state.b, row.specifier, row.name, row.exported);
-                break;
-            case "start":
-                state.api.startItem(state.b, expression(state, row.value));
                 break;
             default:
                 throw Error("Unknown item " + row.kind);

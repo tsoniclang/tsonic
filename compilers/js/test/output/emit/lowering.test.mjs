@@ -381,6 +381,20 @@ test("an external array spread keeps indexed reads and ignores a custom iterator
     assert.equal(api.copyItems(xs), 12);
 });
 
+test("an incoming list pattern uses positions even with a custom iterator", async () => {
+    const { api } = await run(`
+        export function take(xs: owned<int32[]>): int32 {
+            const [first = 0, ...tail] = move(xs);
+            return first + tail[0];
+        }
+    `);
+    const xs = [4, 9];
+    xs[Symbol.iterator] = () => {
+        throw Error("custom iterator");
+    };
+    assert.equal(api.take(xs), 13);
+});
+
 test("indexed and optional reads agree on a present zero and distinguish a missing key", () => {
     const output = installed(
         `

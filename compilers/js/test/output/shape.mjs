@@ -121,7 +121,7 @@ function expectedExpression(state, row) {
         case "anonymous":
             return ["function", ...expectedRoutine(state, row)];
         case "yield":
-            return ["yield", expectedMaybe(state, row.value)];
+            return ["yield", expectedExpression(state, row.value)];
     }
     throw Error("Unknown expression " + row.kind);
 }
@@ -210,8 +210,6 @@ export function expected(items) {
                 return ["export", state.number_(row.binding), row.name];
             case "reexport":
                 return ["reexport", row.specifier, row.name, row.exported];
-            case "start":
-                return ["evaluate", expectedExpression(state, row.value)];
         }
         throw Error("Unknown item " + row.kind);
     });

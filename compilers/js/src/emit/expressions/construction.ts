@@ -123,8 +123,15 @@ export function directList(frame: Frame, source: Source, node: Construct<Use>, e
             return false;
         }
         if (is<AppendRange<Use>>(part)) {
-            const shape = source.layout.shapes.at(source.body.expression(part.source.expression).type);
-            if (!part.whole || !is<ListShape>(shape) || shape.packed || !simpleItem(frame, source, part.source)) {
+            const type = source.body.expression(part.source.expression).type;
+            const shape = source.layout.shapes.at(type);
+            if (
+                !part.whole ||
+                !is<ListShape>(shape) ||
+                shape.packed ||
+                source.layout.outside.gives(type) ||
+                !simpleItem(frame, source, part.source)
+            ) {
                 return false;
             }
         } else if (

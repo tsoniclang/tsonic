@@ -47,6 +47,7 @@ export function nativeElements(frame: Frame, source: Source, loop: Walk, shape: 
     const local = source.body.binding(loop.item);
     return (
         dense &&
+        !source.layout.outside.gives(source.body.expression(loop.source.expression).type) &&
         loop.deliver.sourceUnchanged &&
         is<Elements>(protocol) &&
         protocol.index === null &&

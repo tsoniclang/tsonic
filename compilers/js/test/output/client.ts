@@ -41,7 +41,7 @@ import {
 } from "../../src/tree/literal.js";
 import { runtimeBounds, runtimeExchange, machineAllocate } from "../../src/runtime/catalog.js";
 import { Mark } from "../../src/tree/mark.js";
-import { ConstantItem, Export, FunctionItem, Import, Reexport, StartItem } from "../../src/tree/module.js";
+import { ConstantItem, Export, FunctionItem, Import, Reexport } from "../../src/tree/module.js";
 import {
     type BinaryOperator,
     type UnaryOperator,
@@ -311,8 +311,8 @@ export function choice(builder: mut<Builder>, test: uint32, yes: uint32, no: uin
 export function assign(builder: mut<Builder>, to: uint32, from: uint32): uint32 {
     return builder.tree.expressions.add(new Assign(expression(to), expression(from))).position;
 }
-export function suspend(builder: mut<Builder>, result: uint32 | null): uint32 {
-    return builder.tree.expressions.add(new YieldValue(optional(result))).position;
+export function suspend(builder: mut<Builder>, result: uint32): uint32 {
+    return builder.tree.expressions.add(new YieldValue(expression(result))).position;
 }
 export function invoke(builder: mut<Builder>, callee: uint32): uint32 {
     const items = takeValues(builder);
@@ -342,7 +342,7 @@ export function array(builder: mut<Builder>): uint32 {
 export function object(builder: mut<Builder>): uint32 {
     const items = builder.tree.fields.run(builder.fields);
     builder.fields.clear();
-    return builder.tree.expressions.add(new ObjectBuild(items, null)).position;
+    return builder.tree.expressions.add(new ObjectBuild(items)).position;
 }
 export function arrow(builder: mut<Builder>, body: uint32): uint32 {
     const routine = takeRoutine(builder, body);
@@ -440,9 +440,6 @@ export function reexportItem(builder: mut<Builder>, specifier: string, name: str
 }
 export function constantItem(builder: mut<Builder>, name: uint32, id: uint32): void {
     builder.tree.items.add(new ConstantItem(binding(name), expression(id)));
-}
-export function startItem(builder: mut<Builder>, id: uint32): void {
-    builder.tree.items.add(new StartItem(expression(id)));
 }
 export function functionItem(builder: mut<Builder>, name: uint32, star: boolean, body: uint32): void {
     const routine = takeRoutine(builder, body);

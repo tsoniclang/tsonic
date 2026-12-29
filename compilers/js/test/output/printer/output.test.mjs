@@ -12,8 +12,25 @@ const api = await compileClient("test/output/client.ts", { contracts: target.con
 const name = wanted => ({ wanted });
 const reference = binding => ({ kind: "reference", binding });
 const integer = magnitude => ({ kind: "integer", negative: false, magnitude });
-const start = value => ({ kind: "start", value });
-const line = value => print(api, [start(value)]).trimEnd();
+const example = value => ({
+    kind: "function",
+    binding: name("example"),
+    parameters: [],
+    star: false,
+    body: [{ kind: "evaluate", value }],
+});
+function line(value) {
+    const text = print(api, [example(value)]);
+    const match = /^function example\(\) \{\n    ([^\n]+)\n\}\n$/.exec(text);
+    assert.ok(match, text);
+    return match[1];
+}
+
+function expressionBody(builder, value) {
+    const statement = api.evaluate(builder, value);
+    api.gatherStatement(builder, statement);
+    api.functionItem(builder, api.nameBinding(builder, "example"), false, api.takeBlock(builder));
+}
 const routine = (kind, parameters, body, star = false) => ({ kind, star, parameters, body });
 
 function valid(texts) {
@@ -56,9 +73,10 @@ test("every pair of operators keeps its grouping", () => {
                     right: { kind: "binary", operator: inner, left: b, right: c },
                 },
             ]) {
-                const text = line(value);
+                const items = [example(value)];
+                const text = print(api, items);
                 texts.push(text);
-                assert.deepEqual(parsed(text), expected([start(value)]), text);
+                assert.deepEqual(parsed(text), expected(items), text);
             }
         }
     }
@@ -226,7 +244,7 @@ test("a binding used outside its scope stops the printer", () => {
         ...routine("function", [], [{ kind: "constant", binding: lost, value: integer(1) }]),
         binding: name("run"),
     };
-    assert.throws(() => print(api, [inside, start(reference(lost))]), /outside its scope/);
+    assert.throws(() => print(api, [inside, example(reference(lost))]), /outside its scope/);
 });
 
 test("a chain of 100,000 operators needs no deep stack", () => {
@@ -235,7 +253,7 @@ test("a chain of 100,000 operators needs no deep stack", () => {
     for (let index = 1; index <= 100000; index += 1) {
         id = api.binary(builder, "+", id, api.integer(builder, false, 1));
     }
-    api.startItem(builder, id);
+    expressionBody(builder, id);
     assert.equal(api.print(builder).text.split(" + ").length, 100001);
 });
 
@@ -264,7 +282,7 @@ test("a thousand conditional values print in order along the false arm", () => {
     for (let i = 999; i >= 0; --i) {
         value = api.choice(b, test, api.integer(b, false, i), value);
     }
-    api.startItem(b, value);
+    expressionBody(b, value);
     const { text } = api.print(b);
     assert.deepEqual(
         [...text.matchAll(/false \? (\d+) : /g)].map(entry => Number(entry[1])),

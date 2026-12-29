@@ -186,7 +186,7 @@ export function writeDestructure(frame: mut<Frame>, source: Source, id: Statemen
         const size = countOf(frame, source, type, base);
         declare(frame, source, count, new Stored(size, null));
     }
-    let native = dense && skipped === null;
+    let native = dense && skipped === null && !source.layout.outside.gives(type);
     let rest = false;
     let names = new IdList<Binding>();
     for (let i: uint32 = 0; i < rowCount(node.parts); i += 1) {
@@ -255,6 +255,8 @@ export function writeDestructure(frame: mut<Frame>, source: Source, id: Statemen
             declare(frame, source, skipped, new Stored(items, null));
         }
     }
+    // Taking the source installs the staged owners as a group.
+    complete(frame, source, node.source.handoff);
     complete(frame, source, node.complete);
 }
 
