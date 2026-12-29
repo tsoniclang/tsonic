@@ -6,6 +6,8 @@ import type { Departures } from "./departures.js";
 import type { CleanupPlan } from "./projection.js";
 
 /** [lld]
+ * Emit a plain initialization's guard writes once, on completion. Verify
+ * its installation against the write. Reserve no separate replacement key.
  * Reserve an entry per departure and crossed scope. Cut each route at
  * ScopeExit.first and after. Chain the last successful entry through
  * any invisible continuation to retain all checked scope crossings.
@@ -28,6 +30,7 @@ import type { CleanupPlan } from "./projection.js";
  *
  * Resolve each lexical scope to its unique Sequence.enter in the selected
  * body. Use the checked scope identity, including for an empty sequence.
+ * An empty specialized arm borrowing the root scope does not own it.
  * Reject conflicting owners. Only a scope without a Sequence has null
  * Region.enter. Keep this separate from acquisition of individual ends.
  *
@@ -36,7 +39,8 @@ import type { CleanupPlan } from "./projection.js";
  * context installs that store on success and on any failed end. A move of
  * the owner or a part, or uncertain occupancy, breaks the proof.
  *
- * Bind each checked start's guard writes once to its unique first entry,
+ * Use the same guard groups as transfer comparison. Bind each checked
+ * start's guard writes once to its unique first entry,
  * including starts without scope crossings, replacements and failed ends.
  * Share equivalent tails without moving the writes into a common suffix.
  * A continued start reaches its own first entry only after preceding

@@ -1,27 +1,65 @@
 import assert from "node:assert/strict";
 import { before, test } from "node:test";
-import { compileClient } from "../build.mjs";
+import { bodyClient, compileEntries, readBody } from "../bodies.mjs";
 
 let api;
 before(async () => {
-    api = await compileClient("test/program/ownership/construction.tsonic.ts");
+    api = await bodyClient(["test/program/ownership/construction.tsonic.ts"]);
 });
 
-test("first stores in execution order, ignoring impossible replacements", () => {
-    for (const form of ["ordinary", "twice", "empty"]) {
-        assert.equal(api.run(form), true, form);
-    }
-    assert.throws(() => api.run("invalid"), /construction store/);
+test("record fields keep source evaluation order when it differs from the layout", () => {
+    const text = `
+function next(n: int32): int32 { if (n === 0) throw new Error("zero"); return n; }
+export function run(n: int32): int32 {
+    const pair: { a: int32, b: int32 } = { b: next(n), a: next(n + 1) };
+    return pair.a + pair.b;
+}`;
+    const sample = compileEntries(api, text)("run");
+    const body = readBody(api, sample);
+    const [record] = body.named("construct");
+    const fields = api.fields(sample, record.position);
+    assert.deepEqual([...fields], [1, 0]);
+    const parts = record.value.parts.map(part => part.value);
+    const [first, second] = parts;
+    assert.ok(first.install.phase < second.install.phase);
+    assert.deepEqual(
+        parts.map(part => {
+            const expression = body.expression(part.value);
+            assert.equal(expression.name, "call");
+            assert.ok(api.hasFailure(body.event(expression.value.invoke)));
+            return text.slice(expression.row.site.start, expression.row.site.end);
+        }),
+        ["next(n)", "next(n + 1)"],
+    );
+    assert.throws(() => api.fields(sample, body.named("call")[0].position), /Expected construction/);
 });
 
-test("each store needs a direct field and first occupancy on every possible start", () => {
-    for (const form of ["nested", "whole", "other", "duplicate", "outside", "none", "later"]) {
-        assert.equal(api.run(form), false, form);
-    }
+test("a second write to the same receiver field remains a distinct store", () => {
+    const source = `
+class Pair {
+    a: int32;
+    b: int32;
+    constructor(n: int32) { this.b = n; this.a = n + 1; this.b = this.a; }
+}
+export function run(n: int32): int32 { return new Pair(n).b; }`;
+    const sample = compileEntries(api, source)("run");
+    assert.deepEqual([...api.receiverStores(sample)], [1, 0, 1]);
 });
 
-test("only a reached complete run with a matching layout and receiver can be grouped", () => {
-    for (const form of ["unknown", "short", "dead", "absent", "unreached", "wrong", "interrupted", "mismatch"]) {
-        assert.equal(api.run(form), false, form);
-    }
+test("a nested construction completes at its own point before the parent takes it", () => {
+    const source = `
+export function run(n: int32): int32 {
+    const outer = { inner: { data: n }, other: n + 1 };
+    return outer.inner.data + outer.other;
+}`;
+    const sample = compileEntries(api, source)("run");
+    const body = readBody(api, sample);
+    const records = body.named("construct");
+    assert.equal(records.length, 2);
+    const parent = records.find(row => row.value.parts.length === 2);
+    const inner = body.expression(parent.value.parts[0].value.value);
+    assert.equal(inner.name, "construct");
+    assert.notDeepEqual(inner.value.complete.node, parent.value.complete.node);
+    assert.deepEqual([...api.fields(sample, inner.position)], [0]);
+    assert.deepEqual([...api.fields(sample, parent.position)], [0, 1]);
 });

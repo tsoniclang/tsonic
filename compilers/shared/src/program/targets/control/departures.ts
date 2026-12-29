@@ -555,7 +555,6 @@ function visible(view: Observations, point: Point): boolean {
 export class Departures {
     readonly view: borrow<Observations, view>;
     readonly actions: Actions;
-    readonly flags: Flags;
     readonly canSuspend: boolean;
     private readonly ready: borrow<ReadyTasks, ready>;
     private readonly outline: Destinations;
@@ -574,6 +573,7 @@ export class Departures {
         let points = createList<Point | null>();
         const owners = new SignalOwners(code);
         const actions = work(view);
+        const flags = new Flags(code, actions);
         let conflict: Point | null = null;
         let starts = new Starts(code);
         let entries = new Uint32Vector(code.startCount());
@@ -586,6 +586,11 @@ export class Departures {
             const start = code.start(id);
             const at = start.site;
             const answer = code.answer(id);
+            if (flags.initialization(id)) {
+                appendRow<Point | null>(points, null);
+                entries.append(next);
+                continue;
+            }
             const linked = attached(view, blocks, start);
             let point: Point | null = null;
             if (is<FailedEnd>(at)) {
@@ -620,7 +625,7 @@ export class Departures {
                 }
             }
         }
-        const landings = new Landings(code, points, actions, move(failed));
+        const landings = new Landings(code, points, actions, move(failed), move(flags));
         if (landings.conflict !== null) {
             valid = false;
             if (conflict === null) {
@@ -637,7 +642,6 @@ export class Departures {
                 }
             }
         }
-        this.flags = new Flags(code, actions);
         this.actions = move(actions);
         this.view = view;
         this.ready = ready;
@@ -653,10 +657,14 @@ export class Departures {
         this.conflict = conflict;
     }
 
+    flags(): borrow<Flags, this> {
+        return this.outline.landings.flags;
+    }
+
     entry(start: StartId, position: uint32): EntryKey {
         const code: borrow<Verified> = this.view.code;
         const answer = code.answer(start);
-        if (!is<Possible>(answer) || position > code.exits(start).count) {
+        if (!is<Possible>(answer) || this.flags().initialization(start) || position > code.exits(start).count) {
             throw new Error("Missing checked cleanup entry");
         }
         const skip = position > 0 && !prelude(code, start, answer.route);

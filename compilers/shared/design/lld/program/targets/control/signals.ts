@@ -1,14 +1,16 @@
 /** [lld] Assign verified signals to the semantic point responsible for their effects. */
 import { design } from "../../../design.js";
 import type { Uint32Vector } from "../../../base/identity/uint32-vector.js";
-import type { ActionId, RouteId, StartId } from "../../../core/bodies/release.js";
+import type { ActionId, Context, RouteId, StartId } from "../../../core/bodies/release.js";
 import type { Child } from "../../../core/bodies/links.js";
 import type { Loop } from "../../../core/bodies/statements.js";
 import type { Point } from "../../../core/bodies/structure.js";
 import type { Verified } from "../../../core/bodies/verified.js";
+import type { OperationId } from "../../../core/operations/operation.js";
 import type { borrow, ImplicitlyCopyable, mut, owned, uint32 } from "../../../platform/core.js";
 import type { List } from "../../../platform/list.js";
 import type { Outline } from "../../rows/outline.js";
+import type { Flags } from "./flags.js";
 import type { Actions } from "./exits.js";
 
 /** [lld] Index lexical exits once per body by their verified scope. */
@@ -121,8 +123,16 @@ export function roundEntry(loop: Loop<Child>): Point {
  * independent incoming signal remains a conflict.
  */
 export class Landings {
+    /** [lld] One ordered map of retained guard writes for path comparison and projection. */
+    readonly flags: Flags;
     readonly conflict: Point | null;
-    constructor(code: Verified, points: List<Point | null>, actions: Actions, failed: owned<Uint32Vector>) {
+    constructor(
+        code: Verified,
+        points: List<Point | null>,
+        actions: Actions,
+        failed: owned<Uint32Vector>,
+        flags: owned<Flags>,
+    ) {
         design();
     }
     /** [lld] One lookup for the failed end in cleanup projection and exit comparison. */
@@ -225,5 +235,10 @@ export function commonReplacement(code: Verified, landings: Landings, rows: List
  * Preserve the contexts of operands of explicit returns and throws.
  */
 export function commonFailure(code: Verified, landings: Landings, rows: List<AlternativesAt>): boolean {
+    design();
+}
+
+/** [lld] Return the unique completion matching both the operation and its waiting and closing context. */
+export function completed(code: Verified, op: OperationId, at: Context): StartId | null {
     design();
 }
