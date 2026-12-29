@@ -13,7 +13,6 @@ import {
     listFile,
     sliceFile,
     objectFile,
-    loopFile,
     frameFile,
     poolFile,
     taskFile,
@@ -206,11 +205,6 @@ export const runtimeAtomicCompare = new RuntimeName(placeFile, "atomiccompare", 
 export const runtimeAtomicExchange = new RuntimeName(placeFile, "atomicexchange", false);
 export const runtimeAtomicAdd = new RuntimeName(placeFile, "atomicadd", false);
 
-export const runtimeEndprogram = new RuntimeName(loopFile, "endprogram", false);
-export const runtimeLoop = new RuntimeName(loopFile, "Loop", false);
-export const runtimeCallbacks = new RuntimeName(loopFile, "callbacks", false);
-export const runtimeState = new RuntimeName(loopFile, "state", false);
-
 export const runtimeKeep = new RuntimeName(frameFile, "Keep", false);
 export const runtimeBase = new RuntimeName(frameFile, "Base", false);
 export const runtimeStep = new RuntimeName(frameFile, "Step", false);
@@ -259,7 +253,6 @@ export const runtimeReturned = new RuntimeName(taskFile, "Returned", false);
 export const runtimeThread = new RuntimeName(poolFile, "Thread", false);
 export const runtimeStartthread = new RuntimeName(poolFile, "startthread", true);
 export const runtimeAnswers = new RuntimeName(frameFile, "answers", true);
-export const runtimeFinish = new RuntimeName(frameFile, "finish", true);
 
 export const runtimeSlots = new RuntimeName(slotsFile, "Slots", false);
 export const runtimeInterior = new RuntimeName(slotsFile, "Interior", false);

@@ -615,11 +615,6 @@ export class FunctionLinks {
         return position;
     }
 
-    // The callback table follows all states of native libraries.
-    afterStates(): uint32 {
-        return this.states.count();
-    }
-
     // Keep the runtime and failure requirements of the selected native entries.
     calls(): NativeCalls {
         let result = new NativeCalls(this.positions.count());

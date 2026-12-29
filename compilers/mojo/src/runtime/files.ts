@@ -10,7 +10,6 @@ export const placeFile = "tsonic_runtime.place";
 export const listFile = "tsonic_runtime.list";
 export const sliceFile = "tsonic_runtime.slice";
 export const objectFile = "tsonic_runtime.object";
-export const loopFile = "tsonic_runtime.loop";
 export const producerFile = "tsonic_runtime.producer";
 export const poolFile = "tsonic_runtime.pool";
 export const taskFile = "tsonic_runtime.task";
