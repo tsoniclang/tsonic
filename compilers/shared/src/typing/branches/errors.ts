@@ -9,6 +9,7 @@ import type { TypedRows } from "../rows/body.js";
 import type { Context } from "../context/context.js";
 import {
     Awaiting,
+    BoundCalculation,
     Calculation,
     Conversion,
     DirectCall,
@@ -61,6 +62,9 @@ export function canFail(context: mut<Context>, meaning: Meaning): boolean {
     }
     if (is<Element>(meaning)) {
         return meaning.bound !== null;
+    }
+    if (is<BoundCalculation>(meaning)) {
+        return true;
     }
     if (is<Calculation>(meaning)) {
         return meaning.fails;

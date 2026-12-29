@@ -1,23 +1,20 @@
 import { application, moduleSource } from "../support/project.mjs";
 import { inspectOutput } from "../architecture/managed.mjs";
 import assert from "node:assert/strict";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { temporaryDirectory } from "../support/temporary.mjs";
 import { join, resolve } from "node:path";
 import { execFileSync, spawnSync } from "node:child_process";
 import test from "node:test";
 
-function program(source, restore = false) {
-    const cwd = mkdtempSync(join(tmpdir(), "plain storage "));
+function program(source) {
+    const cwd = temporaryDirectory("plain storage ");
     application(cwd);
     mkdirSync(join(cwd, "src"));
     writeFileSync(join(cwd, "package.json"), '{"private":true}');
     writeFileSync(join(cwd, "tsonic.json"), '{"main":"src/main.ts","targets":["csharp"]}');
     writeFileSync(join(cwd, "src/main.ts"), source);
     writeFileSync(join(cwd, "src/pointers.ts"), declarations);
-    if (restore) {
-        execFileSync("dotnet", ["restore", "Example.csproj", "--disable-build-servers"], { cwd, timeout: 60000 });
-    }
     execFileSync(process.execPath, [resolve(process.env.TSONIC_CSHARP_COMMAND), "build"], { cwd, timeout: 60000 });
     moduleSource(cwd);
     return cwd;
@@ -195,7 +192,6 @@ export function main(): void {
     unsafe(() => next.write(42));
     if (dest[0] !== 5 || dest[1] !== values[1] || dest[2] !== 42 || dest[3] !== 8) throw new Error("write");
 }`,
-        true,
     );
     const name = "generated/RawStorage.cs";
     const raw = readFileSync(join(cwd, "out/csharp", name), "utf8");
@@ -243,7 +239,6 @@ export function main(): void {
     if (range[0] !== 6 || range[1] + range[2] !== 42 ||
         items[3] !== 20 || items[4] !== 22 || items[5] !== 9) throw new Error("alias");
 }`,
-        true,
     );
     const name = "generated/RawStorage.cs";
     const raw = readFileSync(join(cwd, "out/csharp", name), "utf8");

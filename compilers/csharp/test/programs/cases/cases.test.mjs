@@ -33,10 +33,42 @@ for (const direct of [false, true]) {
                             path: "generated/Exports.cs",
                             text: `namespace Tsonic.Exports.Example {
 public static class Probe {
-    public static int step(global::System.Threading.CancellationTokenSource caller) {
-        if (caller.IsCancellationRequested) { return 2; }
-        caller.Cancel();
-        return 1;
+    public static global::System.Threading.Tasks.Task<int> step(global::System.Threading.CancellationTokenSource caller) {
+        var result = new global::System.Threading.Tasks.TaskCompletionSource<int>();
+        int owner = global::System.Environment.CurrentManagedThreadId;
+        int closed = 0;
+        int early = CaseFrames.registerFrame(() => throw new global::System.InvalidOperationException("stopped ticket polled"), () => { ++closed; }, true);
+        CaseFrames.stopFrame(early, caller);
+        CaseFrames.stopFrame(early, caller);
+        if (closed != 1) { throw new global::System.InvalidOperationException("early release count"); }
+        int ticket = 0;
+        bool waiting = false;
+        int Poll() {
+            if (ticket == 0 || global::System.Environment.CurrentManagedThreadId != owner) {
+                throw new global::System.InvalidOperationException("poll during admission or on producer");
+            }
+            if (!waiting) {
+                waiting = true;
+                global::System.Threading.ThreadPool.QueueUserWorkItem(_ => CaseFrames.wakeFrame(ticket));
+                return -1;
+            }
+            if (caller.IsCancellationRequested) {
+                CaseFrames.stopFrame(ticket, caller);
+                if (closed != 1) { throw new global::System.InvalidOperationException("released inside poll"); }
+                return 0;
+            }
+            return 1;
+        }
+        void End() {
+            if (++closed != 2) { throw new global::System.InvalidOperationException("release count"); }
+            CaseFrames.stopFrame(ticket, caller);
+            CaseFrames.wakeFrame(ticket);
+            int value = caller.IsCancellationRequested ? 2 : 1;
+            caller.Cancel();
+            result.SetResult(value);
+        }
+        ticket = CaseFrames.registerFrame(Poll, End, true);
+        return result.Task;
     }
     public static int run(int status) { global::System.Environment.ExitCode = status; return 11; }
 }

@@ -1,3 +1,4 @@
+import { OperatorBound } from "../types/formation/bounds.js";
 import {
     Atomic,
     cloneOf,
@@ -93,6 +94,16 @@ export class RequirementUse implements ImplicitlyCopyable {
     }
 }
 
+export class OperatorUse implements ImplicitlyCopyable {
+    readonly bound: OperatorBound;
+    readonly origin: Origin;
+
+    constructor(bound: OperatorBound, origin: Origin) {
+        this.bound = bound;
+        this.origin = origin;
+    }
+}
+
 export class CopyUse implements ImplicitlyCopyable {
     readonly type: TypeId;
     readonly list: boolean;
@@ -113,6 +124,7 @@ export class References {
     asked: IdList<TypeRow>;
     calls: List<BodyUse>;
     copies: List<CopyUse>;
+    operators: List<OperatorUse>;
     externals: List<ExternalUse>;
     deliveries: IdList<DeliveryKey>;
     evaluations: List<EvaluationTarget>;
@@ -126,6 +138,7 @@ export class References {
         this.asked = new IdList<TypeRow>();
         this.calls = createList<BodyUse>();
         this.copies = createList<CopyUse>();
+        this.operators = createList<OperatorUse>();
         this.externals = createList<ExternalUse>();
         this.deliveries = new IdList<DeliveryKey>();
         this.evaluations = createList<EvaluationTarget>();
@@ -175,6 +188,12 @@ export class References {
                 }
             }
             const open = openTarget(target);
+            if (is<OperatorBound>(open)) {
+                this.type(open.left);
+                this.type(open.right);
+                this.type(open.result);
+                appendRow(this.operators, new OperatorUse(open, row.origin));
+            }
             if (is<CopyTarget>(open)) {
                 this.type(open.type);
                 appendRow(this.copies, new CopyUse(open.type, false, row.origin));

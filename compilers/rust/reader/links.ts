@@ -227,7 +227,7 @@ export class Item {
             this.whole("requires", "nothing");
         }
         for (const fact of this.facts) {
-            if (fact.name === "guard" || fact.name === "region") {
+            if (fact.name === "region") {
                 return;
             }
         }

@@ -1,3 +1,4 @@
+import { driverCalls } from "../emit/adapters/driver.js";
 import type { OutputStructs } from "../selection/structs.js";
 import { exposeTypes, Spellings } from "./exposure.js";
 import type { Instance } from "@core/bodies/function";
@@ -112,6 +113,11 @@ export function emitSelected(program: Program, options: RustOptions, output: mut
     let files = createList<RustFile>();
     let manifest = new RustManifest(program.main !== null, createList<string>(), createList<RustExport>());
     let root = new Tree();
+    root.installed = selection.driver.executor !== null;
+    const missingDriver = driverCalls(root, new Forms(program, layout));
+    if (missingDriver !== null) {
+        return refused(missingDriver);
+    }
     notices(root, program, layout);
     for (let i: uint32 = 0; i < providers.externals.count(); i += 1) {
         const reason = foreign(root, new Forms(program, layout), providers.externals.at(i), options, rowAt(links, i));
@@ -233,7 +239,7 @@ function describe(tree: Tree, program: Program, layout: Layout, entry: Entry, it
     const fails =
         boundary === null
             ? layout.selection.failures.body(layout.selection.bodies.instance(entry.instance))
-            : boundary.fails || boundary.gate.site !== null;
+            : boundary.fails || boundary.gate.waits;
     const waits = boundary !== null && boundary.gate.waits;
     let row = new RustExport(entry.name, program.module(entry.root).name, item.alias, fails, waits);
     row.task = !waits && program.types.kind(instance.signature.result).same(kindTask);

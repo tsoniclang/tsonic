@@ -174,8 +174,13 @@ export class Types {
     openNumbers(type: TypeId): ScalarSet | null {
         return this.kind(type).numeric() ? null : this.numbers(type);
     }
+    // Use the same loanless parameters as the declared layouts when projecting open types.
     arbitrary(type: TypeId): boolean {
-        return this.bounds.arbitrary(this.at(type));
+        if (!this.kind(type).open()) {
+            return false;
+        }
+        const shape = this.at(type).shape;
+        return !is<Variable>(shape) || shape.asked || !this.layouts.loanless(shape.declaration, shape.position);
     }
 
     declareSelf(this: mut<Types>, contract: DeclarationId): TypeId {

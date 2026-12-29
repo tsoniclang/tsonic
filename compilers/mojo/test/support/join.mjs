@@ -1,6 +1,6 @@
 // Runs the calls of many cases in one program of Mojo. Every output has its own folder in it.
 import assert from "node:assert/strict";
-import { cpSync } from "node:fs";
+import { cpSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { buildMojo, limited, memoryCheck, scratch } from "./build.mjs";
@@ -17,13 +17,11 @@ const floats = {
     "-0": ["0x80000000", "0x8000000000000000"],
 };
 
-const support = `
+const frames = readFileSync(new URL("./frames.mojo", import.meta.url), "utf8");
+const support = `${frames}
 from std.ffi import external_call
-from std.os import abort
 from std.memory import bitcast
-from tsonic_runtime.fault import Failure
 from tsonic_runtime.frame import Task, StepFrame, CloseFrame, pollframe, endframe, taketask
-from native.loop import Executor
 from tsonic_runtime.place import Planned
 
 
@@ -31,14 +29,37 @@ def finish[E: AnyType, //, T: Movable](
     var task: Task[T], executor: E,
     step: StepFrame[E], close: CloseFrame[E],
 ) raises Failure -> T:
-    var root = task^.leave()
-    if not pollframe(root, executor, step):
+    var root = task^.takeover(executor, close)
+    try:
+        while not pollframe(root, executor, step):
+            comptime if E == Executor:
+                if not stepCase(True, rebind[Executor](executor)):
+                    raise Failure("unresolved test suspension", "join")
+            else:
+                abort("a task with no executor suspended")
+    except failure:
         endframe(root, executor, close)
-        raise Failure("unresolved test suspension", "join")
+        raise failure^
     return taketask[T](root, executor, close)
 
 
+def drainFrames(executor: Executor):
+    try:
+        while stepCase(False, executor):
+            pass
+    except failure:
+        thrown(failure)
+    var ticket = lastTicket()
+    while ticket:
+        try:
+            stopFrame(ticket.take(), executor)
+        except failure:
+            thrown(failure)
+        ticket = lastTicket()
+
+
 def retire(mut executor: Executor):
+    drainFrames(executor)
     try:
         executor.close()
     except failure:
@@ -50,6 +71,7 @@ def unexpected[T: Movable](var value: T):
 
 
 def blocks() -> Int:
+    prepareFrames()
     return external_call["tsonic_blocks_open", Int]()
 
 
@@ -346,9 +368,17 @@ function writeCall({ files, exports }, folder, row, position, shared) {
               "    except failure:\n        thrown(failure)\n"
             : lines.map(line => "    " + line + "\n").join("");
     const external = shared && owned;
+    const boundary = files.find(file => file.path === "tsonic_program/boundary.mojo");
+    const saved = boundary?.text.includes("def releaseSaved(");
+    const release = boundary ? "reset_boundary_" + position : null;
+    const cleanup = saved ? "release_saved_" + position : null;
     return {
         executor: external,
+        release,
+        cleanup,
         head:
+            (release ? "from " + folder + ".boundary import notes as " + release + "\n" : "") +
+            (cleanup ? "from " + folder + ".boundary import releaseSaved as " + cleanup + "\n" : "") +
             inputs.map(input => input.head ?? "").join("") +
             "from " +
             placed(module, folder) +
@@ -439,7 +469,7 @@ function valueOf(line) {
 }
 
 const start =
-    "from std.memory import bitcast\nfrom std.sys import argv\nfrom support import begin, blocks, hold, left, show, thrown, unexpected\nfrom tsonic_runtime.arm import UnionLoan, armof, unionarm\nfrom support import finish, retire\nfrom native.loop import Executor\nfrom tsonic_runtime.place import lend\n";
+    "from std.memory import bitcast\nfrom std.sys import argv\nfrom support import begin, blocks, hold, left, show, thrown, unexpected\nfrom tsonic_runtime.arm import UnionLoan, armof, unionarm\nfrom support import finish, retire, finishFrames\nfrom native.loop import Executor\nfrom tsonic_runtime.place import lend\n";
 
 // A call of the same program can read the state left by an earlier one.
 function together(rows) {
@@ -465,6 +495,15 @@ function together(rows) {
         } else {
             result += "    " + row.line;
         }
+        if (row.cleanup) {
+            result +=
+                "        try:\n            " +
+                row.cleanup +
+                "()\n        except failure:\n            thrown(failure)\n";
+        }
+        if (row.release) {
+            result += "        _ = " + row.release + "()\n";
+        }
         result += "        left(open)\n";
     }
     return result;
@@ -483,7 +522,8 @@ function builtWithout(folder, rows, refused, options, outputs = []) {
                 used.map(row => row.head).join("") +
                 used.map(row => row.body).join("") +
                 "\n\ndef main() raises:\n    var first = Int(argv()[1])\n    var open = blocks()\n" +
-                lines,
+                lines +
+                "    finishFrames()\n",
         );
         try {
             const expected = outputs.flatMap(({ warnings }, i) =>

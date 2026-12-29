@@ -17,7 +17,7 @@ import { kindVoid, kindNever } from "@types/domains/domains";
 import { Type } from "../tree/type.js";
 import { selectReady } from "./control/ready.js";
 import { plainType } from "../layout/shape.js";
-import { directIterator, frameSlots, nativeMoves } from "./control/suspend.js";
+import { directIterator, frameSlots, legalIterator, nativeMoves } from "./control/suspend.js";
 import { stepped } from "./releases/stepped.js";
 import { constants, lentConstants } from "./values/constant.js";
 import { resultType } from "../layout/loan.js";
@@ -165,7 +165,7 @@ function instanceBody(
                 nativeMoves(routine);
             }
         } else {
-            routine.iterator = !routine.caughtYield;
+            routine.iterator = legalIterator(routine);
         }
         routine.directIterator = !routine.asyncIterator && directIterator(routine);
     }
@@ -312,15 +312,39 @@ function entries(selected: Selection, tree: Tree): Set<uint32> {
     return move(separate);
 }
 
+// CLR signatures do not include the return type, readonly receiver or
+// erased type arguments. A ref and an in input also occupy the same slot.
+function memberKey(row: Routine, receiver: uint32): string {
+    let inputs: string[] = [];
+    if (!row.executor.isEmpty()) {
+        inputs.push(row.executor);
+    }
+    for (const slot of row.inputs) {
+        if (slot === receiver) {
+            continue;
+        }
+        const variable = row.slots[slot];
+        const name = variable.type.keyword;
+        inputs.push(variable.mode.isEmpty() ? name : row.kept.contains(slot) ? `Loan<${name}>` : `&${name}`);
+    }
+    const member = row.constructs ? ".ctor" : row.authored;
+    return `${row.slots[receiver].type.keyword}.${member}(${inputs.join(",")})`;
+}
+
 export function selectMembers(selected: Selection, tree: mut<Tree>, main: uint32 | null): void {
     const separate = entries(selected, tree);
     ordinary(tree, separate, main);
+    let members = new Set<string>();
     for (let i: uint32 = 0; i < tree.methods.len(); i += 1) {
         const id = tree.methods[i].receiver;
         if (id === null) {
             continue;
         }
-        if (separate.contains(tree.methods[i].method) || !instanceEntry(tree.methods[i], id)) {
+        if (
+            separate.contains(tree.methods[i].method) ||
+            !instanceEntry(tree.methods[i], id) ||
+            !members.insert(memberKey(tree.methods[i], id))
+        ) {
             tree.methods[i].receiver = null;
             tree.methods[i].constructs = false;
         }

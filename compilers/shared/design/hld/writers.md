@@ -261,8 +261,14 @@ type for indirect calls.
 Before demanding either body, close the suppliers of the original input
 at that call site. The proof follows values through construction, direct
 calls and returns, captures, moves and destructuring. For a record follow
-the selected field through each such transfer. Combine the possible
-suppliers of that field alone. Two fields with the same once-only Send
+the selected field through each such transfer. On a return, match each
+forwarded parameter to the argument of that call. A submission inside
+the callee still sees all callers that can reach it. Follow the writes
+that reach the read on verified continuations. A replacement cuts off
+the previous supply of that path, including when ending the old value
+fails after installation. Keep that end at the replacement. Preserve
+other fields and real alternatives at joins and loops. Combine the
+possible suppliers of that field alone. Two fields with the same once-only Send
 type can have different executor requirements. An outside or mutably
 aliased source still prevents a closed proof. Include the calls and
 releases of the suppliers. Select `fresh` if
@@ -415,6 +421,16 @@ and both result ends in the same selection. Poll
 and end cross into the package. The two rights cross back. Reject an
 executor requirement on invoking or ending the wake right. Use the
 checked result fields. There is no writer lookup of package names.
+
+The writer supplies two callable values to the selected frame. Include
+their invocation in the shared executor graph. A retained task or a
+background transfer requires the owner for both poll and end. For
+selected asynchronous bodies include the executor demands of running
+and closing them, including the release of an unread result. Propagate
+these demands through the checked input types and their ordinary
+callers. Read `needsExecutorValue` for each callback. Pass the owner at
+invocation without keeping a loan from admission. This adds no demand
+to the Send wake or to the release of the callbacks themselves.
 
 Read an already ready await or advance inline. For a pending operation
 publish the waiting state before enabling notification. Pass the caller

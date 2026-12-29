@@ -1,14 +1,14 @@
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { cpSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { cpSync, mkdirSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
+import { temporaryDirectory } from "../support/temporary.mjs";
 import { dirname, join } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 import { assets, digest, evaluated, image, pack } from "../../reader/packages/assets.mjs";
 
 function project() {
-    const folder = mkdtempSync(join(tmpdir(), "assembly reader "));
+    const folder = temporaryDirectory("assembly reader ");
     const file = join(folder, "app.csproj");
     writeFileSync(file, "");
     return { folder, file };
@@ -264,7 +264,7 @@ export function main(): void {
 
 test("the installed driver returns the program streams and a repeatable command", async () => {
     const { runClient } = await import("./client.mjs");
-    const folder = mkdtempSync(join(tmpdir(), "globals client "));
+    const folder = temporaryDirectory("globals client ");
     mkdirSync(join(folder, "src"));
     writeFileSync(
         join(folder, "src/main.ts"),
@@ -288,7 +288,7 @@ test("the installed driver separates a failed build from a deliberate nonzero cl
     const provider =
         process.env.TSONIC_NODE_NATIVE ?? join(import.meta.dirname, "../../../../libs/modules/node/native");
     for (const accepted of [true, false]) {
-        const folder = mkdtempSync(join(tmpdir(), "node client "));
+        const folder = temporaryDirectory("node client ");
         mkdirSync(join(folder, "src"));
         writeFileSync(
             join(folder, "src/main.ts"),

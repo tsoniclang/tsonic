@@ -207,6 +207,8 @@ export class Frame {
     private ends: Uint32Vector;
     // The fields of the frame of a body that waits.
     fields: FrameFields;
+    private partial: Uint32Vector;
+    private components: IdList<Expression>;
     // The operation that is translated.
     current: OperationId;
     // By slot: one more than the expression that stands for it, or zero.
@@ -248,6 +250,8 @@ export class Frame {
         this.reads = new IdList<Binding>();
         this.ends = new Uint32Vector(slots);
         this.fields = new FrameFields(slots);
+        this.partial = zeros(0);
+        this.components = new IdList<Expression>();
         this.current = new Id<OperationRow>(0);
         this.variables = zeros(slots);
         this.spaces = zeros(slots);
@@ -332,6 +336,29 @@ export class Frame {
 
     settle(this: mut<Frame>, slot: SlotId, value: ExpressionId): void {
         this.variables.replace(slot.position, value.position + 1);
+    }
+
+    // From Begin until Complete, a non-contiguous construction owns each field independently.
+    beginFields(this: mut<Frame>, slot: SlotId): void {
+        if (this.partial.count() === 0) {
+            this.partial = zeros(this.variables.count());
+        }
+        this.partial.replace(slot.position, this.components.count() + 1);
+    }
+
+    reserveField(this: mut<Frame>, type: Id<Type>): void {
+        const binding = this.link.tree.bindings.add(new Binding(null));
+        this.statement(new Variable(binding, type, null));
+        this.components.append(reference(this.link.tree, binding));
+    }
+
+    component(slot: SlotId, position: uint32): ExpressionId | null {
+        const start: uint32 = this.partial.count() === 0 ? 0 : this.partial.at(slot.position);
+        return start === 0 ? null : this.components.at(start - 1 + position);
+    }
+
+    finishFields(this: mut<Frame>, slot: SlotId): void {
+        this.partial.replace(slot.position, 0);
     }
 
     // Gives a slot a variable that holds this.

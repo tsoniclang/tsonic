@@ -1,8 +1,8 @@
 import { application, moduleSource } from "../support/project.mjs";
 import assert from "node:assert/strict";
-import { spawnSync, execFileSync } from "node:child_process";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { spawnSync } from "node:child_process";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { temporaryDirectory } from "../support/temporary.mjs";
 import { join, resolve } from "node:path";
 import test from "node:test";
 
@@ -117,12 +117,11 @@ export async function main(): Task<void> {
 }`;
 
 function project(main) {
-    const cwd = mkdtempSync(join(tmpdir(), "failure offer "));
+    const cwd = temporaryDirectory("failure offer ");
     application(cwd);
     mkdirSync(join(cwd, "src"));
     writeFileSync(join(cwd, "tsonic.json"), '{"main":"src/main.ts","targets":["csharp"]}');
     writeFileSync(join(cwd, "src/main.ts"), main);
-    execFileSync("dotnet", ["restore", "Example.csproj", "--disable-build-servers"], { cwd, timeout: 60000 });
     const tool = resolve(process.env.TSONIC_CSHARP_COMMAND);
     const build = spawnSync(process.execPath, [tool, "build"], { cwd, timeout: 60000, encoding: "utf8" });
     assert.equal(build.status, 0, build.stderr + build.stdout);
@@ -137,7 +136,7 @@ function project(main) {
 }
 
 function check(folder, mode, trace, failure = "") {
-    const cwd = mkdtempSync(join(tmpdir(), "run offer "));
+    const cwd = temporaryDirectory("run offer ");
     const dll = join(folder, "bin/Release/net11.0/Example.dll");
     const result = spawnSync("dotnet", [dll], {
         cwd,

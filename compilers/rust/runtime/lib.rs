@@ -39,8 +39,6 @@ pub mod words;
 pub mod split;
 pub use position::Position;
 
-#[path = "collections/map.rs"]
-pub mod map;
 #[path = "text/unicode.rs"]
 mod unicode;
 
@@ -50,14 +48,8 @@ pub mod number_text;
 #[path = "sharing/releases.rs"]
 mod releases;
 pub use releases::{Owned, Release, ReleaseWith, TryRelease, TryReleaseWith, remember};
-#[path = "sharing/count.rs"]
-pub mod count;
-#[path = "sharing/shared.rs"]
-pub mod shared;
 #[path = "sharing/atomic.rs"]
 pub mod atomic;
-#[path = "sharing/mutex.rs"]
-pub mod mutex;
 #[path = "sharing/scope.rs"]
 pub mod scope;
 
@@ -82,17 +74,6 @@ pub mod sequence;
 mod inbox;
 #[path = "async/task.rs"]
 pub mod task;
-#[path = "text/pattern_steps.rs"]
-mod pattern_steps;
-#[path = "text/pattern_search.rs"]
-mod pattern_search;
-#[path = "text/pattern.rs"]
-pub mod pattern;
-#[path = "text/pattern_matches.rs"]
-pub mod pattern_matches;
-#[cfg(test)]
-#[path = "text/pattern_create.rs"]
-mod pattern_create;
 
 #[path = "sharing/block.rs"]
 mod block;

@@ -1,3 +1,4 @@
+import { retained } from "../adapters/roots.js";
 import { useTake } from "@core/bodies/verified";
 import { readSlot } from "./access.js";
 import { Id } from "@base/identity/id";
@@ -383,7 +384,8 @@ export function finish(
     // A function gives the pointer of a loan, and everything else uses the place behind it.
     const row = source.slot(result);
     const held = heldAs(frame.link, row.type, row.content);
-    const place = behind(frame.link.tree, value, held);
+    const answer = retained(frame, source, id, row.type, value);
+    const place = behind(frame.link.tree, answer, held);
     give(frame, source, variables, result, new Result(place, false));
 }
 

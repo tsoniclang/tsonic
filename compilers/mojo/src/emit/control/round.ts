@@ -58,7 +58,7 @@ import { infallible } from "../releases/handler.js";
 import { movedOut } from "../slots/moved.js";
 import { give, resultValue, taken, whole } from "../slots/operand.js";
 import type { Variables } from "../slots/variable.js";
-import { contentType, loopParameter, storeType } from "../types/typing.js";
+import { contentType, frameArgument, frameParameter, storeType } from "../types/typing.js";
 import { negated } from "./control.js";
 import { roundOf } from "./finalizer.js";
 import type { Jumps } from "./jump.js";
@@ -204,7 +204,8 @@ function changed(frame: mut<Frame>, place: ExpressionId, value: ExpressionId): v
 // consumer failure here and return the same stop bit as an ordinary exit.
 function wrapper(frame: mut<Frame>, source: Source, walk: Walk, work: Id<Binding>, round: Round): ExpressionId {
     let inputs = new IdList<Parameter>();
-    const loop = loopParameter(frame.link, inputs);
+    const loan = frame.link.layout.releaseLooped(source.slot(walk.source).type);
+    const loop = frameParameter(frame.link, inputs, loan);
     const item = argument(frame, source, walk, inputs);
     const fn = reference(frame.link.tree, work);
     const call = invoke2(frame.link.tree, fn, loop, item);
@@ -256,10 +257,8 @@ class Boundary {
 // A relay already has the visitor of the caller. Do not wrap it again.
 function callRun(frame: mut<Frame>, source: Source, walk: Walk, round: Boundary, visit: ExpressionId): ExpressionId {
     const sequence = whole(frame, source, walk.source);
-    const loop = frame.loop;
-    if (loop === null) {
-        throw new Error("A sequence consumer needs its loop");
-    }
+    const loan = frame.link.layout.releaseLooped(source.slot(walk.source).type);
+    const loop = frameArgument(frame.link, frame.loop, loan);
     const maker = walk.maker;
     if (maker === null && walk.relay !== null) {
         const consume = member(frame.link.tree, sequence, "consume");
@@ -368,7 +367,11 @@ export class Round {
         const route = number(frame, "route");
         const exit = number(frame, "leaving");
         let inputs = new IdList<Parameter>();
-        frame.loop = loopParameter(frame.link, inputs);
+        const loan = frame.link.layout.releaseLooped(source.slot(walk.source).type);
+        const executor = frameParameter(frame.link, inputs, loan);
+        if (loan) {
+            frame.loop = executor;
+        }
         const item = argument(frame, source, walk, inputs);
         this.inputs = move(inputs);
         frame.delivery = new Delivery(loop.mark, walk.source, item, route, exit);

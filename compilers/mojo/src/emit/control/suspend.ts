@@ -19,7 +19,6 @@ import {
     runtimeAddress,
     runtimeArrived,
     runtimeAsks,
-    runtimeBackground,
     runtimeCharacterat,
     runtimeCharacterwidth,
     type RuntimeName,
@@ -37,6 +36,7 @@ import { operatorAdd, operatorEqual, operatorIs } from "../../tree/operator.js";
 import { Assign, Evaluate, For, If, Return, type Statement, Variable } from "../../tree/statement.js";
 import { plainInvoke } from "../adapters/view.js";
 import { slotValue } from "../values/place.js";
+import { handoff } from "../adapters/roots.js";
 import { applied, runtimeCall, runtimeCall2, runtimeCall3, runtimeCalls } from "../adapters/apply.js";
 import {
     binary,
@@ -47,6 +47,7 @@ import {
     member,
     method0,
     method1,
+    method2,
     reference,
     truth,
     typeValue,
@@ -56,7 +57,7 @@ import { give, taken, whole } from "../slots/operand.js";
 import { infallible } from "../releases/handler.js";
 import type { Source } from "../frame/source.js";
 import { closeFrames, stepFrames } from "../types/frames.js";
-import { contentType, frameType, valueType } from "../types/typing.js";
+import { contentType, frameArgument, frameType, valueType } from "../types/typing.js";
 import type { Variables } from "../slots/variable.js";
 
 // The type of the result of a task, or of the items of a sequence.
@@ -125,7 +126,10 @@ export function ask(
 ): boolean {
     if (is<Await>(operation)) {
         const task = taken(frame, source, operation.task);
-        const address = method0(frame.link.tree, task, "leave");
+        const loop = loopOf(frame);
+        const close = frame.link.common(closeFrames);
+        const dispatch = reference(frame.link.tree, close);
+        const address = method2(frame.link.tree, task, "takeover", loop, dispatch);
         const inner = headPart(frame, "inner");
         frame.statement(new Assign(inner, address));
         return true;
@@ -185,9 +189,8 @@ export function leaveClosed(frame: mut<Frame>): void {
 
 export function background(frame: mut<Frame>, source: Source, operation: Background): void {
     const task = taken(frame, source, operation.value);
-    const address = method0(frame.link.tree, task, "leave");
-    const loop = loopOf(frame);
-    const call = runtimeCall2(frame.link, runtimeBackground, address, loop);
+    const type = source.slot(operation.value).type;
+    const call = handoff(frame.link, type, task, frame.loop, true);
     frame.statement(new Evaluate(call, true));
 }
 
@@ -404,7 +407,8 @@ function produced(frame: mut<Frame>, source: Source, operation: Advance): Expres
         return keepAnswer(frame, source, found);
     }
     const sequence = whole(frame, source, operation.source);
-    const loop = loopOf(frame);
+    const loan = frame.link.layout.releaseLooped(source.slot(operation.source).type);
+    const loop = frameArgument(frame.link, frame.loop, loan);
     const found = method1(frame.link.tree, sequence, "next", loop);
     return keepAnswer(frame, source, found);
 }

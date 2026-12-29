@@ -84,6 +84,7 @@ internal static class Caller
         {
             return new { throws = failure.Message };
         }
+        finally { CaseFrames.Drain(); }
         if (value is Task task)
         {
             try { await task; }

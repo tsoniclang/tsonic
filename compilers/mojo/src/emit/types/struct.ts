@@ -121,7 +121,7 @@ function making(link: mut<Link>, program: Program, layout: Layout, id: InstanceI
     return new Method("__init__", conventionMake, self, routine);
 }
 
-// def __init__(out self, which: Which[2], var x: Int32, …): every field, for a constant
+// def __init__(out self, which: Which[2], var x: Int32, …): every field, for a constant or copy
 function filling(link: mut<Link>, type: TypeId, number: uint32): Method {
     const which = link.tree.bindings.add(new Binding("which"));
     const marked = whichType(link, number);
@@ -133,12 +133,12 @@ function filling(link: mut<Link>, type: TypeId, number: uint32): Method {
     const self: Id<Type> | null = loans ? valueType(link, type) : null;
     for (let position: uint32 = 0; position < count; position += 1) {
         const field: Field = fieldAt(link.program, type, position);
-        const form = valueType(link, field.type);
+        const form = contentType(link, field.type, field.content);
         const name = fieldName(link.program, type, field.name);
         const binding = link.tree.bindings.add(new Binding(name));
         inputs.append(link.tree.parameters.add(new Parameter(conventionOwn, binding, form)));
         const place = reference(link.tree, binding);
-        const given = movedOut(link, field.type, place);
+        const given = field.content.owned() ? movedOut(link, field.type, place) : place;
         const value = packedInput(link, type, position, given);
         const object = link.tree.expressions.add(receiver);
         const target = member(link.tree, object, name);

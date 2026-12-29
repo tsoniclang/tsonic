@@ -7,6 +7,7 @@
  * Excludes: collecting claims or selecting an overload
  */
 
+import type { Bindings } from "../../names/resolution/scopes.js";
 import { design } from "../../design.js";
 import { type TypeId, type TypeList, Variable } from "../../types/rows/type-rows.js";
 import { type Contracts } from "./contracts.js";
@@ -76,7 +77,7 @@ export function actualsOf(
 }
 
 export class Applications {
-    constructor(syntax: Syntax, claims: Contracts, found: mut<List<ThreadClaim>>) {
+    constructor(bindings: Bindings, claims: Contracts, found: mut<List<ThreadClaim>>) {
         design();
     }
 

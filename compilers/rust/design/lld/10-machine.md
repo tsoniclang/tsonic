@@ -225,3 +225,18 @@ machine Instruction. At that same step save the second operand in the prefix slo
 only to identify the original list. Reuse the saved value once at the selected write. Keep the ordering
 and alternative markers of the verified prefix. Check a spread from a returned slice followed by a
 conditional scalar, a field update with a spread, and a departure during preparation.
+
+### Clone and replacement operands
+
+Carry the same caller-loan contract on a selected growth clone as on a
+direct invocation. Restrict its unsafe access to the call on the retained
+fill loan. The loan covers the call and the checked result origins.
+Preserve every previous append on a later failure.
+
+At ReplaceValue, keep the selected place, including evaluated indices,
+and save the incoming value before activating the exclusive Rust reference.
+For `replace(x, x + 4)` the addition reads the original x. A replacement
+with a failing computation performs no write on failure.
+
+When a shared interior read returns an optional payload loan, project the present payload in place
+and keep absence unchanged. Copying the enclosing option would move a potentially noncopyable owner.

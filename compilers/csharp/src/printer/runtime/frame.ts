@@ -3,18 +3,6 @@ import type { Symbols } from "../types.js";
 import { tagged } from "../code.js";
 import { withCaller } from "./executor.js";
 
-// The managed worker has no package identity. Only this closed call knows
-// the executor and the physical fields of the driver's two rights.
-export function admission(symbols: Symbols): string {
-    const root = symbols.root;
-    if (root === null) {
-        throw new Error("Missing selected pending frame");
-    }
-    return root.executor.isEmpty()
-        ? "M0.AdmitRoot"
-        : "(root, independent) => M0.AdmitRoot(__executor, root, independent)";
-}
-
 export function frameMethod(symbols: Symbols, root: RootCalls): string[] {
     const binding = "global::Tsonic.Runtime.Binding";
     const executor = root.executor.isEmpty() ? "" : root.executor + " __executor, ";

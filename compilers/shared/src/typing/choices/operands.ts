@@ -53,6 +53,7 @@ import { absenceTest } from "../values/patterns.js";
 import { ChoiceSite, condition, equality } from "./conditions.js";
 import { type Context, type Expectation } from "../context/context.js";
 import {
+    BoundCalculation,
     Calculation,
     Choice,
     Comparison,
@@ -475,6 +476,10 @@ export class Operands implements ImplicitlyCopyable {
         const operator = binaryOperator(role);
         if (operator === null) {
             throw new Error("Expected a numeric operator");
+        }
+        const bound = context.headers.operatorFor(first.type, operator, second.type);
+        if (bound !== null) {
+            return rows.expression(node, bound.result, new BoundCalculation(bound, this.left, this.right));
         }
         if (operator.same(opAdd) && joins(context, first, second)) {
             if (!sound(context, first, second, reports)) {

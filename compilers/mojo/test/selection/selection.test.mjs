@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import * as api from "@tsonic/mojo";
+import { caseApi, linkDriver } from "../support/adapter.mjs";
 
 const shared = name => import(new URL("../test/cases/" + name, import.meta.resolve("@tsonic/host/build")));
 const { build, outcomeOf } = await shared("current.mjs");
@@ -24,7 +25,7 @@ function checked(text, ...files) {
         maps: items.length ? [["app", "edge", ["sys", "edge"]]] : [],
         libraries: items.length ? [{ instance: "sys", module: "edge", native: "edge", content: "1", items }] : [],
     });
-    const result = api.checkSource(build(api, source));
+    const result = api.checkSource(build(caseApi, source));
     if (!result.program) {
         throw Error(JSON.stringify(outcomeOf(api, result)).slice(0, 500));
     }
@@ -33,6 +34,7 @@ function checked(text, ...files) {
 
 function select(program, name = "run") {
     const options = api.createOptions();
+    linkDriver(program, options);
     const position = api.programEntries(program).findIndex(row => row.name === name);
     assert.ok(position >= 0);
     api.selectEntry(options, position);
@@ -121,7 +123,7 @@ function facts(...inputs) {
 const read = { escapes: "no", calls: [] };
 function link(options, name, owner = "") {
     api.linkFunction(options, "edge#" + (owner ? owner + "." : "") + name, "native", owner, name);
-    api.linkNeeds(options, false, false, "");
+    api.linkNeeds(options, false);
 }
 
 test("selected entries omit unrelated native and local function values", () => {
@@ -457,7 +459,7 @@ test("a native callback input may have only one wrapper", () => {
     api.linkFunction(options, "edge#check", "native", "", "check");
     api.linkCallback(options, 0, "native", "Ticker");
     api.linkCallback(options, 0, "native", "Ticker");
-    api.linkNeeds(options, true, false, "");
+    api.linkNeeds(options, true);
     emit(program, options, /Duplicate native callback input/);
 });
 
@@ -465,6 +467,7 @@ test("mixed entry requests keep name order and reject a repeated id", () => {
     const program = checked("export function one(): int32 { return 1; } export function two(): int32 { return 2; }");
     const entries = api.programEntries(program);
     const options = api.createOptions();
+    linkDriver(program, options);
     const second = entries.findIndex(row => row.name === "two");
     api.selectName(options, entries[second].root, "two");
     api.selectName(options, entries[second].root, "one");
@@ -488,6 +491,7 @@ test("a repeated request names its position and root without blaming the exporte
         const [{ root, name }] = api.programEntries(program);
         for (const byId of [true, false]) {
             const options = api.createOptions();
+            linkDriver(program, options);
             api.selectName(options, root, name);
             if (byId) {
                 api.selectEntry(options, 0);
@@ -641,6 +645,7 @@ test("structural names survive adding an earlier entry and selecting a subset", 
     const projects = [text, "export function extra(): { x: boolean } { return { x: true }; }\n" + text].map(source => {
         const program = checked(source);
         const options = api.createOptions();
+        linkDriver(program, options);
         api.programEntries(program).forEach((_, i) => api.selectEntry(options, i));
         const { manifest } = emit(program, options);
         const only = emit(program, select(program, "pair")).manifest.types;

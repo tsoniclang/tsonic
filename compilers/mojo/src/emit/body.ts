@@ -242,7 +242,7 @@ export class Writer {
             this.frame.current = id;
             append(this.frame, this.source, operation.place, join);
         } else {
-            if (is<Complete>(operation)) {
+            if (is<Complete>(operation) && this.plan.literals.has(id)) {
                 this.frame.take(fieldRun(this.source.program, this.source.slot(operation.object).type).count);
             } else {
                 this.take(operation);

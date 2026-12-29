@@ -1,8 +1,8 @@
 import { installExecutor } from "../support/executor.mjs";
 import { application, moduleSource } from "../support/project.mjs";
 import assert from "node:assert/strict";
-import { mkdirSync, mkdtempSync, readFileSync, writeFileSync, existsSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { mkdirSync, readFileSync, writeFileSync, existsSync } from "node:fs";
+import { temporaryDirectory } from "../support/temporary.mjs";
 import { join, resolve } from "node:path";
 import { execFileSync, spawnSync } from "node:child_process";
 import test from "node:test";
@@ -19,7 +19,7 @@ function invoke(cwd, action, status) {
 }
 
 test("new, check, build, source finding and refusal preserve the last good output", () => {
-    const cwd = mkdtempSync(join(tmpdir(), "csharp command "));
+    const cwd = temporaryDirectory("csharp command ");
     for (const command of ["help", "new"]) {
         const report = invoke(cwd, command, 0);
         assert.match(report, /dotnet new console/);
@@ -64,9 +64,9 @@ test("new, check, build, source finding and refusal preserve the last good outpu
 });
 
 test("assembly imports require restored assets and resolve through one namespace", () => {
-    const cwd = mkdtempSync(join(tmpdir(), "csharp metadata "));
+    const cwd = temporaryDirectory("csharp metadata ");
     invoke(cwd, "new", 0);
-    application(cwd);
+    application(cwd, { restore: false });
     writeFileSync(
         join(cwd, "src/main.ts"),
         `import { File, Directory } from "System.IO";
@@ -86,7 +86,7 @@ export function main(): void {
 });
 
 test("test mode restores the acknowledged bound without changing nested checks", () => {
-    const cwd = mkdtempSync(join(tmpdir(), "csharp access "));
+    const cwd = temporaryDirectory("csharp access ");
     invoke(cwd, "new", 0);
     application(cwd);
     writeFileSync(
@@ -115,10 +115,9 @@ export function main(): void {
 });
 
 test("the selected CLR attribute overload and inline request have no runtime call", () => {
-    const cwd = mkdtempSync(join(tmpdir(), "csharp attr "));
+    const cwd = temporaryDirectory("csharp attr ");
     invoke(cwd, "new", 0);
     application(cwd);
-    execFileSync("dotnet", ["restore", "Example.csproj"], { cwd });
     writeFileSync(
         join(cwd, "src/main.ts"),
         `import { attr, inline } from "lang:attributes";
@@ -137,7 +136,7 @@ export function main(): void { while (twice(1) !== 2) {} }
 });
 
 test("deprecation survives parameter and structural erasure without leaking to equal layouts", () => {
-    const cwd = mkdtempSync(join(tmpdir(), "csharp deprecated "));
+    const cwd = temporaryDirectory("csharp deprecated ");
     invoke(cwd, "new", 0);
     application(cwd);
     writeFileSync(
@@ -163,7 +162,7 @@ export function main(): void {
 });
 
 test("a reached local native function needs its source and shares one adapter", () => {
-    const cwd = mkdtempSync(join(tmpdir(), "csharp native "));
+    const cwd = temporaryDirectory("csharp native ");
     invoke(cwd, "new", 0);
     application(cwd);
     writeFileSync(
@@ -193,7 +192,7 @@ export declare function width(value: string): uint32;`,
 });
 
 test("static operations with equal names use the declaring class even without a layout", () => {
-    const cwd = mkdtempSync(join(tmpdir(), "declaring class "));
+    const cwd = temporaryDirectory("declaring class ");
     invoke(cwd, "new", 0);
     application(cwd);
     writeFileSync(
@@ -232,7 +231,7 @@ export declare class Right implements Copy { static read(): int32; }`,
 });
 
 test("selected library exports have matching managed names and no entry point", () => {
-    const cwd = mkdtempSync(join(tmpdir(), "csharp exports "));
+    const cwd = temporaryDirectory("csharp exports ");
     invoke(cwd, "new", 0);
     application(cwd);
     const project = join(cwd, "Example.csproj");
@@ -279,9 +278,9 @@ export function omitted(): boolean { return false; }
 });
 
 test("a native provider is linked by the restored project path and reports stable content ids", () => {
-    const cwd = mkdtempSync(join(tmpdir(), "csharp provider "));
+    const cwd = temporaryDirectory("csharp provider ");
     invoke(cwd, "new", 0);
-    application(cwd);
+    application(cwd, { restore: false });
     const lib = join(cwd, "node_modules/provider");
     mkdirSync(join(lib, "src"), { recursive: true });
     writeFileSync(join(cwd, "package.json"), JSON.stringify({ dependencies: { provider: "1.0.0" } }));
@@ -329,7 +328,7 @@ export function main(): void { if (answer() !== 42) throw new Error("provider");
 });
 
 test("a provider function and a local function can share a dispatch table", () => {
-    const cwd = mkdtempSync(join(tmpdir(), "csharp function value "));
+    const cwd = temporaryDirectory("csharp function value ");
     invoke(cwd, "new", 0);
     application(cwd);
     writeFileSync(
@@ -358,7 +357,7 @@ export declare function width(value: string): uint32;`,
 });
 
 test("cname emits a separate unmanaged stub for a nonfailing library function", () => {
-    const cwd = mkdtempSync(join(tmpdir(), "csharp symbol "));
+    const cwd = temporaryDirectory("csharp symbol ");
     invoke(cwd, "new", 0);
     application(cwd);
     const project = join(cwd, "Example.csproj");
@@ -389,7 +388,7 @@ test("cname emits a separate unmanaged stub for a nonfailing library function", 
 });
 
 test("closed assembly methods retain receiver and method substitutions", () => {
-    const cwd = mkdtempSync(join(tmpdir(), "csharp closed "));
+    const cwd = temporaryDirectory("csharp closed ");
     invoke(cwd, "new", 0);
     application(cwd);
     writeFileSync(
@@ -403,7 +402,6 @@ export function main(): void {
 }
 `,
     );
-    execFileSync("dotnet", ["restore", "Example.csproj"], { cwd });
     invoke(cwd, "build", 0);
     const code = moduleSource(cwd);
     assert.match(code, /global::@System\.@Array\.@Empty<int>\(\)/);
@@ -412,7 +410,7 @@ export function main(): void {
 });
 
 test("assembly adapters close declaring type arguments and write changed value receivers back", () => {
-    const cwd = mkdtempSync(join(tmpdir(), "csharp receiver "));
+    const cwd = temporaryDirectory("csharp receiver ");
     invoke(cwd, "new", 0);
     application(cwd);
     writeFileSync(
@@ -430,17 +428,15 @@ export function main(): void {
 }
 `,
     );
-    execFileSync("dotnet", ["restore", "Example.csproj"], { cwd });
     invoke(cwd, "build", 0);
     execFileSync("dotnet", ["run", "--project", "Example.csproj"], { cwd });
 });
 
 function arithmetic(source, status = 0) {
-    const cwd = mkdtempSync(join(tmpdir(), "csharp arithmetic "));
+    const cwd = temporaryDirectory("csharp arithmetic ");
     invoke(cwd, "new", 0);
     application(cwd);
     writeFileSync(join(cwd, "src/main.ts"), source);
-    execFileSync("dotnet", ["restore", "Example.csproj"], { cwd });
     const report = invoke(cwd, "build", status);
     if (status !== 0) {
         return report;
@@ -484,7 +480,7 @@ export function main(): void {
 });
 
 test("managed entry points preserve nullable results and borrowed task arguments", () => {
-    const cwd = mkdtempSync(join(tmpdir(), "csharp library values "));
+    const cwd = temporaryDirectory("csharp library values ");
     invoke(cwd, "new", 0);
     application(cwd);
     writeFileSync(
@@ -520,10 +516,9 @@ class Probe {
 });
 
 test("field-only metadata on a large value uses its native field cell", () => {
-    const cwd = mkdtempSync(join(tmpdir(), "csharp native field "));
+    const cwd = temporaryDirectory("csharp native field ");
     invoke(cwd, "new", 0);
     application(cwd);
-    execFileSync("dotnet", ["restore", "Example.csproj"], { cwd });
     const names = Array.from({ length: 257 }, (_, i) => "n" + i);
     writeFileSync(
         join(cwd, "src/main.ts"),
@@ -547,7 +542,7 @@ export function main(): void {
 });
 
 test("managed alignment requires a CLR guarantee at the marker", () => {
-    const cwd = mkdtempSync(join(tmpdir(), "csharp alignment "));
+    const cwd = temporaryDirectory("csharp alignment ");
     invoke(cwd, "new", 0);
     application(cwd);
     const file = join(cwd, "src/main.ts");
@@ -573,10 +568,9 @@ export function main(): void { const row = new Row(7); }`,
 });
 
 test("requests without a distinct CLR destination fail at the marker", () => {
-    const cwd = mkdtempSync(join(tmpdir(), "csharp marker destination "));
+    const cwd = temporaryDirectory("csharp marker destination ");
     invoke(cwd, "new", 0);
     application(cwd);
-    execFileSync("dotnet", ["restore", "Example.csproj"], { cwd });
     const file = join(cwd, "src/main.ts");
     for (const [marker, body] of [
         [
@@ -602,7 +596,7 @@ test("requests without a distinct CLR destination fail at the marker", () => {
 });
 
 test("mutable exports write through on failure and check Index before calling", () => {
-    const cwd = mkdtempSync(join(tmpdir(), "csharp ref "));
+    const cwd = temporaryDirectory("csharp ref ");
     invoke(cwd, "new", 0);
     application(cwd);
     writeFileSync(
@@ -642,7 +636,7 @@ class Probe {
 });
 
 test("managed records preserve nested lists and text after storage ends", () => {
-    const cwd = mkdtempSync(join(tmpdir(), "csharp records "));
+    const cwd = temporaryDirectory("csharp records ");
     invoke(cwd, "new", 0);
     application(cwd);
     writeFileSync(
@@ -675,7 +669,7 @@ class Probe {
 });
 
 test("managed fixed records validate length and import elements by position", () => {
-    const cwd = mkdtempSync(join(tmpdir(), "fixed records "));
+    const cwd = temporaryDirectory("fixed records ");
     invoke(cwd, "new", 0);
     application(cwd);
     writeFileSync(
@@ -709,7 +703,7 @@ class Probe {
 });
 
 test("source modules keep stable partial files and accurate call locations", () => {
-    const cwd = mkdtempSync(join(tmpdir(), "csharp modules "));
+    const cwd = temporaryDirectory("csharp modules ");
     application(cwd);
     mkdirSync(join(cwd, "src"));
     writeFileSync(join(cwd, "tsonic.json"), JSON.stringify({ main: "src/main.ts", targets: ["csharp"] }));

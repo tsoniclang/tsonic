@@ -543,6 +543,23 @@ test("only the command can import the native slot convention through the project
     assert.throws(() => read('import { nativeSlots } from "@index";'), /index.nativeSlots/);
 });
 
+test("a writer uses the native slot convention through its receiver and key queries", () => {
+    const source = `
+        import { NativeSlots, type Category } from "@source/facts";
+        import type { Types } from "@types/formation/formation";
+        import type { TypeId } from "@types/rows/type-rows";
+        import type { ResultMode } from "@types/rows/origins";
+        const slots = new NativeSlots(true, false, true, true);
+    `;
+    check(
+        source +
+            `function read(types: Types, type: TypeId, mode: ResultMode, category: Category) {
+        return slots.explicitReceiver(category, null) || types.nativeKey(type, mode, slots);
+    }`,
+    );
+    assert.throws(() => check(source + "function read() { return slots.mutable; }"), /NativeSlots.mutable/);
+});
+
 test("part 24 exposes the checked origin of each entry for reading only", () => {
     const imports =
         'import type { Program } from "@program/rows/program"; import type { Entry } from "@program/targets/selection/selection";';
@@ -551,6 +568,17 @@ test("part 24 exposes the checked origin of each entry for reading only", () => 
         () => check(imports + "function write(p: Program, e: Entry) {e.origin = p.entry(0).origin;}"),
         /write/,
     );
+});
+
+test("a writer reads the source coordinates and selected report without changing either", () => {
+    const imports =
+        'import type { SourceSite } from "@program/targets/refusal"; import type { Selection } from "@program/targets/selection/selection";';
+    check(
+        imports +
+            "function read(s: SourceSite, t: Selection) { return [s.source, s.instance, s.start, t.driver.report]; }",
+    );
+    assert.throws(() => check(imports + "function write(s: SourceSite) { s.start = 0; }"), /write/);
+    assert.throws(() => check(imports + "function write(t: Selection) { t.driver.report = null; }"), /write/);
 });
 
 test("a target reads the selected duty without recomputing it from shared seeds", () => {

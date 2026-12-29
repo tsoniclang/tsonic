@@ -1,5 +1,7 @@
 /** [lld]
  * Owns: Run the walk, complete the facts and make the `Verified`
+ *   Publish the last installations reaching each use of changeable storage on the
+ *   settled owner walk. Include the original value on paths without a store.
  * Excludes: Publishing a program
  */
 

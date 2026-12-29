@@ -46,10 +46,26 @@
             "instance": "sys", "module": "lib", "native": "Lib", "content": "1",
             "items": [{
               "id": "Bag", "name": "Bag", "text": "export declare class Bag<T extends Clone> implements Clone", "facts": { "category": "owner", "release": "platform", "sendable": "if", "types": [{ "takes": "any" }] },
-              "members": [{ "id": "B.x", "text": "private x: T[];", "facts": {} }, { "id": "B.new", "text": "constructor();", "facts": { "fails": false, "thread": "any", "requires": "nothing", "inputs": [] } }]
+              "members": [
+                { "id": "B.x", "text": "private x: T[];", "facts": {} },
+                { "id": "B.new", "text": "constructor();", "facts": { "fails": false, "thread": "any", "requires": "nothing", "inputs": [] } },
+                { "id": "B.clone", "text": "[operators.clone](this: Bag<T>): Bag<T>;", "facts": { "fails": false, "thread": "any", "requires": "nothing", "inputs": [], "receiver": { "escapes": "result" } } }
+              ]
             }]
           }],
           "accepted": true
+        },
+        {
+          "name": "missing-clone-operation", "modules": [{ "instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts" }],
+          "maps": [["app", "lib", ["sys", "lib"]]], "library": true,
+          "libraries": [{
+            "instance": "sys", "module": "lib", "native": "Lib", "content": "1",
+            "items": [{
+              "id": "Bag", "name": "Bag", "text": "export declare class Bag<T extends Clone> implements Clone", "facts": { "category": "owner", "release": "platform", "sendable": "if", "types": [{ "takes": "any" }] },
+              "members": [{ "id": "B.x", "text": "private x: T[];", "facts": {} }, { "id": "B.new", "text": "constructor();", "facts": { "fails": false, "thread": "any", "requires": "nothing", "inputs": [] } }]
+            }]
+          }],
+          "invalid": { "code": "IN10", "instance": "sys", "module": "lib", "field": "CAP02", "item": "Bag" }
         },
           {
           "name": "sendable-container-with-a-sendable-argument",

@@ -55,7 +55,7 @@ export function selectFrame(
     }
     tree.hosts.set(poll.position, new Transport(callback, callback, 0, `global::System.Func<${carrier.keyword}>`));
     tree.hosts.set(end.position, new Transport(action, action, 0, "global::System.Action"));
-    tree.root = new RootCalls(
+    let root = new RootCalls(
         body,
         parameter,
         carrier,
@@ -68,5 +68,10 @@ export function selectFrame(
             program.types.argument(result, wake).position,
         ),
     );
+    const report = driver.report;
+    if (report !== null) {
+        root.report = selected.bodies.instance(report);
+    }
+    tree.root = move(root);
     return null;
 }

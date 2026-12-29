@@ -76,13 +76,23 @@ export function runtimeExpression(out: mut<Writer>, tree: Tree, row: RuntimeOper
         out.text(argument(tree, row, 0));
         out.text(", ");
         out.text(argument(tree, row, 1));
-        if (row.inputs.count === 2) {
-            out.text(", None)?");
+        // Native inputs are followed by the checked caller.
+        if (row.inputs.count === 3) {
+            out.text(", None");
         } else {
             out.text(", Some(");
             out.text(argument(tree, row, 2));
-            out.text("))?");
+            out.text(")");
         }
+        out.text(", ");
+        out.text(argument(tree, row, row.inputs.count - 1));
+        out.text(")?");
+    } else if (row.key === "task.background") {
+        out.text("crate::tsonic_driver::background(");
+        out.text(argument(tree, row, 0));
+        out.text(", ");
+        out.text(argument(tree, row, 1));
+        out.text(")?");
     } else if (row.key === "failure.claim") {
         out.text("!std::mem::replace(&mut ");
         out.text(argument(tree, row, 0));

@@ -50,6 +50,27 @@
           ]
         },
         {
+          "name": "synchronous-close-in-mixed-program",
+          "library": true,
+          "source": [
+            "async function inner(): Task<int32> { return 8; }",
+            "async function outer(): Task<Task<int32>> { return inner(); }",
+            "export function discard(): int32 {",
+            "    const pair = outer();",
+            "    return 7;",
+            "}",
+            "export async function read(): Task<int32> {",
+            "    const nested = await outer();",
+            "    return await move(nested);",
+            "}"
+          ],
+          "accepted": ["discard", "read"],
+          "calls": [
+            {"call": "discard", "gives": 7, "evaluation": "CONST03"},
+            {"call": "read", "gives": 8, "evaluation": "CONST03"}
+          ]
+        },
+        {
           "name": "close-unread-task-with-owner",
           "library": true,
           "source": [

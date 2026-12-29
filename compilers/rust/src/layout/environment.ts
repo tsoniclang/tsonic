@@ -112,6 +112,7 @@ export class Environments {
     private transfers: PairIndex;
     private tokens: Uint32Vector;
     private jobSites: PairIndex;
+    private retirements: PairIndex;
     private namedJobs: PairIndex;
     private workers: PairIndex;
     private scopes: PairIndex;
@@ -147,6 +148,7 @@ export class Environments {
         this.transfers = new PairIndex();
         this.tokens = zeros(program.types.count());
         this.jobSites = new PairIndex();
+        this.retirements = new PairIndex();
         this.namedJobs = new PairIndex();
         this.workers = new PairIndex();
         this.scopes = new PairIndex();
@@ -228,6 +230,19 @@ export class Environments {
     transfer(this: mut<Environments>, body: uint32, slot: uint32, closure: uint32): void {
         this.transfers.insert(body, slot, 1);
         this.shared.replace(closure, 1);
+    }
+
+    retirement(this: mut<Environments>, type: TypeId, invocation: uint32): void {
+        this.retirements.insert(type.position, 0, 1);
+        this.retirements.insert(type.position, invocation + 1, 1);
+    }
+
+    mixed(type: TypeId): boolean {
+        return this.retirements.lookup(type.position, 0) !== null;
+    }
+
+    independent(type: TypeId, invocation: uint32): boolean {
+        return this.retirements.lookup(type.position, invocation + 1) !== null;
     }
 
     jobSlot(this: mut<Environments>, body: uint32, slot: uint32): void {

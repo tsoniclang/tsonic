@@ -74,6 +74,9 @@ export class ThreadBounds {
         design();
     }
 
+    // A displaced class with omitted storage promises only the thread capabilities it states.
+    // Preserve each such promise. A target can offer a capability left unstated by that class.
+    // When storage is known the fields still determine the requirements on generic arguments.
     needs(claim: ThreadClaim, reports: mut<Reports>): ThreadNeeds {
         design();
     }

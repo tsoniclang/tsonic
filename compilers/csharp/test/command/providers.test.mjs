@@ -1,7 +1,7 @@
 import { application, moduleSource } from "../support/project.mjs";
 import assert from "node:assert/strict";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { temporaryDirectory } from "../support/temporary.mjs";
 import { join, resolve } from "node:path";
 import { execFileSync, spawnSync } from "node:child_process";
 import test from "node:test";
@@ -18,7 +18,7 @@ function invoke(cwd, action, status) {
 }
 
 test("native value receivers use the original fields and named constructor result", () => {
-    const cwd = mkdtempSync(join(tmpdir(), "native value "));
+    const cwd = temporaryDirectory("native value ");
     invoke(cwd, "new", 0);
     application(cwd);
     writeFileSync(
@@ -59,9 +59,9 @@ export declare class Point implements Copy {
 });
 
 test("same module and member names in two provider packages stay distinct", () => {
-    const cwd = mkdtempSync(join(tmpdir(), "two providers "));
+    const cwd = temporaryDirectory("two providers ");
     invoke(cwd, "new", 0);
-    application(cwd);
+    application(cwd, { restore: false });
     const project = join(cwd, "Example.csproj");
     const dependencies = {};
     const references = [];
@@ -108,7 +108,7 @@ export function main(): void { if (left() !== 1 || right() !== 2) throw new Erro
 });
 
 test("managed task arrays retain each handle until its list is released", () => {
-    const cwd = mkdtempSync(join(tmpdir(), "managed array "));
+    const cwd = temporaryDirectory("managed array ");
     invoke(cwd, "new", 0);
     application(cwd);
     writeFileSync(
@@ -144,7 +144,7 @@ public static class entries {
 });
 
 test("a native overload keeps its C# name when the first declaration is unused", () => {
-    const cwd = mkdtempSync(join(tmpdir(), "selected overload "));
+    const cwd = temporaryDirectory("selected overload ");
     invoke(cwd, "new", 0);
     application(cwd);
     writeFileSync(
@@ -172,7 +172,7 @@ export declare function tag(v: int32): string;`,
 });
 
 test("borrowed text and bytes support span and copy signatures", () => {
-    const cwd = mkdtempSync(join(tmpdir(), "native spans "));
+    const cwd = temporaryDirectory("native spans ");
     invoke(cwd, "new", 0);
     application(cwd);
     writeFileSync(
@@ -211,7 +211,7 @@ public static class units {
 });
 
 test("nonthrowing native task creation can deliver a failure", () => {
-    const cwd = mkdtempSync(join(tmpdir(), "native failure "));
+    const cwd = temporaryDirectory("native failure ");
     invoke(cwd, "new", 0);
     application(cwd);
     writeFileSync(
@@ -242,7 +242,7 @@ public static class io {
 });
 
 test("text replacement keeps aliases and retains the destination on a failing suffix", () => {
-    const cwd = mkdtempSync(join(tmpdir(), "text replacement "));
+    const cwd = temporaryDirectory("text replacement ");
     invoke(cwd, "new", 0);
     application(cwd);
     writeFileSync(
@@ -274,7 +274,7 @@ export function main(): void {
 });
 
 test("nested native values preserve field order for owned and borrowed inputs and results", () => {
-    const cwd = mkdtempSync(join(tmpdir(), "native nested "));
+    const cwd = temporaryDirectory("native nested ");
     invoke(cwd, "new", 0);
     application(cwd);
     writeFileSync(
@@ -320,7 +320,7 @@ export declare function consume(pair: owned<Pair>): int32;`,
 });
 
 test("adjacent ready waits use a direct result and escaping failures keep their timing", () => {
-    const cwd = mkdtempSync(join(tmpdir(), "immediate waits "));
+    const cwd = temporaryDirectory("immediate waits ");
     invoke(cwd, "new", 0);
     application(cwd);
     writeFileSync(
@@ -349,10 +349,10 @@ export async function main(): Task<void> {
     execFileSync("dotnet", ["run", "--project", "Example.csproj", "-c", "Release"], { cwd, timeout: 90000 });
 });
 
-test("evaluated framework and pack identity without imports or restore", () => {
-    const cwd = mkdtempSync(join(tmpdir(), "evaluated property "));
+test("the installed driver needs a restored graph even when main has no imports", () => {
+    const cwd = temporaryDirectory("evaluated property ");
     invoke(cwd, "new", 0);
-    application(cwd);
+    application(cwd, { restore: false });
     writeFileSync(join(cwd, "src/main.ts"), "export function main(): void {}");
     const path = join(cwd, "Example.csproj");
     const project = readFileSync(path, "utf8");
@@ -369,6 +369,11 @@ test("evaluated framework and pack identity without imports or restore", () => {
         assert.match(failure, /net8\.0/);
     }
     target("net11.0");
+    for (const action of ["check", "build"]) {
+        assert.match(invoke(cwd, action, 1), /CSHARP_PROJECT.*project\.assets\.json.*dotnet restore/);
+        assert.ok(!existsSync(join(cwd, "obj/project.assets.json")));
+    }
+    execFileSync("dotnet", ["restore", "Example.csproj", "--disable-build-servers"], { cwd, timeout: 60000 });
     invoke(cwd, "check", 0);
     invoke(cwd, "build", 0);
     const manifest = JSON.parse(readFileSync(join(cwd, "out/csharp/manifest.json")));
@@ -376,7 +381,7 @@ test("evaluated framework and pack identity without imports or restore", () => {
 });
 
 test("only a pure shared payload accessor can replace a counted list copy", () => {
-    const cwd = mkdtempSync(join(tmpdir(), "shared access "));
+    const cwd = temporaryDirectory("shared access ");
     application(cwd);
     mkdirSync(join(cwd, "src"));
     writeFileSync(join(cwd, "tsonic.json"), JSON.stringify({ main: "src/main.ts", targets: ["csharp"] }));
@@ -417,7 +422,7 @@ function projectedReader(code) {
 }
 
 test("a twice-read union stays owned while its arm and the unchanged field are lent", () => {
-    const cwd = mkdtempSync(join(tmpdir(), "projected reads "));
+    const cwd = temporaryDirectory("projected reads ");
     application(cwd);
     mkdirSync(join(cwd, "src"));
     writeFileSync(join(cwd, "tsonic.json"), JSON.stringify({ main: "src/main.ts", targets: ["csharp"] }));
@@ -450,7 +455,7 @@ export function main(): void {
 });
 
 test("plain loop producers use CLR iterator locals and keep values across yield", () => {
-    const cwd = mkdtempSync(join(tmpdir(), "plain iterator "));
+    const cwd = temporaryDirectory("plain iterator ");
     application(cwd);
     mkdirSync(join(cwd, "src"));
     writeFileSync(join(cwd, "tsonic.json"), JSON.stringify({ main: "src/main.ts", targets: ["csharp"] }));
@@ -477,7 +482,7 @@ export function main(): void {
 });
 
 test("narrowed union loans lend the receiver and retain an argument without Original", () => {
-    const cwd = mkdtempSync(join(tmpdir(), "loan arguments "));
+    const cwd = temporaryDirectory("loan arguments ");
     application(cwd);
     mkdirSync(join(cwd, "src"));
     writeFileSync(join(cwd, "tsonic.json"), JSON.stringify({ main: "src/main.ts", targets: ["csharp"] }));
@@ -518,7 +523,7 @@ export function main(): void {
 });
 
 test("public native fields must match at the declaration and private containment can be absent", () => {
-    const cwd = mkdtempSync(join(tmpdir(), "native fields "));
+    const cwd = temporaryDirectory("native fields ");
     invoke(cwd, "new", 0);
     application(cwd);
     writeFileSync(
@@ -568,7 +573,7 @@ public static class point {
 });
 
 test("recursive fixed initializers own lists and lend stable constant cells", () => {
-    const cwd = mkdtempSync(join(tmpdir(), "nested fixed "));
+    const cwd = temporaryDirectory("nested fixed ");
     invoke(cwd, "new", 0);
     application(cwd);
     writeFileSync(
@@ -609,7 +614,7 @@ export function main(): void {
 });
 
 test("managed projections copy scalar and text loans and distinguish lent and consumed callbacks", () => {
-    const cwd = mkdtempSync(join(tmpdir(), "managed projections "));
+    const cwd = temporaryDirectory("managed projections ");
     invoke(cwd, "new", 0);
     application(cwd);
     const names = ["view", "run", "apply", "first", "read", "set"];
@@ -663,7 +668,7 @@ class Probe : IDisposable {
 });
 
 test("a null-only interface does not require a native callback implementation", () => {
-    const cwd = mkdtempSync(join(tmpdir(), "empty receivers "));
+    const cwd = temporaryDirectory("empty receivers ");
     invoke(cwd, "new", 0);
     application(cwd);
     writeFileSync(
@@ -695,7 +700,7 @@ export declare function call(x: Runs): int32;`,
 });
 
 test("unquotable source paths keep escaped sites outside C# line directives", () => {
-    const cwd = mkdtempSync(join(tmpdir(), "odd source "));
+    const cwd = temporaryDirectory("odd source ");
     invoke(cwd, "new", 0);
     application(cwd);
     const name = 'src/odd"file.ts';
@@ -712,7 +717,7 @@ export function main():void { if (check(4) !== 5) throw new Error("wrong"); }`,
 });
 
 test("export refusals name the declaration, offending path and colliding arms", () => {
-    const cwd = mkdtempSync(join(tmpdir(), "export diagnostics "));
+    const cwd = temporaryDirectory("export diagnostics ");
     invoke(cwd, "new", 0);
     application(cwd);
     writeFileSync(
@@ -741,7 +746,7 @@ test("export refusals name the declaration, offending path and colliding arms", 
 });
 
 test("a text extension alone supplies the runtime for a prepared suffix", () => {
-    const cwd = mkdtempSync(join(tmpdir(), "text extension "));
+    const cwd = temporaryDirectory("text extension ");
     application(cwd);
     mkdirSync(join(cwd, "src"));
     writeFileSync(join(cwd, "tsonic.json"), JSON.stringify({ main: "src/main.ts", targets: ["csharp"] }));

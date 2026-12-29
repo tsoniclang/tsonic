@@ -2,7 +2,7 @@
 import { DocFunction, DocModule, DocStruct } from "./document";
 import { callbackOf } from "./native";
 import { functionId } from "./homes";
-import { Before, HandleLink, NativeLink } from "./links";
+import { HandleLink, NativeLink } from "./links";
 
 export class Binding implements Copy {
     readonly id: string;
@@ -44,7 +44,7 @@ function implementation(links: mut<NativeLink[]>, path: string, owner: string, r
             return;
         }
     }
-    let link = new NativeLink(id, path, owner, row, new Before(0, false, ""));
+    let link = new NativeLink(id, path, owner, row);
     for (let i: uint32 = 0; i < row.inputs.len(); i += 1) {
         const callback = callbackOf(row, row.inputs[i], path, i, false);
         if (callback !== null) {

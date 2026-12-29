@@ -250,6 +250,7 @@ class Parser {
             head,
             members,
             exported,
+            false,
         );
         events.close(data, this.scanner.range(start, this.scanner.end()), 0);
         return builder.appendItem(move(events), reports) && this.scanner.scan(reports);

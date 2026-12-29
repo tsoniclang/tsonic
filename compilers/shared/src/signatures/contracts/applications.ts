@@ -1,3 +1,5 @@
+import type { Bindings } from "../../names/resolution/scopes.js";
+import { missingOperator } from "./contracts.js";
 import { type TypeId, type TypeList, type TypeRow, Variable } from "../../types/rows/type-rows.js";
 import { ClaimSearch, type Contracts } from "./contracts.js";
 import { type borrow, Error, is, type ImplicitlyCopyable, move, type mut, type uint32 } from "../../platform/core.js";
@@ -182,12 +184,12 @@ export function actualsOf(
 }
 
 export class Applications {
-    private readonly syntax: borrow<Syntax, syntax>;
+    private readonly bindings: borrow<Bindings, bindings>;
     private readonly claims: borrow<Contracts, claims>;
     private found: mut<List<ThreadClaim>, found>;
 
-    constructor(syntax: Syntax, claims: Contracts, found: mut<List<ThreadClaim>>) {
-        this.syntax = syntax;
+    constructor(bindings: Bindings, claims: Contracts, found: mut<List<ThreadClaim>>) {
+        this.bindings = bindings;
         this.claims = claims;
         this.found = found;
     }
@@ -200,7 +202,7 @@ export class Applications {
         first: uint32,
         reports: mut<Reports>,
     ): boolean {
-        const syntax: borrow<Syntax> = this.syntax;
+        const syntax: borrow<Syntax> = this.bindings.syntax();
         const claims: borrow<Contracts> = this.claims;
         const total = rowCount(formation.work().kinds.applications);
         for (let index = first; index < total; index += 1) {
@@ -225,10 +227,13 @@ export class Applications {
             let context: Environment | null = null;
             for (let slot = application.first(); slot < count; slot += 1) {
                 const transfer = types.bounds.transferBound(owner, slot);
-                const group = claims.groupIndex(types.parameter(owner, slot));
+                const variable = types.parameter(owner, slot);
+                const group = claims.groupIndex(variable);
+                const operator = types.bounds.operatorAt(variable, 0) !== null;
                 const needsValue =
                     transfer !== null ||
                     group !== null ||
+                    operator ||
                     types.bounds.plainBound(owner, slot) ||
                     types.bounds.nonNullBound(owner, slot) ||
                     types.bounds.threadBound(owner, slot, shareable);
@@ -257,10 +262,9 @@ export class Applications {
                     }
                     continue;
                 }
-                if (group === null) {
+                if (group === null && !operator) {
                     continue;
                 }
-                const required = claims.group(group);
                 if (context === null) {
                     context = formation.substitutions.bind(types, owner, actuals, reports, syntax.span(target));
                     if (reports.stopped()) {
@@ -270,6 +274,27 @@ export class Applications {
                         break;
                     }
                 }
+                const missing = missingOperator(
+                    this.bindings,
+                    types,
+                    formation,
+                    variable,
+                    actual,
+                    null,
+                    context,
+                    site,
+                    reports,
+                );
+                if (
+                    missing !== null &&
+                    (reports.stopped() || !reports.report(Finding.plain(issueBOUND01, site, syntax.span(missing))))
+                ) {
+                    return false;
+                }
+                if (group === null) {
+                    continue;
+                }
+                const required = claims.group(group);
                 const receiver = types.kind(actual).same(kindNominal)
                     ? formation.annotations.get(syntax.definition(types.nominalOwner(actual).position))
                     : actual;

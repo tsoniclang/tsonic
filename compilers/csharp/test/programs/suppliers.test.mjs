@@ -1,13 +1,13 @@
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { temporaryDirectory } from "../support/temporary.mjs";
 import { join, resolve } from "node:path";
 import test from "node:test";
 import { application, moduleSource } from "../support/project.mjs";
 
 function run(source) {
-    const cwd = mkdtempSync(join(tmpdir(), "csharp suppliers "));
+    const cwd = temporaryDirectory("csharp suppliers ");
     mkdirSync(join(cwd, "src"));
     application(cwd);
     writeFileSync(join(cwd, "tsonic.json"), JSON.stringify({ main: "src/main.ts", targets: ["csharp"] }));
@@ -80,9 +80,9 @@ export function main(): void {
 });
 
 test("wide constants and System.Int128 signatures retain both halves", () => {
-    const cwd = mkdtempSync(join(tmpdir(), "csharp wide "));
+    const cwd = temporaryDirectory("csharp wide ");
     mkdirSync(join(cwd, "src"));
-    application(cwd);
+    application(cwd, { restore: false });
     writeFileSync(join(cwd, "tsonic.json"), JSON.stringify({ main: "src/main.ts", targets: ["csharp"] }));
     writeFileSync(
         join(cwd, "src/Wide.cs"),
@@ -133,7 +133,7 @@ export function main(): void {
 });
 
 test("closed packed classes retain logical fields, odd offsets and array strides", () => {
-    const cwd = mkdtempSync(join(tmpdir(), "csharp packed "));
+    const cwd = temporaryDirectory("csharp packed ");
     mkdirSync(join(cwd, "src"));
     application(cwd);
     writeFileSync(join(cwd, "tsonic.json"), JSON.stringify({ main: "src/main.ts", targets: ["csharp"] }));

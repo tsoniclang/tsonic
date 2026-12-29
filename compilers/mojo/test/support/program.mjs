@@ -3,6 +3,7 @@ import { cpSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "nod
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import * as api from "@tsonic/mojo";
+import { caseApi, linkDriver } from "./adapter.mjs";
 import { scratch } from "./build.mjs";
 
 // The cases and the descriptions belong to the repository of the shared compiler.
@@ -53,7 +54,7 @@ export function checkedProgram(source, { library = false, functions = [] } = {})
             };
         });
     const result = api.checkSource(
-        build(api, projectOf({ modules, roots: [["app", "main"]], library, ambient: { app: ["lang:all"] } })),
+        build(caseApi, projectOf({ modules, roots: [["app", "main"]], library, ambient: { app: ["lang:all"] } })),
     );
     if (result.program === null) {
         throw new Error(JSON.stringify(outcomeOf(api, result), null, 1));
@@ -64,13 +65,17 @@ export function checkedProgram(source, { library = false, functions = [] } = {})
 export function compileFolder(source, { library = false, functions = [] } = {}) {
     const program = checkedProgram(source, { library, functions });
     const options = api.createOptions();
+    const linked = linkDriver(program, options);
     if (library) {
         api.programEntries(program).forEach((_, position) => api.selectEntry(options, position));
     }
     for (const { id, source, name } of api.externals(program)) {
-        const { link, looped } = functions.find(row => row.module === source && row.name === name);
+        if (linked.has(id)) {
+            continue;
+        }
+        const { link } = functions.find(row => row.module === source && row.name === name);
         api.linkFunction(options, id, ...link);
-        api.linkNeeds(options, false, looped, "");
+        api.linkNeeds(options, false);
     }
     const { project, diagnostic } = api.emitMojo(program, options);
     if (diagnostic !== null) {

@@ -92,7 +92,7 @@ export function printType(out: mut<Writer>, tree: Tree, type: Type): void {
         type.name !== "&mut" &&
         type.name !== "*const" &&
         type.name !== "*mut";
-    if (type.name === "tsonic_runtime::mutex::Guard" || type.name === "borrowed-local") {
+    if (type.name === "borrowed-local") {
         out.text("<'_, ");
     } else if (type.name === "tsonic_runtime::Borrowed") {
         out.text("<'a, ");
@@ -280,6 +280,13 @@ function endArrow(out: mut<Writer>, tree: Tree, row: Arrow): void {
         out.text(endTail(source.form.executor !== null));
         out.text(" }");
     }
+    if (row.form.mixed) {
+        out.text(
+            row.form.recursive
+                ? " if let Self::Independent(end) = value { return end(false) }"
+                : " if let Self::Independent(end) = self { return end(false) }",
+        );
+    }
     if (row.form.bound && row.form.recursive) {
         out.text(" if let Self::Bound(f) = value { return f.end(steps) }");
     } else if (row.form.bound) {
@@ -294,7 +301,7 @@ function endArrow(out: mut<Writer>, tree: Tree, row: Arrow): void {
     }
     out.text(" Ok(()) } }");
     releaseHeader(out, row.name, false, executor, false);
-    if (row.form.bound || row.suppliers.count !== 0) {
+    if (row.form.bound || row.form.mixed || row.suppliers.count !== 0) {
         out.text(endCall(true, executor !== null));
         out.text("self");
         out.text(endTail(executor !== null));
@@ -322,6 +329,10 @@ function storedArrow(out: mut<Writer>, tree: Tree, row: Arrow): void {
         const source = tree.suppliers.at(tree.suppliers.item(row.suppliers, i));
         out.text(concat(", ", concat(source.tag, "(")));
         out.text(concat(source.name, ")"));
+    }
+    if (row.form.mixed) {
+        out.text(", Independent(Box<dyn FnOnce(bool) -> Result<(), tsonic_runtime::Failure>");
+        out.text(close);
     }
     if (called && row.form.consumes) {
         out.text(", Spent");
@@ -359,6 +370,12 @@ function storedArrow(out: mut<Writer>, tree: Tree, row: Arrow): void {
         out.text(" + 'static) -> Self { Self::Bound(Box::new((owner, call))) }");
         out.line();
     }
+    if (row.form.mixed) {
+        out.text("pub fn into_retirement(self) -> Box<dyn FnOnce(bool) -> Result<(), tsonic_runtime::Failure>");
+        out.text(bounds);
+        out.text("> { let Self::Independent(job) = self else { unreachable!() }; job }");
+        out.line();
+    }
     if (called) {
         storedCall(out, tree, row, stored);
     }
@@ -384,6 +401,12 @@ function storedCall(out: mut<Writer>, tree: Tree, row: Arrow, stored: boolean): 
     }
     if (row.form.bound) {
         invoke(out, row.inputs.count, ", Self::Bound(f) => f.call(", false);
+    }
+    if (row.form.mixed) {
+        out.text(", Self::Independent(job) => job(true)");
+        if (row.form.plain) {
+            out.text('.expect("infallible retirement")');
+        }
     }
     if (row.suppliers.count !== 0) {
         out.text(", _ => unreachable!()");
@@ -493,6 +516,10 @@ export function adapterArguments(out: mut<Writer>, row: FunctionValue, capture: 
         }
         out.text("a");
         out.text(decimal(i));
+        const effect = row.effect;
+        if (is<TaskStart>(effect) && effect.caller && i + 1 === row.arity.forwarded) {
+            out.text(".clone()");
+        }
     }
     out.text(")");
 }
@@ -563,7 +590,11 @@ function sequenceAlias(out: mut<Writer>, tree: Tree, type: Type): boolean {
     return false;
 }
 
-export function beginTask(out: mut<Writer>, completion: boolean): void {
+export function beginTask(out: mut<Writer>, completion: boolean, installed: boolean): void {
+    if (installed) {
+        out.text("tsonic_runtime::task::");
+        return out.text(completion ? "started_with(tsonic_runtime::native_future(" : "started(");
+    }
     out.text("tsonic_runtime::task::");
     out.text(completion ? "begin_with(tsonic_runtime::native_future(" : "begin(");
 }
@@ -571,7 +602,7 @@ export function beginTask(out: mut<Writer>, completion: boolean): void {
 // A fallible table can contain a plain implementation.
 export function openCall(out: mut<Writer>, effect: boolean | TaskStart): void {
     if (is<TaskStart>(effect)) {
-        beginTask(out, false);
+        beginTask(out, false, effect.installed);
     } else if (!effect) {
         out.text("Ok(");
     }
@@ -579,7 +610,7 @@ export function openCall(out: mut<Writer>, effect: boolean | TaskStart): void {
 
 export function closeCall(out: mut<Writer>, effect: boolean | TaskStart): void {
     if (is<TaskStart>(effect)) {
-        taskResult(out, effect.release, effect.place);
+        taskResult(out, effect.release, effect.place, effect.installed);
     } else if (!effect) {
         out.text(")");
     }
@@ -593,8 +624,11 @@ export function releaseArgument(out: mut<Writer>, release: uint32): void {
     }
 }
 
-export function taskResult(out: mut<Writer>, release: uint32, place: string | null): void {
+export function taskResult(out: mut<Writer>, release: uint32, place: string | null, installed: boolean): void {
     releaseArgument(out, release);
+    if (installed) {
+        return out.text(")");
+    }
     if (place === null) {
         return out.text(").await");
     }

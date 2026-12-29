@@ -221,7 +221,7 @@ allow(
 );
 allow(
     "source/facts",
-    `RuntimeRole roleGpuAt rolePointer roleSimdPacked roleGpuLaunch roleTargetLinux roleTaskBackground roleTaskSuspend roleFailureHost roleFailureClaim roleMemoryList roleMemoryArray rolePointerAddress rolePointerCopyPrefix rolePointerCast rolePointerRead rolePointerWrite rolePointerOffset roleSimdPack roleSimdLanes roleSimdLoad roleSimdStore roleSimdGather
+    `NativeSlots RuntimeRole roleGpuAt rolePointer roleSimdPacked roleGpuLaunch roleTargetLinux roleTaskBackground roleTaskSuspend roleFailureHost roleFailureClaim roleMemoryList roleMemoryArray rolePointerAddress rolePointerCopyPrefix rolePointerCast rolePointerRead rolePointerWrite rolePointerOffset roleSimdPack roleSimdLanes roleSimdLoad roleSimdStore roleSimdGather
     Write writesNothing writesContents writesWhole Subject subjectWhole subjectReceiver subjectInput subjectType
     subjectResult Fails Ends Reenters Keeps Escapes Accepts Writes CallTime calledNever calledDuring calledLater calledRepeated
     calledForeign calledOverlapping CallbackExecutor Requires AnyThread ProgramThread InputThread ThreadFact Category
@@ -308,7 +308,7 @@ export function targetSources() {
 }
 
 const constructible = words(
-    "Suppliers PackedProjection ById ByName BodyList Supply Refusal SourceSite SlotAccess Releasing LoanSources Callers Stays Frames Operands Fillers Outline Cursor SlotNumbers",
+    "Suppliers PackedProjection ById ByName BodyList Supply Refusal SourceSite NativeSlots SlotAccess Releasing LoanSources Callers Stays Frames Operands Fillers Outline Cursor SlotNumbers",
 );
 // Part 24 also grants read-only field types. Use the declaring path here.
 // This gives no additional imports from the modules behind a selection.
@@ -319,6 +319,7 @@ const fieldTypes = new Map([
     ["program/targets/selection/suppliers.Suppliers", words("carriesJob resolve input")],
     ["program/targets/selection/suppliers.InputSupplier", words("supplier invocation callExecutor endExecutor")],
     ["program/targets/selection/jobs.Supplier", words("source value operation body position")],
+    ["program/rows/program.SourceSite", words("source instance start")],
     ["program/rows/demand.UseSite", words("origin home source body operation")],
     ["program/targets/selection/demand.SelectedKernels", words("hosts launches devices")],
     [
@@ -328,6 +329,8 @@ const fieldTypes = new Map([
 ]);
 
 const fields = new Map([
+    ["NativeSlots", words("explicitReceiver")],
+    ["Driver", words("start install frame report executor host claim")],
     ["Failures", words("body value requirement operation")],
     ["Chain", words("count at otherwise")],
     ["Nesting", words("at via spares")],
@@ -366,7 +369,7 @@ const fields = new Map([
     ["PackedPlacement", words("type cap count at field alignment size stride")],
     [
         "Types",
-        words(`binding staticValue at count open carrier applied argument arguments typeKind kind element extent parameterCount parameterAccess parameterType resultType
+        words(`binding nativeKey staticValue at count open carrier applied argument arguments typeKind kind element extent parameterCount parameterAccess parameterType resultType
         resultBinding resultBindingId name fixed length alternative alternativeCount argumentCount hiddenArgument fieldName fieldPosition member memberCount size`),
     ],
 ]);

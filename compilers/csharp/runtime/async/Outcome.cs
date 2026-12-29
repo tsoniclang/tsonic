@@ -88,6 +88,26 @@ internal class Execution<T, Policy>(Policy policy = default) : Flow
     internal void Release(ref T result) => policy.Release(ref result);
     private Task<T> body = null!;
     internal override bool Ready => body.IsCompleted;
+    private Root? registration;
+
+    // This root drives a pending job without consuming its outcome.
+    internal void Retain(Action<Root, bool> admit)
+    {
+        CheckOwner();
+        if (Ready || registration != null) { return; }
+        var root = new Root(Poll, Retired);
+        registration = root;
+        root.Start(admit, false);
+    }
+
+    private void Retired() => registration = null;
+
+    internal void Retire()
+    {
+        if (registration is not Root root) { return; }
+        try { root.Stop(); }
+        finally { root.End(); }
+    }
 
     protected void SetBody(Task<T> value) => body = value;
 

@@ -1,10 +1,10 @@
 import { application } from "./project.mjs";
-import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { mkdirSync, writeFileSync } from "node:fs";
+import { temporaryDirectory } from "./temporary.mjs";
 import { join } from "node:path";
 
 export function processApplication() {
-    const cwd = mkdtempSync(join(tmpdir(), "worker "));
+    const cwd = temporaryDirectory("worker ");
     mkdirSync(join(cwd, "src"));
     application(cwd);
     writeFileSync(join(cwd, "package.json"), '{"private":true}');

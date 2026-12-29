@@ -36,13 +36,13 @@ Enumerate selected executable work with nextReached. Keep structural walks separ
 | `runtime/async/frame` | `Base`, `Keep`, one step and the close of a frame, `Task`, `AsyncSequence` | |
 | `runtime/async/callback` | the end of a callback and the owning block of a typed call | the meaning of a call |
 | `emit/adapters/driver`, `entry` | selected start, caller and receiver executor arguments | discovering execution services |
-| `emit/adapters/runtime`, `emit/control/suspend` | registration, typed answers and transfer | package operations |
+| `emit/adapters/runtime`, `emit/adapters/subscription`, `emit/control/suspend` | registration, typed answers and transfer | package operations |
 | `runtime/async/task` | typed result and revocation state | worker policy |
 | `project/start` | the start of the program | |
 
 ## 2. The frame
 
-Bind the selected owner executor for close separately from the step input. An immediate task uses `NoneType` for its step but can return a task whose unread result needs the owner on close. Borrow the executor only for demanding steps and request starts. Where the frame type is erased, pass the generated thin step or close function that dispatches by frame number. Register a wait through the chosen task subscription. The common driver owns scheduling. Follow the active child links iteratively for delivery and cancellation. Close an unread result exactly once before the enclosing cleanup.
+Bind the selected owner executor for close separately from the step input. An immediate task uses `NoneType` for its step but can return a task whose unread result needs the owner on close. A proven inline close takes `NoneType` even in a mixed program. Its dispatch includes only frames that can close without a loan. Use the same empty input for a synchronous producer and its visitor when no executor is required. Borrow the executor only for demanding steps, closes and request starts. Where the frame type is erased, pass the generated thin step or close function that dispatches by frame number. Register a wait through the chosen task subscription. The common driver owns scheduling. Follow the active child links iteratively for delivery and cancellation. Close an unread result exactly once before the enclosing cleanup.
 
 A waiting or yielding body has a typed record with its control point, active request, delivery, error, inputs and live fields. For `load(name)` move name once into its initialized field. Enter the first step immediately for a task. A generator waits at Start for the first request. Pass the selected executor loan to a demanding step each time.
 
@@ -118,7 +118,23 @@ Keep structured loops and a resume number. This exposes the loop to native optim
 At the first pending wait of a retained start, admit one root without
 an independent liveness claim. Keep its result or failure for the owner
 after retirement. Before a later await takes over, revoke the old wake.
-Only the waiting chain may then poll the task.
+Only the waiting chain may then poll the task. Every child was taken
+over before it was linked. A registration left on any member of the
+detached chain is an internal fault and aborts before cleanup.
+
+At a successful Call use the shared retention decision. Both direct
+and indirect calls and external results pass through the same admission
+rule. The two checked callbacks share one owner cell. Publish the frame
+only after the selected driver returns both rights. Clear the cell and
+the wake before invoking or ending stop. The selected owner enters poll
+and end with their checked executor demand. Never park an executor loan.
+
+On refused retention close the chain inside out, keeping only the root
+storage for the failed answer. A failure from close replaces the original.
+A background transfer always goes through the frame, even for a ready
+answer. Return its stop to a callable user. A statement ends the right
+without calling it and gives an admission failure to the selected report
+function. Only the common frame handles a failure after publication.
 
 A task makes progress without being awaited. In this example A must go on although `main` waits for B:
 

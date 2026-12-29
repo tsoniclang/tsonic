@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, copyFileSync, readFileSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { mkdirSync, copyFileSync, readFileSync, writeFileSync } from "node:fs";
+import { temporaryDirectory } from "../support/temporary.mjs";
 import { dirname, join, resolve } from "node:path";
 import { test } from "node:test";
 import { engine } from "../support/adapter.mjs";
@@ -31,7 +31,7 @@ function compile(source, library = null) {
 }
 
 function run(output) {
-    const cwd = mkdtempSync(join(tmpdir(), "csharp-entry-"));
+    const cwd = temporaryDirectory("csharp-entry-");
     const destination = name => {
         const path = join(cwd, name);
         mkdirSync(dirname(path), { recursive: true });

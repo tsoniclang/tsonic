@@ -1,0 +1,173 @@
+# Read-only compiler interface for programs
+
+Proposed V1 contract for the [shared entry functions](../../src/index.ts).
+The first client is the [design comparison](../../../../tools/design/src/compare.mjs).
+The same functions and rows ship with each JavaScript, C#, Rust and Mojo
+compiler package. The native entry calls the shared implementation directly.
+An editor, a build tool and the design comparison get the same information.
+No package identity, privileged lookup or writer-specific language rule is involved.
+
+## Ownership and availability
+
+Use the existing project input, source limits, discovery questions, module
+identities, roots and target choice. There are two ways to supply input.
+A single in-memory file needs only its logical path and bytes. A project
+uses the existing source project through completion of discovery. Both
+return one owned inspection of an immutable revision. A query borrows it.
+Dropping it releases the retained rows. An edit creates a new revision.
+
+A file query runs the ordinary source reader, scanner and parser once and
+answers syntax questions without imports. A project query takes the same
+route as [checkProject](../../src/project/check.ts) and returns the same
+diagnostics, input issue or limit, even if no checked program can be made.
+A project check never executes a produced program. It retains the existing
+rules and limits for mandatory compiler evaluation. Inspection grants no
+additional file access. A source that was never admitted has no syntax.
+
+Keep successful observations from earlier stages on failure. Distinguish
+an empty list, a missing optional fact, an unavailable stage and an
+invalid query. In particular an unresolved name has no declaration, and
+a name in a file where binding never ran has no binding answer at all.
+Do not manufacture a type for a rejected expression or commit a tentative
+overload. No query reruns a compiler stage or changes the reported outcome.
+
+## Signatures
+
+These are the proposed public signatures. Add corresponding LLD contracts
+before implementation. Each capitalized identity is an opaque typed handle
+scoped to the inspection. Handles contain the owner identity and an existing
+row reference. A file-local node retains its file identity. Hosts validate
+kind, owner and bounds before access. A foreign or expired handle and an
+out-of-range index give `InvalidQuery`. A program using a lifetime-aware
+binding must hold the owner while using its handles. No process-global
+table of handles is needed.
+
+`Read<T>` is a value of T, `Unavailable(stage)` or `InvalidQuery`.
+`T | null` inside a successful answer denotes an optional fact.
+`Rows<T>` is a read-only view with `count(): uint32` and
+`at(index: uint32): Read<T>`. It borrows the inspection. Row fields are
+read-only. A host that cannot enforce borrows returns detached scalar
+records and checked handles. A mutable host object never aliases compiler
+storage. The host exposes no arena, resolver, mutable collections, setters,
+native pointers or writer operations.
+
+```ts
+parseFile(path: string, bytes: owned<InputBytes>): Inspection
+inspectProject(project: owned<SourceProject>): Inspection
+
+outcome(view: Inspection): OutcomeRow
+files(view: Inspection): Rows<File>
+fileInfo(view: Inspection, file: File): Read<FileRow>
+sourceText(view: Inspection, file: File, start: uint32, end: uint32): Read<string>
+tokens(view: Inspection, file: File): Read<Rows<TokenRow>>
+rootNode(view: Inspection, file: File): Read<Node | null>
+nodeInfo(view: Inspection, node: Node): Read<NodeRow>
+children(view: Inspection, node: Node): Read<Rows<ChildRow>>
+findings(view: Inspection): Rows<FindingRow>
+
+names(view: Inspection, node: Node): Read<Rows<NameUse>>
+nameInfo(view: Inspection, use: NameUse): Read<NameRow>
+declaration(view: Inspection, use: NameUse): Read<Declaration | null>
+declarationInfo(view: Inspection, item: Declaration): Read<DeclarationRow>
+references(view: Inspection, item: Declaration): Read<Rows<NameUse>>
+
+contexts(view: Inspection, node: Node): Read<Rows<Context>>
+contextInfo(view: Inspection, context: Context): Read<ContextRow>
+expressionType(view: Inspection, node: Node, context: Context): Read<Type | null>
+typeInfo(view: Inspection, type: Type): Read<TypeRow>
+members(view: Inspection, type: Type): Read<Rows<MemberRow>>
+callInfo(view: Inspection, node: Node, context: Context): Read<CallRow | null>
+signatureInfo(view: Inspection, signature: Signature): Read<SignatureRow>
+printType(view: Inspection, type: Type): Read<string>
+printSignature(view: Inspection, signature: Signature): Read<string>
+```
+
+| Value | Public fields or alternatives |
+| --- | --- |
+| OutcomeRow | Parsed, checked, rejected, input issue with IssueRow, or limit with LimitRow. Preserve the stage that stopped. |
+| FileRow | Module key including package instance, logical and diagnostic paths, source kind, UTF-16 length, parse completeness |
+| SiteRow | Existing [location](../../src/public/diagnostic.ts) plus the file handle when present. Generated text retains its inner span, application chain and source location. |
+| TokenRow | Token kind, exact site, preceding line break. Use sourceText for the original spelling. |
+| NodeRow | Production kind, site and recovery state. Includes the production's scalar discriminants such as operator, modifiers and literal kind. |
+| ChildRow | Grammar role, ordinal within that role and node |
+| FindingRow | Existing DiagnosticRow including code, primary site, structured details, ordered related sites and applications, plus the rendered message |
+| NameRow | Spelling, site, owning node, role and namespace. A single node may introduce several names. |
+| DeclarationRow | Kind, declared name when present, declaration site and node when written, enclosing declaration when present, declared type and available signatures |
+| ContextRow | The source definition or a checked specialization with its ordered actual types and values. The declaration identifies the owner. |
+| TypeRow | Type kind, declaring identity when nominal, type arguments and constituent types in compiler order, including element, alternatives, callable signature and closed lengths where present |
+| MemberRow | Name, member kind, declaration when present, access, instantiated type and ordered signatures |
+| CallRow | Dispatch kind, selected declaration or requirement when static, receiver when present, actual type arguments, selected signature and concrete instance when known |
+| SignatureRow | Generic parameters and constraints, receiver, ordered inputs with names, types, passing modes and optional or rest status, result type, result origins and call requirements |
+
+Each row uses the corresponding owner's alternatives. An absent property
+of one alternative is not an inference from a spelling. For a call through
+a value expose the checked signature and value dispatch. A call through
+an interface names its requirement. Neither implies a unique runtime body.
+For overloads keep the chosen declaration and substitution. A source
+definition and its closed instances are separate contexts. Never use
+whichever instance was checked last. An unrelated context is an invalid
+query. An expression with no completed typing has no type answer.
+
+## How to retain the answers
+
+1. [Scanner](../../src/syntax/tokens/scan.ts) records token boundaries and
+   comment spans in source order when inspection requests them. Record
+   line and block comments where the scanner consumes them. Preserve its
+   template and contextual token decisions. Roll back observations with
+   the scanner bookmark, including speculative lookahead. Emit a lexical
+   error span once, keep comments even at EOF and report one end token.
+   Whitespace between tokens remains available in the file text. A sourceText range must lie within its file.
+2. Keep the original [parsed file](../../src/syntax/events/file.ts) and
+   [syntax](../../src/syntax/tree/tree.ts) rows. Traverse the parser's child
+   edges in grammar order. Get roles from the production fields. Keep
+   the recovered root and completed children of a malformed file. Use the
+   parser's own missing or skipped spans where recovery needs them.
+   A null root means no root was produced. Do not build a parallel tree.
+3. Use existing source locations. Offsets are zero-based UTF-16 code units
+   with an exclusive end. Lines and columns start at zero when available.
+   Preserve the original text across CRLF, supplementary characters and
+   comments. Reject invalid spans. Use the diagnostic owner's message
+   renderer in both the command and the interface. Terminal color, path
+   display and source excerpts stay with the command. Input and limit
+   issues keep their own kinds and details.
+4. Keep [bindings](../../src/names/resolution/scopes.ts) and use their
+   identities, including locals, member names, aliases, re-exports and
+   shadowed declarations. Record the chosen member at typing when binding
+   alone cannot choose. Enumerate references by matching those identities
+   in file and source order. Report the declaration separately. Follow
+   aliases by the resolved binding, retaining the written use site.
+5. Expose the committed associations from source nodes to the existing
+   typed expression, selected target, signature and type rows. Retain
+   those original rows for the lifetime of an inspection at their normal
+   retirement point. Discard abandoned candidates with their transactions.
+   The [program assembler](../../src/program/assembly/compile.ts) still
+   produces a closed program without syntax. Keep syntax at the inspecting
+   owner. Never duplicate the symbol or type table. Normal compilation
+   incurs no retention of tokens, syntax or typed bodies for clients.
+6. Print from [TypeWriter](../../src/types/relations/type-text.ts) and
+   the same signature formatting rules used for findings. Keep ownership,
+   origins and generic parameters visible. A diagnostic abbreviation must
+   never silently truncate the requested full text. Identity comparisons
+   always use handles. Distinct declarations can print identically.
+
+## Acceptance
+
+- Parse `/*a*/ const s = "😀"; //b` with CRLF and a missing closing
+  delimiter in the following declaration. Check comment order, exact
+  slices, the first declaration, recovery and related sites. Include a
+  scanner rewind, an unterminated comment and a source limit.
+- Check two imports with the same local spelling in separate modules, a
+  shadowing parameter and a renamed export. References must distinguish
+  them. Check a generic identity call on two types, an overloaded member,
+  an indirect call, an interface requirement and a rejected candidate.
+  Compare answers with the actual committed body and diagnostics.
+- Query after a failed check, pass a handle from a different revision,
+  read past the end and attempt to alter returned host records. The next
+  valid read must return the original result.
+- Run the same client through all four packages. Compare logical answers
+  and spans for the same project inputs independent of native addresses.
+  Run the design comparison through this surface on all declarations,
+  imports, exports and retained steps. Keep its mismatched-contract,
+  missing-file and changed-body refusals. Remove its superseded parser
+  path only after parity is demonstrated. Measure ordinary check time and
+  retained memory with and without inspection.

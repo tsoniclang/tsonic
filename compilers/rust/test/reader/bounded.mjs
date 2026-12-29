@@ -4,17 +4,17 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { runtime } from "../support/build.mjs";
 
-// Application code uses aliases for all three public types. A local Job
-// with the same spelling must retain its ordinary record representation.
+// Only the alias of the resolved runtime Job receives a region. Local lookalikes remain ordinary records.
 const source = `
-use tsonic_runtime::mutex::{Mutex as Lock, Guard as Held};
+pub struct Mutex { pub n: u32 }
+pub struct Guard { pub n: u32 }
 use tsonic_runtime::scope::{Group, Job as Work};
 use tsonic_runtime::Failure;
 
 pub struct Job { pub number: u32 }
 pub fn ordinary(item: &Job) -> u32 { item.number }
-pub fn observe(_lock: &Lock<u32>) {}
-pub fn update(held: &mut Held<'_, u32>) { *held.payload_mut() = 7; }
+pub fn observe(_lock: &Mutex) {}
+pub fn update(held: &mut Guard) { held.n = 7; }
 
 pub struct Workers<'s, 'e> { group: &'s Group<'s, 'e> }
 impl<'s, 'e> Workers<'s, 'e> {
@@ -72,12 +72,12 @@ export function main(): void {
                 link.conversions.join(",") === "&,job,direct" && link.error === "failure" && evidence.contains("region=receiver");
         }
         if (item.name === "observe") {
-            sawMutex = link.inputs.join(",") === "Mutex<uint32>" && link.conversions.join(",") === "&,direct" &&
+            sawMutex = link.inputs.join(",") === "Mutex" && link.conversions.join(",") === "&,direct" &&
                 !evidence.contains("guard=exclusive") && evidence.contains("escapes=no");
         }
         if (item.name === "update") {
-            sawGuard = link.inputs.join(",") === "mut<Guard<uint32>>" && link.conversions.join(",") === "&mut,direct" &&
-                evidence.contains("guard=exclusive") && evidence.contains("escapes=no");
+            sawGuard = link.inputs.join(",") === "mut<Guard>" && link.conversions.join(",") === "&mut,direct" &&
+                !evidence.contains("guard=exclusive") && evidence.contains("escapes=no");
         }
         if (item.name === "ordinary") ordinary = link.inputs[0] === "Job" && link.conversions[0] === "&";
     }

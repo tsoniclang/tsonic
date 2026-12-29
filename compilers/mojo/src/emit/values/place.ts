@@ -58,7 +58,7 @@ import {
     named,
     reference,
 } from "../frame/expression.js";
-import { behind, type Frame, heldChange, heldRead, holding, literal } from "../frame/frame.js";
+import { behind, type Frame, heldAs, heldChange, heldRead, holding, literal } from "../frame/frame.js";
 import type { Link } from "../frame/link.js";
 import type { Source } from "../frame/source.js";
 import { insideArray, insideField, packedLoan, PackedValue, storedField } from "./packed.js";
@@ -209,8 +209,20 @@ export function placeSpot(frame: mut<Frame>, source: Source, id: PlaceId): Spot 
 export function placeUntil(frame: mut<Frame>, source: Source, id: PlaceId, count: uint32): Spot {
     const place = source.place(id);
     const root = place.root;
-    let spot = is<Id<Slot>>(root) ? slotSpot(frame, source, root) : constantSpot(frame, source, root);
-    for (let position: uint32 = 0; position < count; position += 1) {
+    let home: Spot | null = null;
+    if (is<Id<Slot>>(root) && count !== 0) {
+        const first = source.code.body.step(source.code.body.at(place.steps, 0));
+        if (is<FieldStep>(first)) {
+            const component = frame.component(root, first.position);
+            if (component !== null) {
+                const row = fieldAt(source.program, source.slot(root).type, first.position);
+                const held = heldAs(frame.link, row.type, row.content);
+                home = new Spot(behind(frame.link.tree, component, held), row.type, row.content);
+            }
+        }
+    }
+    let spot = home ?? (is<Id<Slot>>(root) ? slotSpot(frame, source, root) : constantSpot(frame, source, root));
+    for (let position: uint32 = home === null ? 0 : 1; position < count; position += 1) {
         const step = source.code.body.step(source.code.body.at(place.steps, position));
         spot = after(frame, source, spot, step);
     }

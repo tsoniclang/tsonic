@@ -215,6 +215,10 @@ export class Kinds {
             if (alone && (role.isComptimeOperation() || role.isConstructorBound())) {
                 continue;
             }
+            if (role.operatorRequirement() !== null) {
+                // Contracts form both argument types together once all binders are known.
+                continue;
+            }
             if (!role.isCapability() || head.position !== bound.position) {
                 if (!reports.report(Finding.plain(issueKIND01, syntax.span(bound), null))) {
                     return false;

@@ -1,3 +1,4 @@
+import { arrowPath } from "../../selection/names.js";
 import { caller, callerArgument, valueExecutor } from "../../machine/driver.js";
 import type { CallbackExecutor } from "@source/facts";
 import { optionalPayload } from "@program/types/type-contents";
@@ -533,8 +534,13 @@ function callback(tree: mut<Tree>, forms: Forms, type: TypeId, input: CallbackIn
     }
     const count = forms.program.types.parameterCount(type);
     const conversions: borrow<List<string>> = input.conversions;
-    if (rowCount(conversions) !== 0 && rowCount(conversions) !== count + 1) {
-        return null;
+    const source = input.executor;
+    const supplied = source !== null && !source.fresh;
+    const resultAt = supplied ? count + 1 : count;
+    if (rowCount(conversions) !== 0) {
+        if (rowCount(conversions) !== resultAt + 1 || (supplied && rowAt(conversions, count) !== "&")) {
+            return null;
+        }
     }
     let names = new IdList<Binding>();
     let args = new IdList<Expression>();
@@ -554,20 +560,22 @@ function callback(tree: mut<Tree>, forms: Forms, type: TypeId, input: CallbackIn
         }
         args.append(part);
     }
-    const source = input.executor;
     const needs = valueExecutor(forms.layout.selection, type);
-    if (source !== null && !source.fresh) {
+    if (supplied) {
         const receiver = caller(tree);
         names.append(receiver);
         if (needs) {
             args.append(tree.read(receiver));
         }
     } else if (needs && source === null) {
-        callerArgument(tree, args);
+        callerArgument(tree, args, false);
     }
     const local = tree.bindings.add(new Binding(0, "callback", false, null));
-    const call = invokeCallback(tree, local, input.owned, args);
-    const last = rowCount(conversions) === 0 ? "direct" : rowAt(conversions, count);
+    const form = forms.layout.arrow(forms.program, type);
+    const held = input.owned && !form.pointer;
+    tree.usage.invoke(arrowPath(type));
+    const call = invokeCallback(tree, local, held, args, form);
+    const last = rowCount(conversions) === 0 ? "direct" : rowAt(conversions, resultAt);
     const output = forms.program.types.resultType(type);
     const expectedResult = valueType(tree, forms, output);
     if (expectedResult === null) {
@@ -578,5 +586,5 @@ function callback(tree: mut<Tree>, forms: Forms, type: TypeId, input: CallbackIn
         return null;
     }
     const bindings = tree.bindings.run(names);
-    return tree.expressions.add(new Callback(input.source, local, bindings, result, input.owned));
+    return tree.expressions.add(new Callback(input.source, local, bindings, result, held));
 }

@@ -85,7 +85,8 @@ import {
     frameParameter,
     inputsType,
     pointerTo,
-    loopInput,
+    closeLoan,
+    frameInput,
     loopParameter,
     readsLoans,
     storeType,
@@ -255,13 +256,13 @@ function stepping(link: mut<Link>, source: Source, inlined: boolean): Method {
 // def drop(mut self, loop: Self.Executor) raises Failure: the unread answer of an ended task. A producer closes its item at IfReady.
 function dropping(link: mut<Link>, body: uint32, type: TypeId): Method {
     let inputs = new IdList<Parameter>();
-    const demanding = link.layout.selected.driver.executor !== null;
+    const demanding = closeLoan(link, body);
     const loop = frameParameter(link, inputs, demanding);
     const self = framePlace(link, body);
     const base = member(link.tree, self, "base");
     const kept = member(link.tree, base, "value");
     const value = method0(link.tree, kept, "take");
-    const statement = ending(link, type, value, loop);
+    const statement = ending(link, type, value, demanding ? loop : null);
     let inside = new IdList<Statement>();
     inside.append(link.tree.addStatement(statement));
     const again = member(link.tree, base, "value");
@@ -319,8 +320,8 @@ function writeFrame(link: mut<Link>, source: Source, fields: FrameFields, inner:
     const bindingTrait = link.runtime(suspended ? runtimeSuspended : runtimeStepped);
     let trait: ElementTrait | Id<Binding> = bindingTrait;
     if (suspended) {
-        const owner =
-            link.layout.selected.driver.executor === null ? link.plain(intrinsicNoneType) : loopInput(link).type;
+        const loan = closeLoan(link, source.body);
+        const owner = frameInput(link, loan).type;
         const stepInput = source.looped ? owner : link.plain(intrinsicNoneType);
         trait = new ElementTrait(bindingTrait, stepInput, "StepInput", owner);
     }
@@ -399,7 +400,9 @@ function captured(link: Link, source: Source): boolean {
 // request and Start.closed enter the same frame with those inputs.
 function start(link: mut<Link>, source: Source, fields: FrameFields, incoming: mut<Incoming>): Method {
     let parameters = new IdList<Parameter>();
-    const loop = loopParameter(link, parameters);
+    const type = link.layout.result(link.program, source.body);
+    const loan = link.layout.releaseLooped(type);
+    const loop = frameParameter(link, parameters, loan);
     const body = beginFrame(link, source, fields, incoming, loop);
     const address = link.runtimeType(runtimeAddress);
     const routine = new Routine(
@@ -447,7 +450,9 @@ function unopened(link: mut<Link>, source: Source, fields: FrameFields, incoming
     const open = start(link, source, fields, incoming);
     methods.append(link.tree.methods.add(open));
     const unopened = link.runtime(runtimeUnopened);
-    const trait = new ElementTrait(unopened, loopInput(link).type, "Executor", null);
+    const loan = link.layout.releaseLooped(link.names.frames.row(index).result);
+    const input = frameInput(link, loan);
+    const trait = new ElementTrait(unopened, input.type, "Executor", null);
     const shape = new StructForm(
         link.names.frames.origins.reading(body, true),
         link.names.frames.origins.changing(body, true),

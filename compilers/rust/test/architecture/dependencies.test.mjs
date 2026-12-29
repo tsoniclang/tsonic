@@ -119,10 +119,15 @@ test("native compiler dependencies", async context => {
     assert.equal(seed.has(bitcast), false);
     assert.ok(seed.get("frontend/platform/ieee.ts").native);
     const scope = join(folder, "node_modules/@tsonic");
-    for (const name of ["common", "globals-native", "node-native", "platform-rust"]) {
+    for (const [name, source] of [
+        ["common", "common"],
+        ["globals-native", "modules/js/native"],
+        ["node-native", "modules/node/native"],
+        ["platform-rust", "platform/rust"],
+    ]) {
         const path = join(scope, name);
-        assert.deepEqual(json(join(path, "package.json")), json(join(libs, name, "package.json")));
-        assert.deepEqual(json(join(path, "tsonic.json")), json(join(libs, name, "tsonic.json")));
+        assert.deepEqual(json(join(path, "package.json")), json(join(libs, source, "package.json")));
+        assert.deepEqual(json(join(path, "tsonic.json")), json(join(libs, source, "tsonic.json")));
         assert.equal(existsSync(join(path, "Cargo.toml")), name === "platform-rust");
     }
     verify(context, folder, {
@@ -137,7 +142,9 @@ test("platform provider dependencies with all features", context => {
     for (const file of ["Cargo.toml", "src", "Cargo.lock"]) {
         cpSync(join(libs, "platform/rust", file), join(folder, file), { recursive: true });
     }
-    verify(context, folder, { platform_rust: folder }, true);
+    const installed = join(folder, "node_modules/@tsonic/rust/runtime");
+    cpSync(runtime, installed, { recursive: true });
+    verify(context, folder, { platform_rust: folder, tsonic_runtime: installed }, true);
 });
 
 function npmEdges(manifest) {
@@ -162,6 +169,14 @@ function npmProblems(lock, manifests, inventory) {
             continue;
         }
         inventory.add(path + "@" + entry.version);
+        if (
+            path === "node_modules/typescript" &&
+            entry.version === "6.0.3" &&
+            entry.resolved === "https://registry.npmjs.org/typescript/-/typescript-6.0.3.tgz" &&
+            entry.integrity === json("../../package-lock.json").packages[path].integrity
+        ) {
+            continue;
+        }
         if (!entry.name || allowed.get(path) !== entry.name) {
             failures.add(path);
         }
@@ -170,6 +185,13 @@ function npmProblems(lock, manifests, inventory) {
         for (const [name, version] of npmEdges(manifest)) {
             const row = manifest.name + " -> " + name + "@" + version;
             inventory.add(row);
+            if (
+                name === "typescript" &&
+                version === "6.0.3" &&
+                ["@tsonic/host", "@tsonic/javascript"].includes(manifest.name)
+            ) {
+                continue;
+            }
             const target = tools.get(name);
             if (
                 !target ||

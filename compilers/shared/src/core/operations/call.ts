@@ -1,3 +1,4 @@
+import { OperatorBound } from "../../types/formation/bounds.js";
 import {
     storageEnd,
     storageTransfer,
@@ -100,7 +101,7 @@ export class EvaluationTarget implements ImplicitlyCopyable {
 
 // Only templates contain an open target. `instances` replaces it. That of `code` also stands in a body that runs while the
 // compiler runs, because no function is made there.
-export type OpenTarget = RequirementTarget | EvaluationTarget | CopyTarget;
+export type OpenTarget = OperatorBound | RequirementTarget | EvaluationTarget | CopyTarget;
 export type Target = InstanceId | ExternalId | SlotTarget | ValueTarget | MachineTarget | OpenTarget;
 
 // What an instance or an answer still has to decide about the call: its target, or the function that its value is known to be.

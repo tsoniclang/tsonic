@@ -45,7 +45,7 @@ After recursive lists and maps in slice 4, handle erased
 captures, interface boxes and finally shared payloads in slice 5.
 All must use bounded stack space across a mixed chain.
 
-Freeze current results first. Follow [part 10](../design/lld/10-target-access.md)
+Freeze current results first. Follow [part 10](../design/hld/10-target-access.md)
 as shared contracts arrive. The first common test round includes the paired cost suite in part 8,
 all closed synchronous cases and the new target features. Report an unfinished
 cost case with the compiler diagnostic. Inline storage follows the closed byte limit in part 2.
@@ -88,7 +88,7 @@ installed editor setup remains in slice 10.
 | 10. Installation and libraries | Platform archives and launchers, npm libraries with native project references, reference inventory, local service fixtures and common clients. Start with portable modules, then stateful providers and full projects. | A clean install and standalone compiler on both hosts, real NativeAOT clients, matching signatures, documented platform limitations and complete evidence for each supported module. |
 | 11. Release comparison | Rebuild changed projects, replay unchanged evidence with the input conditions of part 8, compare documentation and package contents. | No temporary refusal or unaccounted case. Record all diagnostics, manual checks, platform gaps and costs before any release decision. |
 
-Use `npm test` as the future local entry for the checks in [part 8](../design/lld/08-tests.md).
+Use `npm test` as the future local entry for the checks in [part 8](../design/hld/08-tests.md).
 Keep ordinary package commands usable outside the repository. The SDK
 owns native publish. Check release archive and application contents
 independently. A compiler that can compile its own sources can still
@@ -162,7 +162,7 @@ The easy subsets above are the only exceptions.
 
 ## 5. Test assignments
 
-The filenames below refer to [part 8 §1](../design/lld/08-tests.md).
+The filenames below refer to [part 8 §1](../design/hld/08-tests.md).
 Each label covers the whole listed group unless narrowed explicitly.
 
 | Group | Easy after a reviewed model | Hard |

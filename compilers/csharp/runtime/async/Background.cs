@@ -48,8 +48,7 @@ internal sealed class Root(Func<Wake, bool?> poll, Action close)
         try { admit(this, independent); }
         catch
         {
-            try { End(); }
-            catch (Fault) { /* Admission failed first. */ }
+            End();
             throw;
         }
     }
@@ -62,6 +61,12 @@ internal sealed class Root(Func<Wake, bool?> poll, Action close)
     }
 
     internal bool? Poll() => ended ? true : poll(Wake);
+
+    internal Binding TakeStop()
+    {
+        cancel = null;
+        return stop.Take();
+    }
 
     internal void Stop()
     {

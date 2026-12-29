@@ -216,23 +216,23 @@ function argumentsOf(
         }
         const key = program.requirementAt(code.body.slot(receiver).type, target.position);
         if (frame.layout.requirementExecutor(key)) {
-            callerArgument(tree, args);
+            callerArgument(tree, args, false);
         }
     }
     if (is<Id<InstanceKey>>(target) && bodyExecutor(selected, selected.bodies.instance(target))) {
-        callerArgument(tree, args);
+        callerArgument(tree, args, waits && !program.instance(target).form.yields);
     }
     if (is<ValueTarget>(target)) {
         const value = callableType(program, code, target.callee);
         if (value !== null && valueExecutor(selected, value)) {
-            callerArgument(tree, args);
+            callerArgument(tree, args, false);
         }
     }
     if (is<Id<ExternalKey>>(target) && externalExecutor(program, target)) {
         if (selected.driver.executor === null) {
             return null;
         }
-        callerArgument(tree, args);
+        callerArgument(tree, args, false);
     }
     return move(args);
 }
