@@ -44,6 +44,7 @@ export const convertNothing: uint32 = 0;
 export const convertInt: uint32 = 1;
 export const convertUInt: uint32 = 2;
 export const convertStringSpan: uint32 = 3;
+export const convertTransfer: uint32 = 4;
 
 // The name that a caller writes is the type of Mojo, or empty.
 export function conversionOf(name: string): uint32 {
@@ -58,6 +59,9 @@ export function conversionOf(name: string): uint32 {
     }
     if (name === "StringSpan") {
         return convertStringSpan;
+    }
+    if (name === "Transfer") {
+        return convertTransfer;
     }
     throw new Error("Unknown conversion");
 }
