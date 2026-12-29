@@ -570,10 +570,20 @@ export function inserted(fault: uint32): boolean {
     return validPoints(verified);
 }
 
-function observedFacts(id: OperationId, place: PlaceId): Facts {
+function observedFacts(id: OperationId, place: PlaceId, observed: SlotId | null): Facts {
     let facts = new Facts(neverFails);
     for (let i: uint32 = 0; i < id.position; i += 1) {
-        reached(facts, new IdList<Use>());
+        let values = new IdList<Use>();
+        if (observed !== null && i + 1 === id.position) {
+            const target = new UseDetails(
+                place,
+                ownedPassing,
+                new Run<Support, VerifiedPool>(0, 0),
+                new Run<Start, VerifiedPool>(0, 0),
+            );
+            values.append(facts.uses.add(new Use(new Id<OperationRow>(i), 0, useTake, observed, target)));
+        }
+        reached(facts, values);
     }
     const details = new UseDetails(
         new None(),
@@ -624,14 +634,14 @@ export function decisionInput(fault: uint32): boolean {
     builder.endStatement(yes, new Sequence(owner, createList<StatementRef>(), first, last));
     const empty = builder.rows.block(new IdList<OperationRow>());
     const id = builder.append(ops, site, new Choose(test, empty, empty), decision);
-    const input = new Child(value, ownedPassing, decision, decision);
+    const input = new Child(value, ownedPassing, fault === 4 ? decision : install, decision);
     builder.endStatement(branch, new Branch<Child>(input, yes, null));
     let children = createList<StatementRef>();
     appendRow(children, branch);
     const end = builder.point(new Complete());
     builder.endStatement(root, new Sequence(owner, move(children), enter, end));
     const block = builder.rows.block(ops);
-    const verified = new Verified(move(builder).finish(block, null), observedFacts(id, test));
+    const verified = new Verified(move(builder).finish(block, null), observedFacts(id, test, observed));
     return validPoints(verified);
 }
 
@@ -770,7 +780,7 @@ export function coalesced(fault: uint32): boolean {
     const owner = builder.scopeRef(scope);
     builder.endStatement(root, new Sequence(owner, move(children), enter, end));
     const block = builder.rows.block(ops);
-    const verified = new Verified(move(builder).finish(block, null), observedFacts(id, test));
+    const verified = new Verified(move(builder).finish(block, null), observedFacts(id, test, null));
     return validPoints(verified);
 }
 
@@ -816,7 +826,7 @@ export function oldValue(fault: uint32): boolean {
     builder.endStatement(root, new Sequence(owner, move(children), enter, end));
     const block = builder.rows.block(ops);
     const used = fault === 3 ? operand : from;
-    let facts = observedFacts(id, used);
+    let facts = observedFacts(id, used, null);
     const details = new UseDetails(
         new None(),
         readPassing,
