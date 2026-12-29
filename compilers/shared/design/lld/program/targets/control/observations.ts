@@ -214,8 +214,6 @@ export class Observations {
      * preserves its acquisition for later reads. For a cursor traversal the
      * same acquisition rule saves the iterator result in the binding
      * borrowed by each advance, separately from its iterable backing.
-     * Delegating an offer traverses its input. Keep that acquired source
-     * in the home actually used for advancement and closing.
      * Name the acquired source in Use.save for every owned traversal,
      * including a fresh producer, an owned list and a binding reused
      * directly. Preserve an already held owner in place without a

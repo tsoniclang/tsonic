@@ -37,8 +37,8 @@ export class SignalOwners {
      * The empty back edge has no work and cannot replace either exit.
      * A protected statement completes at Protected.after. Its enter
      * point starts the body and cannot also signal normal resumption.
-     * An empty delegation step resumes the offer independently of the next
-     * request. Refuse ambiguous owners and observable work on ProofOnly.
+     * Resume an offer in the body before completing its traversal round.
+     * Refuse ambiguous owners and observable work on ProofOnly.
      * Before resolving a scope exit, refuse a private loan with actions
      * or flag changes of its own. Use the same Actions and Flags that
      * supply the selected continuation.

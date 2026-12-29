@@ -4,12 +4,13 @@
  */
 
 import type { Child, Pause } from "../../core/bodies/links.js";
-import type { Point } from "../../core/bodies/structure.js";
+import type { Protocol } from "../../core/bodies/statements.js";
+import type { BindingRef, Point } from "../../core/bodies/structure.js";
 import { design } from "../../design.js";
 import type { ScopeId } from "../../core/storage/marks.js";
 import { Origin } from "../../core/storage/origin.js";
 import type { SlotId } from "../../core/storage/slot.js";
-import { type ImplicitlyCopyable, type mut } from "../../platform/core.js";
+import { type ImplicitlyCopyable, type mut, type owned } from "../../platform/core.js";
 import type { NodeId } from "../../syntax/nodes/node.js";
 import { type TypeId } from "../../types/rows/type-rows.js";
 import type { TypedRows } from "../../typing/rows/body.js";
@@ -77,17 +78,27 @@ export class Walk implements ImplicitlyCopyable {
     }
 
     /** [lld]
-     * Attach the body, the two jump destinations and any actual close child.
+     * Attach the single body, the two jump destinations and the supplied
+     * delivery to the acquired source. Use this same completion for the
+     * ordinary traversal and the synthesized offer body of yield*.
      * Keep normal exhaustion separate from failure, break and producer close.
      */
-    close(frame: mut<Frame>): void {
+    close(frame: mut<Frame>, protocol: owned<Protocol<Child>>, item: BindingRef, deliver: Point): void {
         design();
     }
 }
 
 /** [lld]
- * Keep the delegated producer and the transfer of each offered value.
- * Record the request and suspension before entering the next iteration.
+ * Lower yield* once as a Producer Traversal whose body is an ordinary
+ * Offer of the delivered item. Use the existing Walk and the source site
+ * of the delegation. Acquire the producer once. Each successful request
+ * initializes one round binding. Transfer its value with the checked
+ * access and offer it once. End the round before the next request.
+ * Keep any asynchronous request suspension separate from the offer.
+ * Exhaustion leaves the traversal. A failed request can reach a handler
+ * enclosing the yield. Closing a suspended offer follows its closed
+ * departure, including the producer end and its failure successor,
+ * bypassing that handler. Retain no separate delegation protocol.
  */
 export function relay(frame: mut<Frame>, rows: TypedRows, node: NodeId, action: Relaying): void {
     design();
