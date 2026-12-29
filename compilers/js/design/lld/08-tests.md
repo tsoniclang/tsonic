@@ -9,6 +9,11 @@ checks printed diagnostics as well as codes on this target.
 
 Keep tests under their subject. Group generated code under `output/` and complete clients under `programs/`. Builders belong in `support/`. Test selected roots under `selection/` and installation under `command/`. The inventory includes command inputs, client files, fixtures and whole programs. Project names omit `.json` under `test/programs/corpus`. Check every example recursively. Resolve imports in generated cases and workers relative to their temporary project. Test imports use this tree.
 
+Single-source tests write native facts on the declarations before checking.
+Use the shared executor and frame fixtures for emitted library roots. Exercise
+reference counts, mutex guards and atomics with the installed common library.
+Check observable cleanup order, including the last failure on each path.
+
 | File | Owns | Excludes |
 | --- | --- | --- |
 | test/architecture/structure.test.mjs | folders, imports, sizes, and the files of the designs | |
