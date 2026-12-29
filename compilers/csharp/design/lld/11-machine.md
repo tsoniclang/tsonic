@@ -109,8 +109,9 @@ must admit every operation required of it. CLR lists admit neither
 observable element ends nor loans of a slot. Carry the checked list or
 slice action through storage selection to the indexed printer. Retain
 the existing transfer, optional arm and discarded result decisions
-at the call. Use the checked replacement view on the old value after
-exchange. A Through bound and a two-result Split stay separate.
+at the call. Replace returns the entire previous value in its declared storage type.
+The checked view describes the old value only. Preserve its tag until a
+checked projection reads the payload. A Through bound and a two-result Split stay separate.
 
 | member | source | usual C# | when | other form | reason |
 |---|---|---|---|---|---|
