@@ -369,6 +369,7 @@ function storageFacts(
         const slot = new Id<Slot>(i);
         const node = selected.loans.nodes.slot(number, slot);
         let state = new State();
+        state.conditional = code.conditionalAtFinalizer(slot);
         state.written = selected.loans.changed(node) || selected.loans.replaced(node);
         appendRow(states, move(state));
     }

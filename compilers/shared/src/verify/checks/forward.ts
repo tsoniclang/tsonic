@@ -901,7 +901,7 @@ export class Forward<K, V> {
         const active = wait.departing;
         rowAt(frame.states, wait.state).apply(this.facts);
         rule.record(wait.recording);
-        if (active.edge !== null && !rule.arrive(this.facts, frame.operation, active, reports)) {
+        if (!rule.arrive(this.facts, frame.operation, active, reports)) {
             return false;
         }
         const ordinal: uint32 = frame.protect.handler === null ? 1 : 2;
