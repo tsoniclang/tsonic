@@ -52,102 +52,98 @@ test("part 24 accepts only installed native files for static relative dependenci
     assert.throws(() => read('require("../source.rs");'), /unresolved dependency/);
 });
 
-test("part 24 permits reading the shared answers and writing target-owned data", () => {
+test("a writer can query one selection and use the four reads of its selected body", () => {
     check(`
-        import { Id } from "@base/identity/id";
-        import type { Verified as Checked, Verified } from "@core/bodies/verified";
-        import type { OperationRow } from "@core/operations/operation";
-        import type { TypeId } from "@types/rows/type-rows";
-        import type { Program } from "@program/rows/program";
-        import type { SlotAccess } from "@program/reads/slot-access";
-        import type { Supply } from "@program/targets/supply";
-        import type { LoanFlow } from "@program/loans/flow";
-        import { identifierStart } from "@syntax/tokens/characters";
-        export function read(body: Checked, p: Program, t: TypeId, links: Supply, slots: SlotAccess, flow: LoanFlow) {
+        import { Host } from "@program/targets/control/bodies";
+        import type { Selection } from "@program/targets/control/select";
+        import type { BindingRef, ExpressionRef } from "@core/bodies/structure";
+        function read(selection: Selection, binding: BindingRef, expression: ExpressionRef, retained) {
             const local = { rows: 0 };
             local.rows += 1;
-            return body.reached(new Id<OperationRow>(0)) && p.copies(t) && !links.repeated(0) && identifierStart(65);
+            const body = selection.body(0, new Host());
+            const statement = body.statement(body.root);
+            const value = body.expression(expression);
+            const storage = body.binding(binding).storage;
+            return [body.cleanup(retained), statement.events, value.kind, storage.requiresBacking, storage.list];
         }
     `);
 });
 
-test("the writer asks the selection about calls and release work without reading the underlying tables", () => {
+test("selection answers calls and release work without a second derivation", () => {
     const reader = `
-        import type { Selection } from "@program/targets/selection/selection";
+        import type { Selection } from "@program/targets/control/select";
         import type { TypeId } from "@types/rows/type-rows";
-        function use(s: Selection, t: TypeId) { return s.indirectCaller(0) && s.endWork(t); }
+        function use(s: Selection, t: TypeId) { return s.facts.indirectCaller(0) && s.facts.endWork(t); }
     `;
     check(reader);
-    assert.throws(() => check(reader.replace("s.endWork(t)", "s.ends.visible(t)")), /SelectedEnds.visible/);
-    assert.throws(() => check(reader.replace("s.indirectCaller(0)", "s.dispatch.source(0)")), /Dispatch.source/);
-});
-
-test("a body supplies rows only to the checked operand reader", () => {
-    const reader = `
-        import type { Body } from "@core/bodies/body";
-        import { argument as input } from "@program/rows/function-source";
-        function use(body: Body, call) { return input(body.rows, call, 0); }
-    `;
-    check(reader);
-    assert.throws(() => check(reader.replace("input(body.rows, call, 0)", "body.rows")), /Body.rows/);
+    assert.throws(() => check(reader.replace("s.facts.endWork(t)", "s.facts.ends.spread(t)")), /SelectedEnds.spread/);
     assert.throws(
-        () =>
-            check(
-                reader.replace("input(body.rows", "argument(body.rows") +
-                    "function argument(rows, call, slot) { return rows; }",
-            ),
-        /Body.rows/,
+        () => check(reader.replace("s.facts.indirectCaller(0)", "s.facts.dispatch.source(0)")),
+        /Dispatch.source/,
     );
 });
 
-test("a writer can read the selected job target and cannot change it", () => {
-    const reader = `
-        import type { DemandIndex } from "@program/rows/demand";
-        import type { Call } from "@core/operations/call";
-        import type { OperationId } from "@core/operations/operation";
-        function selected(index: DemandIndex, id: OperationId, call: Call) {
-            return index.target(0, id, call);
-        }
-    `;
-    check(reader);
-    check(reader.replace("index.target", "index.call"));
-    assert.throws(() => check(reader.replace("index.target", "index.choose")), /DemandIndex.choose/);
+test("even a declared operand reader cannot receive a private body", () => {
+    for (const path of [
+        "core/bodies/body",
+        "program/rows/function-source",
+        "program/rows/operands",
+        "program/reads/slot-access",
+    ]) {
+        assert.throws(() => check('import { argument as input } from "@' + path + '";'), /unlisted/);
+    }
+    const reader =
+        'import type {Program} from "@program/rows/program"; function f(p:Program,id){return p.instance(id).code;}';
+    assert.throws(() => check(reader), /Instance.code/);
+    assert.throws(() => check(reader.replace("instance", "closure")), /Closure.code/);
 });
 
-test("the writer reads selected invocations and job sources through their public owners", () => {
+test("an invocation supplies the chosen target and task obligations without proof positions", () => {
     const reader = `
-        import type { Supplier } from "@program/targets/suppliers";
-        import type { Reached } from "@program/targets/callers";
-        import type { CallbackExecutor } from "@source/facts";
-        import { cloneOf, validMachineShape, validWord } from "@core/operations/machine";
-        function read(job: Supplier, uses: Reached, mode: CallbackExecutor, type, id) {
-            return [job.source, job.value, job.operation, job.body, job.position,
-                uses.any(), uses.body(0), uses.release(type), uses.value(type), uses.requirement(id), mode.fresh];
-        }
+        import type {Invocation} from "@program/targets/control/bodies";
+        function read(call:Invocation){return [call.target,call.requiresExecutor,call.retainsTask,call.suppliers];}
     `;
     check(reader);
-    assert.throws(() => check(reader.replace("job.source", "job.source = id")), /write to Supplier.source/);
-    assert.throws(() => check(reader.replace("uses.value(type)", "uses.marks")), /unlisted member Reached.marks/);
+    assert.throws(
+        () => check(reader.replace("call.target", "call.target = call.target")),
+        /write to Invocation.target/,
+    );
+    assert.throws(() => check(reader.replace("call.target", "call.operation")), /Invocation.operation/);
+});
+
+test("a writer reads supplier identities and both executor obligations at the use", () => {
+    const reader = `
+      import type {CallbackSupplier} from "@program/targets/control/bodies";
+      import type {CallbackExecutor} from "@source/facts";
+      import {cloneOf, validMachineShape, validWord} from "@core/operations/machine";
+      function read(job:CallbackSupplier,mode:CallbackExecutor){
+          return [job.invocation,job.callExecutor,job.endExecutor,mode.fresh];
+      }
+    `;
+    check(reader);
+    assert.throws(
+        () => check(reader.replace("job.invocation", "job.invocation = 0")),
+        /write to CallbackSupplier.invocation/,
+    );
+    assert.throws(() => check(reader.replace("job.invocation", "job.operation")), /CallbackSupplier.operation/);
     assert.throws(() => check(reader.replace("mode.fresh", "mode.fresh = false")), /write to CallbackExecutor.fresh/);
-    assert.throws(() => check(reader.replace("targets/suppliers", "targets/selection/jobs")), /selection\/jobs/);
+    assert.throws(() => check(reader.replace("targets/control/bodies", "targets/selection/jobs")), /selection\/jobs/);
 });
 
 test("the writer reads provider bounds, exact suppliers and closed placement without constructing compiler facts", () => {
     const reader = `
         import type { Program } from "@program/rows/program";
-        import type { Selection } from "@program/targets/selection/selection";
-        import { Suppliers } from "@program/targets/suppliers";
+        import type { Selection } from "@program/targets/control/select";
+        import type { Invocation } from "@program/targets/control/bodies";
         import { boundReceiver, type ParameterRule } from "@source/external";
         import type { TypeId } from "@types/rows/type-rows";
-        import type { SlotId } from "@core/storage/slot";
         import { PackedProjection, PackedPlacement } from "@core/storage/packed";
-        function use(p: Program, s: Selection, t: TypeId, input: ParameterRule, slot: SlotId) {
-            const jobs = new Suppliers(p, s);
+        function use(p: Program, s: Selection, t: TypeId, input: ParameterRule, call: Invocation) {
             const plan = p.packed(t);
             if (input.bound === null || !input.bound.same(boundReceiver) || plan === null) return false;
             const field = plan.field(0);
             const point = new PackedProjection(plan.alignment(), field.offset);
-            return point.aligned(field.natural) && jobs.carriesJob(0, slot) && jobs.resolve(p, s, 0, slot) !== null;
+            return point.aligned(field.natural) && call.suppliers !== null && s.facts.contents.hasExplicitHook(t);
         }
     `;
     check(reader);
@@ -155,7 +151,7 @@ test("the writer reads provider bounds, exact suppliers and closed placement wit
         () => check(reader.replace("p.packed(t)", "new PackedPlacement(t, 1, 1, 0)")),
         /cannot construct PackedPlacement/,
     );
-    assert.throws(() => check(reader.replace("jobs.resolve", "jobs.table.gather")), /unlisted member Suppliers.table/);
+    assert.throws(() => check(reader.replace("call.suppliers", "call.table")), /Invocation.table/);
 });
 
 test("a foreign callback reads the checked choice of executor", () => {
@@ -194,13 +190,12 @@ test("layout reads closed type arguments, integer spelling and a known external 
         import type { Program } from "@program/rows/program";
         import type { TypeId } from "@types/rows/type-rows";
         import { whole } from "@types/domains/integers";
-        import { externalOfTarget, type ValueTarget } from "@core/operations/call";
-        function layout(p: Program, t: TypeId, call: ValueTarget, bits, domain) {
+        import type { ExternalId } from "@core/storage/key";
+        function layout(p: Program, t: TypeId, id: ExternalId | null, bits, domain) {
             if (p.types.open(t)) return null;
             const storage = p.types.carrier(t);
             if (storage !== null) return storage.element;
             if (p.types.applied(t)) return p.types.argumentCount(t);
-            const id = externalOfTarget(call);
             if (id !== null) return id.position;
             return whole(bits, domain);
         }
@@ -260,16 +255,14 @@ test("a writer can distinguish stored, pending and absent arguments without chan
     }
 });
 
-test("candidate providers may index bodies without writing rows or building slot tables", () => {
-    const reader = `
-        import { BodyList, SlotSpace } from "@program/rows/body-list";
-        import type { Program } from "@program/rows/program";
-        export function candidates(program: Program) {
-            const list = new BodyList(program);
-    `;
-    check(reader + "if (list.count) return list.code(program, 0); }");
-    assert.throws(() => check(reader + "list.count = 0; }"), /write to BodyList.count/);
-    assert.throws(() => check(reader + "return new SlotSpace(program, list); }"), /cannot construct SlotSpace/);
+test("body numbers grant neither proof access nor a second slot space", () => {
+    const imports = 'import type {BodyList} from "@program/rows/body-list";';
+    const reader = imports + "function read(list:BodyList,id){return list.instance(id);}";
+    check(reader);
+    assert.throws(() => check(reader.replace("list.instance(id)", "list.code(id)")), /BodyList.code/);
+    assert.throws(() => check(reader.replace("list.instance(id)", "list.count = 0")), /write to BodyList.count/);
+    assert.throws(() => check(imports + "new BodyList();"), /cannot construct BodyList/);
+    assert.throws(() => check(imports.replace("BodyList", "SlotSpace")), /SlotSpace/);
 });
 
 test("a writer cannot register a second route to a driver or a provider", () => {
@@ -302,8 +295,8 @@ test("part 24 follows type-only imports, relative dependencies and re-exports", 
 
 test("part 24 denies private constructors, table access and changes through aliases", () => {
     const imports =
-        'import { Verified as V } from "@core/bodies/verified"; import type { Program as P } from "@program/rows/program";';
-    assert.throws(() => check(imports + "const A = V; new A();"), /construct.*Verified/);
+        'import { SelectedBody as V } from "@program/targets/control/bodies"; import type { Program as P } from "@program/rows/program";';
+    assert.throws(() => check(imports + "const A = V; new A();"), /construct.*SelectedBody/);
     assert.throws(() => check(imports + "function f(p: P){const q=p; return q.rows;}"), /Program.rows/);
     assert.throws(() => check(imports + "function f(p: P){const { rows } = p; return rows;}"), /Program.rows/);
     assert.throws(() => check(imports + 'function f(p: P){return p["rows"];}'), /Program.rows/);
@@ -311,14 +304,15 @@ test("part 24 denies private constructors, table access and changes through alia
     assert.throws(() => check(imports + "function f(p: P){const v=p.main; if (v) v.position++;}"), /write/);
 });
 
-test("part 24 rejects release-list matching and missing required facts treated as false", () => {
-    const reader = 'import type { Verified } from "@core/bodies/verified"; function read(body: Verified) {';
-    assert.throws(() => check(reader + "return body.state;}"), /Verified.state/);
-    assert.throws(() => check(reader + "return body.project;}"), /Verified.project/);
-    assert.throws(() => check(reader + "return body.facts.lists.at(0) === body.facts.lists.at(1);}"), /Verified.facts/);
-    assert.throws(() => check(reader + "const selected = body.reached(0); return selected ?? false;}"), /required/);
-    assert.throws(() => check(reader + "return body?.reached(0) || false;}"), /required/);
-    check(reader + "const flag = local(); return flag ?? false;} function local(){return true;}");
+test("a writer cannot recover proof tables or default missing answers to false", () => {
+    const reader =
+        'import type {SelectedBody} from "@program/targets/control/bodies";function read(body:SelectedBody){';
+    for (const key of ["state", "project", "facts", "rows", "operations", "slots"]) {
+        assert.throws(() => check(reader + "return body." + key + ";}"), new RegExp("SelectedBody[.]" + key));
+    }
+    assert.throws(() => check(reader + "const flag=body.canSuspend;return flag ?? false;}"), /required/);
+    assert.throws(() => check(reader + "return body?.canSuspend || false;}"), /required/);
+    check(reader + "const flag=local();return flag ?? false;}function local(){return true;}");
 });
 
 test("part 24 follows Tsonic type guards and keeps forbidden fields hidden after narrowing", () => {
@@ -401,42 +395,29 @@ test("part 24 resolves shared command paths and distinguishes command inputs fro
     assert.throws(() => check('import { allow } from "@command/project/answer";'), /answer.allow/);
 });
 
-test("part 24 exposes the variants of departures and deliveries without their constructors", () => {
-    const reads = `
-        import { Normal, Returning, Raising, Breaking, Continuing, ClosingBody, Void, Value,
-            type BlockId } from "@core/bodies/ways";
-        import { First, Next, Completed, LoopBody, LoopStep, AfterLoop, Handler, Finalizer, Paused, ResumeWaiting, Caller,
-            CallerError, Closer, Stop, type Site, frameValue, frameError, frameRequest, frameExhausted, FirstStore, Conditional,
-            Occupied, ifReady } from "@core/bodies/release";
-        import type { Program } from "@program/rows/program";
-        function first(p: Program, v: Verified) {
-            const body = v.body;
-            const op = body.row(body.operation(body.root, 0));
-            const entry = p.entry(0);
-            return v.start(v.at(v.boundaries(body.rootScope), 0));
-        }
+test("a writer reads published departures and deliveries without constructing them", () => {
+    const reader = `
+        import { Normal, ReturnResult, Raise, BreakTo, ContinueAt, Closing, CatchAt, FinalizeAt, Finish,
+            ValueDelivery, ErrorDelivery, RequestDelivery, ExhaustedDelivery, type Departure } from "@program/targets/control/events";
+        function first(exit: Departure){return [exit.pending.reason,exit.arrival,exit.continuation,exit.entry];}
     `;
-    check(reads);
-    assert.throws(() => check(reads + "new Normal();"), /cannot construct Normal/);
+    check(reader);
+    assert.throws(() => check(reader + "new Normal();"), /cannot construct Normal/);
+    assert.throws(() => check(reader.replace("exit.pending.reason", "exit.pending.source")), /Pending.source/);
 });
 
-test("targets enumerate operations and read uses without deriving flow from lexical order", () => {
-    const imports = 'import { Outline } from "@program/rows/outline";';
-    check(imports + "function f(o: Outline) { return o.count(); }");
-    for (const name of ["following", "finalized"]) {
-        assert.throws(() => check(imports + "function f(o: Outline) { return o." + name + "; }"), /Outline\./);
-    }
-    for (const name of ["Inputs", "SlotInput", "InputRun", "OperationInputs"]) {
-        assert.throws(() => check("import { " + name + ' } from "@core/bodies/inputs";'), /inputs/);
+test("the writer cannot enumerate proof operations or infer flow from their order", () => {
+    for (const path of ["program/rows/outline", "program/rows/order", "core/bodies/inputs", "core/bodies/walk"]) {
+        assert.throws(() => check('import { following } from "@' + path + '";'), /unlisted/);
     }
 });
 
 test("implicit core narrows the receiver on the surviving branch", () => {
     check(`
-        import { FieldStep, type Step } from "@core/storage/place";
-        function index(step: borrow<Step>): uint32 | null {
-            if (!is<FieldStep>(step)) return null;
-            return step.position;
+        import { FieldPath, type Component } from "@program/targets/control/events";
+        function index(step: borrow<Component>): uint32 | null {
+            if (!is<FieldPath>(step)) return null;
+            return step.index;
         }
     `);
 });
@@ -444,24 +425,24 @@ test("implicit core narrows the receiver on the surviving branch", () => {
 test("structurally similar shared variants keep distinct identities across successive tests", () => {
     const reads = `
         import { is } from "@platform/core";
-        import { type Exit, BreakExit, ContinueExit } from "@core/operations/control";
+        import { type Reason, BreakTo, ContinueAt } from "@program/targets/control/events";
         import { type Constant, ScalarConstant, AbsentConstant } from "@core/storage/constant";
-        import { type Compute, Not, Convert } from "@core/operations/compute";
-        function loop(exit: Exit) {
-            if (is<BreakExit>(exit)) return exit.loop;
-            if (is<ContinueExit>(exit)) return exit.loop;
+        import { Negate, Cast } from "@core/bodies/expressions";
+        function loop(exit: Reason) {
+            if (is<BreakTo>(exit)) return exit.loop;
+            if (is<ContinueAt>(exit)) return exit.loop;
         }
         function type(c: Constant) {
             if (is<ScalarConstant>(c)) return c.type;
             if (is<AbsentConstant>(c)) return c.type;
         }
-        function input(op: Compute) {
-            if (is<Not>(op)) return op.operand;
-            if (is<Convert>(op)) return op.operand;
+        function input(op: Negate<number> | Cast<number>) {
+            if (is<Negate<number>>(op)) return op.value;
+            if (is<Cast<number>>(op)) return op.value;
         }
     `;
     check(reads);
-    assert.throws(() => check(reads.replace("return exit.loop;", "return exit.error;")), /BreakExit.error/);
+    assert.throws(() => check(reads.replace("return exit.loop;", "return exit.error;")), /BreakTo.error/);
 });
 
 test("the target may report a shared refusal without changing any of its fields", () => {
@@ -493,39 +474,38 @@ test("the target may initialize a fresh refusal but cannot overwrite shared inpu
     }
 });
 
-test("part 24 permits querying operand slots without constructing new uses", () => {
-    check(`
-        import type { Verified, Use } from "@core/bodies/verified";
-        import { base, whole } from "@program/reads/slot-access";
-        function input(code: Verified, use: Use) {
-            return whole(code.body, use.subject) ?? base(code.body, use.subject);
-        }
-    `);
-    assert.throws(() => check('import { Use } from "@core/bodies/verified"; new Use();'), /cannot construct Use/);
+test("a use carries the observed place without granting an operand reader", () => {
+    const reader =
+        'import {Use} from "@program/targets/control/events"; function f(use:Use){return [use.place,use.observe,use.access];}';
+    check(reader);
+    assert.throws(() => check(reader + "new Use();"), /cannot construct Use/);
+    assert.throws(() => check(reader.replace("use.place", "use.slot")), /Use.slot/);
 });
 
-test("part 24 permits the selected kernel plan and loan nodes only for reading", () => {
-    const imports = 'import type { Selection, SelectedKernels } from "@program/targets/selection/selection";';
+test("kernel identities are closed and a writer cannot address a loan node", () => {
+    const imports = 'import type {Selection,SelectedKernels} from "@program/targets/control/select";';
+    const reader = body => check(imports + "function read(s:Selection){" + body + "}");
+    reader(
+        "const k=s.facts.kernels;return [k.hosts,k.devices,k.launches,k.hostNumber(0),k.hostInstance(0),k.deviceNumber(0)];",
+    );
     check(
         imports +
             `
-        function launch(k: SelectedKernels) { return [k.hosts, k.devices, k.launches]; }
-        function leaves(s: Selection, p, b, id) {
-            const nodes = s.loans.nodes;
-            return [s.kernels.hosts, nodes.count(), nodes.outside, nodes.slots.result(p, s.bodies, b),
-                nodes.field(id), nodes.constant(id)];
+        import type {DeviceEnvironment,DeviceCapture,DeviceSupplier} from "@program/targets/control/select";
+        function layout(s:Selection,p:DeviceSupplier) {
+            const row:DeviceEnvironment=s.facts.kernels.environments[p.layout];
+            const field:DeviceCapture=row.fields[0];
+            return [row.closure,field.type,field.mode,field.layout,p.invocation];
         }`,
     );
-    const reader = body => check(imports + "function change(s: Selection) { " + body + " }");
-    assert.throws(() => reader("s.kernels.hosts = s.kernels.devices;"), /write to SelectedKernels.hosts/);
-    assert.throws(() => reader("s.loans.nodes.outside = 1;"), /write to LoanNodes.outside/);
-    assert.throws(() => reader("s.loans.nodes.reserve(1);"), /LoanNodes.reserve/);
+    assert.throws(() => reader("return s.facts.kernels.layoutNumber(0);"), /SelectedKernels.layoutNumber/);
+    assert.throws(() => reader("return s.facts.kernels.additionalHosts();"), /SelectedKernels.additionalHosts/);
+    assert.throws(() => reader("s.facts.kernels.hosts=s.facts.kernels.devices;"), /write to SelectedKernels.hosts/);
+    assert.throws(() => reader("return s.facts.loans.nodes;"), /LoanFlow.nodes/);
+    assert.throws(() => reader("s.facts.kernels.includeDevice(1);"), /SelectedKernels.includeDevice/);
     assert.throws(() => check(imports + "new SelectedKernels();"), /construct.*SelectedKernels/);
-    assert.throws(
-        () => check('import { collectDemand } from "@program/targets/selection/demand";'),
-        /selection\/demand/,
-    );
-    assert.throws(() => check('import { LoanNodes } from "@program/loans/nodes";'), /LoanNodes/);
+    assert.throws(() => check('import {collectDemand} from "@program/targets/selection/demand";'), /selection\/demand/);
+    assert.throws(() => check('import {LoanNodes} from "@program/loans/nodes";'), /LoanNodes/);
 });
 
 test("reader and output utilities belong to the target command alone", () => {
@@ -578,7 +558,7 @@ test("a writer uses the native slot convention through its receiver and key quer
 
 test("part 24 exposes the checked origin of each entry for reading only", () => {
     const imports =
-        'import type { Program } from "@program/rows/program"; import type { Entry } from "@program/targets/selection/selection";';
+        'import type { Program } from "@program/rows/program"; import type { Entry } from "@program/targets/control/select";';
     check(imports + "function read(p: Program, e: Entry) {return [p.site(e.origin), p.site(p.entry(0).origin)];}");
     assert.throws(
         () => check(imports + "function write(p: Program, e: Entry) {e.origin = p.entry(0).origin;}"),
@@ -588,61 +568,69 @@ test("part 24 exposes the checked origin of each entry for reading only", () => 
 
 test("a writer reads the source coordinates and selected report without changing either", () => {
     const imports =
-        'import type { SourceSite } from "@program/targets/refusal"; import type { Selection } from "@program/targets/selection/selection";';
+        'import type { SourceSite } from "@program/targets/refusal"; import type { Selection } from "@program/targets/control/select";';
     check(
         imports +
-            "function read(s: SourceSite, t: Selection) { return [s.source, s.instance, s.start, t.driver.report]; }",
+            "function read(s: SourceSite, t: Selection) { return [s.source, s.instance, s.start, t.facts.driver.report]; }",
     );
     assert.throws(() => check(imports + "function write(s: SourceSite) { s.start = 0; }"), /write/);
-    assert.throws(() => check(imports + "function write(t: Selection) { t.driver.report = null; }"), /write/);
+    assert.throws(() => check(imports + "function write(t: Selection) { t.facts.driver.report = null; }"), /write/);
 });
 
 test("a target reads the selected duty without recomputing it from shared seeds", () => {
     const imports =
-        'import type { Selection } from "@program/targets/selection/selection"; import type { TypeId } from "@types/rows/type-rows";';
-    check(imports + "function read(s: Selection, t: TypeId) {return s.hasDuty(t);}");
+        'import type { Selection } from "@program/targets/control/select"; import type { TypeId } from "@types/rows/type-rows";';
+    check(imports + "function read(s: Selection, t: TypeId) {return s.facts.hasDuty(t);}");
     assert.throws(
-        () => check(imports + "function f(s: Selection, t: TypeId) {return s.contents.directDuty(t);}"),
+        () => check(imports + "function f(s: Selection, t: TypeId) {return s.facts.contents.directDuty(t);}"),
         /directDuty/,
     );
-    assert.throws(() => check(imports + "function f(s: Selection) {return s.index.ownsDelivery;}"), /ownsDelivery/);
+    assert.throws(
+        () => check(imports + "function f(s: Selection) {return s.facts.index.target;}"),
+        /DemandIndex.target/,
+    );
 });
 
-test("a target can reuse the outline of the contained loop only for reading", () => {
-    const imports =
-        'import type { Frames } from "@program/targets/control/frames"; import type { Stays } from "@program/targets/control/stays"; import type { OperationId } from "@core/operations/operation";';
-    check(imports + "function read(f: Frames, call: OperationId) { return f.traversal(0, call, false); }");
-    check(
-        imports +
-            "function round(f: Frames, loop: OperationId) { return f.walk(0, loop, true) && f.relay(0, loop) !== null; }",
-    );
-    check(
-        imports + "function under(s: Stays, loop: OperationId, id: OperationId) {return s.outline.contains(loop, id);}",
-    );
-    assert.throws(() => check(imports + "function f(s: Stays) {s.outline = s.outline;}"), /write/);
+test("the binding exposes list requirements independently of lasting backing", () => {
+    const reader = `
+      import type {Binding} from "@program/targets/control/bodies";
+      import type {TypeContents} from "@program/types/type-contents";
+      function read(b:Binding, contents: TypeContents){
+          const storage=b.storage;
+          const needs=storage.list;
+          if(needs===null)return storage.requiresBacking;
+          return [needs.lengthChange,needs.capacity,needs.readInput,needs.removal,needs.readProjection,
+            needs.changeProjection,contents.hasExplicitHook(b.type),contents.hasRestrictedField(b.type)];
+      }
+    `;
+    check(reader);
+    assert.throws(() => check(reader.replace("needs.readInput", "needs.group")), /StorageNeeds.group/);
+    assert.throws(() => check(reader.replace("storage.requiresBacking", "storage.requiresBacking=false")), /write/);
+    assert.throws(() => check(reader.replace("contents.hasExplicitHook", "contents.owned")), /TypeContents.owned/);
+    assert.throws(() => check('import {storage} from "@program/targets/selection/storage";'), /unlisted/);
 });
 
 test("targets read outside crossings from the selection and cannot construct another analysis", () => {
     const imports = `
-        import type { Selection } from "@program/targets/selection/selection";
+        import type { Selection } from "@program/targets/control/select";
         import type { Program } from "@program/rows/program";
         import type { TypeId } from "@types/rows/type-rows";
         import { Outside as Boundary } from "@program/types/outside";
     `;
     check(
         imports +
-            "function read(s: Selection, t: TypeId) { const b: Boundary = s.outside; return b.gives(t) || b.crosses(t); }",
+            "function read(s: Selection, t: TypeId) { const b: Boundary = s.facts.outside; return b.gives(t) || b.crosses(t); }",
     );
     assert.throws(
         () =>
             check(
                 imports +
-                    "function f(s: Selection, p: Program) { return new Boundary(p, s.bodies, s.contents, s.index); }",
+                    "function f(s: Selection, p: Program) { return new Boundary(p, s.facts.bodies, s.facts.contents, s.facts.index); }",
             ),
         /cannot construct Outside/,
     );
     assert.throws(() => check(imports + "const Make = Boundary; new Make();"), /cannot construct Outside/);
-    assert.throws(() => check(imports + "function f(s: Selection) { s.outside = s.outside; }"), /write/);
+    assert.throws(() => check(imports + "function f(s: Selection) { s.facts.outside = s.facts.outside; }"), /write/);
 });
 
 test("a target can distinguish all checked end kinds but cannot create an answer", () => {
@@ -782,15 +770,13 @@ test("a writer can read the owning action and role but cannot ask a different ca
     const reader = `
         import { roleTaskSuspend, type RuntimeRole } from "@source/facts";
         import { type Carrier, carrierWord } from "@types/rows/carrier";
-        import type { Run, BodyPool } from "@core/storage/run";
-        import type { Taken } from "@core/storage/place";
         import { type MachineTarget, type Atomic, type ListAction, type CompareExchange, type Resize, type ReplaceValue, listPush, successOrder } from "@core/operations/machine";
         function use(target: MachineTarget, atomic: Atomic, list: ListAction, exchange: CompareExchange, resize: Resize,
-                     replacement: ReplaceValue, role: RuntimeRole | null, word: Carrier, inputs: Run<Taken, BodyPool>) {
+                     replacement: ReplaceValue, role: RuntimeRole | null, word: Carrier) {
             const selected = roleTaskSuspend.same(role) && word.kind.same(carrierWord);
             const order = successOrder(exchange);
             const push = listPush.same(list.action);
-            return [exchange.failure, resize.clone, replacement.view, inputs.count, target.type, atomic.action];
+            return [exchange.failure, resize.clone, replacement.view, target.type, atomic.action];
         }
     `;
     check(reader);

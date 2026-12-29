@@ -171,13 +171,13 @@ export class Compare<U> {
     }
 }
 
-/** [lld]
- * Preserve the ordered evaluations before a folded result or the operand
- * that stops evaluation. A never-returning result may stand alone. No
- * later operand or invocation executes in that case.
- */
+/** [lld] Preserve required evaluations at the original operand position. */
 export class Prefix<U> {
-    /** [lld] Earlier ordered uses. Each can fail or incur a duty before the next use. */
+    /** [lld]
+     * Ordered uses, each of which can fail or incur a duty before the next use.
+     * When an operand prevents a call from being reached, Prefix holds the earlier operands
+     * in effects (empty only if the first operand stops) and the stopping operand in result.
+     */
     readonly effects: List<U>;
     /** [lld] Evaluated only on normal completion of the entire prefix. */
     readonly result: origins<U, result>;
