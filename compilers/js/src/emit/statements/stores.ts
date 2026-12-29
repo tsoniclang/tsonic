@@ -52,6 +52,12 @@ export function install(
     const target = content(frame.link.tree, destination);
     const write = frame.link.tree.addExpression(new Assign(target, value.value));
     frame.effect(write);
+    const companion = destination.companion;
+    const key = value.key;
+    if (companion !== null && key !== null) {
+        const installKey = frame.link.tree.addExpression(new Assign(companion, key));
+        frame.effect(installKey);
+    }
     applyChanges(frame, eventAt(source.body, at).changes);
     const items = frame.leave();
     return frame.link.tree.block(items);

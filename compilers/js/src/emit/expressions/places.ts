@@ -28,7 +28,7 @@ export function observe(frame: mut<Frame>, source: Source, use: Use, value: Stor
         return new Stored(address.base, passedKey(frame.link.tree, address));
     }
     const result =
-        value.key === null ? value.value : content(frame.link.tree, new Address(value.value, value.key, null));
+        value.key === null ? value.value : content(frame.link.tree, new Address(value.value, value.key, null, null));
     return new Stored(is<CopyValue>(use.access) ? copied(frame.link, source.layout, type, result) : result, null);
 }
 

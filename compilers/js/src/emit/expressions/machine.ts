@@ -67,7 +67,7 @@ import { arrayKind, instruction } from "./instruction.js";
 
 function load(frame: mut<Frame>, item: Stored): ExpressionId {
     const key = item.key;
-    return key === null ? item.value : content(frame.link.tree, new Address(item.value, key, null));
+    return key === null ? item.value : content(frame.link.tree, new Address(item.value, key, null, null));
 }
 
 function values(frame: mut<Frame>, inputs: List<Stored>): IdList<Expression> {
@@ -309,7 +309,7 @@ export function emitMachine(
         if (key === null) {
             throw new Error("Whole exchange requires a prepared location");
         }
-        const destination = content(frame.link.tree, new Address(place.value, key, null));
+        const destination = content(frame.link.tree, new Address(place.value, key, null, null));
         const before = frame.keep(destination, "previous");
         const replacement = load(frame, rowAt(inputs, 1));
         const write = frame.link.tree.addExpression(new Assign(destination, replacement));

@@ -21,11 +21,13 @@ export class Address implements ImplicitlyCopyable {
     readonly base: ExpressionId;
     readonly key: ExpressionId | null;
     readonly known: string | null;
+    readonly companion: ExpressionId | null;
 
-    constructor(base: ExpressionId, key: ExpressionId | null, known: string | null) {
+    constructor(base: ExpressionId, key: ExpressionId | null, known: string | null, companion: ExpressionId | null) {
         this.base = base;
         this.key = key;
         this.known = known;
+        this.companion = companion;
     }
 }
 
@@ -103,32 +105,31 @@ export function placeAddress(frame: mut<Frame>, source: Source, place: Location)
     const root = place.root;
     let type = is<BindingRef>(root) ? source.body.binding(root).type : source.program.constant(root).type;
     let address = is<BindingRef>(root)
-        ? new Address(frame.homes.base(root), frame.homes.key(root), null)
-        : new Address(frame.link.constant(source.program, root), null, null);
-    let companion: ExpressionId | null = null;
+        ? new Address(frame.homes.base(root), frame.homes.key(root), null, null)
+        : new Address(frame.link.constant(source.program, root), null, null, null);
     for (let i: uint32 = 0; i < rowCount(place.path); i += 1) {
         const part = rowAt(place.path, i);
         const object = content(frame.link.tree, address);
         if (is<FieldPath>(part)) {
             const field = fieldRow(source, type, part.index);
-            companion = fieldKeyed(source, type, part.index)
+            const companion = fieldKeyed(source, type, part.index)
                 ? member(frame.link.tree, object, keyField(source, type, part.index))
                 : null;
-            address = new Address(object, null, field.name);
+            address = new Address(object, null, field.name, companion);
             type = part.type;
         } else if (is<Deref>(part)) {
             type = part.type;
+            const companion = address.companion;
             if (companion !== null) {
-                address = new Address(object, companion, null);
-                companion = null;
+                address = new Address(object, companion, null, null);
             }
         } else if (is<SharedField>(part)) {
             const base = source.layout.shapes.tagged(type) ? member(frame.link.tree, object, "value") : object;
-            address = new Address(base, null, part.name);
+            address = new Address(base, null, part.name, null);
             type = part.type;
         } else if (is<ArmPath>(part)) {
             if (source.layout.shapes.encloses(type, part.type)) {
-                address = new Address(object, null, "value");
+                address = new Address(object, null, "value", null);
             }
             type = part.type;
         } else {
@@ -145,7 +146,7 @@ export function placeAddress(frame: mut<Frame>, source: Source, place: Location)
                 const start = member(frame.link.tree, object, "start");
                 index = binary(frame.link.tree, operatorAdd, start, index);
             }
-            address = new Address(base, index, null);
+            address = new Address(base, index, null, null);
             type = part.type;
         }
     }

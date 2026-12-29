@@ -3,7 +3,7 @@ import { CallSignature } from "@core/storage/signature";
 import { direct } from "../../layout/loans/forms.js";
 import { Lend } from "@program/targets/control/events";
 import { declare } from "../frame/bindings.js";
-import { MachineTarget } from "@core/operations/machine";
+import { MachineTarget, ListAction, listInsert } from "@core/operations/machine";
 import { Id } from "@base/identity/id";
 import type { InstanceKey, ClosureKey } from "@core/storage/key";
 import { kindTask, kindVoid } from "@types/domains/domains";
@@ -167,7 +167,7 @@ export function writeProjection(frame: mut<Frame>, source: Source, id: Expressio
         value = frame.keep(value, null);
         const given = writeUse(frame, source, part.selector);
         let index = load(frame, given);
-        bounds(frame, source, part.bounds);
+        bounds(frame, source, part.bounds, value);
         const shape = source.layout.shapes.at(type);
         if (is<SliceShape>(shape)) {
             const start = member(frame.link.tree, value, "start");
@@ -503,6 +503,16 @@ export function writeCall(
     if (barrier) {
         holdInputs(frame, args, first);
     }
+    if (is<MachineTarget>(target) && is<ListAction>(target.operation) && listInsert.same(target.operation.action)) {
+        const row = source.body.expression(id);
+        const base = load(frame, rowAt(args, 0));
+        for (let i: uint32 = 0; i < rowCount(row.events); i += 1) {
+            const event = rowAt(row.events, i);
+            if (event.reachable && is<BoundCheck>(event.check)) {
+                checkBound(frame, source, event.check, event.site, base);
+            }
+        }
+    }
     handoff(frame, source, node, args);
     const effect = source.program.types.kind(source.body.expression(id).type).same(kindVoid);
     frame.enter();
@@ -621,7 +631,7 @@ function selected(frame: mut<Frame>, source: Source, id: ExpressionRef): Stored 
 }
 
 function load(frame: mut<Frame>, value: Stored): ExpressionId {
-    return value.key === null ? value.value : content(frame.link.tree, new Address(value.value, value.key, null));
+    return value.key === null ? value.value : content(frame.link.tree, new Address(value.value, value.key, null, null));
 }
 
 function held(frame: mut<Frame>, value: Stored): Stored {
@@ -630,11 +640,11 @@ function held(frame: mut<Frame>, value: Stored): Stored {
     return new Stored(base, key === null ? null : frame.keep(key, "key"));
 }
 
-export function bounds(frame: mut<Frame>, source: Source, point: Point): void {
+export function bounds(frame: mut<Frame>, source: Source, point: Point, base: ExpressionId | null): void {
     const event = eventAt(source.body, point);
     const check: borrow<Fault | BoundCheck | null> = event.check;
     if (event.reachable && is<BoundCheck>(check)) {
-        checkBound(frame, source, check, event.site);
+        checkBound(frame, source, check, event.site, base);
     }
 }
 

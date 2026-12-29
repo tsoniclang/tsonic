@@ -1,3 +1,4 @@
+import { keywordThis } from "../tree/literal.js";
 import { kindTask } from "@types/domains/domains";
 import type { InstanceKey } from "@core/storage/key";
 import { Id } from "@base/identity/id";
@@ -176,10 +177,11 @@ export function writeBody(link: mut<Link>, source: Source): Anonymous {
     }
     const form = body.form;
     const plain = is<ConstructorBody>(form) && source.layout.classes.maker(body.signature.result.type) === null;
-    if (plain && is<ConstructorBody>(form)) {
-        const receiver = frame.homes.name(form.receiver);
-        const empty = object(frame.link.tree, new IdList<FieldValue>());
-        frame.statement(new Constant(receiver, empty));
+    if (is<ConstructorBody>(form) && (plain || cell(body.binding(form.receiver)))) {
+        const initial = plain
+            ? object(frame.link.tree, new IdList<FieldValue>())
+            : frame.link.tree.addExpression(keywordThis);
+        declare(frame, source, form.receiver, new Stored(initial, null));
     }
     writeStatement(frame, source, body.root);
     if (plain && is<ConstructorBody>(form)) {

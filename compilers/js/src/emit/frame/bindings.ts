@@ -90,6 +90,7 @@ export class Homes {
                 key = coordinate.key;
             } else if (
                 (is<ConstructorBody>(form) &&
+                    !boxed &&
                     form.receiver.position === i &&
                     source.layout.classes.maker(row.type) !== null) ||
                 (source.layout.classes.method(body.number) &&

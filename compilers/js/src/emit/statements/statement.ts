@@ -214,7 +214,7 @@ export function writeDestructure(frame: mut<Frame>, source: Source, id: Statemen
 export function writePatternCheck(frame: mut<Frame>, source: Source, id: StatementRef, node: PatternCheck<Use>): void {
     const limit = writeUse(frame, source, node.limit);
     frame.effect(limit.value);
-    bounds(frame, source, node.check);
+    bounds(frame, source, node.check, null);
     complete(frame, source, node.check);
     const delivery = node.delivery;
     if (delivery !== null) {
@@ -278,7 +278,7 @@ export function writeSplit(frame: mut<Frame>, source: Source, id: StatementRef, 
     const at = frame.keep(boundary.value, "boundary");
     const type = source.body.expression(node.source.expression).type;
     const whole = new Whole(frame, source, type, base);
-    bounds(frame, source, node.begin);
+    bounds(frame, source, node.begin, base);
     const first = whole.before(frame, at);
     declare(frame, source, node.left, new Stored(first, null));
     complete(frame, source, node.begin);
@@ -593,7 +593,7 @@ function selectedAddress(frame: mut<Frame>, source: Source, use: Use): Address {
     const place: borrow<Location | null> = use.place;
     const selected = writeUse(frame, source, use);
     if (selected.key !== null) {
-        return new Address(selected.value, selected.key, null);
+        return new Address(selected.value, selected.key, null, null);
     }
     if (place === null) {
         throw new Error("Missing assignment location");
