@@ -18,6 +18,13 @@ async function readRules(...groups) {
     return readFileOfCases(pathToFileURL(folder + "/"), "probe");
 }
 
+test("a target reading one corpus file gets the same ambient imports as the shared runner", async () => {
+    const folder = new URL("corpus/", import.meta.url);
+    const rows = await readFileOfCases(folder, "concurrency/waiting/wait-and-close");
+    const row = rows.find(row => row.content.name === "sequence-regions-at-suspensions");
+    assert.deepEqual(row.content.ambient, { app: ["lang:all"] });
+});
+
 test("only the exact program files read by the corpus count as referenced", async () => {
     await mkdir(".temp", { recursive: true });
     for (const extra of ["p/name/app/spare.ts", "p/name.ts", "unused.tsonic.ts", "p/extra.ts"]) {
