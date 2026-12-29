@@ -257,6 +257,7 @@ export const portable = [
     "program/targets/control/observations.ts",
     "program/targets/control/plans.ts",
     "program/targets/control/projection.ts",
+    "program/targets/control/order.ts",
     "program/targets/control/publication.ts",
     "program/targets/control/select.ts",
     "program/targets/control/stays.ts",

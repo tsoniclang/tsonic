@@ -534,3 +534,64 @@ test("the completion of a for loop leaves the scope of its acquired initializer"
     `)();
     completedCleanup(body, body.named("loop")[0].value.onBreak);
 });
+
+test("three failing calls and normal completion share the acquired end with four residuals", () => {
+    const body = compile(`
+        function* pending(): Sequence<int32> {
+            try { yield 1; } finally { throw new Error("close"); }
+        }
+        class File {
+            open: boolean;
+            items: Sequence<int32>;
+            constructor() { this.open = true; this.items = pending(); }
+        }
+        function open(path: string): File {
+            if (path === "") throw new Error("open");
+            return new File();
+        }
+        function check(file: File): void {
+            if (!file.open) throw new Error("check");
+        }
+        export function run(path: string): void {
+            const file = open(path);
+            check(file);
+            check(file);
+            check(file);
+        }
+    `)();
+    const file = body.named("declare")[0].value;
+    for (const keep of [false, true]) {
+        const cleanup = api.cleanupOf(body.sample, keep);
+        const block = body.named("sequence")[0].value.scope;
+        const ends = cleanup.regions[block.position].form.value.ends;
+        assert.equal(ends.length, 1);
+        assert.ok(ends[0].fails);
+        assert.deepEqual(ends[0].activeFrom, file.complete);
+        assert.deepEqual(ends[0].work.value.value.root.value, file.binding);
+        const active = cleanup.entries.filter(e => e.scope?.position === block.position && e.start.value.index === 0);
+        assert.equal(active.length, 4);
+        assert.equal(new Set(active.map(e => e.onFailure.entry.position)).size, 4);
+        const open = body.expression(file.initial).value;
+        const failure = body.event(open.invoke).outcomes.value.failed.value.transfer;
+        assert.ok(!active.some(e => e.key.position === failure.entry.position));
+    }
+});
+
+test("a lexical capture of an integer needs no visible end", () => {
+    const body = compile(`
+        export function run(): int32 {
+            let total = 0;
+            let add = (n: int32): void => { total += n; };
+            add(7);
+            return total;
+        }
+    `)();
+    const cleanup = api.cleanupOf(body.sample, false);
+    for (const plan of cleanup.generals) {
+        for (const step of plan.steps) {
+            const install = step.value.work.value.entry;
+            assert.ok(cleanup.entries[install.position].install);
+        }
+    }
+    assert.ok(cleanup.regions.every(region => region === null || region.form.value.ends.length === 0));
+});

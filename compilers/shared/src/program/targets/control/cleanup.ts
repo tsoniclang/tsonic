@@ -217,24 +217,36 @@ export class InitialFlag implements ImplicitlyCopyable {
     }
 }
 
+export class EndSite implements ImplicitlyCopyable {
+    readonly site: SourceSite;
+    readonly activeFrom: Point | null;
+
+    constructor(site: SourceSite, activeFrom: Point | null) {
+        this.site = site;
+        this.activeFrom = activeFrom;
+    }
+}
+
 export class OrderedEnd {
     readonly work: End;
     readonly condition: Guard | null;
     readonly before: List<Change>;
     readonly site: SourceSite;
+    readonly activeFrom: Point | null;
     readonly fails: boolean;
 
     constructor(
         work: owned<End>,
         condition: Guard | null,
         before: owned<List<Change>>,
-        site: SourceSite,
+        location: EndSite,
         fails: boolean,
     ) {
         this.work = move(work);
         this.condition = condition;
         this.before = move(before);
-        this.site = site;
+        this.site = location.site;
+        this.activeFrom = location.activeFrom;
         this.fails = fails;
     }
 }
