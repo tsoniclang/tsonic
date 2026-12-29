@@ -19,7 +19,7 @@ unreadable input or parse failure also fails the check.
 
 Normal tests exercise the tool. Until the first shared skeleton lands they
 exercise generation and comparison in a separate tree. Once it lands, use
-`--moving` on the real design. Report missing text as a count and use the
+`--moving` on the real design. Report missing text as a count by file and use the
 existing dependency tests until the folder table lands. All other rules
 apply from the first skeleton. The final check requires the table and text.
 
@@ -78,7 +78,8 @@ source-relative folders, comma separated. A dot names the root. An empty
 cell grants no other folder. The longest matching row owns each file.
 Imports within a folder are free. Check private files and re-exports too.
 With a row granting `verify` access to `flow`, an import from `flow` passes.
-An import from `lowering` or a row naming a nonexistent folder fails.
+An import from `lowering`, a row naming a nonexistent folder or a grant
+that no import uses fails.
 
 ## 9. Restricted declarations keep their consumers
 
@@ -95,3 +96,8 @@ Introducing both signatures together fails. Retained rules also have to
 hold against the preceding design. A change only to a function body with
 unchanged text produces a hint. Reviewers decide whether a body changes a
 rule. A hint alone does not fail a check.
+
+Check each commit on each side of a merge against its own parent. Inheriting
+either parent’s declaration introduces no new change at the merge. A
+conflict resolution that differs from both parents is a change at the merge
+and needs a matching design in a parent.
