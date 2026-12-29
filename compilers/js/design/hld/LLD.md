@@ -127,6 +127,8 @@ Use a local cell only for sharedCell or a required address. Use one declaration 
 
 A full unmodified range of a dense array with identity element copies can use array spread in an array literal. Check for a one-input Part instruction and no saved intermediate, conditional update or installation work. Consume its operand exactly once. Keep the descriptor for an actual subrange or a non-native layout.
 
+A function returning a keyed loan takes the output key array as `key_out`. Its own calls share the separate local `keys` array. Keep these roles distinct when forwarding a result inside a function with a keyed result of its own. Apply normal name allocation to both.
+
 ## Control and cleanup
 
 Allocate guard storage at fresh routine entry, visible on unopened and running paths. Set Region.initial here only if Region.enter is null. Otherwise initialize at exactly the supplied Sequence.enter before any entry work, including each fresh iteration. A resume preserves the current values.
@@ -193,6 +195,8 @@ JS_ASYNC02 applies at promise resolution. Check Outcomes.delivered on a Task ret
 
 Apply the [three assistance rules](05-tasks-and-threads.md#3-where-a-frame-lies) at the affected site only. Use native async and generator control when it preserves the selected start, required turns, ready and pending paths, cancellation, delivery and explicit close. Use the same native activation for resume. Where native control needs assistance, retain the selected live bindings, supports, pending values, outstanding request and held offer in that activation. Observe late completion exactly once. A resumed call cannot reenact a completed argument or handoff.
 
+At an Offer, perform conversion to the generator element type once. When that type has observable release, bind the represented item in the selected `Resumption.offer` home before the transfer. Read the homes from `Suspension.cases`. Repeated references use one declaration. Where several contexts name different homes they share the same represented value. Yield that value. Only the selected closed transfer decides whether a held item ends. A normal resume skips the closed transfer. Keep a trivial offer inline. The close handler and yield must see the same interface value, including its method table.
+
 Use an input guard only if the initial producer's closed path owes work. First request transfers the inputs from that guard. Closing before the first request must end them without entering the body. For a paused close, take the current resumption case's closed path with the active cleanup context. Do not end a transferred offer. Native iterator closing cannot stand in for a failure path whose exception priority differs.
 
 An exception during iterator return can pass through a native catch that the selected close skips. Keep one routine-local closing flag only when an emitted offer lies inside a reachable source handler’s protected child. Record the flag at native return before any closed-path work. In each such catch rethrow the original error while closing before allocating an error cell or entering the user handler. A catch without an enclosed offer needs no test. Count emitted guarded offers during the native visit. This count measures emitted syntax only. It says nothing about which transfer is possible.
@@ -237,3 +241,5 @@ Build the two Ticket assemblies with their own body stamps. In the client at `te
 ## Self-hosted language checks
 
 Run the fourteen readings through the installed package export, including the installed broker. In the compiler test gate compare every refused language case between a build from the same sources made by the released compiler and the self-compiled JavaScript package. Compare full public outcomes, including diagnostic order, sites, related locations and type applications. Check the expected case answers as well. Keep the executable case run through the self-compiled package.
+
+The evaluation comparison reads the requested entry from `request.selection.facts.entries` and runs the checked program in the evaluator. Compare its log, numeric bits and failures with execution of the emitted module. Include a generator offering a concrete object as an interface in the installed writer checks, exercising both resume and early close.
