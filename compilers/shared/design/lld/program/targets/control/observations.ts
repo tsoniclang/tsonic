@@ -122,7 +122,12 @@ export class Observations {
      * When the child creates an owned temporary and lends that whole
      * value, name the newly filled backing as its save, even for immediate
      * handoff. The loan needs that home before it can be activated.
-     * A loan of an existing place introduces no such save. The
+     * A loan of an existing place introduces no such save.
+     * A computed address selected through one or more projections
+     * needs its original result when the verified location is rooted
+     * there. Save that root at its producer, once. Use it unchanged
+     * for the selection, the displaced value's end and installation.
+     * SelectOnly does not fetch the contents of that location. The
      * first argument remains owned across a failing sibling until handoff.
      * For read arguments follow the delivered loan back through widening to
      * the original observation. Check stability through the whole call,
