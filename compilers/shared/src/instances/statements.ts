@@ -32,6 +32,7 @@ import {
     Split,
     type StatementKind,
     Store,
+    StorePoints,
     StoreCondition,
     StoreOperand,
     ThrowValue,
@@ -195,8 +196,7 @@ function statement(ids: Occurrences, id: StatementRef, extra: mut<Additions>): S
         return new Store<Child>(
             place,
             ids.child(value.value),
-            ids.point(value.replace),
-            ids.point(value.install),
+            new StorePoints(ids.point(value.replace), ids.point(value.install)),
             condition,
             previous === null ? null : new StoreOperand(ids.point(previous.old), ids.binding(previous.saved)),
         );

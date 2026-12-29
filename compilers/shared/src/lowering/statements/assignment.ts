@@ -11,6 +11,7 @@ import { type Child, OpenScalar } from "../../core/bodies/links.js";
 import {
     StoreCondition,
     StoreOperand,
+    StorePoints,
     Declare,
     Store as StoreValue,
     Update as UpdateValue,
@@ -77,7 +78,7 @@ function closeStore(
     frame.endExpression(origin);
     frame.occurrences.endStatement(
         frame.builder,
-        new StoreValue<Child>(selected, input, replace, install, null, previous),
+        new StoreValue<Child>(selected, input, new StorePoints(replace, install), null, previous),
     );
 }
 
@@ -162,7 +163,7 @@ function settle(frame: mut<Frame>, rows: TypedRows, origin: Origin, action: Sett
         );
     }
     frame.endExpression(origin);
-    const store = new StoreValue<Child>(selected, child, replace, install, condition, null);
+    const store = new StoreValue<Child>(selected, child, new StorePoints(replace, install), condition, null);
     frame.occurrences.endStatement(frame.builder, move(store));
 }
 
