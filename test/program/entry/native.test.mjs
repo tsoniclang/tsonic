@@ -2,10 +2,9 @@ import { outsideSlots } from "./outside-slots.mjs";
 import { nativeReleaseTests } from "./native-releases.mjs";
 import assert from "node:assert/strict";
 import { before, test } from "node:test";
-import { nameAll } from "../../../bootstrap/statements.mjs";
 import { build } from "../../cases/current.mjs";
 import { projectOf, readCases } from "../../cases/read.mjs";
-import { compileClient } from "../build.mjs";
+import { compileClient, inlineDeclarations } from "../build.mjs";
 
 let api, slow;
 before(async () => {
@@ -24,8 +23,7 @@ function compile(text, { client = api, native = null, named = [], library = fals
     client.useAmbient(project, "app", "lang:all", "tsonic.json", 0, 8);
     client.addModule(project, "app", "entry.ts", Buffer.from(text));
     if (native !== null) {
-        client.addModule(project, "app", "native.ts", Buffer.from(native));
-        nameAll(client, project, { instance: "app", module: "native.ts" }, native, named);
+        client.addModule(project, "app", "native.ts", Buffer.from(inlineDeclarations(native, named)));
     }
     client.addRoot(project, "app", "entry.ts");
     const result = client.checkSource(project);

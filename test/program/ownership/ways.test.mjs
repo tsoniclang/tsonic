@@ -1,11 +1,10 @@
 // Project each checked departure with and without native storage.
 import assert from "node:assert/strict";
 import { before, test } from "node:test";
-import { nameAll } from "../../../bootstrap/statements.mjs";
 import { build } from "../../cases/current.mjs";
 import { projectOf, readCases } from "../../cases/read.mjs";
 import { build as closeBody, compileChecker } from "../../verify/bodies.mjs";
-import { compileClient } from "../build.mjs";
+import { compileClient, inlineDeclarations } from "../build.mjs";
 import { storageTests } from "./projection.mjs";
 
 let api;
@@ -40,14 +39,16 @@ test("each function without a body has the one link with its id, and two or none
     api.limitAnalysis(project, 128, 100000000, 1000);
     api.limitEvaluation(project, 10000, 128, 100000);
     api.addModule(project, "app", "entry.ts", Buffer.from('import { one, two, three } from "./native.js"; export function run(): int32 { return one() + two() + three(); }'));
-    api.addModule(project, "app", "native.ts", Buffer.from(text));
-    nameAll(api, project, { instance: "app", module: "native.ts" }, text, ["one", "two", "three"].map(name => ({ id: "native#" + name, name, facts: { fails: false, thread: "any", requires: "nothing" } })));
+    const facts = { fails: false, thread: "any", requires: "nothing" };
+    const source = inlineDeclarations(text, ["one", "two", "three"].map(name => ({ name, facts })));
+    api.addModule(project, "app", "native.ts", Buffer.from(source));
     api.addRoot(project, "app", "entry.ts");
     const { program, diagnostics } = api.checkSource(project);
     assert.deepEqual([...diagnostics].map(row => [row.code, row.site.start, row.reason]), []);
     const positions = new Map(range(api.externalCount(program)).map(row => [api.externalName(program, row), row]));
     const links = api.links();
-    for (const text of ["other", "native#two", "native#one", "native#two"]) api.addLink(links, text);
+    const id = name => "source:app/native.ts#" + source.indexOf("export declare function " + name);
+    for (const text of ["other", id("two"), id("one"), id("two")]) api.addLink(links, text);
     const supply = api.supply(program, links), found = name => [api.linkAt(supply, positions.get(name)), api.linkedTwice(supply, positions.get(name))];
     assert.deepEqual(["one", "two", "three"].map(found), [[2, false], [1, true], [null, false]]);
 });

@@ -180,7 +180,9 @@ export class Evidence {
 
     private fields(this: mut<Evidence>, part: Part, node: uint32): boolean {
         const object = this.file.rows.production(node);
-        if (!is<RecordLiteral>(object) || object.fields.count === 0) return this.refuse(node);
+        if (!is<RecordLiteral>(object)) return this.refuse(node);
+        // Result places are positional. An empty entry leaves this place without evidence.
+        if (object.fields.count === 0) return part.subject.same(subjectResult) || this.refuse(node);
         const fields = object.fields;
         for (let i: uint32 = 0; i < fields.count; i += 1) {
             const site = this.file.rows.child(node, fields.first + i);

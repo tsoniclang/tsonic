@@ -351,13 +351,9 @@ test("descriptions require resolved source paths and may themselves be mapped la
 
 function withSystem(body, declaration = "export declare function linux(): boolean;") {
     const project = start('import { linux as os } from "./system";\n' + body);
-    add(project, "system.ts", declaration);
-    api.nameItems(project, "app", "system.ts", declaration);
-    api.nameItem(project, "linux", "os-id");
-    for (const [key, value] of [["runtime", "target.linux"], ["fails", "no"], ["reenters", "no"]])
-        api.stateFact(project, "os-id", "whole", 0, key, value);
-    api.stateThread(project, "os-id", "any", 0);
-    api.stateRequires(project, "os-id", "whole", 0, "nothing", null);
+    add(project, "system.ts", `import { attr, native } from "lang:attributes";
+        attr(native({ runtime: "target.linux", fails: false, reenters: false, thread: "any", requires: "nothing" }));
+        ${declaration}`);
     return project;
 }
 

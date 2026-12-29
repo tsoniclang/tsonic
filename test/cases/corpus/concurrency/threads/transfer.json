@@ -125,27 +125,27 @@
         { "name": "function-across-await-2", "library": true, "accepted": ["f"] },
         {
           "name": "function-across-await-3",
-          "modules": [{ "instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts", "named": [{ "id": "local", "name": "local", "facts": { "fails": true, "reenters": true, "thread": "any", "requires": "nothing", "inputs": [] } }] }],
+          "modules": [{ "instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts" }],
           "library": true, "accepted": true
         },
         {
           "name": "function-across-await-4",
-          "modules": [{ "instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts", "named": [{ "id": "local", "name": "local", "facts": { "fails": true, "reenters": true, "thread": "program", "requires": "nothing", "inputs": [] } }] }],
+          "modules": [{ "instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts" }],
           "library": true, "accepted": ["f"]
         },
         {
           "name": "function-across-await-5",
-          "modules": [{ "instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts", "named": [{ "id": "local", "name": "local", "facts": { "fails": true, "reenters": true, "thread": "program", "requires": "nothing", "inputs": [] } }] }],
+          "modules": [{ "instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts" }],
           "library": true, "accepted": ["f"]
         },
         {
           "name": "known-external-1",
-          "modules": [{ "instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts", "named": [{ "id": "local", "name": "local", "facts": { "fails": true, "reenters": true, "thread": "any", "requires": "nothing", "inputs": [] } }] }],
+          "modules": [{ "instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts" }],
           "library": true, "accepted": true
         },
         {
           "name": "known-external-2",
-          "modules": [{ "instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts", "named": [{ "id": "local", "name": "local", "facts": { "fails": true, "reenters": true, "thread": "any", "requires": "nothing", "inputs": [] } }] }],
+          "modules": [{ "instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts" }],
           "library": true, "accepted": true
         },
         { "name": "function-across-await-6", "library": true, "accepted": true }

@@ -4,80 +4,80 @@
       "rule": "required evaluation rejects readFile directly",
       "cases": [{
         "name": "required-evaluation-rejects-readfile-directly",
-        "modules": [{ "instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts", "named": [{ "id": "readFile", "name": "readFile", "facts": { "fails": true, "reenters": true, "thread": "any", "requires": "nothing", "inputs": [{ "escapes": "no" }] } }] }],
-        "refused": [{ "code": "CONST03", "at": "comptime(readFile(1))", "start": 141, "end": 162, "related": [{ "at": "readFile(1)", "start": 150, "end": 161 }] }]
+        "modules": [{ "instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts" }],
+        "refused": [{ "code": "CONST03", "at": "comptime(readFile(1))", "start": 306, "end": 327, "related": [{ "at": "readFile(1)", "start": 315, "end": 326 }] }]
       }]
     },
     {
       "rule": "required evaluation rejects readFile through a helper",
       "cases": [{
         "name": "required-evaluation-rejects-readfile-through",
-        "modules": [{ "instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts", "named": [{ "id": "readFile", "name": "readFile", "facts": { "fails": true, "reenters": true, "thread": "any", "requires": "nothing", "inputs": [{ "escapes": "no" }] } }] }],
-        "refused": [{ "code": "CONST03", "at": "comptime(invoke())", "start": 141, "end": 159, "related": [{ "at": "invoke()", "start": 150, "end": 158 }, { "at": "readFile(1)", "start": 82, "end": 93 }] }]
+        "modules": [{ "instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts" }],
+        "refused": [{ "code": "CONST03", "at": "comptime(invoke())", "start": 306, "end": 324, "related": [{ "at": "invoke()", "start": 315, "end": 323 }, { "at": "readFile(1)", "start": 247, "end": 258 }] }]
       }]
     },
     {
       "rule": "required evaluation rejects clock directly",
       "cases": [{
         "name": "required-evaluation-rejects-clock-directly",
-        "modules": [{ "instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts", "named": [{ "id": "clock", "name": "clock", "facts": { "fails": true, "reenters": true, "thread": "any", "requires": "nothing", "inputs": [{ "escapes": "no" }] } }] }],
-        "refused": [{ "code": "CONST03", "at": "comptime(clock(1))", "start": 135, "end": 153, "related": [{ "at": "clock(1)", "start": 144, "end": 152 }] }]
+        "modules": [{ "instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts" }],
+        "refused": [{ "code": "CONST03", "at": "comptime(clock(1))", "start": 300, "end": 318, "related": [{ "at": "clock(1)", "start": 309, "end": 317 }] }]
       }]
     },
     {
       "rule": "required evaluation rejects clock through a helper",
       "cases": [{
         "name": "required-evaluation-rejects-clock-through",
-        "modules": [{ "instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts", "named": [{ "id": "clock", "name": "clock", "facts": { "fails": true, "reenters": true, "thread": "any", "requires": "nothing", "inputs": [{ "escapes": "no" }] } }] }],
-        "refused": [{ "code": "CONST03", "at": "comptime(invoke())", "start": 135, "end": 153, "related": [{ "at": "invoke()", "start": 144, "end": 152 }, { "at": "clock(1)", "start": 79, "end": 87 }] }]
+        "modules": [{ "instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts" }],
+        "refused": [{ "code": "CONST03", "at": "comptime(invoke())", "start": 300, "end": 318, "related": [{ "at": "invoke()", "start": 309, "end": 317 }, { "at": "clock(1)", "start": 244, "end": 252 }] }]
       }]
     },
     {
       "rule": "required evaluation rejects random directly",
       "cases": [{
         "name": "required-evaluation-rejects-random-directly",
-        "modules": [{ "instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts", "named": [{ "id": "random", "name": "random", "facts": { "fails": true, "reenters": true, "thread": "any", "requires": "nothing", "inputs": [{ "escapes": "no" }] } }] }],
-        "refused": [{ "code": "CONST03", "at": "comptime(random(1))", "start": 137, "end": 156, "related": [{ "at": "random(1)", "start": 146, "end": 155 }] }]
+        "modules": [{ "instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts" }],
+        "refused": [{ "code": "CONST03", "at": "comptime(random(1))", "start": 302, "end": 321, "related": [{ "at": "random(1)", "start": 311, "end": 320 }] }]
       }]
     },
     {
       "rule": "required evaluation rejects random through a helper",
       "cases": [{
         "name": "required-evaluation-rejects-random-through",
-        "modules": [{ "instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts", "named": [{ "id": "random", "name": "random", "facts": { "fails": true, "reenters": true, "thread": "any", "requires": "nothing", "inputs": [{ "escapes": "no" }] } }] }],
-        "refused": [{ "code": "CONST03", "at": "comptime(invoke())", "start": 137, "end": 155, "related": [{ "at": "invoke()", "start": 146, "end": 154 }, { "at": "random(1)", "start": 80, "end": 89 }] }]
+        "modules": [{ "instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts" }],
+        "refused": [{ "code": "CONST03", "at": "comptime(invoke())", "start": 302, "end": 320, "related": [{ "at": "invoke()", "start": 311, "end": 319 }, { "at": "random(1)", "start": 245, "end": 254 }] }]
       }]
     },
     {
       "rule": "required evaluation rejects native directly",
       "cases": [{
         "name": "required-evaluation-rejects-native-directly",
-        "modules": [{ "instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts", "named": [{ "id": "native", "name": "native", "facts": { "fails": true, "reenters": true, "thread": "any", "requires": "nothing", "inputs": [{ "escapes": "no" }] } }] }],
-        "refused": [{ "code": "CONST03", "at": "comptime(native(1))", "start": 137, "end": 156, "related": [{ "at": "native(1)", "start": 146, "end": 155 }] }]
+        "modules": [{ "instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts" }],
+        "refused": [{ "code": "CONST03", "at": "comptime(native(1))", "start": 302, "end": 321, "related": [{ "at": "native(1)", "start": 311, "end": 320 }] }]
       }]
     },
     {
       "rule": "required evaluation rejects native through a helper",
       "cases": [{
         "name": "required-evaluation-rejects-native-through",
-        "modules": [{ "instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts", "named": [{ "id": "native", "name": "native", "facts": { "fails": true, "reenters": true, "thread": "any", "requires": "nothing", "inputs": [{ "escapes": "no" }] } }] }],
-        "refused": [{ "code": "CONST03", "at": "comptime(invoke())", "start": 137, "end": 155, "related": [{ "at": "invoke()", "start": 146, "end": 154 }, { "at": "native(1)", "start": 80, "end": 89 }] }]
+        "modules": [{ "instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts" }],
+        "refused": [{ "code": "CONST03", "at": "comptime(invoke())", "start": 302, "end": 320, "related": [{ "at": "invoke()", "start": 311, "end": 319 }, { "at": "native(1)", "start": 245, "end": 254 }] }]
       }]
     },
     {
       "rule": "required evaluation rejects abs directly",
       "cases": [{
         "name": "required-evaluation-rejects-abs-directly",
-        "modules": [{ "instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts", "named": [{ "id": "abs", "name": "abs", "facts": { "fails": true, "reenters": true, "thread": "any", "requires": "nothing", "inputs": [{ "escapes": "no", "requires": "minimum" }] } }] }],
-        "refused": [{ "code": "CONST03", "at": "comptime(unsafe(() => abs(1)))", "start": 145, "end": 175, "related": [{ "at": "unsafe(() => abs(1))", "start": 154, "end": 174 }] }]
+        "modules": [{ "instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts" }],
+        "refused": [{ "code": "CONST03", "at": "comptime(unsafe(() => abs(1)))", "start": 331, "end": 361, "related": [{ "at": "unsafe(() => abs(1))", "start": 340, "end": 360 }] }]
       }]
     },
     {
       "rule": "required evaluation rejects abs through a helper",
       "cases": [{
         "name": "required-evaluation-rejects-abs-through",
-        "modules": [{ "instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts", "named": [{ "id": "abs", "name": "abs", "facts": { "fails": true, "reenters": true, "thread": "any", "requires": "nothing", "inputs": [{ "escapes": "no", "requires": "minimum" }] } }] }],
-        "refused": [{ "code": "CONST03", "at": "comptime(invoke())", "start": 145, "end": 163, "related": [{ "at": "invoke()", "start": 154, "end": 162 }, { "at": "unsafe(() => abs(1))", "start": 77, "end": 97 }] }]
+        "modules": [{ "instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts" }],
+        "refused": [{ "code": "CONST03", "at": "comptime(invoke())", "start": 331, "end": 349, "related": [{ "at": "invoke()", "start": 340, "end": 348 }, { "at": "unsafe(() => abs(1))", "start": 263, "end": 283 }] }]
       }]
     }
   ]

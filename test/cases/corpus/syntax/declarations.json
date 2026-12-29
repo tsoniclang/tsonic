@@ -130,8 +130,8 @@
       "rule": "A function without a body names its result.",
       "cases": [{
         "name": "external-without-a-result", "library": true,
-        "modules": [{ "instance": "app", "module": "entry", "logical": "entry.ts", "path": "entry.ts", "named": [{ "id": "size", "name": "size", "facts": { "fails": false, "thread": "any", "requires": "nothing", "inputs": [] } }] }],
-        "roots": [["app", "entry"]], "refused": [{ "code": "RESULT01", "at": "size", "start": 24, "end": 28 }]
+        "modules": [{ "instance": "app", "module": "entry", "logical": "entry.ts", "path": "entry.ts" }],
+        "roots": [["app", "entry"]], "refused": [{ "code": "RESULT01", "at": "size", "start": 140, "end": 144 }]
       }]
     },
     {

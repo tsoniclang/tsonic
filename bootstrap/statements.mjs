@@ -48,13 +48,6 @@ export function state(api, project, rows) {
 }
 export function stateFacts(api, project, id, facts) { state(api, project, statementsOf(id, facts)); }
 
-// The functions of a file that have no body: `named` has the id, the name and the facts of each.
-export function nameAll(api, project, { instance, module }, text, named) {
-    api.nameItems(project, instance, module, text);
-    for (const { id, name } of named) api.nameItem(project, name, id);
-    for (const { id, facts } of named) stateFacts(api, project, id, facts);
-}
-
 // The text that the compiler makes of a library. An item with `members` is the head of a type.
 export function textOf(items) {
     return items.map(({ text, members }) => members === undefined ? text + "\n" : text + " {\n" + members.map(row => row.text + "\n").join("") + "}\n").join("");
@@ -189,5 +182,5 @@ export function namesOf({ source, text, operations }) {
         parameters: parameters.map(row => ({ normal: row.normalWrite, failure: row.failureWrite, retained: row.retained,
             callback: row.callback, condition: row.condition, obligation: row.obligation })),
     }));
-    return { said: text, named: namedOf(source + "#", text, rows) };
+    return { named: namedOf(source + "#", text, rows) };
 }

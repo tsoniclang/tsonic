@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { inlineDeclarations } from "../program/build.mjs";
 import * as api from "@tsonic/host";
-import { nameAll } from "../../bootstrap/statements.mjs";
 
 test("the platform engine needs both transfer and sharing promises", () => {
     const common = `export class Engine {
@@ -33,23 +33,25 @@ test("the platform engine needs both transfer and sharing promises", () => {
         api.addForm(p, "app", "/engine.ts", Buffer.from(common));
         api.nameModule(p, "engine.ts", "engine.ts", "engine.ts");
         api.shareModule(p);
-        const platform = `import { Copy } from "lang:capabilities"; export declare class State${handle ? " implements Copy" : ""} {
+        const promises = handle ? ["Copy"] : [...sends ? ["Unsafe<Send>"] : [], ...shares ? ["Unsafe<Sync>"] : []];
+        const platform = `import { Copy, Send, Sync } from "lang:capabilities";
+            import { Unsafe } from "lang:unsafe";
+            export declare class State${promises.length ? " implements " + promises.join(", ") : ""} {
             constructor(algorithm: string);
             snapshot(): State;
             append(this: mut<State>, data: Slice<uint8>): void;
             bytes(): uint8[];
         }`;
-        api.addModule(p, "app", "platform.ts", Buffer.from(platform));
         const facts = { thread: "any", fails: true, reenters: false, requires: "nothing" };
         const rows = {
-            State: handle ? { category: "handle" } : { category: "owner", release: "platform", sendable: sends, shareable: shares },
+            State: handle ? { category: "handle" } : { category: "owner", release: "platform" },
             "State.constructor": { ...facts, inputs: [{}] },
             "State.snapshot": { ...facts, receiver: { escapes: "no" } },
             "State.append": { ...facts, receiver: { escapes: "no", writes: ["contents", "contents"] }, inputs: [{ escapes: "no" }] },
             "State.bytes": { ...facts, receiver: { escapes: "no" } },
         };
-        nameAll(api, p, { instance: "app", module: "platform.ts" }, platform,
-            Object.entries(rows).map(([name, facts]) => ({ name, id: name, facts })));
+        const descriptions = Object.entries(rows).map(([name, facts]) => ({ name, facts }));
+        api.addModule(p, "app", "platform.ts", Buffer.from(inlineDeclarations(platform, descriptions)));
         return api.checkSource(p);
     }
     const good = engine(true, true);
@@ -102,6 +104,8 @@ test("a handle in a shared class needs its own sharing promise", () => {
         api.limitEvaluation(p, 10000, 128, 100000);
         const source = `import { Unsafe } from "lang:unsafe";
             import { Send, Sync, Copy } from "lang:capabilities";
+            import { attr, native } from "lang:attributes";
+            attr(native({ category: "handle" }));
             export declare class Handle implements Copy, ${claim} {}`;
         const main = `import { Handle } from "./platform"; import { Sync } from "lang:capabilities";
             export class Box implements Sync {
@@ -111,9 +115,6 @@ test("a handle in a shared class needs its own sharing promise", () => {
         api.addModule(p, "app", "main.ts", Buffer.from(main));
         api.addRoot(p, "app", "main.ts");
         api.addModule(p, "app", "platform.ts", Buffer.from(source));
-        nameAll(api, p, { instance: "app", module: "platform.ts" }, source, [
-            { name: "Handle", id: "Handle", facts: { category: "handle", sendable: false, shareable: false } },
-        ]);
         const result = api.checkSource(p);
         const details = JSON.stringify([result.issue, result.diagnostics, result.limit]);
         if (accepted) assert.ok(result.program, details);

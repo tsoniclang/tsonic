@@ -27,25 +27,27 @@ export class ItemInput {
     }
 }
 
-// A described module can import a type by declaration id or source role, or re-export a declaration by id.
+// A described module can import a type by declaration id or source export, or re-export a declaration by id.
 export class ReferenceInput {
     readonly name: string;
     readonly id: string;
     readonly exported: boolean;
-    readonly byRole: boolean;
+    readonly from: ModuleKey | null;
 
-    private constructor(name: string, id: string, exported: boolean, byRole: boolean) {
+    private constructor(name: string, id: string, exported: boolean, from: ModuleKey | null) {
         this.name = name;
         this.id = id;
         this.exported = exported;
-        this.byRole = byRole;
+        this.from = from;
     }
 
     static declaration(name: string, id: string, exported: boolean): ReferenceInput {
-        return new ReferenceInput(name, id, exported, false);
+        return new ReferenceInput(name, id, exported, null);
     }
 
-    static role(name: string, key: string): ReferenceInput { return new ReferenceInput(name, key, false, true); }
+    static source(name: string, from: ModuleKey, exported: string): ReferenceInput {
+        return new ReferenceInput(name, exported, false, from);
+    }
 }
 
 export class OmissionInput {
@@ -92,16 +94,16 @@ export class StatementInput {
     }
 }
 
-// The declarations of one module. `native` is null if the module is a file of the project. Then `content` is its text.
+// Declarations of a module supplied by a target reader.
 export class DescribedInput {
     readonly key: ModuleKey;
-    readonly native: string | null;
+    readonly native: string;
     readonly content: string;
     items: List<ItemInput>;
     references: List<ReferenceInput>;
     omissions: List<OmissionInput>;
 
-    constructor(key: ModuleKey, native: string | null, content: string) {
+    constructor(key: ModuleKey, native: string, content: string) {
         this.key = key;
         this.native = native;
         this.content = content;
@@ -323,7 +325,7 @@ export class ProjectInput {
 
     // From the first description on nothing can be added to the sources.
     describe(this: mut<ProjectInput>, module: owned<DescribedInput>): void {
-        if (module.native !== null && this.firstDescription === null) this.firstDescription = rowCount(this.mappings);
+        if (this.firstDescription === null) this.firstDescription = rowCount(this.mappings);
         appendRow(this.descriptions, move(module));
     }
 

@@ -4,7 +4,7 @@
     "cases": [
       {
         "name": "public-client-reads-all-six",
-        "modules": [{ "instance": "reader", "module": "main.ts" }, { "instance": "reader", "module": "math.ts", "named": [{ "id": "double", "name": "double", "facts": { "fails": true, "reenters": false, "thread": "any", "requires": "nothing", "inputs": [{ "escapes": "no" }] } }] }],
+        "modules": [{ "instance": "reader", "module": "main.ts" }, { "instance": "reader", "module": "math.ts" }],
         "roots": [["reader", "main.ts"]], "accepted": true
       },
       {

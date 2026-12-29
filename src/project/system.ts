@@ -16,7 +16,6 @@ import { Evidence } from "../program/assembly/native-evidence.js";
 import { systemContract } from "../source/external.js";
 import { Item, ItemPlace, itemWhole } from "../source/items.js";
 import type { Span } from "../source/span.js";
-import { RuntimeRole } from "../source/facts.js";
 import type { ModuleKey } from "../source/project.js";
 import type { ParsedFile } from "../syntax/events/file.js";
 import { Siblings } from "../syntax/nodes/children.js";
@@ -28,7 +27,6 @@ import { moduleExportList, moduleImport, namespaceLink, ordinaryLink } from "../
 import { falseLiteral, type Primitive, primitiveBooleanType, trueLiteral } from "../syntax/tokens/leaves.js";
 import { binaryLogicalAnd, binaryLogicalOr, evaluateThrow, unaryLogicalNot } from "../syntax/tokens/operation-roles.js";
 import type { Admitted } from "./input.js";
-import type { ProjectInput } from "./input-data.js";
 
 // A source name has a local and an exported position. A step passes a
 // named value or the whole exported set, without opening a native file.
@@ -247,60 +245,6 @@ class Routes {
     }
 }
 
-// Only facts already supplied for a source declaration can answer a question.
-// Collect all statements for that item, including any that invalidate its role.
-class Supplied {
-    private names: TextIndex;
-    private declared: PairIndex;
-
-    constructor(input: ProjectInput, admitted: Admitted) {
-        this.names = new TextIndex(0xffff_ffff);
-        this.declared = new PairIndex();
-        let roles = new TextIndex(0xffff_ffff);
-        const count = rowCount(input.statements);
-        for (let i: uint32 = 0; i < count; i += 1) {
-            const statement = rowAt(input.statements, i);
-            const row = statement.row;
-            if (row !== null && is<RuntimeRole>(row.fact) && row.fact.key === "target.linux") roles.intern(statement.id);
-        }
-        if (roles.count() === 0) return;
-        let first = zeros(roles.count());
-        let next = zeros(count);
-        for (let i = count; i !== 0; i -= 1) {
-            const role = roles.lookup(rowAt(input.statements, i - 1).id);
-            if (role === null) continue;
-            next.replace(i - 1, first.at(role));
-            first.replace(role, i);
-        }
-        for (let i: uint32 = 0; i < rowCount(input.descriptions); i += 1) {
-            const description = rowAt(input.descriptions, i);
-            if (description.native !== null) continue;
-            const module = admitted.catalog.find(description.key);
-            if (module === null) continue;
-            for (let j: uint32 = 0; j < rowCount(description.items); j += 1) {
-                const source = rowAt(description.items, j);
-                const role = roles.lookup(source.id);
-                if (role === null) continue;
-                let item = new Item(source.id, description.key, source.name, source.native, new ItemPlace(null, itemWhole));
-                let at = first.at(role);
-                while (at !== 0) {
-                    const row = rowAt(input.statements, at - 1).row;
-                    if (row === null || !item.state(row)) break;
-                    at = next.at(at - 1);
-                }
-                if (at !== 0 || !systemContract(item)) continue;
-                const name = this.names.intern(source.name);
-                if (name !== null) this.declared.insert(module.position, name, 1);
-            }
-        }
-    }
-
-    has(file: ParsedFile, name: string): boolean {
-        const word = this.names.lookup(name);
-        return word !== null && this.declared.lookup(file.unit().id().position, word) !== null;
-    }
-}
-
 // Leave other attributes to their normal admission phase. The field is just
 // a filter, the regular evidence reader and systemContract decide the answer.
 function asksSystem(file: ParsedFile, node: uint32): boolean {
@@ -337,7 +281,7 @@ function markerOf(file: ParsedFile, paths: HeaderPaths, values: ModuleValues, po
     return result;
 }
 
-function admitQueries(file: mut<ParsedFile>, paths: mut<HeaderPaths>, supplied: Supplied, linux: boolean, reports: mut<Reports>): void {
+function admitQueries(file: mut<ParsedFile>, paths: mut<HeaderPaths>, linux: boolean, reports: mut<Reports>): void {
     const values = new ModuleValues(file);
     for (let i: uint32 = 0; i < file.rows.childCount(0); i += 1) {
         const node = file.rows.child(0, i);
@@ -348,10 +292,7 @@ function admitQueries(file: mut<ParsedFile>, paths: mut<HeaderPaths>, supplied: 
         if (!is<Primitive>(result) || !result.same(primitiveBooleanType) || !values.unique(file, node + row.name.offset)) continue;
         const name = nameAt(file, node + row.name.offset);
         const marker = markerOf(file, paths, values, i);
-        if (marker === null) {
-            if (supplied.has(file, name)) paths.declare(file, name, row.modifiers.exported);
-            continue;
-        }
+        if (marker === null) continue;
         let item = new Item(name, file.unit().key(), name, name, new ItemPlace(null, itemWhole));
         let reader = new Evidence(file, reports, item);
         if (!reader.read(marker, null) || reader.binding !== null || !systemContract(item)) continue;
@@ -442,16 +383,15 @@ function select(file: mut<ParsedFile>, uses: Uint32Vector, linux: boolean): void
     }
 }
 
-export function selectSystem(discovery: mut<Discovery>, admitted: Admitted, input: ProjectInput, linux: boolean, reports: mut<Reports>): void {
+export function selectSystem(discovery: mut<Discovery>, admitted: Admitted, linux: boolean, reports: mut<Reports>): void {
     if (discovery.fileCount() === 0) return;
     const site = discovery.file(0).rows.span(0);
     let paths = new HeaderPaths(discovery, admitted, reports);
     if (reports.stopped()) return;
     paths.resolveMarkers(reports, site);
-    const supplied = new Supplied(input, admitted);
     for (let i: uint32 = 0; i < discovery.fileCount(); i += 1) {
         if (reports.stopped()) return;
-        if (!discovery.file(i).unit().form()) admitQueries(discovery.selectFile(i), paths, supplied, linux, reports);
+        if (!discovery.file(i).unit().form()) admitQueries(discovery.selectFile(i), paths, linux, reports);
     }
     paths.resolveQueries(reports, site);
     if (reports.stopped()) return;

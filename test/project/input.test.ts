@@ -1,7 +1,7 @@
 import {
     Admitted, Check, Counter, ModuleId, ModuleKey, Problems, Reports, type SourceProject, addModule, addRoot, admitLimits, budgetWork,
     createProject, limitAnalysis, limitEvaluation, limitSource, mapModule, nameModule,
-    declareItem, declareMember, declareType, describeModule, nameItem, nameItems, omitItem, omittedInput, omittedKind, referTo, stateCalls,
+    declareItem, declareMember, declareType, describeModule, omitItem, omittedInput, omittedKind, referTo, stateCalls,
     stateFact, stateNumber,
     stateRequires, stateText, stateThread, stateTruth, stateWrites,
 } from "../owners/client.mjs";
@@ -196,15 +196,14 @@ test("a mapping needs an owner, a specifier and a key, and all are counted befor
     assert.deepEqual([refusal.dimension, refusal.requested, refusal.operation], ["work", 1n, "inventory"]);
 });
 
-const declared = "export declare function use(value: string): void;\nexport declare function end(): void;\n";
 const twice = "export declare function use(value: string): void;\n";
 
-// Describes the only module as a file with two named functions, or as a library beside it.
-function named(state: (project: SourceProject) => void = () => {}, limits: Limits = {}, key = root(), text = declared): SourceProject {
-    const project = projectOf(root(), [{ key: root(), bytes: declared }], limits);
-    nameItems(project, key.instance, key.module, text);
-    nameItem(project, "use", "a");
-    nameItem(project, "end", "b");
+// Two declarations supplied by the reader.
+function named(state: (project: SourceProject) => void = () => {}, limits: Limits = {}, key = root()): SourceProject {
+    const project = projectOf(root(), [], limits);
+    describeModule(project, key.instance, key.module, "native", "1");
+    declareItem(project, "a", "use", "use", twice.trim());
+    declareItem(project, "b", "end", "end", "export declare function end(): void;");
     state(project);
     return project;
 }
@@ -213,12 +212,12 @@ function wrongItem(project: SourceProject, field: string, item: string | null, k
     assert.deepEqual(issueOf(project), { code: "IN10", field, instance: key?.instance ?? null, module: key?.module ?? null, path: null, item, native: null });
 }
 
-test("the functions of a file have ids that differ, and names", () => {
+test("the declarations of a reader have unique ids and nonempty names", () => {
     assert.equal(accept(named()).count(), 1);
-    wrongItem(named(project => { nameItem(project, "other", "a"); }), "id", "a");
-    wrongItem(named(project => { nameItem(project, "other", ""); }), "id", null);
-    wrongItem(named(project => { nameItem(project, "", "c"); }), "name", "c");
-    wrongItem(named(project => { referTo(project, "Other", "a"); }), "reference", null);
+    wrongItem(named(project => { declareItem(project, "a", "other", "other", twice); }), "id", "a");
+    wrongItem(named(project => { declareItem(project, "", "other", "other", twice); }), "id", null);
+    wrongItem(named(project => { declareItem(project, "c", "", "other", twice); }), "name", "c");
+    wrongItem(named(project => { referTo(project, "Other", "unknown"); }), "reference", "unknown");
     wrongItem(named(undefined, {}, new ModuleKey("", "entry", 0)), "key", null, new ModuleKey("", "entry", 0));
 });
 
@@ -363,7 +362,6 @@ test("what adds to the last row throws without one", () => {
     assert.throws(() => declareItem(project, "a", "a", "a", ""), /Cannot select the last row of an empty list/);
     assert.throws(() => declareType(project, "a", "a", "a", ""), /Cannot select the last row of an empty list/);
     assert.throws(() => declareMember(project, "a", "a", ""), /Cannot select the last row of an empty list/);
-    assert.throws(() => nameItem(project, "a", "a"), /Cannot select the last row of an empty list/);
     assert.throws(() => omitItem(project, "a", null, "a", 1, "b"), /Cannot select the last row of an empty list/);
 });
 

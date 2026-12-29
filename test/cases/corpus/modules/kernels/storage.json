@@ -8,14 +8,7 @@
         "modules": [
           { "instance": "app", "module": "entry.ts" },
           {
-            "instance": "app", "module": "native.ts",
-            "named": [
-              { "id": "test#each", "name": "each", "facts": { "fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{ "escapes": "no", "accepts": "kernel", "calls": ["during", "repeated"] }] } },
-              { "id": "test#Memory", "name": "Memory", "facts": { "category": "handle", "device": true } },
-              { "id": "test#read", "name": "read", "facts": { "fails": false, "reenters": false, "thread": "any", "requires": "nothing", "device": true, "deviceRole": "read", "inputs": [{ "escapes": "no" }] } },
-              { "id": "test#write", "name": "write", "facts": { "fails": false, "reenters": false, "thread": "any", "requires": "nothing", "device": true, "deviceRole": "write", "inputs": [{ "escapes": "no" }] } },
-              { "id": "test#cells", "name": "cells", "facts": { "fails": false, "reenters": false, "thread": "any", "requires": "nothing", "device": true, "deviceRole": "cells", "inputs": [{ "escapes": "no" }] } }
-            ]
+            "instance": "app", "module": "native.ts"
           }
         ],
         "roots": [["app", "entry.ts"]], "library": true,
@@ -26,14 +19,7 @@
         "modules": [
           { "instance": "app", "module": "entry.ts" },
           {
-            "instance": "app", "module": "native.ts",
-            "named": [
-              { "id": "test#each", "name": "each", "facts": { "fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{ "escapes": "no", "accepts": "kernel", "calls": ["during", "repeated"] }] } },
-              { "id": "test#Memory", "name": "Memory", "facts": { "category": "handle", "device": true } },
-              { "id": "test#read", "name": "read", "facts": { "fails": false, "reenters": false, "thread": "any", "requires": "nothing", "device": true, "deviceRole": "read", "inputs": [{ "escapes": "no" }] } },
-              { "id": "test#write", "name": "write", "facts": { "fails": false, "reenters": false, "thread": "any", "requires": "nothing", "device": true, "deviceRole": "write", "inputs": [{ "escapes": "no" }] } },
-              { "id": "test#cells", "name": "cells", "facts": { "fails": false, "reenters": false, "thread": "any", "requires": "nothing", "device": true, "deviceRole": "cells", "inputs": [{ "escapes": "no" }] } }
-            ]
+            "instance": "app", "module": "native.ts"
           }
         ],
         "roots": [["app", "entry.ts"]], "library": true,
@@ -44,14 +30,7 @@
         "modules": [
           { "instance": "app", "module": "entry.ts" },
           {
-            "instance": "app", "module": "native.ts",
-            "named": [
-              { "id": "test#each", "name": "each", "facts": { "fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{ "escapes": "no", "accepts": "kernel", "calls": ["during", "repeated"] }] } },
-              { "id": "test#Memory", "name": "Memory", "facts": { "category": "handle", "device": true } },
-              { "id": "test#read", "name": "read", "facts": { "fails": false, "reenters": false, "thread": "any", "requires": "nothing", "device": true, "deviceRole": "read", "inputs": [{ "escapes": "no" }] } },
-              { "id": "test#write", "name": "write", "facts": { "fails": false, "reenters": false, "thread": "any", "requires": "nothing", "device": true, "deviceRole": "write", "inputs": [{ "escapes": "no" }] } },
-              { "id": "test#cells", "name": "cells", "facts": { "fails": false, "reenters": false, "thread": "any", "requires": "nothing", "device": true, "deviceRole": "cells", "inputs": [{ "escapes": "no" }] } }
-            ]
+            "instance": "app", "module": "native.ts"
           }
         ],
         "roots": [["app", "entry.ts"]], "library": true, "accepted": true
@@ -61,14 +40,7 @@
         "modules": [
           { "instance": "app", "module": "entry.ts" },
           {
-            "instance": "app", "module": "native.ts",
-            "named": [
-              { "id": "test#each", "name": "each", "facts": { "fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{ "escapes": "no", "accepts": "kernel", "calls": ["during", "repeated"] }] } },
-              { "id": "test#Memory", "name": "Memory", "facts": { "category": "handle", "device": true } },
-              { "id": "test#read", "name": "read", "facts": { "fails": false, "reenters": false, "thread": "any", "requires": "nothing", "device": true, "deviceRole": "read", "inputs": [{ "escapes": "no" }] } },
-              { "id": "test#write", "name": "write", "facts": { "fails": false, "reenters": false, "thread": "any", "requires": "nothing", "device": true, "deviceRole": "write", "inputs": [{ "escapes": "no" }] } },
-              { "id": "test#cells", "name": "cells", "facts": { "fails": false, "reenters": false, "thread": "any", "requires": "nothing", "device": true, "deviceRole": "cells", "inputs": [{ "escapes": "no" }] } }
-            ]
+            "instance": "app", "module": "native.ts"
           }
         ],
         "roots": [["app", "entry.ts"]], "library": true, "accepted": true
@@ -78,15 +50,7 @@
         "modules": [
           { "instance": "app", "module": "entry.ts" },
           {
-            "instance": "app", "module": "native.ts",
-            "named": [
-              { "id": "test#each", "name": "each", "facts": { "fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{ "escapes": "no", "accepts": "kernel", "calls": ["during", "repeated"] }] } },
-              { "id": "test#Memory", "name": "Memory", "facts": { "category": "handle", "device": true } },
-              { "id": "test#make", "name": "make", "facts": { "fails": false, "reenters": false, "thread": "any", "requires": "nothing", "device": true, "inputs": [] } },
-              { "id": "test#read", "name": "read", "facts": { "fails": false, "reenters": false, "thread": "any", "requires": "nothing", "device": true, "deviceRole": "read", "inputs": [{ "escapes": "no" }] } },
-              { "id": "test#write", "name": "write", "facts": { "fails": false, "reenters": false, "thread": "any", "requires": "nothing", "device": true, "deviceRole": "write", "inputs": [{ "escapes": "no" }] } },
-              { "id": "test#cells", "name": "cells", "facts": { "fails": false, "reenters": false, "thread": "any", "requires": "nothing", "device": true, "deviceRole": "cells", "inputs": [{ "escapes": "no" }] } }
-            ]
+            "instance": "app", "module": "native.ts"
           }
         ],
         "roots": [["app", "entry.ts"]], "library": true,
@@ -97,14 +61,7 @@
         "modules": [
           { "instance": "app", "module": "entry.ts" },
           {
-            "instance": "app", "module": "native.ts",
-            "named": [
-              { "id": "test#each", "name": "each", "facts": { "fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{ "escapes": "no", "accepts": "kernel", "calls": ["during", "repeated"] }] } },
-              { "id": "test#Memory", "name": "Memory", "facts": { "category": "handle", "device": true } },
-              { "id": "test#read", "name": "read", "facts": { "fails": false, "reenters": false, "thread": "any", "requires": "nothing", "device": true, "deviceRole": "read", "inputs": [{ "escapes": "no" }] } },
-              { "id": "test#write", "name": "write", "facts": { "fails": false, "reenters": false, "thread": "any", "requires": "nothing", "device": true, "deviceRole": "write", "inputs": [{ "escapes": "no" }] } },
-              { "id": "test#cells", "name": "cells", "facts": { "fails": false, "reenters": false, "thread": "any", "requires": "nothing", "device": true, "deviceRole": "cells", "inputs": [{ "escapes": "no" }] } }
-            ]
+            "instance": "app", "module": "native.ts"
           }
         ],
         "roots": [["app", "entry.ts"]], "library": true,
@@ -115,14 +72,7 @@
         "modules": [
           { "instance": "app", "module": "entry.ts" },
           {
-            "instance": "app", "module": "native.ts",
-            "named": [
-              { "id": "test#each", "name": "each", "facts": { "fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{ "escapes": "no", "accepts": "kernel", "calls": ["during", "repeated"] }] } },
-              { "id": "test#Memory", "name": "Memory", "facts": { "category": "handle", "device": true } },
-              { "id": "test#read", "name": "read", "facts": { "fails": false, "reenters": false, "thread": "any", "requires": "nothing", "device": true, "deviceRole": "read", "inputs": [{ "escapes": "no" }] } },
-              { "id": "test#write", "name": "write", "facts": { "fails": false, "reenters": false, "thread": "any", "requires": "nothing", "device": true, "deviceRole": "write", "inputs": [{ "escapes": "no" }] } },
-              { "id": "test#cells", "name": "cells", "facts": { "fails": false, "reenters": false, "thread": "any", "requires": "nothing", "device": true, "deviceRole": "cells", "inputs": [{ "escapes": "no" }] } }
-            ]
+            "instance": "app", "module": "native.ts"
           }
         ],
         "roots": [["app", "entry.ts"]], "library": true,
@@ -133,14 +83,7 @@
         "modules": [
           { "instance": "app", "module": "entry.ts" },
           {
-            "instance": "app", "module": "native.ts",
-            "named": [
-              { "id": "test#each", "name": "each", "facts": { "fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{ "escapes": "no", "accepts": "kernel", "calls": ["during", "repeated"] }] } },
-              { "id": "test#Memory", "name": "Memory", "facts": { "category": "handle", "device": true } },
-              { "id": "test#read", "name": "read", "facts": { "fails": false, "reenters": false, "thread": "any", "requires": "nothing", "device": true, "deviceRole": "read", "inputs": [{ "escapes": "no" }] } },
-              { "id": "test#write", "name": "write", "facts": { "fails": false, "reenters": false, "thread": "any", "requires": "nothing", "device": true, "deviceRole": "write", "inputs": [{ "escapes": "no" }] } },
-              { "id": "test#cells", "name": "cells", "facts": { "fails": false, "reenters": false, "thread": "any", "requires": "nothing", "device": true, "deviceRole": "cells", "inputs": [{ "escapes": "no" }] } }
-            ]
+            "instance": "app", "module": "native.ts"
           }
         ],
         "roots": [["app", "entry.ts"]], "library": true, "accepted": true
@@ -150,14 +93,7 @@
         "modules": [
           { "instance": "app", "module": "entry.ts" },
           {
-            "instance": "app", "module": "native.ts",
-            "named": [
-              { "id": "test#each", "name": "each", "facts": { "fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{ "escapes": "no", "accepts": "kernel", "calls": ["during", "repeated"] }] } },
-              { "id": "test#Memory", "name": "Memory", "facts": { "category": "handle", "device": true } },
-              { "id": "test#read", "name": "read", "facts": { "fails": false, "reenters": false, "thread": "any", "requires": "nothing", "device": true, "deviceRole": "read", "inputs": [{ "escapes": "no" }] } },
-              { "id": "test#write", "name": "write", "facts": { "fails": false, "reenters": false, "thread": "any", "requires": "nothing", "device": true, "deviceRole": "write", "inputs": [{ "escapes": "no" }] } },
-              { "id": "test#cells", "name": "cells", "facts": { "fails": false, "reenters": false, "thread": "any", "requires": "nothing", "device": true, "deviceRole": "cells", "inputs": [{ "escapes": "no" }] } }
-            ]
+            "instance": "app", "module": "native.ts"
           }
         ],
         "roots": [["app", "entry.ts"]], "library": true, "accepted": true
@@ -167,14 +103,7 @@
         "modules": [
           { "instance": "app", "module": "entry.ts" },
           {
-            "instance": "app", "module": "native.ts",
-            "named": [
-              { "id": "test#each", "name": "each", "facts": { "fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{ "escapes": "no", "accepts": "kernel", "calls": ["during", "repeated"] }] } },
-              { "id": "test#Memory", "name": "Memory", "facts": { "category": "handle", "device": true } },
-              { "id": "test#read", "name": "read", "facts": { "fails": false, "reenters": false, "thread": "any", "requires": "nothing", "device": true, "deviceRole": "read", "inputs": [{ "escapes": "no" }] } },
-              { "id": "test#write", "name": "write", "facts": { "fails": false, "reenters": false, "thread": "any", "requires": "nothing", "device": true, "deviceRole": "write", "inputs": [{ "escapes": "no" }] } },
-              { "id": "test#cells", "name": "cells", "facts": { "fails": false, "reenters": false, "thread": "any", "requires": "nothing", "device": true, "deviceRole": "cells", "inputs": [{ "escapes": "no" }] } }
-            ]
+            "instance": "app", "module": "native.ts"
           }
         ],
         "roots": [["app", "entry.ts"]], "library": true,
@@ -185,15 +114,7 @@
         "modules": [
           { "instance": "app", "module": "entry.ts" },
           {
-            "instance": "app", "module": "native.ts",
-            "named": [
-              { "id": "test#each", "name": "each", "facts": { "fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{ "escapes": "no", "accepts": "kernel", "calls": ["during", "repeated"] }] } },
-              { "id": "test#Memory", "name": "Memory", "facts": { "category": "handle", "device": true } },
-              { "id": "test#read", "name": "read", "facts": { "fails": false, "reenters": false, "thread": "any", "requires": "nothing", "device": true, "deviceRole": "read", "inputs": [{ "escapes": "no" }] } },
-              { "id": "test#write", "name": "write", "facts": { "fails": false, "reenters": false, "thread": "any", "requires": "nothing", "device": true, "deviceRole": "write", "inputs": [{ "escapes": "no" }] } },
-              { "id": "test#cells", "name": "cells", "facts": { "fails": false, "reenters": false, "thread": "any", "requires": "nothing", "device": true, "deviceRole": "cells", "inputs": [{ "escapes": "no" }] } },
-              { "id": "test#supports", "name": "supports", "facts": { "fails": false, "reenters": false, "thread": "any", "requires": "nothing", "device": true, "deviceRole": "has", "inputs": [{}] } }
-            ]
+            "instance": "app", "module": "native.ts"
           }
         ],
         "roots": [["app", "entry.ts"]], "library": true, "accepted": true
@@ -203,15 +124,7 @@
         "modules": [
           { "instance": "app", "module": "entry.ts" },
           {
-            "instance": "app", "module": "native.ts",
-            "named": [
-              { "id": "test#each", "name": "each", "facts": { "fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{ "escapes": "no", "accepts": "kernel", "calls": ["during", "repeated"] }] } },
-              { "id": "test#Memory", "name": "Memory", "facts": { "category": "handle", "device": true } },
-              { "id": "test#read", "name": "read", "facts": { "fails": false, "reenters": false, "thread": "any", "requires": "nothing", "device": true, "deviceRole": "read", "inputs": [{ "escapes": "no" }] } },
-              { "id": "test#write", "name": "write", "facts": { "fails": false, "reenters": false, "thread": "any", "requires": "nothing", "device": true, "deviceRole": "write", "inputs": [{ "escapes": "no" }] } },
-              { "id": "test#cells", "name": "cells", "facts": { "fails": false, "reenters": false, "thread": "any", "requires": "nothing", "device": true, "deviceRole": "cells", "inputs": [{ "escapes": "no" }] } },
-              { "id": "test#supports", "name": "supports", "facts": { "fails": false, "reenters": false, "thread": "any", "requires": "nothing", "device": true, "deviceRole": "has", "inputs": [{}] } }
-            ]
+            "instance": "app", "module": "native.ts"
           }
         ],
         "roots": [["app", "entry.ts"]], "library": true,
@@ -222,14 +135,7 @@
         "modules": [
           { "instance": "app", "module": "entry.ts" },
           {
-            "instance": "app", "module": "native.ts",
-            "named": [
-              { "id": "test#each", "name": "each", "facts": { "fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{ "escapes": "no", "accepts": "kernel", "calls": ["during", "repeated"] }] } },
-              { "id": "test#Memory", "name": "Memory", "facts": { "category": "handle", "device": true } },
-              { "id": "test#read", "name": "read", "facts": { "fails": false, "reenters": false, "thread": "any", "requires": "nothing", "device": true, "deviceRole": "read", "inputs": [{ "escapes": "no" }] } },
-              { "id": "test#write", "name": "write", "facts": { "fails": false, "reenters": false, "thread": "any", "requires": "nothing", "device": true, "deviceRole": "write", "inputs": [{ "escapes": "no" }] } },
-              { "id": "test#cells", "name": "cells", "facts": { "fails": false, "reenters": false, "thread": "any", "requires": "nothing", "device": true, "deviceRole": "cells", "inputs": [{ "escapes": "no" }] } }
-            ]
+            "instance": "app", "module": "native.ts"
           }
         ],
         "roots": [["app", "entry.ts"]], "library": true,
@@ -240,14 +146,7 @@
         "modules": [
           { "instance": "app", "module": "entry.ts" },
           {
-            "instance": "app", "module": "native.ts",
-            "named": [
-              { "id": "test#each", "name": "each", "facts": { "fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{ "escapes": "no", "accepts": "kernel", "calls": ["during", "repeated"] }] } },
-              { "id": "test#Memory", "name": "Memory", "facts": { "category": "handle", "device": true } },
-              { "id": "test#read", "name": "read", "facts": { "fails": false, "reenters": false, "thread": "any", "requires": "nothing", "device": true, "deviceRole": "read", "inputs": [{ "escapes": "no" }] } },
-              { "id": "test#write", "name": "write", "facts": { "fails": false, "reenters": false, "thread": "any", "requires": "nothing", "device": true, "deviceRole": "write", "inputs": [{ "escapes": "no" }] } },
-              { "id": "test#cells", "name": "cells", "facts": { "fails": false, "reenters": false, "thread": "any", "requires": "nothing", "device": true, "deviceRole": "cells", "inputs": [{ "escapes": "no" }] } }
-            ]
+            "instance": "app", "module": "native.ts"
           }
         ],
         "roots": [["app", "entry.ts"]], "library": true,

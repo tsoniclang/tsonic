@@ -152,10 +152,10 @@ export function referTo(project: mut<SourceProject>, name: string, id: string): 
     appendRow(module.references, ReferenceInput.declaration(name, id, false));
 }
 
-// Import a type from the unique source declaration with this runtime role.
-export function referRole(project: mut<SourceProject>, name: string, key: string): void {
-    let module = project.input.lastDescribed();
-    appendRow(module.references, ReferenceInput.role(name, key));
+// Import an exported type of a project source under a local name.
+export function referSource(project: mut<SourceProject>, name: string, instance: string, module: string, exported: string): void {
+    let description = project.input.lastDescribed();
+    appendRow(description.references, ReferenceInput.source(name, new ModuleKey(instance, module, 0), exported));
 }
 
 // This module exports the declaration with this id under this name.
@@ -176,16 +176,6 @@ export function omittedInput(project: mut<SourceProject>, id: string, position: 
 
 export function omittedKind(project: mut<SourceProject>, id: string, position: uint32, name: string): void {
     project.input.know(new OmittedRow(id, position, name, false));
-}
-
-// The next names are those of functions without a body in this file, which has exactly this text.
-export function nameItems(project: mut<SourceProject>, instance: string, module: string, text: string): void {
-    project.input.describe(new DescribedInput(new ModuleKey(instance, module, 0), null, text));
-}
-
-export function nameItem(project: mut<SourceProject>, name: string, id: string): void {
-    let module = project.input.lastDescribed();
-    appendRow(module.items, new ItemInput(id, name, name, "", itemWhole));
 }
 
 // Something that is not known has no row, and the check refuses it.

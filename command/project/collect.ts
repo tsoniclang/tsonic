@@ -8,7 +8,7 @@ import type { WantedRow } from "@public/wanted";
 import { realpathSync } from "node:fs";
 import { join, relative } from "node:path";
 import { Findings } from "../output/finding";
-import { Located, Package, locate, withoutEnding } from "../package/files";
+import { Located, Package, locate } from "../package/files";
 import { Libraries, Meaning, Meant, NoMeaning } from "../package/libraries";
 import { jsonOf, ObjectValue } from "../package/metadata";
 import { installedAt } from "../package/npm";
@@ -20,7 +20,6 @@ import type { Target } from "../target";
 import { Answer, Reply } from "./answer";
 import type { Provider } from "./plan";
 import { Question, Use } from "./question";
-import { Ruled, RulesFile, stateRules } from "./rules";
 
 const mostModules: uint32 = 4096;
 
@@ -28,7 +27,6 @@ export class Collecting {
     project: SourceProject;
     libraries: Libraries;
     findings: Findings;
-    rulesFiles: RulesFile[];
     private sources: Sources;
     // The modules that the project has, and the packages with their ambient modules.
     private added: Set<string>;
@@ -38,7 +36,6 @@ export class Collecting {
         this.project = createProject(application);
         this.libraries = move(libraries);
         this.findings = new Findings();
-        this.rulesFiles = [];
         this.sources = new Sources();
         this.added = new Set<string>();
         this.opened = new Set<uint32>();
@@ -262,10 +259,8 @@ export class Collecting {
         this.open(owner, instance);
         const content = this.sources.bytes(file.path, this.findings);
         if (content === null) return;
-        const text = string.fromBytes(content);
         addModule(this.project, instance, module, target.input(move(content)));
         nameModule(this.project, module, this.libraries.packages[owner].physical(file.path), shown(file.path));
-        if (text !== null) this.rules(new Ruled(instance, module, text), file.path, owner);
         const source: borrow<Package> = this.libraries.packages[owner];
         const shared = source.library && source.settings.targets.names.count > 1 && !source.settings.uses.keeps(module);
         const form = file.form;
@@ -290,15 +285,6 @@ export class Collecting {
         if (span === null) return;
         beginAutoImports(this.project, instance, settings.file.path, span.start, span.end);
         for (const row of settings.uses.autoImport) useAmbient(this.project, instance, row.text, settings.file.path, row.at.start, row.at.end);
-    }
-
-    private rules(this: mut<Collecting>, ruled: owned<Ruled>, path: string, owner: uint32): void {
-        const beside = `${withoutEnding(path)}.rules.json`;
-        if (!isFile(beside)) return;
-        const file = this.sources.text(beside, this.findings);
-        if (file === null) return;
-        stateRules(this.project, ruled, file, this.findings, this.libraries.packages[owner].settings.uses);
-        this.rulesFiles.add(new RulesFile(move(ruled), move(file)));
     }
 
     // Asks the target for all names that are left. It is asked once also if there are none, because it can have to read something for `emit`.
