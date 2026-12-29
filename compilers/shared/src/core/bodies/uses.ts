@@ -1,6 +1,6 @@
 import { Id } from "../../base/identity/id.js";
-import { type borrow, type ImplicitlyCopyable, is, move, type mut, type uint32 } from "../../platform/core.js";
-import { appendRow, createList, type List } from "../../platform/list.js";
+import { type borrow, Error, type ImplicitlyCopyable, is, move, type mut, type uint32 } from "../../platform/core.js";
+import { appendRow, createList, editRow, type List, rowAt, rowCount } from "../../platform/list.js";
 import {
     mutablePassing,
     ownedPassing,
@@ -9,14 +9,14 @@ import {
     type TypeId,
 } from "../../types/rows/type-rows.js";
 import { ArrayBuild, ClosureBuild, Complete, InterfaceBuild, Widen } from "../operations/build.js";
-import { Call } from "../operations/call.js";
+import { Call, type Target, ValueTarget } from "../operations/call.js";
 import { Background, Leave, ReturnExit } from "../operations/control.js";
-import type { Operation, OperationId } from "../operations/operation.js";
+import type { Operation, OperationId, OperationRow } from "../operations/operation.js";
 import type { Parts } from "../operations/parts.js";
-import { Borrow, Move, Pin, Write } from "../operations/transfer.js";
+import { Borrow, Copy, Move, Pin, Write } from "../operations/transfer.js";
 import type { ConstantId } from "../storage/constant.js";
 import type { ModuleConstantId } from "../storage/key.js";
-import type { PlaceId, Taken } from "../storage/place.js";
+import { ElementStep, type Place, type PlaceId, selector, type Taken } from "../storage/place.js";
 import type { Slot, SlotId } from "../storage/slot.js";
 import type { Body } from "./body.js";
 import {
@@ -36,6 +36,8 @@ import {
     type Recipient,
     type Subject,
     Thread,
+    type Use,
+    type Verified,
     type UseAction,
     useChange,
     useEnd,
@@ -44,6 +46,24 @@ import {
     useRead,
     useTake,
 } from "./verified.js";
+import { IdList } from "../../base/identity/list.js";
+import { Uint32Vector, zeros } from "../../base/identity/uint32-vector.js";
+import { Convert } from "../operations/compute.js";
+import type { Constant } from "../storage/constant.js";
+import { Fillers } from "./fillers.js";
+import { expressionInputs, statementInputs } from "./children.js";
+import { Call as InvokeValue, type ExpressionKind, Literal, Read } from "./expressions.js";
+import type { Child, OpenScalar, Pause, Site, Structure } from "./links.js";
+import {
+    BindingRef,
+    ExpressionRef,
+    Observe,
+    type Occurrence,
+    Point,
+    SelectPlace,
+    StatementRef,
+    Test,
+} from "./structure.js";
 import { Value } from "./ways.js";
 
 // The operation fixes the access. Loan analysis supplies support and duration for this occurrence.
@@ -228,4 +248,525 @@ export function orderedActionUses(body: Body, facts: Facts, id: ActionId): List<
         }
     }
     return move(uses);
+}
+
+// A prefix sum over phases in each reference family makes every checked
+// lookup independent of source order and the positions of neighboring rows.
+class PhaseUses {
+    operations: IdList<OperationRow>;
+    children: List<Child>;
+
+    constructor() {
+        this.operations = new IdList<OperationRow>();
+        this.children = createList<Child>();
+    }
+}
+
+class InputUse {
+    parent: Occurrence | null;
+    readonly observation: Point;
+    uses: IdList<Use>;
+    place: PlaceId | null;
+    joined: boolean;
+
+    constructor(node: ExpressionRef, site: Site) {
+        this.parent = null;
+        this.uses = new IdList<Use>();
+        this.place = null;
+        this.joined = false;
+        let chosen: uint32 = 0;
+        for (let j: uint32 = 0; j < rowCount(site.phases); j += 1) {
+            const phase = rowAt(site.phases, j);
+            if (is<Observe>(phase)) {
+                chosen = j;
+                break;
+            }
+            if (is<SelectPlace>(phase)) {
+                chosen = j;
+            }
+        }
+        this.observation = new Point(node, chosen);
+    }
+
+    location(this: mut<InputUse>, place: PlaceId): void {
+        if (this.joined) {
+            return;
+        }
+        if (this.place !== null && !this.place.same(place)) {
+            this.joined = true;
+            this.place = null;
+        } else {
+            this.place = place;
+        }
+    }
+}
+
+function sameNode(left: Occurrence, right: Occurrence): boolean {
+    if (is<StatementRef>(left)) {
+        return is<StatementRef>(right) && left.owner.serial === right.owner.serial && left.position === right.position;
+    }
+    return is<ExpressionRef>(right) && left.owner.serial === right.owner.serial && left.position === right.position;
+}
+
+class PhaseIndex {
+    private readonly serial: uint32;
+    private readonly statements: Uint32Vector;
+    private readonly expressions: Uint32Vector;
+    phases: List<PhaseUses>;
+    inputs: List<InputUse>;
+
+    constructor(tree: Structure) {
+        this.serial = tree.owner.serial;
+        let statements = new Uint32Vector(0xffff_ffff);
+        let expressions = new Uint32Vector(0xffff_ffff);
+        let phases = createList<PhaseUses>();
+        let inputs = createList<InputUse>();
+        statements.append(0);
+        for (let i: uint32 = 0; i < rowCount(tree.statements); i += 1) {
+            const site: borrow<Site> = rowAt(tree.statements, i).site;
+            for (let j: uint32 = 0; j < rowCount(site.phases); j += 1) {
+                appendRow(phases, new PhaseUses());
+            }
+            statements.append(rowCount(phases));
+        }
+        expressions.append(rowCount(phases));
+        for (let i: uint32 = 0; i < rowCount(tree.expressions); i += 1) {
+            const site: borrow<Site> = rowAt(tree.expressions, i).site;
+            appendRow(inputs, new InputUse(new ExpressionRef(tree.owner, i), site));
+            for (let j: uint32 = 0; j < rowCount(site.phases); j += 1) {
+                appendRow(phases, new PhaseUses());
+            }
+            expressions.append(rowCount(phases));
+        }
+        this.statements = move(statements);
+        this.expressions = move(expressions);
+        this.phases = move(phases);
+        this.inputs = move(inputs);
+    }
+
+    position(point: Point): uint32 | null {
+        const node = point.node;
+        if (is<StatementRef>(node)) {
+            if (node.owner.serial !== this.serial || node.position >= this.statements.count() - 1) {
+                return null;
+            }
+            const first = this.statements.at(node.position);
+            return point.phase < this.statements.at(node.position + 1) - first ? first + point.phase : null;
+        }
+        if (node.owner.serial !== this.serial || node.position >= this.expressions.count() - 1) {
+            return null;
+        }
+        const first = this.expressions.at(node.position);
+        return point.phase < this.expressions.at(node.position + 1) - first ? first + point.phase : null;
+    }
+
+    at(point: Point): borrow<PhaseUses, this> {
+        const id = this.position(point);
+        if (id === null) {
+            throw new Error("Invalid body point");
+        }
+        return rowAt(this.phases, id);
+    }
+
+    input(child: ExpressionRef): borrow<InputUse, this> {
+        if (child.owner.serial !== this.serial || child.position >= rowCount(this.inputs)) {
+            throw new Error("Invalid body operand");
+        }
+        return rowAt(this.inputs, child.position);
+    }
+
+    private attach(
+        this: mut<PhaseIndex>,
+        tree: Structure,
+        owner: Occurrence,
+        list: List<Child>,
+        invoke: Point | null,
+    ): boolean {
+        for (let i: uint32 = 0; i < rowCount(list); i += 1) {
+            const edge = rowAt(list, i);
+            const id = edge.expression;
+            if (id.owner.serial !== this.serial || id.position >= rowCount(this.inputs)) {
+                return false;
+            }
+            const take = edge.take;
+            if (this.position(take) === null || (!sameNode(take.node, owner) && !sameNode(take.node, id))) {
+                return false;
+            }
+            const test = edge.decision;
+            if (test !== null) {
+                if (
+                    !sameNode(test.node, id) ||
+                    this.position(test) === null ||
+                    !is<Test>(rowAt(rowAt(tree.expressions, id.position).site.phases, test.phase))
+                ) {
+                    return false;
+                }
+            }
+            const old = rowAt(this.inputs, id.position).parent;
+            const phase = this.position(invoke === null ? take : invoke);
+            if (phase === null || old !== null) {
+                return false;
+            }
+            editRow(this.inputs, id.position).parent = owner;
+            appendRow(editRow(this.phases, phase).children, edge);
+        }
+        return true;
+    }
+
+    // Each expression has exactly one incoming edge. Prove that the reverse
+    // chain reaches a statement, including components outside the root.
+    private rooted(): boolean {
+        const count = rowCount(this.inputs);
+        let marks = zeros(count);
+        let stack = new Uint32Vector(count);
+        for (let i: uint32 = 0; i < count; i += 1) {
+            let cursor = i;
+            while (marks.at(cursor) !== 2) {
+                const input = rowAt(this.inputs, cursor);
+                const parent = input.parent;
+                if (marks.at(cursor) === 1 || parent === null || this.position(input.observation) === null) {
+                    return false;
+                }
+                marks.replace(cursor, 1);
+                stack.append(cursor);
+                if (is<StatementRef>(parent)) {
+                    break;
+                }
+                cursor = parent.position;
+            }
+            while (stack.count() !== 0) {
+                marks.replace(stack.pop(), 2);
+            }
+        }
+        return true;
+    }
+
+    link(this: mut<PhaseIndex>, code: Verified): boolean {
+        const tree = code.body.structure();
+        if (rowCount(tree.links) !== code.body.operationCount()) {
+            return false;
+        }
+        for (let i: uint32 = 0; i < rowCount(tree.links); i += 1) {
+            const link = rowAt(tree.links, i);
+            const phase = this.position(link.point);
+            if (phase === null || link.position !== rowAt(this.phases, phase).operations.count()) {
+                return false;
+            }
+            const op = new Id<OperationRow>(i);
+            editRow(this.phases, phase).operations.append(op);
+            const node = link.point.node;
+            const work = code.body.row(op).operation;
+            if (is<ExpressionRef>(node) && code.reached(op)) {
+                if (is<Copy>(work)) {
+                    editRow(this.inputs, node.position).location(work.place);
+                } else if (is<Move>(work)) {
+                    editRow(this.inputs, node.position).location(work.place);
+                } else if (is<Borrow>(work)) {
+                    editRow(this.inputs, node.position).location(work.place);
+                } else if (is<Pin>(work)) {
+                    editRow(this.inputs, node.position).location(work.place);
+                }
+            }
+        }
+        for (let i: uint32 = 0; i < rowCount(tree.statements); i += 1) {
+            const children = statementInputs(rowAt(tree.statements, i));
+            if (!this.attach(tree, new StatementRef(tree.owner, i), children, null)) {
+                return false;
+            }
+        }
+        for (let i: uint32 = 0; i < rowCount(tree.expressions); i += 1) {
+            const row = rowAt(tree.expressions, i);
+            const node = new ExpressionRef(tree.owner, i);
+            const kind: borrow<ExpressionKind<Child, Target, Pause> | OpenScalar> = row.kind;
+            const invoke = is<InvokeValue<Child, Target>>(kind) ? kind.invoke : null;
+            if (invoke !== null && !sameNode(invoke.node, node)) {
+                return false;
+            }
+            const children = expressionInputs(row);
+            if (!this.attach(tree, node, children, invoke)) {
+                return false;
+            }
+        }
+        return this.rooted();
+    }
+}
+
+// Selector reads precede their place in verified order and belong to that
+// address. They are not additional arguments to the parent operation.
+function selectors(body: Body, id: PlaceId): uint32 {
+    const steps = body.place(id).steps;
+    let n: uint32 = 0;
+    for (let i: uint32 = 0; i < steps.count; i += 1) {
+        if (is<ElementStep>(body.step(body.at(steps, i)))) {
+            n += 1;
+        }
+    }
+    return n;
+}
+
+function operandIds(code: Verified, id: OperationId): IdList<Use> {
+    let ids = new IdList<Use>();
+    const op = code.body.row(id).operation;
+    const run = code.uses(id);
+    const first: uint32 = is<Write>(op) ? selectors(code.body, op.place) : 0;
+    for (let i = first; i < run.count; i += 1) {
+        const key = code.at(run, i);
+        const use = code.use(key);
+        if (use.action.same(usePut) || use.action.same(useEnd)) {
+            continue;
+        }
+        const subject = use.subject;
+        if (is<Id<Place>>(subject)) {
+            const count = selectors(code.body, subject);
+            if (count > ids.count()) {
+                throw new Error("Missing verified address input");
+            }
+            const remaining = ids.count() - count;
+            ids.truncate(remaining);
+        }
+        ids.append(key);
+    }
+    return move(ids);
+}
+
+function accepts(code: Verified, edge: Child, use: Use): boolean {
+    const tree = code.body.structure();
+    const row = rowAt(tree.expressions, edge.expression.position);
+    const kind: borrow<ExpressionKind<Child, Target, Pause> | OpenScalar> = row.kind;
+    const subject = use.subject;
+    if (is<Id<Constant>>(subject)) {
+        return !is<Literal>(kind) || kind.constant.same(subject);
+    }
+    if (is<Id<Place>>(subject)) {
+        const place = code.body.place(subject);
+        if (is<Read>(kind)) {
+            const root = kind.root;
+            const actual = place.root;
+            if (is<BindingRef>(root)) {
+                return (
+                    root.owner.serial === tree.owner.serial &&
+                    root.position < rowCount(tree.bindings) &&
+                    is<Id<Slot>>(actual) &&
+                    rowAt(tree.bindings, root.position).slot.same(actual)
+                );
+            }
+            return !is<Id<Slot>>(actual) && root.same(actual);
+        }
+        return true;
+    }
+    return !use.action.same(useTake) || edge.mode.same(use.access);
+}
+
+function bindOperands(
+    code: Verified,
+    consumers: List<Child>,
+    operations: IdList<OperationRow>,
+    inputs: mut<List<InputUse>>,
+): boolean {
+    const count = rowCount(consumers);
+    if (count === 0) {
+        return true;
+    }
+    let cursor: uint32 = 0;
+    for (let i: uint32 = 0; i < operations.count(); i += 1) {
+        const id = operations.at(i);
+        if (!code.reached(id)) {
+            continue;
+        }
+        const operation = code.body.row(id).operation;
+        const ids = operandIds(code, id);
+        if (is<Call>(operation)) {
+            const size = is<ValueTarget>(operation.target) ? operation.inputs.count + 1 : operation.inputs.count;
+            if (count !== size || ids.count() !== count || cursor !== 0) {
+                return false;
+            }
+        }
+        if (ids.count() === 0) {
+            continue;
+        }
+        if (cursor === count) {
+            cursor = 0;
+        }
+        if (ids.count() > count - cursor) {
+            return false;
+        }
+        for (let j: uint32 = 0; j < ids.count(); j += 1) {
+            const edge = rowAt(consumers, cursor);
+            const key = ids.at(j);
+            const use = code.use(key);
+            if (!accepts(code, edge, use)) {
+                return false;
+            }
+            const child = edge.expression.position;
+            const subject = use.subject;
+            if (is<Id<Place>>(subject) && rowAt(inputs, child).place === null) {
+                editRow(inputs, child).location(subject);
+            }
+            editRow(inputs, child).uses.append(key);
+            cursor += 1;
+        }
+    }
+    return cursor === 0 || cursor === count;
+}
+
+// At a use, an address retains its root and the slots that supply its
+// selectors. Follow certified parent grants only while the loan needs them.
+class Dependencies {
+    private seen: Uint32Vector;
+    private epoch: uint32;
+    private pending: IdList<Slot>;
+
+    constructor(size: uint32) {
+        this.seen = zeros(size);
+        this.epoch = 0;
+        this.pending = new IdList<Slot>();
+    }
+
+    private slot(this: mut<Dependencies>, id: SlotId): void {
+        if (this.seen.at(id.position) !== this.epoch) {
+            this.seen.replace(id.position, this.epoch);
+            this.pending.append(id);
+        }
+    }
+
+    private place(this: mut<Dependencies>, body: Body, id: PlaceId): void {
+        const place = body.place(id);
+        const root = place.root;
+        if (is<Id<Slot>>(root)) {
+            this.slot(root);
+        }
+        for (let i: uint32 = 0; i < place.steps.count; i += 1) {
+            const index = selector(body.step(body.at(place.steps, i)));
+            if (index !== null) {
+                this.slot(index);
+            }
+        }
+    }
+
+    private subject(this: mut<Dependencies>, body: Body, value: Subject): void {
+        if (is<Id<Slot>>(value)) {
+            this.slot(value);
+        } else if (is<Id<Place>>(value)) {
+            this.place(body, value);
+        }
+    }
+
+    private source(this: mut<Dependencies>, body: Body, id: OperationId): void {
+        const op = body.row(id).operation;
+        if (is<Copy>(op)) {
+            this.place(body, op.place);
+        } else if (is<Move>(op)) {
+            this.place(body, op.place);
+        } else if (is<Borrow>(op)) {
+            this.place(body, op.place);
+        } else if (is<Pin>(op)) {
+            this.place(body, op.place);
+        } else if (is<Write>(op)) {
+            this.subject(body, op.value);
+        } else if (is<Convert>(op)) {
+            this.subject(body, op.operand);
+        } else if (is<Widen>(op)) {
+            this.subject(body, op.value);
+        } else if (is<InterfaceBuild>(op)) {
+            this.slot(op.value);
+        }
+    }
+
+    collect(this: mut<Dependencies>, code: Verified, makers: Fillers, use: Use): IdList<Slot> {
+        this.epoch += 1;
+        this.subject(code.body, use.subject);
+        for (let i: uint32 = 0; i < use.support.count; i += 1) {
+            let current = code.at(use.support, i);
+            for (let n: uint32 = 0; n < code.supportCount(); n += 1) {
+                const right = code.support(current);
+                this.place(code.body, right.at);
+                this.place(code.body, right.backing);
+                for (let j: uint32 = 0; j < right.through.count; j += 1) {
+                    const index = selector(code.body.step(code.at(right.through, j)));
+                    if (index !== null) {
+                        this.slot(index);
+                    }
+                }
+                const parent = right.parent;
+                if (!right.needsParent || parent === null) {
+                    break;
+                }
+                current = parent;
+            }
+        }
+        let result = new IdList<Slot>();
+        while (this.pending.count() !== 0) {
+            const slot = this.pending.pop();
+            result.append(slot);
+            const source = makers.source(slot);
+            if (source !== null && code.reached(source)) {
+                this.source(code.body, source);
+            }
+        }
+        return move(result);
+    }
+}
+
+export class PointUses {
+    readonly valid: boolean;
+    private readonly table: PhaseIndex;
+    private readonly dependencies: List<IdList<Slot>>;
+
+    constructor(code: Verified) {
+        let table = new PhaseIndex(code.body.structure());
+        let valid = table.link(code);
+        if (valid) {
+            for (let i: uint32 = 0; i < rowCount(table.phases); i += 1) {
+                const phase = rowAt(table.phases, i);
+                if (!bindOperands(code, phase.children, phase.operations, table.inputs)) {
+                    valid = false;
+                    break;
+                }
+            }
+        }
+        let rows = createList<IdList<Slot>>();
+        if (valid) {
+            const makers = new Fillers(code.body);
+            let dependencies = new Dependencies(code.body.slotCount());
+            for (let i: uint32 = 0; i < code.useCount(); i += 1) {
+                const use = code.use(new Id<Use>(i));
+                appendRow(rows, dependencies.collect(code, makers, use));
+            }
+        }
+        this.valid = valid;
+        this.table = move(table);
+        this.dependencies = move(rows);
+    }
+
+    parent(child: ExpressionRef): Occurrence {
+        const parent = this.table.input(child).parent;
+        if (parent === null) {
+            throw new Error("Missing body operand owner");
+        }
+        return parent;
+    }
+
+    count(point: Point): uint32 {
+        return this.table.at(point).operations.count();
+    }
+
+    operation(point: Point, position: uint32): OperationId {
+        return this.table.at(point).operations.at(position);
+    }
+
+    takes(child: ExpressionRef): borrow<IdList<Use>, this> {
+        return this.table.input(child).uses;
+    }
+
+    observed(child: ExpressionRef): Point {
+        return this.table.input(child).observation;
+    }
+
+    place(child: ExpressionRef): PlaceId | null {
+        return this.table.input(child).place;
+    }
+
+    supporting(use: Id<Use>): borrow<IdList<Slot>, this> {
+        return rowAt(this.dependencies, use.position);
+    }
 }
