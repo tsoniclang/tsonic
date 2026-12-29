@@ -12,7 +12,7 @@ import {
     ProofOnly as ProofOnlyPhase,
     Resume,
 } from "../../core/bodies/structure.js";
-import { type Child, type Pause } from "../../core/bodies/links.js";
+import type { Child } from "../../core/bodies/links.js";
 import {
     LoopControl,
     LoopTest,
@@ -26,7 +26,6 @@ import {
     Evaluate,
     Handler as Catch,
     Loop as Cycle,
-    Offer,
     Producer,
     Protected,
     ProtectedOffers,
@@ -119,7 +118,7 @@ import { relay, Walk } from "./iteration.js";
 import { guard, jump } from "./loops.js";
 import { split } from "./splits.js";
 import { give, own, start } from "../expressions/suspension.js";
-import { widen } from "../places/unions.js";
+import { widenInput } from "../places/unions.js";
 import { constant, install } from "../values/values.js";
 
 function nested(frame: mut<Frame>): ScopeId {
@@ -374,9 +373,12 @@ function choice(frame: mut<Frame>, rows: TypedRows, node: NodeId, action: Switch
             for (let phase = firstPhase; phase < endPhase; phase += 1) {
                 appendRow(points, new Point(subject.take.node, phase));
             }
-            appendRow(arms, new Arm<Child>(move(keys), null, body, move(constants), move(points)));
+            appendRow(
+                arms,
+                new Arm<Child>(move(keys), null, body, move(constants), move(points), grouped ? point : null),
+            );
         } else {
-            appendRow(arms, new Arm<Child>(move(keys), null, body, null, null));
+            appendRow(arms, new Arm<Child>(move(keys), null, body, null, null, grouped ? point : null));
         }
     }
     decisions(frame, labels);
@@ -552,6 +554,7 @@ function guarded(frame: mut<Frame>, rows: TypedRows, node: NodeId, action: Prote
 // The value of a `return` that a finalizer replaces, or that is never reached. It waits in a slot of its own type.
 function abandoned(frame: mut<Frame>, rows: TypedRows, node: NodeId, action: Return): void {
     const origin = new Origin(node, roleResult);
+    let staged: Point | null = null;
     let slot: SlotId | null = null;
     frame.beginExpression();
     if (action.value !== null) {
@@ -563,17 +566,18 @@ function abandoned(frame: mut<Frame>, rows: TypedRows, node: NodeId, action: Ret
         }
         if (value !== null) {
             slot = frame.builder.result(type, mode);
-            install(frame, origin, slot, value);
+            staged = install(frame, origin, slot, value);
         } else if (!frame.targets.kind(type).same(kindVoid)) {
-            resultStatement(frame, origin, action, null);
+            resultStatement(frame, origin, action, null, null);
             return;
         }
     }
-    resultStatement(frame, origin, action, new ReturnExit(slot));
+    resultStatement(frame, origin, action, new ReturnExit(slot), staged);
 }
 
 function returned(frame: mut<Frame>, rows: TypedRows, node: NodeId, action: Return): void {
     const origin = new Origin(node, roleResult);
+    let staged: Point | null = null;
     let result: SlotId | null = null;
     frame.beginExpression();
     if (action.value === null) {
@@ -583,21 +587,27 @@ function returned(frame: mut<Frame>, rows: TypedRows, node: NodeId, action: Retu
         const source = rows.expressions.at(action.value);
         const input = granted(frame, rows, action.value, mode);
         const type = frame.output.type;
-        const value = widen(frame, source, source.type, type, input);
+        const value = widenInput(frame, source, type, input);
         if (frame.stopped()) {
             return;
         }
         if (value === null && !frame.targets.kind(source.type).same(kindVoid)) {
-            resultStatement(frame, origin, action, null);
+            resultStatement(frame, origin, action, null, null);
             return;
         }
         result = frame.returning();
-        install(frame, origin, result, value);
+        staged = install(frame, origin, result, value);
     }
-    resultStatement(frame, origin, action, new ReturnExit(result));
+    resultStatement(frame, origin, action, new ReturnExit(result), staged);
 }
 
-function resultStatement(frame: mut<Frame>, origin: Origin, action: Return, result: ReturnExit | null): void {
+function resultStatement(
+    frame: mut<Frame>,
+    origin: Origin,
+    action: Return,
+    result: ReturnExit | null,
+    staged: Point | null,
+): void {
     if (result === null) {
         frame.endExpression(origin);
         frame.occurrences.interrupted(frame.builder, origin, frame.targets.primitive(kindNever));
@@ -607,7 +617,7 @@ function resultStatement(frame: mut<Frame>, origin: Origin, action: Return, resu
     const value = action.value === null ? null : frame.occurrences.child(leave);
     frame.emitAt(origin, new Leave(result), leave);
     frame.endExpression(origin);
-    frame.occurrences.endStatement(frame.builder, new ReturnValue<Child>(value));
+    frame.occurrences.endStatement(frame.builder, new ReturnValue<Child>(value, leave, staged));
 }
 
 function statement(frame: mut<Frame>, rows: TypedRows, id: StatementId): void {
@@ -705,21 +715,19 @@ function step(frame: mut<Frame>, rows: TypedRows, id: StatementId, names: mut<Pa
             frame.occurrences.interrupted(frame.builder, origin, frame.targets.primitive(kindNever));
             return;
         }
-        const transfer = frame.builder.point(new Acquire());
-        const child = frame.occurrences.child(transfer);
-        const waiting = give(frame, rows, row.node, action, value);
+        const offer = give(frame, rows, row.node, action, value);
         frame.endExpression(new Origin(row.node, roleWritten));
-        frame.occurrences.endStatement(frame.builder, new Offer<Child, Pause>(child, transfer, waiting));
+        frame.occurrences.endStatement(frame.builder, move(offer));
     } else if (is<Protect>(action)) {
         guarded(frame, rows, row.node, action);
     } else if (is<Break>(action)) {
-        jump(frame, row.node, true, action.loops);
+        const leave = jump(frame, row.node, true, action.loops);
         const loop = frame.loopStatement(frame.loopBehind(action.loops));
-        frame.occurrences.endStatement(frame.builder, new BreakLoop(loop));
+        frame.occurrences.endStatement(frame.builder, new BreakLoop(loop, leave));
     } else if (is<Continue>(action)) {
-        jump(frame, row.node, false, action.loops);
+        const leave = jump(frame, row.node, false, action.loops);
         const loop = frame.loopStatement(frame.loopBehind(action.loops));
-        frame.occurrences.endStatement(frame.builder, new ContinueLoop(loop));
+        frame.occurrences.endStatement(frame.builder, new ContinueLoop(loop, leave));
     } else {
         throw new Error("Unknown typed statement");
     }

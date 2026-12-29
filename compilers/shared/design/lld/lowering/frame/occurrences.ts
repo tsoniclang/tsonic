@@ -114,7 +114,18 @@ export class Occurrences {
     }
 
     /** [lld]
+     * Attach the conversion just emitted for the last completed, unconsumed
+     * input. Reject a missing result or second attachment. Keep it with that
+     * result until child consumes it, including when an interrupted parent
+     * moves earlier inputs into a Prefix. Never attach by phase position.
+     */
+    convert(this: mut<Occurrences>, point: Point): void {
+        design();
+    }
+
+    /** [lld]
      * Attach the next result at the exact point where the parent accepts it.
+     * Transfer its own conversion independently of any shared take.
      * For a selecting test the decision may be that point. A place selection,
      * observation or conversion on the child need not be its parent's take.
      */

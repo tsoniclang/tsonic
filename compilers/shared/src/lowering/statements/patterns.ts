@@ -290,7 +290,7 @@ export function expect(
         size = slot;
     } else {
         const extent = extentOf(frame, limit);
-        frame.occurrences.endExpression(frame.builder, new Literal(extent), ownedPassing, null);
+        frame.occurrences.endExpression(frame.builder, new Literal(extent, null), ownedPassing, null);
         size = extent;
     }
     const count = operand(frame, size);

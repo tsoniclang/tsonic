@@ -15,8 +15,7 @@ import { truth } from "../../types/domains/value.js";
 import type { Tested, TypedExpression } from "../../typing/rows/expressions.js";
 import type { Frame } from "../frame/frame.js";
 import { through } from "./places.js";
-import { Viewed } from "./transfers.js";
-import { constant, install } from "../values/values.js";
+import { Viewed, constant, install } from "../values/values.js";
 
 export function converts(frame: Frame, from: TypeId, to: TypeId): boolean {
     return !from.same(to) && (frame.targets.kind(to).same(kindUnion) || frame.targets.convertsContract(from, to));
@@ -34,6 +33,15 @@ export function widen(
         return value;
     }
     return conversion(frame, row, from, to, value).slot;
+}
+
+export function widenInput(frame: mut<Frame>, row: TypedExpression, to: TypeId, value: Taken | null): Taken | null {
+    if (value === null || !converts(frame, row.type, to)) {
+        return value;
+    }
+    const result = conversion(frame, row, row.type, to, value);
+    frame.occurrences.convert(result.at);
+    return result.slot;
 }
 
 export function widenArm(frame: mut<Frame>, row: TypedExpression, to: TypeId, value: Taken | null): Taken | null {

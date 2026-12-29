@@ -42,7 +42,7 @@ import type { Frame } from "../frame/frame.js";
 import { partsOf } from "../calls/joining.js";
 import { pinParent, unpin } from "../places/pins.js";
 import { projected, through } from "../places/places.js";
-import { test, widen, widenArm } from "../places/unions.js";
+import { test, widenInput, widenArm } from "../places/unions.js";
 import { copied, deliverSlot, read, viewed } from "../places/transfers.js";
 import { operand } from "../values/values.js";
 
@@ -107,7 +107,7 @@ function store(frame: mut<Frame>, rows: TypedRows, origin: Origin, action: Store
     const source = rows.expressions.at(action.value);
     const hold = pinParent(frame, rows, destinationRow.node, place, action.value);
     const input = granted(frame, rows, action.value, mode);
-    const value = widen(frame, source, source.type, destinationRow.type, input);
+    const value = widenInput(frame, source, destinationRow.type, input);
     unpin(frame, destinationRow.node, hold);
     if (!frame.stopped()) {
         closeStore(frame, origin, selected, value === null ? null : new Write(place, value, action.view), null);
@@ -283,7 +283,7 @@ function combine(frame: mut<Frame>, rows: TypedRows, origin: Origin, action: Com
     const lent = deliverSlot(frame, target.node, previous.slot, mode, new ProofOnly());
     const operand = new StoreOperand(previous.at, frame.builder.binding(lent));
     const input = supplied(frame, rows, action.call, lent);
-    const value = widen(frame, result, result.type, target.type, input);
+    const value = widenInput(frame, result, target.type, input);
     if (!frame.stopped()) {
         closeStore(frame, origin, selected, value === null ? null : new Write(held, value, null), operand);
     }
@@ -314,7 +314,7 @@ export function assign(
         const local = rows.locals.at(action.local);
         const source = rows.expressions.at(initial);
         const input = granted(frame, rows, initial, local.content);
-        const value = widen(frame, source, source.type, local.type, input);
+        const value = widenInput(frame, source, local.type, input);
         if (frame.stopped()) {
             return;
         }

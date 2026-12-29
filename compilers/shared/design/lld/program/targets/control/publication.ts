@@ -53,6 +53,9 @@ export function invocation(view: Observations, expression: ExpressionRef, suppli
  * Before exposing a body, reject any lost or multiply assigned observable
  * transition at its source site. No writer reconstructs a proof-only exit.
  * Reject an unresolved operand access at the source site of its expression.
+ * Keep the pre-handoff bounds check on its call and the actual computation
+ * on its scalar. An explicit cast uses its operand handoff. Validate
+ * implicit conversions at their individual inputs before a shared handoff.
  * Check a coalescing join against the actual present payload and the
  * bound Widen. Reject a missing required conversion at its source site.
  * Removing or restoring absence alone preserves the present payload.
