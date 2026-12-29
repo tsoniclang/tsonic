@@ -18,7 +18,7 @@ export class Reader {
     private readonly input: origins<ReadableSource, input>;
     private readonly output: Rc<Writer> | null;
     readonly editor: Editor;
-    readonly queue: Mutex<Lines>;
+    readonly queue: origins<Mutex<Lines>, never>;
     readonly available: Wake;
     readonly paused: Atomic<boolean>;
     readonly reading: Atomic<boolean>;
@@ -76,7 +76,8 @@ export class Reader {
             } else {
                 const start = guard.value.first;
                 const end = guard.value.items.len();
-                guard.value.items = [...guard.value.items.slice(start, end), ...lines];
+                const items: string[] = [...guard.value.items.slice(start, end), ...lines];
+                guard.value.items = move(items);
                 guard.value.first = 0;
             }
         }
@@ -143,8 +144,11 @@ export class Reader {
         if (count === HIGH_WATER) {
             this.drained.wake();
         }
-        if (count === 0 && guard.value.error !== null) {
-            throw new Error(guard.value.error);
+        if (count === 0) {
+            const error = guard.value.error;
+            if (error !== null) {
+                throw new Error(error);
+            }
         }
         return guard.value.take();
     }

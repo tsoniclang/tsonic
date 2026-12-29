@@ -257,12 +257,13 @@ function touch(owner: Weak<Endpoint>, wire: Rc<Wire>, replaceTimer: boolean): vo
         return;
     }
     let guard = wire.value.timer.lock();
-    if (guard.value !== null) {
-        if (!replaceTimer && !guard.value.isClosed()) {
-            guard.value.refresh();
+    const timer: borrow<Timer | null> = guard.value;
+    if (timer !== null) {
+        if (!replaceTimer && !timer.isClosed()) {
+            timer.refresh();
             return;
         }
-        guard.value.cancel();
+        timer.cancel();
         guard.value = null;
     }
     if (delay === 0 || wire.value.destroyed.load()) {
@@ -442,8 +443,9 @@ async function complete(wire: owned<Rc<Wire>>): Task<void> {
         await wire.value.changed.next();
     }
     let guard = wire.value.failure.lock();
-    if (guard.value !== null) {
-        throw new Error(guard.value.clone());
+    const failure = guard.value;
+    if (failure !== null) {
+        throw new Error(failure);
     }
     if (!wire.value.eof.load() || !wire.value.sent.load()) {
         throw new Error(prematureCloseMessage());

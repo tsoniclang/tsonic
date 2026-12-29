@@ -116,7 +116,7 @@ function matchFrom(path: string, spIn: Position, pattern: string, ppIn: Position
     }
     return (
         sp.compare(path.end()) === 0 ||
-        ((sp.code() ?? 0) === char("/").code && (sp.next() ?? path.end()) === path.end())
+        ((sp.code() ?? 0) === char("/").code && (sp.next() ?? path.end()).compare(path.end()) === 0)
     );
 }
 
@@ -624,7 +624,7 @@ function signed(value: uint64, negative: boolean): int64 {
 
 function letter(text: string): int64 | null {
     const first = text.textStart();
-    if ((first.next() ?? text.end()) !== text.end()) {
+    if ((first.next() ?? text.end()).compare(text.end()) !== 0) {
         return null;
     }
     const code = first.code() ?? 0;
@@ -636,7 +636,7 @@ function letter(text: string): int64 | null {
 
 function isPadded(text: string): boolean {
     const first = text.textStart().after("-") ?? text.textStart();
-    return (first.code() ?? 0) === 48 && (first.next() ?? text.end()) !== text.end();
+    return (first.code() ?? 0) === 48 && (first.next() ?? text.end()).compare(text.end()) !== 0;
 }
 
 function integer(text: string): int64 | null {

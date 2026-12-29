@@ -273,10 +273,11 @@ export class ClientRequestHandle {
     }
 
     lease(): Rc<Lease> {
-        if (this.writer.value.exchange.value.lease === null) {
+        const lease: borrow<Rc<Lease> | null> = this.writer.value.exchange.value.lease;
+        if (lease === null) {
             throw new Error("ERR_INVALID_STATE: Missing client agent");
         }
-        return this.writer.value.exchange.value.lease.clone();
+        return lease.clone();
     }
 }
 
@@ -292,8 +293,9 @@ export async function response(request: owned<Rc<Request>>): Task<IncomingMessag
         while (true) {
             {
                 let guard = request.value.result.lock();
-                if (guard.value.input !== null) {
-                    return new IncomingMessage(new IncomingMessageHandle(guard.value.input.clone()));
+                const input: borrow<Rc<Input> | null> = guard.value.input;
+                if (input !== null) {
+                    return new IncomingMessage(new IncomingMessageHandle(input.clone()));
                 }
             }
             if (request.value.writer.value.exchange.value.closed.load()) {
