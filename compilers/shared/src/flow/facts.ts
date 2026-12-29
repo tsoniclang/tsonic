@@ -5,7 +5,9 @@ import { Error, type borrow, type ImplicitlyCopyable, type mut, type uint32 } fr
 import { appendRow, createList, editRow, exchangeRow, type List, rowAt, rowCount } from "../platform/list.js";
 
 export function sameFact<V>(left: Id<V> | null, right: Id<V> | null): boolean {
-    if (left === null) return right === null;
+    if (left === null) {
+        return right === null;
+    }
     return right !== null && left.same(right);
 }
 
@@ -40,42 +42,66 @@ export class Facts<K, V> {
         this.ends = new Uint32Vector(0xffff_ffff);
     }
 
-    mark(): uint32 { return this.trail.count(); }
-    changeAt(position: uint32): Change<K, V> { return rowAt(this.log, this.trail.at(position)); }
+    mark(): uint32 {
+        return this.trail.count();
+    }
+    changeAt(position: uint32): Change<K, V> {
+        return rowAt(this.log, this.trail.at(position));
+    }
 
-    logged(): uint32 { return rowCount(this.log); }
-    loggedAt(position: uint32): Change<K, V> { return rowAt(this.log, position); }
+    logged(): uint32 {
+        return rowCount(this.log);
+    }
+    loggedAt(position: uint32): Change<K, V> {
+        return rowAt(this.log, position);
+    }
 
     // The keys in the order in which they came.
-    count(): uint32 { return rowCount(this.values); }
-    keyAt(slot: uint32): Id<K> { return new Id<K>(this.slots.leftAt(slot)); }
+    count(): uint32 {
+        return rowCount(this.values);
+    }
+    keyAt(slot: uint32): Id<K> {
+        return new Id<K>(this.slots.leftAt(slot));
+    }
 
     // Nobody asks for the key after this position.
-    limit(this: mut<Facts<K, V>>, slot: uint32, end: uint32): void { this.ends.replace(slot, end); }
-    gone(slot: uint32, at: uint32): boolean { return this.ends.at(slot) < at; }
+    limit(this: mut<Facts<K, V>>, slot: uint32, end: uint32): void {
+        this.ends.replace(slot, end);
+    }
+    gone(slot: uint32, at: uint32): boolean {
+        return this.ends.at(slot) < at;
+    }
 
     get(key: Id<K>): Id<V> | null {
         const slot = this.slots.lookup(key.position, 0);
-        if (slot === null) return null;
+        if (slot === null) {
+            return null;
+        }
         return rowAt(this.values, slot);
     }
 
     set(this: mut<Facts<K, V>>, key: Id<K>, value: Id<V> | null): void {
         const present = this.slots.lookup(key.position, 0);
         const previous: Id<V> | null = present === null ? null : rowAt(this.values, present);
-        if (sameFact<V>(previous, value)) return;
+        if (sameFact<V>(previous, value)) {
+            return;
+        }
         const slot = present === null ? rowCount(this.values) : present;
         if (present === null) {
             this.slots.insert(key.position, 0, slot);
             appendRow(this.values, value);
             this.ends.append(0xffff_ffff);
-        } else exchangeRow(this.values, slot, value);
+        } else {
+            exchangeRow(this.values, slot, value);
+        }
         this.trail.append(rowCount(this.log));
         appendRow(this.log, new Change<K, V>(key, slot, previous));
     }
 
     undo(this: mut<Facts<K, V>>, mark: uint32): void {
-        if (mark > this.mark()) throw new Error("Flow mark beyond current path");
+        if (mark > this.mark()) {
+            throw new Error("Flow mark beyond current path");
+        }
         while (this.mark() > mark) {
             const position = this.trail.pop();
             const change: Change<K, V> = rowAt(this.log, position);
@@ -114,15 +140,21 @@ export class Observations {
 
     // The rule assigns dense numbers. Propagation can reach them in any order.
     enter(this: mut<Observations>, point: uint32): boolean {
-        while (rowCount(this.rows) <= point) appendRow(this.rows, new Point());
+        while (rowCount(this.rows) <= point) {
+            appendRow(this.rows, new Point());
+        }
         let row = editRow(this.rows, point);
-        if (row.reached) return false;
+        if (row.reached) {
+            return false;
+        }
         row.reached = true;
         return true;
     }
 
     private at(point: uint32): borrow<Point, this> {
-        if (!this.reached(point)) throw new Error("Unreached flow point");
+        if (!this.reached(point)) {
+            throw new Error("Unreached flow point");
+        }
         return rowAt(this.rows, point);
     }
 
@@ -137,7 +169,9 @@ export class Observations {
     together(this: mut<Observations>, point: uint32, left: uint32, right: uint32): boolean {
         this.enter(point);
         let row = editRow(this.rows, point);
-        if (row.pairs.insert(left, right, 0) !== null) return false;
+        if (row.pairs.insert(left, right, 0) !== null) {
+            return false;
+        }
         row.singles.insert(left, 0, 0);
         row.singles.insert(right, 0, 0);
         return true;
@@ -151,9 +185,19 @@ export class Observations {
         return this.reached(point) && rowAt(this.rows, point).pairs.lookup(left, right) !== null;
     }
 
-    singleCount(point: uint32): uint32 { return this.at(point).singles.count(); }
-    singleAt(point: uint32, index: uint32): uint32 { return this.at(point).singles.leftAt(index); }
-    pairCount(point: uint32): uint32 { return this.at(point).pairs.count(); }
-    leftAt(point: uint32, index: uint32): uint32 { return this.at(point).pairs.leftAt(index); }
-    rightAt(point: uint32, index: uint32): uint32 { return this.at(point).pairs.rightAt(index); }
+    singleCount(point: uint32): uint32 {
+        return this.at(point).singles.count();
+    }
+    singleAt(point: uint32, index: uint32): uint32 {
+        return this.at(point).singles.leftAt(index);
+    }
+    pairCount(point: uint32): uint32 {
+        return this.at(point).pairs.count();
+    }
+    leftAt(point: uint32, index: uint32): uint32 {
+        return this.at(point).pairs.leftAt(index);
+    }
+    rightAt(point: uint32, index: uint32): uint32 {
+        return this.at(point).pairs.rightAt(index);
+    }
 }

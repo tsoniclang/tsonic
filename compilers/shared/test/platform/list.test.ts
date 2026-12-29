@@ -1,13 +1,16 @@
 // @ts-expect-error The built provider is JavaScript without a declaration.
-import { appendRow, createList, editRow, exchangeRow, popRow, replaceRow, rowAt, swapRows } from "../../dist/compiler/platform.mjs";
+import * as platform from "../../dist/compiler/platform.mjs";
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
+const { appendRow, createList, editRow, exchangeRow, popRow, replaceRow, rowAt, swapRows } = platform;
 const outside = [-1, 0.5, 3, NaN, 0xffffffff];
 
 test("a list refuses every index outside of it and every missing row, and stays as it was", () => {
     const owner = { rows: createList() };
-    for (const row of [1, null, 0]) appendRow(owner, "rows", row);
+    for (const row of [1, null, 0]) {
+        appendRow(owner, "rows", row);
+    }
     for (const index of outside) {
         assert.throws(() => rowAt(owner.rows, index), RangeError);
         assert.throws(() => editRow(owner, "rows", index, []), RangeError);

@@ -1,3 +1,4 @@
+import ts from "typescript";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { test } from "node:test";
@@ -22,10 +23,11 @@ export function go(x: int32): int32 { run(); return x + x; }`;
 
 test("the declarations have the functions of the package, with the same inputs", async () => {
     const functions = text =>
-        [...text.matchAll(/^export function (\w+)\(([^)]*)\)/gm)].map(([, name, inputs]) => [
-            name,
-            inputs.split(",").map(input => input.trim().split(":")[0]),
-        ]);
+        ts
+            .createSourceFile("entry.ts", text, ts.ScriptTarget.Latest, true)
+            .statements.filter(ts.isFunctionDeclaration)
+            .filter(node => node.modifiers?.some(modifier => modifier.kind === ts.SyntaxKind.ExportKeyword))
+            .map(node => [node.name.text, node.parameters.map(parameter => parameter.name.getText())]);
     const [types, code] = await Promise.all(["build/target.d.ts", "src/index.ts"].map(path => readFile(path, "utf8")));
     assert.deepEqual(functions(types), functions(code));
     assert.ok(functions(code).length > 5);

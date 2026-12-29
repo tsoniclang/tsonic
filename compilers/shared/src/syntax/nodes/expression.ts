@@ -87,21 +87,27 @@ export class Construct implements ImplicitlyCopyable {
 export class ArrayLiteral implements ImplicitlyCopyable {
     readonly elements: Siblings;
 
-    constructor(elements: Siblings) { this.elements = elements; }
+    constructor(elements: Siblings) {
+        this.elements = elements;
+    }
 }
 
 // `...list`
 export class Spread implements ImplicitlyCopyable {
     readonly operand: Child;
 
-    constructor(operand: Child) { this.operand = operand; }
+    constructor(operand: Child) {
+        this.operand = operand;
+    }
 }
 
 // `{ name: value }`
 export class RecordLiteral implements ImplicitlyCopyable {
     readonly fields: Siblings;
 
-    constructor(fields: Siblings) { this.fields = fields; }
+    constructor(fields: Siblings) {
+        this.fields = fields;
+    }
 }
 
 // In `{ name }` both have the same place.
@@ -119,7 +125,9 @@ export class FieldValue implements ImplicitlyCopyable {
 export class Template implements ImplicitlyCopyable {
     readonly parts: Siblings;
 
-    constructor(parts: Siblings) { this.parts = parts; }
+    constructor(parts: Siblings) {
+        this.parts = parts;
+    }
 }
 
 export class Arrow implements ImplicitlyCopyable {
@@ -136,5 +144,17 @@ export class Arrow implements ImplicitlyCopyable {
     }
 }
 
-export type Expression = Unary | Binary | Conditional | Member | Index | Call | Construct | ArrayLiteral | Spread | RecordLiteral
-    | FieldValue | Template | Arrow;
+export type Expression =
+    | Unary
+    | Binary
+    | Conditional
+    | Member
+    | Index
+    | Call
+    | Construct
+    | ArrayLiteral
+    | Spread
+    | RecordLiteral
+    | FieldValue
+    | Template
+    | Arrow;

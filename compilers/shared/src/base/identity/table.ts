@@ -6,9 +6,13 @@ import type { Id } from "./id.js";
 export class Table<Key, Value> {
     private facts: List<Value>;
 
-    constructor() { this.facts = createList<Value>(); }
+    constructor() {
+        this.facts = createList<Value>();
+    }
 
-    count(): uint32 { return rowCount(this.facts); }
+    count(): uint32 {
+        return rowCount(this.facts);
+    }
 
     append(this: mut<Table<Key, Value>>, value: owned<Value>): void {
         appendRow(this.facts, move(value));

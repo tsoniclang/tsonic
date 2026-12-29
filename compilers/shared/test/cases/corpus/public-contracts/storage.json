@@ -1,0 +1,72 @@
+{
+  "rules": [
+    {
+      "rule": "a live slot moves with its value and ends once even if its release fails",
+      "cases": [
+        {
+          "name": "slide-and-transfer",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "with": [
+                0
+              ],
+              "gives": 0
+            },
+            {
+              "call": "run",
+              "with": [
+                1
+              ],
+              "gives": 1
+            },
+            {
+              "call": "run",
+              "with": [
+                4
+              ],
+              "gives": 1234
+            }
+          ]
+        },
+        {
+          "name": "end-before-handler",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": 2341,
+              "evaluation": "CONST03"
+            }
+          ]
+        },
+        {
+          "name": "live-reader",
+          "library": true,
+          "refused": [
+            {
+              "code": "LOAN02",
+              "at": "item",
+              "start": 237,
+              "end": 241,
+              "related": [
+                {
+                  "at": "const item: borrow<int32> = unsafe(() =>…",
+                  "start": 143,
+                  "end": 196
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

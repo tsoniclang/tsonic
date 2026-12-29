@@ -1,3 +1,4 @@
+import { sentenceCodes } from "./declarations.ts";
 import assert from "node:assert/strict";
 import { readdirSync, readFileSync } from "node:fs";
 import { dirname, join, sep } from "node:path/posix";
@@ -124,9 +125,7 @@ test("every code of the frontend has a sentence", () => {
     const codes = [
         ...readFileSync("../../docs/handbook/reference/errors.md", "utf8").matchAll(/^\| `([A-Z]+\d+)` \|/gm),
     ].map(([, code]) => code);
-    const said = new Set(
-        [...(sources.get("output/messages.ts") ?? "").matchAll(/^    "([A-Z]+\d+)", "/gm)].map(([, code]) => code),
-    );
+    const said = new Set<string | undefined>(sentenceCodes(sources.get("output/messages.ts") ?? ""));
     assert.ok(codes.length > 50);
     assert.deepEqual(
         codes.filter(code => !said.has(code)),

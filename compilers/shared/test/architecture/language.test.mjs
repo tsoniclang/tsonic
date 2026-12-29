@@ -1,3 +1,5 @@
+import ts from "typescript";
+import { constants, nodes, parse, vocabulary } from "./declarations.ts";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -25,22 +27,35 @@ function languageNames() {
 }
 
 function catalog() {
-    const core = read("src/names/declarations/core.ts");
-    const standard = read("src/names/declarations/standard.ts");
+    const core = parse(read("src/names/declarations/core.ts"));
+    const standard = parse(read("src/names/declarations/standard.ts"));
     const names = new Map();
-    for (const [, key, name] of standard.matchAll(
-        /if \(\w+\.same\((\w+)\)\) return new (?:NumericSpelling|LibraryInfo)\("(\w+)"/g,
-    )) {
-        names.set(key, name);
+    for (const { key, ctor, label } of vocabulary(standard)) {
+        if (ctor === "NumericSpelling" || ctor === "LibraryInfo") {
+            names.set(key, label);
+        }
     }
-    for (const [, key, name] of (core + standard).matchAll(/const (\w+) = new \w+\("(\w+)"/g)) {
-        names.set(key, name);
+    for (const declaration of [...constants(core), ...constants(standard)]) {
+        const value = declaration.initializer;
+        if (value && ts.isNewExpression(value) && value.arguments?.length && ts.isStringLiteral(value.arguments[0])) {
+            names.set(declaration.name.getText(), value.arguments[0].text);
+        }
     }
     const rows = [];
-    for (const call of core.matchAll(/this\.declare\(([^;]*)\);/g)) {
-        const [, key, home] = /^(\w+), "(lang:[\w-]+)"$/.exec(call[1]) ?? [];
-        assert.ok(key && names.has(key), call[0]);
-        rows.push([names.get(key), home]);
+    for (const call of nodes(core, ts.isCallExpression)) {
+        const method = call.expression;
+        if (
+            !ts.isPropertyAccessExpression(method) ||
+            method.expression.kind !== ts.SyntaxKind.ThisKeyword ||
+            method.name.text !== "declare"
+        ) {
+            continue;
+        }
+        const [key, home] = call.arguments;
+        assert.equal(call.arguments.length, 2);
+        assert.ok(ts.isIdentifier(key) && names.has(key.text), call.getText());
+        assert.ok(ts.isStringLiteral(home) && /^lang:[\w-]+$/.test(home.text), call.getText());
+        rows.push([names.get(key.text), home.text]);
     }
     // Both overloads share the name and home module of the parameter qualifier.
     const language = read("src/names/declarations/language.ts");

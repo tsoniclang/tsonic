@@ -6,8 +6,22 @@ import type { Body } from "./body.js";
 import type { Build } from "../operations/build.js";
 import type { Call } from "../operations/call.js";
 import type { Compute } from "../operations/compute.js";
-import { Background, Advance, Produce, Await, BreakExit, Choose, ContinueExit, type Exit, Leave, Loop, Protect, Scope, Start,
-    Yield } from "../operations/control.js";
+import {
+    Background,
+    Advance,
+    Produce,
+    Await,
+    BreakExit,
+    Choose,
+    ContinueExit,
+    type Exit,
+    Leave,
+    Loop,
+    Protect,
+    Scope,
+    Start,
+    Yield,
+} from "../operations/control.js";
 import type { Operation, OperationId } from "../operations/operation.js";
 import type { Parts } from "../operations/parts.js";
 import type { Transfer } from "../operations/transfer.js";
@@ -23,15 +37,21 @@ export class Cursor implements ImplicitlyCopyable {
     }
 
     current(body: Body): OperationId | null {
-        if (this.position >= this.block.count) return null;
+        if (this.position >= this.block.count) {
+            return null;
+        }
         return body.rows.operation(this.block, this.position);
     }
 
-    next(): Cursor { return new Cursor(this.block, this.position + 1); }
+    next(): Cursor {
+        return new Cursor(this.block, this.position + 1);
+    }
 }
 
 export function last(body: Body, block: Block): OperationId | null {
-    if (block.count === 0) return null;
+    if (block.count === 0) {
+        return null;
+    }
     return body.rows.operation(block, block.count - 1);
 }
 
@@ -42,23 +62,39 @@ class Sequential implements ImplicitlyCopyable {
 export type { Sequential };
 const sequential = new Sequential();
 
-function ordinary(_operation: Transfer | Compute | Build | Parts | Call | Start | Background | Await | Yield): Sequential {
+function ordinary(
+    _operation: Transfer | Compute | Build | Parts | Call | Start | Background | Await | Yield,
+): Sequential {
     return sequential;
 }
 
 export function control(operation: Operation): Scope | Choose | Loop | Protect | Leave | Advance | Sequential {
-    if (is<Scope>(operation)) return operation;
-    if (is<Choose>(operation)) return operation;
-    if (is<Loop>(operation)) return operation;
-    if (is<Protect>(operation)) return operation;
-    if (is<Leave>(operation)) return operation;
-    if (is<Advance>(operation)) return operation;
+    if (is<Scope>(operation)) {
+        return operation;
+    }
+    if (is<Choose>(operation)) {
+        return operation;
+    }
+    if (is<Loop>(operation)) {
+        return operation;
+    }
+    if (is<Protect>(operation)) {
+        return operation;
+    }
+    if (is<Leave>(operation)) {
+        return operation;
+    }
+    if (is<Advance>(operation)) {
+        return operation;
+    }
     return ordinary(operation);
 }
 
 // Whether the body can wait in this operation, and can be closed while it waits.
 export function suspends(operation: Operation): boolean {
-    if (!is<Advance>(operation)) return is<Start | Await | Yield>(operation);
+    if (!is<Advance>(operation)) {
+        return is<Start | Await | Yield>(operation);
+    }
     const item = operation.item;
     return is<Produce>(item) && item.waits;
 }
@@ -66,20 +102,26 @@ export function suspends(operation: Operation): boolean {
 // The blocks of an operation as they are written.
 export function blocksOf(operation: Operation): List<Block> {
     let result = createList<Block>();
-    if (is<Scope>(operation)) appendRow(result, operation.body);
-    else if (is<Choose>(operation)) {
+    if (is<Scope>(operation)) {
+        appendRow(result, operation.body);
+    } else if (is<Choose>(operation)) {
         appendRow(result, operation.yes);
         appendRow(result, operation.no);
-    } else if (is<Advance>(operation)) appendRow(result, operation.end);
-    else if (is<Loop>(operation)) {
+    } else if (is<Advance>(operation)) {
+        appendRow(result, operation.end);
+    } else if (is<Loop>(operation)) {
         appendRow(result, operation.body);
         appendRow(result, operation.step);
     } else if (is<Protect>(operation)) {
         appendRow(result, operation.body);
         const handler = operation.handler;
-        if (handler !== null) appendRow(result, handler.body);
+        if (handler !== null) {
+            appendRow(result, handler.body);
+        }
         const finalizer = operation.finalizer;
-        if (finalizer !== null) appendRow(result, finalizer.body);
+        if (finalizer !== null) {
+            appendRow(result, finalizer.body);
+        }
     }
     return move(result);
 }
@@ -109,7 +151,9 @@ export class BlockWalk {
         appendRow(this.pending, new Occurrence(body.root, 0, 0, true));
     }
 
-    more(): boolean { return rowCount(this.pending) !== 0; }
+    more(): boolean {
+        return rowCount(this.pending) !== 0;
+    }
 
     next(this: mut<BlockWalk>, body: Body): Occurrence {
         const entry = popRow(this.pending);
@@ -128,22 +172,32 @@ export class BlockWalk {
 export function blockOccurrences(body: Body): Arena<Block> {
     let walk = new BlockWalk(body);
     let occurrences = new Arena<Block>();
-    while (walk.more()) occurrences.add(walk.next(body).block);
+    while (walk.more()) {
+        occurrences.add(walk.next(body).block);
+    }
     return move(occurrences);
 }
 
 class LoopPart implements ImplicitlyCopyable {
     private readonly label: string;
 
-    constructor(label: string) { this.label = label; }
-    same(other: LoopPart): boolean { return this.label === other.label; }
+    constructor(label: string) {
+        this.label = label;
+    }
+    same(other: LoopPart): boolean {
+        return this.label === other.label;
+    }
 }
 
 class LoopNext implements ImplicitlyCopyable {
     private readonly label: string;
 
-    constructor(label: string) { this.label = label; }
-    same(other: LoopNext): boolean { return this.label === other.label; }
+    constructor(label: string) {
+        this.label = label;
+    }
+    same(other: LoopNext): boolean {
+        return this.label === other.label;
+    }
 }
 
 export type { LoopPart, LoopNext };
@@ -157,8 +211,12 @@ export const propagate = new LoopNext("propagate");
 // A continue leaves the current phase. In particular it cannot skip a for loop's update.
 export function afterLoop(loop: Loop, part: LoopPart, exit: Exit | null): LoopNext {
     if (exit !== null) {
-        if (is<BreakExit>(exit)) return exit.loop.same(loop.mark) ? after : propagate;
-        if (!is<ContinueExit>(exit) || !exit.loop.same(loop.mark)) return propagate;
+        if (is<BreakExit>(exit)) {
+            return exit.loop.same(loop.mark) ? after : propagate;
+        }
+        if (!is<ContinueExit>(exit) || !exit.loop.same(loop.mark)) {
+            return propagate;
+        }
     }
     return part.same(loopBody) ? enterStep : enterBody;
 }

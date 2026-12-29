@@ -1,0 +1,46 @@
+{
+  "rules": [
+    {
+      "rule": "a renamed method in another package evaluates its receiver and argument once in source order",
+      "cases": [
+        {
+          "name": "alias",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": 122
+            }
+          ],
+          "maps": [
+            [
+              "app",
+              "vendor",
+              [
+                "vendor-7",
+                "math"
+              ]
+            ]
+          ],
+          "modules": [
+            {
+              "instance": "app",
+              "module": "entry",
+              "logical": "entry.ts",
+              "path": "app/entry.ts"
+            },
+            {
+              "instance": "vendor-7",
+              "module": "math",
+              "logical": "math.ts",
+              "path": "vendor-7/math.ts"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

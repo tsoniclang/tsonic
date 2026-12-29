@@ -10,7 +10,10 @@ declare class URL {
     readonly href: string;
 }
 
-declare function structuredClone(value: Uint8Array<ArrayBuffer>, options: { transfer: ArrayBuffer[] }): Uint8Array<ArrayBuffer>;
+declare function structuredClone(
+    value: Uint8Array<ArrayBuffer>,
+    options: { transfer: ArrayBuffer[] },
+): Uint8Array<ArrayBuffer>;
 
 declare class TextEncoder {
     encode(text: string): Uint8Array<ArrayBuffer>;
@@ -33,7 +36,11 @@ declare module "node:assert/strict" {
         deepEqual(actual: unknown, expected: unknown, message?: string): void;
         fail(message?: string): never;
         doesNotMatch(text: string, pattern: RegExp, message?: string): void;
-        throws(body: () => unknown, expected?: RegExp | { code: string } | (new (...args: never[]) => Error), message?: string): void;
+        throws(
+            body: () => unknown,
+            expected?: RegExp | { code: string } | (new (...args: never[]) => Error),
+            message?: string,
+        ): void;
         readonly AssertionError: new (...args: never[]) => Error;
     }
     const assert: Assertions;
@@ -53,8 +60,11 @@ declare module "node:fs" {
     export function readFileSync(file: string | URL, encoding: "utf8"): string;
     export function statSync(path: string): Kind;
     export function statSync(path: string, options: { throwIfNoEntry: false }): Kind | undefined;
-    export function readdirSync(path: string, options: { recursive?: boolean, encoding?: "utf8", withFileTypes: true }): Entry[];
-    export function readdirSync(path: string, options: { recursive: true, encoding: "utf8" }): string[];
+    export function readdirSync(
+        path: string,
+        options: { recursive?: boolean; encoding?: "utf8"; withFileTypes: true },
+    ): Entry[];
+    export function readdirSync(path: string, options: { recursive: true; encoding: "utf8" }): string[];
 }
 
 declare module "node:path/posix" {

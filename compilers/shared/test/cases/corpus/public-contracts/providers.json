@@ -1,0 +1,42 @@
+{
+  "rules": [
+    {
+      "rule": "a native condition applies to a selected call while an unused declaration has no demand",
+      "cases": [
+        {
+          "name": "unused",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": 7
+            }
+          ]
+        },
+        {
+          "name": "unacknowledged",
+          "library": true,
+          "refused": [
+            {
+              "code": "UNSAFE01",
+              "at": "reserve()",
+              "start": 207,
+              "end": 216,
+              "related": [
+                {
+                  "at": "reserve",
+                  "start": 150,
+                  "end": 157
+                }
+              ],
+              "reason": "This has to hold: hold the lease"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}
