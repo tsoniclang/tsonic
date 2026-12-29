@@ -2,7 +2,7 @@ import { declareGuards, completeAt, enterCleanup } from "../cleanup/entries.js";
 import { type Expression, Invoke, Await, TextCall, MachineUnit, CollectionCall } from "../../tree/expression.js";
 import { Cursor } from "@core/bodies/statements";
 import { kindNever } from "@types/domains/domains";
-import { CopyValue, Impossible } from "@program/targets/control/events";
+import { CopyValue, Impossible, Outcomes } from "@program/targets/control/events";
 import { armTag } from "../../layout/union.js";
 import { armType } from "../../layout/shape.js";
 import { FunctionValue, type ExpressionKind } from "@core/bodies/expressions";
@@ -999,7 +999,7 @@ export function writeTest(frame: mut<Frame>, source: Source, use: Use): uint32 {
         return value;
     }
     const event = eventAt(source.body, decision);
-    if (!event.reachable) {
+    if (!event.reachable || !is<Outcomes>(event.outcomes)) {
         return value;
     }
     const outcomes = outcomesAt(event, frame.context);
