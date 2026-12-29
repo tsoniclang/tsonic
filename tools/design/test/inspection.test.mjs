@@ -45,6 +45,22 @@ test("a missing module reports the written path at the import", async () => {
     ]);
 });
 
+test("design compilation resolves the exact formatter path and prefers a local implementation", async () => {
+    for (const grouped of [true, false]) {
+        const base = grouped ? "src/" : "";
+        const files = new Map([
+            [
+                base + "printer/print.ts",
+                'import { decimal } from "../platform/format.js";\nexport function print(i: uint32): string { return decimal(i); }',
+            ],
+        ]);
+        const run = () => compile([{ name: "rust", grouped, design: tree(files) }]);
+        assert.deepEqual(await run(), []);
+        files.set(base + "platform/format.ts", "export function decimal(i: uint32): uint32 { return i; }");
+        assert.ok((await run()).some(f => f.rule === 1 && f.file === base + "printer/print.ts"));
+    }
+});
+
 test("diagnostic positions following supplementary text still name the failed declaration", async () => {
     const source = "/*" + "😀".repeat(120) + "*/\nexport type First = int32;\nexport type Broken = Missing;";
     const errors = await compile([{ name: "command", design: design(source) }]);

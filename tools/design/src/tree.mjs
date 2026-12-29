@@ -66,6 +66,16 @@ export function modulePath(file, request) {
     return path.endsWith(".ts") ? path : path.replace(/\.js$/, "") + ".ts";
 }
 
+// The writer build supplies just this module. The checked tree wins over
+// the platform, independently for source and design at each revision.
+export function suppliedFormat({ name, grouped }, parsed) {
+    if (!["js", "rust", "csharp", "mojo"].includes(name)) {
+        return;
+    }
+    const path = grouped ? "src/platform/format.ts" : "platform/format.ts";
+    return parsed.has(path) ? undefined : path;
+}
+
 // No resolution against the checkout, the opposite tree or node_modules.
 export function componentModule(request, command) {
     if (command && request.startsWith("@command/")) {
