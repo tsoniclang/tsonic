@@ -1,0 +1,21 @@
+{
+  "rule": "JS 1 §8 and shared 24 Entry.origin. Refuse then at the exported spelling of the root (JS_EXPORT)",
+  "arguments": [
+    "build"
+  ],
+  "files": {
+    "leaf.ts": "export function other(): int32 { return 17; }",
+    "main.ts": "export { other as then } from \"./leaf.js\";",
+    "tsonic.json": "{\"targets\":{\"js\":{\"exports\":{\"main.ts\":[\"then\"]}}},\"source\":\".\",\"output\":\"out\"}"
+  },
+  "runs": [],
+  "expected": {
+    "result": "refused",
+    "diagnostics": [
+      {
+        "code": "JS_EXPORT",
+        "place": "main.ts:1:19"
+      }
+    ]
+  }
+}

@@ -1,0 +1,458 @@
+== a function of a package runs in place
+-- package.json
+{ "type": "module", "dependencies": { "words": "1.0.0" } }
+-- tsonic.json
+{ "main": "src/main.ts", "targets": ["js"] }
+-- node_modules/words/package.json
+{ "name": "words", "version": "1.0.0", "type": "module", "types": "./index.d.ts", "main": "./index.js" }
+-- node_modules/words/index.d.ts
+export declare function say(text: string, times?: number): string;
+-- node_modules/words/index.js
+export function say(text, times = 1) { console.log(text.repeat(times)); return text; }
+-- src/main.ts
+import { say } from "words";
+export function main(): void { say(say("a"), 3); }
+$ check
+> Checked 1 modules
+= 0
+$ build
+> Wrote out/js
+> node out/js/start.mjs
+= 0
+$ node out/js/start.mjs
+> a
+> aaa
+= 0
+
+== a package or a name that is not there
+-- package.json
+{ "type": "module", "dependencies": { "words": "1.0.0" } }
+-- tsonic.json
+{ "main": "src/main.ts", "targets": ["js"] }
+-- node_modules/words/package.json
+{ "name": "words", "version": "1.0.0", "type": "module", "types": "./index.d.ts", "main": "./index.js" }
+-- node_modules/words/index.d.ts
+export declare function say(text: string): string;
+export declare class Box<T> { size: T }
+-- node_modules/words/index.js
+export function say(text) { return text; }
+-- src/main.ts
+import { sing } from "words";
+import { play } from "music";
+export function main(): void { sing(); play(); }
+$ check
+! src/main.ts:1:10 LINK03 "sing" The selected module does not export this name.
+! src/main.ts:2:22 LINK07 "music" No installed library and no library of the target has this name. No installed package provides the name music. A package does with the name music in its package.json, or in its tsonic.json if it is written in Tsonic.
+= 1
+-- src/main.ts
+import { Box } from "words";
+export function main(): void { const box = new Box<string>(); }
+$ check
+! src/main.ts:2:48 SIG03 expected 0 found 1 Supply the number of type arguments required by this declaration.
+!   related words/index.d.ts:1:22
+= 1
+
+== the output has to load the copy that was described
+-- package.json
+{ "type": "module", "dependencies": { "words": "1.0.0" } }
+-- tsonic.json
+{ "main": "src/main.ts", "targets": ["js"], "output": "inner/{target}" }
+-- node_modules/words/package.json
+{ "name": "words", "version": "1.0.0", "type": "module", "types": "./index.d.ts", "main": "./index.js" }
+-- node_modules/words/index.d.ts
+export declare function say(text: string): string;
+-- node_modules/words/index.js
+export function say(text) { return text; }
+-- inner/node_modules/words/package.json
+{ "name": "words", "version": "2.0.0", "type": "module", "types": "./index.d.ts", "main": "./index.js" }
+-- inner/node_modules/words/index.d.ts
+export declare function say(text: string): string;
+-- inner/node_modules/words/index.js
+export function say(text) { return text; }
+-- src/main.ts
+import { say } from "words";
+export function main(): void { say("a"); }
+$ check
+! src/main.ts:2:32 JS_PROVIDER say of words@1.0.0:node_modules/words is in a copy of words that the output cannot load.
+= 1
+$ build
+! src/main.ts:2:32 JS_PROVIDER say of words@1.0.0:node_modules/words is in a copy of words that the output cannot load.
+= 1
+- inner/js
+
+== a library of Tsonic comes with its native file
+-- package.json
+{ "type": "module", "dependencies": { "acme-count": "1.0.0" } }
+-- tsonic.json
+{ "main": "src/main.ts", "targets": ["js"] }
+-- node_modules/acme-count/package.json
+{ "name": "acme-count", "version": "1.0.0", "type": "module" }
+-- node_modules/acme-count/tsonic.json
+{ "name": "count", "targets": ["js"] }
+-- node_modules/acme-count/src/index.ts
+import { show } from "./native";
+export function twice(value: int32): void { show(value * 2); }
+-- node_modules/acme-count/src/native.ts
+import { attr, native } from "lang:attributes";
+attr(native({ fails: false, thread: "any", requires: "nothing" }));
+export declare function show(value: int32): void;
+-- node_modules/acme-count/src/native.mjs
+export function show(value) { console.log(value); }
+-- src/main.ts
+import { twice } from "count";
+export function main(): void { twice(4); }
+$ build
+> Wrote out/js
+> node out/js/start.mjs
+= 0
+$ node out/js/start.mjs
+> 8
+= 0
+
+== the modules of Node are a library
+-- package.json
+{ "type": "module", "dependencies": { "@tsonic/node-js": "0.0.0" } }
+-- tsonic.json
+{ "main": "src/main.ts", "targets": ["js"] }
+~ node_modules/@tsonic/node-js ../../../../../node_modules/@tsonic/node-js
+~ node_modules/@types ../../../../node_modules/@types
+-- src/main.ts
+import { existsSync } from "node:fs";
+import { argv, exit } from "node:process";
+export function main(): void {
+    if (!existsSync(argv()[2])) exit(4);
+}
+$ build
+> Wrote out/js
+> node out/js/start.mjs
+= 0
+$ node out/js/start.mjs tsonic.json
+= 0
+$ node out/js/start.mjs none.json
+= 4
+
+== the libraries of a package are those that its package.json names
+-- package.json
+{ "devDependencies": { "acme-one": "1" }, "peerDependencies": { "acme-two": "1" }, "optionalDependencies": { "gone": "1", "user": "1" } }
+-- tsonic.json
+{ "main": "src/main.ts", "targets": ["js"] }
+-- node_modules/acme-one/package.json
+{ "name": "acme-one", "version": "1.0.0", "type": "module" }
+-- node_modules/acme-one/tsonic.json
+{ "name": "one", "targets": ["js"] }
+-- node_modules/acme-one/src/index.ts
+export function one(): int32 { return 1; }
+-- node_modules/acme-two/package.json
+{ "name": "acme-two", "version": "1.0.0", "type": "module" }
+-- node_modules/acme-two/tsonic.json
+{ "name": "two", "targets": ["js"] }
+-- node_modules/acme-two/src/index.ts
+export function two(): int32 { return 1; }
+-- node_modules/acme-hidden/package.json
+{ "name": "acme-hidden", "version": "1.0.0", "type": "module" }
+-- node_modules/acme-hidden/tsonic.json
+{ "name": "hidden", "targets": ["js"] }
+-- node_modules/acme-hidden/src/index.ts
+export function hidden(): int32 { return 1; }
+-- node_modules/user/package.json
+{ "name": "user", "version": "1.0.0", "type": "module", "devDependencies": { "acme-hidden": "1" } }
+-- node_modules/user/tsonic.json
+{ "name": "user", "targets": ["js"] }
+-- node_modules/user/src/index.ts
+import { hidden } from "hidden";
+export function use(): int32 { return hidden(); }
+-- src/main.ts
+import { one } from "one";
+import { two } from "two";
+export function main(): void { one(); two(); }
+$ check
+> Checked 3 modules
+= 0
+-- src/main.ts
+import { use } from "user";
+export function main(): void { use(); }
+$ check
+! node_modules/user/src/index.ts:1:24 LINK07 "hidden" No installed library and no library of the target has this name. No installed package provides the name hidden. A package does with the name hidden in its package.json, or in its tsonic.json if it is written in Tsonic.
+= 1
+
+== a native file of a library has the name of its package, in another version its path
+-- package.json
+{ "type": "module", "dependencies": { "acme-count": "1", "user": "1" } }
+-- tsonic.json
+{ "main": "src/main.ts", "targets": ["js"] }
+-- look.mjs
+import { readFileSync } from "node:fs";
+for (const { specifier } of JSON.parse(readFileSync("out/js/manifest.json", "utf8")).bindings) console.log(specifier);
+-- node_modules/acme-count/package.json
+{ "name": "acme-count", "version": "1.0.0", "type": "module" }
+-- node_modules/acme-count/tsonic.json
+{ "name": "count", "targets": ["js"] }
+-- node_modules/acme-count/src/index.ts
+import { attr, native } from "lang:attributes";
+attr(native({ fails: false, thread: "any", requires: "nothing" }));
+export declare function count(): int32;
+-- node_modules/acme-count/src/index.mjs
+export function count() { console.log("one"); return 1; }
+-- node_modules/user/node_modules/acme-count/package.json
+{ "name": "acme-count", "version": "2.0.0", "type": "module" }
+-- node_modules/user/node_modules/acme-count/tsonic.json
+{ "name": "count", "targets": ["js"] }
+-- node_modules/user/node_modules/acme-count/src/index.ts
+import { attr, native } from "lang:attributes";
+attr(native({ fails: false, thread: "any", requires: "nothing" }));
+export declare function count(): int32;
+-- node_modules/user/node_modules/acme-count/src/index.mjs
+export function count() { console.log("two"); return 1; }
+-- node_modules/user/package.json
+{ "name": "user", "version": "1.0.0", "type": "module", "dependencies": { "acme-count": "2" } }
+-- node_modules/user/tsonic.json
+{ "name": "user", "targets": ["js"] }
+-- node_modules/user/src/index.ts
+import { count } from "count";
+export function use(): int32 { return count(); }
+-- src/main.ts
+import { count } from "count";
+import { use } from "user";
+export function main(): void { count(); use(); }
+$ build
+> Wrote out/js
+> node out/js/start.mjs
+= 0
+$ node look.mjs
+> acme-count/src/index.mjs
+> ../../node_modules/user/node_modules/acme-count/src/index.mjs
+= 0
+$ node out/js/start.mjs
+> one
+> two
+= 0
+
+== a library whose exports leave out its native file
+-- package.json
+{ "type": "module", "dependencies": { "acme-count": "1" } }
+-- tsonic.json
+{ "main": "src/main.ts", "targets": ["js"] }
+-- look.mjs
+import { readFileSync } from "node:fs";
+for (const { specifier } of JSON.parse(readFileSync("out/js/manifest.json", "utf8")).bindings) console.log(specifier);
+-- node_modules/acme-count/package.json
+{ "name": "acme-count", "version": "1.0.0", "type": "module", "exports": { "./other": "./src/other.mjs" } }
+-- node_modules/acme-count/tsonic.json
+{ "name": "count", "targets": ["js"] }
+-- node_modules/acme-count/src/index.ts
+import { attr, native } from "lang:attributes";
+attr(native({ fails: false, thread: "any", requires: "nothing" }));
+export declare function count(): int32;
+-- node_modules/acme-count/src/index.mjs
+export function count() { console.log("one"); return 1; }
+-- src/main.ts
+import { count } from "count";
+export function main(): void { count(); }
+$ build
+> Wrote out/js
+> node out/js/start.mjs
+= 0
+$ node look.mjs
+> ../../node_modules/acme-count/src/index.mjs
+= 0
+$ node out/js/start.mjs
+> one
+= 0
+-- node_modules/acme-count/package.json
+{ "name": "acme-count", "version": "1.0.0", "type": "module", "exports": { "./src/*": "./src/*" } }
+$ build
+> Wrote out/js
+> node out/js/start.mjs
+= 0
+$ node look.mjs
+> acme-count/src/index.mjs
+= 0
+$ node out/js/start.mjs
+> one
+= 0
+
+== the name of a native file leads Node to another file or to none
+-- package.json
+{ "type": "module", "dependencies": { "acme-count": "1" } }
+-- tsonic.json
+{ "main": "src/main.ts", "targets": ["js"] }
+-- look.mjs
+import { readFileSync } from "node:fs";
+for (const { specifier } of JSON.parse(readFileSync("out/js/manifest.json", "utf8")).bindings) console.log(specifier);
+-- node_modules/acme-count/tsonic.json
+{ "name": "count", "targets": ["js"] }
+-- node_modules/acme-count/src/index.ts
+import { attr, native } from "lang:attributes";
+attr(native({ fails: false, thread: "any", requires: "nothing" }));
+export declare function count(): int32;
+-- node_modules/acme-count/src/index.mjs
+export function count() { console.log("one"); return 1; }
+-- node_modules/acme-count/src/other.mjs
+export function count() { console.log("two"); return 2; }
+-- node_modules/acme-count/src/index.d.mts
+export declare function count(): number;
+-- src/main.ts
+import { count } from "count";
+export function main(): void { count(); }
+-- node_modules/acme-count/package.json
+{ "name": "acme-count", "version": "1.0.0", "type": "module", "exports": { "./src/index.mjs": { "types": "./src/index.d.mts", "import": "./src/other.mjs" } } }
+$ build
+> Wrote out/js
+> node out/js/start.mjs
+= 0
+$ node look.mjs
+> ../../node_modules/acme-count/src/index.mjs
+= 0
+$ node out/js/start.mjs
+> one
+= 0
+-- node_modules/acme-count/package.json
+{ "name": "acme-count", "version": "1.0.0", "type": "module", "exports": { "./src/index.mjs": { "types": "./src/index.d.mts" } } }
+$ build
+> Wrote out/js
+> node out/js/start.mjs
+= 0
+$ node look.mjs
+> ../../node_modules/acme-count/src/index.mjs
+= 0
+$ node out/js/start.mjs
+> one
+= 0
+-- node_modules/acme-count/package.json
+{ "name": "acme-count", "version": "1.0.0", "type": "module", "exports": { "./src/index.mjs": { "types": "./src/index.d.mts", "import": "./src/none.mjs" } } }
+$ build
+> Wrote out/js
+> node out/js/start.mjs
+= 0
+$ node look.mjs
+> ../../node_modules/acme-count/src/index.mjs
+= 0
+$ node out/js/start.mjs
+> one
+= 0
+-- node_modules/acme-count/package.json
+{ "name": "acme-count", "version": "1.0.0", "type": "module", "exports": { "./src/index.mjs": "./src/other.mjs" } }
+$ build
+> Wrote out/js
+> node out/js/start.mjs
+= 0
+$ node look.mjs
+> ../../node_modules/acme-count/src/index.mjs
+= 0
+$ node out/js/start.mjs
+> one
+= 0
+-- node_modules/acme-count/package.json
+{ "name": "acme-count", "version": "1.0.0", "type": "module", "exports": { "./src/index.mjs": { "require": "./src/index.mjs", "import": "./src/other.mjs" } } }
+$ build
+> Wrote out/js
+> node out/js/start.mjs
+= 0
+$ node look.mjs
+> ../../node_modules/acme-count/src/index.mjs
+= 0
+$ node out/js/start.mjs
+> one
+= 0
+
+== declarations beside a native file do not change its name
+-- package.json
+{ "type": "module", "dependencies": { "acme-count": "1" } }
+-- tsonic.json
+{ "main": "src/main.ts", "targets": ["js"] }
+-- look.mjs
+import { readFileSync } from "node:fs";
+for (const { specifier } of JSON.parse(readFileSync("out/js/manifest.json", "utf8")).bindings) console.log(specifier);
+-- node_modules/acme-count/tsonic.json
+{ "name": "count", "targets": ["js"] }
+-- node_modules/acme-count/src/index.ts
+import { attr, native } from "lang:attributes";
+attr(native({ fails: false, thread: "any", requires: "nothing" }));
+export declare function count(): int32;
+-- node_modules/acme-count/src/index.mjs
+export function count() { console.log("one"); return 1; }
+-- node_modules/acme-count/src/other.mjs
+export function count() { console.log("two"); return 2; }
+-- node_modules/acme-count/src/index.d.mts
+export declare function count(): number;
+-- node_modules/acme-count/src/types.d.mts
+export {};
+-- src/main.ts
+import { count } from "count";
+export function main(): void { count(); }
+-- node_modules/acme-count/package.json
+{ "name": "acme-count", "version": "1.0.0", "type": "module" }
+$ build
+> Wrote out/js
+> node out/js/start.mjs
+= 0
+$ node look.mjs
+> acme-count/src/index.mjs
+= 0
+$ node out/js/start.mjs
+> one
+= 0
+-- node_modules/acme-count/package.json
+{ "name": "acme-count", "version": "1.0.0", "type": "module", "exports": { "./src/index.mjs": { "types": "./src/types.d.mts", "import": "./src/index.mjs" } } }
+$ build
+> Wrote out/js
+> node out/js/start.mjs
+= 0
+$ node look.mjs
+> acme-count/src/index.mjs
+= 0
+$ node out/js/start.mjs
+> one
+= 0
+-- node_modules/acme-count/package.json
+{ "name": "acme-count", "version": "1.0.0", "type": "module", "exports": { "./src/index.mjs": { "require": "./src/other.mjs", "default": "./src/index.mjs" } } }
+$ build
+> Wrote out/js
+> node out/js/start.mjs
+= 0
+$ node look.mjs
+> acme-count/src/index.mjs
+= 0
+$ node out/js/start.mjs
+> one
+= 0
+-- node_modules/acme-count/src/index.mts
+export declare function count(): number;
+-- node_modules/acme-count/package.json
+{ "name": "acme-count", "version": "1.0.0", "type": "module" }
+$ build
+> Wrote out/js
+> node out/js/start.mjs
+= 0
+$ node look.mjs
+> acme-count/src/index.mjs
+= 0
+$ node out/js/start.mjs
+> one
+= 0
+
+== what the output cannot do in a library has its place in the library
+-- package.json
+{ "type": "module", "dependencies": { "acme": "1.0.0" } }
+-- tsonic.json
+{ "main": "src/index.ts", "targets": ["js"] }
+-- node_modules/acme/package.json
+{ "name": "acme", "version": "1.0.0", "type": "module" }
+-- node_modules/acme/tsonic.json
+{ "name": "acme", "targets": ["js"] }
+-- node_modules/acme/src/index.ts
+import { watch } from "./watch";
+async function wait(): Task<void> {}
+export function make(): void { watch(wait()); }
+-- node_modules/acme/src/watch.ts
+import { attr, native } from "lang:attributes";
+attr(native({ fails: false, reenters: false, thread: "any", requires: "nothing" }), { task: native({ escapes: "no" }) });
+export declare function watch(task: Task<void>): void;
+-- node_modules/acme/src/watch.mjs
+export const watch = () => {};
+-- src/index.ts
+import { make } from "acme";
+export function main(): void { make(); }
+$ check
+! node_modules/acme/src/index.ts:3:32 JS_PROVIDER watch gets a task that it does not own
+= 1

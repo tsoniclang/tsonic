@@ -1,0 +1,100 @@
+{
+  "rule": "JS 6 §8. A native file supplies the requested binding and uses the declared rights",
+  "arguments": [
+    "build"
+  ],
+  "files": {
+    "child.mjs": "export function init() { console.log(\"ready\"); }",
+    "foreign.ts": "import { attr, native } from \"lang:attributes\";\nattr(native({ fails: false, reenters: false, thread: \"any\", requires: \"nothing\" }));\nexport declare function init():void;\n",
+    "main.ts": "\n        import { init } from \"./foreign.js\";\n        export function run():void { init(); }\n        export function plain():int32 { return 42; }\n",
+    "provider.mjs": "export { init } from \"./child.mjs\";",
+    "run1.mjs": "import \"./out/module0.mjs\";",
+    "run2.mjs": "await import(\"./out/module0.mjs\");",
+    "run3.mjs": "const api=await import(\"./out/@entry\"); if(api.plain()!==42) throw Error();",
+    "run4.mjs": "const api=await import(\"./out/@entry\"); if(api.plain()!==42) throw Error();api.run();",
+    "foreign.mjs": "export { init } from \"./provider.mjs\";\n",
+    "tsonic.json": "{\"targets\":{\"js\":{\"exports\":{\"main.ts\":[\"run\",\"plain\"]}}},\"source\":\".\",\"output\":\"out\"}"
+  },
+  "runs": [
+    {
+      "arguments": [
+        "run1.mjs"
+      ],
+      "environment": {}
+    },
+    {
+      "arguments": [
+        "run2.mjs"
+      ],
+      "environment": {}
+    },
+    {
+      "arguments": [
+        "run3.mjs"
+      ],
+      "environment": {}
+    },
+    {
+      "arguments": [
+        "run4.mjs"
+      ],
+      "environment": {}
+    }
+  ],
+  "expected": {
+    "result": "accepted",
+    "manifest": {
+      "target": "js",
+      "program": "tsonic-js 0.3.0",
+      "profile": "Node",
+      "start": null,
+      "exports": [
+        {
+          "module": "module0.mjs",
+          "name": "run",
+          "parameters": [],
+          "result": "Direct",
+          "types": "module0.d.ts",
+          "takeBack": []
+        },
+        {
+          "module": "module0.mjs",
+          "name": "plain",
+          "parameters": [],
+          "result": "Direct",
+          "types": "module0.d.ts",
+          "takeBack": []
+        }
+      ],
+      "bindings": [
+        {
+          "id": "project/foreign.ts#init",
+          "name": "init",
+          "specifier": "../foreign.mjs"
+        }
+      ]
+    },
+    "runs": [
+      {
+        "status": 0,
+        "output": "",
+        "error": null
+      },
+      {
+        "status": 0,
+        "output": "",
+        "error": null
+      },
+      {
+        "status": 0,
+        "output": "",
+        "error": null
+      },
+      {
+        "status": 0,
+        "output": "ready\n",
+        "error": null
+      }
+    ]
+  }
+}

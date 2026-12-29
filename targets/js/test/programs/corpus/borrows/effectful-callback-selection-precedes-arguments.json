@@ -1,0 +1,64 @@
+{
+  "rule": "JS 3 §2. An address is the original base and key",
+  "arguments": [
+    "build"
+  ],
+  "files": {
+    "events.mjs": "\n        export const log = [];\n        export function note(code) { log.push(code); }\n    ",
+    "events.ts": "import { attr, native } from \"lang:attributes\";\nattr(native({ fails: false, reenters: false, thread: \"any\", requires: \"nothing\" }), { code: native({ escapes: \"no\" }) });\nexport declare function note(code: int32): void;\n",
+    "main.ts": "import { note } from \"./events.js\";\n\n        function plus(n: int32): int32 { note(3); return n + 1; }\n        function callee(): (n: int32) => int32 { note(1); return plus; }\n        function input(): int32 { note(2); return 41; }\n        export function order(): int32 { return callee()(input()); }\n        function invoke(action: mut<() => int32>): int32 { return action(); }\n        export function edit(n: int32): int32 {\n            let state: int32 = 41;\n            let action = (): int32 => { state += 1; return state / n; };\n            try { return invoke(action); } catch (fault) { return state; }\n        }\n",
+    "run1.mjs": "\n        import assert from \"node:assert/strict\";\n        import { log } from \"./events.mjs\";\n        import * as api from \"./out/@entry\";\n        assert.deepEqual(log, []);\n        function events(...expected) { assert.deepEqual(log.splice(0), expected); }\n        \n        assert.equal(api.order(), 42); events(1, 2, 3);\n        assert.equal(api.edit(2), 21);\n        assert.equal(api.edit(0), 42);\n    \n        assert.deepEqual(log, []);\n    ",
+    "tsonic.json": "{\"targets\":{\"js\":{\"exports\":{\"main.ts\":[\"order\",\"edit\"]}}},\"source\":\".\",\"output\":\"out\"}"
+  },
+  "runs": [
+    {
+      "arguments": [
+        "run1.mjs"
+      ],
+      "environment": {}
+    }
+  ],
+  "expected": {
+    "result": "accepted",
+    "manifest": {
+      "target": "js",
+      "program": "tsonic-js 0.3.0",
+      "profile": "Node",
+      "start": null,
+      "exports": [
+        {
+          "module": "module0.mjs",
+          "name": "order",
+          "parameters": [],
+          "result": "Direct",
+          "types": "module0.d.ts",
+          "takeBack": []
+        },
+        {
+          "module": "module0.mjs",
+          "name": "edit",
+          "parameters": [
+            "Direct"
+          ],
+          "result": "Direct",
+          "types": "module0.d.ts",
+          "takeBack": []
+        }
+      ],
+      "bindings": [
+        {
+          "id": "project/events.ts#note",
+          "name": "note",
+          "specifier": "../events.mjs"
+        }
+      ]
+    },
+    "runs": [
+      {
+        "status": 0,
+        "output": "",
+        "error": null
+      }
+    ]
+  }
+}

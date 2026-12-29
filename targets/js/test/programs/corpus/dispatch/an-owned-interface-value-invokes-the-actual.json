@@ -1,0 +1,57 @@
+{
+  "rule": "JS 4 §7. Dispatch and cleanup use the delivered class",
+  "arguments": [
+    "build"
+  ],
+  "files": {
+    "events.mjs": "\n        export function tile() { console.log(\"tile\"); }\n        export function unit() { console.log(\"unit\"); }\n    ",
+    "events.ts": "import { attr, native } from \"lang:attributes\";\nattr(native({ fails: false, reenters: false, thread: \"any\", requires: \"nothing\" }));\nexport declare function tile(): void;\nattr(native({ fails: false, reenters: false, thread: \"any\", requires: \"nothing\" }));\nexport declare function unit(): void;\n",
+    "main.ts": "\n            import { tile, unit } from \"./events.js\";\n            interface Shape { area(): int32; }\n            class Tile implements Shape {\n                area(): int32 { return 4; }\n                @drop release(this: mut<Tile>): void { tile(); }\n            }\n            class Unit implements Shape {\n                area(): int32 { return 1; }\n                @drop release(this: mut<Unit>): void { unit(); }\n            }\n            function finish(s: owned<Shape>): void { s.area(); }\n            export function main(): void { finish(new Tile()); finish(new Unit()); }\n",
+    "tsonic.json": "{\"main\":\"main.ts\",\"targets\":{\"js\":{}},\"source\":\".\",\"output\":\"out\"}"
+  },
+  "runs": [
+    {
+      "arguments": [
+        "out/start.mjs"
+      ],
+      "environment": {}
+    }
+  ],
+  "expected": {
+    "result": "accepted",
+    "manifest": {
+      "target": "js",
+      "program": "tsonic-js 0.3.0",
+      "profile": "Node",
+      "start": "start.mjs",
+      "exports": [
+        {
+          "module": "module0.mjs",
+          "name": "main",
+          "parameters": [],
+          "result": "Direct",
+          "takeBack": []
+        }
+      ],
+      "bindings": [
+        {
+          "id": "project/events.ts#tile",
+          "name": "tile",
+          "specifier": "../events.mjs"
+        },
+        {
+          "id": "project/events.ts#unit",
+          "name": "unit",
+          "specifier": "../events.mjs"
+        }
+      ]
+    },
+    "runs": [
+      {
+        "status": 0,
+        "output": "tile\nunit\n",
+        "error": null
+      }
+    ]
+  }
+}

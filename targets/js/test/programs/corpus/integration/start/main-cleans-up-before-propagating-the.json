@@ -1,0 +1,75 @@
+{
+  "rule": "JS 7. Loading is inert. Only start calls main. A worker-only provider rejects a main-thread import",
+  "arguments": [
+    "build"
+  ],
+  "files": {
+    "events.mjs": "export const events = [];\nexport const failure = new Error(\"observation failed\");\n\nfunction record(...event) {\n    events.push(event);\n    console.log(JSON.stringify(event));\n}\n\nexport function observe(red, first, second, count) {\n    record(\"observe\", red, first, second, count);\n    if (process.env.FAIL_OBSERVATION === \"1\") throw failure;\n}\n\nexport function closed() {\n    record(\"closed\");\n}\n",
+    "events.ts": "import { attr, native } from \"lang:attributes\";\nattr(native({ fails: true, reenters: false, thread: \"any\", requires: \"nothing\" }), { red: native({ escapes: \"no\" }), first: native({ escapes: \"no\" }), second: native({ escapes: \"no\" }), count: native({ escapes: \"no\" }) });\nexport declare function observe(red: int32, first: float32, second: float32, count: uint32): void;\nattr(native({ fails: false, reenters: false, thread: \"any\", requires: \"nothing\" }));\nexport declare function closed(): void;\n",
+    "fixtures.ts": "import { closed } from \"./events.js\";\n\nexport class Pixel {\n    red: int32;\n    constructor(red: int32) { this.red = red; }\n}\n\nexport class Microphone {\n    count: uint32;\n    constructor() { this.count = 0; }\n    read(this: mut<Microphone>): float32 {\n        this.count += 1;\n        return float32(this.count);\n    }\n}\n\nexport class Recorder {\n    @drop\n    release(this: mut<Recorder>): void { closed(); }\n}\n",
+    "main.ts": "import { Pixel, Microphone, Recorder } from \"./fixtures.js\";\nimport { observe } from \"./events.js\";\nimport { readSamples } from \"./samples.js\";\n\nfunction advance(target: mut<int32>): void { target += 1; }\n\nexport function main(): void {\n    let pixel = new Pixel(41);\n    let source = new Microphone();\n    const recorder = new Recorder();\n    advance(pixel.red);\n    const first = readSamples<4>(source);\n    const second = readSamples<4>(source);\n    observe(pixel.red, first[0], second[0], source.count);\n}\n",
+    "run1.mjs": "\n            import assert from \"node:assert/strict\";\n            import { failure, events } from \"./events.mjs\";\n            await assert.rejects(import(\"./out/start.mjs\"), error => error.cause === failure && error.message === failure.message);\n            assert.deepEqual(events, [[\"observe\",42,1,5,8],[\"closed\"]]);\n        ",
+    "samples.ts": "import { Microphone } from \"./fixtures.js\";\n\n\nexport function readSamples<N extends comptime<uint32>>(\n    microphone: mut<Microphone>\n): float32[N]             {\n    let samples = new float32[N]()            ;\n    for (let index: uint32 = 0; index < N; index += 1) {\n        samples[index] = microphone.read();\n    }\n    return move(samples);\n}\n",
+    "tsonic.json": "{\"main\":\"main.ts\",\"targets\":{\"js\":{}},\"source\":\".\",\"output\":\"out\"}"
+  },
+  "runs": [
+    {
+      "arguments": [
+        "run1.mjs"
+      ],
+      "environment": {
+        "FAIL_OBSERVATION": "1"
+      }
+    },
+    {
+      "arguments": [
+        "out/start.mjs"
+      ],
+      "environment": {
+        "FAIL_OBSERVATION": "1"
+      }
+    }
+  ],
+  "expected": {
+    "result": "accepted",
+    "manifest": {
+      "target": "js",
+      "program": "tsonic-js 0.3.0",
+      "profile": "Node",
+      "start": "start.mjs",
+      "exports": [
+        {
+          "module": "module0.mjs",
+          "name": "main",
+          "parameters": [],
+          "result": "Direct",
+          "takeBack": []
+        }
+      ],
+      "bindings": [
+        {
+          "id": "project/events.ts#observe",
+          "name": "observe",
+          "specifier": "../events.mjs"
+        },
+        {
+          "id": "project/events.ts#closed",
+          "name": "closed",
+          "specifier": "../events.mjs"
+        }
+      ]
+    },
+    "runs": [
+      {
+        "status": 0,
+        "output": "[\"observe\",42,1,5,8]\n[\"closed\"]\n",
+        "error": null
+      },
+      {
+        "status": 1,
+        "output": "[\"observe\",42,1,5,8]\n[\"closed\"]\n",
+        "error": "Error: observation failed"
+      }
+    ]
+  }
+}

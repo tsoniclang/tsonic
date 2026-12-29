@@ -1,0 +1,103 @@
+{
+  "rule": "JS 6 §8. A native file supplies the requested binding and uses the declared rights",
+  "arguments": [
+    "build"
+  ],
+  "files": {
+    "foreign.ts": "import { attr, native } from \"lang:attributes\";\nattr(native({ fails: true, reenters: false, thread: \"any\", requires: \"nothing\" }), { x: native({ escapes: \"no\", writes: [\"replace\", \"replace\"] }), fail: native({ escapes: \"no\" }) });\nexport declare function write(x:mut<int32>, fail:boolean):void;\nattr(native({ fails: false, reenters: false, thread: \"any\", requires: \"nothing\" }), { x: native({ escapes: \"result\", writes: [\"contents\", \"none\"] }) });\nexport declare function address(x:mut<int32>):mut<int32>;\nattr(native({ fails: true, reenters: true, thread: \"any\", requires: \"nothing\" }), { cb: native({ escapes: \"no\", calls: [\"during\", \"repeated\"], accepts: \"passes\" }) });\nexport declare function call(cb:()=>int32):int32;\nattr(native({ fails: false, reenters: false, thread: \"any\", requires: \"nothing\" }), { cb: native({ escapes: \"no\", keeps: true, calls: [\"later\", \"repeated\"], accepts: \"native\" }) });\nexport declare function register(cb:owned<()=>int32>):void;\n",
+    "main.ts": "\n    import { write, address, call, register } from \"./foreign.js\";\n    class Pair {\n        a:int32; b:int32;\n        constructor() { this.a=0; this.b=0; }\n    }\n    function add(x:mut<int32>):void { x += 1; }\n    export function amend(box:mut<Pair>,fail:boolean):void { write(box.a,fail); }\n    export function locate(box:mut<Pair>):void { add(address(box.b)); }\n    export function now(x:int32):int32 { return call(() => x); }\n    export function later(x:owned<int32>):void { register(move(() => x)); }\n",
+    "provider.mjs": "\n    export const error = new Error(\"provider failure\");\n    export let saved;\n    export function write(base,key,fail) { base[key] += 1; if(fail) throw error; }\n    export function address(base,key,out) { out[0]=key; return base; }\n    export function call(cb) { return cb(); }\n    export function register(cb) { saved=cb; }\n",
+    "run1.mjs": "import assert from \"node:assert/strict\";\nimport * as api from \"./out/@entry\";\n\n        import { saved,error } from \"./provider.mjs\";\n        const pair={a:40,b:4};\n        api.amend([pair], 0,false); assert.deepEqual(pair,{a:41,b:4});\n        assert.throws(()=>api.amend([pair], 0,true),e=>e.cause === error && e.message === error.message);\n        assert.deepEqual(pair,{a:42,b:4});\n        api.locate([pair], 0); assert.deepEqual(pair,{a:42,b:5});\n        assert.equal(api.now(7),7);\n        assert.equal(saved,undefined);\n        api.later(42);\n        assert.equal(saved(),42);\n        saved.release?.();\n    ",
+    "foreign.mjs": "export { write, address, call, register } from \"./provider.mjs\";\n",
+    "tsonic.json": "{\"targets\":{\"js\":{\"exports\":{\"main.ts\":[\"amend\",\"locate\",\"now\",\"later\"]}}},\"source\":\".\",\"output\":\"out\"}"
+  },
+  "runs": [
+    {
+      "arguments": [
+        "run1.mjs"
+      ],
+      "environment": {}
+    }
+  ],
+  "expected": {
+    "result": "accepted",
+    "manifest": {
+      "target": "js",
+      "program": "tsonic-js 0.3.0",
+      "profile": "Node",
+      "start": null,
+      "exports": [
+        {
+          "module": "module0.mjs",
+          "name": "amend",
+          "parameters": [
+            "Location",
+            "Direct"
+          ],
+          "result": "Direct",
+          "types": "module0.d.ts",
+          "takeBack": []
+        },
+        {
+          "module": "module0.mjs",
+          "name": "locate",
+          "parameters": [
+            "Location"
+          ],
+          "result": "Direct",
+          "types": "module0.d.ts",
+          "takeBack": []
+        },
+        {
+          "module": "module0.mjs",
+          "name": "now",
+          "parameters": [
+            "Direct"
+          ],
+          "result": "Direct",
+          "types": "module0.d.ts",
+          "takeBack": []
+        },
+        {
+          "module": "module0.mjs",
+          "name": "later",
+          "parameters": [
+            "Direct"
+          ],
+          "result": "Direct",
+          "types": "module0.d.ts",
+          "takeBack": []
+        }
+      ],
+      "bindings": [
+        {
+          "id": "project/foreign.ts#write",
+          "name": "write",
+          "specifier": "../foreign.mjs"
+        },
+        {
+          "id": "project/foreign.ts#address",
+          "name": "address",
+          "specifier": "../foreign.mjs"
+        },
+        {
+          "id": "project/foreign.ts#call",
+          "name": "call",
+          "specifier": "../foreign.mjs"
+        },
+        {
+          "id": "project/foreign.ts#register",
+          "name": "register",
+          "specifier": "../foreign.mjs"
+        }
+      ]
+    },
+    "runs": [
+      {
+        "status": 0,
+        "output": "",
+        "error": null
+      }
+    ]
+  }
+}

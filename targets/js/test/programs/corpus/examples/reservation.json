@@ -1,0 +1,49 @@
+{
+  "rule": "JS 7. Public clients use the selected manifest and calling convention",
+  "arguments": [
+    "build"
+  ],
+  "files": {
+    "reservation.ts": "\n\nfunction reserve(current: owned<Shared<Atomic<int32>>>, reset: boolean): Shared<Atomic<int32>> {\n    try {\n        return move(current);\n    } finally {\n        if (reset) return new Shared<Atomic<int32>>(new Atomic<int32>(0));\n    }\n}\n\nexport function start(initial: int32, reset: boolean): int32 {\n    const current = new Shared<Atomic<int32>>(new Atomic<int32>(initial));\n    const selected = reserve(move(current), reset);\n    return selected.value.load();\n}\n",
+    "run1.mjs": "\n            import assert from \"node:assert/strict\";\n            import { start } from \"./out/@entry\";\n            import { readFileSync } from \"node:fs\";\n            const entries = JSON.parse(readFileSync(new URL(\"./out/manifest.json\", import.meta.url), \"utf8\")).exports;\n            const forms = { Direct: value => [value], Location: value => [[value], 0] };\n            const given = (name, value) => forms[entries.find(entry => entry.name === name).parameters[0]](value);\n            \n    assert.equal(start(42, true), 0);\n    assert.equal(start(42, false), 42);\n\n        ",
+    "tsonic.json": "{\"targets\":{\"js\":{\"exports\":{\"reservation.ts\":[\"start\"]}}},\"source\":\".\",\"output\":\"out\"}"
+  },
+  "runs": [
+    {
+      "arguments": [
+        "run1.mjs"
+      ],
+      "environment": {}
+    }
+  ],
+  "expected": {
+    "result": "accepted",
+    "manifest": {
+      "target": "js",
+      "program": "tsonic-js 0.3.0",
+      "profile": "Node",
+      "start": null,
+      "exports": [
+        {
+          "module": "module0.mjs",
+          "name": "start",
+          "parameters": [
+            "Direct",
+            "Direct"
+          ],
+          "result": "Direct",
+          "types": "module0.d.ts",
+          "takeBack": []
+        }
+      ],
+      "bindings": []
+    },
+    "runs": [
+      {
+        "status": 0,
+        "output": "",
+        "error": null
+      }
+    ]
+  }
+}

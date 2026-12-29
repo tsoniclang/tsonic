@@ -1,0 +1,90 @@
+{
+  "rule": "JS 2 §10. Copy mutable fields independently and transfer a moved owner",
+  "arguments": [
+    "build"
+  ],
+  "files": {
+    "main.ts": "\n        class Point implements Copy {\n            x: int32;\n            constructor(x: int32) { this.x = x; }\n        }\n        @reference class Camera {}\n        export function duplicate(): int32 {\n            const original = new Point(1);\n            let other = original;\n            other.x = 2;\n            return original.x * 10 + other.x;\n        }\n        export function transfer(camera: owned<Camera>): Camera { return move(camera); }\n        export function scalar(n: owned<int32>): int32 { return move(n); }\n",
+    "run1.mjs": "import \"./out/module0.mjs\";",
+    "run2.mjs": "await import(\"./out/module0.mjs\");",
+    "run3.mjs": "import assert from \"node:assert/strict\";\nimport * as api from \"./out/@entry\";\n\n        const camera = {};\n        assert.equal(api.duplicate(), 12);\n        assert.equal(api.transfer(camera), camera);\n        assert.equal(api.scalar(17), 17);\n    ",
+    "tsonic.json": "{\"targets\":{\"js\":{\"exports\":{\"main.ts\":[\"duplicate\",\"transfer\",\"scalar\"]}}},\"source\":\".\",\"output\":\"out\"}"
+  },
+  "runs": [
+    {
+      "arguments": [
+        "run1.mjs"
+      ],
+      "environment": {}
+    },
+    {
+      "arguments": [
+        "run2.mjs"
+      ],
+      "environment": {}
+    },
+    {
+      "arguments": [
+        "run3.mjs"
+      ],
+      "environment": {}
+    }
+  ],
+  "expected": {
+    "result": "accepted",
+    "manifest": {
+      "target": "js",
+      "program": "tsonic-js 0.3.0",
+      "profile": "Node",
+      "start": null,
+      "exports": [
+        {
+          "module": "module0.mjs",
+          "name": "duplicate",
+          "parameters": [],
+          "result": "Direct",
+          "types": "module0.d.ts",
+          "takeBack": []
+        },
+        {
+          "module": "module0.mjs",
+          "name": "transfer",
+          "parameters": [
+            "Direct"
+          ],
+          "result": "Direct",
+          "types": "module0.d.ts",
+          "takeBack": []
+        },
+        {
+          "module": "module0.mjs",
+          "name": "scalar",
+          "parameters": [
+            "Direct"
+          ],
+          "result": "Direct",
+          "types": "module0.d.ts",
+          "takeBack": []
+        }
+      ],
+      "bindings": []
+    },
+    "runs": [
+      {
+        "status": 0,
+        "output": "",
+        "error": null
+      },
+      {
+        "status": 0,
+        "output": "",
+        "error": null
+      },
+      {
+        "status": 0,
+        "output": "",
+        "error": null
+      }
+    ]
+  }
+}

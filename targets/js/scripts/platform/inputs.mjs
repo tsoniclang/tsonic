@@ -1,0 +1,14 @@
+// Everything that the build of this package reads, besides the released compiler and the packages of others. The receipt of
+// a build has the content of these files, so a `dist` from other files is refused before it is packed.
+import { realpathSync } from "node:fs";
+import { join } from "node:path";
+import { fileURLToPath } from "node:url";
+
+export const frontend = join(fileURLToPath(import.meta.resolve("@tsonic/host/build")), "../..");
+export const nodeLibrary = realpathSync(new URL("../../node_modules/@tsonic/node-js", import.meta.url));
+export const common = realpathSync(new URL("../../node_modules/@tsonic/common", import.meta.url));
+export const inputs = [
+    "package.json", "src", "compiler", "command", "libraries", "scripts", "runtime",
+    ...["src", "bootstrap", "command", "spec/LICENSE.md"].map(path => join(frontend, path)),
+    join(nodeLibrary, "src"), join(nodeLibrary, "node-types"), join(common, "src"),
+];

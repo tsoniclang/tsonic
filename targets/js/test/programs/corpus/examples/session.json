@@ -1,0 +1,51 @@
+{
+  "rule": "JS 7. Public clients use the selected manifest and calling convention",
+  "arguments": [
+    "build"
+  ],
+  "files": {
+    "run1.mjs": "\n            import assert from \"node:assert/strict\";\n            import { record } from \"./out/@entry\";\n            import { readFileSync } from \"node:fs\";\n            const entries = JSON.parse(readFileSync(new URL(\"./out/manifest.json\", import.meta.url), \"utf8\")).exports;\n            const forms = { Direct: value => [value], Location: value => [[value], 0] };\n            const given = (name, value) => forms[entries.find(entry => entry.name === name).parameters[0]](value);\n            \n    const stats = {completed: 0, samples: 0};\n    record(...given(\"record\", stats), true, 84, 2);\n    assert.throws(() => record(...given(\"record\", stats), true, 84, 0), {category:\"ZeroDivisor\"});\n    assert.equal(stats.completed, 2);\n    assert.equal(stats.samples, 42);\n\n        ",
+    "session.ts": "export class Stats {\n    completed: uint32;\n    samples: uint32;\n\n    constructor() { this.completed = 0; this.samples = 0; }\n}\n\nclass Session {\n    stats: mut<Stats>;\n\n    constructor(stats: mut<Stats>) { this.stats = stats; }\n\n    @drop\n    release(this: mut<Session>): void { this.stats.completed += 1; }\n}\n\nfunction finish(session: owned<Session>, samples: uint32): void {\n    session.stats.samples += samples;\n}\n\nexport function record(stats: mut<Stats>, enabled: boolean, frames: uint32, channels: uint32): void {\n    const session = new Session(stats);\n    if (enabled) finish(move(session), frames / channels);\n}\n",
+    "tsonic.json": "{\"targets\":{\"js\":{\"exports\":{\"session.ts\":[\"record\"]}}},\"source\":\".\",\"output\":\"out\"}"
+  },
+  "runs": [
+    {
+      "arguments": [
+        "run1.mjs"
+      ],
+      "environment": {}
+    }
+  ],
+  "expected": {
+    "result": "accepted",
+    "manifest": {
+      "target": "js",
+      "program": "tsonic-js 0.3.0",
+      "profile": "Node",
+      "start": null,
+      "exports": [
+        {
+          "module": "module0.mjs",
+          "name": "record",
+          "parameters": [
+            "Location",
+            "Direct",
+            "Direct",
+            "Direct"
+          ],
+          "result": "Direct",
+          "types": "module0.d.ts",
+          "takeBack": []
+        }
+      ],
+      "bindings": []
+    },
+    "runs": [
+      {
+        "status": 0,
+        "output": "",
+        "error": null
+      }
+    ]
+  }
+}

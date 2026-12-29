@@ -1,0 +1,57 @@
+== new adds only editor settings to a package
+-- package.json
+{ "name": "mine", "type": "module" }
+-- tsonic.json
+{ "main": "src/main.ts", "targets": ["js", "cil"] }
+-- src/main.ts
+export function main(): void {}
+$ new
+> Wrote tsconfig.json
+> Set up the platform project yourself.
+> npm init -y
+> npm install --save-dev tsonic @tsonic/javascript
+> npm install @tsonic/globals-js @tsonic/node-js
+> npx tsonic new js
+> In tsonic.json use "targets": ["js"]
+> https://tsonic.org/handbook/javascript/build/
+= 0
++ package.json
+{ "name": "mine", "type": "module" }
+$ build
+> Wrote out/js
+> node out/js/start.mjs
+= 0
+
+== new leaves npm initialization to the author
+$ new
+> Wrote tsonic.json
+> Wrote src/main.ts
+> Wrote tsconfig.json
+> Set up the platform project yourself.
+> npm init -y
+> npm install --save-dev tsonic @tsonic/javascript
+> npm install @tsonic/globals-js @tsonic/node-js
+> npx tsonic new js
+> In tsonic.json use "targets": ["js"]
+> https://tsonic.org/handbook/javascript/build/
+= 0
+- package.json
++ tsconfig.json
+{
+    "compilerOptions": {
+        "module": "esnext",
+        "target": "esnext",
+        "moduleResolution": "bundler",
+        "moduleDetection": "force",
+        "noLib": true,
+        "useUnknownInCatchVariables": false,
+        "types": ["tsonic"],
+        "paths": {
+            "*": ["./node_modules/*/types/index.d.ts", "./node_modules/*/src/index.ts"]
+        },
+        "moduleSuffixes": [".js", ""],
+        "allowImportingTsExtensions": true,
+        "noEmit": true
+    },
+    "include": ["src"]
+}

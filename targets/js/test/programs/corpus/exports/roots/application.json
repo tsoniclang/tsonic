@@ -1,0 +1,31 @@
+{
+  "rule": "JS 1 §8. Select a reachable exported function once at the requested root",
+  "arguments": [
+    "build"
+  ],
+  "files": {
+    "main.ts": "export function run(): int32 { return 1; }export function main(): void { run(); }",
+    "tsonic.json": "{\"main\":\"main.ts\",\"targets\":{\"js\":{}},\"source\":\".\",\"output\":\"out\"}"
+  },
+  "runs": [],
+  "expected": {
+    "result": "accepted",
+    "manifest": {
+      "target": "js",
+      "program": "tsonic-js 0.3.0",
+      "profile": "Node",
+      "start": "start.mjs",
+      "exports": [
+        {
+          "module": "module0.mjs",
+          "name": "main",
+          "parameters": [],
+          "result": "Direct",
+          "takeBack": []
+        }
+      ],
+      "bindings": []
+    },
+    "runs": []
+  }
+}

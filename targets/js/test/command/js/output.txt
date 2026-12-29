@@ -1,0 +1,195 @@
+== native files stay in their place
+-- package.json
+{ "type": "module" }
+-- tsonic.json
+{ "main": "src/main.ts", "targets": ["js", "cil"], "native": "{target}/{path}" }
+-- src/main.ts
+import { Bell, now } from "./clock/bell";
+export function main(): void {
+    const bell = new Bell("ding");
+    bell.ring();
+    Bell.all(now());
+}
+-- src/clock/bell.ts
+import { attr, native } from "lang:attributes";
+attr(native({ category: "handle", identity: true }), {
+    constructor: [native({ fails: false, thread: "any", requires: "nothing" }), { sound: native({ escapes: "no" }) }],
+    ring: native({ fails: false, thread: "any", requires: "nothing", receiver: { escapes: "no" } }),
+    all: native({ fails: false, thread: "any", requires: "nothing" })
+});
+export declare class Bell implements Copy {
+    constructor(sound: string);
+    ring(): void;
+    static all(count: float64): void;
+}
+attr(native({ fails: false, thread: "any", requires: "nothing" }));
+export declare function now(): float64;
+$ check
+! src/clock/bell.ts:8:5 JS_PROVIDER There is no native file src/js/clock/bell.mjs for Bell.
+! src/clock/bell.ts:13:1 JS_PROVIDER There is no native file src/js/clock/bell.mjs for now.
+= 1
+-- src/js/clock/bell.mjs
+export const other = 1;
+$ check
+! src/clock/bell.ts:8:5 JS_PROVIDER The native file src/js/clock/bell.mjs does not export Bell.
+! src/clock/bell.ts:13:1 JS_PROVIDER The native file src/js/clock/bell.mjs does not export now.
+= 1
+-- src/js/clock/bell.mjs
+export * from "./names.mjs";
+-- src/js/clock/names.mjs
+export class Bell {}
+export default function now() { return 42; }
+throw new Error("must not run");
+$ check
+! src/clock/bell.ts:13:1 JS_PROVIDER The native file src/js/clock/bell.mjs does not export now.
+= 1
+-- src/js/clock/bell.mjs
+export class Bell {
+    constructor(sound) { this.sound = sound; }
+    ring() { console.log(this.sound); }
+    static all(count) { console.log(count); }
+}
+export const now = () => 12;
+$ build
+> Wrote out/js
+> node out/js/start.mjs
+= 0
+$ node out/js/start.mjs
+> ding
+> 12
+= 0
+
+== functions for callers in JavaScript
+-- package.json
+{ "type": "module" }
+-- tsonic.json
+{ "targets": { "js": { "exports": { "src/index.ts": ["add", "greet"] } } } }
+-- src/index.ts
+export function add(a: int32, b: int32): int32 { return a + b; }
+export function greet(name: string): string { return `Hello ${name}`; }
+export function other(): void {}
+-- use.mjs
+import { readFileSync } from "node:fs";
+const { start, exports: entries } = JSON.parse(readFileSync("out/js/manifest.json", "utf8"));
+console.log(start, entries.map(row => row.name + "(" + row.parameters + "): " + row.result).join(" "));
+const { add, greet } = await import("./out/js/" + entries[0].module);
+console.log(add(2, 3), greet("Ada"));
+$ build
+> Wrote out/js
+= 0
+$ node use.mjs
+> null add(Direct,Direct): Direct greet(Direct): Direct
+> 5 Hello Ada
+= 0
+
+== such a function can be in the file for js
+-- package.json
+{ "type": "module" }
+-- tsonic.json
+{ "targets": { "js": { "exports": { "src/greet.ts": ["greet"] } } } }
+-- src/greet.ts
+export function greet(): int32 { return 1; }
+-- use.mjs
+import { readFileSync } from "node:fs";
+const { exports: entries } = JSON.parse(readFileSync("out/js/manifest.json", "utf8"));
+console.log((await import("./out/js/" + entries[0].module)).greet());
+$ build
+> Wrote out/js
+= 0
+$ node use.mjs
+> 1
+= 0
+-- src/greet.js.ts
+export function greet(): int32 { return 2; }
+$ check
+> Checked 1 modules
+= 0
+$ build
+> Wrote out/js
+= 0
+$ node use.mjs
+> 2
+= 0
+-- tsonic.json
+{ "targets": { "js": { "exports": { "src/greet.ts": ["greet"] } } }, "files": "{target}/{path}" }
+-- src/js/greet.ts
+export function greet(): int32 { return 3; }
+$ build
+> Wrote out/js
+= 0
+$ node use.mjs
+> 3
+= 0
+
+== the module with main can have a file for js
+-- package.json
+{ "type": "module" }
+-- tsonic.json
+{ "main": "src/main.ts", "targets": ["js"] }
+-- src/main.ts
+export function main(): void {}
+-- src/main.js.ts
+import { say } from "./say";
+export function main(): void { say(2); }
+-- src/say.ts
+import { attr, native } from "lang:attributes";
+attr(native({ fails: false, thread: "any", requires: "nothing" }));
+export declare function say(n: int32): void;
+-- src/say.mjs
+export function say(n) { console.log(n); }
+$ build
+> Wrote out/js
+> node out/js/start.mjs
+= 0
+$ node out/js/start.mjs
+> 2
+= 0
+
+== what callers in JavaScript cannot use
+-- package.json
+{ "type": "module" }
+-- tsonic.json
+{ "targets": { "js": { "exports": { "src/index.ts": ["either"] } } } }
+-- src/index.ts
+export function either(value: int32 | float64): void {}
+export function every<T>(value: T): void {}
+$ check
+! src/index.ts:1:17 JS_EXPORT Code outside cannot tell the members of float64 | int32 apart
+= 1
+-- tsonic.json
+{ "targets": { "js": { "exports": { "src/index.ts": ["none"] } } } }
+$ check
+! tsonic.json JS_EXPORT Missing concrete function export none in index.ts
+= 1
+-- tsonic.json
+{ "targets": { "js": { "exports": { "src/index.ts": ["either", "every"] } } } }
+$ check
+! tsonic.json JS_EXPORT Missing concrete function export every in index.ts
+= 1
+-- tsonic.json
+{ "targets": { "js": { "exports": { "src/index.ts": [] }, "worker": 1, "color": "red" } } }
+$ check
+! tsonic.json:1:37 SET03 At least one function has to be named.
+! tsonic.json:1:59 SET03 The field js.worker has to be true or false.
+! tsonic.json:1:72 SET02 The field js.color is not known.
+= 1
+
+== a program that can start threads
+-- package.json
+{ "type": "module" }
+-- tsonic.json
+{ "main": "src/main.ts", "targets": { "js": { "worker": true } } }
+-- src/main.ts
+export function main(): void {}
+-- use.mjs
+import { readFileSync } from "node:fs";
+console.log(JSON.parse(readFileSync("out/js/manifest.json", "utf8")).profile);
+$ build
+> Wrote out/js
+> node out/js/start.mjs
+= 0
+$ node use.mjs
+> NodeWorker
+= 0
+$ node out/js/start.mjs
+= 0

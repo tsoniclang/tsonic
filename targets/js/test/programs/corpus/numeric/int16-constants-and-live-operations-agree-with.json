@@ -1,0 +1,249 @@
+{
+  "rule": "JS 4 §12. Constants and calls use the same checked widths and conversions",
+  "arguments": [
+    "build"
+  ],
+  "files": {
+    "main.ts": "const result0: int16 = edge0();\nexport function constant0(): int16 { return result0; }\nconst result1: int16 = edge1();\nexport function constant1(): int16 { return result1; }\nconst result2: int16 = edge2();\nexport function constant2(): int16 { return result2; }\nconst result3: int16 = edge3();\nexport function constant3(): int16 { return result3; }\nconst result4: int16 = add(32767, 1);\nexport function constant4(): int16 { return result4; }\nconst result5: int16 = square(32767);\nexport function constant5(): int16 { return result5; }\nconst result6: int16 = left(1, 15);\nexport function constant6(): int16 { return result6; }\nconst result7: int16 = divide(-32768, -1);\nexport function constant7(): int16 { return result7; }\nconst result8: int16 = rem(-32768, -1);\nexport function constant8(): int16 { return result8; }\nconst result9: int16 = rem(-7, 3);\nexport function constant9(): int16 { return result9; }\n\n                export function add(a: int16, b: int16): int16 { return a + b; }\n                export function safe(a: int16, b: int16): int16 { return checked(a + b); }\n                export function square(a: int16): int16 { return a * a; }\n                export function divide(a: int16, b: int16): int16 { return a / b; }\n                export function strict(a: int16, b: int16): int16 { return checked(a / b); }\n                export function rem(a: int16, b: int16): int16 { return checked(a % b); }\n                export function left(a: int16, k: uint32): int16 { return a << k; }\n                export function right(a: int16, k: uint32): int16 { return a >> k; }\n                export function edge0(): int16 { return -32768; }\nexport function edge1(): int16 { return -32767; }\nexport function edge2(): int16 { return 32766; }\nexport function edge3(): int16 { return 32767; }\n",
+    "run1.mjs": "import assert from \"node:assert/strict\";\nimport * as api from \"./out/@entry\";\nassert.equal(BigInt.asUintN(16, BigInt(api.constant0())), 32768n, \"edge0()\");\nassert.equal(BigInt.asUintN(16, BigInt(api.constant1())), 32769n, \"edge1()\");\nassert.equal(BigInt.asUintN(16, BigInt(api.constant2())), 32766n, \"edge2()\");\nassert.equal(BigInt.asUintN(16, BigInt(api.constant3())), 32767n, \"edge3()\");\nassert.equal(BigInt.asUintN(16, BigInt(api.constant4())), 32768n, \"add(32767, 1)\");\nassert.equal(BigInt.asUintN(16, BigInt(api.constant5())), 1n, \"square(32767)\");\nassert.equal(BigInt.asUintN(16, BigInt(api.constant6())), 32768n, \"left(1, 15)\");\nassert.equal(BigInt.asUintN(16, BigInt(api.constant7())), 32768n, \"divide(-32768, -1)\");\nassert.equal(BigInt.asUintN(16, BigInt(api.constant8())), 0n, \"rem(-32768, -1)\");\nassert.equal(BigInt.asUintN(16, BigInt(api.constant9())), 65535n, \"rem(-7, 3)\");",
+    "run2.mjs": "import assert from \"node:assert/strict\";\nimport * as api from \"./out/@entry\";\n\n                const low = -32768, high = 32767, one = 1, zero = 0;\n                const edges = [-32768,-32767,32766,32767];\n                for (const [i, expected] of edges.entries()) assert.equal(api[\"edge\" + i](), expected);\n                assert.equal(api.add(high, one), low);\n                assert.equal(api.safe(high - one, one), high);\n                assert.equal(api.square(high), one);\n                assert.equal(api.left(one, 15), -32768);\n                assert.equal(api.right(high, 1), 16383);\n                assert.throws(() => api.safe(high, one), {category:\"Overflow\", operation:\"Add\"});\n                assert.throws(() => api.divide(one, zero), {category:\"ZeroDivisor\", operation:\"Divide\"});\n                assert.throws(() => api.rem(one, zero), {category:\"ZeroDivisor\", operation:\"Remainder\"});\n                assert.throws(() => api.left(one, 16), {category:\"ShiftRange\", operation:\"ShiftLeft\"});\n                if (true) {\n                    assert.equal(api.divide(low, -one), low);\n                    assert.throws(() => api.strict(low, -one), {category:\"Overflow\", operation:\"Divide\"});\n                    assert.equal(api.rem(low, -one), zero);\n                    assert.equal(api.rem(-7, 3), -one);\n                    assert.equal(api.right(-one, 1), -one);\n                }\n            ",
+    "tsonic.json": "{\"targets\":{\"js\":{\"exports\":{\"main.ts\":[\"add\",\"safe\",\"square\",\"divide\",\"strict\",\"rem\",\"left\",\"right\",\"edge0\",\"edge1\",\"edge2\",\"edge3\",\"constant0\",\"constant1\",\"constant2\",\"constant3\",\"constant4\",\"constant5\",\"constant6\",\"constant7\",\"constant8\",\"constant9\"]}}},\"source\":\".\",\"output\":\"out\"}"
+  },
+  "runs": [
+    {
+      "arguments": [
+        "run1.mjs"
+      ],
+      "environment": {}
+    },
+    {
+      "arguments": [
+        "run2.mjs"
+      ],
+      "environment": {}
+    }
+  ],
+  "expected": {
+    "result": "accepted",
+    "manifest": {
+      "target": "js",
+      "program": "tsonic-js 0.3.0",
+      "profile": "Node",
+      "start": null,
+      "exports": [
+        {
+          "module": "module0.mjs",
+          "name": "add",
+          "parameters": [
+            "Direct",
+            "Direct"
+          ],
+          "result": "Direct",
+          "types": "module0.d.ts",
+          "takeBack": []
+        },
+        {
+          "module": "module0.mjs",
+          "name": "safe",
+          "parameters": [
+            "Direct",
+            "Direct"
+          ],
+          "result": "Direct",
+          "types": "module0.d.ts",
+          "takeBack": []
+        },
+        {
+          "module": "module0.mjs",
+          "name": "square",
+          "parameters": [
+            "Direct"
+          ],
+          "result": "Direct",
+          "types": "module0.d.ts",
+          "takeBack": []
+        },
+        {
+          "module": "module0.mjs",
+          "name": "divide",
+          "parameters": [
+            "Direct",
+            "Direct"
+          ],
+          "result": "Direct",
+          "types": "module0.d.ts",
+          "takeBack": []
+        },
+        {
+          "module": "module0.mjs",
+          "name": "strict",
+          "parameters": [
+            "Direct",
+            "Direct"
+          ],
+          "result": "Direct",
+          "types": "module0.d.ts",
+          "takeBack": []
+        },
+        {
+          "module": "module0.mjs",
+          "name": "rem",
+          "parameters": [
+            "Direct",
+            "Direct"
+          ],
+          "result": "Direct",
+          "types": "module0.d.ts",
+          "takeBack": []
+        },
+        {
+          "module": "module0.mjs",
+          "name": "left",
+          "parameters": [
+            "Direct",
+            "Direct"
+          ],
+          "result": "Direct",
+          "types": "module0.d.ts",
+          "takeBack": []
+        },
+        {
+          "module": "module0.mjs",
+          "name": "right",
+          "parameters": [
+            "Direct",
+            "Direct"
+          ],
+          "result": "Direct",
+          "types": "module0.d.ts",
+          "takeBack": []
+        },
+        {
+          "module": "module0.mjs",
+          "name": "edge0",
+          "parameters": [],
+          "result": "Direct",
+          "types": "module0.d.ts",
+          "takeBack": []
+        },
+        {
+          "module": "module0.mjs",
+          "name": "edge1",
+          "parameters": [],
+          "result": "Direct",
+          "types": "module0.d.ts",
+          "takeBack": []
+        },
+        {
+          "module": "module0.mjs",
+          "name": "edge2",
+          "parameters": [],
+          "result": "Direct",
+          "types": "module0.d.ts",
+          "takeBack": []
+        },
+        {
+          "module": "module0.mjs",
+          "name": "edge3",
+          "parameters": [],
+          "result": "Direct",
+          "types": "module0.d.ts",
+          "takeBack": []
+        },
+        {
+          "module": "module0.mjs",
+          "name": "constant0",
+          "parameters": [],
+          "result": "Direct",
+          "types": "module0.d.ts",
+          "takeBack": []
+        },
+        {
+          "module": "module0.mjs",
+          "name": "constant1",
+          "parameters": [],
+          "result": "Direct",
+          "types": "module0.d.ts",
+          "takeBack": []
+        },
+        {
+          "module": "module0.mjs",
+          "name": "constant2",
+          "parameters": [],
+          "result": "Direct",
+          "types": "module0.d.ts",
+          "takeBack": []
+        },
+        {
+          "module": "module0.mjs",
+          "name": "constant3",
+          "parameters": [],
+          "result": "Direct",
+          "types": "module0.d.ts",
+          "takeBack": []
+        },
+        {
+          "module": "module0.mjs",
+          "name": "constant4",
+          "parameters": [],
+          "result": "Direct",
+          "types": "module0.d.ts",
+          "takeBack": []
+        },
+        {
+          "module": "module0.mjs",
+          "name": "constant5",
+          "parameters": [],
+          "result": "Direct",
+          "types": "module0.d.ts",
+          "takeBack": []
+        },
+        {
+          "module": "module0.mjs",
+          "name": "constant6",
+          "parameters": [],
+          "result": "Direct",
+          "types": "module0.d.ts",
+          "takeBack": []
+        },
+        {
+          "module": "module0.mjs",
+          "name": "constant7",
+          "parameters": [],
+          "result": "Direct",
+          "types": "module0.d.ts",
+          "takeBack": []
+        },
+        {
+          "module": "module0.mjs",
+          "name": "constant8",
+          "parameters": [],
+          "result": "Direct",
+          "types": "module0.d.ts",
+          "takeBack": []
+        },
+        {
+          "module": "module0.mjs",
+          "name": "constant9",
+          "parameters": [],
+          "result": "Direct",
+          "types": "module0.d.ts",
+          "takeBack": []
+        }
+      ],
+      "bindings": []
+    },
+    "runs": [
+      {
+        "status": 0,
+        "output": "",
+        "error": null
+      },
+      {
+        "status": 0,
+        "output": "",
+        "error": null
+      }
+    ]
+  }
+}

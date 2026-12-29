@@ -1,0 +1,59 @@
+{
+  "rule": "JS 7. Public clients use the selected manifest and calling convention",
+  "arguments": [
+    "build"
+  ],
+  "files": {
+    "run1.mjs": "\n            import assert from \"node:assert/strict\";\n            import { range } from \"./out/@entry\";\nimport { offset } from \"./out/@entry\";\n            import { readFileSync } from \"node:fs\";\n            const entries = JSON.parse(readFileSync(new URL(\"./out/manifest.json\", import.meta.url), \"utf8\")).exports;\n            const forms = { Direct: value => [value], Location: value => [[value], 0] };\n            const given = (name, value) => forms[entries.find(entry => entry.name === name).parameters[0]](value);\n            \n    const seq = range(2);\n    assert.equal(seq.next().value, 0);\n    assert.equal(seq.next().value, 1);\n    assert.equal(seq.next().done, true);\n    assert.equal(await offset(40, 2), 42);\n",
+    "series.ts": "\n\nexport function* range(limit: owned<uint32>): Sequence<uint32> {\n    for (let index: uint32 = 0; index < limit; index += 1) {\n        yield index;\n    }\n}\n\nasync function sample(value: owned<int32>): Task<int32> {\n    return value;\n}\n\nexport async function offset(value: owned<int32>, delta: owned<int32>): Task<int32> {\n    const initial = await sample(value);\n    return initial + delta;\n}\n",
+    "tsonic.json": "{\"targets\":{\"js\":{\"exports\":{\"series.ts\":[\"range\",\"offset\"]}}},\"source\":\".\",\"output\":\"out\"}"
+  },
+  "runs": [
+    {
+      "arguments": [
+        "run1.mjs"
+      ],
+      "environment": {}
+    }
+  ],
+  "expected": {
+    "result": "accepted",
+    "manifest": {
+      "target": "js",
+      "program": "tsonic-js 0.3.0",
+      "profile": "Node",
+      "start": null,
+      "exports": [
+        {
+          "module": "module0.mjs",
+          "name": "range",
+          "parameters": [
+            "Direct"
+          ],
+          "result": "Direct",
+          "types": "module0.d.ts",
+          "takeBack": []
+        },
+        {
+          "module": "module0.mjs",
+          "name": "offset",
+          "parameters": [
+            "Direct",
+            "Direct"
+          ],
+          "result": "Direct",
+          "types": "module0.d.ts",
+          "takeBack": []
+        }
+      ],
+      "bindings": []
+    },
+    "runs": [
+      {
+        "status": 0,
+        "output": "",
+        "error": null
+      }
+    ]
+  }
+}

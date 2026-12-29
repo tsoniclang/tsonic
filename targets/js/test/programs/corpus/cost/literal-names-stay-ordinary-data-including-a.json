@@ -1,0 +1,56 @@
+{
+  "rule": "JS 2 §3. A field named __proto__ is an ordinary own property",
+  "arguments": [
+    "build"
+  ],
+  "files": {
+    "main.ts": "\n        class Row implements Copy {\n            __proto__: int32;\n            code: int32;\n            constructor(n:int32) { this.__proto__ = n; this.code = n; }\n        }\n        const item = new Row(42);\n        export function fresh():Row { return item; }\n        export function twice(row:Row):Row { return row; }\n",
+    "run1.mjs": "import assert from \"node:assert/strict\";\nimport * as api from \"./out/@entry\";\n\n        const row = api.fresh();\n        const other = api.twice(row);\n        row.code = 0;\n        for (const value of [row, other, api.fresh()]) {\n            assert.equal(Object.getPrototypeOf(value), Object.prototype);\n            assert.ok(Object.hasOwn(value, \"__proto__\"));\n            assert.equal(value.__proto__, 42);\n        }\n        assert.equal(other.code, 42);\n        assert.equal(api.fresh().code, 42);\n    ",
+    "tsonic.json": "{\"targets\":{\"js\":{\"exports\":{\"main.ts\":[\"fresh\",\"twice\"]}}},\"source\":\".\",\"output\":\"out\"}"
+  },
+  "runs": [
+    {
+      "arguments": [
+        "run1.mjs"
+      ],
+      "environment": {}
+    }
+  ],
+  "expected": {
+    "result": "accepted",
+    "manifest": {
+      "target": "js",
+      "program": "tsonic-js 0.3.0",
+      "profile": "Node",
+      "start": null,
+      "exports": [
+        {
+          "module": "module0.mjs",
+          "name": "fresh",
+          "parameters": [],
+          "result": "Direct",
+          "types": "module0.d.ts",
+          "takeBack": []
+        },
+        {
+          "module": "module0.mjs",
+          "name": "twice",
+          "parameters": [
+            "Direct"
+          ],
+          "result": "Direct",
+          "types": "module0.d.ts",
+          "takeBack": []
+        }
+      ],
+      "bindings": []
+    },
+    "runs": [
+      {
+        "status": 0,
+        "output": "",
+        "error": null
+      }
+    ]
+  }
+}

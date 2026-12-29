@@ -1,0 +1,83 @@
+{
+  "rule": "JS 5. A suspended frame retains its live owners until delivery or close",
+  "arguments": [
+    "build"
+  ],
+  "files": {
+    "events.mjs": "\n        export const log = [];\n        export function note(code) { log.push(code); }\n    ",
+    "events.ts": "import { attr, native } from \"lang:attributes\";\nattr(native({ fails: false, reenters: false, thread: \"any\", requires: \"nothing\" }), { code: native({ escapes: \"no\" }) });\nexport declare function note(code: int32): void;\n",
+    "main.ts": "import { note } from \"./events.js\";\n\n\n    class Token {\n        id: int32;\n        constructor(n: int32) { this.id = n; }\n        @drop dispose(this: mut<Token>): void { note(this.id); }\n    }\n    export function make(n: int32): Token { return new Token(n); }\n    export function end(owner: owned<Token>): void {}\n\n        async function compute(n: owned<int32>): Task<int32> { return 42 / n; }\n        export async function read(t: Token, n: owned<int32>): Task<int32> {\n            const id = t.id;\n            const held = new Token(2);\n            const part = await compute(n);\n            return id + part + held.id;\n        }\n",
+    "run1.mjs": "\n        import assert from \"node:assert/strict\";\n        import { log } from \"./events.mjs\";\n        import * as api from \"./out/@entry\";\n        assert.deepEqual(log, []);\n        function events(...expected) { assert.deepEqual(log.splice(0), expected); }\n        \n        for (const n of [1,0]) {\n            const input = api.make(3);\n            const task = api.read(input,n);\n            api.end(input); events(3);\n            if (n === 1) assert.equal(await task,47);\n            else await assert.rejects(task,{category:\"ZeroDivisor\",operation:\"Divide\",source:\"main.ts\"});\n            events(2);\n        }\n        assert.deepEqual(log, []);\n",
+    "tsonic.json": "{\"targets\":{\"js\":{\"exports\":{\"main.ts\":[\"make\",\"read\",\"end\"]}}},\"source\":\".\",\"output\":\"out\"}"
+  },
+  "runs": [
+    {
+      "arguments": [
+        "run1.mjs"
+      ],
+      "environment": {}
+    }
+  ],
+  "expected": {
+    "result": "accepted",
+    "manifest": {
+      "target": "js",
+      "program": "tsonic-js 0.3.0",
+      "profile": "Node",
+      "start": null,
+      "exports": [
+        {
+          "module": "module0.mjs",
+          "name": "make",
+          "parameters": [
+            "Direct"
+          ],
+          "result": "Direct",
+          "types": "module0.d.ts",
+          "takeBack": [
+            {
+              "entry": 2,
+              "parameter": 0,
+              "path": []
+            }
+          ]
+        },
+        {
+          "module": "module0.mjs",
+          "name": "read",
+          "parameters": [
+            "Direct",
+            "Direct"
+          ],
+          "result": "Direct",
+          "types": "module0.d.ts",
+          "takeBack": []
+        },
+        {
+          "module": "module0.mjs",
+          "name": "end",
+          "parameters": [
+            "Direct"
+          ],
+          "result": "Direct",
+          "types": "module0.d.ts",
+          "takeBack": []
+        }
+      ],
+      "bindings": [
+        {
+          "id": "project/events.ts#note",
+          "name": "note",
+          "specifier": "../events.mjs"
+        }
+      ]
+    },
+    "runs": [
+      {
+        "status": 0,
+        "output": "",
+        "error": null
+      }
+    ]
+  }
+}

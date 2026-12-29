@@ -1,0 +1,111 @@
+{
+  "rule": "JS 2 §9 and 5. Use a shared lock only for an exposed transferable payload",
+  "arguments": [
+    "build"
+  ],
+  "files": {
+    "entrant.mjs": "\n        import { parentPort, workerData, threadId } from \"node:worker_threads\";\n        import assert from \"node:assert/strict\";\n        import * as api from \"./out/@entry\";\n        const { mutex, gate, first } = workerData;\n        if (first) {\n            parentPort.postMessage([\"owner\", threadId]);\n            parentPort.postMessage([\"done\", api.hold(mutex, gate)]);\n        } else {\n            const result = api.update(mutex, 1);\n            assert.throws(() => api.pair(mutex, mutex), { category: \"LockReentry\" });\n            assert.throws(() => api.update(mutex, 0), { category: \"ZeroDivisor\", operation: \"Divide\" });\n            parentPort.postMessage([\"done\", result, api.update(mutex, 1)]);\n        }\n    ",
+    "main.ts": "\n\n    export function create(n: int32): Mutex<int32> { return new Mutex<int32>(n); }\n    export function flag(): Atomic<int32> { return new Atomic<int32>(0); }\n    export function mark(a: Atomic<int32>, n: int32): void { a.store(n); }\n    export function observe(a: Atomic<int32>): int32 { return a.load(); }\n    export function hold(m: Mutex<int32>, gate: Atomic<int32>): int32 {\n        using guard = m.lock();\n        guard.value += 1;\n        while (gate.load() === 0) {}\n        return guard.value;\n    }\n    export function update(m: Mutex<int32>, d: int32): int32 {\n        using guard = m.lock();\n        guard.value += 1;\n        return guard.value / d;\n    }\n    export function pair(a: Mutex<int32>, b: Mutex<int32>): int32 {\n        using first = a.lock();\n        using second = b.lock();\n        return first.value + second.value;\n    }\n",
+    "run1.mjs": "\n        import { Worker } from \"node:worker_threads\";\n        import { once } from \"node:events\";\n        import assert from \"node:assert/strict\";\n        import * as api from \"./out/@entry\";\n        const mutex = api.create(40), gate = api.flag();\n        assert.equal(api.update(mutex, 1), 41);\n        assert.throws(() => api.pair(mutex, mutex), {category: \"LockReentry\"});\n        const launch = first => {\n            const job = new Worker(new URL(\"./entrant.mjs\", import.meta.url), {workerData:{mutex,gate,first}});\n            return {job, exit:once(job, \"exit\")};\n        };\n        const a = launch(true);\n        const [[tag, id]] = await once(a.job, \"message\");\n        assert.equal(tag, \"owner\");\n        const deadline = Date.now() + 5000;\n        while (Atomics.load(mutex.owner, 0) !== id + 1) {\n            assert.ok(Date.now() < deadline);\n            await new Promise(setImmediate);\n        }\n        const b = launch(false);\n        // A count of one proves a real waiter on this same word. Wake it\n        // while a still owns the lock so the acquisition must retry.\n        while (Atomics.notify(mutex.owner, 0, 1) !== 1) {\n            assert.ok(Date.now() < deadline);\n            await new Promise(setImmediate);\n        }\n        assert.equal(Atomics.load(mutex.owner, 0), id + 1);\n        const replies = Promise.all([once(a.job, \"message\"), once(b.job, \"message\")]);\n        assert.equal(api.observe(gate), 0);\n        api.mark(gate, 1);\n        assert.deepEqual(await replies, [[[\"done\", 42]], [[\"done\", 43, 45]]]);\n        assert.deepEqual(await Promise.all([a.exit,b.exit]), [[0],[0]]);\n        assert.equal(Atomics.load(mutex.owner, 0), 0);\n    ",
+    "tsonic.json": "{\"targets\":{\"js\":{\"worker\":true,\"exports\":{\"main.ts\":[\"create\",\"flag\",\"mark\",\"observe\",\"hold\",\"update\",\"pair\"]}}},\"source\":\".\",\"output\":\"out\"}"
+  },
+  "runs": [
+    {
+      "arguments": [
+        "run1.mjs"
+      ],
+      "environment": {}
+    }
+  ],
+  "expected": {
+    "result": "accepted",
+    "manifest": {
+      "target": "js",
+      "program": "tsonic-js 0.3.0",
+      "profile": "NodeWorker",
+      "start": null,
+      "exports": [
+        {
+          "module": "module0.mjs",
+          "name": "create",
+          "parameters": [
+            "Direct"
+          ],
+          "result": "Direct",
+          "types": "module0.d.ts",
+          "takeBack": []
+        },
+        {
+          "module": "module0.mjs",
+          "name": "flag",
+          "parameters": [],
+          "result": "Direct",
+          "types": "module0.d.ts",
+          "takeBack": []
+        },
+        {
+          "module": "module0.mjs",
+          "name": "mark",
+          "parameters": [
+            "Direct",
+            "Direct"
+          ],
+          "result": "Direct",
+          "types": "module0.d.ts",
+          "takeBack": []
+        },
+        {
+          "module": "module0.mjs",
+          "name": "observe",
+          "parameters": [
+            "Direct"
+          ],
+          "result": "Direct",
+          "types": "module0.d.ts",
+          "takeBack": []
+        },
+        {
+          "module": "module0.mjs",
+          "name": "hold",
+          "parameters": [
+            "Direct",
+            "Direct"
+          ],
+          "result": "Direct",
+          "types": "module0.d.ts",
+          "takeBack": []
+        },
+        {
+          "module": "module0.mjs",
+          "name": "update",
+          "parameters": [
+            "Direct",
+            "Direct"
+          ],
+          "result": "Direct",
+          "types": "module0.d.ts",
+          "takeBack": []
+        },
+        {
+          "module": "module0.mjs",
+          "name": "pair",
+          "parameters": [
+            "Direct",
+            "Direct"
+          ],
+          "result": "Direct",
+          "types": "module0.d.ts",
+          "takeBack": []
+        }
+      ],
+      "bindings": []
+    },
+    "runs": [
+      {
+        "status": 0,
+        "output": "",
+        "error": null
+      }
+    ]
+  }
+}

@@ -1,0 +1,84 @@
+{
+  "rule": "JS 2 §4. Only the chosen arm is read",
+  "arguments": [
+    "build"
+  ],
+  "files": {
+    "main.ts": "\n        export function numberOr(v: int32 | null): int32 { return v ?? 17; }\n        export function textOr(v: string | null): string { return v ?? \"fallback\"; }\n        export function truthOr(v: boolean | null): boolean { return v ?? true; }\n        export function fromNull(): boolean { return truthOr(null); }\n        export function fromAbsentText(): boolean { return textOr(null) === \"fallback\"; }\n",
+    "run1.mjs": "import assert from \"node:assert/strict\";\nimport * as api from \"./out/@entry\";\n\n        assert.equal(api.numberOr(0), 0);\n        assert.equal(api.numberOr(null), 17);\n        assert.equal(api.textOr(\"\"), \"\");\n        assert.equal(api.textOr(null), \"fallback\");\n        assert.equal(api.truthOr(false), false);\n        assert.equal(api.fromNull(), true);\n        assert.equal(api.fromAbsentText(), true);\n    ",
+    "tsonic.json": "{\"targets\":{\"js\":{\"exports\":{\"main.ts\":[\"numberOr\",\"textOr\",\"truthOr\",\"fromNull\",\"fromAbsentText\"]}}},\"source\":\".\",\"output\":\"out\"}"
+  },
+  "runs": [
+    {
+      "arguments": [
+        "run1.mjs"
+      ],
+      "environment": {}
+    }
+  ],
+  "expected": {
+    "result": "accepted",
+    "manifest": {
+      "target": "js",
+      "program": "tsonic-js 0.3.0",
+      "profile": "Node",
+      "start": null,
+      "exports": [
+        {
+          "module": "module0.mjs",
+          "name": "numberOr",
+          "parameters": [
+            "Direct"
+          ],
+          "result": "Direct",
+          "types": "module0.d.ts",
+          "takeBack": []
+        },
+        {
+          "module": "module0.mjs",
+          "name": "textOr",
+          "parameters": [
+            "Direct"
+          ],
+          "result": "Direct",
+          "types": "module0.d.ts",
+          "takeBack": []
+        },
+        {
+          "module": "module0.mjs",
+          "name": "truthOr",
+          "parameters": [
+            "Direct"
+          ],
+          "result": "Direct",
+          "types": "module0.d.ts",
+          "takeBack": []
+        },
+        {
+          "module": "module0.mjs",
+          "name": "fromNull",
+          "parameters": [],
+          "result": "Direct",
+          "types": "module0.d.ts",
+          "takeBack": []
+        },
+        {
+          "module": "module0.mjs",
+          "name": "fromAbsentText",
+          "parameters": [],
+          "result": "Direct",
+          "types": "module0.d.ts",
+          "takeBack": []
+        }
+      ],
+      "bindings": []
+    },
+    "runs": [
+      {
+        "status": 0,
+        "output": "",
+        "error": null
+      }
+    ]
+  }
+}

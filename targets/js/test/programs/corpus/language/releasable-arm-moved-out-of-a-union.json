@@ -1,0 +1,48 @@
+{
+  "rule": "Shared 3. Moving the active arm transfers its cleanup to the receiver",
+  "arguments": [
+    "build"
+  ],
+  "files": {
+    "main.ts": "class Token {\n    n: int32;\n    constructor(n: int32) { this.n = n; }\n    @drop end(this: mut<Token>): void {}\n}\nclass Other {\n    n: int32;\n    constructor(n: int32) { this.n = n; }\n    @drop end(this: mut<Other>): void {}\n}\nexport function read(first: boolean): int32 {\n    let value: Token | Other = new Other(7);\n    if (first) value = new Token(5);\n    if (is<Token>(value)) {\n        const token = move(value);\n        return token.n;\n    }\n    return 1;\n}\n",
+    "run1.mjs": "import { read } from \"./out/@entry\";\nconsole.log(read(true), read(false));\n",
+    "tsonic.json": "{\"targets\":{\"js\":{\"exports\":{\"main.ts\":[\"read\"]}}},\"source\":\".\",\"output\":\"out\"}"
+  },
+  "runs": [
+    {
+      "arguments": [
+        "run1.mjs"
+      ],
+      "environment": {}
+    }
+  ],
+  "expected": {
+    "result": "accepted",
+    "manifest": {
+      "target": "js",
+      "program": "tsonic-js 0.3.0",
+      "profile": "Node",
+      "start": null,
+      "exports": [
+        {
+          "module": "module0.mjs",
+          "name": "read",
+          "parameters": [
+            "Direct"
+          ],
+          "result": "Direct",
+          "types": "module0.d.ts",
+          "takeBack": []
+        }
+      ],
+      "bindings": []
+    },
+    "runs": [
+      {
+        "status": 0,
+        "output": "5 1\n",
+        "error": null
+      }
+    ]
+  }
+}

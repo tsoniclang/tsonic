@@ -1,0 +1,68 @@
+{
+  "rule": "JS 4 §3. Bind each selected instance with its own actuals",
+  "arguments": [
+    "build"
+  ],
+  "files": {
+    "main.ts": "\n\n        export function none(n: uint32): boolean {\n            const empty = new Index<0>[0]()            ;\n            return Index.from<0>(n) === null;\n        }\n        export function read(n: uint32): int32 | null {\n            const data: int32[4] = [1, 2, 3, 4]              ;\n            const slot = Index.from<4>(n);\n            if (slot === null) return null;\n            return data[slot];\n        }\n        export function ordinary(n: uint32): int32 {\n            const data: int32[4] = [1, 2, 3, 4]              ;\n            return data[n];\n        }\n",
+    "run1.mjs": "import assert from \"node:assert/strict\";\nimport * as api from \"./out/@entry\";\n\n        assert.equal(api.none(0), true);\n        assert.equal(api.none(4294967295), true);\n        assert.equal(api.read(0), 1);\n        assert.equal(api.read(3), 4);\n        assert.equal(api.read(4), null);\n        assert.equal(api.ordinary(3), 4);\n        assert.throws(() => api.ordinary(4), {category:\"Bounds\", operation:\"Index\"});\n    ",
+    "tsonic.json": "{\"targets\":{\"js\":{\"exports\":{\"main.ts\":[\"none\",\"read\",\"ordinary\"]}}},\"source\":\".\",\"output\":\"out\"}"
+  },
+  "runs": [
+    {
+      "arguments": [
+        "run1.mjs"
+      ],
+      "environment": {}
+    }
+  ],
+  "expected": {
+    "result": "accepted",
+    "manifest": {
+      "target": "js",
+      "program": "tsonic-js 0.3.0",
+      "profile": "Node",
+      "start": null,
+      "exports": [
+        {
+          "module": "module0.mjs",
+          "name": "none",
+          "parameters": [
+            "Direct"
+          ],
+          "result": "Direct",
+          "types": "module0.d.ts",
+          "takeBack": []
+        },
+        {
+          "module": "module0.mjs",
+          "name": "read",
+          "parameters": [
+            "Direct"
+          ],
+          "result": "Direct",
+          "types": "module0.d.ts",
+          "takeBack": []
+        },
+        {
+          "module": "module0.mjs",
+          "name": "ordinary",
+          "parameters": [
+            "Direct"
+          ],
+          "result": "Direct",
+          "types": "module0.d.ts",
+          "takeBack": []
+        }
+      ],
+      "bindings": []
+    },
+    "runs": [
+      {
+        "status": 0,
+        "output": "",
+        "error": null
+      }
+    ]
+  }
+}

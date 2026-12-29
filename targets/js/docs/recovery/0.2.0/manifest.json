@@ -1,0 +1,36 @@
+{
+  "name": "@tsonic/javascript",
+  "version": "0.2.0",
+  "description": "Check Tsonic source and emit standalone Node.js ESM applications and libraries.",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/tsoniclang/tsonic-javascript.git"
+  },
+  "homepage": "https://github.com/tsoniclang/tsonic-javascript#readme",
+  "bugs": {
+    "url": "https://github.com/tsoniclang/tsonic-javascript/issues"
+  },
+  "type": "module",
+  "engines": {
+    "node": "^22.18.0 || ^24.24.0 || ^26.13.1"
+  },
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "types": "./dist/index.d.ts",
+  "bin": {
+    "tsonic-js": "dist/driver.js"
+  },
+  "files": [
+    "dist",
+    "examples/tick.ts"
+  ],
+  "publishConfig": {
+    "access": "public",
+    "tag": "next"
+  }
+}

@@ -1,0 +1,20 @@
+{
+  "rule": "Shared 24 Selection. Repeated names are errors of the request without a source site (JS_EXPORT)",
+  "arguments": [
+    "build"
+  ],
+  "files": {
+    "main.ts": "export function run(): int32 { return 1; }",
+    "tsonic.json": "{\"targets\":{\"js\":{\"exports\":{\"main.ts\":[\"run\",\"run\"]}}},\"source\":\".\",\"output\":\"out\"}"
+  },
+  "runs": [],
+  "expected": {
+    "result": "refused",
+    "diagnostics": [
+      {
+        "code": "JS_EXPORT",
+        "place": null
+      }
+    ]
+  }
+}

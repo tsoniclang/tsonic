@@ -1,0 +1,115 @@
+{
+  "rule": "JS 2 §9. A copied owner keeps its claim until the last release",
+  "arguments": [
+    "build"
+  ],
+  "files": {
+    "events.mjs": "\n        export const log = [];\n        export function note(code) { log.push(code); }\n    ",
+    "events.ts": "import { attr, native } from \"lang:attributes\";\nattr(native({ fails: false, reenters: false, thread: \"any\", requires: \"nothing\" }), { code: native({ escapes: \"no\" }) });\nexport declare function note(code: int32): void;\n",
+    "launch1.mjs": "import { Worker } from \"node:worker_threads\";\nnew Worker(new URL(\"./run1.mjs\", import.meta.url));\n",
+    "main.ts": "import { note } from \"./events.js\";\n\n\n    class Item {\n        count: Atomic<int32>;\n        constructor(n: int32) { this.count = new Atomic<int32>(n); }\n        @drop close(this: mut<Item>): void { note(this.count.load()); }\n    }\n    export function create(n: int32): Shared<Item> { return new Shared<Item>(new Item(n)); }\n    export function duplicate(s: Shared<Item>): Shared<Item> { return copy(s); }\n    export function transfer(s: owned<Shared<Item>>): Shared<Item> { return move(s); }\n    export function release(s: owned<Shared<Item>>): void {}\n    export function observe(s: Shared<Item>): Weak<Item> { return s.weak(); }\n    export function acquire(w: Weak<Item>): Shared<Item> | null { return w.upgrade(); }\n    export function read(s: Shared<Item>): int32 { return s.value.count.load(); }\n    export function write(s: Shared<Item>, value: int32): void { s.value.count.store(value); }\n\n        class Box<T> { value:T; constructor(v:owned<T>) { this.value=move(v); } }\n        function make<T>(v:owned<T>):Shared<T> { return new Shared<T>(move(v)); }\n        function dup<T>(s:Shared<T>):Shared<T> { return copy(s); }\n        function up<T>(w:Weak<T>):Shared<T>|null { return w.upgrade(); }\n        function finish<T>(s:owned<Shared<T>>):void {}\n        export function wrap():Shared<Box<Item>> { return make(new Box<Item>(new Item(5))); }\n        export function retain(s:Shared<Box<Item>>):Shared<Box<Item>> { return dup(s); }\n        export function weak(s:Shared<Box<Item>>):Weak<Box<Item>> { return s.weak(); }\n        export function get(w:Weak<Box<Item>>):Shared<Box<Item>>|null { return up(w); }\n        export function close(s:owned<Shared<Box<Item>>>):void { finish(move(s)); }\n",
+    "run1.mjs": "\n        import assert from \"node:assert/strict\";\n        import { log } from \"./events.mjs\";\n        import * as api from \"./out/@entry\";\n        assert.deepEqual(log, []);\n        function events(...expected) { assert.deepEqual(log.splice(0), expected); }\n        \n        const s=api.wrap();\n        const count=s.owners;\n        const weak=structuredClone(api.weak(s));\n        const second=structuredClone(api.retain(s));\n        assert.equal(Atomics.load(count,0),2n);\n        const last=api.get(weak);\n        assert.equal(Atomics.load(count,0),3n);\n        api.close(s);\n        api.close(second);\n        events();\n        api.close(last);\n        assert.equal(Atomics.load(count,0),0n);\n        assert.equal(api.get(weak),null);\n        events(5);\n    \n        assert.deepEqual(log, []);\n    ",
+    "tsonic.json": "{\"targets\":{\"js\":{\"worker\":true,\"exports\":{\"main.ts\":[\"wrap\",\"retain\",\"weak\",\"get\",\"close\"]}}},\"source\":\".\",\"output\":\"out\"}"
+  },
+  "runs": [
+    {
+      "arguments": [
+        "launch1.mjs"
+      ],
+      "environment": {}
+    }
+  ],
+  "expected": {
+    "result": "accepted",
+    "manifest": {
+      "target": "js",
+      "program": "tsonic-js 0.3.0",
+      "profile": "NodeWorker",
+      "start": null,
+      "exports": [
+        {
+          "module": "module0.mjs",
+          "name": "wrap",
+          "parameters": [],
+          "result": "Direct",
+          "types": "module0.d.ts",
+          "takeBack": [
+            {
+              "entry": 4,
+              "parameter": 0,
+              "path": []
+            }
+          ]
+        },
+        {
+          "module": "module0.mjs",
+          "name": "retain",
+          "parameters": [
+            "Direct"
+          ],
+          "result": "Direct",
+          "types": "module0.d.ts",
+          "takeBack": [
+            {
+              "entry": 4,
+              "parameter": 0,
+              "path": []
+            }
+          ]
+        },
+        {
+          "module": "module0.mjs",
+          "name": "weak",
+          "parameters": [
+            "Direct"
+          ],
+          "result": "Direct",
+          "types": "module0.d.ts",
+          "takeBack": []
+        },
+        {
+          "module": "module0.mjs",
+          "name": "get",
+          "parameters": [
+            "Direct"
+          ],
+          "result": "Direct",
+          "types": "module0.d.ts",
+          "takeBack": [
+            {
+              "entry": 4,
+              "parameter": 0,
+              "path": [
+                "Shared<Box<Item>>"
+              ]
+            }
+          ]
+        },
+        {
+          "module": "module0.mjs",
+          "name": "close",
+          "parameters": [
+            "Direct"
+          ],
+          "result": "Direct",
+          "types": "module0.d.ts",
+          "takeBack": []
+        }
+      ],
+      "bindings": [
+        {
+          "id": "project/events.ts#note",
+          "name": "note",
+          "specifier": "../events.mjs"
+        }
+      ]
+    },
+    "runs": [
+      {
+        "status": 0,
+        "output": "",
+        "error": null
+      }
+    ]
+  }
+}

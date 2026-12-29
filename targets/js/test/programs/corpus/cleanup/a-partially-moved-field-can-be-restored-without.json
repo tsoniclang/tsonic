@@ -1,0 +1,54 @@
+{
+  "rule": "JS 3 §§7–8. End owners once on the chosen exit",
+  "arguments": [
+    "build"
+  ],
+  "files": {
+    "events.mjs": "\n        export const log = [];\n        export function note(code) { log.push(code); }\n    ",
+    "events.ts": "import { attr, native } from \"lang:attributes\";\nattr(native({ fails: false, reenters: false, thread: \"any\", requires: \"nothing\" }), { code: native({ escapes: \"no\" }) });\nexport declare function note(code: int32): void;\n",
+    "main.ts": "import { note } from \"./events.js\";\n\n    class Token {\n        id: int32;\n        constructor(id: int32) { this.id = id; }\n        @drop release(this: mut<Token>): void { note(this.id); }\n    }\n    function fail(d: int32): int32 { return 1 / d; }\n\n        class Packet {\n            a: Token;\n            b: Token;\n            constructor() { this.a = new Token(1); this.b = new Token(2); }\n            @drop release(this: mut<Packet>): void { note(4); }\n        }\n        function replace(packet: owned<Packet>): Packet {\n            const previous = move(packet.a);\n            note(packet.b.id + 10);\n            packet.a = new Token(3);\n            return move(packet);\n        }\n        export function run(): void { const fresh = replace(new Packet()); note(fresh.a.id + 10); }\n",
+    "run1.mjs": "\n        import assert from \"node:assert/strict\";\n        import { log } from \"./events.mjs\";\n        import * as api from \"./out/@entry\";\n        assert.deepEqual(log, []);\n        function events(...expected) { assert.deepEqual(log.splice(0), expected); }\n        \n        api.run(); events(12, 1, 13, 4, 2, 3);\n    \n        assert.deepEqual(log, []);\n    ",
+    "tsonic.json": "{\"targets\":{\"js\":{\"exports\":{\"main.ts\":[\"run\"]}}},\"source\":\".\",\"output\":\"out\"}"
+  },
+  "runs": [
+    {
+      "arguments": [
+        "run1.mjs"
+      ],
+      "environment": {}
+    }
+  ],
+  "expected": {
+    "result": "accepted",
+    "manifest": {
+      "target": "js",
+      "program": "tsonic-js 0.3.0",
+      "profile": "Node",
+      "start": null,
+      "exports": [
+        {
+          "module": "module0.mjs",
+          "name": "run",
+          "parameters": [],
+          "result": "Direct",
+          "types": "module0.d.ts",
+          "takeBack": []
+        }
+      ],
+      "bindings": [
+        {
+          "id": "project/events.ts#note",
+          "name": "note",
+          "specifier": "../events.mjs"
+        }
+      ]
+    },
+    "runs": [
+      {
+        "status": 0,
+        "output": "",
+        "error": null
+      }
+    ]
+  }
+}

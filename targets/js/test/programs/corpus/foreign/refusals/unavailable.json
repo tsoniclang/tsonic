@@ -1,0 +1,33 @@
+{
+  "rule": "JS 6 §8. A native file supplies the requested binding and uses the declared rights (JS_PROVIDER)",
+  "arguments": [
+    "build"
+  ],
+  "files": {
+    "foreign.ts": "import { attr, native } from \"lang:attributes\";\nattr(native({ fails: true, reenters: false, thread: \"any\", requires: \"nothing\" }), { x: native({ escapes: \"no\", writes: [\"replace\", \"replace\"] }), fail: native({ escapes: \"no\" }) });\nexport declare function write(x:mut<int32>, fail:boolean):void;\nattr(native({ fails: false, reenters: false, thread: \"any\", requires: \"nothing\" }), { x: native({ escapes: \"result\", writes: [\"contents\", \"none\"] }) });\nexport declare function address(x:mut<int32>):mut<int32>;\nattr(native({ fails: true, reenters: true, thread: \"any\", requires: \"nothing\" }), { cb: native({ escapes: \"no\", calls: [\"during\", \"repeated\"], accepts: \"passes\" }) });\nexport declare function call(cb:()=>int32):int32;\nattr(native({ fails: false, reenters: false, thread: \"any\", requires: \"nothing\" }), { cb: native({ escapes: \"no\", keeps: true, calls: [\"later\", \"repeated\"], accepts: \"native\" }) });\nexport declare function register(cb:owned<()=>int32>):void;\n",
+    "main.ts": "\n    import { write, address, call, register } from \"./foreign.js\";\n    class Pair {\n        a:int32; b:int32;\n        constructor() { this.a=0; this.b=0; }\n    }\n    function add(x:mut<int32>):void { x += 1; }\n    export function amend(box:mut<Pair>,fail:boolean):void { write(box.a,fail); }\n    export function locate(box:mut<Pair>):void { add(address(box.b)); }\n    export function now(x:int32):int32 { return call(() => x); }\n    export function later(x:owned<int32>):void { register(move(() => x)); }\n",
+    "tsonic.json": "{\"targets\":{\"js\":{\"exports\":{\"main.ts\":[\"amend\",\"locate\",\"now\",\"later\"]}}},\"source\":\".\",\"output\":\"out\"}"
+  },
+  "runs": [],
+  "expected": {
+    "result": "refused",
+    "diagnostics": [
+      {
+        "code": "JS_PROVIDER",
+        "place": "foreign.ts:1:1"
+      },
+      {
+        "code": "JS_PROVIDER",
+        "place": "foreign.ts:2:1"
+      },
+      {
+        "code": "JS_PROVIDER",
+        "place": "foreign.ts:3:1"
+      },
+      {
+        "code": "JS_PROVIDER",
+        "place": "foreign.ts:4:1"
+      }
+    ]
+  }
+}

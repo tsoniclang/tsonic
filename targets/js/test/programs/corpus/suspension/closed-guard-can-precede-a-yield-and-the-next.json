@@ -1,0 +1,49 @@
+{
+  "rule": "JS 5. A suspended frame retains its live owners until delivery or close",
+  "arguments": [
+    "build"
+  ],
+  "files": {
+    "events.mjs": "\n        export const log = [];\n        export function note(code) { log.push(code); }\n    ",
+    "events.ts": "import { attr, native } from \"lang:attributes\";\nattr(native({ fails: false, reenters: false, thread: \"any\", requires: \"nothing\" }), { code: native({ escapes: \"no\" }) });\nexport declare function note(code: int32): void;\n",
+    "launch1.mjs": "import { Worker } from \"node:worker_threads\";\nnew Worker(new URL(\"./run1.mjs\", import.meta.url));\n",
+    "main.ts": "import { note } from \"./events.js\";\n\n\n    class Token {\n        id: int32;\n        constructor(n: int32) { this.id = n; }\n        @drop dispose(this: mut<Token>): void { note(this.id); }\n    }\n    export function make(n: int32): Token { return new Token(n); }\n    export function end(owner: owned<Token>): void {}\n\n\n        export function* sequence():Sequence<int32> {\n            const m = new Mutex<int32>(41);\n            { using g = m.lock(); g.value += 1; }\n            yield 1;\n            let n: int32;\n            { using g = m.lock(); n = g.value; }\n            yield n;\n        }\n",
+    "run1.mjs": "\n        import assert from \"node:assert/strict\";\n        import { log } from \"./events.mjs\";\n        import * as api from \"./out/@entry\";\n        assert.deepEqual(log, []);\n        function events(...expected) { assert.deepEqual(log.splice(0), expected); }\n        \n        assert.deepEqual(Array.from(api.sequence()), [1,42]);\n    \n        assert.deepEqual(log, []);\n    ",
+    "tsonic.json": "{\"targets\":{\"js\":{\"worker\":true,\"exports\":{\"main.ts\":[\"sequence\"]}}},\"source\":\".\",\"output\":\"out\"}"
+  },
+  "runs": [
+    {
+      "arguments": [
+        "launch1.mjs"
+      ],
+      "environment": {}
+    }
+  ],
+  "expected": {
+    "result": "accepted",
+    "manifest": {
+      "target": "js",
+      "program": "tsonic-js 0.3.0",
+      "profile": "NodeWorker",
+      "start": null,
+      "exports": [
+        {
+          "module": "module0.mjs",
+          "name": "sequence",
+          "parameters": [],
+          "result": "Direct",
+          "types": "module0.d.ts",
+          "takeBack": []
+        }
+      ],
+      "bindings": []
+    },
+    "runs": [
+      {
+        "status": 0,
+        "output": "",
+        "error": null
+      }
+    ]
+  }
+}

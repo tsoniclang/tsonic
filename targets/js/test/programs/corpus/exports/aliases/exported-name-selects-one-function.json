@@ -1,0 +1,20 @@
+{
+  "rule": "JS 1 §8. Select a reachable exported function once at the requested root (JS_EXPORT)",
+  "arguments": [
+    "build"
+  ],
+  "files": {
+    "main.ts": "export function size(value: int32): int32 { return value; } export function size(value: boolean): int32 { return 2; }",
+    "tsonic.json": "{\"targets\":{\"js\":{\"exports\":{\"main.ts\":[\"size\"]}}},\"source\":\".\",\"output\":\"out\"}"
+  },
+  "runs": [],
+  "expected": {
+    "result": "refused",
+    "diagnostics": [
+      {
+        "code": "JS_EXPORT",
+        "place": null
+      }
+    ]
+  }
+}

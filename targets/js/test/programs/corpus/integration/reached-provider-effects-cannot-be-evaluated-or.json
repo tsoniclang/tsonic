@@ -1,0 +1,22 @@
+{
+  "rule": "Shared 7. No native effects in constant evaluation (CONST03)",
+  "arguments": [
+    "build"
+  ],
+  "files": {
+    "events.mjs": "export const events = [];\nexport const failure = new Error(\"observation failed\");\n\nfunction record(...event) {\n    events.push(event);\n    console.log(JSON.stringify(event));\n}\n\nexport function observe(red, first, second, count) {\n    record(\"observe\", red, first, second, count);\n    if (process.env.FAIL_OBSERVATION === \"1\") throw failure;\n}\n\nexport function closed() {\n    record(\"closed\");\n}\n",
+    "events.ts": "import { attr, native } from \"lang:attributes\";\nattr(native({ fails: true, reenters: false, thread: \"any\", requires: \"nothing\" }), { red: native({ escapes: \"no\" }), first: native({ escapes: \"no\" }), second: native({ escapes: \"no\" }), count: native({ escapes: \"no\" }) });\nexport declare function observe(red: int32, first: float32, second: float32, count: uint32): void;\nattr(native({ fails: false, reenters: false, thread: \"any\", requires: \"nothing\" }));\nexport declare function closed(): void;\n",
+    "main.ts": "\n                import { observe } from \"./events.js\";\n                function invoke(): int32 { observe(1, 0, 0, 0); return 42; }\n                function forward(): int32 { return invoke(); }\n                export function main(): void { comptime(invoke()); }\n",
+    "tsonic.json": "{\"main\":\"main.ts\",\"targets\":{\"js\":{}},\"source\":\".\",\"output\":\"out\"}"
+  },
+  "runs": [],
+  "expected": {
+    "result": "refused",
+    "diagnostics": [
+      {
+        "code": "CONST03",
+        "place": "main.ts:5:48"
+      }
+    ]
+  }
+}
