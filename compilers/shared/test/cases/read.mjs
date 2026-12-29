@@ -39,6 +39,7 @@ const fields = new Set([
     "graph",
     "turn",
     "boundary",
+    "refuseStart",
 ]);
 const details = new Set([
     "code",
@@ -159,6 +160,7 @@ export declare function later(): Task<void>;`,
     const settings = settingsOf(content.ambient ?? {});
     return {
         settings,
+        ...(content.refuseStart ? { refuseStart: true } : {}),
         ambients: settings.flatMap(row => [...ambientOf(row)]),
         modules,
         roots: content.roots ?? [["app", "entry"]],
@@ -195,10 +197,13 @@ function checkCase(name, content, program) {
     if ((content.source === undefined) === (content.modules === undefined)) {
         complain(name, "needs a source or modules");
     }
-    for (const flag of ["turn", "boundary"]) {
+    for (const flag of ["turn", "boundary", "refuseStart"]) {
         if (content[flag] !== undefined && (content[flag] !== true || content.source === undefined)) {
             complain(name, flag + " needs true and a single source");
         }
+    }
+    if (content.refuseStart && (!content.turn || !content.boundary || !content.library)) {
+        complain(name, "refuseStart needs a library with turn and boundary");
     }
     for (const dimension of [...(content.cuts ?? []), ...Object.keys(content.limits ?? {})]) {
         if (!Object.hasOwn(limits, dimension)) {

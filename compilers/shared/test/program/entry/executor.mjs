@@ -42,7 +42,7 @@ export const caseFrame = `
     attr(native({ fails: false, reenters: false, thread: "any", requires: "nothing" }));
     declare function wakeFrame(ticket: int32): void;
 
-    attr(native({ fails: true, reenters: true, thread: "any", requires: "nothing" }));
+    attr(native({ fails: true, reenters: true, thread: "any", executor: "caller", requires: "nothing" }));
     declare function stopFrame(ticket: int32): void;
 
     export function accept(poll: owned<() => boolean | null>, end: owned<Action>, independent: boolean): origins<Rights, never> {
@@ -56,20 +56,40 @@ export const caseFrame = `
         return { wake: move(wake), stop: move((): void => { stopFrame(ticket); }) };
     }`;
 
-export function addFrame(api, project, source = frameSource, reporter = reportSource) {
+export function addFrame(api, project, source = frameSource, reporter = reportSource, refuseStart = false) {
     api.addModule(project, "driver", "frame.ts", Buffer.from(reporter === null ? source : source + "\n" + reporter));
-    api.addModule(project, "driver", "public.ts", Buffer.from('export { accept as admit } from "./frame.js";'));
+    const entry = refuseStart ? refusing : 'export { accept as admit } from "./frame.js";';
+    api.addModule(project, "driver", "public.ts", Buffer.from(entry));
     api.addDriver(project, "frame", "driver", "public.ts", "admit");
-    if (reporter !== null) {
+    if (refuseStart) {
+        api.mapModule(project, "driver", "case:events", "app", "boundary");
+        api.addDriver(project, "report", "driver", "public.ts", "notify");
+    } else if (reporter !== null) {
         api.addDriver(project, "report", "driver", "frame.ts", "notify");
     }
 }
 
+// Refuse only starts inside the program. Publication of the outer call
+// still needs the ordinary driver to deliver its result to the test host.
+const refusing = `
+    import { Send } from "lang:capabilities";
+    import { accept } from "./frame.js";
+    import { record } from "case:events";
+    type Action = () => void;
+    type Rights = { wake: Action & Send; stop: Action };
+    export function admit(poll: owned<() => boolean | null>, end: owned<Action>, independent: boolean): origins<Rights, never> {
+        if (!independent) { throw new Error("start refused"); }
+        return accept(move(poll), move(end), independent);
+    }
+    export function notify(error: owned<Error>, task: boolean): void {
+        record(task && error.message === "start refused" ? 2 : -1);
+    }`;
+
 export function withCaseDriver(api, source) {
     return {
         ...api,
-        installCaseDriver(project) {
-            addFrame(api, project, source);
+        installCaseDriver(project, refuseStart = false) {
+            addFrame(api, project, source, refuseStart ? null : reportSource, refuseStart);
             addExecutor(api, project);
         },
     };
