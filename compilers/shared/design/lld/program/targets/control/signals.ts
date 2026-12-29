@@ -24,6 +24,8 @@ export class SignalOwners {
      * onBreak. A traversal round ends the delivered item at onContinue.
      * Resolve both from the actual crossed scope and its owning loop.
      * The empty back edge has no work and cannot replace either exit.
+     * A protected statement completes at Protected.after. Its enter
+     * point starts the body and cannot also signal normal resumption.
      * An empty delegation step resumes the offer independently of the next
      * request. Refuse ambiguous owners and observable work on ProofOnly.
      */
@@ -102,7 +104,8 @@ export function roundEntry(loop: Loop<Child>): Point {
  * enters its child even when the child needs no proof operation.
  * This includes predicates retained as evaluations by specialization.
  * A Completed arrives at that operation's
- * checked completion in the arriving context. Follow a proof-only wrapper
+ * checked completion in the arriving context. Resume normal transfers
+ * from a protected body, catch or finalizer at Protected.after. Follow a proof-only wrapper
  * only across normal, effect-free steps. At the end of a finalizer link
  * the verified resumption entry, including all of its effects, after that
  * body's completed cleanup. No other point owns it. Reject
@@ -183,11 +186,23 @@ export function resumption(code: Verified, id: StartId): boolean {
 
 /** [lld]
  * A Leave replaces incoming waits only when the same explicit transfer
- * escapes in every case. Require identical payload, destination and entry
- * effects. A throw escaping to the caller or closer delivers that same
+ * escapes in every case. Compare each new outer finalizer and its
+ * resumption to the actual loop, return or error destination. A break
+ * or continue inside the original protected extent preserves its wait.
+ * Require identical payload, destination and entry effects. A throw escaping to the caller or closer delivers that same
  * error. A local catch or differing displaced cleanup retains its context.
  */
 export function commonLeave(code: Verified, landings: Landings, rows: List<AlternativesAt>): boolean {
+    design();
+}
+
+/** [lld]
+ * A store or update can share one replacement if every path installs
+ * the same write and preserves its incoming wait on successful completion.
+ * Require equivalent displaced work, including failed ends. Keep the
+ * installation owned by each original entry for its own continuations.
+ */
+export function commonReplacement(code: Verified, landings: Landings, rows: List<AlternativesAt>): boolean {
     design();
 }
 
