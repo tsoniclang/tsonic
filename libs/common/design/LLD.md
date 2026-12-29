@@ -1920,6 +1920,16 @@ ordinary re-export or a forwarding function. The module contract F2 always follo
 a re-export. Under F1 and F2 a target with its own file skips the
 ordinary function body and the imports used only there.
 
+Keep the public launch and watch records, handles and calls in common.
+In the ordinary files keep service handles private and call the platform
+from the bodies. Do not re-export the service through a module whose
+Rust implementation builds that service. Construct the watch from a
+path, name and recursion flag on both paths. Expose its port only after
+registration succeeds. The Rust child bridge and the local launcher
+share the file acquisition and child state in `child_process/files.ts`.
+Raw files are an input to the bridge or endpoint adoption, never part
+of the cross-target launch result.
+
 | Ordinary file and operation | Rust file and reason for the difference |
 | --- | --- |
 | `child_process/system.ts` forwards launch, signal and reap. | `child_process/system.rust.ts` combines the Rust provider’s PID, separate pipe files and exit monitor. Serialize status collection and signalling, reap an abandoned PID once, and expose the files before endpoint adoption for the service. |
