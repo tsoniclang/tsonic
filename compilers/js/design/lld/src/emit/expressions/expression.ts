@@ -32,8 +32,8 @@ import type { Stored } from "../values/place.js";
 import type { Frame } from "../frame/frame.js";
 import type { Source } from "../frame/source.js";
 
-/** [lld] Read body.expression(id) once at the visit. Dispatch by its closed kind, passing Expression.kernel to the call or function value. Keep the parent site and pending context across each child. Pass location demand to forms that select the resulting operand. */
-export function writeExpression(frame: mut<Frame>, source: Source, id: ExpressionRef, passLocation: boolean): Stored {
+/** [lld] Read body.expression(use.expression) at the visit. Carry the Use to a staged receiver. Dispatch by its closed kind, passing Expression.kernel to the call or function value. Keep the parent site and pending context across each child. Pass location demand to forms that select the resulting operand. */
+export function writeExpression(frame: mut<Frame>, source: Source, use: Use, passLocation: boolean): Stored {
     design();
 }
 
@@ -136,8 +136,8 @@ export function writeCoalesce(
     design();
 }
 
-/** [lld] Write an ordinary dense list literal for representation-preserving items when every part is a plain inline read or literal with silent observation and installation. Spread only a dense list with AppendRange.whole and no growth grant. Other ranges use the actual source and remaining count. Adapt each initializer to its destination element or field type. In staged construction declare the receiver in its selected home first and return that home's value. A save may name the very same receiver. Install each spread source in the group binding once through declare, reusing an identical save, then visit its fields in order. */
-export function writeConstruct(frame: mut<Frame>, source: Source, id: ExpressionRef, node: Construct<Use>): Stored {
+/** [lld] Write an ordinary dense list literal for representation-preserving items when every part is a plain inline read or literal with silent observation and installation. Spread only a dense list with AppendRange.whole and no growth grant. Other ranges use the actual source and remaining count. Adapt each initializer to its destination element or field type. In staged construction initialize the selected receiver with establish first, including a pending home and return that home's value. A save may name the very same receiver. Install each spread source in the group binding once through declare, reusing an identical save, then visit its fields in order. */
+export function writeConstruct(frame: mut<Frame>, source: Source, use: Use, node: Construct<Use>): Stored {
     design();
 }
 

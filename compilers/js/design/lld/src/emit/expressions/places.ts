@@ -43,3 +43,8 @@ export function save(frame: mut<Frame>, source: Source, use: Use, value: Stored)
 function pendingOperand(frame: Frame, source: Source, use: Use, id: BindingRef): boolean {
     design();
 }
+
+/** [lld] Initialize the selected receiver or save once. Use a routine home if the same binding receives the pending transfer. Preserve an already established receiver at the subsequent save. */
+export function establish(frame: mut<Frame>, source: Source, use: Use, id: BindingRef, value: Stored): void {
+    design();
+}

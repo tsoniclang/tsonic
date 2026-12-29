@@ -7,7 +7,7 @@ import type { Source } from "../frame/source.js";
 import type { SelectedBody } from "@program/targets/control/bodies";
 import type { Cleanup } from "@program/targets/control/cleanup";
 import type { Block } from "../../tree/block.js";
-import type { Arrival, Event, Outcome, Departure, EntryKey } from "@program/targets/control/events";
+import type { Arrival, Outcome, Departure, EntryKey } from "@program/targets/control/events";
 
 /** [lld] Call body.cleanup(retained()) once. Preserve null regions, nonempty scope entries, local installations and all successors. */
 export function projectCleanup(body: SelectedBody): Cleanup {
@@ -55,7 +55,7 @@ function selectArrival(frame: mut<Frame>, source: Source, arrival: Arrival): voi
     design();
 }
 
-/** [lld] On normal completion of a waiting finalizer, install the next supplied continuation selector. Native finally carries the pending completion. */
-export function resumeWaiting(frame: mut<Frame>, source: Source, end: Event): void {
+/** [lld] On normal completion of a waiting finalizer, use the active entry context and install the first arrival from the innermost Waiting.resume, when present. Native finally carries the pending completion. */
+export function resumeWaiting(frame: mut<Frame>, source: Source): void {
     design();
 }
