@@ -473,3 +473,130 @@ test("a spread can widen a field only at its own projection", () => {
         field.position = 0;
     });
 });
+
+const choices = `
+    class A { x: int32; constructor() { this.x = 5; } }
+    class B { y: int32; constructor() { this.y = 7; } }
+    function first(on: boolean): A | null { return on ? new A() : null; }
+`;
+
+function runRows(program) {
+    assert.equal(client.valid(program), true);
+    return program.rows.instances.facts.find(row => row.name === "run").code.body.rows;
+}
+
+function armConversion(rows, child) {
+    const tree = rows.state.value;
+    const cast = tree.expressions[child.expression.position];
+    const operand = cast.kind.value.value;
+    assert.equal(cast.kind.value.numeric, null);
+    assert.equal(cast.kind.value.delivery, null);
+    const input = tree.expressions[operand.expression.position];
+    const conversions = tree.links.flatMap(({ point }, index) =>
+        point.node.value.position === child.expression.position && point.phase === operand.take.phase
+            ? [rows.operations.rows[index].operation.value]
+            : [],
+    );
+    assert.equal(conversions.length, 1);
+    assert.deepEqual(conversions[0].from, input.type);
+    assert.deepEqual(conversions[0].to, cast.type);
+    return input.kind.value;
+}
+
+test("coalescing observes one call and converts only an expanded present payload", () => {
+    for (const result of ["A", "A | null", "A | B", "A | B | null"]) {
+        const expanded = result.includes("B");
+        const program = candidate(
+            choices +
+                `
+            function second(): ${result} { return new ${expanded ? "B" : "A"}(); }
+            export function run(on: boolean): ${result} {
+                const value = first(on) ?? second();
+                return move(value);
+            }
+        `,
+        );
+        const rows = runRows(program);
+        const expressions = rows.state.value.expressions;
+        const form = child => expressions[child.expression.position].kind.value;
+        const calls = expressions.filter(row => row.kind.value.invoke);
+        assert.equal(calls.length, 2);
+        const branch = expressions.find(row => row.kind.value.yes || row.kind.value.fallback).kind.value;
+        if (expanded) {
+            assert.ok(form(branch.test).types);
+            assert.ok(form(form(branch.test).value).invoke);
+            const payload = armConversion(rows, branch.yes);
+            assert.ok(payload.part.value.type);
+            assert.ok(form(payload.base).root);
+            assert.ok(form(branch.no).invoke);
+            damage(program, "run", body => {
+                const all = body.state.value.expressions;
+                const select = all.find(row => row.kind.value.yes).kind.value;
+                const cast = all[select.yes.expression.position];
+                cast.type = all[cast.kind.value.value.expression.position].type;
+            });
+        } else {
+            assert.ok(form(branch.left).invoke);
+            assert.ok(form(branch.fallback).invoke);
+        }
+    }
+});
+
+test("a bare coalescence cannot silently add an alternative to the present payload", () => {
+    const program = candidate(
+        choices +
+            `
+        export function run(on: boolean): A | B | null {
+            const chosen = first(on) ?? new A();
+            return move(chosen);
+        }
+    `,
+    );
+    damage(program, "run", rows => {
+        const join = rows.state.value.expressions.find(row => row.kind.value.fallback);
+        const result = program.rows.instances.facts.find(row => row.name === "run").signature.result;
+        assert.notDeepEqual(join.type, result);
+        join.type = result;
+    });
+});
+
+test("narrower fallback, distinct conditional arms and conditional store own their conversions", () => {
+    const program = candidate(
+        choices +
+            `
+        function wide(on: boolean): A | B | null { return on ? new B() : null; }
+        export function run(on: boolean): A | B {
+            const value = wide(on) ?? new A();
+            return move(value);
+        }
+    `,
+    );
+    const rows = runRows(program);
+    const bare = rows.state.value.expressions.find(row => row.kind.value.fallback);
+    assert.ok(armConversion(rows, bare.kind.value.fallback));
+    const conditional = runRows(
+        candidate(
+            choices +
+                `
+        export function run(on: boolean): A | B { return on ? new A() : new B(); }
+    `,
+        ),
+    );
+    const branch = conditional.state.value.expressions.find(row => row.kind.value.yes).kind.value;
+    armConversion(conditional, branch.yes);
+    armConversion(conditional, branch.no);
+    const store = runRows(
+        candidate(
+            choices +
+                `
+        export function run(on: boolean): A | B | null {
+            let value: A | B | null = first(on);
+            value ??= new B();
+            return move(value);
+        }
+    `,
+        ),
+    );
+    const assignment = store.state.value.statements.find(row => row.kind.value.condition?.presence);
+    armConversion(store, assignment.kind.value.value);
+});

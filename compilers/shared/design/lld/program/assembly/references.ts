@@ -31,6 +31,11 @@ export function matchesCallable(program: Program, type: TypeId, signature: CallS
  * and value. For a materialized input follow the decision to the enclosing
  * coalescence's test and the exact write of that literal in its own child.
  * The selected arms, after any recorded negation, must give the same answer.
+ * Compare the closed present alternatives of a Coalesce with those
+ * delivered at the join, excluding absence. A Widen bound directly
+ * to the implicit arm may project or restore absence, but may not
+ * change that payload. A different payload requires an explicit arm.
+ * Check a Widen at an arm Cast against its own source and result.
  * A projected field has its storage type unless a conversion
  * at that exact projection widens the field to the published type.
  * An in-range local point cannot justify a reference to a different program row.
