@@ -1,10 +1,10 @@
 import assert from "node:assert/strict";
 import { readdirSync, readFileSync } from "node:fs";
-import { join, relative, sep } from "node:path";
+import { join, posix, relative, sep } from "node:path";
 import { test } from "node:test";
 import ts from "typescript";
-import { checkBoundaries, checkImport, checkMap } from "./modules.ts";
-import { allowed, host, portable, selfBuild, standalone } from "./inventory.ts";
+import { checkBoundaries, checkImport, checkMap, checkModuleOrder } from "./modules.ts";
+import { host, portable, selfBuild, standalone } from "./inventory.ts";
 
 const inputs = new Set([...portable, ...host]);
 
@@ -72,7 +72,7 @@ function dependencies(file: string, source: string): Map<string, boolean> {
     return imports;
 }
 
-function importsOf(file: string, source: string): string[] {
+function importsOf(file: string, source: string, modules: Map<string, Set<string>>): string[] {
     const runtime: string[] = [];
     for (const [path, value] of dependencies(file, source)) {
         if (path === "tsonic/core" || path === "tsonic/resources" || path === "tsonic/collections") {
@@ -82,13 +82,18 @@ function importsOf(file: string, source: string): string[] {
         const local = /^\.\.?\//.test(path) && path.endsWith(".js");
         const target = local ? join(file, "..", path.slice(0, -3) + ".ts").replaceAll(sep, "/") : path;
         assert.ok(
-            (local ? inputs.has(target) : path.startsWith("node:")) && allowed(file, target),
+            local && inputs.has(target) && file !== target && target !== "index.ts",
             file + " cannot import " + path,
         );
-        if (local && !host.includes(target)) {
+        if (!host.includes(target)) {
             checkImport(file, target);
         }
-        if (local && value) {
+        const from = posix.dirname(file),
+            to = posix.dirname(target);
+        if (from !== to) {
+            modules.get(from)!.add(to);
+        }
+        if (value) {
             runtime.push(target);
         }
     }
@@ -113,35 +118,6 @@ function checkCycles(graph: Map<string, string[]>) {
     for (const file of graph.keys()) {
         visit(file);
     }
-}
-
-// The part index assigns all chapters of a subject to the same owner.
-function chapters(directory: string): Map<string, string> {
-    const parts = new Map<string, string>();
-    const index = readFileSync(join(directory, "README.md"), "utf8");
-    const table = index.split("| Part | Contents | File |")[1]!.split("\n\n")[0]!;
-    for (const line of table.split("\n")) {
-        const part = /^\| (\d+) \|/.exec(line);
-        if (!part) {
-            continue;
-        }
-        for (const link of line.matchAll(/\]\(([^)]+\.md)\)/g)) {
-            const file = link[1]!;
-            assert.ok(!parts.has(file), "Duplicate chapter " + file);
-            parts.set(file, part[1]!.padStart(2, "0"));
-        }
-    }
-    const files = readdirSync(directory, { recursive: true, encoding: "utf8" })
-        .filter(name => name.endsWith(".md") && name !== "README.md")
-        .map(name => name.replaceAll(sep, "/"));
-    const command = "../../../../../cli/command/design/";
-    for (const file of readdirSync(join(directory, command), { recursive: true, encoding: "utf8" })) {
-        if (file.endsWith(".md")) {
-            files.push(command + file);
-        }
-    }
-    assert.deepEqual([...parts.keys()].sort(), files.sort());
-    return parts;
 }
 
 function filesOf(folder: string): string[] {
@@ -190,40 +166,11 @@ test("the command tree and its responsibility table each name exactly the comman
     assert.deepEqual(rows.sort(), files, "command responsibilities");
 });
 
-test("the written files of each stage match the low-level design", () => {
-    const planned = new Set<string>();
-    const written = new Set<string>();
-    const owners = new Map<string, string>();
-    const directory = "design/legacy/lld";
-    for (const [file, part] of chapters(directory)) {
-        const text = readFileSync(join(directory, file), "utf8");
-        for (const line of text.split("\n")) {
-            // An unquoted source path in the first column assigns ownership. Quoted paths are references.
-            if (!/^\| (?:[\w.-]+\/|index(?: |$))/.test(line)) {
-                continue;
-            }
-            const row = /^\| ((?:[a-z][a-z0-9-]*\/)*[a-z0-9-]+)( \(not written yet\))? \|/.exec(line);
-            assert.ok(row, file + " has an invalid file row " + line);
-            const path = row[1] + ".ts";
-            assert.ok(!planned.has(path) && !written.has(path), "duplicate design entry " + path);
-            if (!row[2]) {
-                owners.set(path, part);
-            }
-            (row[2] ? planned : written).add(path);
-        }
-    }
-    const files = filesOf("src");
-    for (const file of files) {
-        assert.ok(!planned.has(file), "still marked as planned " + file);
-    }
-    assert.deepEqual([...written].sort(), files, "source files and chapter rows");
-    assert.deepEqual(
-        [...written].sort(),
-        [...portable, ...standalone, ...selfBuild].sort(),
-        "build inputs and chapter rows",
-    );
-    checkMap(owners);
-    checkBoundaries(owners);
+test("the skeleton names the build inputs and the HLD defines their module boundaries", () => {
+    const files = filesOf("design/lld").filter(file => file !== "design.ts");
+    assert.deepEqual(files, [...portable, ...standalone, ...selfBuild].sort(), "build inputs and skeleton");
+    checkMap(files);
+    checkBoundaries();
 });
 
 test("the driver supplies every portable body and host declaration in root order", async () => {
@@ -331,9 +278,11 @@ test("a source uses everything that a module of the platform declares", async ()
 test("all static imports obey decision ownership and runtime imports are acyclic", async () => {
     const graph = new Map<string, string[]>();
     const { frontend } = await import("@tsonic/host/build");
+    const modules = new Map([...inputs].map(file => [posix.dirname(file), new Set<string>()]));
     for (const file of (await frontend()).files) {
-        graph.set(file.path, importsOf(file.path, new TextDecoder().decode(file.bytes)));
+        graph.set(file.path, importsOf(file.path, new TextDecoder().decode(file.bytes), modules));
     }
+    checkModuleOrder(modules);
     checkCycles(graph);
     assert.throws(
         () =>
@@ -351,12 +300,8 @@ test("all static imports obey decision ownership and runtime imports are acyclic
         ["base/identity/id.ts", "node:fs"],
         ["index.ts", "node:child_process"],
         ["syntax/tree/tree.ts", "typescript"],
-        ["syntax/tree/tree.ts", "../../names/resolution/scopes.js"],
-        ["names/resolution/scopes.ts", "../../types/formation/formation.js"],
-        ["types/formation/formation.ts", "../../program/rows/program.js"],
-        ["core/bodies/body.ts", "../../project/input.js"],
     ] as const) {
-        assert.throws(() => importsOf(file, 'import type { T } from "' + specifier + '";'), /cannot import/);
+        assert.throws(() => importsOf(file, 'import type { T } from "' + specifier + '";', modules), /cannot import/);
     }
 });
 

@@ -31,10 +31,11 @@ test("all relative test imports resolve to actual inputs of the test runners", (
 });
 
 const root = fileURLToPath(new URL("../../../../", import.meta.url));
-const pages = ["compilers/shared/design", "cli/command/design", "docs", "cli/launcher/readmes"]
+const pages = ["cli/command/design", "docs", "cli/launcher/readmes"]
     .flatMap(folder => readdirSync(join(root, folder), { recursive: true }).map(file => join(folder, file)))
     .concat(
         "README.md",
+        "compilers/shared/design/HLD.md",
         "compilers/shared/LICENSE.md",
         "tests/TESTING.md",
         "cli/launcher/README.md",
@@ -126,15 +127,11 @@ test("retired names occur on no page", () => {
 
 const lanePages = new Set([
     join("docs", "language", "GPU.md"),
-    join("compilers", "shared", "design", "legacy", "lld", "25-kernels.md"),
     join("docs", "handbook", "gpu", "groups.md"),
     join("docs", "handbook", "gpu", "values.md"),
 ]);
 
-const vectorPages = new Set([
-    join("compilers", "shared", "design", "legacy", "lld", "target-access", "29-simd.md"),
-    join("docs", "handbook", "collections", "simd.md"),
-]);
+const vectorPages = new Set([join("docs", "handbook", "collections", "simd.md")]);
 
 // Mask only hardware terminology. A note about a work lane on the same line must still fail.
 function prose(page, line) {
@@ -207,50 +204,17 @@ test("no page tells how the work on it was done", () => {
     assert.deepEqual(found, []);
 });
 
+const coverage = JSON.parse(readFileSync(new URL("./coverage.json", import.meta.url), "utf8"));
+
 test("the shared case inventory names every corpus file once", () => {
     const folder = join(root, "compilers/shared/test", "cases", "corpus");
-    const design = readFileSync(join(root, "compilers", "shared", "design", "legacy", "lld", "12-cases.md"), "utf8");
-    const table = design.split("| Group and subject | Files |")[1].split("\n\n")[0];
-    const named = table
-        .split("\n")
-        .filter(line => line.startsWith("| `"))
-        .flatMap(line => {
-            const [group, ...files] = [...line.matchAll(/`([^`]+)`/g)].map(match => match[1]);
-            return files.map(file => join(group, file));
-        });
-    const actual = readdirSync(folder, { recursive: true }).filter(file => file.endsWith(".json"));
-    assert.deepEqual(named.toSorted(), actual.toSorted());
+    const actual = readdirSync(folder, { recursive: true })
+        .filter(file => file.endsWith(".json"))
+        .map(path => path.replaceAll("\\", "/"));
+    assert.deepEqual(coverage.corpus.toSorted(), actual.toSorted());
 });
 
-// The tables of files in parts 10, 12 and 13, and in part 12 the one of `tests/programs/comparisons`. The files of `src` and `command` have tests of their own,
-// and what is in the corpus stands in the part whose rules it shows.
-test("the design names every file of the build, the launcher and the comparisons, and no other", () => {
-    const lld = join("compilers", "shared", "design", "legacy", "lld"),
-        part = file => readFileSync(join(root, lld, file), "utf8");
-    const named = (text, folder) =>
-        text
-            .split("\n")
-            .filter(line => /^\| `[^`|]+\.\w+`/.test(line))
-            .filter(line => !line.includes("` in `tsonic-js` |"))
-            .flatMap(line => [...line.split(" | ")[0].matchAll(/`([^`]+)`/g)].map(name => folder + name[1]))
-            .filter(name => !/[*<]/.test(name));
-    const local = name => (/^(bootstrap|scripts|test)\//.test(name) ? "compilers/shared/" + name : name);
-    const build = named(part("10-self-build.md"), "")
-        .filter(name => /^(bootstrap|scripts|tools\/release|tests\/handbook)\//.test(name))
-        .map(local);
-    const [cases, projects] = part("12-cases.md").split("### Files");
-    const launch = named(part("13-modules.md"), "").filter(name =>
-        /^(cli\/launcher|tools\/release|tests\/release)\//.test(name),
-    );
-    const list = [
-        ...build,
-        ...launch,
-        ...named(cases, "").filter(name => /^(tools\/build|\.githooks)\//.test(name)),
-        ...named(cases, "")
-            .filter(name => /^(test\/cases|tests\/cost|cli\/command\/test)\//.test(name))
-            .map(local),
-        ...named(projects.split("###")[0], "tests/programs/comparisons/"),
-    ];
+test("build, launcher and comparison inventories cover exactly the installed inputs", () => {
     const files = [
         "compilers/shared/bootstrap",
         "compilers/shared/scripts",
@@ -284,7 +248,7 @@ test("the design names every file of the build, the launcher and the comparisons
             files.push("tests/handbook/" + name);
         }
     }
-    assert.deepEqual(list.toSorted(), files.toSorted());
+    assert.deepEqual(coverage.files.toSorted(), files.toSorted());
 });
 
 // A code has a family of at least two letters. A01 and B02 identify design requirements.
@@ -328,6 +292,7 @@ test("every compiler and command diagnostic agrees with the current specificatio
             page === "tests/TESTING.md" ||
             page === "docs/architecture/portability-study.md",
     );
+    current.push("compilers/shared/design/lld/diagnostics/codes.ts");
     const specified = specifiedCodes(current.map(page => readFileSync(join(root, page), "utf8")));
     const command = new Set();
     for (const file of readdirSync(join(root, "cli/command/src"), { recursive: true })) {

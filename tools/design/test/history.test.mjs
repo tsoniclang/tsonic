@@ -104,3 +104,12 @@ test("a Git range reads each commit and ignores uncommitted edits", () => {
         e => e.status === 1 && e.stderr.includes(bad.slice(0, 12)) && e.stderr.includes("step rule 10"),
     );
 });
+
+test("removal requires the design to drop the declaration first", () => {
+    const removed = version("", "");
+    assert.deepEqual(changes(removed, [version("", a)]), []);
+    assert.deepEqual(
+        changes(removed, [first]).map(f => f.rule),
+        [10],
+    );
+});

@@ -99,3 +99,19 @@ test("onlyFor rejects indirect exports and follows a shared declaration into a w
         [9],
     );
 });
+
+test("self-build platform aliases name shared folders only inside shared", () => {
+    const source = tree(
+        new Map([
+            ["platform/bits.ts", "export class Bits {}"],
+            ["platform/self/format.ts", 'import {Bits} from "@platform/bits";'],
+        ]),
+    );
+    const empty = table + "| platform | |\n| platform/self | |";
+    assert.deepEqual(
+        dependencies(source, empty, false, true).map(f => f.rule),
+        [8],
+    );
+    assert.deepEqual(dependencies(source, empty.replace("self | |", "self | platform |"), false, true), []);
+    assert.deepEqual(dependencies(source, empty), []);
+});

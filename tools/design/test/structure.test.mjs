@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { tree } from "../src/tree.mjs";
 import { compare } from "../src/compare.mjs";
@@ -57,8 +58,9 @@ test("structure 41: type, re-export and literal edges count, string contents do 
 });
 
 test("structure 47, seed 331 and modules 165: forbidden cross-layer and same-layer imports", () => {
+    const hld = readFileSync(new URL("../../../compilers/shared/design/HLD.md", import.meta.url), "utf8");
     for (const [source, target, relative] of [
-        ["syntax/a.ts", "types/b.ts", "../types/b.js"],
+        ["syntax/tree/tree.ts", "types/rows/type-rows.ts", "../../types/rows/type-rows.js"],
         ["syntax/tree/tree.ts", "names/resolution/scopes.ts", "../../names/resolution/scopes.js"],
         ["names/resolution/scopes.ts", "types/formation/formation.ts", "../../types/formation/formation.js"],
         ["types/formation/formation.ts", "program/rows/program.ts", "../../program/rows/program.js"],
@@ -75,6 +77,13 @@ test("structure 47, seed 331 and modules 165: forbidden cross-layer and same-lay
             to = target.slice(0, target.lastIndexOf("/"));
         const rows = grants => table + "| " + from + " | " + grants + " |\n| " + to + " | |";
         assert.deepEqual(dependencies(code, rows(to)), []);
+        // Other HLD rows are deliberately empty in this two-file probe.
+        assert.deepEqual(
+            dependencies(code, hld)
+                .filter(f => f.file === source)
+                .map(f => [f.rule, f.declaration]),
+            [[8, relative]],
+        );
         assert.deepEqual(
             dependencies(code, rows("")).map(f => [f.rule, f.file]),
             [[8, source]],

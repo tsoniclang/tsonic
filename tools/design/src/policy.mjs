@@ -222,7 +222,7 @@ function consumers({ source }, rules, shared) {
     }
 }
 
-export function dependencies(source, hld, moving = false) {
+export function dependencies(source, hld, moving = false, shared = false) {
     const findings = [],
         table = new Map();
     const fail = (path, message, line = 1) => findings.push(issue(8, "HLD.md", path, message, line));
@@ -273,7 +273,8 @@ export function dependencies(source, hld, moving = false) {
                         ? n.arguments[0]
                         : null;
             if (spec && ts.isStringLiteralLike(spec)) {
-                const path = modulePath(file, spec.text);
+                const path =
+                    shared && spec.text.startsWith("@") ? spec.text.slice(1) + ".ts" : modulePath(file, spec.text);
                 if (path) {
                     const to = owner(path);
                     if (to !== row) {
@@ -320,7 +321,7 @@ export function policy(components, moving = false) {
                 rules.findings.push(report(7, "unresolved citation " + ref));
             }
         }
-        rules.findings.push(...dependencies(component.source, component.hld, moving));
+        rules.findings.push(...dependencies(component.source, component.hld, moving, component.name === "shared"));
         consumers(component, rules, all.get("shared"));
     }
     return all;
