@@ -40,8 +40,8 @@ export function directInstall(cleanup: Cleanup, key: EntryKey): boolean {
     design();
 }
 
-/** [lld] Compare the stamped point including node family and phase. */
-export function samePoint(left: Point, right: Point): boolean {
+/** [lld] For a raised failure with a selected handler or routine exit, only the intervening native catches need to rethrow it. */
+export function bypassesCatch(frame: Frame, departure: Departure): boolean {
     design();
 }
 

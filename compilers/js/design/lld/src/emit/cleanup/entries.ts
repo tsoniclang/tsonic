@@ -59,3 +59,8 @@ function selectArrival(frame: mut<Frame>, source: Source, arrival: Arrival): voi
 export function resumeWaiting(frame: mut<Frame>, source: Source): void {
     design();
 }
+
+/** [lld] Mark the native catches between the failing action and its supplied CatchAt or Finish. Only run after all its selected work has completed. */
+function bypass(frame: mut<Frame>, departure: Departure): void {
+    design();
+}

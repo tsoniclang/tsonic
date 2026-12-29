@@ -42,8 +42,10 @@ export class Frame {
     active: StatementRef | null;
     /** [lld] Only while emitting close work for native yield*, the selected producer binding whose return the delegation performs. */
     delegated: BindingRef | null;
-    /** [lld] Number of enclosing native source catches while emitting their protected children. */
-    handlers: uint32;
+    /** [lld] Lexically enclosing native source catch bodies while writing protected children, from outermost to innermost. */
+    handlers: Uint32Vector;
+    /** [lld] Local rethrow binding by handler body, only for a failure transferred beyond that catch. */
+    bypasses: PairIndex;
     /** [lld] Count the emitted offers guarded against close. A catch only needs a rethrow when this changes across its body. */
     guardedOffers: uint32;
     /** [lld] Routine-local flag, allocated on the first offer enclosed by a source catch. */

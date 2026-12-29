@@ -62,7 +62,7 @@ export function writeProjection(frame: mut<Frame>, source: Source, id: Expressio
     design();
 }
 
-/** [lld] Evaluate the tested operand once. An empty set of matching alternatives yields false even for a tagged union. Branch on the selected arms using the representation of the closed union. */
+/** [lld] Evaluate the tested operand once. An empty set of matching alternatives or the never type yields false even for a tagged union. Branch on the selected arms using the representation of the closed union. */
 export function writeTypeTest(frame: mut<Frame>, source: Source, id: ExpressionRef, node: TypeTest<Use>): Stored {
     design();
 }
