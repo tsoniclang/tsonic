@@ -23,6 +23,12 @@ export function isPrematureClose(message: string): boolean {
     return message.startsWith("ERR_STREAM_PREMATURE_CLOSE");
 }
 
+export function checkFailure(message: string | null): void {
+    if (message !== null) {
+        throw new Error(message.clone());
+    }
+}
+
 export function chooseError(current: string | null, incoming: string): string {
     if (current === null) {
         return incoming.clone();

@@ -1688,7 +1688,12 @@ spelling and a privileged version of a public operation play no role.
   One allocation stores a header and its payload. Creation, header and
   value loans, take and release are raw. A Copy alias names the same
   allocation. ptrEq compares identity. Only the last strong claim may
-  take the value. End the value in ets before releasing the implicit
+  take the value. On all four platforms take returns the payload as
+  `origins<T, never>` and release returns the header as `origins<H, never>`.
+  Both transfer an owner without a loan from the copyable handle. Declare
+  `receiver: { escapes: "no" }` for both. The header and value accessors
+  still lend from the receiver.
+  End the value in ets before releasing the implicit
   weak claim, including on failure. The last weak claim releases the
   storage and ends the returned header in ets.
   ownership/allocation.ts holds the two counts. ownership/counts.ts
