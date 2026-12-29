@@ -310,7 +310,8 @@ export class OrderedEnd {
      * Null certifies no interval. Follow the individual entries even when
      * condition is null. In particular an exit after a move can skip this end.
      * Never infer an interval from a parameter, declaration or source site.
-     * Retain the original start across replacement when both outcomes of the old end install the successor.
+     * A gapless replacement retains this start. End the occupant live at
+     * exit, even if the last replacement installed it on a failure path.
      * This certifies only the interval. Entry.success and Entry.onFailure still supply the residual.
      */
     readonly activeFrom: Enter | Point | null;

@@ -600,3 +600,12 @@ test("narrower fallback, distinct conditional arms and conditional store own the
     const assignment = store.state.value.statements.find(row => row.kind.value.condition?.presence);
     armConversion(store, assignment.kind.value.value);
 });
+
+test("an unchecked finalizer cannot claim a selected exit", () => {
+    const program = candidate("export function run(): int32 { try { return 1; } finally {} }");
+    damage(program, "run", rows => {
+        const block = rows.state.value.statements.find(row => row.kind.value.finalizer);
+        assert.equal(block.kind.value.leavesFinalizer, false);
+        block.kind.value.leavesFinalizer = true;
+    });
+});

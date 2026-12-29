@@ -73,7 +73,16 @@ import { Builder } from "../../src/core/bodies/builder.js";
 import { type ConstructionPart, Read } from "../../src/core/bodies/expressions.js";
 import { Sequence } from "../../src/core/bodies/statements.js";
 import { Activate, BodyStamps, Complete, Enter, Install, SelectPlace } from "../../src/core/bodies/structure.js";
-import { Facts, neverFails, Prefix, type PrefixSource } from "../../src/core/bodies/verified.js";
+import type { LivePlace, Start, Waiting } from "../../src/core/bodies/release.js";
+import {
+    Facts,
+    neverFails,
+    Prefix,
+    type PrefixSource,
+    OperationFacts,
+    Outcome,
+    type Use,
+} from "../../src/core/bodies/verified.js";
 import { Call } from "../../src/core/operations/call.js";
 import { listAppend, ListAction, MachineTarget } from "../../src/core/operations/machine.js";
 import type { OperationRow } from "../../src/core/operations/operation.js";
@@ -145,6 +154,18 @@ export function growthLink(change: uint32): boolean {
     const block = b.rows.block(ids);
     const body = move(b).finish(block, null);
     let facts = new Facts(neverFails);
+    for (let i: uint32 = 0; i < body.operationCount(); i += 1) {
+        const reached = i === op.position || change !== 5;
+        facts.operations.append(
+            new OperationFacts(
+                new Outcome(reached, false, reached),
+                new Run<Start, VerifiedPool>(0, 0),
+                new Run<LivePlace, VerifiedPool>(0, 0),
+                new Run<Waiting, VerifiedPool>(0, 0),
+                new Run<Use, VerifiedPool>(0, 0),
+            ),
+        );
+    }
     const step = facts.prefixes.add(new Prefix(op, new Run<PrefixSource, VerifiedPool>(0, 0), change !== 3));
     let rows = new IdList<Prefix>();
     rows.append(step);
@@ -157,7 +178,7 @@ export function growthLink(change: uint32): boolean {
     const code = new Verified(move(body), move(facts));
     const growth = new Growth(code, selected);
     const target = growth.at(first);
-    if (change === 3) {
+    if (change === 3 || change === 5) {
         return target === null;
     }
     return (
