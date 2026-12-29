@@ -6,7 +6,7 @@
 import { design } from "../../design.js";
 import type { Builder } from "../../core/bodies/builder.js";
 import type { ExpressionKind } from "../../core/bodies/expressions.js";
-import type { Child, OpenScalar, Pause } from "../../core/bodies/links.js";
+import type { Child, OpenQuotation, OpenScalar, Pause } from "../../core/bodies/links.js";
 import type { StatementKind } from "../../core/bodies/statements.js";
 import type { ExpressionRef, Point, StatementRef } from "../../core/bodies/structure.js";
 import type { Target } from "../../core/operations/call.js";
@@ -90,7 +90,7 @@ export class Occurrences {
     endExpression(
         this: mut<Occurrences>,
         builder: mut<Builder>,
-        kind: owned<ExpressionKind<Child, Target, Pause> | OpenScalar>,
+        kind: owned<ExpressionKind<Child, Target, Pause> | OpenScalar | OpenQuotation>,
         mode: PassingMode,
         decision: Point | null,
     ): void {

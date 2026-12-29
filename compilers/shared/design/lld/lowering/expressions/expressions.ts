@@ -1,6 +1,11 @@
 /** [lld]
  * Owns: Explicit expression stack, ordered inputs and suspended arms
  * Excludes: Statement nesting
+ *
+ * Keep a quotation as OpenQuotation at its parameter position, without a
+ * read of the proof temporary. Lower default array initialization to Fill
+ * without child inputs. The same completion point owns its ArrayFill proof.
+ * Written array elements are individual inputs of Construct.
  */
 
 import { design } from "../../design.js";

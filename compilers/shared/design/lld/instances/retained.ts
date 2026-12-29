@@ -11,6 +11,9 @@
  * Width zero can mean an unvisited arm, a removed answer, a silenced handler, or an erased proof transfer.
  * Only a recorded decision selects an arm. A removed transfer cannot erase its producer's effects. Compute the
  * live prefix of each evaluated list, including failed prefixes, from the linked sites and the selected edges.
+ * Take direct operands from core/bodies/children. Use the same child order during selection and verification.
+ * Only an alternative with a recorded choice needs a narrower walk. A statement with unvisited proof work
+ * still survives when one of its children ran before failure. A wholly unvisited suffix cannot add a demand.
  * No dependence on the order in which a lowering visitor allocated its child rows.
  */
 
