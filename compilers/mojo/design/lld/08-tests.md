@@ -16,7 +16,7 @@ The tests run after a piece of work is written, not after each change.
 | `architecture/functions.mjs` | input count and line count in Mojo definitions | TypeScript checks |
 | `support/adapter` | entries of a checked program and links of the shared tests | expected results |
 | `support/boundary` | native operations used by shared cases and their links | outcomes and user libraries |
-| `support/target` | a Tsonic target file for a boundary operation that uses a program type or returns a function | calls, outcomes, case names |
+| `support/target` | checked boundary operations and the pending turn of a case | calls, outcomes, case names |
 | `support/build` | `mojo build` with the limits of section 7 | |
 | `support/darwin` | shared macOS slots, the process group and its limits | selection of tests |
 | `support/program` | compiles the sources of a folder and writes the output | `mojo build` |
@@ -29,9 +29,10 @@ The tests run after a piece of work is written, not after each change.
 | `support/cases` | reporting the emission results, optionally for one prefix | running calls |
 | `support/entries` | the groups of entries that a single output can export | what the shared case expects |
 | `support/signatures` | the kinds of types, the places of a signature, and which pairs the language refuses | the emission |
-| `support/join` | many cases as one program | |
+| `support/join` | the executor, constants and measured calls of joined cases, including a single suspended entry | installed applications |
 | `support/frames.mojo` | case driver tickets for joined calls | production scheduling |
-| `support/immediate` | exact results when an ended task is awaited on Mojo | cases that need a pending task |
+| `support/immediate` | the package-free completed-task case | cases that need a pending task |
+| `programs/installed` | common library cases, including eight completed-task checks, run through the installed driver with optimized and address-checked builds | package-free calls |
 | `support/blocks.c` | counts live heap blocks or routes macOS thread checks through the system allocator | |
 
 ## 2. Groups
