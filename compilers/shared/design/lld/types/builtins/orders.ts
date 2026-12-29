@@ -27,8 +27,6 @@ export class MemoryOrder implements ImplicitlyCopyable {
     }
 }
 
-export type Order = MemoryOrder;
-
 export const relaxed = new MemoryOrder(0);
 export const acquire = new MemoryOrder(1);
 export const release = new MemoryOrder(2);
@@ -45,15 +43,15 @@ export class OrderChoice implements ImplicitlyCopyable {
     }
 }
 
-export function permitsLoad(order: Order): boolean {
+export function permitsLoad(order: MemoryOrder): boolean {
     design();
 }
 
-export function permitsStore(order: Order): boolean {
+export function permitsStore(order: MemoryOrder): boolean {
     design();
 }
 
-export function permitsUpdate(order: Order): boolean {
+export function permitsUpdate(order: MemoryOrder): boolean {
     design();
 }
 
