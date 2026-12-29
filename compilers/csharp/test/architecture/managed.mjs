@@ -269,8 +269,10 @@ function testInput(key, text) {
     if (key === "libs/modules/js/js/src/fetch/transport.mjs" && text === '"unsafe-url",') {
         return true;
     }
-    if (key === "libs/modules/js/js/test/native/fetch/transport.mjs" &&
-        text === 'const hidden = await run(base + "/hide", { referrer: base + "/a", referrerPolicy: "unsafe-url" });') {
+    if (
+        key === "libs/modules/js/js/test/native/fetch/transport.mjs" &&
+        text === 'const hidden = await run(base + "/hide", { referrer: base + "/a", referrerPolicy: "unsafe-url" });'
+    ) {
         return true;
     }
     if (!key.startsWith("backend/test/")) {
@@ -285,8 +287,10 @@ function testInput(key, text) {
     if (/^(?:(?:const client = |const cwd = program\()?`)?import \{ [uU]nsafe \} from "lang:unsafe";$/.test(text)) {
         return true;
     }
-    if (key === "backend/test/programs/workers.test.mjs" &&
-        text === "export declare class Thread<T extends Send> implements Unsafe<Send> {") {
+    if (
+        key === "backend/test/programs/workers.test.mjs" &&
+        text === "export declare class Thread<T extends Send> implements Unsafe<Send> {"
+    ) {
         return true;
     }
     if (key === "backend/test/command/source-import.test.mjs") {

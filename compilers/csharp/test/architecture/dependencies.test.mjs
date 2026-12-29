@@ -101,7 +101,8 @@ function javascript(list) {
         const folder = realpathSync(path);
         const info = json(join(folder, "package.json"));
         const known = ours.get(name) ?? indirect.get(name);
-        const allowed = tool ? name === "typescript" && info.version === "6.0.3"
+        const allowed = tool
+            ? name === "typescript" && info.version === "6.0.3"
             : known !== undefined && folder === realpathSync(known);
         list.add("npm " + info.name + "@" + info.version, info.name === name && allowed);
         if (seen.has(folder)) {
@@ -115,11 +116,20 @@ function javascript(list) {
             ...(build ? info.devDependencies : {}),
         };
         for (const child of Object.keys(requests)) {
-            const input = (build ? ours.get(child) : null) ?? npmPath(folder, child) ?? indirect.get(child) ?? ours.get(child);
+            const input =
+                (build ? ours.get(child) : null) ?? npmPath(folder, child) ?? indirect.get(child) ?? ours.get(child);
             if (input) {
-                const tool = build && (name === "@tsonic/host" || name === "@tsonic/javascript") &&
-                    child === "typescript" && info.devDependencies?.[child] === "6.0.3" &&
-                    !info.dependencies?.[child] && !info.peerDependencies?.[child] && !info.optionalDependencies?.[child];
+                const tool =
+                    build &&
+                    child === "typescript" &&
+                    ((name === "@tsonic/host" &&
+                        info.devDependencies?.[child] === "6.0.3" &&
+                        !info.dependencies?.[child]) ||
+                        (name === "@tsonic/javascript" &&
+                            info.dependencies?.[child] === "6.0.3" &&
+                            !info.devDependencies?.[child])) &&
+                    !info.peerDependencies?.[child] &&
+                    !info.optionalDependencies?.[child];
                 queue.push({ name: child, path: input, build: false, tool });
             } else if (!info.optionalDependencies?.[child] && !info.peerDependenciesMeta?.[child]?.optional) {
                 list.add("missing " + name + " -> " + child, false);
