@@ -231,6 +231,18 @@ effects and demand follow the usual rules. No target makes one itself.
 A type cannot contain itself without an owner that is not `Clone` or has a
 hook, so the requests end.
 
+**Loans in a copy.** The copy of a component that is a loan is the same
+loan: it has the origins and the access of the component and never the
+receiver of `clone` as its origin. So the result carries exactly the
+origins that the value had at the copy, in a representation copy and in a
+made body alike. A later assignment to the original changes nothing in
+the copy. Whatever a use demands of a loan in the copy, such as a place
+that keeps it, goes to the caller as for the original. A component with an
+exclusive loan has no copy.
+
+    class V implements Clone { x: borrow<int32, n>; constructor(n: int32) { this.x = n; } }
+    function again(v: V): V { return v.clone(); }    // the loan of v.x, not a loan of v
+
 **Identity of a made body.** It is an ordinary instance, so `Call.target`,
 selection and the writers need no second kind of body. Its key has the
 closed type as owner, no type arguments, no quotes and no declaration.
