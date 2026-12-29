@@ -54,13 +54,21 @@ export class Question {
     readonly libraries: Library[];
 
     constructor(
-        root: Package,
+        packages: Package[],
         build: boolean,
         types: Map<string, SourceType>,
         uses: owned<Use[]>,
         members: owned<string[]>,
-        libraries: owned<Library[]>,
     ) {
+        let libraries: Library[] = [];
+        for (let i: uint32 = 1; i < packages.len(); i += 1) {
+            if (!packages[i].profileOpened) {
+                continue;
+            }
+            const source: borrow<Package> = packages[i];
+            libraries.push(new Library(source.folder, source.instance));
+        }
+        const root: borrow<Package> = packages[0];
         this.folder = root.folder;
         this.library = root.library;
         this.build = build;
