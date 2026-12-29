@@ -3,7 +3,7 @@ import type { DriverSource } from "../../source/project.js";
 import { wrapper } from "../applications/entries.js";
 import type { NodeId } from "../../syntax/nodes/node.js";
 import { Requests } from "./requests.js";
-import { Sources } from "./sources.js";
+import { RefusedSource, Sources } from "./sources.js";
 import { Arena } from "../../base/identity/arena.js";
 import { Id } from "../../base/identity/id.js";
 import { PairIndex } from "../../base/identity/pair-index.js";
@@ -167,13 +167,14 @@ export class Proof {
             const closures = group.arrows.count();
             const conversions = rowCount(group.conversions);
             let output = new BodyOutput(this.shared.constants, work.stamps);
-            const bodies =
+            const translated =
                 input === null
                     ? sources.translate(headers, group, id, output, reports)
                     : work.operands.at(input).origin.lower(headers, group, sources.at(id).rows(), output, reports);
             if (reports.stopped()) {
                 return false;
             }
+            const bodies = is<RefusedSource>(translated) ? null : move(translated);
             if (bodies !== null && open && input === null) {
                 work.operands.collect(headers, group, id, sources.at(id).rows(), false);
                 work.operands.made(headers, group, id, sources.at(id).rows());
@@ -430,11 +431,12 @@ export class Templates {
         index: uint32,
         output: mut<BodyOutput>,
         reports: mut<Reports>,
-    ): Projected | null {
+    ): Projected | RefusedSource | null {
         const key = demand.key(index);
         const id = key.declaration();
         if (!generic(demand.bindings, headers, id)) {
-            return direct(this.sources.translate(headers, demand, id, output, reports));
+            const translated = this.sources.translate(headers, demand, id, output, reports);
+            return is<RefusedSource>(translated) ? translated : direct(move(translated));
         }
         if (!this.require(demand.bindings, headers, id, reports, output.stamps)) {
             return null;

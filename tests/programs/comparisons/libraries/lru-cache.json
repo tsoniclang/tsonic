@@ -6,7 +6,8 @@
         {
           "name": "capacity-two-lru-get-set-and-eviction",
           "source": [
-            "class Entry implements ImplicitlyCopyable {",
+            "import { Copy } from \"lang:capabilities\";",
+            "class Entry implements Copy {",
             "    readonly key: int32;",
             "    readonly value: int32;",
             "",

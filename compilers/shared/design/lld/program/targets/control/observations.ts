@@ -118,8 +118,11 @@ export class Observations {
      * After decomposition, require the first source binding, layout
      * position and consumed field slot to match the same Unpack.
      * Never infer a copy from missing evidence.
-     * Save only
-     * the value or selectors that the proof requires at the observation. The
+     * Save only the value or selectors required at the observation.
+     * When the child creates an owned temporary and lends that whole
+     * value, name the newly filled backing as its save, even for immediate
+     * handoff. The loan needs that home before it can be activated.
+     * A loan of an existing place introduces no such save. The
      * first argument remains owned across a failing sibling until handoff.
      * For read arguments follow the delivered loan back through widening to
      * the original observation. Check stability through the whole call,
