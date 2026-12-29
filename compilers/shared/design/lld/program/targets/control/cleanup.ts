@@ -387,6 +387,15 @@ export class Region {
     }
 }
 
+/** [lld] Projection and keyed lookup must keep exactly the same actions, installations and guard effects. */
+export function startsHere(
+    start: NoWork | OrderedStart | StepRef,
+    install: InstallValue | null,
+    guards: boolean,
+): boolean {
+    design();
+}
+
 /** [lld] Own the projection for one retained set without modifying the selection. */
 export class Cleanup {
     /** [lld] Body stamp against which references were checked. */
