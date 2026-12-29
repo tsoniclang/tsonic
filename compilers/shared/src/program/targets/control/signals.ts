@@ -17,7 +17,6 @@ import {
     Empty,
     EnterBody,
     First,
-    FlagChange,
     LoopBody,
     LoopStep,
     AfterLoop,
@@ -62,6 +61,7 @@ import {
 import { appendRow, createList, editRow, type List, rowAt, rowCount } from "../../../platform/list.js";
 import type { Outline } from "../../rows/outline.js";
 import { Breaking, Normal } from "../../../core/bodies/ways.js";
+import type { Flags } from "./flags.js";
 import { type Actions, sameEscape, sameExit } from "./exits.js";
 
 export function proofOnly(code: Verified, point: Point): boolean {
@@ -401,7 +401,7 @@ function arrives(start: Start, at: Context): boolean {
     );
 }
 
-function completed(code: Verified, op: OperationId, at: Context): StartId | null {
+export function completed(code: Verified, op: OperationId, at: Context): StartId | null {
     const run = code.starts(op);
     let found: StartId | null = null;
     for (let i: uint32 = 0; i < run.count; i += 1) {
@@ -472,18 +472,6 @@ function entrance(code: Verified, op: OperationId): Point {
         return new Point(node, 0);
     }
     return tree.link(op).point;
-}
-
-function changedStarts(code: Verified, actions: Actions): Uint32Vector {
-    let changed = zeros(code.startCount());
-    for (let i: uint32 = 0; i < code.changeCount(); i += 1) {
-        const item = code.change(new Id<FlagChange>(i));
-        const at = item.at;
-        if (is<Id<Start>>(at) && actions.reads(item.flag.position)) {
-            changed.replace(at.position, 1);
-        }
-    }
-    return move(changed);
 }
 
 function samePoint(x: Point, y: Point): boolean {
@@ -569,13 +557,18 @@ export class Landings {
     private readonly targets: List<Point | null>;
     private readonly links: Uint32Vector;
     private readonly last: Uint32Vector;
-    private readonly changed: Uint32Vector;
+    readonly flags: Flags;
     private readonly continuations: Uint32Vector;
     private readonly failed: Uint32Vector;
     readonly conflict: Point | null;
 
-    constructor(code: Verified, points: List<Point | null>, actions: Actions, failed: owned<Uint32Vector>) {
-        const changed = changedStarts(code, actions);
+    constructor(
+        code: Verified,
+        points: List<Point | null>,
+        actions: Actions,
+        failed: owned<Uint32Vector>,
+        flags: owned<Flags>,
+    ) {
         let targets = createList<Point | null>();
         let links = zeros(code.routeCount());
         const sources = sourceStarts(code);
@@ -614,7 +607,7 @@ export class Landings {
                             is<Normal>(code.route(answer.route).reason) &&
                             (chain ||
                                 resumption(code, step) ||
-                                (!carriesWork(code, actions, step) && changed.at(step.position) === 0))
+                                (!carriesWork(code, actions, step) && flags.changes(step).count() === 0))
                         ) {
                             target = null;
                             links.replace(i, step.position + 1);
@@ -649,7 +642,7 @@ export class Landings {
         this.targets = move(targets);
         this.links = move(links);
         this.last = move(last);
-        this.changed = move(changed);
+        this.flags = move(flags);
         this.continuations = move(linked);
         this.failed = move(failed);
         this.conflict = conflict;
@@ -661,7 +654,7 @@ export class Landings {
     }
 
     sameWork(code: Verified, left: StartId, right: StartId): boolean {
-        return sameExit(code, this.failed, this.changed, left, right);
+        return sameExit(code, this.failed, this.flags, left, right);
     }
 
     next(route: RouteId): StartId | null {
@@ -674,7 +667,7 @@ export class Landings {
     }
 
     changes(id: StartId): boolean {
-        return this.changed.at(id.position) !== 0;
+        return this.flags.changes(id).count() !== 0;
     }
 
     at(route: RouteId): Landing {

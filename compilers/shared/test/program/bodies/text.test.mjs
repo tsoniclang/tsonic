@@ -81,6 +81,7 @@ function fixture(serial, base) {
         "Acquisition",
         "Contexts",
         "Outcome",
+        "Arrival",
     ]) {
         api["variant" + family] = x => x.tag;
     }
@@ -127,6 +128,16 @@ test("body text retains each acquisition separately from observation and every r
 
 test("Account has the fixed 44-line source denominator", () => {
     assert.equal(account.trimEnd().split("\n").length, 44);
+});
+
+test("different incoming waits at the same finalizer remain distinct in a reading", () => {
+    const { row, read, id } = fixture(1, 0);
+    const value = { body: id(1), context: 0 };
+    const transfer = { arrival: { tag: "FinalizeAt", value }, continuation: [] };
+    row.events[0].outcomes.value.completed = { tag: "Path", value: { transfer } };
+    const first = read();
+    value.context = 1;
+    assert.notEqual(read(), first);
 });
 
 test("body text follows each occurrence once, normalizes local references and preserves paths and ranges", () => {
