@@ -1,5 +1,7 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
+import { build } from "../../cases/current.mjs";
+import { projectOf } from "../../cases/read.mjs";
 import { selection } from "./readings.mjs";
 
 function fieldOf(body, name) {
@@ -222,4 +224,58 @@ export async function storedProjection(api) {
 
     const read = example(api, source.replace("use(() => p.n)", "p.n"), "f");
     assert.ok(api.textBody(read, "f", null).bindings.every(binding => !binding.storage.storedLoan));
+}
+
+export function constantLoans(api) {
+    const source = `
+        import { attr, native } from "lang:attributes";
+        attr(native({ fails: false, reenters: false, executor: "caller", thread: "program", requires: "nothing" }), {
+            value: native({ escapes: "result" }),
+        });
+        declare function send(value: string): borrow<string, value>;
+        const greeting = "hello";
+        const other = "hello";
+        function read(value: string): void {}
+        function forward(value: string): borrow<string, value> { return value; }
+        class View {
+            value: borrow<string, value>;
+            constructor(value: string) { this.value = value; }
+        }
+        export function local(): void { read(greeting); }
+        export function result(): void { const loan: borrow<string> = forward(greeting); }
+        export function field(): void { const view = new View(greeting); }
+        export function outside(): void { send(greeting); }
+        export function both(): void {
+            const localLoan: borrow<string> = other;
+            read(localLoan);
+            send(greeting);
+        }
+    `;
+    const project = projectOf({ library: true, source, ambient: { app: ["lang:all"] } });
+    const answer = api.checkSource(build(api, project));
+    assert.deepEqual(answer.diagnostics, []);
+    assert.ok(answer.assembly);
+    function selected(entry) {
+        const chosen = api.textSelection(answer.assembly, entry);
+        const body = api.textBody(chosen, entry, null);
+        const constants = body.rows.expressions
+            .filter(row => api.variantExpression(row.kind) === "Read")
+            .map(row => row.kind.value.root)
+            .filter(root => api.variantRoot(root) === "ModuleConstant")
+            .map(root => root.value);
+        return { chosen, constants };
+    }
+    const { chosen, constants } = selected("both");
+    assert.equal(constants.length, 2);
+    const [other, greeting] = constants;
+    assert.notDeepEqual(other, greeting);
+    assert.equal(api.constantLoanEscapes(chosen, greeting), true);
+    assert.equal(api.constantLoanEscapes(chosen, other), false);
+    for (const entry of ["result", "field", "outside", "local"]) {
+        const run = selected(entry);
+        assert.deepEqual(run.constants, [greeting], entry);
+        assert.equal(api.constantLoanEscapes(run.chosen, greeting), entry !== "local", entry);
+        assert.equal(api.constantLoanEscapes(run.chosen, other), false, entry);
+    }
+    assert.equal(api.constantLoanEscapes(chosen, greeting), true);
 }

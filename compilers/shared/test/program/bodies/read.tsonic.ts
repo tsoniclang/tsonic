@@ -1,6 +1,6 @@
 import type { CallableLink, Dispatch } from "../../../src/program/targets/selection/dispatch.js";
 import { Id } from "../../../src/base/identity/id.js";
-import type { ClosureKey, ExternalKey, InstanceId } from "../../../src/core/storage/key.js";
+import type { ClosureKey, ExternalKey, InstanceId, ModuleConstantId } from "../../../src/core/storage/key.js";
 import { BindingRef, ExpressionRef, StatementRef } from "../../../src/core/bodies/structure.js";
 import { type borrow, Error, is, move, type mut, type uint32 } from "../../../src/platform/core.js";
 import { type List, appendRow, createList, rowAt, rowCount } from "../../../src/platform/list.js";
@@ -60,6 +60,10 @@ export function textSelection(assembly: mut<Assembly>, root: string | null): Sel
         throw new Error(selection.reason);
     }
     return move(selection);
+}
+
+export function constantLoanEscapes(selection: Selection, id: ModuleConstantId): boolean {
+    return selection.constantLoanEscapes(id);
 }
 
 export function textBody(selection: Selection, name: string, module: string | null): borrow<SelectedBody, selection> {
