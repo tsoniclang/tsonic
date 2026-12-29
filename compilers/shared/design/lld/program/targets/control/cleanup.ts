@@ -337,7 +337,12 @@ export class General {
 export class Region {
     /** [lld] Owning scope. */
     readonly scope: ScopeRef;
-    /** [lld] Flags initialized on each activation. */
+    /** [lld]
+     * Initialize at Sequence.enter for a lexical scope. For a scope with
+     * no Sequence initialize once on fresh routine entry. Published changes
+     * establish the required state before every guard use on re-entry,
+     * including a loop backedge. Resumption preserves the current state.
+     */
     readonly initial: List<InitialFlag>;
     /** [lld] Form of this lexical exit only. A local store has a separate entry and plan. */
     readonly form: Ordered | GeneralRef;
