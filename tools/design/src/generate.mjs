@@ -236,27 +236,40 @@ function render({ file, declarations, needsStub, used }) {
     return lines.join("\n");
 }
 
-export async function generate(source, design) {
-    checkDesignDirectory(design);
-    const model = tree(sourceFiles(sourceTree(source)));
+// Keep the in-memory dependency surface and generated files on the same
+// declaration walk. Existing on-disk designs are never filled in by this path.
+function* declarations(source) {
+    const model = tree(source);
     if (model.parsed.has("design.ts")) {
         throw Error("design.ts is reserved for the design stub");
     }
-    const kept = executions(model),
-        created = [];
-    async function add(name, read) {
+    const kept = executions(model);
+    yield ["design.ts", () => stub];
+    for (const [name, file] of model.parsed) {
+        yield [name, () => surface(file, kept)];
+    }
+}
+
+export function interfaceFiles(source) {
+    const result = new Map();
+    for (const [name, render] of declarations(source)) {
+        result.set(name, render());
+    }
+    return result;
+}
+
+export async function generate(source, design) {
+    checkDesignDirectory(design);
+    const created = [];
+    for (const [name, read] of declarations(sourceFiles(sourceTree(source)))) {
         const path = join(design, name);
         if (existsSync(path)) {
-            return;
+            continue;
         }
         const text = await prettier.format(read(), { ...options, filepath: name });
         mkdirSync(dirname(path), { recursive: true });
         writeFileSync(path, text, { flag: "wx" });
         created.push(name);
-    }
-    await add("design.ts", () => stub);
-    for (const [name, file] of model.parsed) {
-        await add(name, () => surface(file, kept));
     }
     return created;
 }

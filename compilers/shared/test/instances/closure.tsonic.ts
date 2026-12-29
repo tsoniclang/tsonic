@@ -4,7 +4,7 @@ import type { InstanceId, InstanceKey } from "../../src/core/storage/key.js";
 import { Id } from "../../src/base/identity/id.js";
 import { IdList } from "../../src/base/identity/list.js";
 import { type Body, BodyRows } from "../../src/core/bodies/body.js";
-import { Builder } from "../../src/core/bodies/builder.js";
+import { LocalDeclaration, Builder } from "../../src/core/bodies/builder.js";
 import { Call as InvokeProof, type Target } from "../../src/core/operations/call.js";
 import {
     Call,
@@ -262,13 +262,21 @@ export function declared(mode: uint32): boolean {
     const enter = builder.point(new Enter());
     let children = createList<StatementRef>();
     const idle = builder.statement(at(1));
-    const unused = builder.local(type, ownedPassing, new SlotName("unused", at(1)), proof, true, idle);
+    const unused = builder.local(
+        type,
+        ownedPassing,
+        new LocalDeclaration(new SlotName("unused", at(1)), proof, true, idle),
+    );
     const emptyBinding = builder.binding(unused);
     const emptyEnd = builder.point(new Complete());
     builder.endStatement(idle, new Declare<Child>(emptyBinding, null, emptyEnd));
     appendRow(children, idle);
     const statement = builder.statement(at(2));
-    const slot = builder.local(type, ownedPassing, new SlotName("kept", at(2)), proof, true, statement);
+    const slot = builder.local(
+        type,
+        ownedPassing,
+        new LocalDeclaration(new SlotName("kept", at(2)), proof, true, statement),
+    );
     const local = builder.binding(slot);
     const constant = new Id<Constant>(0);
     if (mode === 1 || mode === 5) {

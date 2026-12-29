@@ -48,7 +48,7 @@ import { Counter } from "../../src/diagnostics/counter.js";
 import { budgetWork } from "../../src/diagnostics/dimensions.js";
 import { Reports } from "../../src/diagnostics/reports.js";
 import type { Targets } from "../../src/lowering/frame/frame.js";
-import { arrowsOf, lower } from "../../src/lowering/statements/lower.js";
+import { LoweringInputs, arrowsOf, lower } from "../../src/lowering/statements/lower.js";
 import { domainInt32 } from "../../src/names/declarations/standard.js";
 import { NumericBits } from "../../src/platform/bits.js";
 import { Error, is, move, type uint32 } from "../../src/platform/core.js";
@@ -269,7 +269,8 @@ export function example(names: boolean): boolean {
     let stamps = new BodyStamps();
     const typed = sample(names);
     const closures = arrowsOf(typed.rows, 0);
-    const group = lower(stamps, typed, closures, new Types(), constants, reports);
+    const targets = new Types();
+    const group = lower(stamps, typed, new LoweringInputs(closures, targets), constants, reports);
     if (group === null || rowCount(group) !== 1) {
         return false;
     }
@@ -384,7 +385,8 @@ export function grouped(written: boolean): boolean {
     let stamps = new BodyStamps();
     const typed = keyed(written);
     const closures = arrowsOf(typed.rows, 0);
-    const group = lower(stamps, typed, closures, new Types(), constants, reports);
+    const targets = new Types();
+    const group = lower(stamps, typed, new LoweringInputs(closures, targets), constants, reports);
     if (group === null || rowCount(group) !== 1) {
         return false;
     }
@@ -508,7 +510,8 @@ export function producers(): boolean {
     let stamps = new BodyStamps();
     const typed = producerRows();
     const closures = arrowsOf(typed.rows, 0);
-    const group = lower(stamps, typed, closures, new Types(), constants, reports);
+    const targets = new Types();
+    const group = lower(stamps, typed, new LoweringInputs(closures, targets), constants, reports);
     if (group === null || rowCount(group) !== 1) {
         return false;
     }

@@ -1,3 +1,4 @@
+import { LocalDeclaration } from "../../core/bodies/builder.js";
 import {
     type BodyStamps,
     type StatementRef,
@@ -13,6 +14,8 @@ import {
 } from "../../core/bodies/structure.js";
 import { type Child, type Pause } from "../../core/bodies/links.js";
 import {
+    LoopControl,
+    TraversalBounds,
     Arm,
     Branch as If,
     BreakLoop,
@@ -390,7 +393,7 @@ function iteration(frame: mut<Frame>, rows: TypedRows, node: NodeId, action: Loo
     const decision = action.test === null || !entered || !repeats ? null : frame.occurrences.decision();
     const test = decision === null ? null : frame.occurrences.child(decision);
     const onBreak = frame.builder.point(new LeavePhase());
-    const cycle = new Cycle<Child>(initial, test, action.late, inner, change, onContinue, onBreak);
+    const cycle = new Cycle<Child>(initial, test, action.late, new LoopControl(inner, onContinue, onBreak), change);
     frame.occurrences.endStatement(frame.builder, move(cycle));
 }
 
@@ -423,14 +426,14 @@ function visited(frame: mut<Frame>, rows: TypedRows, node: NodeId, action: Itera
     const traversal = new Traversal<Child, Pause, Point>(
         walk.acquired,
         move(protocol),
-        walk.request,
         walk.waiting,
-        item,
-        deliver,
-        body,
-        onContinue,
-        onBreak,
-        walk.exhausted,
+        new TraversalBounds<Point>(
+            walk.request,
+            item,
+            deliver,
+            walk.exhausted,
+            new LoopControl(body, onContinue, onBreak),
+        ),
         null,
     );
     frame.occurrences.endStatement(frame.builder, move(traversal));
@@ -480,7 +483,11 @@ function guarded(frame: mut<Frame>, rows: TypedRows, node: NodeId, action: Prote
     if (last !== null) {
         frame.beginExpression();
         const scope = frame.scope();
-        pending = frame.builder.local(action.error, ownedPassing, null, scope, true, frame.occurrences.enclosing());
+        pending = frame.builder.local(
+            action.error,
+            ownedPassing,
+            new LocalDeclaration(null, scope, true, frame.occurrences.enclosing()),
+        );
     }
     const body = part(frame, rows, action.body);
     const handler =
@@ -659,21 +666,31 @@ function statement(frame: mut<Frame>, rows: TypedRows, id: StatementId): void {
     }
 }
 
+export class LoweringInputs {
+    readonly arrows: borrow<Arrows, arrows>;
+    readonly targets: borrow<Targets, targets>;
+
+    constructor(arrows: Arrows, targets: Targets) {
+        this.arrows = arrows;
+        this.targets = targets;
+    }
+}
+
 // Lower only the selected operand and its arrows, with no inputs from the enclosing body.
 export function operand(
     stamps: mut<BodyStamps>,
     fragment: Fragment,
-    arrows: Arrows,
-    targets: Targets,
+    inputs: LoweringInputs,
     constants: mut<Arena<Constant>>,
     reports: mut<Reports>,
 ): List<Body> | null {
     const rows: borrow<TypedRows> = fragment.rows;
     const row = rows.expressions.at(fragment.input);
     const output = new BodyResult(row.type, ownedPassing, false);
-    let group = new Group(arrows, true, constants.count());
-    const around = new Surroundings(group.numbers, freePlaces(rows, fragment.range));
-    let frame = new Frame(stamps.next(), output, around, targets, constants, reports);
+    let group = new Group(inputs.arrows, true, constants.count());
+    const targets: borrow<Targets> = inputs.targets;
+    const around = new Surroundings(stamps.next(), group.numbers, freePlaces(rows, fragment.range));
+    let frame = new Frame(output, around, targets, constants, reports);
     if (!frame.admit(row.node)) {
         return null;
     }
@@ -698,7 +715,6 @@ export function operand(
 }
 
 function lowerBody(
-    stamps: mut<BodyStamps>,
     body: TypedBody,
     around: Surroundings,
     targets: Targets,
@@ -710,7 +726,7 @@ function lowerBody(
     if (!is<Sequence>(group)) {
         throw new Error("Missing function block");
     }
-    let frame = new Frame(stamps.next(), body, around, targets, constants, reports);
+    let frame = new Frame(body, around, targets, constants, reports);
     if (!frame.admit(root.node)) {
         return null;
     }
@@ -823,9 +839,8 @@ class Group {
             }
             const typed: borrow<TypedBody> = rowAt(rows.arrows, form.body);
             const body = lowerBody(
-                stamps,
                 typed,
-                new Surroundings(this.numbers, enclosed(rows, form)),
+                new Surroundings(stamps.next(), this.numbers, enclosed(rows, form)),
                 targets,
                 constants,
                 reports,
@@ -876,16 +891,15 @@ class Group {
 export function lower(
     stamps: mut<BodyStamps>,
     body: TypedBody,
-    arrows: Arrows,
-    targets: Targets,
+    inputs: LoweringInputs,
     constants: mut<Arena<Constant>>,
     reports: mut<Reports>,
 ): List<Body> | null {
-    let group = new Group(arrows, false, constants.count());
+    let group = new Group(inputs.arrows, false, constants.count());
+    const targets: borrow<Targets> = inputs.targets;
     const outer = lowerBody(
-        stamps,
         body,
-        new Surroundings(group.numbers, createList<Enclosed>()),
+        new Surroundings(stamps.next(), group.numbers, createList<Enclosed>()),
         targets,
         constants,
         reports,

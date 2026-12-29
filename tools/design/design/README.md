@@ -29,13 +29,22 @@ skeleton keep both prefixes so `command/target.ts` can import
 and Git ranges use the same selection. A single path without a folder
 list keeps its existing paths relative to that directory.
 
-Include shared when checking a writer that uses it. Supply
-`--component command cli/command/src cli/command/design/lld` when a
-writer imports the common command. With that component present,
-`@command/project/answer` resolves to `project/answer.ts` in command.
-All other `@` paths still resolve in shared. Apply this choice to
-source, design, restrictions and each revision of a Git range. A missing
-module in the selected component is an error.
+For a grouped writer at `compilers/{js,csharp,rust,mojo}`, a check includes
+the adjacent shared design and command interface as dependencies. Compare
+only the requested components. An explicit shared or command component always
+takes precedence and a missing module fails. Resolve `@command/project/answer`
+to `project/answer.ts` in command and the remaining `@` paths in shared.
+Use the command skeleton when maintained. Where the common command has only
+a prose design, derive its dependency surface in memory with the same
+declaration selection as generation. This does not check the command against
+a design. Never synthesize the writer or shared designs. For other layouts,
+supply dependencies with explicit `--component` arguments.
+
+Resolve relative imports of native host replacements at their build location.
+Another host replacement takes priority. A shared platform sibling such as
+`platform/text.ts` keeps its original declaration identity. Do not expose
+platform siblings to ordinary writer modules. Use the same resolution for
+signatures and compilation, in the working tree and at each Git revision.
 
 `check` reads the working files. With `--range BASE..HEAD` it reads committed
 trees from Git, without changing the checkout. An error names the file,
@@ -124,7 +133,10 @@ refused tree with another parser's statements.
 
 Within each matched declaration and block, find the retained statements and
 ordinary comments in order. Extra implementation steps are allowed. Only
-the standalone statement `design();` stands for omitted work. A kept
+the standalone statement `design();` stands for omitted work. Resolve the
+stub against the root of the complete component, preserving the source folder
+prefixes even when checking just one nested writer declaration. A local
+function of the same name remains a real step. A kept
 `close();` after `flush();` passes with logging between. Reversing them or
 moving the comment on the close into a conditional fails.
 

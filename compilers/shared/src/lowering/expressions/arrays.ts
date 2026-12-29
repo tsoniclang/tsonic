@@ -29,7 +29,7 @@ import { Slot, type SlotId } from "../../core/storage/slot.js";
 import { domainUInt32 } from "../../names/declarations/standard.js";
 import { NumericBits } from "../../platform/bits.js";
 import type { NodeId } from "../../syntax/nodes/node.js";
-import { is, move, type ImplicitlyCopyable, type mut, type uint32 } from "../../platform/core.js";
+import { Error, is, move, type ImplicitlyCopyable, type mut, type uint32 } from "../../platform/core.js";
 import { appendRow, createList, type List, popRow, rowCount } from "../../platform/list.js";
 import { builtPart } from "../../types/builtins/operations.js";
 import { kindList, kindSlice, kindUInt32, lengthVaries } from "../../types/domains/domains.js";
@@ -158,26 +158,33 @@ export class Fill implements ImplicitlyCopyable {
         this.count = count;
     }
 
+    initial(): boolean {
+        return this.part === null;
+    }
+
     apply(
         frame: mut<Frame>,
         rows: TypedRows,
         values: mut<List<Taken | null>>,
         parts: mut<List<ConstructionPart<Child>>>,
-    ): Taken | null {
+    ): SlotId {
         const row = rows.expressions.at(this.id);
         const id = this.part;
         if (id === null) {
             const inputs = argumentsOf(frame, this.count, values);
-            initial(frame, this.count, parts);
             if (inputs === null) {
-                return null;
+                throw new Error("Incomplete leading list elements");
             }
+            initial(frame, this.count, parts);
             const result = frame.temporary(row.type);
             frame.emit(new Origin(row.node, roleWritten), new ArrayBuild(result, row.type, inputs), new Enter());
             return result;
         }
         const value = popRow(values);
         const target = popRow(values);
+        if (value === null || !is<Id<Slot>>(target)) {
+            throw new Error("Incomplete list append");
+        }
         const part = rows.expressions.at(id);
         const source = part.meaning;
         const install = frame.builder.point(new Install());
@@ -189,9 +196,6 @@ export class Fill implements ImplicitlyCopyable {
         } else {
             const position = rowCount(parts);
             appendRow<ConstructionPart<Child>>(parts, new Initializer<Child>(position, child, install));
-        }
-        if (value === null || !is<Id<Slot>>(target)) {
-            return null;
         }
         const place = frame.builder.place(target);
         const held = read(frame, part.node, place, mutablePassing);
