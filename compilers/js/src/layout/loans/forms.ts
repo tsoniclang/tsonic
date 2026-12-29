@@ -1,5 +1,7 @@
+import { Host } from "@program/targets/control/bodies";
+import { rowAt } from "@platform/list";
 import { Id } from "@base/identity/id";
-import type { InstanceKey } from "@core/storage/key";
+import type { InstanceId, InstanceKey } from "@core/storage/key";
 import type { BindingRef } from "@core/bodies/structure";
 import type { Selection } from "@program/targets/control/select";
 import { replaceable } from "../model/shape.js";
@@ -30,6 +32,20 @@ export function direct(program: Program, selection: Selection, body: SelectedBod
         !formal.storage.sharedCell &&
         program.classLayout(formal.type) !== null
     );
+}
+
+export function directArgument(program: Program, selection: Selection, id: InstanceId, position: uint32): boolean {
+    const number = selection.facts.bodies.instance(id);
+    if (!selection.facts.index.body(number)) {
+        return false;
+    }
+    const body = selection.body(number, new Host());
+    const receiver = body.signature.receiver;
+    const formal =
+        position === 0 && receiver !== null
+            ? receiver
+            : rowAt(body.signature.parameters, receiver === null ? position : position - 1);
+    return direct(program, selection, body, formal);
 }
 
 export function cell(binding: Binding): boolean {

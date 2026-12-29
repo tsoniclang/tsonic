@@ -61,7 +61,7 @@ import {
 } from "../../tree/statement.js";
 import { applyChanges, initialize } from "../cleanup/ends.js";
 import { complete, onExit, quiet } from "../cleanup/entries.js";
-import { bounds, decision, transferUse, writeAs, writeUse } from "../expressions/expression.js";
+import { bounds, decision, knownDecision, transferUse, writeAs, writeUse } from "../expressions/expression.js";
 import { selectPlace } from "../expressions/places.js";
 import { binding, declare } from "../frame/bindings.js";
 import { eventAt, outcomesAt } from "../frame/events.js";
@@ -106,7 +106,7 @@ export function writeSequence(frame: mut<Frame>, source: Source, id: StatementRe
         openEnd(frame, source, node.scope, child);
     }
     const end = eventAt(source.body, node.fallthrough);
-    if (end.reachable) {
+    if (end.reachable && !end.resumesWaiting) {
         applyChanges(frame, end.changes);
         const exits = outcomesAt(end, frame.context, source.cleanup);
         onExit(frame, source, exits.completed);
@@ -236,6 +236,15 @@ export function writeStore(frame: mut<Frame>, source: Source, id: StatementRef, 
     const before = quiet(frame, source, condition.old) ? old : frame.keep(old, "old");
     complete(frame, source, condition.old);
     const saved = decision(frame, source, condition.decision, new Stored(before, null), condition.presence);
+    const known = knownDecision(frame, source, condition.decision);
+    if (known !== null) {
+        frame.effect(saved.value);
+        if (known === condition.when) {
+            const value = writeUse(frame, source, node.value);
+            replace(frame, source, node, destination, value);
+        }
+        return;
+    }
     const test = condition.presence ? present(frame.link.tree, saved.value) : saved.value;
     const branch = condition.when ? test : unary(frame.link.tree, operatorNot, test);
     frame.enter();
@@ -290,6 +299,15 @@ export function writeSplit(frame: mut<Frame>, source: Source, id: StatementRef, 
 export function writeBranch(frame: mut<Frame>, source: Source, id: StatementRef, node: Branch<Use>): void {
     const given = writeUse(frame, source, node.test);
     const test = decision(frame, source, node.test.decision, given, false);
+    const known = knownDecision(frame, source, node.test.decision);
+    if (known !== null) {
+        frame.effect(test.value);
+        const selected = known ? node.yes : node.no;
+        if (selected !== null) {
+            writeStatement(frame, source, selected);
+        }
+        return;
+    }
     const yes = block(frame, source, node.yes);
     const other = node.no;
     const no = other === null ? null : block(frame, source, other);

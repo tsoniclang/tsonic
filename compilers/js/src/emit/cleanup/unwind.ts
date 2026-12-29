@@ -1,4 +1,4 @@
-import { takesPlace } from "../../layout/loans/forms.js";
+import { directArgument, takesPlace } from "../../layout/loans/forms.js";
 import { carrierBlock, carrierUnsafeCell } from "@types/rows/carrier";
 import { Id } from "@base/identity/id";
 import { IdList } from "@base/identity/list";
@@ -158,7 +158,10 @@ function hooked(link: mut<Link>, types: Closed, chain: mut<Chain>, type: TypeId,
     const callee = reference(link.tree, binding);
     let inputs = new IdList<Expression>();
     const needs = types.layout.selection.facts.needsExecutor(types.layout.selection.facts.bodies.instance(hook));
-    if (!takesPlace(types.program, types.program.instance(hook).signature, 0)) {
+    if (
+        !takesPlace(types.program, types.program.instance(hook).signature, 0) ||
+        directArgument(types.program, types.layout.selection, hook, 0)
+    ) {
         inputs.append(value);
         if (needs) {
             executorInput(link, types, inputs);

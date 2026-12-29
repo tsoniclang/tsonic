@@ -1,7 +1,7 @@
 import type { TypeId } from "@types/rows/type-rows";
 import { CallSignature } from "@core/storage/signature";
-import { direct } from "../../layout/loans/forms.js";
-import { Lend } from "@program/targets/control/events";
+import { directArgument } from "../../layout/loans/forms.js";
+import { Impossible, Lend } from "@program/targets/control/events";
 import { declare } from "../frame/bindings.js";
 import { MachineTarget, ListAction, listInsert } from "@core/operations/machine";
 import { Id } from "@base/identity/id";
@@ -298,8 +298,18 @@ export function writePrefix(frame: mut<Frame>, source: Source, id: ExpressionRef
 export function writeConditional(frame: mut<Frame>, source: Source, id: ExpressionRef, node: Conditional<Use>): Stored {
     const given = writeUse(frame, source, node.test);
     const test = decision(frame, source, node.test.decision, given, false);
-    frame.enter();
     const type = source.body.expression(id).type;
+    const known = knownDecision(frame, source, node.test.decision);
+    if (known !== null) {
+        frame.effect(test.value);
+        if (known) {
+            const chosen = writeUse(frame, source, node.yes);
+            return writeAs(frame, source, node.yes, type, chosen);
+        }
+        const chosen = writeUse(frame, source, node.no);
+        return writeAs(frame, source, node.no, type, chosen);
+    }
+    frame.enter();
     const yesValue = writeUse(frame, source, node.yes);
     const yes = writeAs(frame, source, node.yes, type, yesValue);
     let first = frame.leave();
@@ -408,33 +418,18 @@ export function writeFunctionValue(
         const use = rowAt(node.captures, i);
         const place: borrow<Location | null> = use.place;
         if (
-            place !== null &&
-            is<BindingRef>(place.root) &&
-            rowCount(place.path) === 0 &&
             is<Lend>(use.access) &&
-            use.save === null
-        ) {
-            const local = source.body.binding(place.root);
-            if (
-                local.storage.captured &&
-                !local.storage.sharedCell &&
-                !local.storage.addressRequired &&
-                frame.homes.key(place.root) === null
-            ) {
-                const lexical = operand(frame, source, use, false);
-                appendRow(captures, lexical);
-                continue;
-            }
-        }
-        const item = writeUse(frame, source, use);
-        if (
+            use.save === null &&
             place !== null &&
             is<BindingRef>(place.root) &&
             rowCount(place.path) === 0 &&
-            source.body.binding(place.root).storage.sharedCell
+            source.body.binding(place.root).storage.captured
         ) {
-            appendRow(captures, new Stored(frame.homes.base(place.root), null));
+            // Observe the source at creation, then keep the location live for every invocation.
+            operand(frame, source, use, false);
+            appendRow(captures, new Stored(frame.homes.base(place.root), frame.homes.key(place.root)));
         } else {
+            const item = writeUse(frame, source, use);
             appendRow(captures, held(frame, item));
         }
     }
@@ -697,6 +692,14 @@ function assign(frame: mut<Frame>, items: mut<IdList<Statement>>, result: Stored
 function shortcut(frame: mut<Frame>, source: Source, left: Use, right: Use, decisive: boolean | null): Stored {
     const given = writeUse(frame, source, left);
     const initial = decision(frame, source, left.decision, given, decisive === null);
+    const known = knownDecision(frame, source, left.decision);
+    if (known !== null) {
+        if (known === (decisive === null ? true : decisive)) {
+            return initial;
+        }
+        frame.effect(initial.value);
+        return writeUse(frame, source, right);
+    }
     frame.enter();
     const alternative = writeUse(frame, source, right);
     let items = frame.leave();
@@ -799,6 +802,21 @@ function literalList(frame: mut<Frame>, source: Source, node: Construct<Use>): S
     return new Stored(list(frame.link.tree, items), null);
 }
 
+export function knownDecision(frame: Frame, source: Source, point: Point | null): boolean | null {
+    if (point === null) {
+        return null;
+    }
+    const event = eventAt(source.body, point);
+    if (!event.reachable) {
+        return null;
+    }
+    const exits = outcomesAt(event, frame.context, source.cleanup);
+    if (exits.yes === null || exits.no === null || is<Impossible>(exits.yes) === is<Impossible>(exits.no)) {
+        return null;
+    }
+    return is<Impossible>(exits.no);
+}
+
 export function decision(
     frame: mut<Frame>,
     source: Source,
@@ -854,16 +872,7 @@ function callInput(frame: mut<Frame>, source: Source, invocation: Invocation, us
     const signature: borrow<CallSignature | TypeId> = invocation.signature;
     let pass = true;
     if (use.mode.mutable() && is<Id<InstanceKey>>(target) && is<Host>(invocation.domain)) {
-        const number = source.layout.selection.facts.bodies.instance(target);
-        if (source.layout.selection.facts.index.body(number)) {
-            const body = source.layout.selection.body(number, new Host());
-            const receiver = body.signature.receiver;
-            const formal =
-                index === 0 && receiver !== null
-                    ? receiver
-                    : rowAt(body.signature.parameters, receiver === null ? index : index - 1);
-            pass = !direct(source.program, source.layout.selection, body, formal);
-        }
+        pass = !directArgument(source.program, source.layout.selection, target, index);
     }
     const input = operand(frame, source, use, pass);
     const type = is<CallSignature>(signature)
