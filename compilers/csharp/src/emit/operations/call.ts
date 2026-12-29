@@ -113,12 +113,12 @@ function invokeCall(
             }
             value.lend = lend(rows, value);
         }
-        invoke.modes.add(
+        invoke.modes.push(
             !descriptor && is<Reference>(value) && !carried(program, input.type, input.content.read())
                 ? mode(input.content)
                 : "",
         );
-        invoke.arguments.add(move(value));
+        invoke.arguments.push(move(value));
     }
     const result = operation.result;
     const bind = invoke.address;
@@ -145,8 +145,8 @@ function exchange(shapes: Shapes, rows: Body, call: Call, routine: Routine): Ass
     let value = new TextCall("Exchange");
     value.owner = "Place";
     value.byRef = true;
-    value.arguments.add(move(destination));
-    value.arguments.add(move(next));
+    value.arguments.push(move(destination));
+    value.arguments.push(move(next));
     let assign = new Assign(result.position, move(value));
     assign.install = managed;
     return move(assign);

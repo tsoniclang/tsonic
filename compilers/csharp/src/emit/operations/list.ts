@@ -88,7 +88,7 @@ export function listCall(shapes: Shapes, rows: Body, row: Call, op: ListAction |
         if ((takes || (i === 2 && action !== null && listAppendOwned.same(action))) && is<Reference>(value)) {
             value.take = true;
         }
-        call.arguments.add(move(value));
+        call.arguments.push(move(value));
     }
     let assign = new Assign(result === null ? null : result.position, move(call));
     assign.install = !discarded && type.ownsElements() && action !== null && listRemove.same(action);
@@ -102,8 +102,8 @@ export function bound(shapes: Shapes, rows: Body, row: Bound): Assign | null {
         return null;
     }
     let check = new CollectionCall(null, "Bounds", row.comparison.same(through) ? "Through" : "Below");
-    check.arguments.add(move(index));
-    check.arguments.add(move(size));
+    check.arguments.push(move(index));
+    check.arguments.push(move(size));
     return new Assign(null, move(check));
 }
 
@@ -114,10 +114,10 @@ export function split(plan: Plan, id: OperationId, row: Split, routine: mut<Rout
         return false;
     }
     let first = new CollectionCall(row.source.position, "", row.fails ? "Part" : "Window");
-    first.arguments.add(localLiteral(new Type("uint"), 0, 0));
-    first.arguments.add(move(left));
+    first.arguments.push(localLiteral(new Type("uint"), 0, 0));
+    first.arguments.push(move(left));
     let second = new CollectionCall(row.source.position, "", "Window");
-    second.arguments.add(move(right));
+    second.arguments.push(move(right));
     emitValue(plan, id, routine, new Assign(row.first.position, move(first)));
     routine.add(new Assign(row.second.position, move(second)));
     return true;

@@ -53,7 +53,7 @@ export function requireMachine(used: mut<Runtime>, target: MachineTarget, kept: 
 
 // All RawAddress<T> values share the representation chosen for this output.
 export function unsupportedWord(shapes: Shapes): Refusal | null {
-    if (shapes.table.addressed.origin.isEmpty) {
+    if (shapes.table.addressed.origin.isEmpty()) {
         return null;
     }
     for (let i: uint32 = 0; i < rowCount(shapes.selected.demand); i += 1) {

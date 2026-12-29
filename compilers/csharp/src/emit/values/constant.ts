@@ -39,16 +39,16 @@ export function constants(program: Program, selected: Selection, layout: mut<Lay
             continue;
         }
         const row = program.constant(id);
-        if (emitted.has(row.value.position)) {
+        if (emitted.contains(row.value.position)) {
             continue;
         }
-        emitted.add(row.value.position);
+        emitted.insert(row.value.position);
         const type = layout.select(program, row.type);
         const value = constantOperand(layout.shapes, row.value);
         if (type === null || value === null) {
             return internal("module constant storage", siteOf(program, row.origin));
         }
-        tree.constants.add(new Data(row.value.position, type, move(value)));
+        tree.constants.push(new Data(row.value.position, type, move(value)));
     }
     return null;
 }
@@ -57,7 +57,7 @@ export function constants(program: Program, selected: Selection, layout: mut<Lay
 export function lentConstants(program: Program, layout: mut<Layout>, tree: mut<Tree>): Refusal | null {
     let emitted = new Set<uint32>();
     for (const cell of tree.constants) {
-        emitted.add(cell.id);
+        emitted.insert(cell.id);
     }
     let wanted = new Set<uint32>();
     for (const method of tree.methods) {
@@ -67,20 +67,20 @@ export function lentConstants(program: Program, layout: mut<Layout>, tree: mut<T
             }
             const value: borrow<Expression> = row.value;
             if (is<Reference>(value) && value.constant) {
-                wanted.add(value.slot);
+                wanted.insert(value.slot);
             }
             if (!is<Invoke>(value)) {
                 continue;
             }
             for (const input of value.arguments) {
                 if (is<Reference>(input) && input.constant) {
-                    wanted.add(input.slot);
+                    wanted.insert(input.slot);
                 }
             }
         }
     }
     for (const position of wanted) {
-        if (emitted.has(position)) {
+        if (emitted.contains(position)) {
             continue;
         }
         const id = new Id<Constant>(position);
@@ -89,7 +89,7 @@ export function lentConstants(program: Program, layout: mut<Layout>, tree: mut<T
         if (type === null || value === null) {
             return internal("lent constant storage", null);
         }
-        tree.constants.add(new Data(position, type, move(value)));
+        tree.constants.push(new Data(position, type, move(value)));
     }
     return null;
 }
@@ -127,7 +127,7 @@ export function zeroArray(shapes: Shapes, id: TypeId): Aggregate | null {
             return null;
         }
         result.fill = true;
-        result.items.add(move(seed));
+        result.items.push(move(seed));
     }
     return move(result);
 }
@@ -154,8 +154,8 @@ function array(shapes: Shapes, row: AggregateConstant | FilledConstant): Aggrega
             if (value === null) {
                 return null;
             }
-            result.indices.add(change.position);
-            result.items.add(move(value));
+            result.indices.push(change.position);
+            result.items.push(move(value));
         }
     } else {
         for (let i: uint32 = 0; i < row.components.count; i += 1) {
@@ -163,8 +163,8 @@ function array(shapes: Shapes, row: AggregateConstant | FilledConstant): Aggrega
             if (value === null) {
                 return null;
             }
-            result.indices.add(i);
-            result.items.add(move(value));
+            result.indices.push(i);
+            result.items.push(move(value));
         }
     }
     return move(result);
@@ -214,7 +214,7 @@ export function constantOperand(shapes: Shapes, id: ConstantId): Operand | null 
         if (item === null) {
             return null;
         }
-        aggregate.items.add(move(item));
+        aggregate.items.push(move(item));
     }
     return move(aggregate);
 }

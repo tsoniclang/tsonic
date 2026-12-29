@@ -43,10 +43,10 @@ export function converted(input: Transport, name: string): string {
     if (input.conversion === "Inline") {
         return `${name}.Data`;
     }
-    if (!input.type.inlineStorage.isEmpty && input.conversion === "TextArrays") {
+    if (!input.type.inlineStorage.isEmpty() && input.conversion === "TextArrays") {
         return `global::Tsonic.Runtime.TextArrays.Export(${name}.ReadPart())`;
     }
-    if (!input.type.inlineStorage.isEmpty) {
+    if (!input.type.inlineStorage.isEmpty()) {
         return `${name}.Export()`;
     }
     if (input.type.block && input.conversion === "Range") {
@@ -138,10 +138,10 @@ export function returned(output: Transport, call: string): string {
     if (output.type.emptyArray && output.conversion === "TextArrays") {
         return `global::Tsonic.Runtime.TextArrays.Empty(${call})`;
     }
-    if (!output.type.inlineStorage.isEmpty && output.conversion === "TextArrays") {
+    if (!output.type.inlineStorage.isEmpty() && output.conversion === "TextArrays") {
         return `global::Tsonic.Runtime.TextArrays.FixedImport<${output.type.inlineStorage}>(${call})`;
     }
-    if (!output.type.inlineStorage.isEmpty) {
+    if (!output.type.inlineStorage.isEmpty()) {
         return `${output.type.keyword}.Import(${call})`;
     }
     if (output.conversion === "Owners") {
@@ -152,7 +152,7 @@ export function returned(output: Transport, call: string): string {
         const count = extent === null ? "" : `, ${extent}U`;
         return `global::Tsonic.Runtime.${output.conversion}.Import(${call}${count})`;
     }
-    if (output.armIndex !== 0 && !output.scalar.inlineStorage.isEmpty) {
+    if (output.armIndex !== 0 && !output.scalar.inlineStorage.isEmpty()) {
         return `${output.type.keyword}.From(${output.scalar.keyword}.ImportOptional(${call}))`;
     }
     if (output.armIndex !== 0 && output.scalar.block) {
@@ -195,8 +195,8 @@ function argument(symbols: Symbols, row: Adapter, input: Transport, name: string
         return converted(input, name);
     }
     let parts: string[] = [];
-    for (let i: uint32 = 0; i < row.products[product].count; i += 1) {
-        parts.add(argument(symbols, row, row.products[product][i], `${name}.${symbols.field(input.type.keyword, i)}`));
+    for (let i: uint32 = 0; i < row.products[product].len(); i += 1) {
+        parts.push(argument(symbols, row, row.products[product][i], `${name}.${symbols.field(input.type.keyword, i)}`));
     }
     return "(" + parts.join(", ") + ")";
 }
@@ -217,9 +217,9 @@ function importField(symbols: Symbols, row: Adapter, field: Transport, from: str
         return `${to} = ${imported(symbols, field, from)};`;
     }
     let lines: string[] = [];
-    for (let i: uint32 = 0; i < row.products[product].count; i += 1) {
+    for (let i: uint32 = 0; i < row.products[product].len(); i += 1) {
         const next = `${to}.${symbols.field(field.type.keyword, i)}`;
-        lines.add(importField(symbols, row, row.products[product][i], `${from}.Item${i + 1}`, next));
+        lines.push(importField(symbols, row, row.products[product][i], `${from}.Item${i + 1}`, next));
     }
     return lines.join("\n        ");
 }
@@ -234,11 +234,11 @@ function capability(input: Transport, i: uint32, inputs: mut<string[]>, before: 
         return false;
     }
     if (form === "Fresh") {
-        before.add(`var read${i} = a${i};`);
-        before.add(
+        before.push(`var read${i} = a${i};`);
+        before.push(
             `global::System.Action<${input.native}>? body${i} = token => D${callback}(read${i}, global::Tsonic.Runtime.Foreign.Create(token));`,
         );
-        inputs.add(`new global::Tsonic.Native.ScopeBody<${input.native}>(ref body${i})`);
+        inputs.push(`new global::Tsonic.Native.ScopeBody<${input.native}>(ref body${i})`);
         return true;
     }
     if (form !== "Receiver") {
@@ -246,11 +246,11 @@ function capability(input: Transport, i: uint32, inputs: mut<string[]>, before: 
     }
     const unit = "global::Tsonic.Runtime.Unit";
     const worker = `global::Tsonic.Runtime.Dedicated<${unit}, global::Tsonic.Runtime.PlainItems<${unit}>>`;
-    before.add(`global::System.Func<global::System.Action>? start${i} = () => {`);
-    before.add(`    var job = a${i}.Take();`);
-    before.add(`    return ${worker}.StartScoped(() => { D${callback}(job); return default; }, () => job.End());`);
-    before.add("};");
-    inputs.add(`new global::Tsonic.Native.BoundedJob(ref start${i})`);
+    before.push(`global::System.Func<global::System.Action>? start${i} = () => {`);
+    before.push(`    var job = a${i}.Take();`);
+    before.push(`    return ${worker}.StartScoped(() => { D${callback}(job); return default; }, () => job.End());`);
+    before.push("};");
+    inputs.push(`new global::Tsonic.Native.BoundedJob(ref start${i})`);
     return true;
 }
 
@@ -261,63 +261,63 @@ function prepare(symbols: Symbols, row: Adapter, inputs: mut<string[]>, before: 
             any = true;
         }
     }
-    for (let i: uint32 = 0; i < row.inputs.count; i += 1) {
+    for (let i: uint32 = 0; i < row.inputs.len(); i += 1) {
         const input = row.inputs[i];
         if (capability(input, i, inputs, before)) {
             continue;
         }
         if (input.conversion === "Fields") {
-            inputs.add(i === 0 && row.access === "instance" ? `fields${i}` : `ref fields${i}`);
+            inputs.push(i === 0 && row.access === "instance" ? `fields${i}` : `ref fields${i}`);
             continue;
         }
         const callback = input.callback;
         if (callback !== null && input.conversion === "Delegates") {
-            before.add(`var calls${i} = new ${input.native}[Capacity.Length(a${i}.Count())];`);
-            before.add(
+            before.push(`var calls${i} = new ${input.native}[Capacity.Length(a${i}.Count())];`);
+            before.push(
                 `for (uint j = 0; j < calls${i}.Length; ++j) calls${i}[j] = new Callback${callback}(a${i}.Element(j).Take(), true).Invoke;`,
             );
-            inputs.add(`calls${i}`);
+            inputs.push(`calls${i}`);
             continue;
         }
         if (callback !== null && input.conversion === "DelegateRecord") {
-            before.add(
+            before.push(
                 `using var cb${i} = new Callback${callback}(a${i}.${symbols.field(input.type.keyword, 0)}.Take(), true);`,
             );
-            inputs.add(`new global::System.ValueTuple<${input.native}>(new ${input.native}(cb${i}.Invoke))`);
+            inputs.push(`new global::System.ValueTuple<${input.native}>(new ${input.native}(cb${i}.Invoke))`);
             continue;
         }
         if (callback !== null) {
             const own = input.retained;
             const binding = own ? `a${i}.Take()` : `a${i}`;
             const prefix = own ? "" : "using ";
-            before.add(`${prefix}var cb${i} = new Callback${callback}(${binding}, ${own});`);
-            inputs.add(`new ${input.native}(cb${i}.Invoke)`);
+            before.push(`${prefix}var cb${i} = new Callback${callback}(${binding}, ${own});`);
+            inputs.push(`new ${input.native}(cb${i}.Invoke)`);
             continue;
         }
         const expression = argument(symbols, row, input, `a${i}`);
         if (!any || input.conversion === "ref ") {
-            inputs.add(expression);
+            inputs.push(expression);
         } else {
             if (input.byReference && expression === `a${i}`) {
-                inputs.add(`in a${i}`);
+                inputs.push(`in a${i}`);
             } else {
-                before.add(`var v${i} = ${expression};`);
-                inputs.add(input.byReference ? `in v${i}` : `v${i}`);
+                before.push(`var v${i} = ${expression};`);
+                inputs.push(input.byReference ? `in v${i}` : `v${i}`);
             }
         }
     }
     if (!any) {
         return;
     }
-    for (let i: uint32 = 0; i < row.inputs.count; i += 1) {
+    for (let i: uint32 = 0; i < row.inputs.len(); i += 1) {
         const input = row.inputs[i];
         if (!transfer(input)) {
             continue;
         }
         if (input.armIndex === 0) {
-            before.add(`a${i}.Detach();`);
+            before.push(`a${i}.Detach();`);
         } else {
-            before.add(`if (a${i}.Tag != 0) a${i}.Data.a${input.armIndex}.Detach();`);
+            before.push(`if (a${i}.Tag != 0) a${i}.Data.a${input.armIndex}.Detach();`);
         }
     }
 }
@@ -335,7 +335,7 @@ function instance(row: Adapter, inputs: string[]): string {
         return `${first}[${inputs.slice(1).join(", ")}]`;
     }
     if (row.access === "instance:index:set" || row.access === "instance:array:set") {
-        const last = inputs.count - 1;
+        const last = inputs.len() - 1;
         return `${first}[${inputs.slice(1, last).join(", ")}] = ${inputs[last]}`;
     }
     if (row.access === "instance:array:length") {
@@ -345,8 +345,8 @@ function instance(row: Adapter, inputs: string[]): string {
         return first;
     }
     let args: string[] = [];
-    for (let i: uint32 = 1; i < inputs.count; i += 1) {
-        args.add(inputs[i]);
+    for (let i: uint32 = 1; i < inputs.len(); i += 1) {
+        args.push(inputs[i]);
     }
     return `${inputs[0]}.${name}(${args.join(", ")})`;
 }
@@ -363,17 +363,17 @@ function outType(value: Transport): string {
 }
 
 function collect(symbols: Symbols, row: Adapter, call: string, before: mut<string[]>): string {
-    const last = row.outputs[row.outputs.count - 1];
-    before.add((last.returned ? "var returned = " : "") + call + ";");
+    const last = row.outputs[row.outputs.len() - 1];
+    before.push((last.returned ? "var returned = " : "") + call + ";");
     if (last.member === null) {
         return imported(symbols, last.transport, "out0");
     }
     const product = row.result.type;
-    before.add(`var record = new ${product.keyword}();`);
+    before.push(`var record = new ${product.keyword}();`);
     if (product.storage()) {
-        before.add("try {");
+        before.push("try {");
     }
-    for (let i: uint32 = 0; i < row.outputs.count; i += 1) {
+    for (let i: uint32 = 0; i < row.outputs.len(); i += 1) {
         const slot = row.outputs[i];
         const member = slot.member;
         if (member === null) {
@@ -381,7 +381,7 @@ function collect(symbols: Symbols, row: Adapter, call: string, before: mut<strin
         }
         const named = row.result.conversion === "ConstructFields";
         const field = named ? row.result.spelling.split(",")[i] : "";
-        if (named && field.isEmpty) {
+        if (named && field.isEmpty()) {
             continue;
         }
         const source = named
@@ -391,15 +391,15 @@ function collect(symbols: Symbols, row: Adapter, call: string, before: mut<strin
               : slot.position === 0
                 ? "returned"
                 : `returned.Item${slot.position}`;
-        before.add(
+        before.push(
             importField(symbols, row, slot.transport, source, `record.${symbols.field(product.keyword, member)}`),
         );
     }
     if (!product.storage()) {
         return "record";
     }
-    before.add("return record.Take();");
-    before.add("} finally { record.End(); }");
+    before.push("return record.Take();");
+    before.push("} finally { record.End(); }");
     return "";
 }
 
@@ -430,9 +430,9 @@ export function adapter(symbols: Symbols, lines: mut<string[]>, row: Adapter): v
     }
     let signature: string[] = [];
     let inputs: string[] = [];
-    if (!row.executor.isEmpty) {
-        signature.add(row.executor + " __executor");
-        inputs.add("__executor");
+    if (!row.executor.isEmpty()) {
+        signature.push(row.executor + " __executor");
+        inputs.push("__executor");
     }
     let cleanup: string[] = [];
     let before: string[] = [];
@@ -440,20 +440,20 @@ export function adapter(symbols: Symbols, lines: mut<string[]>, row: Adapter): v
         prepare(symbols, row, inputs, before);
     }
     if (!row.impossible && row.exclusive) {
-        before.add(`receiver = ${inputs[0]};`);
-        before.add("loaded = true;");
+        before.push(`receiver = ${inputs[0]};`);
+        before.push("loaded = true;");
         inputs[0] = "receiver";
-        cleanup.add("if (loaded) a0 = global::Tsonic.Runtime.Managed.Wrap(receiver);");
+        cleanup.push("if (loaded) a0 = global::Tsonic.Runtime.Managed.Wrap(receiver);");
     }
     if (!row.impossible) {
         additional(row, inputs);
     }
-    for (let i: uint32 = 0; i < row.inputs.count; i += 1) {
+    for (let i: uint32 = 0; i < row.inputs.len(); i += 1) {
         const input = row.inputs[i];
         const type = typeName(input.type);
-        signature.add(`${input.mode}${type} a${i}`);
+        signature.push(`${input.mode}${type} a${i}`);
         if ((input.type.storage() || input.conversion === "Receiver") && input.mode === "") {
-            cleanup.add(`a${i}.End();`);
+            cleanup.push(`a${i}.End();`);
         }
     }
     const result = typeName(row.result.type);
@@ -470,91 +470,91 @@ export function adapter(symbols: Symbols, lines: mut<string[]>, row: Adapter): v
                 : row.name;
     const expression = row.impossible
         ? "throw new global::System.Diagnostics.UnreachableException()"
-        : row.outputs.count === 0
+        : row.outputs.len() === 0
           ? callResult(symbols, row, call)
           : collect(symbols, row, call, before);
     const statement = row.impossible || result === "void" ? expression : "return " + expression;
     const action = statement + ";";
-    lines.add(`    private static ${result} N${row.id}(${signature.join(", ")})`);
-    lines.add("    {");
+    lines.push(`    private static ${result} N${row.id}(${signature.join(", ")})`);
+    lines.push("    {");
     writebacks(symbols, lines, row, cleanup);
     if (row.exclusive) {
-        lines.add(`        ${row.inputs[0].spelling} receiver = default;`);
-        lines.add("        bool loaded = false;");
+        lines.push(`        ${row.inputs[0].spelling} receiver = default;`);
+        lines.push("        bool loaded = false;");
     }
-    if (cleanup.count !== 0 || row.fails) {
-        lines.add("        try {");
+    if (cleanup.len() !== 0 || row.fails) {
+        lines.push("        try {");
         for (const action of before) {
-            lines.add("            " + action);
+            lines.push("            " + action);
         }
-        if (!expression.isEmpty) {
-            lines.add(`            ${action}`);
+        if (!expression.isEmpty()) {
+            lines.push(`            ${action}`);
         }
-        lines.add("        }");
+        lines.push("        }");
         if (row.fails) {
-            lines.add(
+            lines.push(
                 "        catch (global::System.Exception e) when (global::Tsonic.Runtime.Fault.Capture(e, out var savedFault))",
             );
-            lines.add("        { throw savedFault; }");
+            lines.push("        { throw savedFault; }");
         }
-        if (cleanup.count !== 0) {
-            lines.add("        finally {");
-            for (let i = cleanup.count; i !== 0; i -= 1) {
-                lines.add("            " + cleanup[i - 1]);
+        if (cleanup.len() !== 0) {
+            lines.push("        finally {");
+            for (let i = cleanup.len(); i !== 0; i -= 1) {
+                lines.push("            " + cleanup[i - 1]);
             }
-            lines.add("        }");
+            lines.push("        }");
         }
     } else {
         for (const action of before) {
-            lines.add(`        ${action}`);
+            lines.push(`        ${action}`);
         }
-        if (!expression.isEmpty) {
-            lines.add(`        ${action}`);
+        if (!expression.isEmpty()) {
+            lines.push(`        ${action}`);
         }
     }
-    lines.add("    }");
+    lines.push("    }");
 }
 
 function writebacks(symbols: Symbols, lines: mut<string[]>, row: Adapter, cleanup: mut<string[]>): void {
-    for (let i: uint32 = 0; i < row.inputs.count; i += 1) {
+    for (let i: uint32 = 0; i < row.inputs.len(); i += 1) {
         const input = row.inputs[i];
         if (input.conversion !== "Fields") {
             continue;
         }
-        lines.add(`        ${input.native} fields${i} = default;`);
+        lines.push(`        ${input.native} fields${i} = default;`);
         const names = input.spelling.split(",");
-        for (let f: uint32 = 0; f < names.count; f += 1) {
-            if (names[f].isEmpty) {
+        for (let f: uint32 = 0; f < names.len(); f += 1) {
+            if (names[f].isEmpty()) {
                 continue;
             }
-            lines.add(`        fields${i}.@${names[f]} = a${i}.${symbols.field(input.type.keyword, f)};`);
+            lines.push(`        fields${i}.@${names[f]} = a${i}.${symbols.field(input.type.keyword, f)};`);
             if (input.mode === "ref ") {
-                cleanup.add(`a${i}.${symbols.field(input.type.keyword, f)} = fields${i}.@${names[f]};`);
+                cleanup.push(`a${i}.${symbols.field(input.type.keyword, f)} = fields${i}.@${names[f]};`);
             }
         }
     }
 }
 
 function additional(row: Adapter, inputs: mut<string[]>): void {
-    if (!row.packType.isEmpty) {
-        const first = inputs.count - row.packCount;
-        const values = inputs.slice(first, inputs.count).join(", ");
-        while (inputs.count > first) {
+    if (!row.packType.isEmpty()) {
+        const first = inputs.len() - row.packCount;
+        const values = inputs.slice(first, inputs.len()).join(", ");
+        while (inputs.len() > first) {
             inputs.pop();
         }
-        inputs.add(`new ${row.packType}[] { ${values} }`);
+        inputs.push(`new ${row.packType}[] { ${values} }`);
     }
-    for (let i: uint32 = 0; i < row.outputs.count; i += 1) {
+    for (let i: uint32 = 0; i < row.outputs.len(); i += 1) {
         const slot = row.outputs[i];
         if (!slot.returned) {
             inputs.insert(slot.position, `out ${outType(slot.transport)} out${i}`);
         }
     }
     for (const number of row.values) {
-        inputs.add(`${number}U`);
+        inputs.push(`${number}U`);
     }
-    if (!row.elementPolicy.isEmpty) {
-        inputs.add(`StoredItems<${row.elementPolicy}>.Copy`);
-        inputs.add(`StoredItems<${row.elementPolicy}>.End`);
+    if (!row.elementPolicy.isEmpty()) {
+        inputs.push(`StoredItems<${row.elementPolicy}>.Copy`);
+        inputs.push(`StoredItems<${row.elementPolicy}>.End`);
     }
 }

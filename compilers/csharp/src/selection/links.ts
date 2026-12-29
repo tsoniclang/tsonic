@@ -73,7 +73,7 @@ export function selectLinks(program: Program, selected: Selection, names: Output
         const found = supply.at(i);
         const at = siteOf(program, rowAt(origins, i));
         if (external.rules.effects.runtime !== null || external.rules.effects.foreign !== null) {
-            result.add(new Link(key, null, at));
+            result.push(new Link(key, null, at));
             continue;
         }
         if (found === null) {
@@ -86,7 +86,7 @@ export function selectLinks(program: Program, selected: Selection, names: Output
                 at,
             );
         }
-        result.add(new Link(key, found, at));
+        result.push(new Link(key, found, at));
     }
     return move(result);
 }
@@ -108,7 +108,7 @@ export function buildAdapters(
             if (call === null) {
                 return new Refusal("CSHARP_LINK", "Cannot bind foreign operation " + external.name, binding.site);
             }
-            result.add(move(call));
+            result.push(move(call));
             continue;
         }
         if (supplier === null) {
@@ -124,7 +124,7 @@ export function buildAdapters(
             if (!external.rules.effects.independent) {
                 requests.replace(key.position, 1);
             }
-            result.add(move(runtime));
+            result.push(move(runtime));
             continue;
         }
         const link: borrow<Supplier> = names.suppliers[supplier];
@@ -169,7 +169,7 @@ export function buildAdapters(
         if (link.signature === null && !external.rules.effects.independent) {
             requests.replace(key.position, 1);
         }
-        result.add(move(adapter));
+        result.push(move(adapter));
     }
     if (program.main !== null) {
         return move(result);
@@ -182,7 +182,7 @@ export function buildAdapters(
         const id = rowAt(selected.entries, i).instance;
         const body = selected.bodies.instance(id);
         if (tasks.body(body) || links.body(body)) {
-            layout.hosted.add(id.position);
+            layout.hosted.insert(id.position);
         }
     }
     return move(result);

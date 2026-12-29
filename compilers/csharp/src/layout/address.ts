@@ -22,7 +22,7 @@ export class Addressed {
             const item = rowAt(selected.demand, i);
             const key = item.subject;
             if (item.reason === "Type" && is<Id<TypeRow>>(key) && program.packed(key) !== null) {
-                pending.add(key);
+                pending.push(key);
                 continue;
             }
             if (item.reason !== "External" || !is<Id<ExternalKey>>(key)) {
@@ -31,19 +31,19 @@ export class Addressed {
             const row = program.external(key);
             if (rolePointerAddress.same(row.rules.effects.runtime)) {
                 const element = program.types.argument(row.signature.result, 0);
-                if (elements.add(element.position)) {
-                    pending.add(element);
+                if (elements.insert(element.position)) {
+                    pending.push(element);
                 }
             }
         }
         let inline = new Set<uint32>();
-        for (let i: uint32 = 0; i < pending.count; i += 1) {
+        for (let i: uint32 = 0; i < pending.len(); i += 1) {
             const type = pending[i];
-            if (!inline.add(type.position)) {
+            if (!inline.insert(type.position)) {
                 continue;
             }
             if (program.types.kind(type).same(kindArray)) {
-                pending.add(program.types.argument(type, 0));
+                pending.push(program.types.argument(type, 0));
             }
             if (!ownStruct(program, type)) {
                 continue;
@@ -53,10 +53,10 @@ export class Addressed {
                 continue;
             }
             for (let j: uint32 = 0; j < fields.count; j += 1) {
-                pending.add(fieldAt(program, type, j).type);
+                pending.push(fieldAt(program, type, j).type);
             }
         }
-        this.origin = elements.count === 0 ? "" : "Pin";
+        this.origin = elements.len() === 0 ? "" : "Pin";
         this.elements = move(elements);
         this.inline = move(inline);
     }

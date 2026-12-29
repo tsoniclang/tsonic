@@ -23,7 +23,7 @@ export function location(plan: Plan, id: OperationId): Line {
         return new Line("", 1, 1, id.position);
     }
     const root = plan.sourceRoot;
-    const path = root.isEmpty ? "" : module.path.startsWith("/") ? module.path : root + module.path;
+    const path = root.isEmpty() ? "" : module.path.startsWith("/") ? module.path : root + module.path;
     const position = plan.program.position(site.module, site.start);
     return new Line(path, position.line + 1, position.column + 1, id.position);
 }
@@ -80,8 +80,8 @@ export function emitValue(plan: Plan, id: OperationId, routine: mut<Routine>, it
     }
     item.fails = plan.code.fails(id);
     if (checks(plan, routine.method, id, item.value)) {
-        item.site = routine.sites.count;
-        routine.sites.add(location(plan, id));
+        item.site = routine.sites.len();
+        routine.sites.push(location(plan, id));
     }
     routine.add(move(item));
 }

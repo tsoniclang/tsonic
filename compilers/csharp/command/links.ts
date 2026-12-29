@@ -48,7 +48,7 @@ function facts(row: Item, answer: mut<Answer>): void {
 function item(row: Item, answer: mut<Answer>): void {
     if (row.type) {
         answer.type(row.id, row.name, row.link.owner, row.text);
-    } else if (row.owner.isEmpty) {
+    } else if (row.owner.isEmpty()) {
         answer.item(row.id, row.name, row.link.name, row.text);
     } else {
         answer.member(row.id, row.link.name, row.text);
@@ -62,7 +62,7 @@ function references(lib: Library, declared: mut<Set<string>>, answer: mut<Answer
     let writing = false;
     for (const row of lib.references) {
         if (row.type) {
-            writing = declared.add(row.id);
+            writing = declared.insert(row.id);
             if (writing) {
                 answer.module(assemblyInstance, "reference/" + row.id, row.link.owner, lib.content);
             }
@@ -93,7 +93,7 @@ export function publish(modules: Library[], answer: mut<Answer>): void {
     for (const lib of modules) {
         for (const row of lib.items) {
             if (row.type) {
-                declared.add(row.id);
+                declared.insert(row.id);
             }
         }
     }
@@ -112,38 +112,38 @@ export function publish(modules: Library[], answer: mut<Answer>): void {
         let writing = true;
         for (const row of lib.items) {
             if (row.type) {
-                writing = published.add(row.id);
+                writing = published.insert(row.id);
                 if (!writing) {
                     answer.pass(row.name, row.id);
                 }
             }
-            if (writing || (row.owner.isEmpty && !row.type)) {
+            if (writing || (row.owner.isEmpty() && !row.type)) {
                 item(row, answer);
             }
         }
         for (const absent of lib.omissions) {
             const owner = absent.owner;
-            if (!owner.isEmpty && !declared.has(owner)) {
+            if (!owner.isEmpty() && !declared.contains(owner)) {
                 continue;
             }
-            if (!published.add(absent.id)) {
+            if (!published.insert(absent.id)) {
                 continue;
             }
             const forms: borrow<string[] | null> = absent.forms;
             if (forms === null) {
-                answer.omit(absent.id, owner.isEmpty ? null : owner, absent.name, absent.reason);
+                answer.omit(absent.id, owner.isEmpty() ? null : owner, absent.name, absent.reason);
             } else {
                 let inputs: OmittedInput[] = [];
                 for (const form of forms) {
-                    if (form.isEmpty) {
-                        inputs.add(new OmittedInput([new OmittedType(null, [], [])]));
+                    if (form.isEmpty()) {
+                        inputs.push(new OmittedInput([new OmittedType(null, [], [])]));
                     } else if (form === "#object") {
-                        inputs.add(new OmittedInput([new OmittedType(null, [], ["object"])]));
+                        inputs.push(new OmittedInput([new OmittedType(null, [], ["object"])]));
                     } else {
-                        inputs.add(new OmittedInput([new OmittedType(form, [], [])]));
+                        inputs.push(new OmittedInput([new OmittedType(form, [], [])]));
                     }
                 }
-                answer.omitCall(absent.id, owner.isEmpty ? null : owner, absent.name, inputs, absent.reason);
+                answer.omitCall(absent.id, owner.isEmpty() ? null : owner, absent.name, inputs, absent.reason);
             }
         }
     }

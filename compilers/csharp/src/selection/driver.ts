@@ -9,7 +9,7 @@ export class Service implements ImplicitlyCopyable {
     readonly executor: boolean;
 
     constructor(name: string, executor: boolean) {
-        if (name.isEmpty) {
+        if (name.isEmpty()) {
             throw new Error("Missing selected service");
         }
         this.name = name;
@@ -33,10 +33,10 @@ export class Service implements ImplicitlyCopyable {
     }
 
     call(caller: string, operands: string[]): string {
-        if (this.executor && caller.isEmpty) {
+        if (this.executor && caller.isEmpty()) {
             throw new Error("Missing caller executor");
         }
-        const prefix = this.executor ? caller + (operands.count === 0 ? "" : ", ") : "";
+        const prefix = this.executor ? caller + (operands.len() === 0 ? "" : ", ") : "";
         return this.name + "(" + prefix + operands.join(", ") + ")";
     }
 }

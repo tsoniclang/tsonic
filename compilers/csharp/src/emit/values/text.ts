@@ -53,23 +53,23 @@ export function joinText(shapes: Shapes, rows: Body, row: Join, skipFirst: boole
             const kind = program.types.kind(rows.slot(part).type);
             text = kind.same(kindString);
             if (decimal(program, rows, part) && call.integerAt === null) {
-                call.integerAt = call.arguments.count;
+                call.integerAt = call.arguments.len();
             } else if (!text) {
                 direct = false;
             }
-            call.brain.add(kind.same(kindBFloat16));
+            call.brain.push(kind.same(kindBFloat16));
         } else if (is<Literal>(value)) {
             direct = false;
-            call.brain.add(value.type.keyword === "global::Tsonic.Runtime.BFloat");
+            call.brain.push(value.type.keyword === "global::Tsonic.Runtime.BFloat");
         } else if (is<TextLiteral>(value)) {
-            call.brain.add(false);
+            call.brain.push(false);
         } else {
             return null;
         }
-        if (call.arguments.count === 0 && i + 1 === row.parts.count && text) {
+        if (call.arguments.len() === 0 && i + 1 === row.parts.count && text) {
             return new Assign(row.result.position, move(value));
         }
-        call.arguments.add(move(value));
+        call.arguments.push(move(value));
     }
     if (!direct) {
         call.integerAt = null;

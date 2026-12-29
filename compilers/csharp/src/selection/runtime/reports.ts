@@ -24,8 +24,8 @@ export function failureTags(program: Program, kind: TypeId, code: TypeId, row: m
     if (number === 0 || text === 0) {
         return false;
     }
-    row.values.add(armTag(program, present));
-    row.values.add(number);
-    row.values.add(text);
+    row.values.push(armTag(program, present));
+    row.values.push(number);
+    row.values.push(text);
     return true;
 }

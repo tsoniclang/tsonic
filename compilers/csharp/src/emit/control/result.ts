@@ -129,7 +129,7 @@ export function scalarExit(plan: Plan, block: Block, index: uint32, end: uint32,
     if (end - index !== 3 || !row.result.scalar || row.result.address || row.outcome !== null || row.iterator) {
         return null;
     }
-    if (row.catches !== 0 || row.selectors.count !== 0 || row.returns.count !== 0) {
+    if (row.catches !== 0 || row.selectors.len() !== 0 || row.returns.len() !== 0) {
         return null;
     }
     const id = plan.code.body.operation(block, index);
@@ -179,7 +179,7 @@ export function finishArm(plan: Plan, exit: ScalarExit | null, row: mut<Routine>
         return;
     }
     row.scalarChoice = true;
-    row.omitted.add(exit.result.position);
+    row.omitted.insert(exit.result.position);
     row.add(location(plan, exit.leave));
     row.add(new Return(exit.prepared.position));
 }

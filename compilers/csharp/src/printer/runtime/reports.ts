@@ -5,16 +5,16 @@ export function reportSource(host: boolean, claim: boolean): string {
     }
     let lines: string[] = ["namespace Tsonic.Runtime;", "internal sealed partial class Fault", "{"];
     if (claim) {
-        lines.add("    internal bool Offered;");
+        lines.push("    internal bool Offered;");
     }
     if (host) {
-        lines.add("    internal uint? Kind { get; private init; }");
-        lines.add("    internal int? Number { get; private init; }");
-        lines.add("    internal Text? Code { get; private init; }");
-        lines.add("    internal Text? Place { get; private init; }");
-        lines.add("    internal static Fault Host(uint? kind, int? number, Text? code, Text message, Text place)");
-        lines.add("        => new Fault(message) { Kind = kind, Number = number, Code = code, Place = place };");
+        lines.push("    internal uint? Kind { get; private init; }");
+        lines.push("    internal int? Number { get; private init; }");
+        lines.push("    internal Text? Code { get; private init; }");
+        lines.push("    internal Text? Place { get; private init; }");
+        lines.push("    internal static Fault Host(uint? kind, int? number, Text? code, Text message, Text place)");
+        lines.push("        => new Fault(message) { Kind = kind, Number = number, Code = code, Place = place };");
     }
-    lines.add("}");
+    lines.push("}");
     return lines.join("\n") + "\n";
 }

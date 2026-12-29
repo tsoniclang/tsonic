@@ -53,7 +53,7 @@ export class Indexed {
             return "null";
         }
         const name = this.clones.get(id.position);
-        if (name === null || name.isEmpty) {
+        if (name === null || name.isEmpty()) {
             throw new Error("Missing closed resize clone");
         }
         return name;
@@ -63,14 +63,14 @@ export class Indexed {
 const runtime = "global::Tsonic.Runtime.";
 
 function pop(layout: Indexed, target: string): string {
-    if (layout.absence.isEmpty) {
+    if (layout.absence.isEmpty()) {
         throw new Error("Missing selected Pop absence");
     }
     const length = layout.count(target);
     const take = layout.clrList
         ? runtime + "ListOps.Pop(" + target + ")"
         : target + ".RemoveKnown(" + length + " - 1U)";
-    const present = layout.present.isEmpty ? take : layout.present + "(" + take + ")";
+    const present = layout.present.isEmpty() ? take : layout.present + "(" + take + ")";
     return "(" + length + " == 0U ? " + layout.absence + " : " + present + ")";
 }
 
@@ -151,7 +151,7 @@ export function sliceAction(row: SliceAction, layout: Indexed, args: string[], s
         throw new Error("Unstable list projection");
     }
     if (layout.array) {
-        if (layout.viewItem.isEmpty) {
+        if (layout.viewItem.isEmpty()) {
             source = "global::System.MemoryExtensions.AsSpan(" + source + ")";
         } else {
             source = "new Slice<" + layout.viewItem + ">(" + source + ", (uint)" + source + ".Length)";
@@ -160,9 +160,9 @@ export function sliceAction(row: SliceAction, layout: Indexed, args: string[], s
     if (layout.fixed) {
         source += slicePart.same(row.action) ? ".ReadPart()" : ".Part()";
     }
-    if (args.count === 1) {
+    if (args.len() === 1) {
         return source + ".Part()";
     }
-    const end = args.count === 3 ? args[2] + ", " : "";
+    const end = args.len() === 3 ? args[2] + ", " : "";
     return source + ".Part(" + args[1] + ", " + end + site + ")";
 }

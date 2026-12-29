@@ -8,14 +8,14 @@ import type { CSharpProject } from "../src/project/emission";
 export function manifestText(project: CSharpProject, refs: References, program: string): string {
     let paths: string[] = [];
     for (const file of project.files) {
-        paths.add(quoted(file.path));
+        paths.push(quoted(file.path));
     }
     for (const name of project.runtime) {
-        paths.add(quoted("runtime/" + name));
+        paths.push(quoted("runtime/" + name));
     }
     let entries: string[] = [];
     for (const row of project.exports) {
-        entries.add(
+        entries.push(
             `{"instance":${quoted(row.instance)},"module":${quoted(row.module)},"name":${quoted(row.name)},"type":${quoted(row.owner)},"method":${quoted(row.method)},"waits":${row.waits},"fails":${row.fails}}`,
         );
     }
@@ -24,30 +24,30 @@ export function manifestText(project: CSharpProject, refs: References, program: 
         let aliases: string[] = [];
         let parts: string[] = [];
         for (const alias of type.aliases) {
-            aliases.add(
+            aliases.push(
                 `{"instance":${quoted(alias.root.instance)},"module":${quoted(alias.root.module)},"name":${quoted(alias.name)}}`,
             );
         }
         for (const part of type.parts) {
-            parts.add(quoted(part));
+            parts.push(quoted(part));
         }
         const source = type.source;
         const origin =
             source === null
                 ? "null"
                 : `{"instance":${quoted(type.instance)},"source":${quoted(source)},"start":${type.start}}`;
-        types.add(
+        types.push(
             `{"name":${quoted(type.name)},"type":${quoted(type.qualified)},"kind":${quoted(type.category)},"parts":${listed(parts)},"origin":${origin},"aliases":${listed(aliases)},"collided":${type.collided}}`,
         );
     }
     let packages: string[] = [];
     for (const item of refs.providers.identities) {
-        packages.add(`{"id":${quoted(item.key)},"digest":${quoted(item.value)}}`);
+        packages.push(`{"id":${quoted(item.key)},"digest":${quoted(item.value)}}`);
     }
     for (const module of refs.modules) {
         const id = assemblyInstance + "/" + module.module;
         const digest = content(module.content.toBytes());
-        packages.add(`{"id":${quoted(id)},"digest":${quoted(digest)}}`);
+        packages.push(`{"id":${quoted(id)},"digest":${quoted(digest)}}`);
     }
     const sdk = refs.providers.sdk;
     if (sdk === null) {
@@ -58,7 +58,7 @@ export function manifestText(project: CSharpProject, refs: References, program: 
   "target": "csharp",
   "program": ${quoted(program)},
   "profile": ${quoted(targetFramework)},
-  "start": ${entries.count === 0 ? quoted("generated/Start.cs") : "null"},
+  "start": ${entries.len() === 0 ? quoted("generated/Start.cs") : "null"},
   "host": ${host === null ? "null" : quoted(host)},
   "types": ${listed(types)},
   "exports": ${listed(entries)},

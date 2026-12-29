@@ -14,7 +14,7 @@ export function foreignAdapter(
     images: Map<uint32, string>,
 ): Adapter | null {
     const link = row.rules.effects.foreign;
-    if (link === null || !images.has(id)) {
+    if (link === null || !images.containsKey(id)) {
         return null;
     }
     const signature = row.signature;
@@ -43,7 +43,7 @@ export function foreignAdapter(
             }
             slot.extent = count;
         }
-        adapter.inputs.add(slot);
+        adapter.inputs.push(slot);
     }
     return move(adapter);
 }

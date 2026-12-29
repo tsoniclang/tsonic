@@ -8,22 +8,22 @@ export function rawSource(adapters: Adapter[], layouts: PlainRow[], compare: boo
     let roles = new Set<string>();
     for (const row of adapters) {
         if (row.access === "runtime") {
-            roles.add(row.name);
+            roles.insert(row.name);
         }
     }
     let methods: string[] = [];
-    if (roles.has("pointer.heapAllocate")) {
-        methods.add(
+    if (roles.contains("pointer.heapAllocate")) {
+        methods.push(
             "    public static nint Allocate(nuint bytes) => (nint)global::System.Runtime.InteropServices.NativeMemory.Alloc(bytes);",
         );
     }
-    if (roles.has("pointer.freeBlock")) {
-        methods.add(
+    if (roles.contains("pointer.freeBlock")) {
+        methods.push(
             "    public static void Free(nint address) => global::System.Runtime.InteropServices.NativeMemory.Free((void*)address);",
         );
     }
-    if (roles.has("pointer.copyPrefix")) {
-        methods.add(
+    if (roles.contains("pointer.copyPrefix")) {
+        methods.push(
             "    public static void Copy(nint source, nint target, nuint bytes) => global::System.Runtime.InteropServices.NativeMemory.Copy((void*)source, (void*)target, bytes);",
         );
     }
@@ -38,10 +38,10 @@ export function rawSource(adapters: Adapter[], layouts: PlainRow[], compare: boo
         }
     }
     if (read) {
-        methods.add("    public static T Load<T>(nint address) where T : unmanaged => *(T*)address;");
+        methods.push("    public static T Load<T>(nint address) where T : unmanaged => *(T*)address;");
     }
     if (write) {
-        methods.add(
+        methods.push(
             "    public static void Store<T>(nint address, T value) where T : unmanaged => *(T*)address = value;",
         );
     }
@@ -51,22 +51,25 @@ export function rawSource(adapters: Adapter[], layouts: PlainRow[], compare: boo
             native = true;
         }
     }
-    if (roles.has("pointer.address") && (compare || read || write || native || roles.has("pointer.copyPrefix"))) {
-        methods.add("    public static nint Address(global::System.Buffers.MemoryHandle pin) => (nint)pin.Pointer;");
+    if (
+        roles.contains("pointer.address") &&
+        (compare || read || write || native || roles.contains("pointer.copyPrefix"))
+    ) {
+        methods.push("    public static nint Address(global::System.Buffers.MemoryHandle pin) => (nint)pin.Pointer;");
     }
     for (const row of adapters) {
         if (row.access === "raw") {
-            methods.add(rawBridge(row));
+            methods.push(rawBridge(row));
         }
     }
-    if (roles.has("pointer.view") || roles.has("pointer.edit")) {
-        methods.add(rawRegion());
-        if (roles.has("pointer.address")) {
-            methods.add(rawOrigin());
-            methods.add(rawWindow());
+    if (roles.contains("pointer.view") || roles.contains("pointer.edit")) {
+        methods.push(rawRegion());
+        if (roles.contains("pointer.address")) {
+            methods.push(rawOrigin());
+            methods.push(rawWindow());
         }
     }
-    if (methods.count === 0) {
+    if (methods.len() === 0) {
         return "";
     }
     return "namespace Tsonic.Generated;\npublic static unsafe class RawStorage\n{\n" + methods.join("\n") + "\n}\n";
@@ -160,7 +163,7 @@ function rawWindow(): string {
 }
 
 function pin(lines: mut<string[]>, operand: string, index: uint32): void {
-    lines.add(`        using var pin${index} = ${operand}Pin();`);
+    lines.push(`        using var pin${index} = ${operand}Pin();`);
 }
 
 function location(operand: string, index: uint32): string {
@@ -168,44 +171,44 @@ function location(operand: string, index: uint32): string {
 }
 
 export function addressType(lines: mut<string[]>, access: Addressed, compare: boolean): void {
-    const views = access.elements.count !== 0;
+    const views = access.elements.len() !== 0;
     const pinType =
         access.origin === "Memory" ? "RawStorage.Origin?" : "global::System.Func<global::System.Buffers.MemoryHandle>?";
     const input = views ? `, ${pinType} pin = null` : "";
-    lines.add(`internal readonly struct RawAddress<T>(global::System.IntPtr address${input})`);
-    lines.add("{");
-    lines.add("    internal readonly global::System.IntPtr Address = address;");
+    lines.push(`internal readonly struct RawAddress<T>(global::System.IntPtr address${input})`);
+    lines.push("{");
+    lines.push("    internal readonly global::System.IntPtr Address = address;");
     if (views) {
-        lines.add(`    internal readonly ${pinType} Source = pin;`);
+        lines.push(`    internal readonly ${pinType} Source = pin;`);
         const acquire = access.origin === "Memory" ? "Pin" : "Invoke";
-        lines.add(`    internal global::System.Buffers.MemoryHandle Pin() => Source?.${acquire}() ?? default;`);
+        lines.push(`    internal global::System.Buffers.MemoryHandle Pin() => Source?.${acquire}() ?? default;`);
     }
     if (!views) {
-        lines.add("    internal bool Same(RawAddress<T> other) => Address == other.Address;");
+        lines.push("    internal bool Same(RawAddress<T> other) => Address == other.Address;");
     } else if (compare) {
-        lines.add("    internal bool Same(RawAddress<T> other)");
-        lines.add("    {");
+        lines.push("    internal bool Same(RawAddress<T> other)");
+        lines.push("    {");
         pin(lines, "", 0);
         pin(lines, "other.", 1);
-        lines.add(`        return ${location("", 0)} == ${location("other.", 1)};`);
-        lines.add("    }");
+        lines.push(`        return ${location("", 0)} == ${location("other.", 1)};`);
+        lines.push("    }");
     }
-    lines.add("}");
+    lines.push("}");
 }
 
 export function printPointer(lines: mut<string[]>, row: Adapter): void {
     if (row.name === "pointer.address") {
         if (row.pointerOrigin === "Memory") {
             const element = row.inputs[0].type.viewItem;
-            lines.add(`        return new(0, new RawStorage.Managed<${element}>(a0.Range()));`);
+            lines.push(`        return new(0, new RawStorage.Managed<${element}>(a0.Range()));`);
         } else {
-            lines.add("        return new(0, a0.Range().Pin);");
+            lines.push("        return new(0, a0.Range().Pin);");
         }
         return;
     }
-    const origin = !row.pointerOrigin.isEmpty ? ", a0.Source" : "";
+    const origin = !row.pointerOrigin.isEmpty() ? ", a0.Source" : "";
     if (row.name === "pointer.cast") {
-        lines.add(`        return new(a0.Address${origin});`);
+        lines.push(`        return new(a0.Address${origin});`);
         return;
     }
     const layout = `RawLayouts.L${row.values[0]}`;
@@ -214,39 +217,39 @@ export function printPointer(lines: mut<string[]>, row: Adapter): void {
         const at =
             row.name === "pointer.view" ? "a0.Address" : `checked(a0.Address + (nint)a1 * (nint)${layout}.Stride)`;
         const result = row.result.type;
-        lines.add(`        if (${count} == 0) return default;`);
-        lines.add(
+        lines.push(`        if (${count} == 0) return default;`);
+        lines.push(
             `        var range = RawStorage.View<${result.viewItem}>(${at}, checked((int)${count}), ${layout}.Stride, ${layout}.Alignment${origin});`,
         );
-        lines.add(`        return ${result.keyword}.Restore(range);`);
+        lines.push(`        return ${result.keyword}.Restore(range);`);
     } else if (row.name === "pointer.heapAllocate") {
-        lines.add("        if (a0 == 0) return default;");
-        lines.add(`        try { return new(RawStorage.Allocate(checked(a0 * ${layout}.Stride))); }`);
-        lines.add('        catch (global::System.OverflowException) { throw new Fault("Allocation size overflow"); }');
-        lines.add('        catch (global::System.OutOfMemoryException) { throw new Fault("Allocation failed"); }');
+        lines.push("        if (a0 == 0) return default;");
+        lines.push(`        try { return new(RawStorage.Allocate(checked(a0 * ${layout}.Stride))); }`);
+        lines.push('        catch (global::System.OverflowException) { throw new Fault("Allocation size overflow"); }');
+        lines.push('        catch (global::System.OutOfMemoryException) { throw new Fault("Allocation failed"); }');
     } else if (row.name === "pointer.freeBlock") {
-        lines.add("        if (a1 != 0) RawStorage.Free(a0.Address);");
+        lines.push("        if (a1 != 0) RawStorage.Free(a0.Address);");
     } else if (row.name === "pointer.copyPrefix") {
-        lines.add("        if (a2 == 0) return;");
-        if (!row.pointerOrigin.isEmpty) {
+        lines.push("        if (a2 == 0) return;");
+        if (!row.pointerOrigin.isEmpty()) {
             pin(lines, "a0.", 0);
             pin(lines, "a1.", 1);
         }
-        const source = !row.pointerOrigin.isEmpty ? location("a1.", 1) : "a1.Address";
-        const target = !row.pointerOrigin.isEmpty ? location("a0.", 0) : "a0.Address";
-        lines.add(`        RawStorage.Copy(${source}, ${target}, checked(a2 * ${layout}.Stride));`);
+        const source = !row.pointerOrigin.isEmpty() ? location("a1.", 1) : "a1.Address";
+        const target = !row.pointerOrigin.isEmpty() ? location("a0.", 0) : "a0.Address";
+        lines.push(`        RawStorage.Copy(${source}, ${target}, checked(a2 * ${layout}.Stride));`);
     } else if (row.name === "pointer.offset") {
-        lines.add("        if (a1 == 0) return a0;");
-        lines.add(`        return new(checked(a0.Address + (nint)a1 * (nint)${layout}.Stride)${origin});`);
+        lines.push("        if (a1 == 0) return a0;");
+        lines.push(`        return new(checked(a0.Address + (nint)a1 * (nint)${layout}.Stride)${origin});`);
     } else if (row.name === "pointer.read" || row.name === "pointer.write") {
-        if (!row.pointerOrigin.isEmpty) {
+        if (!row.pointerOrigin.isEmpty()) {
             pin(lines, "a0.", 0);
         }
-        const at = !row.pointerOrigin.isEmpty ? location("a0.", 0) : "a0.Address";
+        const at = !row.pointerOrigin.isEmpty() ? location("a0.", 0) : "a0.Address";
         if (row.name === "pointer.read") {
-            lines.add(`        return ${layout}.Read(${at});`);
+            lines.push(`        return ${layout}.Read(${at});`);
         } else {
-            lines.add(`        ${layout}.Write(${at}, a1);`);
+            lines.push(`        ${layout}.Write(${at}, a1);`);
         }
     } else {
         throw new Error("Missing pointer projection");
@@ -256,11 +259,11 @@ export function printPointer(lines: mut<string[]>, row: Adapter): void {
 function rawBridge(row: Adapter): string {
     let parameters: string[] = [];
     let inputs: string[] = [];
-    for (let i: uint32 = 0; i < row.inputs.count; i += 1) {
+    for (let i: uint32 = 0; i < row.inputs.len(); i += 1) {
         const value = row.inputs[i];
         const scalar = value.scalar.keyword;
-        parameters.add((value.conversion === "Pointer" ? "nint" : scalar) + ` a${i}`);
-        inputs.add(value.conversion === "Pointer" ? `(${scalar}*)a${i}` : `a${i}`);
+        parameters.push((value.conversion === "Pointer" ? "nint" : scalar) + ` a${i}`);
+        inputs.push(value.conversion === "Pointer" ? `(${scalar}*)a${i}` : `a${i}`);
     }
     const output = row.result.conversion === "Pointer" ? "nint" : row.result.scalar.keyword;
     const cast = row.result.conversion === "Pointer" ? "(nint)" : "";
@@ -271,27 +274,27 @@ export function printRawCall(lines: mut<string[]>, row: Adapter): void {
     let parameters: string[] = [];
     let inputs: string[] = [];
     let pins: string[] = [];
-    for (let i: uint32 = 0; i < row.inputs.count; i += 1) {
+    for (let i: uint32 = 0; i < row.inputs.len(); i += 1) {
         const value = row.inputs[i];
-        parameters.add(`${value.mode}${typeName(value.type)} a${i}`);
+        parameters.push(`${value.mode}${typeName(value.type)} a${i}`);
         const operand = `a${i}.`;
         if (value.conversion !== "Pointer") {
-            inputs.add(`a${i}`);
-        } else if (row.pointerOrigin.isEmpty) {
-            inputs.add(operand + "Address");
+            inputs.push(`a${i}`);
+        } else if (row.pointerOrigin.isEmpty()) {
+            inputs.push(operand + "Address");
         } else {
             pin(pins, operand, i);
-            inputs.add(location(operand, i));
+            inputs.push(location(operand, i));
         }
     }
     const output = typeName(row.result.type);
-    lines.add(`    private static ${output} N${row.id}(${parameters.join(", ")})`);
-    lines.add("    {");
+    lines.push(`    private static ${output} N${row.id}(${parameters.join(", ")})`);
+    lines.push("    {");
     for (const line of pins) {
-        lines.add(line);
+        lines.push(line);
     }
     const call = `RawStorage.Call${row.id}(${inputs.join(", ")})`;
     const expression = row.result.conversion === "Pointer" ? `new(${call})` : call;
-    lines.add("        " + (output === "void" ? "" : "return ") + expression + ";");
-    lines.add("    }");
+    lines.push("        " + (output === "void" ? "" : "return ") + expression + ";");
+    lines.push("    }");
 }

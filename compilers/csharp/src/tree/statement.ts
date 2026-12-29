@@ -11,7 +11,7 @@ export class Line implements ImplicitlyCopyable {
         this.column = column;
         this.operation = operation;
         this.hidden =
-            path.isEmpty ||
+            path.isEmpty() ||
             line > 16707565 ||
             path.contains('"') ||
             path.contains("\n") ||

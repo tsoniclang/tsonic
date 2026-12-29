@@ -8,7 +8,7 @@ import { parameter, methodItem, optional, variadic, Parameters } from "./signatu
 
 function objectInput(sig: Signature, omitted: uint32): boolean {
     let found = false;
-    for (let i: uint32 = 0; i < sig.inputs.count - omitted; i += 1) {
+    for (let i: uint32 = 0; i < sig.inputs.len() - omitted; i += 1) {
         const part: borrow<Type> = sig.inputs[i];
         if (part.name !== "System.Object" || part.reference) {
             continue;
@@ -42,17 +42,17 @@ export class Group {
                 this.items[old].reason = reason;
             }
             if (this.items[old].rank < item.rank) {
-                this.items.add(move(item));
+                this.items.push(move(item));
                 return;
             }
         }
-        this.keys.set(item.key, this.items.count);
-        this.items.add(move(item));
+        this.keys.set(item.key, this.items.len());
+        this.items.push(move(item));
     }
 
     defaultConstructor(this: mut<Group>, source: Assembly, path: string): void {
         for (const item of this.items) {
-            if (item.link.name === ".ctor" && item.forms.count === 0) {
+            if (item.link.name === ".ctor" && item.forms.len() === 0) {
                 return;
             }
         }
@@ -69,13 +69,13 @@ export class Group {
 
     select(this: mut<Group>): void {
         let kept: Item[] = [];
-        while (this.items.count > 0) {
-            const index = this.items.count - 1;
+        while (this.items.len() > 0) {
+            const index = this.items.len() - 1;
             const best = this.keys.get(this.items[index].key);
             const keep = best !== null && best === index;
             let item = this.items.pop();
             if (keep && item !== null) {
-                kept.add(move(item));
+                kept.push(move(item));
             }
         }
         this.items = move(kept);
@@ -86,7 +86,7 @@ export class Group {
         const name = source.doc.text(6, method, 3);
         try {
             const sig = new Signature(source.doc, method);
-            const count = optional(source, method, sig.inputs.count);
+            const count = optional(source, method, sig.inputs.len());
             const params = variadic(source, method, sig);
             for (let n: uint32 = 0; n <= count; n += 1) {
                 const ordinary = methodItem(scope, owner, method, sig, new Parameters(n, null));
@@ -113,13 +113,13 @@ export class Group {
             let row = new Omission(`${id}::${name}#${method}`, id, name, error.message);
             try {
                 const sig = new Signature(source.doc, method);
-                if (optional(source, method, sig.inputs.count) === 0 && !variadic(source, method, sig)) {
+                if (optional(source, method, sig.inputs.len()) === 0 && !variadic(source, method, sig)) {
                     row.forms = knownInputs(source, method, sig);
                 }
             } catch {
                 /* No reliable signature, keep a name-only omission. */
             }
-            this.omissions.add(move(row));
+            this.omissions.push(move(row));
         }
     }
 }
@@ -128,21 +128,21 @@ export class Group {
 // has no complete description. A hidden out parameter consumes no argument.
 function knownInputs(source: Assembly, method: uint32, sig: Signature): string[] {
     let forms: string[] = [];
-    for (let i: uint32 = 0; i < sig.inputs.count; i += 1) {
+    for (let i: uint32 = 0; i < sig.inputs.len(); i += 1) {
         const type: borrow<Type> = sig.inputs[i];
         const row = parameter(source.doc, method, i + 1);
         if (type.reference && row !== 0 && (source.doc.get(8, row, 0) & 3) === 2) {
             continue;
         }
         const name = scalar(type.name);
-        if (type.value && name.isEmpty && !type.name.startsWith("System.Nullable")) {
-            forms.add("#object");
+        if (type.value && name.isEmpty() && !type.name.startsWith("System.Nullable")) {
+            forms.push("#object");
         } else if (name === "string") {
-            forms.add("string | null");
-        } else if (!name.isEmpty) {
-            forms.add(name);
+            forms.push("string | null");
+        } else if (!name.isEmpty()) {
+            forms.push(name);
         } else {
-            forms.add("");
+            forms.push("");
         }
     }
     return move(forms);

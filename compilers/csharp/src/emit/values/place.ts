@@ -26,7 +26,7 @@ export function placeValue(shapes: Shapes, rows: Body, id: PlaceId): Reference |
         const step = rows.step(rows.at(place.steps, i));
         if (is<TargetStep>(step)) {
             if (value.address) {
-                value.fields.add(new Member("Value", null));
+                value.fields.push(new Member("Value", null));
                 value.address = false;
             }
             type = step.type;
@@ -37,12 +37,12 @@ export function placeValue(shapes: Shapes, rows: Body, id: PlaceId): Reference |
             if (armIndex === 0) {
                 // No payload exists for absence. A loan still needs a
                 // stable byte, including for a default UnionLoan.
-                value.fields.add(new Member(lent ? "absence" : "emptyArm", null));
+                value.fields.push(new Member(lent ? "absence" : "emptyArm", null));
             } else if (lent) {
-                value.fields.add(projection(armType(shapes, step.type)));
+                value.fields.push(projection(armType(shapes, step.type)));
             } else {
-                value.fields.add(new Member("Data", null));
-                value.fields.add(new Member("a", armIndex));
+                value.fields.push(new Member("Data", null));
+                value.fields.push(new Member("a", armIndex));
             }
             lent = false;
             type = step.type;
@@ -53,7 +53,7 @@ export function placeValue(shapes: Shapes, rows: Body, id: PlaceId): Reference |
             if (member === null) {
                 return null;
             }
-            value.fields.add(member);
+            value.fields.push(member);
             type = step.type;
             continue;
         }
@@ -69,9 +69,9 @@ export function placeValue(shapes: Shapes, rows: Body, id: PlaceId): Reference |
             return null;
         }
         if (identity(program, type)) {
-            value.fields.add(new Member("object", type.position));
+            value.fields.push(new Member("object", type.position));
         }
-        value.fields.add(fieldMember(type.position, step.position));
+        value.fields.push(fieldMember(type.position, step.position));
         const content = fieldAt(program, type, step.position).content;
         lent = loan(program, step.type, content.read());
         value.borrowed = carried(program, step.type, content.read()) && !content.owned();
@@ -126,9 +126,9 @@ function common(shapes: Shapes, rows: Body, step: SharedStep, lent: boolean, val
         if (lent) {
             member.armType = armType(shapes, row.member);
         }
-        value.fields.add(member);
+        value.fields.push(member);
     }
-    value.fields.add(new Member("selected", null));
+    value.fields.push(new Member("selected", null));
     return true;
 }
 
@@ -139,7 +139,7 @@ function indexed(shapes: Shapes, type: TypeId, step: ElementStep): Member | null
     }
     const sequence = sequenceType(shapes, type);
     if (sequence !== null) {
-        member.inline = !sequence.inlineStorage.isEmpty;
+        member.inline = !sequence.inlineStorage.isEmpty();
     }
     return member;
 }

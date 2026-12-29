@@ -234,8 +234,8 @@ export class Runtime {
         if (this.boundary) {
             this.text = true;
         }
-        this.pending = tree.steps.count !== 0;
-        this.policies = tree.policies.count !== 0;
+        this.pending = tree.steps.len() !== 0;
+        this.policies = tree.policies.len() !== 0;
         for (const item of tree.policies) {
             this.type(item.result);
         }
@@ -245,7 +245,7 @@ export class Runtime {
             this.operand(data.value);
         }
         for (const type of types) {
-            if (type.tags.count !== 0) {
+            if (type.tags.len() !== 0) {
                 this.addresses = true;
             }
             if (type.type.retained) {
@@ -256,7 +256,7 @@ export class Runtime {
             }
         }
         for (const method of tree.methods) {
-            if (method.kept.count !== 0) {
+            if (method.kept.len() !== 0) {
                 this.addresses = true;
             }
             if (method.fallible) {

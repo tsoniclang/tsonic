@@ -54,8 +54,8 @@ export function endpointPayload(program: Program, layout: Layout, row: External,
     if (socket === 0 || file === 0) {
         return false;
     }
-    adapter.values.add(socket);
-    adapter.values.add(file);
+    adapter.values.push(socket);
+    adapter.values.push(file);
     return true;
 }
 
@@ -78,7 +78,7 @@ export function endpointLinks(program: Program, layout: Layout, bindings: Link[]
         const row = program.external(binding.key);
         const key = row.rules.effects.runtime ?? "";
         if (key === "io.standard") {
-            standards.add(row.signature.result.position);
+            standards.insert(row.signature.result.position);
         }
         if (key === "io.adopt" && !samePayload(inputs, row.signature.result, firstInput(program, row))) {
             return new Refusal("CSHARP_LINK", "Endpoint adoption needs one closed resource type.", binding.site);
@@ -102,7 +102,7 @@ export function endpointLinks(program: Program, layout: Layout, bindings: Link[]
             return new Refusal("CSHARP_LINK", "The leased resource differs from the adopted resource.", binding.site);
         }
         if (
-            standards.has(owner.position) &&
+            standards.contains(owner.position) &&
             !tagged(program, result) &&
             nativeType(program, layout, result) !== fileType
         ) {

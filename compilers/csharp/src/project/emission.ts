@@ -106,7 +106,7 @@ export function emitProject(program: Program, options: CSharpOptions, selection:
     if (wordIssue !== null) {
         return refused(wordIssue);
     }
-    const space = "Tsonic.Exports." + (options.identity.isEmpty ? "Unnamed" : "Package" + encoded(options.identity));
+    const space = "Tsonic.Exports." + (options.identity.isEmpty() ? "Unnamed" : "Package" + encoded(options.identity));
     let exports: Publication[] | Refusal =
         selection.main === null && !options.internalOnly ? publications(shapes, selected.entries, space) : [];
     if (is<Refusal>(exports)) {
@@ -132,7 +132,7 @@ export function emitProject(program: Program, options: CSharpOptions, selection:
     if (inputs !== null) {
         return refused(inputs);
     }
-    if (types.count !== layout.structs.count) {
+    if (types.len() !== layout.structs.len()) {
         return refused(internal("late aggregate layout", null));
     }
     const invalid = retained(program, tree, types, exports);
@@ -150,10 +150,10 @@ export function emitProject(program: Program, options: CSharpOptions, selection:
     if (selection.main !== null && selected.failures.body(selection.main)) {
         used.faults = true;
     }
-    if (layout.hosted.count !== 0) {
+    if (layout.hosted.len() !== 0) {
         used.tasks = true;
     }
-    if (layout.widths.has(0)) {
+    if (layout.widths.contains(0)) {
         used.collections = true;
     }
     publicRuntime(exports, used);
@@ -168,22 +168,22 @@ export function emitProject(program: Program, options: CSharpOptions, selection:
     if (handles) {
         addHandles(project, exports);
     }
-    if (used.literals.count !== 0) {
-        project.files.add(new CSharpFile("generated/Data0.cs", textData(used.literals)));
+    if (used.literals.len() !== 0) {
+        project.files.push(new CSharpFile("generated/Data0.cs", textData(used.literals)));
     }
     if (used.managed || used.numbers || used.text || used.collections) {
-        project.files.add(messages());
+        project.files.push(messages());
     }
-    let symbols = new Symbols(tree, types, project.runtime.count !== 0);
+    let symbols = new Symbols(tree, types, project.runtime.len() !== 0);
     if (!storage(project, layout, types, tree, used.pointerIdentity)) {
         return refused(new Refusal("CSHARP_LINK", "No concrete C# Plain layout for this pointer element.", null));
     }
     if (selection.main !== null) {
-        project.files.add(startModule(symbols.method(selection.main), selected.failures.body(selection.main)));
+        project.files.push(startModule(symbols.method(selection.main), selected.failures.body(selection.main)));
     }
     const report = reportSource(selected.driver.host !== null, selected.driver.claim !== null);
-    if (!report.isEmpty) {
-        project.files.add(new CSharpFile("generated/Report.cs", report));
+    if (!report.isEmpty()) {
+        project.files.push(new CSharpFile("generated/Report.cs", report));
     }
     bridges(project, symbols, tree);
     const parts = printModule(symbols, tree, needsFault(used));
@@ -199,15 +199,15 @@ export function emitProject(program: Program, options: CSharpOptions, selection:
 
 function writeTypes(project: mut<CSharpProject>, layout: Layout, types: Struct[], compare: boolean): void {
     const loans = unionLoans(types);
-    if (!loans.isEmpty) {
-        project.files.add(new CSharpFile("generated/UnionLoans.cs", loans));
+    if (!loans.isEmpty()) {
+        project.files.push(new CSharpFile("generated/UnionLoans.cs", loans));
     }
-    if (!layout.rawAddress && types.count === 0 && layout.widths.count === 0) {
+    if (!layout.rawAddress && types.len() === 0 && layout.widths.len() === 0) {
         return;
     }
     const source = printTypes(types, layout.widths, layout.rawAddress, layout.shapes.table.addressed, compare);
-    const header = programScope(project.runtime.count !== 0);
-    project.files.add(new CSharpFile("generated/Types0.cs", header + source));
+    const header = programScope(project.runtime.len() !== 0);
+    project.files.push(new CSharpFile("generated/Types0.cs", header + source));
 }
 
 function storage(project: mut<CSharpProject>, layout: Layout, types: Struct[], tree: Tree, compare: boolean): boolean {
@@ -218,25 +218,25 @@ function storage(project: mut<CSharpProject>, layout: Layout, types: Struct[], t
     if (rows === null) {
         return false;
     }
-    if (rows.count === 0) {
+    if (rows.len() === 0) {
         return true;
     }
-    project.files.add(new CSharpFile("generated/RawLayouts.cs", plainSource(rows)));
+    project.files.push(new CSharpFile("generated/RawLayouts.cs", plainSource(rows)));
     const raw = rawSource(tree.adapters, rows, compare);
-    if (!raw.isEmpty) {
-        project.files.add(new CSharpFile("generated/RawStorage.cs", raw));
+    if (!raw.isEmpty()) {
+        project.files.push(new CSharpFile("generated/RawStorage.cs", raw));
     }
     return true;
 }
 
 function bridges(project: mut<CSharpProject>, symbols: Symbols, tree: Tree): void {
     const stubs = nativeSymbols(symbols, tree.methods);
-    if (!stubs.isEmpty) {
-        project.files.add(new CSharpFile("generated/NativeSymbols.cs", stubs));
+    if (!stubs.isEmpty()) {
+        project.files.push(new CSharpFile("generated/NativeSymbols.cs", stubs));
     }
     const imports = foreignCalls(tree.adapters);
-    if (!imports.isEmpty) {
-        project.files.add(new CSharpFile("generated/ForeignCalls.cs", imports));
+    if (!imports.isEmpty()) {
+        project.files.push(new CSharpFile("generated/ForeignCalls.cs", imports));
     }
 }
 
@@ -247,21 +247,21 @@ function publish(
     hosted: Set<uint32>,
     api: string,
 ): void {
-    if (hosted.count !== 0) {
+    if (hosted.len() !== 0) {
         project.host = space + ".Host";
-        project.runtime.add("async/Host.cs");
-        project.runtime.add("async/Publication.cs");
+        project.runtime.push("async/Host.cs");
+        project.runtime.push("async/Publication.cs");
     }
     let seen = new Set<string>();
     for (const item of exports) {
         for (const type of item.types) {
-            if (seen.add(type.name)) {
-                project.types.add(type.copy());
+            if (seen.insert(type.name)) {
+                project.types.push(type.copy());
             }
         }
-        project.exports.add(new Exported(item, space + "." + item.owner));
+        project.exports.push(new Exported(item, space + "." + item.owner));
     }
-    project.files.add(new CSharpFile("generated/Exports.cs", api));
+    project.files.push(new CSharpFile("generated/Exports.cs", api));
 }
 
 function publicRuntime(exports: Publication[], used: mut<Runtime>): void {
@@ -284,13 +284,13 @@ function preparePublications(exports: Publication[], layout: mut<Layout>, tree: 
         const output = publication.result.handleId;
         if (output !== null) {
             handles = true;
-            layout.policies.add(output);
+            layout.policies.insert(output);
         }
         for (const input of publication.inputs) {
             const handle = input.handleId;
             if (handle !== null) {
                 handles = true;
-                layout.policies.add(handle);
+                layout.policies.insert(handle);
             }
             const id = input.callback;
             if (id !== null) {
@@ -302,11 +302,11 @@ function preparePublications(exports: Publication[], layout: mut<Layout>, tree: 
 }
 
 function addHandles(project: mut<CSharpProject>, exports: Publication[]): void {
-    project.runtime.add("storage/Handles.cs");
+    project.runtime.push("storage/Handles.cs");
     for (const row of exports) {
         for (const type of row.types) {
             if (type.category === "reference") {
-                project.runtime.add("storage/ReferenceHandles.cs");
+                project.runtime.push("storage/ReferenceHandles.cs");
                 return;
             }
         }
@@ -326,7 +326,7 @@ function writeParts(program: Program, options: CSharpOptions, project: mut<CShar
         found = true;
     }
     for (const part of parts) {
-        if (part.lines.count === 0 && part.members.count === 0) {
+        if (part.lines.len() === 0 && part.members.len() === 0) {
             continue;
         }
         const source = part.source;
@@ -339,6 +339,6 @@ function writeParts(program: Program, options: CSharpOptions, project: mut<CShar
         if (part.index !== 0) {
             name += `_${part.index}`;
         }
-        project.files.add(new CSharpFile("generated/" + name + ".cs", part.text(project.runtime.count !== 0)));
+        project.files.push(new CSharpFile("generated/" + name + ".cs", part.text(project.runtime.len() !== 0)));
     }
 }

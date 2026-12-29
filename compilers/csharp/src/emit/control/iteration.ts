@@ -1,3 +1,4 @@
+import type { BodyList } from "@program/rows/body-list";
 import { bodyOfTarget, type Target } from "@core/operations/call";
 import type { InstanceKey } from "@core/storage/key";
 import { Id } from "@base/identity/id";
@@ -37,7 +38,7 @@ export function maker(plan: Plan, id: OperationId, target: Target, row: mut<Rout
     if (origin === null) {
         throw new Error("Missing traversal maker");
     }
-    const bodies = plan.shapes.selected.bodies;
+    const bodies: borrow<BodyList> = plan.shapes.selected.bodies;
     const body = is<Id<InstanceKey>>(origin) ? bodies.instance(origin) : bodies.closure(origin);
     const operation = plan.code.body.row(loop).operation;
     const request = plan.code.request(loop);
@@ -57,12 +58,12 @@ export function maker(plan: Plan, id: OperationId, target: Target, row: mut<Rout
 // A consumer is the remainder of this checked block. Both delivery
 // identities were recorded at construction, including protected requests.
 export function round(row: mut<Routine>, id: OperationId): void {
-    let site = row.makers.get(id.position);
-    if (site === null) {
+    if (!row.makers.containsKey(id.position)) {
         return;
     }
     const body = row.child();
-    site.body = body;
+    row.makers[id.position].body = body;
+    const site: Round = row.makers[id.position];
     row.add(site);
     row.enter(body);
 }
@@ -83,8 +84,8 @@ export function begin(plan: Plan, loop: OperationId, routine: mut<Routine>): voi
     }
     const offer = plan.frames.relay(routine.method, loop);
     if (offer !== null) {
-        routine.relays.add(id.position);
-        routine.relays.add(offer.position);
+        routine.relays.insert(id.position);
+        routine.relays.insert(offer.position);
     }
 }
 
@@ -103,11 +104,11 @@ function scalar(row: Routine, bound: Set<uint32>, value: Expression): boolean {
         return true;
     }
     if (is<Reference>(value)) {
-        if (value.constant || value.fields.count !== 0 || value.retain || value.take || value.arm !== null) {
+        if (value.constant || value.fields.len() !== 0 || value.retain || value.take || value.arm !== null) {
             return false;
         }
         const slot = row.slots[value.slot];
-        return slot.type.scalar && !slot.captured && (slot.mode === "" || bound.has(value.slot));
+        return slot.type.scalar && !slot.captured && (slot.mode === "" || bound.contains(value.slot));
     }
     if (is<Binary>(value)) {
         return (
@@ -150,10 +151,10 @@ function local(row: Routine, bound: mut<Set<uint32>>, body: uint32): boolean {
             return false;
         }
         if (item.bind) {
-            if (!row.atBinding.has(item.target.slot)) {
+            if (!row.atBinding.contains(item.target.slot)) {
                 return false;
             }
-            bound.add(item.target.slot);
+            bound.insert(item.target.slot);
         }
         if (!scalar(row, bound, item.target)) {
             return false;
@@ -167,12 +168,12 @@ function consumer(row: Routine, loop: While, relays: Set<uint32>): uint32 | null
         return null;
     }
     const body: borrow<Block> = row.blocks[loop.body];
-    if (body.nodes.count === 0) {
+    if (body.nodes.len() === 0) {
         return null;
     }
-    const index = body.nodes[body.nodes.count - 1];
+    const index = body.nodes[body.nodes.len() - 1];
     const site: borrow<Statement> = row.nodes[index];
-    if (!is<Round>(site) || site.loop !== loop.mark || !relays.has(site.maker)) {
+    if (!is<Round>(site) || site.loop !== loop.mark || !relays.contains(site.maker)) {
         return null;
     }
     const request: borrow<Statement> = row.nodes[site.request];
@@ -185,10 +186,10 @@ function consumer(row: Routine, loop: While, relays: Set<uint32>): uint32 | null
 }
 
 function consume(row: mut<Routine>, relays: Set<uint32>): void {
-    if (row.makers.count === 0) {
+    if (row.makers.len() === 0) {
         return;
     }
-    for (let i: uint32 = 0; i < row.nodes.count; i += 1) {
+    for (let i: uint32 = 0; i < row.nodes.len(); i += 1) {
         const loop: borrow<Statement> = row.nodes[i];
         if (!is<While>(loop)) {
             continue;
@@ -222,14 +223,14 @@ function mark(item: mut<Statement>): void {
 export function consumers(tree: mut<Tree>): void {
     let relays = new Set<uint32>();
     for (const row of tree.methods) {
-        if (row.iterator && row.relays.count !== 0) {
-            relays.add(row.method);
+        if (row.iterator && row.relays.len() !== 0) {
+            relays.insert(row.method);
         }
     }
-    if (relays.count === 0) {
+    if (relays.len() === 0) {
         return;
     }
-    for (let i: uint32 = 0; i < tree.methods.count; i += 1) {
+    for (let i: uint32 = 0; i < tree.methods.len(); i += 1) {
         consume(tree.methods[i], relays);
     }
 }

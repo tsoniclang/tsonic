@@ -23,18 +23,18 @@ export function executorInputs(
     if (type === null) {
         return internal("selected executor type", null);
     }
-    for (let i: uint32 = 0; i < tree.methods.count; i += 1) {
+    for (let i: uint32 = 0; i < tree.methods.len(); i += 1) {
         if (selected.needsExecutor(tree.methods[i].method)) {
             tree.methods[i].executor = type.keyword;
         }
     }
-    for (let i: uint32 = 0; i < tree.adapters.count; i += 1) {
+    for (let i: uint32 = 0; i < tree.adapters.len(); i += 1) {
         const key = new Id<ExternalKey>(tree.adapters[i].id);
         if (program.external(key).rules.effects.needsExecutor) {
             tree.adapters[i].executor = type.keyword;
         }
     }
-    for (let i: uint32 = 0; i < tree.dispatches.count; i += 1) {
+    for (let i: uint32 = 0; i < tree.dispatches.len(); i += 1) {
         const callable = new Id<TypeRow>(tree.dispatches[i].id);
         const slot = tree.dispatches[i].slot;
         const needed =

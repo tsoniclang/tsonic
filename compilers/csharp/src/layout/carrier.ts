@@ -21,7 +21,7 @@ export class Element implements ImplicitlyCopyable {
 }
 
 export function carrierType(row: Carrier, element: Element): string {
-    if (!row.element.same(element.id) || element.spelling.isEmpty) {
+    if (!row.element.same(element.id) || element.spelling.isEmpty()) {
         throw new Error("Missing closed carrier element");
     }
     const suffix = "<" + element.spelling + ">";

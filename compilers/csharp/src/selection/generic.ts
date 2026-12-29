@@ -46,7 +46,7 @@ export class Arguments {
     }
 
     method(name: string): string {
-        return this.types.count === 0 ? name : `${name}<${this.types.join(", ")}>`;
+        return this.types.len() === 0 ? name : `${name}<${this.types.join(", ")}>`;
     }
 }
 
@@ -60,25 +60,25 @@ export function argumentsOf(program: Program, layout: mut<Layout>, row: External
             if (!value.kind.same(kindUInt32)) {
                 return null;
             }
-            args.values.add(value.bits.word3);
+            args.values.push(value.bits.word3);
         } else {
             if (program.types.kind(id).same(kindCallable)) {
                 const name = delegateName(program, id);
                 if (name === null) {
                     return null;
                 }
-                args.types.add(name);
+                args.types.push(name);
                 continue;
             }
             if (program.types.kind(id).same(kindString) && row.application.owner === null) {
-                args.types.add("string");
+                args.types.push("string");
                 continue;
             }
             const part = unmanaged(program, layout, id);
             if (part === null) {
                 return null;
             }
-            args.types.add(part.keyword);
+            args.types.push(part.keyword);
         }
     }
     return move(args);
@@ -96,8 +96,8 @@ export function arrayArguments(shapes: Shapes, row: External, element: TypeId | 
         }
         const array = sequenceType(shapes, type);
         if (array !== null) {
-            args.types.add(
-                array.inlineStorage.isEmpty ? `global::System.Memory<${array.viewItem}>` : array.inlineStorage,
+            args.types.push(
+                array.inlineStorage.isEmpty() ? `global::System.Memory<${array.viewItem}>` : array.inlineStorage,
             );
         }
     }
@@ -113,7 +113,7 @@ export function range(program: Program, layout: mut<Layout>, id: TypeId): Transp
     if (item === null || type === null) {
         return null;
     }
-    if (!type.inlineStorage.isEmpty) {
+    if (!type.inlineStorage.isEmpty()) {
         return inlineArray(type, item);
     }
     let result = new Transport(type, item, 0, `global::System.Memory<${item.keyword}>`);
@@ -152,7 +152,7 @@ export function bufferResult(program: Program, layout: mut<Layout>, id: TypeId):
     if (scalar === null || block === null || block.policy !== null) {
         return null;
     }
-    if (!block.inlineStorage.isEmpty) {
+    if (!block.inlineStorage.isEmpty()) {
         return inlineArray(block, scalar);
     }
     let result = new Transport(block, scalar, 0, scalar.keyword + "[]");

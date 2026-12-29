@@ -64,9 +64,9 @@ export function rawAdapter(
         link.instance ||
         link.access !== "method" ||
         link.omitted !== 0 ||
-        link.fixed.count !== 0 ||
-        link.outputs.count !== 0 ||
-        sig.inputs.count !== link.forms.count
+        link.fixed.len() !== 0 ||
+        link.outputs.len() !== 0 ||
+        sig.inputs.count !== link.forms.len()
     ) {
         return null;
     }
@@ -100,15 +100,15 @@ export function rawAdapter(
         if (slot === null || input.content.mutable()) {
             return null;
         }
-        if (slot.conversion === "Pointer" && result.conversion === "Pointer" && !adapter.pointerOrigin.isEmpty) {
+        if (slot.conversion === "Pointer" && result.conversion === "Pointer" && !adapter.pointerOrigin.isEmpty()) {
             return null;
         }
         let value = slot;
         if (input.content.read()) {
             value.mode = "in ";
         }
-        types.add(value.native);
-        adapter.inputs.add(value);
+        types.push(value.native);
+        adapter.inputs.push(value);
     }
     if (signature !== "0/0(" + types.join(",") + "):" + result.native) {
         return null;

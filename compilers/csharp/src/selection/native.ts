@@ -147,10 +147,10 @@ export function plainAdapter(
         }
     }
     if (width !== null) {
-        adapter.values.add(width);
+        adapter.values.push(width);
     }
     for (const value of args.values) {
-        adapter.values.add(value);
+        adapter.values.push(value);
     }
     adapter.access = method ? "instance" : link.access;
     return inputs(program, layout, row, adapter, link.serialCallbacks) ? move(adapter) : null;
@@ -244,7 +244,7 @@ function inputs(program: Program, layout: mut<Layout>, row: External, adapter: m
             } else if (
                 field.conversion === "Arrays" &&
                 field.type.block &&
-                field.type.inlineStorage.isEmpty &&
+                field.type.inlineStorage.isEmpty() &&
                 program.types.kind(input.type).same(kindList) &&
                 program.types.kind(program.types.argument(input.type, 0)).same(kindUInt8) &&
                 localLoan(program, row, i)
@@ -252,7 +252,7 @@ function inputs(program: Program, layout: mut<Layout>, row: External, adapter: m
                 field.conversion = "ByteInput";
             }
         }
-        adapter.inputs.add(field);
+        adapter.inputs.push(field);
     }
     return true;
 }
@@ -299,10 +299,10 @@ function tupleField(
         if (child === null || (input && child.scalar.keyword === "global::Tsonic.Runtime.Foreign")) {
             return null;
         }
-        fields.add(child);
+        fields.push(child);
     }
-    tuple.product = adapter.products.count;
-    adapter.products.add(move(fields));
+    tuple.product = adapter.products.len();
+    adapter.products.push(move(fields));
     return tuple;
 }
 
@@ -323,7 +323,7 @@ function valueFields(program: Program, layout: mut<Layout>, row: External, adapt
         if (part === null) {
             return false;
         }
-        adapter.outputs.add(new OutputSlot(part, i + 1, i, true));
+        adapter.outputs.push(new OutputSlot(part, i + 1, i, true));
     }
     return true;
 }

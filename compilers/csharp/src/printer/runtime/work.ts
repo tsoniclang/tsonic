@@ -6,57 +6,57 @@ import { typeName, type Symbols } from "../types.js";
 // A push always ends that action. Advance before it can grow the buffer.
 export function work(symbols: Symbols, lines: mut<string[]>, row: Routine, environment: boolean): void {
     const action = environment ? `partial struct E${row.method}` : `readonly struct S${row.method}`;
-    lines.add(`    private ${action} : global::Tsonic.Runtime.PendingAction`);
-    lines.add("    {");
-    lines.add("    public static void Step(ref global::Tsonic.Runtime.Pending pending)");
-    lines.add("    {");
+    lines.push(`    private ${action} : global::Tsonic.Runtime.PendingAction`);
+    lines.push("    {");
+    lines.push("    public static void Step(ref global::Tsonic.Runtime.Pending pending)");
+    lines.push("    {");
     body(symbols, lines, row);
-    lines.add("    }");
-    lines.add("    }");
+    lines.push("    }");
+    lines.push("    }");
 }
 
 function body(symbols: Symbols, lines: mut<string[]>, row: Routine): void {
-    lines.add(`        ref var v0 = ref pending.Data<${typeName(row.result)}>();`);
+    lines.push(`        ref var v0 = ref pending.Data<${typeName(row.result)}>();`);
     if (row.consumesEnvironment) {
-        lines.add("        if (v0.entered) { pending.Pop(); return; }");
+        lines.push("        if (v0.entered) { pending.Pop(); return; }");
     }
     const element = row.element;
     const action = row.elementBinding ? "global::Tsonic.Runtime.Binding" : `S${element ?? 0}`;
     if (element !== null) {
-        lines.add(`        if (v0.Count() != 0) Work<${action}>.Push(ref pending, ref v0.DetachLast());`);
-        lines.add("        else { v0.End(); pending.Pop(); }");
+        lines.push(`        if (v0.Count() != 0) Work<${action}>.Push(ref pending, ref v0.DetachLast());`);
+        lines.push("        else { v0.End(); pending.Pop(); }");
         return;
     }
     if (row.collecting) {
-        lines.add("        ref var releaseError = ref pending.Error;");
+        lines.push("        ref var releaseError = ref pending.Error;");
     }
-    lines.add("        switch (pending.Advance())");
-    lines.add("        {");
+    lines.push("        switch (pending.Advance())");
+    lines.push("        {");
     control(symbols, lines, row, "                ", true);
-    lines.add("            default: pending.Pop(); break;");
-    lines.add("        }");
+    lines.push("            default: pending.Pop(); break;");
+    lines.push("        }");
 }
 
 // The same plan releases a list element, map value or final shared payload.
 export function policy(symbols: Symbols, lines: mut<string[]>, row: Routine): void {
     const type = typeName(row.result);
-    lines.add(`    internal readonly struct R${row.method} : Items<${type}>`);
-    lines.add("    {");
-    lines.add("        public static bool Releases => true;");
+    lines.push(`    internal readonly struct R${row.method} : Items<${type}>`);
+    lines.push("    {");
+    lines.push("        public static bool Releases => true;");
     if (row.result.copyMethod()) {
         const copy = row.result.storage() ? "value.Copy()" : "value";
-        lines.add(`        public static ${type} Copy(${type} value) => ${copy};`);
+        lines.push(`        public static ${type} Copy(${type} value) => ${copy};`);
     }
-    lines.add(`        public static void End(ref ${type} v0)`);
-    lines.add("        {");
+    lines.push(`        public static void End(ref ${type} v0)`);
+    lines.push("        {");
     if (row.collecting) {
-        lines.add("            global::Tsonic.Runtime.Fault? releaseError = null;");
+        lines.push("            global::Tsonic.Runtime.Fault? releaseError = null;");
     }
     control(symbols, lines, row, "            ", false);
-    lines.add("            v0 = default;");
+    lines.push("            v0 = default;");
     if (row.collecting) {
-        lines.add("            if (releaseError != null) throw releaseError;");
+        lines.push("            if (releaseError != null) throw releaseError;");
     }
-    lines.add("        }");
-    lines.add("    }");
+    lines.push("        }");
+    lines.push("    }");
 }

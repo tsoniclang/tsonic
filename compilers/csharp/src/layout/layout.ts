@@ -85,13 +85,13 @@ export class Layout {
             if (!blockKind(kind)) {
                 return false;
             }
-            this.containers.add(type.position);
+            this.containers.insert(type.position);
         }
         return true;
     }
 
     select(this: mut<Layout>, program: Program, type: TypeId): Type | null {
-        if (this.done.has(type.position)) {
+        if (this.done.contains(type.position)) {
             return aggregateType(this.shapes, type);
         }
         if (!this.container(program, type)) {
@@ -112,12 +112,12 @@ export class Layout {
         }
         const sequence = sequenceType(this.shapes, type);
         if (sequence !== null) {
-            if (!sequence.inlineStorage.isEmpty) {
+            if (!sequence.inlineStorage.isEmpty()) {
                 const count = program.types.size(program.types.extent(type));
                 if (count === null) {
                     return null;
                 }
-                this.widths.add(count);
+                this.widths.insert(count);
             }
             if (!this.element(program, sequence, program.types.argument(type, 0))) {
                 return null;
@@ -135,10 +135,10 @@ export class Layout {
         if (!union && !ownStruct(program, type)) {
             return null;
         }
-        if (this.active.has(type.position)) {
+        if (this.active.contains(type.position)) {
             return recursive ? aggregateType(this.shapes, type) : null;
         }
-        this.active.add(type.position);
+        this.active.insert(type.position);
         if (union) {
             for (let i: uint32 = 0; i < program.types.memberCount(type); i += 1) {
                 const arm = program.types.member(type, i);
@@ -151,8 +151,8 @@ export class Layout {
             return null;
         }
         this.active.remove(type.position);
-        this.done.add(type.position);
-        this.structs.add(type);
+        this.done.insert(type.position);
+        this.structs.push(type);
         return aggregateType(this.shapes, type);
     }
 
@@ -182,7 +182,7 @@ export class Layout {
                 return null;
             }
             if (!wide(this.shapes, type)) {
-                this.widths.add(width);
+                this.widths.insert(width);
             }
         }
         return handle;
@@ -200,14 +200,14 @@ export class Layout {
     }
 
     private element(this: mut<Layout>, program: Program, container: Type, type: TypeId): boolean {
-        if (!this.active.has(type.position) && this.select(program, type) === null) {
+        if (!this.active.contains(type.position) && this.select(program, type) === null) {
             return false;
         }
         const policy = container.policy;
         if (policy === null) {
             return true;
         }
-        this.policies.add(policy);
+        this.policies.insert(policy);
         return true;
     }
 
@@ -217,7 +217,7 @@ export class Layout {
             const field: Field = fieldAt(program, type, i);
             // The address cell has fixed size. Its target may mention
             // this same aggregate through a loan and a list header.
-            if (!field.content.owned() && this.active.has(field.type.position)) {
+            if (!field.content.owned() && this.active.contains(field.type.position)) {
                 continue;
             }
             const part = this.select(program, field.type);

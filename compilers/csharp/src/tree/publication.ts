@@ -97,10 +97,10 @@ export class PublicType {
         row.instance = this.instance;
         row.start = this.start;
         for (const part of this.parts) {
-            row.parts.add(part);
+            row.parts.push(part);
         }
         for (const alias of this.aliases) {
-            row.aliases.add(alias);
+            row.aliases.push(alias);
         }
         return move(row);
     }

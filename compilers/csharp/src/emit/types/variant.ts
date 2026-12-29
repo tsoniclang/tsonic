@@ -14,9 +14,9 @@ export function variant(program: Program, layout: Layout, type: TypeId): Struct 
         if (armIndex === 0) {
             continue;
         }
-        result.tags.add(armIndex);
+        result.tags.push(armIndex);
         let field = armType(layout.shapes, arm);
-        result.fields.add(field);
+        result.fields.push(field);
     }
     return move(result);
 }

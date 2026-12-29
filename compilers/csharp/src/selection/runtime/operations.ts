@@ -42,9 +42,9 @@ function resume(program: Program, layout: mut<Layout>, register: TypeId, row: mu
     let call = action(callback.position, `global::System.Action<${type.keyword}>`);
     let slot = new Transport(type, type, 0, type.keyword);
     slot.conversion = "Descriptor";
-    call.inputs.add(slot);
-    row.values.add(armTag(program, error));
-    row.delegates.add(move(call));
+    call.inputs.push(slot);
+    row.values.push(armTag(program, error));
+    row.delegates.push(move(call));
     return true;
 }
 
@@ -121,11 +121,11 @@ export function runtimeAdapter(program: Program, layout: mut<Layout>, row: Exter
         if (roleTaskSuspend.same(key) && i === 0 && !resume(program, layout, input.type, adapter)) {
             return null;
         }
-        adapter.inputs.add(slot);
+        adapter.inputs.push(slot);
     }
     if (pointer(key) && !rolePointerCast.same(key)) {
         const address = program.input(program.at(signature.inputs, 0)).type;
-        adapter.values.add(program.types.argument(address, 0).position);
+        adapter.values.push(program.types.argument(address, 0).position);
     }
     if (roleFailureHost.same(key)) {
         const kind = program.input(program.at(signature.inputs, 0)).type;

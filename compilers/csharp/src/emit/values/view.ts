@@ -15,7 +15,7 @@ export function view(plan: Plan, id: OperationId, row: InterfaceBuild, routine: 
         return false;
     }
     let value = new View(row.delivery.position, source, row.access.owned(), type, delivery.concrete.position);
-    if (!type.view && plan.localCells.has(id.position)) {
+    if (!type.view && plan.localCells.contains(id.position)) {
         value.local = id.position;
         routine.cells.set(id.position, new Type("Frame"));
     }

@@ -95,7 +95,7 @@ function storage(row: Storage, site: MachineSite, args: string[]): string {
         }
         return "ref " + block + ".Element(" + args[1] + ")";
     }
-    if (storageEnd.same(action) && !site.end.isEmpty) {
+    if (storageEnd.same(action) && !site.end.isEmpty()) {
         return block + ".End(" + args[1] + ", " + site.end + ")";
     }
     if (storageTake.same(action) || storageEnd.same(action)) {
@@ -142,7 +142,7 @@ export function carrierEnd(site: MachineSite, receiver: string): string {
     if (carrierBlock.same(carrier.kind)) {
         return site.instrument ? receiver + ".Free()" : "";
     }
-    if (!carrierUnsafeCell.same(carrier.kind) || site.end.isEmpty) {
+    if (!carrierUnsafeCell.same(carrier.kind) || site.end.isEmpty()) {
         return "";
     }
     return receiver + ".Retire(" + site.end + ")";
@@ -198,7 +198,7 @@ export function machineCall(target: MachineTarget, site: MachineSite, args: stri
     if (view === null || view.same(target.type)) {
         return old;
     }
-    if (site.project.isEmpty) {
+    if (site.project.isEmpty()) {
         throw new Error("Missing narrowed result projection");
     }
     return site.project + "(" + old + ")";

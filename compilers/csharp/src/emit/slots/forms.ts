@@ -42,14 +42,14 @@ function direct(value: Expression): boolean {
         value.materialize === null &&
         !value.address &&
         !value.descriptor &&
-        value.fields.count === 0
+        value.fields.len() === 0
     );
 }
 
 // Count statements in execution blocks, including duplicated return tails.
 // Synthetic references such as scan positions and received values also write.
 function counts(row: Routine): Uint32Vector {
-    let seen = zeros(row.slots.count);
+    let seen = zeros(row.slots.len());
     for (const block of row.blocks) {
         for (const index of block.nodes) {
             const item: borrow<Statement> = row.nodes[index];
@@ -77,13 +77,13 @@ function counts(row: Routine): Uint32Vector {
 function plain(row: Routine, id: uint32): boolean {
     const slot = row.slots[id];
     return (
-        slot.mode.isEmpty &&
+        slot.mode.isEmpty() &&
         !slot.captured &&
-        !row.kept.has(id) &&
-        !row.nativeSlots.has(id) &&
-        !row.omitted.has(id) &&
-        !row.lent.has(id) &&
-        (slot.type.scalar || !slot.optional.isEmpty)
+        !row.kept.contains(id) &&
+        !row.nativeSlots.contains(id) &&
+        !row.omitted.contains(id) &&
+        !row.lent.contains(id) &&
+        (slot.type.scalar || !slot.optional.isEmpty())
     );
 }
 
@@ -96,7 +96,7 @@ function eligible(row: Routine, item: Assign): boolean {
         target !== null &&
         direct(target) &&
         plain(row, target.slot) &&
-        !row.sourceNames.has(target.slot)
+        !row.sourceNames.containsKey(target.slot)
     );
 }
 
@@ -146,16 +146,16 @@ function consumes(item: Statement, slot: uint32): boolean {
     if (is<Cast | Negated>(value)) {
         return is<Reference>(value.value) && value.value.slot === slot && direct(value.value);
     }
-    if (is<Aggregate>(value) && value.armIndex !== null && value.items.count === 1) {
+    if (is<Aggregate>(value) && value.armIndex !== null && value.items.len() === 1) {
         const only: borrow<Operand> = value.items[0];
         return is<Reference>(only) && only.slot === slot && direct(only);
     }
     if (!is<Invoke>(value) || value.callee !== null || value.native || !value.direct || value.slot !== null) {
         return false;
     }
-    for (let i: uint32 = 0; i < value.arguments.count; i += 1) {
+    for (let i: uint32 = 0; i < value.arguments.len(); i += 1) {
         const arg: borrow<Operand> = value.arguments[i];
-        if (!value.modes[i].isEmpty || !scalarOperand(arg)) {
+        if (!value.modes[i].isEmpty() || !scalarOperand(arg)) {
             return false;
         }
     }
@@ -206,8 +206,8 @@ function fold(row: mut<Routine>, hits: Uint32Vector, left: uint32, right: uint32
         if (is<If>(test)) {
             test.predicate = left;
         }
-        row.omitted.add(id);
-        skip.add(left);
+        row.omitted.insert(id);
+        skip.insert(left);
         return;
     }
     const into = transfer(row, id, next);
@@ -216,16 +216,16 @@ function fold(row: mut<Routine>, hits: Uint32Vector, left: uint32, right: uint32
         if (is<Assign>(step)) {
             step.target = new Reference(into);
         }
-        row.omitted.add(id);
-        skip.add(right);
+        row.omitted.insert(id);
+        skip.insert(right);
         return;
     }
     const source = alias(row, first, next);
     if (source !== null) {
         const root = row.aliases.get(source) ?? source;
         row.aliases.set(id, root);
-        row.omitted.add(id);
-        skip.add(left);
+        row.omitted.insert(id);
+        skip.insert(left);
     }
 }
 
@@ -251,30 +251,30 @@ function silentDescriptor(row: Routine, hits: Uint32Vector, item: Assign): boole
         variable.type.borrowed &&
         variable.type.keyword === "global::Tsonic.Runtime.Binding" &&
         !variable.captured &&
-        !row.kept.has(slot) &&
-        !row.nativeSlots.has(slot) &&
-        !row.sourceNames.has(slot)
+        !row.kept.contains(slot) &&
+        !row.nativeSlots.contains(slot) &&
+        !row.sourceNames.containsKey(slot)
     );
 }
 
 function sequence(row: mut<Routine>, hits: Uint32Vector, block: uint32, skip: mut<Set<uint32>>): void {
     let previous: uint32 | null = null;
-    for (let i: uint32 = 0; i < row.blocks[block].nodes.count; i += 1) {
+    for (let i: uint32 = 0; i < row.blocks[block].nodes.len(); i += 1) {
         const index = row.blocks[block].nodes[i];
-        if (is<Line>(row.nodes[index]) || skip.has(index)) {
+        if (is<Line>(row.nodes[index]) || skip.contains(index)) {
             continue;
         }
         const item: borrow<Statement> = row.nodes[index];
         if (is<Assign>(item) && item.target !== null && silentDescriptor(row, hits, item)) {
             const id = item.target.slot;
-            row.omitted.add(id);
-            skip.add(index);
+            row.omitted.insert(id);
+            skip.insert(index);
             continue;
         }
         if (previous !== null) {
             fold(row, hits, previous, index, skip);
         }
-        if (!skip.has(index)) {
+        if (!skip.contains(index)) {
             previous = index;
         }
     }
@@ -286,8 +286,8 @@ function actions(row: Routine, block: uint32): uint32[] {
         if (is<Line>(row.nodes[index])) {
             continue;
         }
-        actions.add(index);
-        if (actions.count === 3) {
+        actions.push(index);
+        if (actions.len() === 3) {
             break;
         }
     }
@@ -297,11 +297,11 @@ function actions(row: Routine, block: uint32): uint32[] {
 // Moving a header over a label would restart the counter. Keep that
 // loop in its original form, as well as any nontrivial exhausted edge.
 function counter(row: Routine, begin: BeginScan, loop: Loop, skip: mut<Set<uint32>>): Scan | null {
-    if (!begin.bounded || loop.after || loop.test !== null || row.crossings.has(`L${loop.mark}_test`)) {
+    if (!begin.bounded || loop.after || loop.test !== null || row.crossings.contains(`L${loop.mark}_test`)) {
         return null;
     }
     const body = actions(row, loop.body);
-    if (body.count < 2) {
+    if (body.len() < 2) {
         return null;
     }
     const scan: borrow<Statement> = row.nodes[body[0]];
@@ -321,17 +321,17 @@ function counter(row: Routine, begin: BeginScan, loop: Loop, skip: mut<Set<uint3
         return null;
     }
     const done = actions(row, test.yes);
-    if (done.count !== 1 || !is<Break>(row.nodes[done[0]])) {
+    if (done.len() !== 1 || !is<Break>(row.nodes[done[0]])) {
         return null;
     }
-    skip.add(body[0]);
-    skip.add(body[1]);
+    skip.insert(body[0]);
+    skip.insert(body[1]);
     return scan;
 }
 
 function scans(row: mut<Routine>, block: uint32, skip: mut<Set<uint32>>): void {
     let start: uint32 | null = null;
-    for (let i: uint32 = 0; i < row.blocks[block].nodes.count; i += 1) {
+    for (let i: uint32 = 0; i < row.blocks[block].nodes.len(); i += 1) {
         const index = row.blocks[block].nodes[i];
         const item: borrow<Statement> = row.nodes[index];
         if (is<Line>(item)) {
@@ -343,7 +343,7 @@ function scans(row: mut<Routine>, block: uint32, skip: mut<Set<uint32>>): void {
             if (is<BeginScan>(begin)) {
                 const scan = counter(row, begin, item, skip);
                 if (scan !== null) {
-                    skip.add(start);
+                    skip.insert(start);
                     let loop: mut<Statement> = row.nodes[index];
                     if (is<Loop>(loop)) {
                         loop.counter = scan;
@@ -359,13 +359,13 @@ function simplify(row: mut<Routine>): void {
     const suspended = row.outcome !== null && !row.inlineBody;
     const hits = counts(row);
     let skip = new Set<uint32>();
-    for (let block: uint32 = 0; block < row.blocks.count; block += 1) {
+    for (let block: uint32 = 0; block < row.blocks.len(); block += 1) {
         scans(row, block, skip);
         if (!suspended) {
             sequence(row, hits, block, skip);
         }
     }
-    if (skip.count !== 0) {
+    if (skip.len() !== 0) {
         compact(row, skip);
     }
     if (suspended) {
@@ -376,14 +376,14 @@ function simplify(row: mut<Routine>): void {
 }
 
 function compact(row: mut<Routine>, skip: Set<uint32>): void {
-    for (let block: uint32 = 0; block < row.blocks.count; block += 1) {
+    for (let block: uint32 = 0; block < row.blocks.len(); block += 1) {
         let kept: uint32[] = [];
         let work = false;
         for (const id of row.blocks[block].nodes) {
-            if (skip.has(id)) {
+            if (skip.contains(id)) {
                 continue;
             }
-            kept.add(id);
+            kept.push(id);
             if (!is<Line>(row.nodes[id])) {
                 work = true;
             }
@@ -398,9 +398,9 @@ function compact(row: mut<Routine>, skip: Set<uint32>): void {
 // instruction that still runs. Only direct value reads are movable.
 function operands(row: mut<Routine>, hits: Uint32Vector): void {
     let skip = new Set<uint32>();
-    for (let block: uint32 = 0; block < row.blocks.count; block += 1) {
+    for (let block: uint32 = 0; block < row.blocks.len(); block += 1) {
         let next: uint32 | null = null;
-        for (let i = row.blocks[block].nodes.count; i > 0; i -= 1) {
+        for (let i = row.blocks[block].nodes.len(); i > 0; i -= 1) {
             const index = row.blocks[block].nodes[i - 1];
             const item: borrow<Statement> = row.nodes[index];
             if (is<Line>(item)) {
@@ -413,8 +413,8 @@ function operands(row: mut<Routine>, hits: Uint32Vector): void {
                     const source = alias(row, item, use);
                     if (source !== null) {
                         row.aliases.set(id, source);
-                        row.omitted.add(id);
-                        skip.add(index);
+                        row.omitted.insert(id);
+                        skip.insert(index);
                         continue;
                     }
                 }
@@ -422,7 +422,7 @@ function operands(row: mut<Routine>, hits: Uint32Vector): void {
             next = index;
         }
     }
-    if (skip.count !== 0) {
+    if (skip.len() !== 0) {
         compact(row, skip);
     }
 }
@@ -463,11 +463,11 @@ function scalarTails(row: mut<Routine>): void {
         return;
     }
     const tails = pairs(row);
-    if (tails.count === 0) {
+    if (tails.len() === 0) {
         return;
     }
     const touches = counts(row);
-    let matched = zeros(row.slots.count);
+    let matched = zeros(row.slots.len());
     for (const pair of tails) {
         const item: borrow<Statement> = row.nodes[pair.value];
         if (!is<Return>(item) || item.slot === null) {
@@ -487,10 +487,10 @@ function scalarTails(row: mut<Routine>): void {
             continue;
         }
         first.returning = true;
-        row.omitted.add(id);
-        skip.add(pair.value);
+        row.omitted.insert(id);
+        skip.insert(pair.value);
     }
-    if (skip.count !== 0) {
+    if (skip.len() !== 0) {
         compact(row, skip);
     }
 }
@@ -512,12 +512,12 @@ function readOnly(row: Routine, item: Statement, slot: uint32): boolean {
     if (!is<Reference>(value) || value.constant || value.address || value.take || value.lend) {
         return false;
     }
-    if (value.fields.count === 0) {
+    if (value.fields.len() === 0) {
         return (
             target.type.listForm === "slice" &&
             row.slots[value.slot].type.listForm === "slice" &&
             item.bind &&
-            item.target.fields.count === 0
+            item.target.fields.len() === 0
         );
     }
     return value.slot === slot && target.type.scalar && !item.bind && !item.install;
@@ -526,7 +526,7 @@ function readOnly(row: Routine, item: Statement, slot: uint32): boolean {
 // Projection alone need not make an element read escape. All uses of
 // this routine's projected reads must be stack-safe, including its aliases.
 function span(row: Routine): boolean {
-    if ((row.outcome !== null && !row.onlyReady) || row.captures.count !== 0 || row.result.view || row.result.address) {
+    if ((row.outcome !== null && !row.onlyReady) || row.captures.len() !== 0 || row.result.view || row.result.address) {
         return false;
     }
     let found = false;
@@ -538,11 +538,11 @@ function span(row: Routine): boolean {
     if (!found) {
         return false;
     }
-    for (let i: uint32 = 0; i < row.slots.count; i += 1) {
+    for (let i: uint32 = 0; i < row.slots.len(); i += 1) {
         if (row.slots[i].type.listForm !== "slice") {
             continue;
         }
-        if (row.slots[i].captured || row.kept.has(i) || row.nativeSlots.has(i)) {
+        if (row.slots[i].captured || row.kept.contains(i) || row.nativeSlots.contains(i)) {
             return false;
         }
     }
@@ -559,7 +559,7 @@ function span(row: Routine): boolean {
 }
 
 function project(row: mut<Routine>): void {
-    for (let i: uint32 = 0; i < row.slots.count; i += 1) {
+    for (let i: uint32 = 0; i < row.slots.len(); i += 1) {
         const type = row.slots[i].type;
         if (type.listForm !== "slice") {
             continue;
@@ -574,7 +574,7 @@ function project(row: mut<Routine>): void {
 }
 
 function called(row: Routine, paired: mut<Set<uint32>>, publicJobs: mut<Set<uint32>>): void {
-    for (let i: uint32 = 0; i < row.nodes.count; i += 1) {
+    for (let i: uint32 = 0; i < row.nodes.len(); i += 1) {
         const item: borrow<Statement> = row.nodes[i];
         if (!is<Assign>(item) || !is<Invoke>(item.value)) {
             continue;
@@ -583,24 +583,24 @@ function called(row: Routine, paired: mut<Set<uint32>>, publicJobs: mut<Set<uint
         if (call.native || !call.direct || call.slot !== null) {
             continue;
         }
-        if (row.readyPairs.has(i)) {
-            paired.add(call.method);
+        if (row.readyPairs.containsKey(i)) {
+            paired.insert(call.method);
         } else {
-            publicJobs.add(call.method);
+            publicJobs.insert(call.method);
         }
     }
 }
 
 function calls(row: mut<Routine>, spans: Set<uint32>): void {
-    for (let i: uint32 = 0; i < row.nodes.count; i += 1) {
+    for (let i: uint32 = 0; i < row.nodes.len(); i += 1) {
         let item: mut<Statement> = row.nodes[i];
         if (!is<Assign>(item) || !is<Invoke>(item.value)) {
             continue;
         }
-        if (!item.value.direct || item.value.native || item.value.slot !== null || !spans.has(item.value.method)) {
+        if (!item.value.direct || item.value.native || item.value.slot !== null || !spans.contains(item.value.method)) {
             continue;
         }
-        for (let n: uint32 = 0; n < item.value.modes.count; n += 1) {
+        for (let n: uint32 = 0; n < item.value.modes.len(); n += 1) {
             if (item.value.modes[n] === "arraySlice") {
                 item.value.modes[n] = "";
             }
@@ -615,24 +615,24 @@ export function ordinary(tree: mut<Tree>, separate: Set<uint32>, main: uint32 | 
     for (const row of tree.methods) {
         called(row, paired, publicJobs);
     }
-    for (let i: uint32 = 0; i < tree.methods.count; i += 1) {
+    for (let i: uint32 = 0; i < tree.methods.len(); i += 1) {
         let row: mut<Routine> = tree.methods[i];
         if (
-            !separate.has(row.method) &&
+            !separate.contains(row.method) &&
             (main === null || row.method !== main) &&
             row.symbol === null &&
-            row.attributes.count === 0
+            row.attributes.len() === 0
         ) {
-            row.onlyReady = row.inlineBody && paired.has(row.method) && !publicJobs.has(row.method);
+            row.onlyReady = row.inlineBody && paired.contains(row.method) && !publicJobs.contains(row.method);
             if (span(row)) {
-                spans.add(row.method);
+                spans.insert(row.method);
                 project(row);
             }
         }
         simplify(row);
     }
-    if (spans.count !== 0) {
-        for (let i: uint32 = 0; i < tree.methods.count; i += 1) {
+    if (spans.len() !== 0) {
+        for (let i: uint32 = 0; i < tree.methods.len(); i += 1) {
             calls(tree.methods[i], spans);
         }
     }

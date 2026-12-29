@@ -20,10 +20,10 @@ function describe(row: Item, names: mut<OutputNames>, known: mut<Set<string>>): 
         names.declarations.set(row.id, row.link.owner);
         return;
     }
-    if (row.link.sites !== 0 || !known.add(row.id)) {
+    if (row.link.sites !== 0 || !known.insert(row.id)) {
         return;
     }
-    names.suppliers.add(assemblySupplier(row, row.id));
+    names.suppliers.push(assemblySupplier(row, row.id));
 }
 
 export function assemblySupplier(row: Item, id: string): Supplier {
@@ -38,7 +38,7 @@ export function assemblySupplier(row: Item, id: string): Supplier {
     supplier.raw = link.raw;
     supplier.instance = link.instance;
     supplier.exclusive = link.exclusive;
-    if (link.result.startsWith("tuple(") && link.outputs.count === 0) {
+    if (link.result.startsWith("tuple(") && link.outputs.len() === 0) {
         supplier.tuple = tupleFields();
     }
     supplier.owner = link.owner;
@@ -46,17 +46,17 @@ export function assemblySupplier(row: Item, id: string): Supplier {
     supplier.access = link.access === "enum" ? "enum" : array ? link.result : create ? "constructor" : link.access;
     supplier.resultForm = link.result;
     if (link.instance) {
-        supplier.forms.add("");
+        supplier.forms.push("");
     }
     for (const output of link.outputs) {
-        supplier.outputs.add(output);
+        supplier.outputs.push(output);
     }
-    for (let i: uint32 = 0; i < link.conversions.count; i += 1) {
+    for (let i: uint32 = 0; i < link.conversions.len(); i += 1) {
         const form = link.conversions[i];
         if (form.startsWith("out:")) {
-            supplier.positions.add(i);
+            supplier.positions.push(i);
         } else {
-            supplier.forms.add(form);
+            supplier.forms.push(form);
         }
         if (form.startsWith("params:")) {
             supplier.expansion = form.split(":")[1];
@@ -89,7 +89,7 @@ export function local(
     let hasExternal = false;
     let described = new Set<string>();
     for (const supplier of names.suppliers) {
-        described.add(supplier.id);
+        described.insert(supplier.id);
     }
     for (let i: uint32 = 0; i < rowCount(selected.demand); i += 1) {
         const need = rowAt(selected.demand, i);
@@ -118,7 +118,7 @@ export function local(
             continue;
         }
         hasExternal = true;
-        if (row.rules.described || described.has(row.rules.id)) {
+        if (row.rules.described || described.contains(row.rules.id)) {
             continue;
         }
         const at = siteOf(program, need.origin);
@@ -131,7 +131,7 @@ export function local(
         );
         return false;
     }
-    if (providers.parts.count > 1 || hasExternal) {
+    if (providers.parts.len() > 1 || hasExternal) {
         try {
             providers.dependencies();
         } catch (error) {

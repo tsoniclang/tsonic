@@ -16,7 +16,7 @@ import { ReleaseValue } from "../../tree/statement.js";
 function location(source: Reference): Reference {
     let result = new Reference(source.slot);
     for (const member of source.fields) {
-        result.fields.add(member);
+        result.fields.push(member);
     }
     return move(result);
 }
@@ -36,12 +36,12 @@ export class Steps {
 function arm(steps: Steps, type: TypeId, place: Reference, routine: mut<Routine>, group: uint32 | null): void {
     const armIndex = armTag(steps.program, type);
     let active = new ArmTest(location(place));
-    active.tags.add(armIndex);
+    active.tags.push(armIndex);
     const yes = routine.child();
     routine.enter(yes);
     let child = location(place);
-    child.fields.add(new Member("Data", null));
-    child.fields.add(new Member("a", armIndex));
+    child.fields.push(new Member("Data", null));
+    child.fields.push(new Member("a", armIndex));
     stepRelease(steps, type, child, routine, group);
     routine.leave();
     routine.branch(move(active), yes, null);
@@ -99,9 +99,9 @@ export function stepRelease(
     }
     if (
         !place.constant &&
-        place.fields.count === 0 &&
-        place.slot < routine.slots.count &&
-        (!routine.slots[place.slot].type.listForm.isEmpty || routine.slots[place.slot].type.plainCollection())
+        place.fields.len() === 0 &&
+        place.slot < routine.slots.len() &&
+        (!routine.slots[place.slot].type.listForm.isEmpty() || routine.slots[place.slot].type.plainCollection())
     ) {
         return;
     }
@@ -113,7 +113,7 @@ export function stepRelease(
     let call = new ReleaseValue(location(place), null, false);
     if (target === null) {
         call.policy = type.position;
-        routine.endPolicies.add(type.position);
+        routine.endPolicies.push(type.position);
     } else {
         call.binding =
             steps.program.types.kind(type).same(kindInterface) || steps.program.types.kind(type).same(kindCallable);
@@ -152,9 +152,9 @@ export function expand(steps: Steps, type: TypeId, place: Reference, routine: mu
             if (is<FieldPart>(part)) {
                 let child = location(place);
                 if (identity(program, type)) {
-                    child.fields.add(new Member("object", type.position));
+                    child.fields.push(new Member("object", type.position));
                 }
-                child.fields.add(fieldMember(type.position, part.position));
+                child.fields.push(fieldMember(type.position, part.position));
                 stepRelease(steps, part.type, child, routine, group);
             } else if (is<ArmPart>(part)) {
                 arm(steps, part.type, place, routine, group);
@@ -197,9 +197,9 @@ function physicalParts(steps: Steps, type: TypeId, place: Reference, routine: mu
             }
             let child = location(place);
             if (identity(program, type)) {
-                child.fields.add(new Member("object", type.position));
+                child.fields.push(new Member("object", type.position));
             }
-            child.fields.add(fieldMember(type.position, i));
+            child.fields.push(fieldMember(type.position, i));
             stepRelease(steps, field.type, child, routine, group);
         }
     }

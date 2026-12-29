@@ -14,24 +14,24 @@ export class ExecutorInputs {
         let values = new Set<uint32>();
         let requirements = new Set<string>();
         for (const row of tree.methods) {
-            if (!row.executor.isEmpty) {
-                methods.add(row.method);
+            if (!row.executor.isEmpty()) {
+                methods.insert(row.method);
             }
         }
         for (const row of tree.adapters) {
-            if (!row.executor.isEmpty) {
-                adapters.add(row.id);
+            if (!row.executor.isEmpty()) {
+                adapters.insert(row.id);
             }
         }
         for (const row of tree.dispatches) {
-            if (row.executor.isEmpty) {
+            if (row.executor.isEmpty()) {
                 continue;
             }
             const slot = row.slot;
             if (slot === null) {
-                values.add(row.id);
+                values.insert(row.id);
             } else {
-                requirements.add(`${row.id}_${slot}`);
+                requirements.insert(`${row.id}_${slot}`);
             }
         }
         this.methods = move(methods);
@@ -43,12 +43,12 @@ export class ExecutorInputs {
     passes(value: Invoke): boolean {
         const slot = value.slot;
         if (slot !== null) {
-            return this.requirements.has(`${value.method}_${slot}`);
+            return this.requirements.contains(`${value.method}_${slot}`);
         }
         if (value.native) {
-            return this.adapters.has(value.method);
+            return this.adapters.contains(value.method);
         }
-        return value.direct ? this.methods.has(value.method) : this.values.has(value.method);
+        return value.direct ? this.methods.contains(value.method) : this.values.contains(value.method);
     }
 }
 
@@ -56,5 +56,5 @@ export function withCaller(needed: boolean, args: string): string {
     if (!needed) {
         return args;
     }
-    return args.isEmpty ? "__executor" : "__executor, " + args;
+    return args.isEmpty() ? "__executor" : "__executor, " + args;
 }

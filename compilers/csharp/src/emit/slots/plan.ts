@@ -96,14 +96,14 @@ function failedStarts(code: Verified): Map<uint32, StartId> {
 function localStorage(program: Program, code: Verified, routine: mut<Routine>): Set<uint32> {
     const error = code.body.error;
     if (error !== null) {
-        routine.omitted.add(error.position);
+        routine.omitted.insert(error.position);
     }
     let result = new Set<uint32>();
     let stays: Stays | null = null;
     for (let id = code.nextReached(0); id !== null; id = code.nextReached(id.position + 1)) {
         const row = code.body.row(id).operation;
         if (is<Protect>(row) && row.finalizer !== null) {
-            routine.omitted.add(row.finalizer.pending.position);
+            routine.omitted.insert(row.finalizer.pending.position);
         }
         const capture = is<ClosureBuild>(row) && row.captures.count !== 0;
         const object = is<InterfaceBuild>(row) && row.access.owned();
@@ -114,7 +114,7 @@ function localStorage(program: Program, code: Verified, routine: mut<Routine>): 
             stays = new Stays(code);
         }
         if (stays.inside(program, id)) {
-            result.add(id.position);
+            result.insert(id.position);
         }
     }
     return move(result);
@@ -177,7 +177,7 @@ class Placement {
         for (let i: uint32 = 0; i < uses.count; i += 1) {
             const use = code.use(code.at(uses, i));
             const input = use.subject;
-            if (!is<Id<Slot>>(input) || row.slots[input.position].optional.isEmpty) {
+            if (!is<Id<Slot>>(input) || row.slots[input.position].optional.isEmpty()) {
                 continue;
             }
             if (!isTemporary(code.body.slot(input)) || !code.body.slot(input).content.read()) {
@@ -196,20 +196,20 @@ class Placement {
                 continue;
             }
             const owner = wholeSlot(code.body, original);
-            if (owner === null || row.slots[owner.position].optional.isEmpty) {
+            if (owner === null || row.slots[owner.position].optional.isEmpty()) {
                 continue;
             }
             this.owners.set(input.position, owner.position);
-            this.inside.add(at.producer.position);
-            row.omitted.add(input.position);
+            this.inside.insert(at.producer.position);
+            row.omitted.insert(input.position);
         }
     }
 
     supply(item: mut<Assign>): void {
-        if (this.owners.count === 0 || !is<Invoke>(item.value)) {
+        if (this.owners.len() === 0 || !is<Invoke>(item.value)) {
             return;
         }
-        for (let i: uint32 = 0; i < item.value.arguments.count; i += 1) {
+        for (let i: uint32 = 0; i < item.value.arguments.len(); i += 1) {
             const arg: borrow<Operand> = item.value.arguments[i];
             if (!is<Reference>(arg) || arg.constant) {
                 continue;
@@ -243,9 +243,9 @@ class Placement {
             if (!row.slots[slot.position].type.scalar || !code.body.slot(slot).content.owned()) {
                 continue;
             }
-            this.inside.add(at.producer.position);
+            this.inside.insert(at.producer.position);
             this.copies.set(slot.position, source.place);
-            row.omitted.add(slot.position);
+            row.omitted.insert(slot.position);
         }
     }
 
@@ -270,9 +270,9 @@ class Placement {
         if (slot === null || !isTemporary(code.body.slot(slot)) || !row.slots[slot.position].type.scalar) {
             return;
         }
-        this.inside.add(at.position);
-        this.stores.add(at.position);
-        row.omitted.add(slot.position);
+        this.inside.insert(at.position);
+        this.stores.insert(at.position);
+        row.omitted.insert(slot.position);
         this.tests.set(id.position, at);
         const from = producer(nesting, at);
         if (from !== null) {
@@ -299,9 +299,9 @@ class Placement {
         if (!this.available(code, at, id, outline)) {
             return;
         }
-        this.inside.add(at.position);
+        this.inside.insert(at.position);
         this.tests.set(id.position, at);
-        row.omitted.add(result.position);
+        row.omitted.insert(result.position);
     }
 
     // A folded operand still reads its original storage. A plain
@@ -359,7 +359,7 @@ class Placement {
             return;
         }
         this.homes.set(at.position, destination.position);
-        this.stores.add(id.position);
-        row.omitted.add(source.position);
+        this.stores.insert(id.position);
+        row.omitted.insert(source.position);
     }
 }

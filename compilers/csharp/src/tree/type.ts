@@ -41,7 +41,7 @@ export class Type implements ImplicitlyCopyable {
         );
     }
     storage(): boolean {
-        if (this.address || this.borrowed || !this.listForm.isEmpty) {
+        if (this.address || this.borrowed || !this.listForm.isEmpty()) {
             return false;
         }
         return this.retained || this.indirect || this.block;

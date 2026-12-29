@@ -384,7 +384,7 @@ function guarded(symbols: Symbols, assign: string, site: string): string {
 function assignedValue(symbols: Symbols, item: Assign, site: string): string {
     const target: borrow<Reference | null> = item.target;
     const value: borrow<Expression> = item.value;
-    if (target !== null && !target.constant && symbols.nullable.has(target.slot)) {
+    if (target !== null && !target.constant && symbols.nullable.contains(target.slot)) {
         if (is<Aggregate>(value) && value.armIndex !== null) {
             if (value.armIndex === 0) {
                 return "null";
@@ -404,7 +404,7 @@ function assignment(symbols: Symbols, row: Routine, value: Assign, waits: boolea
     if (target !== null && target.address && !target.constant && row.slots[target.slot].type.stackOnly) {
         return `${operand(symbols, target)} = ref ${expression(symbols, value.value, site)};`;
     }
-    if (target !== null && (target.address || (value.bind && row.kept.has(target.slot)))) {
+    if (target !== null && (target.address || (value.bind && row.kept.contains(target.slot)))) {
         const source: borrow<Expression> = value.value;
         const next = is<Invoke>(source)
             ? invocation(symbols, source, "loan")
@@ -415,23 +415,24 @@ function assignment(symbols: Symbols, row: Routine, value: Assign, waits: boolea
             return `${operand(symbols, target)} = ${next};`;
         }
         const id = target.slot;
-        if (waits && row.nativeSlots.has(id)) {
+        if (waits && row.nativeSlots.contains(id)) {
             return `loan${id} = ${next};`;
         }
-        if (!row.atBinding.has(id)) {
+        if (!row.atBinding.contains(id)) {
             return `loan${id} = ${next}; ${symbols.slots[id]} = ref loan${id}.Value;`;
         }
         const mode = row.slots[id].mode === "in " ? "ref readonly" : "ref";
         return `var loan${id} = ${next}; ${mode} var ${symbols.slots[id]} = ref loan${id}.Value;`;
     }
-    const native = target !== null && !target.constant && target.fields.count === 0 && symbols.lists.has(target.slot);
+    const native =
+        target !== null && !target.constant && target.fields.len() === 0 && symbols.lists.containsKey(target.slot);
     if (target !== null && native && value.install && is<DefaultValue>(value.value)) {
         return `${operand(symbols, target)} = [];`;
     }
     const plain =
         target !== null &&
         !target.constant &&
-        target.fields.count === 0 &&
+        target.fields.len() === 0 &&
         row.slots[target.slot].type.plainCollection();
     if (!native && !plain && value.install && target !== null) {
         return `${operand(symbols, target)}.Set(${expression(symbols, value.value, site)});`;
@@ -443,7 +444,7 @@ function assignment(symbols: Symbols, row: Routine, value: Assign, waits: boolea
     const right = assignedValue(symbols, value, site);
     const prefix = value.returning ? "return " : target === null ? "" : left + (value.bind ? " = ref " : " = ");
     const assign = prefix + right + ";";
-    if (value.bind && target !== null && row.atBinding.has(target.slot)) {
+    if (value.bind && target !== null && row.atBinding.contains(target.slot)) {
         const local = row.slots[target.slot];
         const mode = local.mode === "in " ? "ref readonly" : "ref";
         return `${mode} ${symbols.spelling(typeName(local.type))} ${assign}`;

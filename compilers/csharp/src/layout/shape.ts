@@ -189,8 +189,8 @@ export function prepareShapes(
         if (!ownStruct(program, type) && !program.types.kind(type).same(kindUnion)) {
             continue;
         }
-        aggregates.add(calculate(shapes, type, productName(shapes, type, used)));
-        indices.replace(i, aggregates.count);
+        aggregates.push(calculate(shapes, type, productName(shapes, type, used)));
+        indices.replace(i, aggregates.len());
     }
     table.indices = move(indices);
     table.aggregates = move(aggregates);
@@ -217,9 +217,9 @@ function calculate(shapes: Shapes, type: TypeId, name: string): Type {
     result.union = program.types.kind(type).same(kindUnion);
     let seen = new Set<uint32>();
     let todo: TypeId[] = [type];
-    for (let at: uint32 = 0; at < todo.count; at += 1) {
+    for (let at: uint32 = 0; at < todo.len(); at += 1) {
         const part = todo[at];
-        if (!seen.add(part.position)) {
+        if (!seen.insert(part.position)) {
             continue;
         }
         const kind = program.types.kind(part);
@@ -233,7 +233,7 @@ function calculate(shapes: Shapes, type: TypeId, name: string): Type {
         }
         if (kind.same(kindArray)) {
             result.retained = true;
-            todo.add(program.types.argument(part, 0));
+            todo.push(program.types.argument(part, 0));
             continue;
         }
         if (wide(shapes, part) || identity(program, part) || nativeBlock(shapes, part)) {
@@ -252,14 +252,14 @@ function calculate(shapes: Shapes, type: TypeId, name: string): Type {
             }
         } else if (kind.same(kindUnion)) {
             for (let i: uint32 = 0; i < program.types.memberCount(part); i += 1) {
-                todo.add(program.types.member(part, i));
+                todo.push(program.types.member(part, i));
             }
         } else if (ownStruct(program, part)) {
             const fields = fieldRun(program, part);
             for (let i: uint32 = 0; i < fields.count; i += 1) {
                 const field: Field = fieldAt(program, part, i);
                 if (field.content.owned()) {
-                    todo.add(field.type);
+                    todo.push(field.type);
                 }
             }
         }
@@ -305,9 +305,9 @@ export function handleValue(shapes: Shapes, id: TypeId): Type | null {
             if (part === null || part.view || part.storage() || part.keyword === "void") {
                 return null;
             }
-            args.add(part.keyword);
+            args.push(part.keyword);
         }
-        return new Type(args.count === 0 ? name : name + "<" + args.join(", ") + ">");
+        return new Type(args.len() === 0 ? name : name + "<" + args.join(", ") + ">");
     }
     const count = inlineCount(program, id);
     if (count === null && (!nativeHandle(program, id) || program.types.argumentCount(id) !== 1)) {
@@ -473,14 +473,14 @@ export function sequenceStorage(shapes: Shapes, type: TypeId, backing: boolean):
     const storage =
         count !== null &&
         shapes.table.placement.at(type.position) === 0 &&
-        (shapes.table.addressed.inline.has(type.position) || fits(shapes, element, count))
+        (shapes.table.addressed.inline.contains(type.position) || fits(shapes, element, count))
             ? `V${count}<${part.keyword}>`
             : "";
     const tracked =
         shapes.selected.hasDuty(element) ||
         shapes.table.platformEnd.at(element.position) !== 0 ||
-        (part.storage() && (part.inlineStorage.isEmpty || part.ownsElements()));
-    const block = storage.isEmpty
+        (part.storage() && (part.inlineStorage.isEmpty() || part.ownsElements()));
+    const block = storage.isEmpty()
         ? `ListBlock<${part.keyword}, ${policy(part)}>`
         : count !== null && count !== 0 && tracked
           ? `OwnedFixed<${part.keyword}, ${storage}, ${policy(part)}>`
@@ -527,7 +527,7 @@ function productName(shapes: Shapes, id: TypeId, taken: mut<Set<string>>): strin
     const alias = shapes.selected.names.alias(id);
     const source =
         row !== null ? row.name : alias !== null && !shapes.program.types.kind(id).same(kindUnion) ? alias.name : "";
-    const name = source.isEmpty ? `T${id.position}` : source;
+    const name = source.isEmpty() ? `T${id.position}` : source;
     // Only generated siblings or a product's own nested declarations
     // share its declaration space. The runtime is a separate namespace.
     if (
@@ -544,7 +544,7 @@ function productName(shapes: Shapes, id: TypeId, taken: mut<Set<string>>): strin
         name === "Storage" ||
         name === "Fields"
     ) {
-        taken.add(name);
+        taken.insert(name);
     }
     return distinct(className(name), taken);
 }

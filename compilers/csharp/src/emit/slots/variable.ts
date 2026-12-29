@@ -49,7 +49,7 @@ export class ListInputs {
             const id = body.at<Slot>(body.inputs, i);
             const slot = body.slot(id);
             if (slot.content.read() && shapes.program.types.kind(slot.type).same(kindList)) {
-                reads.add(shapes.table.uses.group(shapes.selected.loans.nodes.slot(method, id)));
+                reads.insert(shapes.table.uses.group(shapes.selected.loans.nodes.slot(method, id)));
             }
         }
         this.reads = move(reads);
@@ -74,7 +74,7 @@ export class ListInputs {
             return type;
         }
         const item = type.viewItem;
-        const read = this.reads.has(group);
+        const read = this.reads.contains(group);
         const range = read && needs.readProjection;
         const name = grows ? `global::System.Collections.Generic.List<${item}>` : `${item}[]`;
         let result = new Type(range ? `Slice<${item}>` : read ? `global::System.ReadOnlySpan<${item}>` : name);

@@ -52,8 +52,8 @@ export class Providers {
         let edges: string[] = [];
         for (const edge of references) {
             const target = realpathSync(edge.path);
-            this.pending.add(new ProjectReference(target, edge.framework));
-            edges.add(quoted(edge.framework + ":" + target));
+            this.pending.push(new ProjectReference(target, edge.framework));
+            edges.push(quoted(edge.framework + ":" + target));
         }
         this.parts.set(project, new ProjectFiles(move(files), listed(edges), result.evaluation));
     }
@@ -70,11 +70,11 @@ export class Providers {
 
     private expand(this: mut<Providers>, metadata: Inputs | null): Reference[] {
         let images: Reference[] = [];
-        for (let i: uint32 = 0; i < this.pending.count; i += 1) {
+        for (let i: uint32 = 0; i < this.pending.len(); i += 1) {
             const edge = this.pending[i];
             const project = edge.path;
             const key = edge.framework + ":" + project;
-            if (this.parts.has(key)) {
+            if (this.parts.containsKey(key)) {
                 continue;
             }
             let files: string[] = [];
@@ -85,9 +85,9 @@ export class Providers {
                 if (origin === null) {
                     throw new Error("Missing " + project + " in " + metadata.manifest + ". Run dotnet restore");
                 }
-                images.add(new Reference(projectImage(selected.evaluation), origin, "compile"));
+                images.push(new Reference(projectImage(selected.evaluation), origin, "compile"));
                 for (const path of files) {
-                    this.inputs.add(path);
+                    this.inputs.insert(path);
                 }
             }
             this.scope(key, selected, references, move(files));
@@ -97,17 +97,17 @@ export class Providers {
 
     imports(this: mut<Providers>, inputs: mut<Inputs>): void {
         for (const edge of this.pending) {
-            if (!inputs.projects.has(edge.path)) {
+            if (!inputs.projects.containsKey(edge.path)) {
                 throw new Error("Missing " + edge.path + " in " + inputs.manifest + ". Run dotnet restore");
             }
         }
         const images = this.expand(inputs);
         for (const file of images) {
-            inputs.files.add(file);
+            inputs.files.push(file);
         }
-        this.inputs.add(inputs.manifest);
+        this.inputs.insert(inputs.manifest);
         for (const file of inputs.files) {
-            this.inputs.add(file.path);
+            this.inputs.insert(file.path);
         }
     }
 
@@ -123,7 +123,7 @@ export class Providers {
         let references: ProjectReference[] = [];
         let parts: string[] = [];
         const selected = selectedPack(project, parts, references, null, this.inputs);
-        if (framework(selected.root).count === 0) {
+        if (framework(selected.root).len() === 0) {
             throw new Error("Expected SDK reference assemblies in " + selected.root);
         }
         const path = realpathSync(project);
@@ -135,16 +135,16 @@ export class Providers {
     source(this: mut<Providers>, path: string): void {
         let folder = "";
         for (const root of this.roots) {
-            if (holds(root, path) && (folder.isEmpty || holds(folder, root))) {
+            if (holds(root, path) && (folder.isEmpty() || holds(folder, root))) {
                 folder = root;
             }
         }
-        if (folder.isEmpty) {
+        if (folder.isEmpty()) {
             return;
         }
         const file = join(folder, "package.json");
         const info = jsonOf(readFileSync(file, "utf8"));
-        this.inputs.add(file);
+        this.inputs.insert(file);
         const name = info.text("name") + "@" + info.text("version");
         remember(this.identities, name + "/" + within(folder, path), path);
     }
@@ -152,7 +152,7 @@ export class Providers {
 
 function remember(identities: mut<Map<string, string>>, key: string, file: string): void {
     const hash = content(readFileSync(file));
-    if (identities.has(key) && identities[key] !== hash) {
+    if (identities.containsKey(key) && identities[key] !== hash) {
         throw new Error("Conflicting provider inputs for " + key);
     }
     identities.set(key, hash);

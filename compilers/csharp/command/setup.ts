@@ -4,7 +4,7 @@ import { isFile } from "@command/package/sources";
 import { Output } from "@command/output/output";
 import { arch, platform } from "node:process";
 import { readdirSync } from "node:fs";
-import { join } from "node:path";
+import { join as joinPath } from "node:path";
 
 const handbook = "https://tsonic.org/handbook/csharp/build/";
 const asyncLine = "<Features>$(Features);runtime-async=on</Features>";
@@ -19,18 +19,18 @@ function create(library: boolean): string {
 function block(asynchronous: boolean, dependencies: boolean, fresh: boolean): string {
     let lines: string[] = [];
     if (asynchronous) {
-        lines.add("<PropertyGroup>");
+        lines.push("<PropertyGroup>");
         if (fresh) {
-            lines.add("  <!-- Generated code is checked at native publication. -->");
-            lines.add("  <EnableTrimAnalyzer>false</EnableTrimAnalyzer>");
-            lines.add("  <EnableAotAnalyzer>false</EnableAotAnalyzer>");
-            lines.add("  <EnableSingleFileAnalyzer>false</EnableSingleFileAnalyzer>");
+            lines.push("  <!-- Generated code is checked at native publication. -->");
+            lines.push("  <EnableTrimAnalyzer>false</EnableTrimAnalyzer>");
+            lines.push("  <EnableAotAnalyzer>false</EnableAotAnalyzer>");
+            lines.push("  <EnableSingleFileAnalyzer>false</EnableSingleFileAnalyzer>");
         }
-        lines.add("  " + asyncLine);
-        lines.add("</PropertyGroup>");
+        lines.push("  " + asyncLine);
+        lines.push("</PropertyGroup>");
     }
     if (dependencies) {
-        lines.add("<ItemGroup>\n  " + exclude + "\n</ItemGroup>");
+        lines.push("<ItemGroup>\n  " + exclude + "\n</ItemGroup>");
     }
     return lines.join("\n");
 }
@@ -48,8 +48,8 @@ export function setup(library: boolean): string {
 export function projectsAt(folder: string): string[] {
     let projects: string[] = [];
     for (const name of readdirSync(folder)) {
-        if (name.endsWith(".csproj") && isFile(join(folder, name))) {
-            projects.add(join(folder, name));
+        if (name.endsWith(".csproj") && isFile(joinPath(folder, name))) {
+            projects.push(joinPath(folder, name));
         }
     }
     return move(projects);
@@ -57,10 +57,10 @@ export function projectsAt(folder: string): string[] {
 
 export function projectPath(folder: string, library: boolean): string {
     const projects = projectsAt(folder);
-    if (projects.count === 0) {
+    if (projects.len() === 0) {
         throw new Error("Set up the .NET project.\n" + setup(library) + "\n" + handbook);
     }
-    if (projects.count !== 1) {
+    if (projects.len() !== 1) {
         throw new Error("Keep one .csproj at the package root. " + handbook);
     }
     return projects[0];
@@ -100,18 +100,18 @@ export function projectReady(
         providers.select(path);
         output.uses(path);
     } catch (error) {
-        output.refuse(projectCode(error.message), (path.isEmpty ? "" : path + " ") + projectIssue(error.message));
+        output.refuse(projectCode(error.message), (path.isEmpty() ? "" : path + " ") + projectIssue(error.message));
         return false;
     }
     const sdk = providers.sdk;
     if (sdk === null) {
         throw new Error("Missing SDK evaluation");
     }
-    const repair = block(!sdk.asynchronous, !sdk.dependency.isEmpty, false);
-    if (repair.isEmpty) {
+    const repair = block(!sdk.asynchronous, !sdk.dependency.isEmpty(), false);
+    if (repair.isEmpty()) {
         return true;
     }
-    const detail = sdk.dependency.isEmpty ? "" : " Compile includes " + sdk.dependency + ".";
+    const detail = sdk.dependency.isEmpty() ? "" : " Compile includes " + sdk.dependency + ".";
     output.refuse(
         "CSHARP_PROJECT",
         path +
