@@ -324,7 +324,7 @@ uses `tsonic_runtime::Owned<T>`. Store the value and its release function
 together. The adapter validates the required caller context before transferring an input, even
 for the first poll of an async entry. Until then the caller's wrapper
 retains the obligation. A successful result receives the release policy
-of its closed payload. Explicit release takes the value and reports its error. At a host boundary only, accidental abandonment of an ordinary owner reports an otherwise unhandled release error through the loop. Generated code always takes the checked route.
+of its closed payload. Explicit release takes the value and reports its error. If a native client abandons an ordinary owner and its Drop fails, there is no observer for the error. Print that failure once to standard error and abort the process. Never look up an ambient executor. Generated code always takes the checked route.
 A value with requiresFinish requires explicit consumption. There is no automatic finish on Drop. For `make(): Work` with an @finish method, emit `#[must_use = "Finish this value exactly once by passing it to a consuming operation."]` on the Rust struct when TypeContents.finish holds. This gives callers a diagnostic even through a re-export. Test an ignored result and a consuming call. Never make Rust memory safety depend on Drop running.
 An empty wrapper has no remaining duty. Captures held by native code obey the same transfer and release rules.
 

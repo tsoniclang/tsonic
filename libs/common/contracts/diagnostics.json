@@ -4,7 +4,7 @@
         "result": "string",
         "fails": true,
         "reenters": false,
-        "thread": "program",
+        "thread": "any",
         "requires": "nothing",
         "reason": "Only the executing target can capture the current call stack.",
         "demand": "common/src/console/program.ts#stack",

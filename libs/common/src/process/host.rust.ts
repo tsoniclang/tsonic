@@ -38,16 +38,19 @@ function createMaskLock(): Mutex<MaskLock> {
     return new Mutex<MaskLock>(new MaskLock());
 }
 
-export function fileMask(mask: uint32 | null): uint32 {
+export function fileMask(): uint32 {
     const lock = slot<Mutex<MaskLock>>(process, createMaskLock);
     let guard = lock.value.lock();
-    if (mask !== null) {
-        return changeMask(mask & 0o777);
-    }
     if (linux()) {
         return linuxMask();
     }
     const old = changeMask(0o077);
     changeMask(old);
     return old;
+}
+
+export function replaceMask(mask: uint32): uint32 {
+    const lock = slot<Mutex<MaskLock>>(process, createMaskLock);
+    let guard = lock.value.lock();
+    return changeMask(mask & 0o777);
 }
