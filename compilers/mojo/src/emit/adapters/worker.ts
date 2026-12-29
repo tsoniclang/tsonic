@@ -82,12 +82,7 @@ function keep(link: mut<Link>, result: TypeId, value: ExpressionId, id: External
     return invoke2(link.tree, make, value, retire);
 }
 
-function perform(
-    link: mut<Link>,
-    operation: TypeId,
-    result: Id<Type>,
-    id: ExternalId,
-): Statement {
+function perform(link: mut<Link>, operation: TypeId, result: Id<Type>, id: ExternalId): Statement {
     const action = field(link, "operation");
     const call = method0(link.tree, action, "call");
     const output = link.program.types.resultType(operation);
