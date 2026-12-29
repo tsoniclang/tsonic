@@ -89,10 +89,6 @@ export class Tree {
         design();
     }
 
-    overwritten(place: Id<Expression>): boolean {
-        design();
-    }
-
     observedName(id: Id<Binding>): boolean {
         design();
     }

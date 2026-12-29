@@ -228,6 +228,13 @@ A Wait over a direct call to a selected Task with retainsTask false consumes the
 
 ## 6. Output boundary
 
+### Source warnings
+
+The native writer preserves authored initializers and writes, including their effects. It does not compute liveness or emit allowances for unused variables or assignments. Each authored declaration and write carries its own origin in the native tree. An authored spelling is necessary and insufficient on its own. The declaration of a parameter, iteration input, pattern, split or catch belongs to its corresponding source binding. A typed Declare supplies a declaration and, only with an actual initializer, a write. For a typed Store or Update pass the root from its selected destination through replacement to installation. A compiler-generated initial value, staging assignment, live flag or cleanup write has no source write origin. Emit a wildcard for an iteration input only when the selected use and ownership facts already make the name unnecessary.
+
+When printing such a declaration or write, save the generated line, binding spelling and operation in RustFile.authored. Keep these records outside Rust source, alongside variant and static metadata. The test driver uses them only to classify diagnostics as specified in [tests](08-tests.md). Removing a warning cannot remove a required value or its end.
+
+
 Print a payload projection as a dereferenced match. Parentheses around the dereference belong to the enclosing operation when Rust requires them for a postfix field, method or index. A return, condition or reference operand uses the expression directly.
 
 Print each Rust file and its manifest observations together. At the enumeration declaration the printer records every published variant payload. At a lazy static declaration it records its qualified name. RustFile receives the completed lists with its text. Nothing revisits the finished tree to reconstruct file metadata.

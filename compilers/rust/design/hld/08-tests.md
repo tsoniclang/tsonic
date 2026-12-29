@@ -40,6 +40,17 @@ for each mode. A passing default run alone cannot establish full coverage.
   The driver records its name and first diagnostic and retries the smaller
   group, including subsequent groups before reporting all rejected cases.
   Runtime or driver errors fail immediately.
+- Record unused_variables and unused_assignments separately when rustc
+  identifies the author's declaration or the author's write. Require the
+  exact generated file, primary line, binding spelling and operation kind
+  in RustFile.authored. Use the structured diagnostic code. Require a
+  warning, never an error. Count a diagnostic once per program and
+  source position across group retries. A compiler initializer on the
+  same binding has no write record. Unknown codes, origins, ambiguous
+  locations and compiler temporaries still fail the case. Test both
+  positive and negative classifications, including an error on a line
+  that also carries an authored warning. Run every accepted program
+  and compare all results under the same rules.
 
 ### Safety checks
 
@@ -115,7 +126,7 @@ Run the same generator with a throwing inner finalizer and an enclosing catch tw
 - Compare calls under dev, release and both Miri models as applicable (section 4).
 - Batch cases in a crate with separate modules for types and functions. Print one line per call.
 - **A case that Rust refuses** is taken out with its first error, and the others are built again. So one run shows every failure. The messages of `rustc --error-format json` name the module.
-- **No list of exceptions.** The shared pending list is empty. Every callable case must run. After the answers match, pass exactly the original shared called rows to `checkForms`. Keep Rust-only controls out of the form inventory. A compiler failure, warning, unexpected refusal or incorrect result fails the run.
+- **No list of exceptions.** The shared pending list is empty. Every callable case must run. After the answers match, pass exactly the original shared called rows to `checkForms`. Keep Rust-only controls out of the form inventory. A compiler failure, warning attributable to generated code, unexpected refusal or incorrect result fails the run. The two source diagnostics above remain visible in separate counts.
 - **The boundary module** has a native file in Rust. `support/boundary/links.mjs` supplies the bindings for `support/boundary/native.rs`. Keep the callback type directly at its thread-local slot. An isolated case that needs only the other operations must build without an unused alias. Each case includes the complete native fixture and can leave other cases’ operations unused. In `support/join.mjs` allow dead_code on that private boundary module alone. All generated code outside that fixture stays under the full warning check.
 - **A pending task.** `later` of the shared adapter is `wait::sleep(0)`, which needs a later turn.
 - Check ready waits inline, immediate disposal and close error precedence under the allowed target differences.

@@ -20,10 +20,12 @@ import type { BindingRef } from "@core/bodies/structure";
 
 /** [lld] Save the evaluated destination and source together until the selected installation. */
 export class Prepared implements ImplicitlyCopyable {
+    /** [lld] Carry the authored destination through every install of the same replacement. */
+    readonly written: BindingRef | null;
     readonly place: ExpressionId;
     readonly slot: BindingRef | null;
     readonly value: ExpressionId;
-    constructor(place: ExpressionId, value: ExpressionId, slot: BindingRef | null) {
+    constructor(place: ExpressionId, value: ExpressionId, slot: BindingRef | null, written: BindingRef | null) {
         design();
     }
 }

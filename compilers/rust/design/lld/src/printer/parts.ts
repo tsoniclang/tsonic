@@ -8,7 +8,6 @@ import type { Attempt } from "../tree/statement.js";
 import type { Id } from "@base/identity/id";
 import { type Expression } from "../tree/expression.js";
 import { type mut } from "@platform/core";
-import type { Binding } from "../tree/binding.js";
 import type { Assign, Evaluate, Decompose, Grow, Store } from "../tree/statement.js";
 import type { Tree } from "../tree/tree.js";
 import { Storage, Destroy, Initialize, type Installed, type Hold } from "../tree/statement.js";
@@ -31,10 +30,6 @@ export function initialize(out: mut<Writer>, tree: Tree, row: Storage | Destroy 
 }
 
 export function install(out: mut<Writer>, tree: Tree, row: Installed): void {
-    design();
-}
-
-export function unreadStore(out: mut<Writer>, tree: Tree, name: Id<Binding>, place: Id<Expression> | null): boolean {
     design();
 }
 

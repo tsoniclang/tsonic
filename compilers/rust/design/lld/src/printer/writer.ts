@@ -3,10 +3,14 @@
  * Excludes: Choosing ownership, control flow or evaluation order.
  */
 
+import type { List } from "@platform/list";
+import type { Authored } from "./files.js";
 import { design } from "../../design.js";
 import { type mut, type uint32 } from "@platform/core";
 
 export class Writer {
+    authored: List<Authored>;
+    lineNumber: uint32;
     /** [lld] The active native Result label while printing the corresponding protected block. */
     forwarding: uint32 | null;
     depth: uint32;

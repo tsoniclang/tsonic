@@ -24,6 +24,11 @@ export function pattern(out: mut<Writer>, tag: VariantPath, bind: boolean): void
     design();
 }
 
+/** [lld] Save an authored binding at this declaration or source write. Ignore generated names, even when printed without a suffix. */
+export function origin(out: mut<Writer>, tree: Tree, id: Id<Binding>, declaration: boolean, write: boolean): void {
+    design();
+}
+
 export function bindingAttributes(out: mut<Writer>, tree: Tree, id: Id<Binding>): void {
     design();
 }

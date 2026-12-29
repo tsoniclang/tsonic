@@ -14,6 +14,8 @@ import type { Parameter } from "./type.js";
 import type { Id } from "@base/identity/id";
 
 export class Declare implements ImplicitlyCopyable {
+    /** [lld] Set only by the typed declaration with this binding. */
+    authored: boolean;
     readonly variable: Parameter;
 
     constructor(variable: Parameter) {
@@ -22,6 +24,8 @@ export class Declare implements ImplicitlyCopyable {
 }
 
 export class Hold implements ImplicitlyCopyable {
+    /** [lld] Set only by the typed declaration with this binding. */
+    authored: boolean;
     variant: VariantPath | null;
     readonly target: Id<Binding>;
     readonly value: Id<Expression>;
@@ -32,6 +36,8 @@ export class Hold implements ImplicitlyCopyable {
 }
 
 export class Assign implements ImplicitlyCopyable {
+    /** [lld] Set only by the typed declaration with this binding. */
+    authored: boolean;
     readonly target: Id<Binding>;
     readonly value: Id<Expression>;
 
@@ -169,6 +175,8 @@ export function nextIteration(label: uint32): Jump {
 }
 
 export class Store implements ImplicitlyCopyable {
+    /** [lld] Root of the source write. A writer-created store leaves it empty. */
+    authored: Id<Binding> | null;
     readonly place: Id<Expression>;
     readonly value: Id<Expression>;
 
