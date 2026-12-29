@@ -45,7 +45,7 @@ export function driverClose(reading: Reading, frame: Frame, wait: Suspension, ac
         return false;
     }
     const exit: borrow<Departure> = closed.transfer;
-    if (!is<Closing>(exit.pending.reason) || exit.pending.payload !== null || rowCount(exit.changes) !== 0) {
+    if (!is<Closing>(exit.pending.reason) || exit.pending.payload !== null) {
         return false;
     }
     let key = exit.entry;

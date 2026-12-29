@@ -42,13 +42,34 @@ import type { TypeId } from "@types/rows/type-rows";
 export function test(reading: Reading, frame: mut<Frame>, node: TypeTest<Use>, value: ExpressionId): ExpressionId {
     const type = reading.body.expression(node.value.expression).type;
     const count = rowCount(node.types);
-    if (count === 0 || count === frame.link.program.types.memberCount(type)) {
+    if (!reading.program.types.kind(type).same(kindUnion) || count === 0) {
         frame.statement(new Evaluate(value, false));
-        return truth(frame.link.tree, count !== 0);
+        for (let i: uint32 = 0; i < count; i += 1) {
+            if (type.same(rowAt(node.types, i))) {
+                return truth(frame.link.tree, true);
+            }
+        }
+        return truth(frame.link.tree, false);
     }
     const first = rowAt(node.types, 0);
     if (onlyArm(frame.link.program, type) !== null) {
-        return presence(frame.link, value, first);
+        let empty = false;
+        let present = false;
+        const payload = onlyArm(frame.link.program, type);
+        for (let i: uint32 = 0; i < count; i += 1) {
+            const arm = rowAt(node.types, i);
+            if (absence(frame.link.program, arm)) {
+                empty = true;
+            } else if (payload !== null && payload.same(arm)) {
+                present = true;
+            }
+        }
+        if (present === empty) {
+            frame.statement(new Evaluate(value, false));
+            return truth(frame.link.tree, present);
+        }
+        const none = frame.link.tree.addExpression(absent);
+        return binary(frame.link.tree, empty ? operatorIs : operatorIsNot, value, none);
     }
     const variant = nativeChoice(frame.link, type) || recordChoice(frame.link, type);
     let tag = variant ? value : member(frame.link.tree, value, "tag");
@@ -86,11 +107,6 @@ export function widen(
     const form = valueType(frame.link, result);
     const make = typeValue(frame.link.tree, form);
     return invoke1(frame.link.tree, make, value);
-}
-
-function presence(link: mut<Link>, union: ExpressionId, arm: TypeId): ExpressionId {
-    const none = link.tree.addExpression(absent);
-    return binary(link.tree, absence(link.program, arm) ? operatorIs : operatorIsNot, union, none);
 }
 
 function testArm(link: mut<Link>, variant: TypeId | null, value: ExpressionId, arm: TypeId): ExpressionId {

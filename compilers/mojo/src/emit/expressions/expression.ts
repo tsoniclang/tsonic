@@ -1,7 +1,7 @@
-import { kindNever, floating, kindArray, kindList, kindVoid } from "@types/domains/domains";
-import { exposed, heldAs, holding, type Frame } from "../frame/frame.js";
-import { onlyArm } from "../../layout/union.js";
+import { type List, rowAt, rowCount } from "@platform/list";
 import {
+    type Event,
+    BoundCheck,
     MoveValue,
     Path,
     SelectOnly,
@@ -10,6 +10,10 @@ import {
     type Suspension,
     type Use,
 } from "@program/targets/control/events";
+import type { Fault } from "@types/domains/operators";
+import { floating, kindArray, kindList, kindVoid } from "@types/domains/domains";
+import { exposed, heldAs, holding, type Frame } from "../frame/frame.js";
+import { absence, onlyArm } from "../../layout/union.js";
 import {
     take,
     binary,
@@ -66,7 +70,6 @@ import { opDivide, opRemainder, opShiftLeft, opShiftRight, opShiftRightUnsigned 
 import { IdList } from "@base/identity/list";
 import { BindingRef, type ExpressionRef } from "@core/bodies/structure";
 import { NumericDomain } from "@names/declarations/standard";
-import { rowAt, rowCount } from "@platform/list";
 import type { TypeId } from "@types/rows/type-rows";
 import { fieldAt, fieldName } from "../../layout/class.js";
 import { Binding } from "../../tree/binding.js";
@@ -81,7 +84,7 @@ import { handoff as startTask, retained } from "../adapters/roots.js";
 import { complete, checkAt } from "../statements/exits.js";
 import { settleCaptures } from "../types/environment.js";
 import { plainFunction, valueOf } from "../types/receiver.js";
-import { valueType } from "../types/typing.js";
+import { contentType } from "../types/typing.js";
 import { armOut } from "../values/arm.js";
 import { filled } from "../values/array.js";
 import { constantOperand } from "../values/constant.js";
@@ -226,6 +229,10 @@ function writeProjection(
         return member(frame.link.tree, base, name);
     }
     if (is<ArmValue>(part)) {
+        if (absence(reading.program, part.type)) {
+            frame.statement(new Evaluate(base, false));
+            return frame.link.tree.addExpression(absent);
+        }
         if (use !== null && onlyArm(reading.program, type) !== null) {
             const moving = is<MoveValue>(use.access);
             const arm = method0(frame.link.tree, base, moving ? "take" : "value");
@@ -264,7 +271,7 @@ function writeCast(reading: Reading, frame: mut<Frame>, id: ExpressionRef, node:
     const expression = reading.body.expression(id);
     const conversion = node.numeric;
     if (conversion !== null) {
-        const where = frame.link.place(expression.site);
+        const where = numericSite(reading, frame, id);
         return convert(frame.link, conversion, value, where);
     }
     const delivery = node.delivery;
@@ -281,8 +288,8 @@ function writeScalar(reading: Reading, frame: mut<Frame>, id: ExpressionRef, nod
         return single(frame.link, node.operation, left);
     }
     const right = required(reading, frame, other);
-    const place = frame.link.place(reading.body.expression(id).site);
-    if (frame.link.inDevice()) {
+    const place = numericSite(reading, frame, id);
+    if (frame.link.inDevice() && place !== null) {
         const operator = node.operation.operator;
         const site = reading.body.expression(id).site;
         if (!floating(node.operation.domain) && (operator.same(opDivide) || operator.same(opRemainder))) {
@@ -356,11 +363,12 @@ function writeConditional(
         complete(reading, frame, selected.handoff);
         return answer;
     }
-    const result = joinPlace(reading, frame, id);
+    const result = joinPlace(reading, frame, id, node.yes);
+    const mode = heldAs(frame.link, reading.body.expression(id).type, node.yes.mode);
     const yes = branchValue(reading, frame, result, node.yes);
     const no = branchValue(reading, frame, result, node.no);
     frame.statement(new If(condition, yes, no));
-    return result;
+    return result === null ? null : exposed(frame.link, result, mode);
 }
 
 function writeShortCircuit(
@@ -387,22 +395,25 @@ function writeCoalesce(
     node: Coalesce<Use>,
 ): ExpressionId | null {
     const first = required(reading, frame, node.left);
-    const value = frame.temporary(first, false);
     if (!reading.body.expression(node.fallback.expression).reachable) {
-        return method0(frame.link.tree, value, "value");
+        const type = reading.body.expression(node.left.expression).type;
+        return onlyArm(reading.program, type) === null ? first : method0(frame.link.tree, first, "value");
     }
+    const value = frame.temporary(first, !node.left.mode.owned());
     const none = frame.link.tree.addExpression(absent);
     const present = binary(frame.link.tree, operatorIsNot, value, none);
-    const result = joinPlace(reading, frame, id);
+    const result = joinPlace(reading, frame, id, node.fallback);
+    const mode = heldAs(frame.link, reading.body.expression(id).type, node.fallback.mode);
     frame.begin();
     const inner = method0(frame.link.tree, value, "value");
     if (result !== null) {
-        frame.statement(new Assign(result, inner));
+        const selected = holding(frame.link, inner, mode);
+        frame.statement(new Assign(result, selected));
     }
     const yes = frame.end();
     const no = branchValue(reading, frame, result, node.fallback);
     frame.statement(new If(present, yes, no));
-    return result;
+    return result === null ? null : exposed(frame.link, result, mode);
 }
 
 function writeConstruct(
@@ -424,11 +435,10 @@ function writeConstruct(
     for (let i: uint32 = 0; i < rowCount(node.parts); i += 1) {
         const part = rowAt(node.parts, i);
         if (is<Initializer<Use>>(part)) {
-            if (reading.program.types.kind(reading.body.expression(part.value.expression).type).same(kindNever)) {
-                writeUse(reading, frame, part.value);
+            const value = writeUse(reading, frame, part.value);
+            if (value === null) {
                 return null;
             }
-            const value = required(reading, frame, part.value);
             if (collection) {
                 installField(reading, frame, node.receiver, part, value);
             } else {
@@ -585,7 +595,7 @@ function writeWait(
         const value = observe(reading, frame, node.task, task);
         const event = eventAt(reading.body, node.task.observe);
         const edges = outcomesAt(event, frame.context);
-        const pending = rowCount(event.changes) !== 0 || is<Path>(edges.completed);
+        const pending = is<Path>(edges.completed);
         const child = pending ? frame.temporary(value, false) : value;
         complete(reading, frame, node.task.observe);
         complete(reading, frame, node.task.handoff);
@@ -617,12 +627,12 @@ function recordField(
     const given = holding(frame.link, value, held);
     fields.append(named(frame.link.tree, name, given));
 }
-function joinPlace(reading: Reading, frame: mut<Frame>, id: ExpressionRef): ExpressionId | null {
+function joinPlace(reading: Reading, frame: mut<Frame>, id: ExpressionRef, arm: Use): ExpressionId | null {
     const type = reading.body.expression(id).type;
     if (frame.link.program.types.kind(type).same(kindVoid)) {
         return null;
     }
-    const form = valueType(frame.link, type);
+    const form = contentType(frame.link, type, arm.mode);
     const name = frame.link.tree.bindings.add(new Binding(null));
     frame.statement(new Variable(name, form, null));
     return reference(frame.link.tree, name);
@@ -634,9 +644,24 @@ function branchValue(reading: Reading, frame: mut<Frame>, target: ExpressionId |
         if (target === null) {
             frame.statement(new Evaluate(value, false));
         } else {
-            frame.statement(new Assign(target, value));
+            const type = reading.body.expression(use.expression).type;
+            const mode = heldAs(frame.link, type, use.mode);
+            const selected = holding(frame.link, value, mode);
+            frame.statement(new Assign(target, selected));
         }
     }
     complete(reading, frame, use.handoff);
     return frame.end();
+}
+
+function numericSite(reading: Reading, frame: mut<Frame>, id: ExpressionRef): ExpressionId | null {
+    const events: borrow<List<Event>> = reading.body.expression(id).events;
+    for (let i: uint32 = 0; i < rowCount(events); i += 1) {
+        const event = rowAt(events, i);
+        const check: borrow<Fault | BoundCheck | null> = event.check;
+        if (event.reachable && check !== null && !is<BoundCheck>(check)) {
+            return frame.link.place(event.site);
+        }
+    }
+    return null;
 }

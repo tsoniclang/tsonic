@@ -1,7 +1,6 @@
-import { type ImplicitlyCopyable, type borrow, is, type uint32, type mut } from "@platform/core";
-import { terminalScope, writeTerminal } from "../cleanup/ordered.js";
-import { plainType } from "../../layout/shape.js";
+import { flagField } from "../cleanup/entries.js";
 import {
+    truth,
     method0,
     invoke3,
     integer,
@@ -16,6 +15,10 @@ import {
     typeValue,
     type ExpressionId,
 } from "../frame/expression.js";
+import { intrinsicBool } from "../../tree/intrinsic.js";
+import { type ImplicitlyCopyable, type borrow, is, type uint32, type mut } from "@platform/core";
+import { terminalScope, writeTerminal } from "../cleanup/ordered.js";
+import { plainType } from "../../layout/shape.js";
 import { save } from "../expressions/places.js";
 import {
     runtimeStartTask,
@@ -66,16 +69,29 @@ export class FrameMethods implements ImplicitlyCopyable {
 }
 export function activation(
     link: mut<Link>,
-    body: SelectedBody,
+    reading: Reading,
     storage: List<Home>,
     fields: Uint32Vector,
     routines: FrameMethods,
 ): void {
+    const body: borrow<SelectedBody> = reading.body;
     const step = routines.step;
     const inner = link.program.types.argument(body.signature.result.type, 0);
     let rows = new IdList<StructField>();
     const first = baseType(link, body);
     rows.append(link.tree.fields.add(new StructField("base", first)));
+    for (let i: uint32 = 0; i < rowCount(reading.cleanup.regions); i += 1) {
+        const region = rowAt(reading.cleanup.regions, i);
+        if (region === null) {
+            continue;
+        }
+        for (let j: uint32 = 0; j < rowCount(region.initial); j += 1) {
+            const initial = rowAt(region.initial, j);
+            const flag = flagField(initial.guard.scope.position, initial.guard.position);
+            const type = link.plain(intrinsicBool);
+            rows.append(link.tree.fields.add(new StructField(flag, type)));
+        }
+    }
     for (let i: uint32 = 0; i < rowCount(storage); i += 1) {
         const field = rowAt(storage, i);
         if (fields.at(i) === 0 || field.field === null || field.type === null) {
@@ -159,6 +175,18 @@ function wrapper(reading: Reading, frame: mut<Frame>, inputs: Run<Parameter>, lo
     let ready = true;
     let args = new IdList<Expression>();
     args.append(named(frame.link.tree, "base", head));
+    for (let i: uint32 = 0; i < rowCount(reading.cleanup.regions); i += 1) {
+        const region = rowAt(reading.cleanup.regions, i);
+        if (region === null) {
+            continue;
+        }
+        for (let j: uint32 = 0; j < rowCount(region.initial); j += 1) {
+            const initial = rowAt(region.initial, j);
+            const flag = flagField(initial.guard.scope.position, initial.guard.position);
+            const input = truth(frame.link.tree, initial.value);
+            args.append(named(frame.link.tree, flag, input));
+        }
+    }
     for (let i: uint32 = 0; i < rowCount(frame.storage); i += 1) {
         const field = rowAt(frame.storage, i);
         if (frame.fields.at(i) === 0 || field.type === null || field.field === null) {
@@ -279,7 +307,7 @@ export function writeSuspended(reading: Reading, frame: mut<Frame>, inputs: Run<
         close = new Routine(params, new Outcome(null, failure), block, false, null);
     }
     const routines = new FrameMethods(step, close);
-    activation(frame.link, body, frame.storage, frame.fields, routines);
+    activation(frame.link, reading, frame.storage, frame.fields, routines);
     frame.loop = entryLoop;
     return wrapper(reading, frame, inputs, entryLoop);
 }

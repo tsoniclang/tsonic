@@ -59,7 +59,7 @@ import { kindVoid, kindNever } from "@types/domains/domains";
 import { runtimeCheckindex, runtimeSplitcheck } from "../../runtime/catalog.js";
 import { Binding } from "../../tree/binding.js";
 import { runtimeCall3 } from "../adapters/apply.js";
-import { applyChanges, checkedValue } from "../cleanup/ends.js";
+import { checkedValue } from "../cleanup/ends.js";
 import { enterCleanup } from "../cleanup/entries.js";
 import { eventAt, outcomesAt } from "../frame/events.js";
 
@@ -144,7 +144,6 @@ export function complete(reading: Reading, frame: mut<Frame>, point: Point): voi
         return;
     }
     const edges = outcomesAt(event, frame.context);
-    applyChanges(frame, event.changes);
     follow(reading, frame, edges.completed);
 }
 
@@ -163,11 +162,10 @@ export function leaving(reading: Reading, frame: mut<Frame>, id: StatementRef, v
         if (transfer !== null && is<Path>(transfer)) {
             const payload = transfer.transfer.pending.payload;
             if (payload !== null && value !== null) {
-                const direct = rowCount(event.changes) === 0 && passThrough(reading, frame, transfer.transfer);
+                const direct = passThrough(reading, frame, transfer.transfer);
                 const held = direct ? value : frame.temporary(value, !transfer.transfer.pending.mode.owned());
                 frame.bind(payload, held);
             }
-            applyChanges(frame, event.changes);
             depart(reading, frame, transfer.transfer, null, null);
             return true;
         }
@@ -313,9 +311,6 @@ export function checkAt(reading: Reading, frame: mut<Frame>, point: Point, base:
 }
 
 export function passThrough(reading: Reading, frame: Frame, departure: Departure): boolean {
-    if (rowCount(departure.changes) !== 0) {
-        return false;
-    }
     const choice = rowAt(reading.cleanup.entries, departure.entry.position).failure;
     if (choice !== null && (is<PassOn>(choice) || is<NativeHandler>(choice))) {
         return true;

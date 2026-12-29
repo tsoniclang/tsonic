@@ -1,10 +1,13 @@
+import { concat, decimal } from "../../platform/format.js";
+import { Assign } from "../../tree/statement.js";
+import { receiver } from "../../tree/expression.js";
+import { member, truth } from "../frame/expression.js";
 import { Snapshot, type Frame } from "../frame/frame.js";
 import { appendRow, popRow, rowAt, rowCount, type List } from "@platform/list";
 import type { Installation } from "../statements/stores.js";
 import { EnterCleanup, OrderedStart, StepRef, type Cleanup, type Region } from "@program/targets/control/cleanup";
 import type { Reading } from "../frame/source.js";
 import { is, Error, type uint32, type mut } from "@platform/core";
-import { truth } from "../frame/expression.js";
 import { guard, applyChanges } from "./ends.js";
 import { writeOrdered } from "./ordered.js";
 import { writeStep } from "./general.js";
@@ -16,12 +19,29 @@ export function projectCleanup(body: SelectedBody, retained: List<BindingRef>): 
     return body.cleanup(retained);
 }
 
-export function finishScope(frame: mut<Frame>, region: Region | null): void {
-    if (region === null) {
-        return;
-    }
-    for (let i: uint32 = 0; i < rowCount(region.initial); i += 1) {
-        frame.flags.pop();
+export function flagField(scope: uint32, position: uint32): string {
+    return concat(concat(concat("flag_", decimal(scope)), "_"), decimal(position));
+}
+
+export function initializeFlags(reading: Reading, frame: mut<Frame>, suspended: boolean): void {
+    for (let i: uint32 = 0; i < rowCount(reading.cleanup.regions); i += 1) {
+        const region = rowAt(reading.cleanup.regions, i);
+        if (region === null) {
+            continue;
+        }
+        for (let j: uint32 = 0; j < rowCount(region.initial); j += 1) {
+            const initial = rowAt(region.initial, j);
+            const key = initial.guard;
+            if (suspended) {
+                const self = frame.link.tree.addExpression(receiver);
+                const flag = member(frame.link.tree, self, flagField(key.scope.position, key.position));
+                frame.flags.insert(key.scope.position, key.position, flag.position);
+            } else {
+                const value = truth(frame.link.tree, initial.value);
+                const flag = frame.temporary(value, false);
+                frame.flags.insert(key.scope.position, key.position, flag.position);
+            }
+        }
     }
 }
 
@@ -31,7 +51,6 @@ export function enterCleanup(
     departure: Departure,
     installation: Installation | null,
 ): void {
-    applyChanges(frame, departure.changes);
     const failure = rowAt(reading.cleanup.entries, departure.entry.position).failure;
     entryBlock(reading, frame, is<EnterCleanup>(failure) ? failure.entry : departure.entry, installation);
 }
@@ -76,7 +95,7 @@ export function enterScope(frame: mut<Frame>, region: Region | null): void {
     for (let i: uint32 = 0; i < rowCount(region.initial); i += 1) {
         const initial = rowAt(region.initial, i);
         const value = truth(frame.link.tree, initial.value);
-        const flag = frame.temporary(value, false);
-        frame.flags.insert(initial.guard.scope.position, initial.guard.position, flag.position);
+        const flag = guard(frame, initial.guard);
+        frame.statement(new Assign(flag, value));
     }
 }

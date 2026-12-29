@@ -46,9 +46,8 @@ import { viewed } from "../adapters/view.js";
 import { holding, heldAs, type Frame } from "../frame/frame.js";
 import { Task, ConstructorBody, type Invocation } from "@program/targets/control/bodies";
 import { armOut } from "../values/arm.js";
-import { enterCleanup, enterScope, finishScope } from "../cleanup/entries.js";
+import { enterCleanup, enterScope } from "../cleanup/entries.js";
 import { type ExpressionKind, Projection, Field, SharedField, Read, Literal } from "@core/bodies/expressions";
-import { applyChanges } from "../cleanup/ends.js";
 import { follow, checkAt, complete, leaving, openLoop, finishLoop, loopJump } from "./exits.js";
 import { writeExpression, required, writeUse } from "../expressions/expression.js";
 import { Error, type borrow, is, type uint32, type mut } from "@platform/core";
@@ -161,6 +160,9 @@ function writeSequence(reading: Reading, frame: mut<Frame>, id: StatementRef, no
     const root = id.position === reading.body.root.position;
     const intervals: uint32 = root ? lexicalEnds(reading, frame, node) : 0;
     enterScope(frame, region);
+    if (region !== null && rowCount(region.initial) !== 0) {
+        freshPrefix(frame);
+    }
     let remaining = intervals;
     if (intervals !== 0) {
         frame.terminal = node.scope;
@@ -178,7 +180,6 @@ function writeSequence(reading: Reading, frame: mut<Frame>, id: StatementRef, no
     if (exit.reachable) {
         const answers = outcomesAt(exit, frame.context);
         const edge: borrow<Outcome | null> = answers.left === null ? answers.completed : answers.left;
-        applyChanges(frame, exit.changes);
         if (exit.resumesWaiting) {
             if (edge !== null && is<Path>(edge)) {
                 enterCleanup(reading, frame, edge.transfer, null);
@@ -209,7 +210,6 @@ function writeSequence(reading: Reading, frame: mut<Frame>, id: StatementRef, no
         endIntervals(reading, frame, node.scope);
         frame.terminal = null;
     }
-    finishScope(frame, region);
 }
 
 function writeEvaluate(reading: Reading, frame: mut<Frame>, id: StatementRef, node: Evaluate<Use>): void {
@@ -230,11 +230,10 @@ function writeDeclare(reading: Reading, frame: mut<Frame>, id: StatementRef, nod
             frame.statement(new Variable(name, type, null));
         }
     } else {
-        if (reading.program.types.kind(reading.body.expression(initial.expression).type).same(kindNever)) {
-            writeUse(reading, frame, initial);
+        const value = writeUse(reading, frame, initial);
+        if (value === null) {
             return;
         }
-        const value = required(reading, frame, initial);
         save(reading, frame, node.binding, value);
         complete(reading, frame, initial.handoff);
     }
@@ -307,13 +306,11 @@ function writeStore(reading: Reading, frame: mut<Frame>, id: StatementRef, node:
         complete(reading, frame, previous.old);
     }
     const condition = node.condition;
-    const stops = reading.program.types.kind(reading.body.expression(node.value.expression).type).same(kindNever);
     if (condition === null) {
-        if (stops) {
-            writeUse(reading, frame, node.value);
+        const observed = writeUse(reading, frame, node.value);
+        if (observed === null) {
             return;
         }
-        const observed = required(reading, frame, node.value);
         const type = reading.body.expression(node.value.expression).type;
         const held = heldAs(frame.link, type, node.value.mode);
         const value = holding(frame.link, observed, held);
@@ -334,10 +331,8 @@ function writeStore(reading: Reading, frame: mut<Frame>, id: StatementRef, node:
     }
     complete(reading, frame, condition.decision);
     frame.begin();
-    if (stops) {
-        writeUse(reading, frame, node.value);
-    } else {
-        const value = required(reading, frame, node.value);
+    const value = writeUse(reading, frame, node.value);
+    if (value !== null) {
         if (!replace(reading, frame, node.replace, old, value)) {
             complete(reading, frame, node.install);
         }
@@ -609,7 +604,10 @@ function writeReturnValue(reading: Reading, frame: mut<Frame>, id: StatementRef,
                 return;
             }
         } else {
-            const observed = required(reading, frame, result);
+            const observed = writeUse(reading, frame, result);
+            if (observed === null) {
+                return;
+            }
             const output = reading.body.signature.result;
             const held = heldAs(frame.link, output.type, output.mode);
             value = holding(frame.link, observed, held);

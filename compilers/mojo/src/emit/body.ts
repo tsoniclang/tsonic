@@ -1,3 +1,4 @@
+import { initializeFlags, projectCleanup } from "./cleanup/entries.js";
 import { Task, type Domain } from "@program/targets/control/bodies";
 import { is, type uint32, move, type mut } from "@platform/core";
 import { eagerAnswer } from "./suspension/resume.js";
@@ -9,7 +10,6 @@ import { plainType } from "../layout/shape.js";
 import { save } from "./expressions/places.js";
 import type { Program } from "@program/rows/program";
 import { needsFrame } from "../selection/frames.js";
-import { projectCleanup } from "./cleanup/entries.js";
 import { homes, retained } from "./frame/bindings.js";
 import { Frame } from "./frame/frame.js";
 import { Reading, selectedBody } from "./frame/source.js";
@@ -36,6 +36,7 @@ export function writeBody(
     let frame = new Frame(link, body, move(storage));
     const inputs = bindInputs(reading, frame);
     frame.begin();
+    initializeFlags(reading, frame, suspended);
     if (suspended) {
         return writeSuspended(reading, frame, inputs);
     }

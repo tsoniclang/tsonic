@@ -1,4 +1,7 @@
 import {
+    runtimeAsks,
+    runtimeWaits,
+    runtimeArrived,
     runtimeReadyTask,
     runtimeFailedTask,
     runtimeReceived,
@@ -6,10 +9,10 @@ import {
     runtimeStepwaits,
     runtimeStepends,
 } from "../../runtime/catalog.js";
-import { applied2 } from "../adapters/apply.js";
-import { absent } from "../../tree/literal.js";
-import { driverClose, closePaused, closeUnopened } from "./close.js";
+import { runtimeCalls, runtimeCall2, runtimeCall3, applied2 } from "../adapters/apply.js";
+import { stepFrames, closeFrames } from "../types/frames.js";
 import {
+    method0,
     truth,
     invoke,
     binary,
@@ -20,6 +23,8 @@ import {
     reference,
     type ExpressionId,
 } from "../frame/expression.js";
+import { absent } from "../../tree/literal.js";
+import { driverClose, closePaused, closeUnopened } from "./close.js";
 import { type Expression, Specialize, receiver } from "../../tree/expression.js";
 import { operatorEqual, operatorAnd } from "../../tree/operator.js";
 import { IdList } from "@base/identity/list";
@@ -43,7 +48,6 @@ import { rowAt, rowCount } from "@platform/list";
 import { Assign, Return, Evaluate, If, Protect, Variable } from "../../tree/statement.js";
 import { Binding } from "../../tree/binding.js";
 import { eventAt, outcomesAt } from "../frame/events.js";
-import { closeFrames } from "../types/frames.js";
 import { valueType } from "../types/typing.js";
 import type { Frame } from "../frame/frame.js";
 
@@ -239,4 +243,39 @@ export function eagerAnswer(frame: mut<Frame>, result: ExpressionId | null, fail
     const number = integer(frame.link.tree, frame.link.names.frames.number(frame.body.number, null));
     const value = result ?? frame.link.tree.addExpression(absent);
     return applied2(frame.link, failed ? runtimeFailedTask : runtimeReadyTask, form, value, number);
+}
+
+export function awaitItem(reading: Reading, frame: mut<Frame>, wait: Suspension, sequence: ExpressionId): ExpressionId {
+    const active = activeCase(frame, wait);
+    const loop = frame.loop;
+    if (loop === null) {
+        throw new Error("No executor for a selected sequence request");
+    }
+    const head = baseField(frame, "head");
+    const address = method0(frame.link.tree, sequence, "leave");
+    const step = frame.link.common(stepFrames);
+    const dispatch = reference(frame.link.tree, step);
+    let inputs = new IdList<Expression>();
+    inputs.append(head);
+    inputs.append(address);
+    inputs.append(loop);
+    inputs.append(dispatch);
+    const request = runtimeCalls(frame.link, runtimeAsks, inputs);
+    frame.statement(new Evaluate(request, true));
+    const label = frame.destination(wait.resume, active.context);
+    const number = integer(frame.link.tree, label);
+    const pending = runtimeCall2(frame.link, runtimeWaits, head, number);
+    frame.begin();
+    complete(reading, frame, wait.pending);
+    const waits = frame.link.runtime(runtimeStepwaits);
+    const signal = reference(frame.link.tree, waits);
+    frame.statement(new Return(signal));
+    const pause = frame.end();
+    frame.statement(new If(pending, pause, null));
+    const state = headField(frame, "state");
+    frame.segment(state, label);
+    enterResume(reading, frame, wait, active);
+    const close = frame.link.common(closeFrames);
+    const closer = reference(frame.link.tree, close);
+    return runtimeCall3(frame.link, runtimeArrived, head, loop, closer);
 }

@@ -1,19 +1,49 @@
+import { Producer, Scalars, type Protocol, Cursor, Elements, type Traversal } from "@core/bodies/statements";
+import {
+    Path,
+    type Outcome,
+    MoveValue,
+    type ItemDelivery,
+    type Suspension,
+    type Use,
+} from "@program/targets/control/events";
+import { Error, type borrow, is, type mut } from "@platform/core";
+import {
+    runtimeTakeitem,
+    runtimeAddress,
+    runtimeKeep,
+    runtimeUnreached,
+    runtimeCharacterat,
+    runtimeCharacterwidth,
+} from "../../runtime/catalog.js";
+import { Handler, Variable, Assign, For, If, While, Protect, Evaluate, jumpBreak } from "../../tree/statement.js";
+import { Binding } from "../../tree/binding.js";
+import { intrinsicOptional, intrinsicInt, intrinsicLen } from "../../tree/intrinsic.js";
+import {
+    method1,
+    invoke0,
+    invoke1,
+    typeValue,
+    reference,
+    binary,
+    integer,
+    method0,
+    type ExpressionId,
+} from "../frame/expression.js";
+import { applied, runtimeCall, runtimeCall2 } from "../adapters/apply.js";
+import { plainInvoke, counted } from "../adapters/view.js";
+import { activeCase, awaitItem, freshPrefix, atEntry, awaitTask } from "../suspension/resume.js";
+import { frameArgument, valueType } from "../types/typing.js";
+import { releaseProducer } from "../releases/ending.js";
+import { onFailure, passThrough, complete, follow } from "./exits.js";
 import type { Reading } from "../frame/source.js";
-import { type Protocol, Cursor, Elements, type Traversal } from "@core/bodies/statements";
-import { type borrow, is, type mut } from "@platform/core";
-import { MoveValue, type ItemDelivery, type Suspension, type Use } from "@program/targets/control/events";
 import { Subscript } from "../../tree/expression.js";
 import { absent } from "../../tree/literal.js";
 import { operatorGreaterEqual, operatorAdd, operatorIs } from "../../tree/operator.js";
-import { Assign, For, If, While, Protect, Evaluate, jumpBreak } from "../../tree/statement.js";
-import { counted } from "../adapters/view.js";
 import { writeUse, required } from "../expressions/expression.js";
 import { save } from "../expressions/places.js";
 import { eventAt, outcomesAt } from "../frame/events.js";
-import { binary, integer, method0, type ExpressionId } from "../frame/expression.js";
 import { movedOut } from "../slots/moved.js";
-import { awaitTask } from "../suspension/resume.js";
-import { complete, follow } from "./exits.js";
 import { writeStatement } from "./statement.js";
 import type { Frame } from "../frame/frame.js";
 
@@ -24,6 +54,9 @@ export function request(
     source: ExpressionId,
 ): void {
     const protocol: borrow<Protocol<Use>> = loop.protocol;
+    if (is<Producer>(protocol)) {
+        return producer(reading, frame, loop, source);
+    }
     const protectedLoop = loop.close !== null;
     if (protectedLoop) {
         frame.begin();
@@ -42,7 +75,7 @@ export function request(
         // that binding and performs its own receiver observation.
         const iterator = is<Cursor<Use>>(protocol) ? source : frame.temporary(source, !loop.source.mode.owned());
         let counter: ExpressionId | null = null;
-        if (is<Elements>(protocol)) {
+        if (is<Elements>(protocol) || is<Scalars>(protocol)) {
             const zero = integer(frame.link.tree, 0);
             counter = frame.temporary(zero, false);
         }
@@ -52,7 +85,7 @@ export function request(
             const index = counter;
             const size = counted(frame.link, iterator);
             const finished = binary(frame.link.tree, operatorGreaterEqual, index, size);
-            stop(frame, finished);
+            stop(reading, frame, loop, finished);
             const binding = protocol.index;
             if (binding !== null) {
                 save(reading, frame, binding, index);
@@ -62,6 +95,18 @@ export function request(
             const one = integer(frame.link.tree, 1);
             const next = binary(frame.link.tree, operatorAdd, index, one);
             frame.statement(new Assign(index, next));
+        } else if (is<Scalars>(protocol) && counter !== null) {
+            const bytes = method0(frame.link.tree, iterator, "as_bytes");
+            const limit = plainInvoke(frame.link, intrinsicLen, bytes);
+            const finished = binary(frame.link.tree, operatorGreaterEqual, counter, limit);
+            stop(reading, frame, loop, finished);
+            const scalar = runtimeCall2(frame.link, runtimeCharacterat, iterator, counter);
+            const code = frame.temporary(scalar, false);
+            const size = runtimeCall(frame.link, runtimeCharacterwidth, code);
+            const width = plainInvoke(frame.link, intrinsicInt, size);
+            const next = binary(frame.link.tree, operatorAdd, counter, width);
+            frame.statement(new Assign(counter, next));
+            deliver(reading, frame, loop, code);
         } else {
             const advance = is<Cursor<Use>>(protocol)
                 ? required(reading, frame, protocol.advance)
@@ -71,7 +116,7 @@ export function request(
             const result = frame.temporary(next, false);
             const none = frame.link.tree.addExpression(absent);
             const finished = binary(frame.link.tree, operatorIs, result, none);
-            stop(frame, finished);
+            stop(reading, frame, loop, finished);
             const value = method0(frame.link.tree, result, "take");
             deliver(reading, frame, loop, value);
         }
@@ -80,7 +125,9 @@ export function request(
         const body = frame.end();
         frame.statement(new While(null, body));
     }
-    exhaust(reading, frame, loop);
+    if (is<Elements>(protocol) && loop.deliver.sourceUnchanged && loop.waiting === null && protocol.index === null) {
+        exhaust(reading, frame, loop);
+    }
     if (protectedLoop) {
         const code = frame.end();
         frame.begin();
@@ -121,9 +168,140 @@ export function close(reading: Reading, frame: mut<Frame>, loop: Traversal<Use, 
     }
 }
 
-function stop(frame: mut<Frame>, test: ExpressionId): void {
+function stop(
+    reading: Reading,
+    frame: mut<Frame>,
+    loop: Traversal<Use, Suspension, ItemDelivery>,
+    test: ExpressionId,
+): void {
     frame.begin();
+    exhaust(reading, frame, loop);
     frame.statement(jumpBreak);
     const leave = frame.end();
     frame.statement(new If(test, leave, null));
+}
+
+function producer(
+    reading: Reading,
+    frame: mut<Frame>,
+    loop: Traversal<Use, Suspension, ItemDelivery>,
+    source: ExpressionId,
+): void {
+    const type = reading.body.expression(loop.source.expression).type;
+    const form = valueType(frame.link, type);
+    const waiting: borrow<Suspension | null> = loop.waiting;
+    let home = source;
+    if (waiting !== null) {
+        const selected = activeCase(frame, waiting).outstanding;
+        if (selected === null) {
+            throw new Error("Missing suspended sequence home");
+        }
+        home = frame.home(selected);
+    } else {
+        const keep = frame.link.runtime(runtimeKeep);
+        const storage = frame.link.typeOf1(keep, form);
+        const make = typeValue(frame.link.tree, storage);
+        const empty = invoke0(frame.link.tree, make);
+        home = frame.temporary(empty, false);
+    }
+    const fill = method1(frame.link.tree, home, "fill", source);
+    frame.statement(new Evaluate(fill, true));
+    complete(reading, frame, loop.source.handoff);
+    if (waiting !== null) {
+        freshPrefix(frame);
+    }
+    frame.begin();
+    frame.begin();
+    const sequence = method0(frame.link.tree, home, "take");
+    let next = sequence;
+    if (waiting !== null) {
+        next = awaitItem(reading, frame, waiting, sequence);
+    } else {
+        const loan = frame.link.layout.releaseLooped(type);
+        const input = frameArgument(frame.link, frame.loop, loan);
+        next = method1(frame.link.tree, sequence, "next", input);
+    }
+    const result = answer(reading, frame, loop, next);
+    const none = frame.link.tree.addExpression(absent);
+    const done = binary(frame.link.tree, operatorIs, result, none);
+    stop(reading, frame, loop, done);
+    const selected = method0(frame.link.tree, result, "take");
+    const at = frame.temporary(selected, false);
+    const make = typeValue(frame.link.tree, form);
+    const owner = invoke1(frame.link.tree, make, at);
+    const refill = method1(frame.link.tree, home, "fill", owner);
+    frame.statement(new Evaluate(refill, true));
+    const item = valueType(frame.link, reading.body.binding(loop.item).type);
+    const value = applied(frame.link, runtimeTakeitem, item, at);
+    deliver(reading, frame, loop, value);
+    writeStatement(reading, frame, loop.body);
+    complete(reading, frame, loop.onContinue);
+    const body = frame.end();
+    frame.statement(new While(null, body));
+    const code = frame.end();
+    frame.begin();
+    const there = method0(frame.link.tree, home, "there");
+    frame.begin();
+    const held = method0(frame.link.tree, home, "take");
+    const release = releaseProducer(frame.link, type, held, frame.loop);
+    frame.statement(new Evaluate(release, true));
+    const end = frame.end();
+    frame.statement(new If(there, end, null));
+    let cleanup = frame.end();
+    if (reading.body.canSuspend) {
+        const exiting = atEntry(frame);
+        frame.begin();
+        frame.statement(new If(exiting, cleanup, null));
+        cleanup = frame.end();
+    }
+    if (!reading.body.signature.fails && !reading.body.canSuspend) {
+        frame.begin();
+        const binding = frame.link.runtime(runtimeUnreached);
+        const unreachable = reference(frame.link.tree, binding);
+        const fault = invoke0(frame.link.tree, unreachable);
+        frame.statement(new Evaluate(fault, true));
+        const failed = frame.end();
+        frame.begin();
+        frame.statement(new Protect(cleanup, new Handler(null, failed), null));
+        cleanup = frame.end();
+    }
+    frame.statement(new Protect(code, null, cleanup));
+}
+
+function answer(
+    reading: Reading,
+    frame: mut<Frame>,
+    loop: Traversal<Use, Suspension, ItemDelivery>,
+    advance: ExpressionId,
+): ExpressionId {
+    const waiting: borrow<Suspension | null> = loop.waiting;
+    const point = waiting === null ? loop.request : waiting.resume;
+    const event = eventAt(reading.body, point);
+    const failed: borrow<Outcome | null> = outcomesAt(event, frame.context).failed;
+    const address = frame.link.runtimeType(runtimeAddress);
+    const optional = frame.link.typeOf1(intrinsicOptional, address);
+    const name = frame.link.tree.bindings.add(new Binding(null));
+    frame.statement(new Variable(name, optional, null));
+    const result = reference(frame.link.tree, name);
+    if (failed !== null && is<Path>(failed) && passThrough(reading, frame, failed.transfer)) {
+        frame.statement(new Assign(result, advance));
+    } else {
+        frame.begin();
+        frame.statement(new Assign(result, advance));
+        const call = frame.end();
+        if (failed !== null && is<Path>(failed)) {
+            const handler = onFailure(reading, frame, failed.transfer, null);
+            frame.statement(new Protect(call, handler, null));
+        } else {
+            frame.begin();
+            const binding = frame.link.runtime(runtimeUnreached);
+            const unreachable = reference(frame.link.tree, binding);
+            const fault = invoke0(frame.link.tree, unreachable);
+            frame.statement(new Evaluate(fault, true));
+            const handler = frame.end();
+            frame.statement(new Protect(call, new Handler(null, handler), null));
+        }
+    }
+    complete(reading, frame, point);
+    return result;
 }

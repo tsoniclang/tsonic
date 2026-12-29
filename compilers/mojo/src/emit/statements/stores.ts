@@ -7,7 +7,6 @@ import { rowAt, rowCount } from "@platform/list";
 import { Deref } from "@program/targets/control/events";
 import { Evaluate, Assign } from "../../tree/statement.js";
 import type { Reading } from "../frame/source.js";
-import { applyChanges } from "../cleanup/ends.js";
 import { entryBlock } from "../cleanup/entries.js";
 import { eventAt, outcomesAt } from "../frame/events.js";
 import { complete } from "./exits.js";
@@ -37,7 +36,6 @@ export function replace(
 ): boolean {
     const event = eventAt(reading.body, at);
     const entry = outcomesAt(event, frame.context).replacement;
-    applyChanges(frame, event.changes);
     if (entry !== null) {
         const work: borrow<InstallValue | null> = rowAt(reading.cleanup.entries, entry.position).install;
         let given = value;

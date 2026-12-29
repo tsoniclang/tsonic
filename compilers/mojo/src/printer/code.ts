@@ -537,7 +537,6 @@ export class Code {
 
     // The value of `x = x + value`, or null.
     private update(row: Assign): Binary | null {
-        const target = this.tree.expressions.at(row.target);
         const value = this.tree.expressions.at(row.value);
         if (!is<Binary>(value) || !value.operator.updates) {
             return null;
@@ -546,11 +545,7 @@ export class Code {
         if (row.target.same(value.left)) {
             return value;
         }
-        if (!is<Reference>(target)) {
-            return null;
-        }
-        const left = this.tree.expressions.at(value.left);
-        return is<Reference>(left) && left.binding.same(target.binding) ? value : null;
+        return null;
     }
 
     private assign(this: mut<Code>, row: Assign): void {
