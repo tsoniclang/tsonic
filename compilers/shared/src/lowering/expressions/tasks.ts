@@ -6,7 +6,7 @@ import { Arena } from "../../base/identity/arena.js";
 import { IdList } from "../../base/identity/list.js";
 import { Id } from "../../base/identity/id.js";
 import { Slot } from "../../core/storage/slot.js";
-import type { Point } from "../../core/bodies/structure.js";
+import { Acquire, Observe, type Point } from "../../core/bodies/structure.js";
 import type { Block } from "../../core/storage/block.js";
 import type { Taken } from "../../core/storage/place.js";
 import { Error, is, move, type ImplicitlyCopyable, type mut } from "../../platform/core.js";
@@ -141,14 +141,14 @@ export class Project implements ImplicitlyCopyable {
                 }
                 const input = through(frame, source);
                 const copied = explicit(frame, call, input, false);
-                return deliver(frame, call, copied, this.visit.mode);
+                return deliver(frame, call, copied, this.visit.mode, new Observe());
             }
             const result = explicit(frame, call, place, transfer.moving);
             if (frame.targets.kind(stored).same(kindNever)) {
                 return null;
             }
             const converted = widen(frame, row, stored, destination, result);
-            return deliver(frame, call, converted, this.visit.mode);
+            return deliver(frame, call, converted, this.visit.mode, new Observe());
         }
         const mode = this.visit.mode;
         if (mode === null) {
@@ -221,7 +221,7 @@ export class CopiedInput implements ImplicitlyCopyable {
         const source = rows.expressions.at(this.input);
         const converted = widen(frame, source, source.type, this.to, value);
         if (converted === null || is<Id<Slot>>(converted) || !frame.targets.kind(source.type).same(kindAbsence)) {
-            return deliver(frame, source.node, converted, readPassing);
+            return deliver(frame, source.node, converted, readPassing, new Acquire());
         }
         return stored(frame, source.node, source.type, converted, readPassing);
     }

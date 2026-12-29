@@ -60,18 +60,32 @@ export function transfer(frame: mut<Frame>, origin: Origin, place: PlaceId, resu
 }
 
 // A null mode requests the original temporary, for a later place projection.
-export function deliver(frame: mut<Frame>, node: NodeId, value: Taken | null, mode: PassingMode | null): Taken | null {
+export function deliver(
+    frame: mut<Frame>,
+    node: NodeId,
+    value: Taken | null,
+    mode: PassingMode | null,
+    loan: ObservePhase | AcquirePhase,
+): Taken | null {
     if (mode === null || !is<Id<Slot>>(value)) {
         return value;
     }
-    return deliverSlot(frame, node, value, mode);
+    return deliverSlot(frame, node, value, mode, loan);
 }
 
-export function deliverSlot(frame: mut<Frame>, node: NodeId, value: SlotId, mode: PassingMode): SlotId {
+export function deliverSlot(
+    frame: mut<Frame>,
+    node: NodeId,
+    value: SlotId,
+    mode: PassingMode,
+    loan: ObservePhase | AcquirePhase,
+): SlotId {
     const content: PassingMode = frame.builder.rows.slots.at(value).content;
     if (content.same(mode)) {
         return value;
     }
     const place = through(frame, value);
-    return read(frame, node, place, mode);
+    const type = frame.builder.rows.places.at(place).type;
+    const at = frame.builder.point(mode.owned() ? new ObservePhase() : loan);
+    return viewedAt(frame, node, place, mode, type, at);
 }

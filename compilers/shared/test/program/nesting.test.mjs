@@ -1158,3 +1158,24 @@ test("a delegated offer retains the acquired sequence for closing", () => {
     const single = offers.find(row => !row.value.delegated).value;
     assert.equal(single.value.save, null);
 });
+
+test("a computed test subject delivers its read loan at the producer observation", () => {
+    const body = compile(`
+        class Box<T> {}
+        function make(): Box<int32> { return new Box<int32>(); }
+        export function run(): boolean {
+            if (is<Box<int32 | string>>(make())) return false;
+            else return true;
+        }
+    `)();
+    const test = body.expressions.find(row => api.variantExpression(row.row.kind) === "TypeTest");
+    const subject = test.value.value;
+    const call = body.expression(subject);
+    assert.equal(call.name, "call");
+    assert.ok(call.value.invoke.phase < subject.observe.phase);
+    const delivered = body.event(subject.observe);
+    assert.equal(api.phaseName(delivered.phase), "Observe");
+    const at = delivered.outcomes.value.completed.value.transfer.entry;
+    const cleanup = api.cleanupOf(body.sample, true);
+    assert.notEqual(api.variantStart(cleanup.entries[at.position].start), "NoWork");
+});
