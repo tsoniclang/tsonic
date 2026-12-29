@@ -23,7 +23,11 @@ export function direct(programs) {
                 throw Error("Unexpected generated argument for " + name);
             }
             const values = executor ? ["executor", ...args] : args;
-            calls.push(`        await Put(w, ${owner}.@${name}(${values.join(", ")}));`);
+            calls.push(`        {
+            var result = ${owner}.@${name}(${values.join(", ")});
+            CaseFrames.Drain();
+            await Put(w, result);
+        }`);
         }
         methods.push(`    static async Task Run${id}(Utf8JsonWriter w) {
 ${calls.join("\n")}

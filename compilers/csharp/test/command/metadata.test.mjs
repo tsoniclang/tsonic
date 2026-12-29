@@ -1,8 +1,8 @@
 import { createHash } from "node:crypto";
 import assert from "node:assert/strict";
 import { execFileSync, spawnSync } from "node:child_process";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync, utimesSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { existsSync, mkdirSync, readFileSync, writeFileSync, utimesSync } from "node:fs";
+import { temporaryDirectory } from "../support/temporary.mjs";
 import { join, resolve } from "node:path";
 import test from "node:test";
 import { project, build, moduleSource } from "../support/project.mjs";
@@ -669,7 +669,7 @@ export function socketError(socket: Socket): int32 {
 });
 
 test("a missing SDK project gives the same setup with and without a CLR import", () => {
-    const cwd = mkdtempSync(join(tmpdir(), "missing project "));
+    const cwd = temporaryDirectory("missing project ");
     installExecutor(cwd);
     mkdirSync(join(cwd, "src"));
     writeFileSync(join(cwd, "tsonic.json"), JSON.stringify({ main: "src/main.ts", targets: ["csharp"] }));

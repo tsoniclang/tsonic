@@ -15,10 +15,10 @@ import {
     type Member,
 } from "../../tree/expression.js";
 import type { Routine } from "../../tree/routine.js";
-import { Assign, If, Return, Wait, type Statement } from "../../tree/statement.js";
+import { Assign, If, Return, type Statement } from "../../tree/statement.js";
 import type { Tree } from "../../tree/tree.js";
 import { Type } from "../../tree/type.js";
-import { uses } from "./places.js";
+import { producedSlot, uses } from "./places.js";
 
 export function optionalName(shapes: Shapes, type: TypeId): string {
     const payload = optionalPayload(shapes.program, type);
@@ -217,8 +217,11 @@ class Choices {
             } else if (is<Return>(item) && item.slot !== null) {
                 allow.insert(item.slot);
                 this.join(base + item.slot, base + row.slots.len());
-            } else if (is<Wait>(item) && item.result !== null) {
-                this.rejected.replace(base + item.result, 1);
+            } else {
+                const output = producedSlot(item);
+                if (output !== null) {
+                    this.rejected.replace(base + output, 1);
+                }
             }
             let touched = new Map<uint32, uint32>();
             uses(touched, 0, item);

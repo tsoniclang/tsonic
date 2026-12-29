@@ -1,5 +1,5 @@
 import { Cleanup } from "@core/storage/layout";
-import { identity } from "../layout/class.js";
+import { identity } from "../../layout/class.js";
 import { TypeContents } from "@program/types/type-contents";
 import { Uint32Vector, zeros } from "@base/identity/uint32-vector";
 import type { ClassLayout } from "@core/storage/layout";

@@ -26,6 +26,7 @@ internal partial struct Job<T, Policy> where T : struct where Policy : struct, R
     {
         var body = execution ?? throw new InvalidOperationException("Task already consumed");
         body.CheckOwner();
+        body.Retire();
         execution = null;
         return body;
     }
@@ -36,7 +37,22 @@ internal partial struct Job<T, Policy> where T : struct where Policy : struct, R
     }
 
     internal Wait<T, Policy> Wait(Flow caller) => new(caller, Detach());
-    internal void Background(Action<Root, bool> admit)
+    internal Job<T, Policy> Retain(Action<Root, bool> admit)
+    {
+        var body = execution ?? throw new InvalidOperationException("Task already consumed");
+        try { body.Retain(admit); }
+        catch (Exception failure)
+        {
+            var outcome = failure as Fault;
+            try { End(); }
+            catch (Fault release) { outcome = release; }
+            if (outcome == null) { throw; }
+            return new Execution<T, Policy>().Attach(System.Threading.Tasks.Task.FromException<T>(outcome));
+        }
+        return Take();
+    }
+
+    internal Root Background(Action<Root, bool> admit)
     {
         var work = Detach();
         bool consumed = false;
@@ -52,6 +68,8 @@ internal partial struct Job<T, Policy> where T : struct where Policy : struct, R
         {
             if (!consumed) { work.Close(); }
         }
-        new Root(Poll, End).Start(admit, false);
+        var root = new Root(Poll, End);
+        root.Start(admit, false);
+        return root;
     }
 }

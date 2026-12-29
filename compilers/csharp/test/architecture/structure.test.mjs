@@ -164,7 +164,7 @@ test("every link of the designs leads somewhere", async () => {
             const [path, title] = link.split("#"),
                 target = path === "" ? page : join(dirname(page), path);
             if (
-                ["../shared/design/", "../../docs/", "../../cli/command/design/"].some(prefix =>
+                ["../shared/design/", "../../docs/", "../../cli/command/design/", "../../libs/"].some(prefix =>
                     target.startsWith(prefix),
                 ) &&
                 !titles.has(target)
@@ -187,6 +187,17 @@ function unit(file) {
     return file.replace(/(?:\.expected\.json|\.d\.ts|\.[^.]+)$/, "");
 }
 
+const readerImport = /^(?:\.\/|@base\/|@platform\/|lang:(?:attributes|storage)$)/;
+
+test("only the reader's two language modules have an import exception", () => {
+    for (const path of ["lang:storage", "lang:attributes"]) {
+        assert.match(path, readerImport);
+    }
+    for (const path of ["lang:storage/extra", "lang:attributes-extra", "lang:unsafe", "@core/storage"]) {
+        assert.doesNotMatch(path, readerImport);
+    }
+});
+
 test("folder units and file lengths include native implementations and tests", async () => {
     const units = new Map();
     for (const root of folders) {
@@ -206,7 +217,7 @@ test("folder units and file lengths include native implementations and tests", a
             }
             if (root === "reader" && file.endsWith(".ts")) {
                 for (const [, path] of text.matchAll(/ from "([^"]+)"/g)) {
-                    assert.match(path, /^(?:\.\/|@base\/|@platform\/)/, file);
+                    assert.match(path, readerImport, file);
                 }
             }
         }

@@ -2,8 +2,8 @@ import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import { installExecutor } from "./executor.mjs";
 import { inspectOutput } from "../architecture/managed.mjs";
-import { copyFileSync, cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { copyFileSync, cpSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { temporaryDirectory } from "./temporary.mjs";
 import { join, resolve } from "node:path";
 
 export function application(cwd) {
@@ -63,7 +63,7 @@ function stage(folder, name, common) {
 }
 
 export function providerProject(source, providers) {
-    const folder = mkdtempSync(join(tmpdir(), "tsonic providers "));
+    const folder = temporaryDirectory("tsonic providers ");
     mkdirSync(join(folder, "src"));
     writeFileSync(join(folder, "src/main.ts"), source);
     installProviders(folder, providers);
@@ -81,7 +81,7 @@ export function installProviders(folder, providers) {
 }
 
 export function project(settings) {
-    const cwd = mkdtempSync(join(tmpdir(), "csharp metadata "));
+    const cwd = temporaryDirectory("csharp metadata ");
     application(cwd);
     mkdirSync(join(cwd, "src"));
     writeFileSync(join(cwd, "tsonic.json"), JSON.stringify(settings));

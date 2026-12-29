@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { execFileSync, spawnSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { mkdirSync, writeFileSync } from "node:fs";
+import { temporaryDirectory } from "../support/temporary.mjs";
 import { join, resolve } from "node:path";
 import { test } from "node:test";
 import { applications, runApplication } from "../../../../tests/programs/applications/run.mjs";
@@ -15,7 +15,7 @@ const printer =
     'public static class Printer { public static void print(string text) { try { System.Console.WriteLine(text); } catch (System.Exception failure) { System.Environment.FailFast("output failed", failure); } } }\n';
 
 function runProgram(files, inputs) {
-    const cwd = mkdtempSync(join(tmpdir(), "csharp application "));
+    const cwd = temporaryDirectory("csharp application ");
     application(cwd);
     const slash = { module: "common:pattern", export: "literal" };
     writeFileSync(join(cwd, "tsonic.json"), JSON.stringify({ main: "src/main.ts", targets: ["csharp"], slash }));

@@ -1,14 +1,14 @@
 import { application, moduleSource } from "../support/project.mjs";
 import { inspectOutput } from "../architecture/managed.mjs";
 import assert from "node:assert/strict";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { temporaryDirectory } from "../support/temporary.mjs";
 import { join, resolve } from "node:path";
 import { execFileSync, spawnSync } from "node:child_process";
 import test from "node:test";
 
 function program(source, restore = false) {
-    const cwd = mkdtempSync(join(tmpdir(), "plain storage "));
+    const cwd = temporaryDirectory("plain storage ");
     application(cwd);
     mkdirSync(join(cwd, "src"));
     writeFileSync(join(cwd, "package.json"), '{"private":true}');

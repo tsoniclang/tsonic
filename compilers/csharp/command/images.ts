@@ -54,8 +54,7 @@ export function imageTargets(
     raw: RawSources,
     sources: string[],
     plan: Plan,
-    output: mut<Output>,
-): void {
+): string {
     let seen = new Set<string>();
     let rows: string[] = ["<Project>", "  <ItemGroup>"];
     for (const row of images) {
@@ -82,5 +81,5 @@ export function imageTargets(
         rawTarget(rows, digest, raw, plan.output);
     }
     rows.push("</Project>");
-    output.text("Tsonic.targets", rows.join("\n") + "\n");
+    return rows.join("\n") + "\n";
 }

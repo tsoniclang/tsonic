@@ -1,3 +1,4 @@
+import { attr, native } from "lang:attributes";
 import { UTF8Encoding } from "System.Text";
 import { SocketCalls } from "../native/SocketCalls.cs";
 import { BitConverter } from "System";
@@ -6,6 +7,14 @@ import { NetworkInterface } from "System.Net.NetworkInformation";
 import { AddressFamily } from "System.Net.Sockets";
 import { Address } from "./types";
 import { resolveHost as hostLookup } from "service:network/address";
+
+attr(native({ binds: SocketCalls.UnixAddress, thread: "any", requires: "nothing", fails: true, reenters: false }));
+declare function unixAddress(path: string): EndPoint;
+
+attr(native({ binds: SocketCalls.InternetAddress, thread: "any", requires: "nothing", fails: true, reenters: false }), {
+    ip: native({ keeps: true }),
+});
+declare function internetAddress(ip: owned<IPAddress>, port: int32): EndPoint;
 
 export function scopeIndex(zone: string): uint32 {
     const interfaces = NetworkInterface.GetAllNetworkInterfaces();
@@ -32,9 +41,9 @@ export function ip(value: Address): IPAddress {
 
 export function endpoint(value: Address): EndPoint {
     if (value.family === 0) {
-        return SocketCalls.UnixAddress(value.text);
+        return unixAddress(value.text);
     }
-    return SocketCalls.InternetAddress(ip(value), int32(value.port));
+    return internetAddress(ip(value), int32(value.port));
 }
 
 function unixPath(address: SocketAddress): string {

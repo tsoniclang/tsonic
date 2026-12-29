@@ -1,8 +1,8 @@
 import * as locations from "../support/locations.mjs";
 import assert from "node:assert/strict";
 import { execFileSync, spawnSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { temporaryDirectory } from "../support/temporary.mjs";
 import { join, resolve } from "node:path";
 import test from "node:test";
 import { application } from "../support/project.mjs";
@@ -19,7 +19,7 @@ function command(cwd, action, expected = 0) {
 }
 
 function library(names, source) {
-    const cwd = mkdtempSync(join(tmpdir(), "public forms "));
+    const cwd = temporaryDirectory("public forms ");
     command(cwd, "new");
     application(cwd);
     writeFileSync(
@@ -477,7 +477,7 @@ export function read(x:Resource):int32 { return x.n; }`,
         const manifest = JSON.parse(readFileSync(join(cwd, "out/csharp/manifest.json")));
         return { project, owner: manifest.exports[0].type };
     });
-    const cwd = mkdtempSync(join(tmpdir(), "two libraries "));
+    const cwd = temporaryDirectory("two libraries ");
     application(cwd);
     const client = join(cwd, "Example.csproj");
     writeFileSync(
