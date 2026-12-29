@@ -35,10 +35,6 @@ export class Applied implements ImplicitlyCopyable {
     }
 }
 
-export function bodyCount(rows: TypedRows): uint32 {
-    design();
-}
-
 export function bodyAt(rows: TypedRows, position: uint32): borrow<TypedRows, rows> {
     design();
 }
@@ -53,10 +49,6 @@ export class RequestPlace implements ImplicitlyCopyable {
 }
 
 export function placeOf(rows: TypedRows, node: NodeId): RequestPlace {
-    design();
-}
-
-export function resultOf(rows: TypedRows, id: ExpressionId): TypeId {
     design();
 }
 

@@ -1,6 +1,6 @@
 # 4. Functions
 
-[Shared part 0](https://github.com/tsoniclang/tsonic/blob/main/compilers/shared/design/lld/program/checked-program.md) defines meaning. [Shared part 24](https://github.com/tsoniclang/tsonic/blob/main/compilers/shared/design/lld/24-native-targets.md) supplies target queries.
+[The checked program](../../../shared/design/HLD.md#5-core-program) defines meaning. [The target interface](../../../shared/design/hld/writers.md) supplies target queries.
 
 How a verified body becomes a function of Mojo: `src/emit` without the bodies that wait, which are in [part 5](05-tasks-and-threads.md). Loans and releases are in [part 3](03-loans-and-releases.md).
 
@@ -36,7 +36,7 @@ See [part 2](02-values.md) for construction, arrays, constants, unions, lists, t
 
 Array literals use the closed result type. A typed variable supplies it even for a discarded result.
 
-Cover each operation tag of shared part 0, Operations. Apply `reached` before emitting anything, including imports. Use `completes` for ordinary continuations.
+Cover each operation tag of the operations. Apply `reached` before emitting anything, including imports. Use `completes` for ordinary continuations.
 
 | Operation | Output | File | Section |
 | --- | --- | --- | --- |
@@ -51,7 +51,7 @@ Cover each operation tag of shared part 0, Operations. Apply `reached` before em
 | `Convert` | `T(x)` or a checked runtime conversion | number | 12 |
 | `Bound` | unsigned Below uses `i < n`, Through uses `i <= n`. Bind both once. Check when fails and (test, evaluation or unacknowledged). Keep the failed route even when omitted. | list | 11 |
 | `Test` | `x is not None`, or a comparison of the tag | union | [2.4](02-values.md#4-absence-and-unions) |
-| `Begin`, `Complete` | field assembly and change of state. Use the shared receiver. Constructor delivery follows part 0, Construction. | build | [2.3](02-values.md#3-classes-and-records) |
+| `Begin`, `Complete` | field assembly and change of state. Use the shared receiver. Constructor delivery follows the construction rules. | build | [2.3](02-values.md#3-classes-and-records) |
 | `ArrayBuild`, `ArrayFill` | a list in brackets, or `Array[T, N]()` | array | [2.5](02-values.md#5-fixed-arrays) |
 | `Unpack`, `UnpackList`, `Split` | the parts into their slots | parts | 10 |
 | `ClosureBuild` | an environment and a function value | closure | 6 |
@@ -201,7 +201,7 @@ list excludes this form even when the two arguments are disjoint.
 
 ## 6. Function values
 
-Part 0 publishes the called body and the supplier at an end. A direct call with no environment needs only its routine. The variable plan already excludes those callee reads and ends. After all other reads are known it may omit the empty build and its initial installation together. Require an empty capture list, one direct producer to installation edge, an unused whole local and no displaced value. A bare unread construction needs no installation. Run all edge actions in either case. Never erase argument work, a replacement end, the filling of a returned value or construction of a real environment.
+The checked program publishes the called body and the supplier at an end. A direct call with no environment needs only its routine. The variable plan already excludes those callee reads and ends. After all other reads are known it may omit the empty build and its initial installation together. Require an empty capture list, one direct producer to installation edge, an unused whole local and no displaced value. A bare unread construction needs no installation. Run all edge actions in either case. Never erase argument work, a replacement end, the filling of a returned value or construction of a real environment.
 
 A function type needed only for checking a direct call has no physical descriptor. The module linker records first use of each callable type while it assigns native bindings. Root the common declarations at actual uses in program and frame modules, exported aliases, native suppliers, public types, other stored types and end steps. Writing a descriptor can require another one through its signature. Follow those uses once per type, including cycles. Numbering of indirect calls and selected routines is unchanged. Omit an empty common module. No test of printed text participates in selection.
 
@@ -278,7 +278,7 @@ and a slice, with calls across a module boundary and on failure.
 
 * **9 and 16.** A closed local read view needs only the selected typed
   arms. A concrete value cannot enter a mutable interface slot by
-  conversion (shared part 5). An existing interface keeps its own
+  conversion (the generic contract). An existing interface keeps its own
   access. Never turn an incoming or owning receiver into a read.
   Preserve the storage of each consuming capture and its zero-call
   end under part 5 §13. A temporary callable used only in a known
@@ -300,7 +300,7 @@ and a slice, with calls across a module boundary and on failure.
 
 ## 8. Control flow
 
-Shared part 24 supplies the placement at each ordered read, with late operand reads in Mojo. Use it for an expression, including consecutive producers inside an argument. A direct return is the handoff of the already prepared result. Do not count its own Leave as a second consumer. Keep a saved result if any write cannot go straight to that return, if any other read or cleanup needs it, if it crosses a finalizer, or if the native result needs storage. Do not move evaluation past an end. Keep an explicit type where inference would change numeric or optional conversion.
+The writer interface supplies the placement at each ordered read, with late operand reads in Mojo. Use it for an expression, including consecutive producers inside an argument. A direct return is the handoff of the already prepared result. Do not count its own Leave as a second consumer. Keep a saved result if any write cannot go straight to that return, if any other read or cleanup needs it, if it crosses a finalizer, or if the native result needs storage. Do not move evaluation past an end. Keep an explicit type where inference would change numeric or optional conversion.
 
 Ask `guard(code, nesting, loop)` for an ordinary loop, using the same placement answers as the body. A Body answer permits spelling the existing first test as `while condition:` when the native block starts with only that exit. A Step answer leaves the test at the end. Mojo has no post-test loop syntax. Its continue executes the step too. Null grants no movement. Traversals use §9. A body reached through a resume cannot repeat the original guard.
 
@@ -308,7 +308,7 @@ Select a single reached way without spelling a discarded boolean literal or an e
 
 A single terminal return through a non-suspending finalizer with one returning continuation needs neither a one-trip loop nor a numeric selector. Keep the result before the finalizer. Emit the finalizer once, then perform its published resume actions and return. If the finalizer fails or replaces the result, the original loss and failure edges still apply. Distinct transfers, loops crossed by a jump, competing errors and pauses keep the saved control state. Tests require the old result after the finalizer changes its input, both branch outcomes, fall-through to the next iteration and one evaluation of an effectful operand.
 
-Ask shared part 24 §5, `chain(program, code, nesting, choice)`, before writing the alternatives. The proof owns equality, order, distinctness, stability and the right to omit intermediate observations. Use the initial checked comparison's nonliteral operand once, on either side of an integer literal. Keep ordinary control on a missing proof, a noninteger label, an already selected branch, a device specialization or a resume point. The target must not infer a chain by scanning completed statements.
+Ask the writer interface, `chain(program, code, nesting, choice)`, before writing the alternatives. The proof owns equality, order, distinctness, stability and the right to omit intermediate observations. Use the initial checked comparison's nonliteral operand once, on either side of an integer literal. Keep ordinary control on a missing proof, a noninteger label, an already selected branch, a device specialization or a resume point. The target must not infer a chain by scanning completed statements.
 
 For each supplied branch use its original choice, yes edge and body. Retain the last no edge and the whole remaining block as the default. Preserve the original starts, exits and ends. A branch carrying a pending value assigns the same typed result binding before it exits. Empty cases have their usual statement block. The tree records a subject expression, an ordered run of literal and block pairs and a default. The printer spells this decision without inspecting conditions. Check ordinary and reversed operands, duplicates, a changing subject and an effect in the default.
 
@@ -335,7 +335,7 @@ Closing with an error is a failing transfer. At the end of a finalizer resume ex
 
 `request(loop)` is the sole switch. Null uses §8 with the actual operations, including any count and at calls. Otherwise use the named Advance and its Item. Keep one prepared source per activation. The examples show rounds without extra exit actions. Element uses addressable record payloads here. Scalar loans can use value bindings. The exhaustion break abbreviates the ended route into the end block and its Leave. A break in the body follows its own left edge. At each item emit completed before the supplied bindings. Run all actions of those routes. Fallthrough or a surviving local continue enters the empty step before another request.
 
-Shared part 0, Traversal, gives one private source, the first request in a round, a position meaningful only for projection of that source and exclusion of mutation until exit. The target takes these facts from `request(loop)` and `Advance`. It does not rediscover a source loop from text.
+The traversal rules give one private source, the first request in a round, a position meaningful only for projection of that source and exclusion of mutation until exit. The target takes these facts from `request(loop)` and `Advance`. It does not rediscover a source loop from text.
 
 * An immutable private loan of a named collection uses that name. Bind a computed place by `ref` at its installation. Neither form copies the collection or takes a pointer with an unknown origin. A stored source across a wait belongs to row 24.
 * With an Element request for a read, no pause, no work before the request and only a local break on exhaustion, emit `for item in source:`. In this form the native item represents every element projection by that private position. Do not write out a count, advance or conversion to an index. For a direct, immutable scalar binding, the native item takes the source name. Retain a binding where the program owns a distinct value, changes it, destructures or converts it. Decide the representation before emitting any progress or body statement from the shared request, its exit routes and suspension facts, binding the native item directly to the private position.
@@ -384,7 +384,7 @@ When a body pauses, save progress with its live source and current indices with 
 | Operation | Output |
 | --- | --- |
 | `Unpack` | Take every field once in layout order into its part slot, including loans, String and unnamed fields. Use `takefrom` for manual storage. A String leaves no original bytes to destroy. Forget only the empty shell. |
-| `UnpackList` | Use the shared symbolic partition (part 24, State) at actual count. Transfer each present position once. For each interval with no destination, end any native storage in reverse, clipped to the original count, before `spentlist` or `forget`. Test a long String in a fixed-array gap and a list tail under the memory checker. Retain separate ends of skipped owners. |
+| `UnpackList` | Use the shared symbolic partition (the storage facts) at actual count. Transfer each present position once. For each interval with no destination, end any native storage in reverse, clipped to the original count, before `spentlist` or `forget`. Test a long String in a fixed-array gap and a list tail under the memory checker. Retain separate ends of skipped owners. |
 | `Split` | `splitcheck` if failure is possible, then `firstpart` and `secondpart`. Preserve the backing and checked read or change grants on the two disjoint intervals. Never split a second time |
 | `SharedStep` | use the tag and MemberField position from part 3 §2 |
 | `Test` with several arms | [part 2](02-values.md#4-absence-and-unions) |
@@ -406,7 +406,7 @@ complete unpack may call the consuming method.
 ## 11. Errors
 
 - `effect()` selects no escaping error for NeverFails and a failure channel for ReleaseFailureOnly or WrittenFailurePossible. Use `fails(operation)` at each direct step and the action's own failure answer at cleanup. A linked native entry can narrow the failure bound as in part 6 §8. Omit its impossible failed edge both at the call and when finding the sources of a handler. Emit an except for a checked Handler destination, including one reached only from a failed end or resumed transfer. A synchronous routine uses `raises Failure`, a waiting body delivers through its result.
-- At a failed language check select the exact string by check kind from shared part 0, Language faults. For example zero division uses `Division by zero`. Store immutable text and the operation origin in Failure. No provider prefix. Forward the same error across callback, await, cleanup and rethrow.
+- At a failed language check select the exact string by check kind from the language faults. For example zero division uses `Division by zero`. Store immutable text and the operation origin in Failure. No provider prefix. Forward the same error across callback, await, cleanup and rethrow.
 - ErrorAction constructs the typed Failure at the source site. Message reads it without consuming it or changing its offer state. NativeError preserves the signed host code, original payload and identity. Use the selected host and claim ids where required. Transfer the complete error through each handler. A new failure supersedes and ends the displaced one. Claim once through exclusive access before the first offer.
 - [P10](../measurements.md) compares the cost of raising `Failure` with Mojo’s `Error`.
 - For a provider error use part 6, Errors. Preserve the text even when a provider supplied no message.
@@ -443,7 +443,7 @@ For `try{return make()} finally{try{note()}catch{recover()}}` bind the saved out
 
 ## 12. Numbers
 
-Use shared part 0, Scalar operations at the closed width of part 2 §2. Generate these cases directly.
+Use the scalar operations at the closed width of part 2 §2. Generate these cases directly.
 
 | Selector | Mojo |
 | --- | --- |

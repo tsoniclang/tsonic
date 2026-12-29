@@ -1,7 +1,7 @@
 ---
 title: "Platform behaviour and refusals"
 description: "Check when a task closes and find the cause of an unavailable Mojo operation."
-spec: ["lld/14-descriptions.md", "lld/09-concurrency.md"]
+spec: ["BOUNDARIES.md", "RESOURCES.md"]
 ---
 
 ## Wait for work and handle errors

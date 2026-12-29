@@ -8,15 +8,10 @@ import type { Reports } from "../../diagnostics/reports.js";
 import { type NumericDomain } from "../../names/declarations/standard.js";
 import { type ImplicitlyCopyable, type mut } from "../../platform/core.js";
 import type { NodeId } from "../../syntax/nodes/node.js";
-import { type NumericConversion } from "../../types/domains/operators.js";
 import type { TypeId } from "../../types/rows/type-rows.js";
 import type { TypedRows } from "../rows/body.js";
 import type { Context } from "../context/context.js";
-import { Conversion, type ExpressionId } from "../rows/expressions.js";
-
-export function conversion(rows: TypedRows, operation: NumericConversion, operand: ExpressionId): Conversion {
-    design();
-}
+import { type ExpressionId } from "../rows/expressions.js";
 
 export class ScalarCall implements ImplicitlyCopyable {
     readonly site: NodeId;

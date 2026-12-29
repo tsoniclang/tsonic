@@ -15,7 +15,7 @@ import type { OperationId, OperationRow } from "../operations/operation.js";
 import type { NamedElement } from "../operations/parts.js";
 import type { MemberField, Place, Step, Taken } from "../storage/place.js";
 import { Pool } from "../storage/pool.js";
-import { Run } from "../storage/run.js";
+import { Run, type BodyPool } from "../storage/run.js";
 import type { Slot, SlotId } from "../storage/slot.js";
 import type { PassingMode, TypeId } from "../../types/rows/type-rows.js";
 
@@ -30,7 +30,7 @@ export class BodyRows {
     operations: Arena<OperationRow>;
     scopes: Arena<ScopeMark>;
     loops: Arena<LoopMark>;
-    pool: Pool;
+    pool: Pool<BodyPool>;
 
     constructor() {
         design();
@@ -58,16 +58,22 @@ export class Body {
     error: SlotId | null;
     readonly rootScope: ScopeId;
     rows: BodyRows;
-    readonly inputs: Run<Slot>;
-    readonly captures: Run<Slot>;
+    readonly inputs: Run<Slot, BodyPool>;
+    readonly captures: Run<Slot, BodyPool>;
     readonly result: Result | null;
     readonly root: Block;
 
-    constructor(rows: owned<BodyRows>, inputs: Run<Slot>, captures: Run<Slot>, result: Result | null, root: Block) {
+    constructor(
+        rows: owned<BodyRows>,
+        inputs: Run<Slot, BodyPool>,
+        captures: Run<Slot, BodyPool>,
+        result: Result | null,
+        root: Block,
+    ) {
         design();
     }
 
-    at<T>(run: Run<T>, position: uint32): Id<T> {
+    at<T>(run: Run<T, BodyPool>, position: uint32): Id<T> {
         design();
     }
     operation(block: Block, position: uint32): OperationId {

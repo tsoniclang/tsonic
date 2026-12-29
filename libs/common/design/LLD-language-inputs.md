@@ -4,7 +4,7 @@ This entry applies to common, globals-native, node-native, globals-js,
 node-js, platform-csharp,
 platform-js, platform-mojo, platform-rust, json, memory, simd, pointers and
 gpu, including the Tsonic programs that exercise them. The shared language
-defines name resolution and character operations. Parts 13 and 14 define
+defines name resolution and character operations. The module and external contracts define
 module selection and the evidence a native reader must supply.
 
 ## Source and target selection
@@ -68,7 +68,7 @@ its reader and support for characters in its writer.
 
 ## Native contracts on declarations
 
-Apply part 14 §4 to every library, including the sources made by the
+Apply the external contract to every library, including the sources made by the
 host generator. Supply each authored fact once with `attr(native(...))`
 on the declaration. Select a class member by name and signature where
 needed. Put input facts under the parameter name and keep the position
@@ -135,15 +135,15 @@ or CPU execution of a kernel is involved.
 The two Rust WaitSet notification methods use their declared names
 notifyOne and notifyAll. Allow non_snake_case at each method alone.
 Their bodies still invoke the corresponding standard condition variable
-methods. Part 14 permits no instance member alias.
+methods. The external contract permits no instance member alias.
 
 For SIMD and JSON, import TypeAst, TypeReference and FunctionAst
 together from the common graph module. These three declarations
-identify one graph for ast and code requests under part 22.
+identify one graph for ast and code requests under the syntax tree interface.
 
 ## Row cleanup, worker notification and Rust host contracts
 
-Parts 8, 9 and 26 require release failures to pass through a drop hook
+The failure, concurrency and public contracts require release failures to pass through a drop hook
 without a written throw. Rows.clear and Rows.close share one drain.
 Removal validates its argument before unlinking. The drain already owns
 a live tail. Unlink it directly, then end the row in storage. On the
@@ -159,7 +159,7 @@ and post it in finally. On JavaScript, reach the unsupported submit
 declaration directly. Importing threads alone needs no native readiness
 broker. There is no local replacement for a cross-thread job.
 
-Under part 14 the Rust claim and damaged operations run on any thread.
+Under the external contract the Rust claim and damaged operations run on any thread.
 Neither retains its argument, reenters or reports a failure. Claim writes
 the error contents. Stack capture runs on the program thread and can
 fail. Cloning a host Handle retains its object on the program thread
@@ -174,7 +174,7 @@ library declarations. Use lang:all for the language bindings. Use the
 common pattern literal function for slash literals. A file of observations
 beside each group keeps the input calls and expected results, source
 locations for refusals, and module paths for programs with multiple files.
-The relative path and name identify the original case in part 12.
+The relative path and name identify the original case in the shared test plan.
 A function of common:checked checks one specified operation. Nested
 arithmetic needs its own call for each checked result. No client selects
 an overflow mode. Use the class declarations and the receiver methods of
@@ -194,6 +194,6 @@ bodies, expected refusals and final count as the shared comparisons.
 Makers take no input. The maker callback and `produce` both return
 `origins<T, never>`. The value carries no loan from the Arc or Rc handle.
 Record births and ends at the case boundary under
-part 12 §1. A repeated Arc or Rc still refers to one counted object.
+the shared test plan. A repeated Arc or Rc still refers to one counted object.
 Only the last handle releases it. Keep the constant text client here too. Apply split and join from common:text to the selected text and
-check the same route count and fallback as in part 12 §1.
+check the same route count and fallback as in the shared test plan.

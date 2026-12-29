@@ -1,7 +1,7 @@
 ---
 title: "Tsonic"
 description: "Tsonic is a programming language with TypeScript syntax and an ownership system. Install the command and choose a compiler for each target."
-spec: ["lld/21-command.md", "HLD.md", "LANGUAGE.md", "VALUES.md", "OWNERSHIP.md"]
+spec: ["../../cli/command/design/21-command.md", "../../compilers/shared/design/HLD.md", "LANGUAGE.md", "VALUES.md", "OWNERSHIP.md"]
 ---
 
 ## Install Tsonic

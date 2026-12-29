@@ -1,7 +1,7 @@
 ---
 title: "Project settings"
 description: "Keep paths and targets in tsonic.json. Keep package versions in the file your package manager reads."
-spec: ["lld/13-modules.md", "lld/21-command.md", "lld/16-our-libraries.md"]
+spec: ["LANGUAGE.md", "../../cli/command/design/21-command.md"]
 ---
 
 ## Start with the target

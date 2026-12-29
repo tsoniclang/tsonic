@@ -67,7 +67,7 @@ The exception set in §1 applies equally to generated modules, runtime, packages
 
 ## 3. Read rounds and presence (1, 3, 7, 12)
 
-Shared part 0, Traversal, gives one private source, the first request in a round, a position meaningful only for projection of that source and exclusion of mutation until exit. The target takes these facts from `request(loop)` and `Advance`. It does not rediscover a source loop from text.
+The traversal rules give one private source, the first request in a round, a position meaningful only for projection of that source and exclusion of mutation until exit. The target takes these facts from `request(loop)` and `Advance`. It does not rediscover a source loop from text.
 
 * An immutable private loan of a named collection uses that name. Bind a computed place by `ref` at its installation. Neither form copies the collection or takes a pointer with an unknown origin. A stored source across a wait belongs to row 24.
 * With an Element request for a read, no pause, no work before the request and only a local break on exhaustion, emit `for item in source:`. In this form the native item represents every element projection by that private position. Do not write out a count, advance or conversion to an index. For a direct, immutable scalar binding, the native item takes the source name. Retain a binding where the program owns a distinct value, changes it, destructures or converts it. Decide the representation before emitting any progress or body statement from the shared request, its exit routes and suspension facts, binding the native item directly to the private position.
@@ -78,7 +78,7 @@ The native tree has a distinct iteration statement with binding, view and body. 
 
 ## 4. Fixed functions (4)
 
-Part 0 publishes the called body and the supplier at an end. A direct call with no environment needs only its routine. The variable plan already excludes those callee reads and ends. After all other reads are known it may omit the empty build and its initial installation together. Require an empty capture list, one direct producer to installation edge, an unused whole local and no displaced value. A bare unread construction needs no installation. Run all edge actions in either case. Never erase argument work, a replacement end, the filling of a returned value or construction of a real environment.
+The checked program publishes the called body and the supplier at an end. A direct call with no environment needs only its routine. The variable plan already excludes those callee reads and ends. After all other reads are known it may omit the empty build and its initial installation together. Require an empty capture list, one direct producer to installation edge, an unused whole local and no displaced value. A bare unread construction needs no installation. Run all edge actions in either case. Never erase argument work, a replacement end, the filling of a returned value or construction of a real environment.
 
 A function type needed only for checking a direct call has no physical descriptor. The module linker records first use of each callable type while it assigns native bindings. Root the common declarations at actual uses in program and frame modules, exported aliases, native suppliers, public types, other stored types and end steps. Writing a descriptor can require another one through its signature. Follow those uses once per type, including cycles. Numbering of indirect calls and selected routines is unchanged. Omit an empty common module. No test of printed text participates in selection.
 
@@ -86,7 +86,7 @@ Output checks distinguish a local direct call from a function that leaves the bo
 
 ## 5. Ordinary control and results (6, R5, R6, R13)
 
-Shared part 24 supplies the placement at each ordered read, with late operand reads in Mojo. Use it for an expression, including consecutive producers inside an argument. A direct return is the handoff of the already prepared result. Do not count its own Leave as a second consumer. Keep a saved result if any write cannot go straight to that return, if any other read or cleanup needs it, if it crosses a finalizer, or if the native result needs storage. Do not move evaluation past an end. Keep an explicit type where inference would change numeric or optional conversion.
+The writer interface supplies the placement at each ordered read, with late operand reads in Mojo. Use it for an expression, including consecutive producers inside an argument. A direct return is the handoff of the already prepared result. Do not count its own Leave as a second consumer. Keep a saved result if any write cannot go straight to that return, if any other read or cleanup needs it, if it crosses a finalizer, or if the native result needs storage. Do not move evaluation past an end. Keep an explicit type where inference would change numeric or optional conversion.
 
 Ask `guard(code, nesting, loop)` for an ordinary loop, using the same placement answers as the body. A Body answer permits spelling the existing first test as `while condition:` when the native block starts with only that exit. A Step answer leaves the test at the end. Mojo has no post-test loop syntax. Its continue executes the step too. Null grants no movement. Traversals use section 3. A body reached through a resume cannot repeat the original guard.
 
@@ -229,7 +229,7 @@ Nested handlers at the same block depth share the outer declaration list. A bran
 
 ## 18. Ordered cases from the shared choice proof (6)
 
-Ask shared part 24 §5, `chain(program, code, nesting, choice)`, before writing the alternatives. The proof owns equality, order, distinctness, stability and the right to omit intermediate observations. Use the initial checked comparison's nonliteral operand once, on either side of an integer literal. Keep ordinary control on a missing proof, a noninteger label, an already selected branch, a device specialization or a resume point. The target must not infer a chain by scanning completed statements.
+Ask the writer interface, `chain(program, code, nesting, choice)`, before writing the alternatives. The proof owns equality, order, distinctness, stability and the right to omit intermediate observations. Use the initial checked comparison's nonliteral operand once, on either side of an integer literal. Keep ordinary control on a missing proof, a noninteger label, an already selected branch, a device specialization or a resume point. The target must not infer a chain by scanning completed statements.
 
 For each supplied branch use its original choice, yes edge and body. Retain the last no edge and the whole remaining block as the default. Preserve the original starts, exits and ends. A branch carrying a pending value assigns the same typed result binding before it exits. Empty cases have their usual statement block. The tree records a subject expression, an ordered run of literal and block pairs and a default. The printer spells this decision without inspecting conditions. Check ordinary and reversed operands, duplicates, a changing subject and an effect in the default.
 
@@ -243,7 +243,7 @@ Check equal values in distinct alternatives, both directions of conversion after
 
 ## 20. A selected failure report and the private Rust service (21)
 
-Use the shared failure report of part 16 §5 throughout a program. Request its factory at the sites in part 24 §2. Close these requests with the other roots. Take the factory from the selected instance. Its result identifies the report. Verify identity before writing any file. Status decoding belongs to the checked reader in the service package. No search by class spelling, assumed type position or path suffix can establish it. Keep private support out of the list of application exports.
+Use the shared failure report of the library contract throughout a program. Request its factory at the sites in the writer interface. Close these requests with the other roots. Take the factory from the selected instance. Its result identifies the report. Verify identity before writing any file. Status decoding belongs to the checked reader in the service package. No search by class spelling, assumed type position or path suffix can establish it. Keep private support out of the list of application exports.
 
 Use that record as the type of an error. Every generated routine, handler, pending transfer, cancellation, listener and task answer must agree on the type. The generated fault module names the selected type and calls the checked factory. Do not copy a competing definition from the runtime or rewrite native source. A plain error has null detail. A host failure with no code still owns a detail. Reading that detail copies the immutable value and leaves the error unchanged. Transfer the complete report through handling and replacement. Text and place alone cannot reconstruct it.
 
@@ -279,7 +279,7 @@ handle can stand for an entry in that collection.
 
 ## 22. Checked runtime bindings
 
-Use part 14 §4 and part 16 §5. The shared checker publishes the
+Use the external contract and the library contract. The shared checker publishes the
 operation key in `rules.effects.runtime` and the type role in
 `classLayout(type).form.runtime`. The declaration still has its own
 identity. A spelling, module prefix, path or package never selects the
@@ -309,7 +309,7 @@ operation. Keep the order of first use for every kind of provider.
 Use the immutable role `pointer.Pointer` for an implicitly copied
 `Pointer[T, MutUntrackedOrigin]`. Keep each pointer's actual closed
 element type. Do not substitute a host integer or a pointer to a
-temporary. The caller holds the part 30 obligations in every mode.
+temporary. The caller holds the memory contract obligations in every mode.
 
 - `pointer.read` reads p[] once. Copy the whole representation while
   the address is live. `pointer.write` passes an independent complete
@@ -345,14 +345,14 @@ Mojo 1.3 declares this operation with no access to the origin. Its
 result retains the address space and origin. Therefore the conversion
 itself needs no claim of size, alignment or initialization, including
 at the end of storage. It grants no access. Each later operation still
-requires its own [part 30](https://github.com/tsoniclang/tsonic/blob/main/compilers/shared/design/lld/target-access/30-memory.md)
+requires its own [the storage contract](../../../libs/packages/memory/design/LLD.md)
 acknowledgement and facts for the new element type. Free only through
 the original allocation contract. Check a round trip, a changed
 element stride and conversion without access at the end of storage.
 
 ### 22.1.2. The first address of a slice
 
-For shared parts 16 and 30 select `pointer.address` by its checked
+For the library and memory contracts select `pointer.address` by its checked
 role. Use the supplied span once. Its `unsafe_ptr` already includes
 the offset, even at the end. Never take the address of the span
 itself, index it, copy elements or make an exclusive loan for a read.
@@ -424,7 +424,7 @@ a reader rejection inside a catch. Neither may reach the catch body.
 
 ### 24.1. Selecting the factory
 
-Use shared part 21 §§5–6 and part 24 §2. The installed runtime supplies
+Use shared part 21 §§5–6 and the writer interface. The installed runtime supplies
 its private import and export. Resolve that import from its wrapper
 with the ordinary provider request. Accept only the exact private
 export at that resolved package instance and module. A public export,
@@ -517,7 +517,7 @@ that an unrelated binding cannot join them.
 
 ### 24.4. Installed command
 
-Use the shared failure plan from part 21 §6 and part 24 §2. The
+Use the shared failure plan from part 21 §6 and the writer interface. The
 command borrows plan.failure for selection and output. A direct caller
 supplies the same checked object with the output options. An absent
 plan registers no provider. Resolve no export, shape or kind order in
@@ -894,7 +894,7 @@ place, including in cleanup. This is the same place naming operation
 as for a short loan. A scalar read already represented by its value
 needs no address.
 
-Use part 24 §7 of the shared design. At a possible suspension the live
+Use the writer interface. At a possible suspension the live
 support gives the granting operation. For a direct borrow of a whole
 owner, a field or an element, use that borrow's checked place. Follow
 the unique initialization through the temporary to the named loan.
@@ -946,7 +946,7 @@ Check the target flag, all numeric results and the local operations.
 
 Use the executor state store already used by native libraries. Allocate
 a distinct state index for each reached `loop.slot` payload type under
-part 16. Intern it with the other state requests in a namespace that
+the library contract. Intern it with the other state requests in a namespace that
 cannot be a module name. Constants precede these slots and the callback
 table follows them. One program can have many executors. No executor's
 state is reachable through another executor's slot.
@@ -1079,7 +1079,7 @@ from an address can supply the position.
 ### 33.4. Choosing a backing and a path
 
 A result supported by either of two inputs cannot use the first
-support as its owner. Apply shared part 24 §7 at both ends of the
+support as its owner. Apply the writer interface at both ends of the
 call. Give each distinct path from an input a small tag in the
 position form. A path starts at a parameter and names the fields,
 union arms and at most one selected element in order. Two paths
@@ -1113,7 +1113,7 @@ field and the absence of stored addresses as well as the values.
 
 ### 34.1. Select the private driver
 
-Shared parts 9, 21 and 24 give the installed compiler a checked
+The concurrency, command and writer contracts give the installed compiler a checked
 executor plan. Request the executor through the installed Mojo
 wrapper. This request includes the broker and the failure factory.
 Register the plan with the same provider selection as failure
@@ -1226,7 +1226,7 @@ succeeds, the second does not, and the message and detail survive.
 
 ### 34.4. The common loop and its idle counter
 
-Shared parts 9, 21 and 24 supply the broker and executor through the
+The concurrency, command and writer contracts supply the broker and executor through the
 same wrapper. Register the checked executor at selection. Use the
 broker's selected `idle` function for `loop.idle`. It has no source
 arguments and returns Int64. Apply ordinary loop and failure passing
@@ -1302,7 +1302,7 @@ Keep the ordinary one-turn entry free of this storage.
 ### 34.6. A subscription and its delivery
 
 Select `task.suspend` through the checked executor plan of shared
-parts 9, 21 and 24. Use its current, subscribe, cancel, port and
+the concurrency, command and writer contracts. Use its current, subscribe, cancel, port and
 post instances and the published incoming callback types. Never
 look up a library function by spelling. Both source overloads
 consume register and detach once. Supply an absent live question
@@ -1695,7 +1695,7 @@ A device kernel retains its separate by-value ABI.
   indirect rule of §14.1.
 * **9 and 16.** A closed local read view needs only the selected typed
   arms. A concrete value cannot enter a mutable interface slot by
-  conversion (shared part 5). An existing interface keeps its own
+  conversion (the generic contract). An existing interface keeps its own
   access. Never turn an incoming or owning receiver into a read.
   Preserve the storage of each consuming capture and its zero-call
   end under part 5 §13. A temporary callable used only in a known

@@ -126,6 +126,7 @@ export function suspensionTests(compile, client, whole) {
             const facts = {
                 ...whole,
                 runtime: "task.suspend",
+                executor: "caller",
                 thread: "program",
                 reenters: true,
                 fails: true,
@@ -137,6 +138,7 @@ export function suspensionTests(compile, client, whole) {
         }
         check([register, detach], [first, second]);
         check([register, detach, query], [first, second, third]);
+        check([register, "detach: owned<once<() => void>>"], [first, second], ["EXTERNAL02"]);
         for (const type of ["owned<() => int32>", "owned<(x: int32) => boolean>", "owned<boolean>"]) {
             check([register, detach, "referenced: " + type], [first, second, third], ["EXTERNAL02"]);
         }

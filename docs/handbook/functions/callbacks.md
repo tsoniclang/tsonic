@@ -1,7 +1,7 @@
 ---
 title: "Functions as arguments"
 description: "Pass a function to let the caller decide one part of a calculation. Its type specifies the values that will be available each time it runs."
-spec: ["lld/06-closures.md", "lld/05-generics.md", "OWNERSHIP.md"]
+spec: ["OWNERSHIP.md", "GENERICS.md"]
 ---
 
 ## Pass a named function

@@ -3,6 +3,7 @@
  * Excludes: Selecting a provider or a runtime implementation
  */
 
+import type { RuntimeRole } from "../../source/facts.js";
 import { design } from "../../design.js";
 import type { ExternalHead } from "./bounded.js";
 import type { DeclarationId } from "../../names/declarations/declaration.js";
@@ -13,22 +14,18 @@ import type { Item } from "../../source/items.js";
 import type { Types } from "../../types/formation/formation.js";
 import type { PassingMode, TypeId } from "../../types/rows/type-rows.js";
 
-export function action(types: Types, type: TypeId): boolean {
-    design();
-}
-
-export function registration(types: Types, type: TypeId): boolean {
+export function installer(types: Types, type: TypeId): boolean {
     design();
 }
 
 export class RuntimeSignature implements ImplicitlyCopyable {
-    readonly key: string;
+    readonly key: RuntimeRole;
     readonly declaration: DeclarationId;
     readonly type: TypeId;
     readonly result: TypeId;
     readonly arity: uint32;
 
-    constructor(key: string, declaration: DeclarationId, type: TypeId, result: TypeId, arity: uint32) {
+    constructor(key: RuntimeRole, declaration: DeclarationId, type: TypeId, result: TypeId, arity: uint32) {
         design();
     }
 
@@ -41,6 +38,6 @@ export function callbackContexts(types: Types, head: ExternalHead, item: Item): 
     design();
 }
 
-export function runtimeEffects(key: string, effects: OperationRule, reenters: boolean | null): boolean {
+export function runtimeEffects(key: RuntimeRole, effects: OperationRule, reenters: boolean | null): boolean {
     design();
 }

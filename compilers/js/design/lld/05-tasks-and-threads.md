@@ -1,6 +1,6 @@
 # 5. Tasks, sequences and threads
 
-Use P0 “Where targets may differ”, “Results” and the suspension rows with P24 frames and guards.
+Use the permitted target differences, “Results” and the suspension rows with P24 frames and guards.
 
 ## 1. Files
 

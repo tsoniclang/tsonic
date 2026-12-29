@@ -8,7 +8,7 @@ import type { Arena } from "../base/identity/arena.js";
 import type { Body } from "../core/bodies/body.js";
 import { type Constant } from "../core/storage/constant.js";
 import { type ExternalId, type InstanceId } from "../core/storage/key.js";
-import type { Run } from "../core/storage/run.js";
+import type { Run, DirectRows } from "../core/storage/run.js";
 import type { Verified } from "../core/bodies/verified.js";
 import type { Ways } from "../core/bodies/ways.js";
 import type { Reports } from "../diagnostics/reports.js";
@@ -53,10 +53,10 @@ export class Conversion implements ImplicitlyCopyable {
 
 export class Range implements ImplicitlyCopyable {
     readonly closures: uint32;
-    readonly constants: Run<Constant>;
-    readonly conversions: Run<Conversion>;
+    readonly constants: Run<Constant, DirectRows>;
+    readonly conversions: Run<Conversion, DirectRows>;
 
-    constructor(closures: uint32, constants: Run<Constant>, conversions: Run<Conversion>) {
+    constructor(closures: uint32, constants: Run<Constant, DirectRows>, conversions: Run<Conversion, DirectRows>) {
         design();
     }
 }

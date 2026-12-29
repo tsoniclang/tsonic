@@ -111,10 +111,12 @@ function callback(types: Types, type: TypeId, inputs: uint32): boolean {
 
 // The broker takes exactly the live question that it hands to task.suspend.
 function liveQuestion(types: Types, type: TypeId): boolean {
-    return callback(types, type, 0) && types.kind(types.resultType(type)).same(kindBoolean);
+    return (
+        callback(types, type, 0) && !types.callableOnce(type) && types.kind(types.resultType(type)).same(kindBoolean)
+    );
 }
 
-export function action(types: Types, type: TypeId): boolean {
+function action(types: Types, type: TypeId): boolean {
     return callback(types, type, 0) && types.kind(types.resultType(type)).same(kindVoid);
 }
 
@@ -135,12 +137,16 @@ function detail(types: Types, type: TypeId, text: boolean): boolean {
     return true;
 }
 
-export function registration(types: Types, type: TypeId): boolean {
-    if (!callback(types, type, 1) || !types.kind(types.resultType(type)).same(kindVoid)) {
+function registration(types: Types, type: TypeId): boolean {
+    if (!callback(types, type, 1) || types.callableOnce(type) || !types.kind(types.resultType(type)).same(kindVoid)) {
         return false;
     }
     const resume = types.parameterType(type, 0);
-    if (!callback(types, resume, 1) || !types.kind(types.resultType(resume)).same(kindVoid)) {
+    if (
+        !callback(types, resume, 1) ||
+        types.callableOnce(resume) ||
+        !types.kind(types.resultType(resume)).same(kindVoid)
+    ) {
         return false;
     }
     const error = types.parameterType(resume, 0);
@@ -150,6 +156,42 @@ export function registration(types: Types, type: TypeId): boolean {
     const left = types.kind(types.alternative(error, 0));
     const right = types.kind(types.alternative(error, 1));
     return (left.same(kindAbsence) && right.same(kindError)) || (left.same(kindError) && right.same(kindAbsence));
+}
+
+function detachment(types: Types, type: TypeId): boolean {
+    return action(types, type) && !types.callableOnce(type);
+}
+
+// Reuse the suspension signature. Delivery and resume must accept exactly the same owned outcome.
+export function installer(types: Types, type: TypeId): boolean {
+    if (!callback(types, type, 4)) {
+        return false;
+    }
+    for (let i: uint32 = 1; i < 4; i += 1) {
+        if (!types.parameterAccess(type, i).owned()) {
+            return false;
+        }
+    }
+    const register = types.parameterType(type, 0);
+    const detach = types.parameterType(type, 1);
+    const question = types.parameterType(type, 2);
+    const deliver = types.parameterType(type, 3);
+    if (
+        !registration(types, register) ||
+        !types.parameterType(register, 0).same(deliver) ||
+        !detachment(types, detach) ||
+        !types.resultType(type).same(detach)
+    ) {
+        return false;
+    }
+    if (!types.kind(question).same(kindUnion) || types.alternativeCount(question) !== 2) {
+        return false;
+    }
+    const left = types.alternative(question, 0);
+    const right = types.alternative(question, 1);
+    return types.kind(left).same(kindAbsence)
+        ? liveQuestion(types, right)
+        : types.kind(right).same(kindAbsence) && liveQuestion(types, left);
 }
 
 // Registration is synchronous. Detach runs later and the live question can repeat.
@@ -382,7 +424,7 @@ export class RuntimeSignature implements ImplicitlyCopyable {
                 (count !== 2 && count !== 3) ||
                 !task(types, result) ||
                 !registration(types, first) ||
-                !action(types, types.parameterType(this.type, 1)) ||
+                !detachment(types, types.parameterType(this.type, 1)) ||
                 !calls(item, 0, calledDuring) ||
                 !calls(item, 1, calledLater)
             ) {
@@ -563,5 +605,5 @@ export function runtimeEffects(key: RuntimeRole, effects: OperationRule, reenter
     } else if (device !== null) {
         return false;
     }
-    return !roleTaskSuspend.same(key) || (effects.executionMayFail && effects.closeMayFail);
+    return !roleTaskSuspend.same(key) || (effects.needsExecutor && effects.executionMayFail && effects.closeMayFail);
 }

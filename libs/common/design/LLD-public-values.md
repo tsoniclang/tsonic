@@ -32,7 +32,7 @@ Expose Math from `libs/modules/js/native/src/math.ts`. Keep Number queries there
 alongside the number functions of §1. Define the Math class and its
 constants once in `common/src/numbers/math.ts`. That class owns the
 only calls to `platform:math`. There is no extra forwarding function
-per method. Start with part 2 operators and the part 16 rounding rule.
+per method. Start with the function contract operators and the library contract rounding rule.
 
 * Use floating exponentiation for pow. Check the
   unit bases with an infinite exponent and the NaN exponent before

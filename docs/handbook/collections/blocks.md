@@ -1,7 +1,7 @@
 ---
 title: "Blocks and cells"
 description: "Build a one-slot container and a counter. Keep raw access inside the class that can prove when each operation is valid."
-spec: ["lld/26-public-contracts.md", "lld/03-ownership.md"]
+spec: ["LANGUAGE.md", "OWNERSHIP.md"]
 ---
 
 ## Own one slot

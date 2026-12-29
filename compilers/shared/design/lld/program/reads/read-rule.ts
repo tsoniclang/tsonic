@@ -7,7 +7,7 @@ import { design } from "../../design.js";
 import { type Use, type Verified } from "../../core/bodies/verified.js";
 import { type PlaceId } from "../../core/storage/place.js";
 import { Pool } from "../../core/storage/pool.js";
-import type { Run } from "../../core/storage/run.js";
+import type { Run, ReadPool } from "../../core/storage/run.js";
 import { type SlotAccess } from "./slot-access.js";
 import type { BodyRows } from "../../core/bodies/body.js";
 import type { ScopeId } from "../../core/storage/marks.js";
@@ -36,8 +36,8 @@ export interface ReadRule {
 export class Original implements ImplicitlyCopyable {
     readonly copy: OperationId;
     readonly place: PlaceId;
-    readonly via: Run<OperationRow>;
-    constructor(copy: OperationId, place: PlaceId, via: Run<OperationRow>) {
+    readonly via: Run<OperationRow, ReadPool>;
+    constructor(copy: OperationId, place: PlaceId, via: Run<OperationRow, ReadPool>) {
         design();
     }
 }
@@ -55,7 +55,7 @@ export class Sources {
         design();
     }
 
-    observe(this: mut<Sources>, id: OperationId, use: Use, pool: mut<Pool>): Observation | null {
+    observe(this: mut<Sources>, id: OperationId, use: Use, pool: mut<Pool<ReadPool>>): Observation | null {
         design();
     }
 }

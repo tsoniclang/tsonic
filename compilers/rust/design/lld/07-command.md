@@ -36,7 +36,7 @@ Read requested exports in settings order. Resolve them only after publication.
     { "targets": { "rust": { "exports": { "src/greet.ts": ["greet", "leave"] } } } }
 
 Each key of `exports` is the path of the common file relative to the package.
-Pass the published Program and ordered choices to part 24 `select` once. The command and API use ByName for a root and a name. Numbered API requests use ById. Keep erroneous requests too. For RUST_EXPORT use the first shared issue with its zero-based position. ApplicationChoices and NoLibraryEntry have no position. InvalidId, InvalidRoot, Missing, Ambiguous and Repeated identify the choice. Libraries use `[lib]` with `lib.rs`.
+Pass the published Program and ordered choices to the writer interface `select` once. The command and API use ByName for a root and a name. Numbered API requests use ById. Keep erroneous requests too. For RUST_EXPORT use the first shared issue with its zero-based position. ApplicationChoices and NoLibraryEntry have no position. InvalidId, InvalidRoot, Missing, Ambiguous and Repeated identify the choice. Libraries use `[lib]` with `lib.rs`.
 Shared part 21 exposes a source library without a main or exports as
 `Question.library`. Its `check` visits all applicable modules and skips
 emission, including native link inspection. Its `build` is a usage error.
@@ -155,7 +155,7 @@ Write these fields in order using shared JSON. The bootstrap uses `smol-toml`, t
 - **The native command.** `build/command-package.mjs` enumerates the shared compiler, `command`, `libraries` and `src` once. Run `node build/native-command.mjs NEW_DIRECTORY STAGED_RUNTIME LIBS` to stage that inventory, the Rust platform sources, native tool bindings and the installed library tree from LIBS. Generate the initial lock with `cargo generate-lockfile --offline` in the new directory. Reuse that lock unchanged across generations. Run the bootstrap command with `build` there, then `cargo build --offline --locked`. Repeat with the resulting native command in a fresh copy of the same inputs.
 - **Comparison.** For `test/self/self.test.mjs` set `TSONIC_RUST_COMMAND` to the bootstrap entry, `TSONIC_RUST_NATIVE` to the executable and `TSONIC_RUST_GENERATIONS` to a JSON array of the three distinct `out/rust` directories in build order. An absent prerequisite skips its comparison. A skipped comparison supplies no release evidence.
 
-Shared part 14 §4 owns the declarations in reader/bytes.ts and
+The external contract owns the declarations in reader/bytes.ts and
 reader/tool.ts. Keep native facts on each declaration and parameter.
 The shared checker supplies all contract decisions through external(id).
 The seed needs an implementation for each selected host operation. Keep
@@ -185,7 +185,7 @@ the same installation as the command.
 
 For the native command, nativeSources
 in build/command-package.mjs starts with a fresh commandSources map.
-It asks shared part 10 for selfBuildSources("utf8"). Stage each source at
+It asks the compiler build for selfBuildSources("utf8"). Stage each source at
 its supplied path with the path translation of build/command-package.mjs
 and no native binding. This replaces the seed declarations for strings, IEEE
 conversion, Wide and formatting, and adds the UTF-8 unit operations.
@@ -217,7 +217,7 @@ the installed reader with signed zero and nontrivial finite values.
 ### Distribution
 
 Install the shared launcher and the Rust backend in the project. The backend supplies
-the [native compiler build](https://github.com/tsoniclang/tsonic/blob/main/compilers/shared/design/lld/10-self-build.md#native-commands) for that host.
+the [native compiler build](../../../../docs/guide/rebuild.md) for that host.
 
 After the setup in section 3 run
 
@@ -410,7 +410,7 @@ Check one synchronous application, a plain job without launch, a job whose end n
 ## 11. Platform functions are ordinary imports
 
 Use a Rust import with its native name or a source alias. Shared
-parts 13 and 14 own discovery, overload selection and the operation
+the module and external contracts own discovery, overload selection and the operation
 contract. In command/describe.ts publish the same reader item as for
 any Rust import. In command/links.ts close that identity with the
 selected actuals. A rule for a foreign archive continues to name its
@@ -431,7 +431,7 @@ no unused request to validate.
 ## 12. Native source suffix
 
 In command/target.ts Rust supplies `.rs` to Target.sourceEnding().
-Shared part 13 uses it for an explicit file import. Use.source holds
+The module contract uses it for an explicit file import. Use.source holds
 the resolved absolute file or null for a library. Only the reader links an explicit import. See part 6 §8.
 
 ## 13. Missing package modules

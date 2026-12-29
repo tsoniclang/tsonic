@@ -16,7 +16,7 @@ import { full, greater, idle, lesser, loose, type State, type StateId, whole } f
 import { FieldSubject, type Subject, type SubjectId } from "../state/subjects.js";
 
 // The state of a value of which only the type is known.
-export function allowed(duty: Duty): StateId {
+function allowed(duty: Duty): StateId {
     return duty.same(dutyFinish) ? full() : duty.same(dutyNothing) ? idle() : loose();
 }
 

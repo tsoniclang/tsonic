@@ -1,6 +1,6 @@
 # High-level design
 
-[Part 0](https://github.com/tsoniclang/tsonic/blob/main/compilers/shared/design/lld/program/checked-program.md) defines program meaning. [Part 24](https://github.com/tsoniclang/tsonic/blob/main/compilers/shared/design/lld/24-native-targets.md) defines the writer's queries. Parts 1–9 below are local.
+[The checked program](../../shared/design/HLD.md#5-core-program) defines program meaning. [The target interface](../../shared/design/hld/writers.md) defines the writer's queries. Parts 1–9 below are local.
 
 ## 1. Task
 
@@ -63,7 +63,7 @@ The [tests](lld/08-tests.md) are part 8. [Part 9](lld/09-kernels.md) covers refu
         return a;                                            return *a;
     }                                                   }
 
-For an unknown divisor use part 0, Scalar operations.
+For an unknown divisor use the scalar operations.
 
 Try Rust references first. Use saved projections and native storage guards when Rust cannot track mutually exclusive moves. A reference to a place never requires manufacturing a pointer. A public safe signature must enforce every caller duty.
 
@@ -126,7 +126,7 @@ Native code must uphold the contract of its declaration.
 
 ## 5. Limits and refusals
 
-Report the first unavailable use with its reason, remedy and part 0 `site` and `position`.
+Report the first unavailable use with its reason, remedy and the checked program `site` and `position`.
 
 | Code | When | Owner |
 | --- | --- | --- |
@@ -150,9 +150,9 @@ The initial compiler hosts are Linux x64 with glibc and macOS on Apple silicon. 
 
 ## 6. Observable choices
 
-Part 0, Where targets may differ, governs Rust. Round separately, use native power and poll ready work inline. Drain after success or an accepted failure. The first unhandled failure closes all remaining work, including a waiting main.
+The allowed target differences govern Rust. Round separately, use native power and poll ready work inline. Drain after success or an accepted failure. The first unhandled failure closes all remaining work, including a waiting main.
 
-Close immediately on the owning thread. Use the iterator close error on collision. Capture a foreign message at delivery to program code, under part 0, Foreign results. See parts 4–6.
+Close immediately on the owning thread. Use the iterator close error on collision. Capture a foreign message at delivery to program code, under the foreign results. See parts 4–6.
 
 A consuming call transfers the prepared owner once. The worker receives
 one such job. A dedicated thread has one join right and detaches on
@@ -161,7 +161,7 @@ See [part 5 §16](lld/05-tasks-and-threads.md#16-consuming-calls-threads-and-poo
 
 ## 7. Target access
 
-Use part 0 attributes, contracts and Bound with part 24's selected kernel plan. Never run a macro to interpret a row.
+Use the checked program attributes, contracts and Bound with the writer interface's selected kernel plan. Never run a macro to interpret a row.
 
 The packages in `libs/{simd,memory,pointers}` own their Rust implementations.
 Each declares the target in `tsonic.json` and the crate in `Cargo.toml`.

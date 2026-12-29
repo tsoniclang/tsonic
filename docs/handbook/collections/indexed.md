@@ -1,7 +1,7 @@
 ---
 title: "Collections of your own"
 description: "Give a class a key for reading and changing an element. Let a loop borrow its elements through a cursor."
-spec: ["lld/26-public-contracts.md", "lld/15-iteration-and-async.md"]
+spec: ["LANGUAGE.md", "RESOURCES.md"]
 ---
 
 ## Read and change an element

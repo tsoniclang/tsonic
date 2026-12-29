@@ -1,7 +1,7 @@
 ---
 title: "Reading and writing an atomic value"
 description: "Store one integer or boolean so that a reader always gets a complete value."
-spec: ["lld/09-concurrency.md", "RESOURCES.md"]
+spec: ["RESOURCES.md"]
 ---
 
 ## Set a flag

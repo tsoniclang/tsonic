@@ -1,7 +1,7 @@
 ---
 title: "A local HTTP server"
 description: "Accept a request, send a response and read it in a client. Run both ends in the same program."
-spec: ["lld/16-our-libraries.md", "lld/09-concurrency.md", "lld/15-iteration-and-async.md", "lld/03-ownership.md"]
+spec: ["LANGUAGE.md", "RESOURCES.md", "OWNERSHIP.md"]
 ---
 
 ## Open and close a port

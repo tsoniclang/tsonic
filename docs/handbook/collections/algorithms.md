@@ -1,7 +1,7 @@
 ---
 title: "Map, filter, reduce and sort"
 description: "Tsonic lists have no methods named map, filter, reduce or sort. Write a loop for one use, or pass a function to a reusable loop."
-spec: ["lld/17-arrays.md", "lld/06-closures.md", "GENERICS.md"]
+spec: ["VALUES.md", "OWNERSHIP.md", "GENERICS.md"]
 ---
 
 ## Map each element to a new value

@@ -1,7 +1,7 @@
 ---
 title: "Install and build"
 description: "Generate ES modules for Node. Run a program, load a library or use the same build in workers."
-spec: ["lld/13-modules.md", "lld/21-command.md", "BOUNDARIES.md"]
+spec: ["LANGUAGE.md", "../../cli/command/design/21-command.md", "BOUNDARIES.md"]
 ---
 
 ## Setup

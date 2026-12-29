@@ -1,7 +1,7 @@
 ---
 title: "Constants"
 description: "A `const` at the top of a file gives a name to a value the compiler must calculate. Inside a function, `const` only requires that the binding keep its initial value."
-spec: ["GENERICS.md", "lld/07-evaluation.md", "lld/13-modules.md", "lld/20-records-and-patterns.md"]
+spec: ["GENERICS.md", "LANGUAGE.md"]
 ---
 
 ## Calculate a value once

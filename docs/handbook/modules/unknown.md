@@ -1,7 +1,7 @@
 ---
 title: "Values with an unknown type"
 description: "Read a value from a library that cannot tell you its type in advance. Ask for the kind you need and handle a mismatch explicitly."
-spec: ["lld/15-iteration-and-async.md", "lld/14-descriptions.md"]
+spec: ["RESOURCES.md", "BOUNDARIES.md"]
 ---
 
 ## Ask for a string or a boolean

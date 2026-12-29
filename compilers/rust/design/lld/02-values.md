@@ -97,7 +97,7 @@ The public alias is `types::Point`. A Rust caller gets it from an exported funct
 - **An object of a `@reference` class** is in place too: it has one owner, a move carries it to the new place, and two loans refer to the same object if their addresses are equal. While a loan exists the object cannot move.
 - **No fields.** Emit a unit struct and its value by name. A record factory returns `Self`. Only a class with reference identity keeps `empty: u8` set to zero. Two simultaneous objects of that class need distinct addresses.
 - **A reference class with fields** needs distinct addresses even if all its fields have size zero. Rust computes the size of the tuple of field types at compile time. A private-to-the-backend marker array has one byte when that size is zero and zero bytes otherwise. Its element is `MaybeUninit<u8>` so a partial constructor never has to initialize a hidden user field. The marker carries no data or release obligation.
-- **Ordinary construction.** Ask `construction(program, code, outline, begin)` from part 24 §3 once, using the body outline. For a complete run use one assignment of a struct literal. Keep each earlier argument and any failure in its original position. Index each granted write by its field from the shared run. At a first installation take the operand for the literal directly. Emit no store or destination projection for that field. Keep the order of installation even when it differs from declaration order. Preserve the routes at Begin, each Replace and completion, and Complete. Record each input beside its position among the route actions. Bind an input at that position if work intervenes before the last installation. Place adjacent final inputs in the literal itself. Form the whole at the last installation before its completion actions. A zero-field run needs just its value. Allocate no field guards for a complete run. An independent conditional duty on the destination follows part 3.
+- **Ordinary construction.** Ask `construction(program, code, outline, begin)` from the writer interface once, using the body outline. For a complete run use one assignment of a struct literal. Keep each earlier argument and any failure in its original position. Index each granted write by its field from the shared run. At a first installation take the operand for the literal directly. Emit no store or destination projection for that field. Keep the order of installation even when it differs from declaration order. Preserve the routes at Begin, each Replace and completion, and Complete. Record each input beside its position among the route actions. Bind an input at that position if work intervenes before the last installation. Place adjacent final inputs in the literal itself. Form the whole at the last installation before its completion actions. A zero-field run needs just its value. Allocate no field guards for a complete run. An independent conditional duty on the destination follows part 3.
 - **Constructor fields with explicit ends.** In a straight-line constructor with no whole receiver access and unconditional receiver releases, the existence of a hook or a field release does not require contiguous storage before handoff. Retain each explicit release in the shared projection. Consume the separate local at a checked field end. For a checked whole end, assemble the initialized fields in declaration order and run that whole end, including its hook, once. Successful handoff uses the same assembly. Preserve conditional storage and genuine whole-address requirements.
 - **Other construction.** With no grant use separate field bindings and the original stores. Declare the bindings once in the block that covers the last checked end. Do not shadow them at Begin. For a constructor receiver use part 3 through delivery. Use part 3 storage for branches and one result at handoff. With `this.left=open(a); this.right=open(b)` the second failure can have this form.
 
@@ -112,7 +112,7 @@ The public alias is `types::Point`. A Rust caller gets it from an exported funct
 - **Several constructors** have separate private instance names, such as `m0::f1` and `m0::f2`. Their callers supply the checked arguments in order.
 - **A struct has no `Drop`**, so a field can be moved out of a variable, as the language allows. What it releases is in [part 3](03-loans-and-releases.md#7-releases).
 
-Use selection.contents inline candidates. Cut Rust size cycles deterministically with a private block, excluding pointers and empty arrays. Take recursive release groups directly from part 24, Structure.
+Use selection.contents inline candidates. Cut Rust size cycles deterministically with a private block, excluding pointers and empty arrays. Take recursive release groups directly from the control structure.
 
 Keep a live loan tied to its owner. For a transferable selection retain its indices with the backing and reborrow only under the original rights. Never recreate a reference after its owner was consumed.
 
@@ -122,7 +122,7 @@ For `f<K>(x:owned<T|K|null>)` substitution can leave just K and absence. Read co
 
 Use a pattern on the selected payload. Hold the matched borrow, split disjoint fields together and never borrow a parent through a live conflicting child.
 
-**Absence.** Use the unique optional payload from part 24 for `Option<T>`. Preserve each level of absence. Rust selects any niche.
+**Absence.** Use the unique optional payload from the writer interface for `Option<T>`. Preserve each level of absence. Rust selects any niche.
 
 **Other unions.** Use an enum with one case per closed non-null alternative. Wrap it once in Option if absence remains. Use one name allocation for the public type and all needed companion forms. The next loan enum illustrates private erasure. A public Rust borrower uses lifetimes and private fields as in part 3.
 
@@ -137,9 +137,9 @@ Use a pattern on the selected payload. Hold the matched borrow, split disjoint f
     }
 
 - `A | B | null` uses `Option<Union_1>`. A niche is an optimization. ABI and correctness do not depend on its presence.
-- Name each arm by its part in the manifest. Use the type kind, an underscore and part 24’s closed code, including any extension. Use this spelling for the value, its loan and every pattern. Keep the order of the checked arms. Adding an earlier class must preserve a Rust client that constructs and matches a public arm.
+- Name each arm by its part in the manifest. Use the type kind, an underscore and the writer interface’s closed code, including any extension. Use this spelling for the value, its loan and every pattern. Keep the order of the checked arms. Adding an earlier class must preserve a Rust client that constructs and matches a public arm.
 - **A test** is `matches!(x, Union_1::Int32_1adaaabc(_))` or `is_some`. A test of several arms joins their patterns with `|`.
-- At a single branch use `if let` for the selected discriminant or variant when part 24 grants the test at its use. A temporary predicate store may disappear only with its own placement grant and a single whole filler. Keep a raw access inside its existing boundary. An independent later projection still uses its checked place, including any intervening change. An ordered chain uses one `match` as before.
+- At a single branch use `if let` for the selected discriminant or variant when the writer interface grants the test at its use. A temporary predicate store may disappear only with its own placement grant and a single whole filler. Keep a raw access inside its existing boundary. An independent later projection still uses its checked place, including any intervening change. An ordered chain uses one `match` as before.
 - Use a pattern at the place. Combine a proved conversion into a Rust match only if the order and access stay identical. Missing alternatives in the native match must be excluded by the checked proof. Use a safe invariant failure for an impossible arm. Do not introduce unsafe unreachable code to satisfy exhaustiveness.
 - `Widen` from a payload can be `Union_2::Int32_1adaaabc(x)`. A conversion between enums remaps each checked arm. Share one conversion only for identical source and target representation, access and admitted alternatives.
 - **From a value that is only `null`** a union needs nothing. What gave it still runs: it is a statement of its own at its place, and the union is `None`.
@@ -164,13 +164,13 @@ Select the collection once. Coerce a positive array or vector to its borrowed sl
 
 For positive N use `[T; N]` in place.
 
-- ArrayBuild gives `[a,b,c]` or `vec![a,b,c]`. ArrayFill uses Empty at zero extent without an element default. Otherwise apply part 0, Results, with independent array initializers.
+- ArrayBuild gives `[a,b,c]` or `vec![a,b,c]`. ArrayFill uses Empty at zero extent without an element default. Otherwise apply the results, with independent array initializers.
 - Use ElementStep and its optional Bound as described below. A library index converts to its checked unsigned offset before the access.
 - `length` is a constant, and `exchange(i, j)` is that of [section 6](#6-lists-and-slices).
 
 ## 6. Lists and slices
 
-Choose the list representation once in layout. Use shared part 24 §3, `storage(program, selected)`. For a whole list obtain the node with `selected.loans.nodes.slot(body, slot)`, its group with `group(node)`, then its requirements with `needs(group)`. An absent answer needs a general Vec. Never repeat the group analysis in Rust.
+Choose the list representation once in layout. Use the writer interface, `storage(program, selected)`. For a whole list obtain the node with `selected.loans.nodes.slot(body, slot)`, its group with `group(node)`, then its requirements with `needs(group)`. An absent answer needs a general Vec. Never repeat the group analysis in Rust.
 
 Only a known group without lengthChange, capacity or removal can use a fixed representation. Require an exact extent uniform across all constructions for an array. For a borrowed input with a matching interval use a slice with the read or change right of that input. Respect both readProjection and changeProjection in every member. The group grants no access, reuse, or change in ABI. Whole transfers and direct calls use the same selected representation.
 
@@ -184,7 +184,7 @@ A slice uses the loan forms of part 3. No element borrow grants ownership of a V
 | `insert(i, x)` | `insert`. Preserve the earlier Core check `i <= count` and enforce the same growth limit as add. |
 | borrowed append | Reserve for the source length plus the supplied extra. Append the admitted copies in source order. |
 | owned append | `spread_list` moves the Vec into an empty, unallocated destination. `[...move(xs)]` keeps the allocation. Otherwise append elements. |
-| fresh allocation for a literal | For a single leading spread request exactly `extent + extra` slots per part 0, Capacity and cost. Keep spare capacity on reuse. |
+| fresh allocation for a literal | For a single leading spread request exactly `extent + extra` slots per the capacity and cost requirements. Keep spare capacity on reuse. |
 | `pop` | `pop()` |
 | `remove(i)` | the check, then `remove(i)`, which moves the later elements down |
 | exchange(i,j) | both checks in order, then `xs.swap(i,j)` only for unequal indices |
@@ -218,11 +218,11 @@ This grant never licenses a byte offset for a walk.
 
 For Join use the prepared arguments once. `join` allocates for the measured UTF-8 length. Use the numeric formatter for templates. Preserve input rights through the last read.
 
-For `text.slice(a, b).byteCount` or `text.slice(a, b).isEmpty`, require both sole-use placement grants from part 0, from slice to the read loan and from that loan to the observation. Keep the three checked inputs, both source checks, the order check and the failure route at slice. Save only the UTF-8 byte count from that checked range. For isEmpty compare it with zero at the observation. An empty UTF-8 string is exactly a range of zero bytes. No text or view survives the call. Otherwise keep the ordinary Text. Compare success and both failure kinds with an escaping slice and check allocations on a long input.
+For `text.slice(a, b).byteCount` or `text.slice(a, b).isEmpty`, require both sole-use placement grants from the checked program, from slice to the read loan and from that loan to the observation. Keep the three checked inputs, both source checks, the order check and the failure route at slice. Save only the UTF-8 byte count from that checked range. For isEmpty compare it with zero at the observation. An empty UTF-8 string is exactly a range of zero bytes. No text or view survives the call. Otherwise keep the ordinary Text. Compare success and both failure kinds with an escaping slice and check allocations on a long input.
 
 ### Replacement of a prefix
 
-Read `prefix(write)` from part 0, Prefix links. Follow Direct or the executed Arm store through transfers and Widen. Keep the saved place, indices, active tag and all operand checks. Never repeat a condition. With no grant, emit ordinary Copy and Join or the ordinary list build at their stated steps.
+Read `prefix(write)` from the prefix links. Follow Direct or the executed Arm store through transfers and Widen. Keep the saved place, indices, active tag and all operand checks. Never repeat a condition. With no grant, emit ordinary Copy and Join or the ordinary list build at their stated steps.
 
 With `canGive`, keep the destination intact through suffix evaluation. At Replace substitute the old contents for the named prefix copy and matching disposal only. Check actual uniqueness there, including any copy saved by a callback. Grow unique Text geometrically via `Text::extend`. For a literal or shared buffer copy the prefix once into private storage. Install once.
 
@@ -230,7 +230,7 @@ For a granted read leave the prefix in its original place. Accumulate only the s
 
 In `s=s+(p?part():".")` failure or close before Replace leaves s intact. End the prepared operands. Later cleanup sees the installed result. Keep these facts across a wait. For `s=s+indentOf(s)` finish the read first and obey the same grant. `s=s+s` keeps both inputs.
 
-For the granted initial list append, keep suffix elements with their actual duties until Replace. Extend the destination Vec with `push` or `append`, preserving capacity and growing geometrically. Handle a failure before transfer with its supplied cleanup. For both types require linear total work only for the granted chain under part 0, Capacity and cost.
+For the granted initial list append, keep suffix elements with their actual duties until Replace. Extend the destination Vec with `push` or `append`, preserving capacity and growing geometrically. Handle a failure before transfer with its supplied cleanup. For both types require linear total work only for the granted chain under the capacity and cost requirements.
 
 For a fixed suffix of individual scalar additions in the same block, each addition can keep its value in a Rust local. Follow the granted Direct links. Evaluate each operand at its own step. At Replace push the saved values in that order and transfer the buffer. This avoids allocating a second Vec per iteration of `xs = [...xs, n]`. Keep the Vec for a dynamic suffix, an arm, or elements with release duties. Check both the allocation count over repeated growth and the old contents when a later operand fails.
 
@@ -319,7 +319,7 @@ Use the optional ElementStep.bound by id. Null contributes no check. At Bound ev
 | CPU SIMD | Keep Packed transparent over [T; N] with scalar alignment. Process f32 and f64 in complete fixed blocks with chunks_exact and finish the remainder in order. Use the scalar operation for every lane and round the product before addition. Preserve wrapping integer arithmetic, mask order, NaNs and signed zero. Use checked indexing, slice copies and array mapping for lanes, loads, stores, gathers and permutations, including zero lanes, repeated positions and unaligned subslices. Preserve the shared checks and leave reductions and conversions in the package. |
 | Uninitialized storage, pointers and allocators | The memory package initializes zero-valid Plain storage before creating typed values, without granting a read or copy to the caller. The pointer package keeps raw pointers with provenance. No reference or read before initialization. The package owners track initialized ranges. Check size and alignment before allocation. Retain allocator identity and layout until deallocation, including after partial initialization or transfer. Handle zero-size allocations separately. An explicit heap allocation can fail through its declared result. Exhausting the language collection count terminates the program. Never substitute the global allocator for a selected allocator. |
 
-For part 0 AttributePlace choose the Rust item by Function, Class, Record, Method, Field, Constructor or Parameter by the checked subject and position. Emit inline as a hint, align as repr alignment, cname as a C symbol and deprecated as metadata or a comment where Rust lacks that site. For an imported marker bind the descriptor or refuse at the marker. Do not execute a marker during inspection.
+For the checked program AttributePlace choose the Rust item by Function, Class, Record, Method, Field, Constructor or Parameter by the checked subject and position. Emit inline as a hint, align as repr alignment, cname as a C symbol and deprecated as metadata or a comment where Rust lacks that site. For an imported marker bind the descriptor or refuse at the marker. Do not execute a marker during inspection.
 
 Check indexed reads and writes with effectful operands, nested bounds,
 test-mode faults and a release on overwrite. Compare attribute output
@@ -386,7 +386,7 @@ Rust bounds on the concrete value.
 ## 14. Native representations for bounded calls, slots and scalars
 
 Read the native item from the checked link of the declared binding
-(shared part 14 §4). The provider imports the exact exported function
+(the external contract). The provider imports the exact exported function
 or type. Retain the existing class identity and match members there.
 In command/links and emit/adapters, consume the checked external id
 and input bound. Source names cannot select an operation.
@@ -415,7 +415,7 @@ lifetime. A containing capture record must carry that lifetime.
 
 ### 14.1. Packed value classes
 
-Shared part 1 owns admission and placement. Only a value class may request packing. A structural
+The source model owns admission and placement. Only a value class may request packing. A structural
 record with the marker is an error in shared. In emit/types/struct query program.packed(type)
 with the closed TypeId. A null result leaves the ordinary declaration unchanged. Use the
 supplied physical sequence for storage. Resolve every name and field attribute by the logical

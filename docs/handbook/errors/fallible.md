@@ -1,7 +1,7 @@
 ---
 title: "Operations that can throw"
 description: "Catch an error from an ordinary operation, check the input first or choose an operation that reports a missing value."
-spec: ["lld/08-failure.md", "RESOURCES.md", "VALUES.md", "lld/15-iteration-and-async.md"]
+spec: ["RESOURCES.md", "VALUES.md"]
 ---
 
 ## Look up a key

@@ -1,7 +1,7 @@
 ---
 title: "Make a list from other collections"
 description: "Write three dots before a collection to put its elements into a new list. A single literal can combine individual values, arrays, lists and slices."
-spec: ["lld/17-arrays.md", "OWNERSHIP.md"]
+spec: ["VALUES.md", "OWNERSHIP.md"]
 ---
 
 ## Make a separate list

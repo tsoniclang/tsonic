@@ -1,7 +1,7 @@
 ---
 title: "Automatic imports and slash literals"
 description: "Choose names available in every file and the function that reads a slash literal in this package."
-spec: ["lld/26-public-contracts.md", "lld/16-our-libraries.md", "lld/11-interface.md"]
+spec: ["LANGUAGE.md", "../../compilers/shared/design/HLD.md"]
 ---
 
 ## Choose the names a file can use

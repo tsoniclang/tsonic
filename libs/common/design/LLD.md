@@ -55,7 +55,7 @@ For a public service with an internal handle, the factory owns validation, resou
 
 ## Package identity
 
-Each provider has one tsonic.json with its colon prefix, targets csharp, rust and mojo, and one internal list. Each selected module has one source with its [native contracts](LLD-language-inputs.md#native-contracts-on-declarations) on declarations. Use ordinary resolution under parts 13, 14 and 16. Reject duplicates, dangling imports and public access to internal names. A binding available on just one platform belongs to its private single-target package. Normalize a directory page and parallel lists at the typed binding before handing records to the common filesystem logic. Keep the same checked signature, effects, origins, threading and failure contract on every target.
+Each provider has one tsonic.json with its colon prefix, targets csharp, rust and mojo, and one internal list. Each selected module has one source with its [native contracts](LLD-language-inputs.md#native-contracts-on-declarations) on declarations. Use ordinary resolution under the module, external and library contracts. Reject duplicates, dangling imports and public access to internal names. A binding available on just one platform belongs to its private single-target package. Normalize a directory page and parallel lists at the typed binding before handing records to the common filesystem logic. Keep the same checked signature, effects, origins, threading and failure contract on every target.
 
 For migration compare each relative path as bytes across three pinned release trees per provider. Record equal, different, absent and excluded paths separately. Check all 331 equal sources (38,103 lines) and 86 equal rules. Import each equal source and rule once, except dedicated TLS and HTTPS modules. Do not import target-specific source, native code or generated files. Check the destination against each input before edits. Review each difference individually. Record the import revision so this one-time comparison does not constrain later development. Keep publication disabled through the transition.
 
@@ -65,7 +65,7 @@ Use the built-in when the language supplies an operation. For a runtime request 
 
 A contract row records the ordered inputs, modes, result, failure, reentry, thread and caller requirements. The type of an input excludes its passing mode. Read and mutable loans end on return unless the result names their origin. Owned inputs move at call entry and are accounted for exactly once on every outcome, including a refused handoff. Only the checked case may transfer an owned value to a retained location. Results are values unless a loan is written explicitly. The contracts use logical typed carriers, never addresses. In this catalogue the binding field identifies a built-in, a target facility, a generated operation or a private host boundary. It gives no exception to the safety rules.
 
-Close the type parameters at each actual use. T in a list can have a failing drop but no finish obligation. A key K is a text, integer or boolean with its defined equality. F and U denote a float and its unsigned word at the same width. Atomic and Mutex have the part 9 domains. Work and message types crossing threads meet the send and lifetime rules. Executor, source and registration identities are disjoint. A wake endpoint is shareable and does not contain a frame. A wait event is timeout, wake or readiness carrying the original registration and direction. A refused handoff carries the entire unsent owner. A task outcome is either an owned value or a checked failure.
+Close the type parameters at each actual use. T in a list can have a failing drop but no finish obligation. A key K is a text, integer or boolean with its defined equality. F and U denote a float and its unsigned word at the same width. Atomic and Mutex have the concurrency contract domains. Work and message types crossing threads meet the send and lifetime rules. Executor, source and registration identities are disjoint. A wake endpoint is shareable and does not contain a frame. A wait event is timeout, wake or readiness carrying the original registration and direction. A refused handoff carries the entire unsent owner. A task outcome is either an owned value or a checked failure.
 
 Bind platform leaves under one closed identity. Keep dependencies acyclic including synthesized cleanup, conversion and failure. Never use the collection being implemented as a dependency. Verify each capability against the owning language rule and its observable cases. For errors check the final ownership and cleanup order.
 
@@ -123,7 +123,7 @@ These private parts live in common/src. They use ordinary ets and no new primiti
 
 ### Scalar text
 
-In private text/scalars.ts, compare(left, right) returns int32 by the first unequal scalar, then the shorter prefix. trim(text) returns the slice between the first and last scalar outside part 0's whitespace set. Include U+0085 and exclude U+FEFF. No normalization. Use retained positions and the platform scalar step. Record each result boundary as a Position. Keep the input when unchanged. Only trim the ends.
+In private text/scalars.ts, compare(left, right) returns int32 by the first unequal scalar, then the shorter prefix. trim(text) returns the slice between the first and last scalar outside the checked program's whitespace set. Include U+0085 and exclude U+FEFF. No normalization. Use retained positions and the platform scalar step. Record each result boundary as a Position. Keep the input when unchanged. Only trim the ends.
 
 Use the language characterCount and byteCount properties, at16 and offset16. Retain utf8Width for a scalar. Test first, last and invalid positions including the middle of a surrogate pair.
 
@@ -222,7 +222,7 @@ the link prefix, including holes, before reuse or block release. A Link
 contains only integers and has no cleanup. Leave head, tail, free and used
 at zero even on failure.
 
-For set, stage the incoming owner and use the language replacement action which installs it even when the old end fails. For replace and remove transfer the old owner intact. Do not equate a nullable stored payload with a missing row. Do not require Clone of a map value. The private implementation must have the same coverage as part 18 including owners that can be dropped and values containing loans.
+For set, stage the incoming owner and use the language replacement action which installs it even when the old end fails. For replace and remove transfer the old owner intact. Do not equate a nullable stored payload with a missing row. Do not require Clone of a map value. The private implementation must have the same coverage as the text and map model including owners that can be dropped and values containing loans.
 
 Test the index independently against a linear list. Include full-hash collisions between different keys, distinct hashes in one bucket, removal at the head and in the middle, reinsertion, repeated slot reuse, growth, reserve, mutable access and empty reuse. Separately test closure of the owning map with failing and successful owner releases. The closed trial does not establish the generic ownership contract.
 
@@ -692,7 +692,7 @@ and excluded targets on the same fixture and preserve default coverage.
 ### Executor wait on borrowed descriptors
 
 Only the broker imports `WaitSet` from `common:executor/wait` on Rust,
-C# and Mojo. Follow the wait operations in language part 9 §6.
+C# and Mojo. Follow the wait operations in language the concurrency contract.
 `new WaitSet()` acquires the set. Copies name the same state. The
 synchronous methods `change`, `discard`, `arm`, `elapsed`, `sleep`,
 `wake` and `close` read the receiver, borrow inputs only for the call
@@ -801,7 +801,7 @@ executor integration remain to be checked by their owners.
 
 ### Executor readiness broker
 
-Follow part 9 §6 and the owner protocol of A-2380. Put the private
+Follow the concurrency contract and the owner protocol of A-2380. Put the private
 broker in common:executor/broker on the three native targets. It alone
 constructs a WaitSet and calls its change, sleep, wake and close methods. The checked
 executor entry points are as follows.
@@ -902,7 +902,7 @@ and a nonpersistent wait kept alive by other work.
 
 ### Rust and Mojo owner loop
 
-Follow shared part 9 §6 and part 0 for entry and final status. Keep
+Follow the concurrency contract and the checked program for entry and final status. Keep
 Node and .NET scheduling. Keep the former native loops intact through
 comparison. Bind ordinary private functions of
 common:executor/loop to generated Future or coroutine adapters.
@@ -958,7 +958,7 @@ common:executor/loop to generated Future or coroutine adapters.
   drain. During failed close end it without running it. Repeat to quiet.
 * Stop admission under the port lock. End broker waits, then notify exit
   once. No restart at exit. Respect the resulting status on success.
-  Later escaping cleanup failures replace earlier ones under part 8.
+  Later escaping cleanup failures replace earlier ones under the failure model.
   Propagate the final owned failure from run after cleanup. Generated
   main alone prints Error: <text> on standard error and returns 1.
   Retire slots last. Test acceptance, refusal, a failing listener,
@@ -1024,7 +1024,7 @@ pair and one close of each end.
 
 ### Empty immediate probe
 
-Part 9 §6. After a zero-time probe delivering no tickets grant at
+The concurrency contract. After a zero-time probe delivering no tickets grant at
 least 32 ready turns including this one. A wake byte alone delivers
 no ticket. With depth one, skip exactly 31 immediate probes. With
 depth 40, skip 39. After a delivery use only the prior depth plus
@@ -1194,7 +1194,7 @@ executor. Even a synchronous main calling only microtask needs the
 loop to drain it. Select the exact operations by the executor binding.
 Declare microtask and uncaught directly in tasks.ts for JavaScript
 and C#. Put the contract on each declaration. A re-export in the default file
-would require all targets to use that exact declaration under part 13 §4.
+would require all targets to use that exact declaration under the module contract.
 Do not expose loop internals through the public entry. Check a lone
 microtask, a thrown callback and the subscription cases on both paths.
 
@@ -1576,7 +1576,7 @@ the address or obtains an address through an integer.
   duplicate, elision, combining or read before a write. Require a provider
   which can do this on the supported machine. Volatile neither makes a
   software race safe nor supplies a device barrier.
-* In `common:threads` export the five ordinary uint8 constants of part 9
+* In `common:threads` export the five ordinary uint8 constants of the concurrency contract
   in order from 0 through 4. Dispatch `fence(order)` on the four legal
   values. Reject Relaxed and every other value before crossing the
   boundary. The library accepts a uint8 value at run time. Atomic calls
@@ -1677,7 +1677,7 @@ a helper builds and another returns the job. The group stays local.
 
 ## Public value, ownership and service libraries
 
-Apply parts 26 and 16, details/library-surface sections 1 and 3–6, and
+Apply the public and library contracts and
 details/library-results. Public names are ordinary exports. The files
 below live in common/src except where another root is given. Public
 operations have the same rights as the independent examples. Registration,
@@ -1875,7 +1875,7 @@ for system calls, descriptors, native records and native conversion.
 The producer selects these same common operations at its existing
 service roots. C# and Mojo continue to receive handles and values.
 
-For the graph in part 22 §2, keep the resolved declaration as a private
+For the graph in the syntax tree interface, keep the resolved declaration as a private
 identity in ClassType. Compare it through sameDeclaration. Expose arguments
 in declaration order, with null for each non-type or unavailable entry.
 JSON compares with the class of Map<string, int32> and reads both argument
@@ -1888,7 +1888,7 @@ where all such classes remain nominal.
 Files below are relative to `common/src`. The Rust service producer
 uses the same owners as Rust callers. Its platform exposes individual
 OS operations. The C# and Mojo clients call the assembled service through an
-ordinary re-export or a forwarding function. Part 13 F2 always follows
+ordinary re-export or a forwarding function. The module contract F2 always follows
 a re-export. Under F1 and F2 a target with its own file skips the
 ordinary function body and the imports used only there.
 
@@ -1924,7 +1924,7 @@ operation needs a real call, including constructors and aliased imports.
 
 ### Package callers and supplier declarations
 
-Follow part 26 and the library surface and results tables at every call
+Follow the public contract and the library surface and results tables at every call
 site, including the host and contract examples. Resolve names against
 the declared receiver. Keep native JavaScript names on host objects and
 keep data fields on records. Select the package operation for an ets
@@ -1967,7 +1967,7 @@ character codes and numeric offsets as ordinary numeric comparisons.
 
 ### Platform receiver and input contracts
 
-Part 14 requires each lent input to state where its loan ends. Bucket
+The external contract requires each lent input to state where its loan ends. Bucket
 operations, engine searches, diagnostics, handle cloning, entering and
 closing an executor, reading a reservation and lock operations retain
 no loan of the receiver after the call. A reservation lookup returns a
@@ -1979,13 +1979,13 @@ The wait operation borrows the lock separately from its wait set.
 The raw allocation operations `header` and `value` lend through the
 receiver into the result. Their stated live-allocation conditions still
 apply. Omit constructors from external classes that only the provider
-can create. Part 14 rejects construction with CALL05 when there is no
+can create. The external contract rejects construction with CALL05 when there is no
 constructor. A private declaration would require an actual native
 allocator and its contract.
 
 ### Fresh state in timers and line readers
 
-Under the no-source rule of part 3, Alarm.plan in common/src/timers.ts
+Under the no-source rule of the ownership model, Alarm.plan in common/src/timers.ts
 and Reader.queue in libs/modules/node/js/src/readline/engine.ts use
 `origins<Mutex<Plan>, never>` and `origins<Mutex<Lines>, never>`.
 Each constructor creates fresh empty state. Neither field borrows from

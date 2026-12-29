@@ -4,7 +4,7 @@
  */
 
 import { design } from "../../design.js";
-import { type ScalarUnitKind } from "../../core/operations/machine.js";
+import { type ScalarMethod } from "../../core/operations/machine.js";
 import type { Join } from "../../core/operations/build.js";
 import type { Verified } from "../../core/bodies/verified.js";
 import { type mut } from "../../platform/core.js";
@@ -19,7 +19,7 @@ export function scalarUnit(
     machine: mut<Machine>,
     source: Source,
     site: Instruction,
-    action: ScalarUnitKind,
+    action: ScalarMethod,
 ): Fault | null {
     design();
 }

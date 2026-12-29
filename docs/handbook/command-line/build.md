@@ -1,7 +1,7 @@
 ---
 title: "Building and running a program"
 description: "Generate the output for each target, then use its tools to run the program. Keep the output separate from your sources."
-spec: ["lld/21-command.md", "lld/13-modules.md"]
+spec: ["../../cli/command/design/21-command.md", "LANGUAGE.md"]
 ---
 
 ## Build the program and run it

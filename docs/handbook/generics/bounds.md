@@ -1,7 +1,7 @@
 ---
 title: "Bounds on type parameters"
 description: "A bound states what the body may do with a type parameter. Write `extends` followed by an interface or another requirement."
-spec: ["GENERICS.md", "lld/05-generics.md"]
+spec: ["GENERICS.md"]
 ---
 
 ## Require a method

@@ -1,7 +1,7 @@
 /** [lld]
- * Data and work: `NumberSet`, the numeric types of a bound in their fixed order; `OpenNumber`, a written number with
- *   the bits for each member; `OpenOperation`, an operation whose numeric type is a parameter, and its closed form
- * Excludes: forming the set from a declaration, the rules of typing
+ * Data and work: `ScalarSet` orders the numeric, text and boolean domains of a bound. `OpenNumber` keeps the
+ *   bits for each numeric member. `OpenOperation` records an operation on a type parameter and its closed form.
+ * Excludes: Forming the set from a declaration and the rules of typing
  */
 
 import { design } from "../../design.js";

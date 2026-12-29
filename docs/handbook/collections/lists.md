@@ -1,7 +1,7 @@
 ---
 title: "Lists"
 description: "A list holds a changing number of elements of one type. Give the list a type with empty brackets and use its count to see how many elements it holds."
-spec: ["lld/17-arrays.md", "OWNERSHIP.md", "RESOURCES.md"]
+spec: ["VALUES.md", "OWNERSHIP.md", "RESOURCES.md"]
 ---
 
 ## Add an item

@@ -1,7 +1,7 @@
 ---
 title: "Assignment and evaluation order"
 description: "Assignment stores a value in a variable, field or element. The compiler finds the destination before evaluating what goes into it."
-spec: ["LANGUAGE.md", "lld/02-functions.md", "lld/03-ownership.md"]
+spec: ["LANGUAGE.md", "OWNERSHIP.md"]
 ---
 
 ## Replace the current value

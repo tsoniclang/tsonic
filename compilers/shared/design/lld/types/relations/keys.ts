@@ -1,6 +1,6 @@
 /** [lld]
- * Data and work: which types are keys of a map, how a key is passed, and whether an operation exists for a type
- * Excludes: reporting a wrong key
+ * Data and work: Whether an element can represent absence for an operation such as pop
+ * Excludes: Checking an index or choosing a library method
  */
 
 import { design } from "../../design.js";

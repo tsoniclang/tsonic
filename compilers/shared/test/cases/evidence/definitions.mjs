@@ -112,7 +112,7 @@ function formDefinitions(classes, unions, kinds, conversions) {
         ),
         "    }",
     );
-    // Part 0 excludes these operations from a published program. Part 12 distinguishes a value from a type-level argument.
+    // Closed bodies have no open operations or type-level arguments.
     for (const name of [
         "Operation/OpenCompute",
         "Operation/Quoted",
@@ -155,8 +155,7 @@ export function definitions(extra = "") {
     return { text, required };
 }
 
-// The two published tables in part 0 are exhaustive. The four typing-only
-// methods lower to Split or Find before the closed-call boundary.
+// Both halves methods lower to Split before the closed-call boundary.
 function executableBuiltins(extra) {
     const file = "types/builtins/operations";
     const tree = ts.createSourceFile(file + ".ts", read(file) + extra, ts.ScriptTarget.Latest);
@@ -177,7 +176,7 @@ function executableBuiltins(extra) {
             names.push(name.text);
         }
     }
-    for (const name of ["builtHalves", "builtHalvesToChange", "builtHas", "builtLook"]) {
+    for (const name of ["builtHalves", "builtHalvesToChange"]) {
         const at = names.indexOf(name);
         assert.notEqual(at, -1, name);
         names.splice(at, 1);
@@ -185,29 +184,102 @@ function executableBuiltins(extra) {
     return names;
 }
 
+// Each published operation and executable builtin needs an evidence case.
+// These independent expectations make additions and removals visible to the reviewer.
+const operationsWithEvidence = [
+    "Move",
+    "Copy",
+    "Borrow",
+    "Write",
+    "Pin",
+    "Unpin",
+    "Arithmetic",
+    "Unary",
+    "Compare",
+    "Not",
+    "Convert",
+    "Bound",
+    "Test",
+    "Begin",
+    "Complete",
+    "ArrayBuild",
+    "ArrayFill",
+    "Unpack",
+    "UnpackList",
+    "Split",
+    "ClosureBuild",
+    "InterfaceBuild",
+    "Widen",
+    "Join",
+    "Call",
+    "Start",
+    "Background",
+    "Await",
+    "Yield",
+    "Advance",
+    "Scope",
+    "Choose",
+    "Loop",
+    "Protect",
+    "Leave",
+];
+const builtinsWithEvidence = [
+    "builtWordInit",
+    "builtBlockAllocate",
+    "builtBlockCapacity",
+    "builtBlockPut",
+    "builtBlockRead",
+    "builtBlockEdit",
+    "builtBlockTake",
+    "builtBlockEnd",
+    "builtBlockTransfer",
+    "builtBlockSlide",
+    "builtBlockFree",
+    "builtCellEnclose",
+    "builtCellOpen",
+    "builtCellExclusive",
+    "builtCellAccess",
+    "builtCellInspect",
+    "builtErrorText",
+    "builtLoad",
+    "builtStore",
+    "builtAtomicExchange",
+    "builtFetchAdd",
+    "builtCompareExchange",
+    "builtCount",
+    "builtAdd",
+    "builtInsert",
+    "builtPop",
+    "builtRemove",
+    "builtExchange",
+    "builtClear",
+    "builtReserve",
+    "builtResize",
+    "builtPart",
+    "builtPartToChange",
+    "builtCharacter",
+    "builtCharCode",
+    "builtCode8",
+    "builtCode16",
+    "builtReplaceValue",
+];
+
 export function checkCatalog(extra = "") {
-    const spec = readFileSync(new URL("../design/legacy/lld/program/checked-program.md", source), "utf8");
-    function exact(header, count, actual) {
-        const start = spec.indexOf(header);
-        assert.notEqual(start, -1, header);
-        const table = spec.slice(start, spec.indexOf("\n\n", start));
-        const names = Array.from(table.matchAll(/^\| `(\w+)` \|/gm), row => row[1]);
-        assert.equal(names.length, count, header);
-        assert.equal(new Set(names).size, count, header);
-        assert.deepEqual(actual.sort(), names.sort(), "Published catalog differs from " + header);
+    function exact(names, count, actual) {
+        assert.equal(names.length, count);
+        assert.equal(new Set(names).size, count);
+        assert.deepEqual(actual.toSorted(), names.toSorted(), "Published catalog differs from evidence requirements");
     }
     const { classes, unions } = readDefinitions("");
-    assert.deepEqual(unions.get("Item")?.toSorted(), ["Element", "Entry", "Produce", "Scalar"]);
+    assert.deepEqual(unions.get("Item")?.toSorted(), ["Element", "Produce", "Scalar"]);
     const fields = new Map([
         ["Advance", ["source", "item", "end"]],
         ["Element", ["at"]],
-        ["Entry", ["at"]],
         ["Scalar", ["value"]],
         ["Produce", ["value", "waits"]],
         ["Copy", ["result", "place"]],
         ["Bound", ["index", "length", "comparison", "fails", "acknowledged"]],
         ["Split", ["first", "second", "source", "at", "fails"]],
-        ["Find", ["result", "map", "key", "fails", "misses"]],
     ]);
     for (const [name, expected] of fields) {
         const file = classes.get(name);
@@ -222,9 +294,9 @@ export function checkCatalog(extra = "") {
     }
     const keys = [...definitions().required].filter(key => key.startsWith("Operation/"));
     exact(
-        "| Operation | Fields | Steps and ownership |",
-        36,
+        operationsWithEvidence,
+        35,
         keys.map(key => key.slice("Operation/".length)),
     );
-    exact("| Constant | Inputs taken at call entry |", 84, executableBuiltins(extra));
+    exact(builtinsWithEvidence, 38, executableBuiltins(extra));
 }

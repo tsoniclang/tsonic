@@ -1,7 +1,7 @@
 ---
 title: "Writing a source library"
 description: "Put a public module and its helpers in one package. Check the package on its own, then call it from a separate application."
-spec: ["lld/13-modules.md", "lld/16-our-libraries.md", "lld/21-command.md"]
+spec: ["LANGUAGE.md", "../../cli/command/design/21-command.md"]
 ---
 
 ## Choose an import name

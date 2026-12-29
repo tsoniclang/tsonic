@@ -122,7 +122,7 @@ Nothing in Rust reports a release that was forgotten. A test build can: a type w
 | `Result` with one word, a fixed text without a block | 5.18 | 5.4 |
 | panic and `catch_unwind` | 4.57 | 1,728 |
 
-`Result<(), Box<_>>` has 8 bytes and `Result<i32, Box<_>>` has 16. The [specification](https://github.com/tsoniclang/tsonic/blob/main/compilers/shared/design/lld/14-descriptions.md) already says that a panic ends the program, so `panic = "abort"` is possible.
+`Result<(), Box<_>>` has 8 bytes and `Result<i32, Box<_>>` has 16. The [specification](../../../docs/language/BOUNDARIES.md) already says that a panic ends the program, so `panic = "abort"` is possible.
 
 ### R22. A panic of a crate when the profile unwinds
 

@@ -87,12 +87,12 @@ Require the three identical generations described below and report file, byte an
 
 ## 3. Shared cases
 
-Follow the [package gates](../../../shared/design/legacy/lld/details/package-gates.md)
+Follow the [package gates](../../../shared/design/hld/packages.md#moving-an-operation-to-a-library)
 on the distributed packages, renamed packages and an independent package.
 Use identical compiler and writer binaries. Observe both the accepted use
 and the adjacent refusal or failure with ordered cleanup. Mutate the
 recorded evidence and require the checker to detect each difference.
-Use all fifteen pairs from [part 26](../../../shared/design/legacy/lld/26-public-contracts.md#6-atomic-operations).
+Use all fifteen pairs from [the atomic order rules](../../../../docs/language/LANGUAGE.md#atomic-access).
 
 Use the common runner and current `TESTING.md`. Run syntax,
 values, generic instantiation, required evaluation, ownership, resources,
@@ -213,7 +213,7 @@ Only the command combines reader and emitter.
 Each listed choice must have its class in the named owner. Check Jump and
 its unique labels in tree/statement. NumericMethod is a name and a mode.
 Test both Right modes with -2 >> 1 and -2 >>> 1.
-Enforce shared part 24, Files by resolved symbol, including aliases,
+Enforce the import restrictions by resolved symbol, including aliases,
 relative paths, re-exports, type imports, generated and transitive code.
 Exercise one allowed reader per group. Fail on a forbidden member or
 constructor, private table, checked write, manufactured proof, checker
@@ -221,7 +221,7 @@ import, missing answer default, local verifier or library list. Reject
 a second route choice even through an allowed import. Review semantic
 duplication against shared traces. Any unsuccessful test exit fails.
 
-Check publication against part 0, Well-formedness.
+Check publication against the validation rules.
 A missing request or predecessor, an unsupported empty answer, stale
 evidence or an unmatched return must stop before body publication.
 These are compiler defects. No C# file may be produced for the bad body.
@@ -250,7 +250,7 @@ Include the paired suite in the first test round. Each function has a
 Tsonic implementation and a handwritten C# implementation with the same
 inputs, checks, failure behavior and observed result. The comparison control
 orders Unicode scalars even when the fixture happens to use only ASCII.
-Apply the [shared cost rule](../../../shared/design/legacy/lld/12-cases.md#cost-on-each-target).
+Apply the [shared cost rule](../../../shared/design/hld/verification.md#cost-on-each-target).
 Target a time ratio (generated / handwritten) of at most 1.10. A case may specify up to
 1.50 with its reason beside the limit. A higher limit requires a recorded
 decision for the extra work and can never exceed 3.00. A result above
@@ -326,7 +326,7 @@ with closing still active. Repeat before first request with input duties,
 and after arrival before take. Verify Exhausted for the open requester.
 Test Storage, NoEnd and Cleanup independently of explicit copy permission.
 Check an internal constructor catch and a loss after the last field.
-Compare messages to part 0, Language faults. Include an isolated
+Compare messages to the language faults. Include an isolated
 surrogate in a provider failure through rethrow.
 Use a separate case for each permitted difference in HLD section 4.
 Reject unexpected observable differences.
@@ -373,7 +373,7 @@ Do not count an uncompiled program or disagreement as a timing pass.
 
 ## 7. Limits of a run
 
-For part 0, Execution
+For the execution rules
 compare both executions with a separately written expected trace.
 An evaluator limit supplies no program result. Use native traces for
 wait, close, task transfer, locks, callbacks and external code. The same
@@ -475,7 +475,7 @@ The core decision for [part 10](10-target-access.md#approval-boundary) is restri
 projection for explicit raw storage. At its exact path check the entire
 generated unit including operation order, signatures and bodies. Admit
 only the selected offset, copy, load and store templates
-and the one pin extraction in shared part 30 §3. For the latter require
+and the one pin extraction in the memory contract. For the latter require
 a reached pointer.address and a physical use. Exercise read and writable
 suffixes, an empty view, overlapping origins at the same position,
 negative displacement, forced collection, a failed second pin, and a

@@ -1,7 +1,7 @@
 ---
 title: "Characters and positions"
 description: "A character in Tsonic is a Unicode scalar value. Use a position to point between characters, even when different characters occupy different amounts of memory."
-spec: ["VALUES.md", "lld/18-text-and-maps.md"]
+spec: ["VALUES.md"]
 ---
 
 ## Count characters and bytes

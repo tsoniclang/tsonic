@@ -1,7 +1,7 @@
 ---
 title: "Records"
 description: "A record keeps related values together. Each field has a name and a type, and every record of the same type has exactly the same fields."
-spec: ["lld/20-records-and-patterns.md", "LANGUAGE.md", "OWNERSHIP.md"]
+spec: ["LANGUAGE.md", "OWNERSHIP.md"]
 ---
 
 ## Make a record and read a field

@@ -1,7 +1,7 @@
 ---
 title: "Fixed arrays"
 description: "A fixed array holds a known number of values of the same type. Use one when a missing or extra value would be a mistake."
-spec: ["lld/17-arrays.md", "OWNERSHIP.md"]
+spec: ["VALUES.md", "OWNERSHIP.md"]
 ---
 
 ## Keep three measurements together

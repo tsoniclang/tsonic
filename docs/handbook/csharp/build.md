@@ -1,7 +1,7 @@
 ---
 title: "Install and build"
 description: "Generate C# in a .NET 11 project, run the application and publish a native executable."
-spec: ["lld/13-modules.md", "lld/21-command.md", "lld/24-native-targets.md"]
+spec: ["LANGUAGE.md", "../../cli/command/design/21-command.md", "../../compilers/shared/design/HLD.md"]
 ---
 
 ## Setup

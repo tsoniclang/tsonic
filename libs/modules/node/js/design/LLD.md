@@ -8,7 +8,7 @@
 | `node-cil` | .NET, NativeAOT | `System.IO` and the other libraries of .NET | later |
 | `node-mojo` | Mojo | native modules and the system libraries | Linux x86-64 |
 
-The rules of the language for such libraries are in [part 16 of the design of the compiler](https://github.com/tsoniclang/tsonic/blob/main/compilers/shared/design/lld/16-our-libraries.md). A missing installed `node:` library is LINK07 on every target. See the [module inventory](HLD.md).
+The rules of the language for such libraries are in [the library rules](../../../../../docs/handbook/modules/writing-libraries.md). A missing installed `node:` library is LINK07 on every target. See the [module inventory](HLD.md).
 
 ## 1. The form is common, the code is not
 

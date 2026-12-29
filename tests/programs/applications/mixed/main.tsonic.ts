@@ -1,5 +1,9 @@
 // Values with a hook that a closure owns beside a type which can contain itself, and the same values in a list, a map and a union.
 // Owners that get their value inside of a `try` with a finalizer, and end behind it.
+import { Map } from "common:collections";
+import { type Match } from "common:pattern";
+import { replaceAll } from "common:text";
+import { drop, reference } from "lang:classes";
 import { print } from "./console.js";
 
 class Mark {
@@ -90,7 +94,7 @@ function rounds(): void {
 }
 
 function up(found: Match): string {
-    return `<${found.text}>`;
+    return `<${found.text()}>`;
 }
 
 export function main(): void {

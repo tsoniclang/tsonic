@@ -53,7 +53,7 @@ export class Applied implements ImplicitlyCopyable {
 }
 
 // A body with its arrows, each before the ones inside it.
-export function bodyCount(rows: TypedRows): uint32 {
+function bodyCount(rows: TypedRows): uint32 {
     let count: uint32 = 1;
     for (let i: uint32 = 0; i < rowCount(rows.arrows); i += 1) {
         count += bodyCount(rowAt(rows.arrows, i).rows);
@@ -105,7 +105,7 @@ export function placeOf(rows: TypedRows, node: NodeId): RequestPlace {
 }
 
 // What the operand gives. A `code` gives a function, and its operand the record with the text.
-export function resultOf(rows: TypedRows, id: ExpressionId): TypeId {
+function resultOf(rows: TypedRows, id: ExpressionId): TypeId {
     const row = rows.expressions.at(id);
     const form = row.meaning;
     return is<Required>(form) ? rows.expressions.at(form.operand).type : row.type;

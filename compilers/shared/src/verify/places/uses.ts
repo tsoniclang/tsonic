@@ -423,7 +423,7 @@ function visit(ledger: mut<Ledger>, visits: mut<List<Visit>>, next: Candidate, p
     appendRow(visits, new Visit(next, index, prior));
 }
 
-export function collect(ledger: mut<Ledger>, held: Lending, cell: RegionId, roots: mut<List<uint32>>): void {
+function collect(ledger: mut<Ledger>, held: Lending, cell: RegionId, roots: mut<List<uint32>>): void {
     const support = ledger.supportOf(held, cell);
     let visits = createList<Visit>();
     for (let i: uint32 = 0; i < ledger.supports.entryCount(support); i += 1) {
