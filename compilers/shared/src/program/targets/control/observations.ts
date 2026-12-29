@@ -547,7 +547,10 @@ export class Observations {
             const role = row.role;
             const mutable =
                 row.content.mutable() || (state.written && (!is<SlotUse>(role) || !role.same(constantSlot)));
-            appendRow(result, new Binding(this.declaration(slot, i, kernels), row.type, row.content, mutable, move(required)));
+            appendRow(
+                result,
+                new Binding(this.declaration(slot, i, kernels), row.type, row.content, mutable, move(required)),
+            );
         }
         if (this.selected.needsExecutor(this.number) && !is<Device>(this.domain)) {
             const executor = this.selected.driver.executor;
