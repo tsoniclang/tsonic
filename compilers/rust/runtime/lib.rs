@@ -9,8 +9,9 @@ pub mod slice;
 pub mod number;
 #[path = "numbers/small.rs"]
 mod small;
+#[cfg(test)]
 #[path = "storage/place.rs"]
-pub mod place;
+mod place;
 #[path = "storage/machine.rs"]
 pub mod machine;
 #[path = "storage/space.rs"]
@@ -38,7 +39,6 @@ pub mod words;
 #[path = "text/split.rs"]
 pub mod split;
 pub use position::Position;
-
 
 #[path = "numbers/number_text.rs"]
 pub mod number_text;
