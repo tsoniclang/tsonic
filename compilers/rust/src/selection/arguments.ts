@@ -9,7 +9,7 @@ import { Refusal, siteOf } from "@program/targets/refusal";
 import { kindSlice, kindStaticValue } from "@types/domains/domains";
 import type { TypeId } from "@types/rows/type-rows";
 import type { Layout } from "../layout/layout.js";
-import { bindingType, type TypeContents } from "@program/types/type-contents";
+import { bindingType, copiedHandle, type TypeContents } from "@program/types/type-contents";
 import { concat, decimal } from "../platform/format.js";
 import type { OutputStructs } from "./structs.js";
 
@@ -225,7 +225,7 @@ export function checkArguments(
                 siteOf(program, row.origin),
             );
         }
-        if (retained(layout, type)) {
+        if (!copiedHandle(program, type) && retained(layout, type)) {
             const reason = concat(row.name, ": Rust Drop cannot perform the planned release of a retained item");
             return providers.classProblem(program, layout.selection, type, reason);
         }

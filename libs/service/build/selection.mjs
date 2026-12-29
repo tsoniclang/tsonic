@@ -74,14 +74,14 @@ export const bindings = {
     threads: threadRules(roots),
     dependencies: ["node_modules/@tsonic/platform-rust"],
     resources: [
-        { retire: "bridge.io.close", closed: { kind: "Other", code: "EBADF", message: "Closed endpoint" } },
-        { retire: "bridge.io.release", closed: { kind: "Other", code: "EBADF", message: "Closed lease" } },
-        { retire: "bridge.child.retireChild", closed: { kind: "Other", code: "EBADF", message: "Closed child" } },
+        { retire: "bridge.io.close", closed: { kind: 0, code: "EBADF", message: "Closed endpoint" } },
+        { retire: "bridge.io.release", closed: { kind: 0, code: "EBADF", message: "Closed lease" } },
+        { retire: "bridge.child.retireChild", closed: { kind: 0, code: "EBADF", message: "Closed child" } },
         {
             retire: "process.native.retireTerminal",
-            closed: { kind: "Other", code: "EBADF", message: "Closed terminal state" },
+            closed: { kind: 0, code: "EBADF", message: "Closed terminal state" },
         },
-        { retire: "bridge.watch.retireWatch", closed: { kind: "Other", code: "EBADF", message: "Closed watch" } },
+        { retire: "bridge.watch.retireWatch", closed: { kind: 0, code: "EBADF", message: "Closed watch" } },
     ],
     sources: {
         fs: "consumer/fs.ts",

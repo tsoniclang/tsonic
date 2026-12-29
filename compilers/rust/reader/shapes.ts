@@ -4,7 +4,7 @@ import { Document } from "./document";
 import { Forms, inputText, primitive, wrapperName } from "./forms";
 import { Home, Homes } from "./homes";
 import { Json } from "./json";
-import { Fact, Item, Library, Reference } from "./links";
+import { Binding, Fact, Item, Library, Reference } from "./links";
 import { ioError, standardMembers } from "./standard";
 import { overload } from "./overloads";
 import { argumentsOf, nativePath, onType, parameter, qualifiedTrait, Form, scalar, spelling } from "./signatures";
@@ -97,6 +97,13 @@ function members(lib: mut<Library>, parent: Forms, owner: Home, type: string, pl
         forms.plainSelf = plain;
         overload(member, forms, row, "");
         const trait = traits.get(row);
+        if (trait === null && homes.nativeFile && member.reason.isEmpty()) {
+            const count = member.link.inputs.len();
+            const arity = member.link.receiver ? count - 1 : count;
+            const form = member.constructs ? "constructor" : member.link.receiver ? "method" : "static";
+            const exposed = member.constructs ? "constructor" : member.name;
+            member.binding = new Binding(member.id, spelling(owner.name), exposed, form, arity);
+        }
         if (trait !== null) {
             if (trait.isEmpty()) {
                 member.reason = "the implementing trait is private";
@@ -290,6 +297,9 @@ function classShape(lib: mut<Library>, doc: Document, homes: Homes, home: Home):
     const copy = implementsTrait(doc, home.item, "core::marker::Copy") === "yes";
     let item = new Item(lib.instance, name, home.path, "");
     item.type = true;
+    if (homes.nativeFile && doc.json.key(inner) === "struct") {
+        item.binding = new Binding(item.id, null, name, "class", 0);
+    }
     item.equality = implementsTrait(doc, home.item, "core::cmp::PartialEq") === "yes";
     item.requiresTypes(forms.bounds.dependencies);
     item.text = "export declare class " + name + forms.bounds.declaration + (copy ? " implements Copy" : "");
@@ -499,6 +509,9 @@ export function describeItem(lib: mut<Library>, doc: Document, homes: Homes, hom
     if (kind === "function") {
         overload(item, forms, home.item, "");
         const valid = item.reason.isEmpty();
+        if (valid && homes.nativeFile && item.signature !== null) {
+            item.binding = new Binding(item.id, null, name, "function", item.link.inputs.len());
+        }
         lib.add(move(item));
         if (valid) {
             addressChoices(lib, forms, home, id, name);

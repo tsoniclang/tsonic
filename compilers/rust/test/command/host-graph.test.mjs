@@ -114,6 +114,7 @@ platform_rust={path="node_modules/@tsonic/platform-rust"}
         `import { getuid, time } from "libc";
 import { id } from "std::process";
 import { ARCH } from "std::env::consts";
+import { damaged } from "platform:diagnostics";
 export function architecture(): string { return ARCH(); }
 export function seconds(): int64 { return unsafe(() => time(null)); }
 export class Stamp implements Copy {
@@ -123,7 +124,11 @@ export class Stamp implements Copy {
 export function stamp(): Stamp { return new Stamp(7); }
 export type Pair = { owner: uint32, pid: uint32 };
 export function pair(): Pair { return { owner: unsafe(() => getuid()), pid: id() }; }
-export function guard(n: uint32): uint32 { if (n === 0) throw new Error("zero"); return n; }
+export function guard(n: uint32): uint32 {
+    if (n === 0) { throw new Error("zero"); }
+    if (n === 1) { damaged("one"); }
+    return n;
+}
 `,
     );
 }
@@ -160,6 +165,7 @@ test(
         const code = readdirSync(bodies)
             .map(file => readFileSync(join(bodies, file), "utf8"))
             .join("\n");
+        assert.match(emitted + code, /platform_rust::diagnostics::damaged\(/);
         assert.match(code, /let environment = [^;]+; move \|\| /);
         assert.doesNotMatch(code, /&raw mut \(\*environment\d+\)\.field/);
         assert.match(
@@ -419,7 +425,6 @@ function suspension(dir, cli) {
     assert.match(root, /tsonic_driver::suspend\([^,]+, [^,]+, Some\(/);
     assert.match(root, /tsonic_driver::background\(/);
     assert.doesNotMatch(root, /tsonic_runtime::task::begin/);
-    cpSync(join(dir, "out/rust/fault.rs"), join(dir, "node_modules/@tsonic/rust/runtime/fault.rs"));
     run(dir, "cargo", "run", "--offline", "--locked", "--quiet");
     run(dir, "cargo", "run", "--offline", "--locked", "--release", "--quiet");
 }
