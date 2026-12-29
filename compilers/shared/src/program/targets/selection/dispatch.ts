@@ -3,13 +3,25 @@ import { type Uint32Vector, zeros } from "../../../base/identity/uint32-vector.j
 import { Id } from "../../../base/identity/id.js";
 import { PairIndex } from "../../../base/identity/pair-index.js";
 import type { Body } from "../../../core/bodies/body.js";
+import { Fillers, wholeSlot } from "../../../core/bodies/fillers.js";
+import { resultOf } from "../../../core/bodies/inputs.js";
+import { slotOf, type Use, useEnd, usePut, useRead, type Verified } from "../../../core/bodies/verified.js";
+import { Call, ValueTarget } from "../../../core/operations/call.js";
+import type { OperationRow } from "../../../core/operations/operation.js";
+import { Borrow, Copy, Move, Write } from "../../../core/operations/transfer.js";
 import { ClosureBuild, Widen } from "../../../core/operations/build.js";
 import { CallableConstant, type Constant } from "../../../core/storage/constant.js";
-import { type DeliveryKey, type ExternalId, InstanceKey } from "../../../core/storage/key.js";
+import {
+    type ClosureId,
+    type ClosureKey,
+    type DeliveryKey,
+    type ExternalId,
+    InstanceKey,
+} from "../../../core/storage/key.js";
 import type { Requirement } from "../../../core/storage/layout.js";
-import type { Taken } from "../../../core/storage/place.js";
-import type { Slot } from "../../../core/storage/slot.js";
-import { type ImplicitlyCopyable, is, move, type uint32 } from "../../../platform/core.js";
+import type { Place, Taken } from "../../../core/storage/place.js";
+import { isLocal, isTemporary, type Slot, type SlotId } from "../../../core/storage/slot.js";
+import { type ImplicitlyCopyable, is, move, type mut, type uint32 } from "../../../platform/core.js";
 import { kindCallable } from "../../../types/domains/domains.js";
 import type { TypeId, TypeRow } from "../../../types/rows/type-rows.js";
 import type { BodyList } from "../../rows/body-list.js";
@@ -65,12 +77,14 @@ export function valueType(program: Program, rows: Body, value: Taken): TypeId | 
 
 export class Dispatch {
     readonly nodes: Nodes;
+    private readonly direct: PairIndex;
     private readonly links: PairIndex;
     private readonly callables: PairIndex;
     private readonly indirect: Uint32Vector;
 
     constructor(program: Program, bodies: BodyList, selected: DemandIndex | null) {
         const nodes = new Nodes(program, bodies);
+        let direct = new PairIndex();
         let links = new PairIndex();
         let callables = new PairIndex();
         for (let i: uint32 = 0; i < program.values(); i += 1) {
@@ -102,9 +116,11 @@ export class Dispatch {
                 continue;
             }
             const code = bodies.code(program, i);
+            let closures = false;
             for (let id = code.nextReached(0); id !== null; id = code.nextReached(id.position + 1)) {
                 const build = code.body.row(id).operation;
                 if (is<ClosureBuild>(build)) {
+                    closures = true;
                     links.insert(bodies.closure(build.body), nodes.value(code.body.slot(build.result).type), 0);
                 } else if (
                     is<Widen>(build) &&
@@ -115,6 +131,9 @@ export class Dispatch {
                     callables.insert(build.from.position, build.to.position, 0);
                 }
             }
+            if (closures && selected !== null) {
+                indexDirect(direct, code, i);
+            }
         }
         let indirect = zeros(bodies.count);
         for (let i: uint32 = 0; i < links.count(); i += 1) {
@@ -123,10 +142,25 @@ export class Dispatch {
                 indirect.replace(source, 1);
             }
         }
+        this.direct = move(direct);
         this.indirect = move(indirect);
         this.nodes = nodes;
         this.links = move(links);
         this.callables = move(callables);
+    }
+
+    directCallOnly(body: uint32, slot: SlotId): boolean {
+        const owner = this.direct.lookup(body, slot.position);
+        return owner !== null && owner === slot.position;
+    }
+
+    directClosure(body: uint32, target: ValueTarget): ClosureId | null {
+        const known = target.known;
+        const callee = target.callee;
+        if (!is<Id<ClosureKey>>(known) || !is<Id<Slot>>(callee)) {
+            return null;
+        }
+        return this.direct.lookup(body, callee.position) === null ? null : known;
     }
 
     supplies(source: uint32, type: TypeId): boolean {
@@ -154,5 +188,123 @@ export class Dispatch {
     }
     seenType(pair: uint32): TypeId {
         return new Id<TypeRow>(this.callables.rightAt(pair));
+    }
+}
+
+const constructed: uint32 = 1;
+const called: uint32 = 2;
+const other: uint32 = 4;
+
+function initializesClosure(code: Verified, makers: Fillers, use: Use): boolean {
+    const site = use.site;
+    if (!is<Id<OperationRow>>(site)) {
+        return false;
+    }
+    const op = code.body.row(site).operation;
+    if (is<ClosureBuild>(op)) {
+        return true;
+    }
+    if (!is<Write>(op) || wholeSlot(code.body, op.place) === null) {
+        return false;
+    }
+    const source = op.value;
+    return is<Id<Slot>>(source) && isTemporary(code.body.slot(source)) && is<ClosureBuild>(makers.only(source));
+}
+
+function invocation(code: Verified, use: Use, slot: SlotId): boolean {
+    const site = use.site;
+    if (!use.action.same(useRead) || use.order !== 0 || !is<Id<OperationRow>>(site)) {
+        return false;
+    }
+    const op = code.body.row(site).operation;
+    if (!is<Call>(op) || !is<ValueTarget>(op.target)) {
+        return false;
+    }
+    const callee = op.target.callee;
+    return is<Id<Slot>>(callee) && callee.same(slot);
+}
+
+function calleeLoad(code: Verified, makers: Fillers, use: Use, marks: Uint32Vector): SlotId | null {
+    const site = use.site;
+    if (!is<Id<OperationRow>>(site)) {
+        return null;
+    }
+    const op = code.body.row(site).operation;
+    const subject = use.subject;
+    if (!is<Id<Place>>(subject) || wholeSlot(code.body, subject) === null || !is<Borrow | Copy | Move>(op)) {
+        return null;
+    }
+    const slot = resultOf(op);
+    if (slot === null) {
+        return null;
+    }
+    const source = makers.source(slot);
+    if (
+        isTemporary(code.body.slot(slot)) &&
+        source !== null &&
+        source.same(site) &&
+        marks.at(slot.position) === called
+    ) {
+        return slot;
+    }
+    return null;
+}
+
+function indexDirect(direct: mut<PairIndex>, code: Verified, body: uint32): void {
+    const makers = new Fillers(code.body);
+    let marks = zeros(code.body.slotCount());
+    // Summarize callee temporaries first. Argument reads and end actions
+    // can belong to the same call as the callee, but have distinct roles.
+    for (let i: uint32 = 0; i < code.useCount(); i += 1) {
+        const use = code.use(new Id<Use>(i));
+        if (use.action.same(useEnd)) {
+            continue;
+        }
+        const subject = use.subject;
+        const root = slotOf(code, subject);
+        if (root === null) {
+            continue;
+        }
+        const n = root.position;
+        const before = marks.at(n);
+        const local = isLocal(code.body.slot(root));
+        if (use.action.same(usePut)) {
+            if (local) {
+                const first = (before & constructed) === 0 && initializesClosure(code, makers, use);
+                marks.replace(n, before | (first ? constructed : other));
+            }
+        } else if (is<Id<Slot>>(subject)) {
+            marks.replace(n, before | (invocation(code, use, root) ? called : other));
+        } else if (!local) {
+            marks.replace(n, other);
+        }
+    }
+    let owners = zeros(code.body.slotCount());
+    // A local can be borrowed several times for separate direct calls.
+    // A single non-callee use invalidates the permission for the binding.
+    for (let i: uint32 = 0; i < code.useCount(); i += 1) {
+        const use = code.use(new Id<Use>(i));
+        const subject = use.subject;
+        if (!is<Id<Place>>(subject) || use.action.same(useEnd) || use.action.same(usePut)) {
+            continue;
+        }
+        const root = code.body.place(subject).root;
+        if (is<Id<Slot>>(root) && (marks.at(root.position) & constructed) !== 0) {
+            const callee = calleeLoad(code, makers, use, marks);
+            if (callee !== null) {
+                owners.replace(callee.position, root.position + 1);
+            }
+            const role = callee === null ? other : called;
+            const before = marks.at(root.position);
+            marks.replace(root.position, before | role);
+        }
+    }
+    for (let i: uint32 = 0; i < marks.count(); i += 1) {
+        // Index a load only after all uses of its binding are known.
+        const from = owners.at(i);
+        const owner = from === 0 ? i : from - 1;
+        if (marks.at(owner) === (constructed | called)) {
+            direct.insert(body, i, owner);
+        }
     }
 }

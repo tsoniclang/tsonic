@@ -261,7 +261,12 @@ export class Invocation {
     readonly signature: CallSignature | TypeId;
     /** [lld] Whether this call may fail locally. */
     readonly fails: boolean;
-    /** [lld] Supply the implicit executor to this call, independently of task retention and readiness. */
+    /** [lld]
+     * Supply the implicit executor to this entry, independently of task
+     * retention and readiness. For a function value use the callable
+     * type unless the callee is a directCallOnly local closure. Keep
+     * that concrete entry even when its home survives a suspension.
+     */
     readonly requiresExecutor: boolean;
     /** [lld] Whether this operation has explicit acknowledgement. */
     readonly acknowledged: boolean;

@@ -1,4 +1,4 @@
-import { useTake, type Verified } from "../../../core/bodies/verified.js";
+import { slotOf, useTake, type Verified } from "../../../core/bodies/verified.js";
 import type { Child, ScopeRow } from "../../../core/bodies/links.js";
 import { Id } from "../../../base/identity/id.js";
 import { PairIndex } from "../../../base/identity/pair-index.js";
@@ -73,7 +73,7 @@ import {
 import type { Departures } from "./departures.js";
 import { Change, type Component, EntryKey, Guard, Location } from "./events.js";
 import type { Observations } from "./observations.js";
-import { endedSlot, slotOf } from "./storage.js";
+import { endedSlot } from "./storage.js";
 import { CleanupPlan } from "./projection.js";
 
 function scope(view: Observations, id: ScopeId): ScopeRef {
