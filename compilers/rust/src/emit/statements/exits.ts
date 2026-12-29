@@ -1,3 +1,5 @@
+import { written, nativeFlow } from "../frame/events.js";
+import { signalCompleted, signalLeft, signalFailed } from "@program/targets/control/bodies";
 import { type borrow } from "@platform/core";
 import { kindVoid } from "@types/domains/domains";
 import { type Sequence, Evaluate, type StatementKind } from "@core/bodies/statements";
@@ -311,6 +313,11 @@ export function writeChain(frame: mut<Frame>, page: Source, node: Sequence, firs
             throw new Error("Missing unit invocation");
         }
         calls.append(result);
+        const invoke = eventAt(page.body, call.invoke);
+        const answers = outcomesAt(page.body, invoke, frame.context);
+        written(frame, page, invoke, signalFailed, answers.failed);
+        nativeFlow(frame, page, page.body.expression(statement.value.expression).events);
+        nativeFlow(frame, page, page.body.statement(id).events);
     }
     const region = rowAt(page.cleanup.regions, node.scope.position);
     if (region === null) {
@@ -328,6 +335,9 @@ export function writeChain(frame: mut<Frame>, page: Source, node: Sequence, firs
     const run = frame.tree.expressions.run(calls);
     const name = frame.fresh();
     frame.statement(new UnitChain(name, run, owner, page.layout.releaseExecutor(end.type) !== null));
+    const last = eventAt(page.body, node.fallthrough);
+    const answers = outcomesAt(page.body, last, frame.context);
+    written(frame, page, last, signalLeft, answers.left);
 }
 
 export function proceed(frame: mut<Frame>, page: Source, at: Point): void {
@@ -340,6 +350,7 @@ export function proceed(frame: mut<Frame>, page: Source, at: Point): void {
         assembleReceiver(frame, page, answers.conditionalReceiver);
     }
     const outcome: borrow<Outcome | null> = answers.completed;
+    written(frame, page, event, signalCompleted, outcome);
     if (is<Path>(outcome)) {
         depart(frame, page, outcome.transfer, null, null);
     }

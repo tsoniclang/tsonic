@@ -52,3 +52,91 @@ export function deliveryAt(
     }
     return event.at(event.index(eventAt(body, wait.point).at(active.context).context));
 }
+
+import type { Source } from "./source.js";
+import type { Frame } from "./frame.js";
+import type { List } from "@platform/list";
+import { rowCount } from "@platform/list";
+import { type mut } from "@platform/core";
+import { Point as Destination, Test } from "@core/bodies/structure";
+import { type Outcome, Impossible, Path } from "@program/targets/control/events";
+import { Arrive } from "@program/targets/control/cleanup";
+import {
+    type Signal,
+    type Disposition,
+    signalCompleted,
+    signalYes,
+    signalNo,
+    signalLeft,
+    impossibleSignal,
+    nativeSignal,
+    writtenSignal,
+} from "@program/targets/control/bodies";
+
+export function handled(frame: mut<Frame>, page: Source, event: Event, signal: Signal, how: Disposition): void {
+    const index = contextIndex(page.body, event, frame.context);
+    if (is<Outcomes>(event.outcomes)) {
+        frame.emission.handle(event, index, signal, how);
+        return;
+    }
+    const groups = page.cleanup.nativeGroups(event);
+    for (let i: uint32 = 0; i < rowCount(groups); i += 1) {
+        const group = rowAt(groups, i);
+        for (let j: uint32 = 0; j < rowCount(group.indices); j += 1) {
+            if (rowAt(group.indices, j) === index) {
+                frame.emission.handle(event, group, signal, how);
+                return;
+            }
+        }
+    }
+    throw new Error("Missing Rust emission group");
+}
+
+export function written(frame: mut<Frame>, page: Source, event: Event, signal: Signal, outcome: Outcome | null): void {
+    if (outcome !== null) {
+        const how = is<Impossible>(outcome) ? impossibleSignal : is<Path>(outcome) ? writtenSignal : nativeSignal;
+        handled(frame, page, event, signal, how);
+    }
+}
+
+function nativeEdge(frame: mut<Frame>, page: Source, event: Event, signal: Signal, outcome: Outcome | null): void {
+    if (outcome === null) {
+        return;
+    }
+    if (
+        is<Path>(outcome) &&
+        (!is<Destination>(outcome.transfer.arrival) ||
+            rowCount(outcome.transfer.continuation) !== 0 ||
+            !is<Arrive>(page.cleanup.first(outcome.transfer.entry)))
+    ) {
+        return;
+    }
+    handled(frame, page, event, signal, is<Impossible>(outcome) ? impossibleSignal : nativeSignal);
+}
+
+// The native expression or statement now exists. Its local continuations
+// cannot cover an explicit cleanup or one of the separate failure signals.
+export function nativeFlow(frame: mut<Frame>, page: Source, events: List<Event>): void {
+    for (let i: uint32 = 0; i < rowCount(events); i += 1) {
+        const event = rowAt(events, i);
+        if (!event.reachable || event.resumesWaiting) {
+            continue;
+        }
+        const answer = outcomesAt(page.body, event, frame.context);
+        nativeEdge(frame, page, event, signalCompleted, answer.completed);
+        if (is<Test>(event.phase)) {
+            nativeEdge(frame, page, event, signalYes, answer.yes);
+            nativeEdge(frame, page, event, signalNo, answer.no);
+        }
+    }
+}
+
+export function writtenExit(frame: mut<Frame>, page: Source, events: List<Event>): void {
+    for (let i: uint32 = 0; i < rowCount(events); i += 1) {
+        const event = rowAt(events, i);
+        if (event.reachable) {
+            const answers = outcomesAt(page.body, event, frame.context);
+            written(frame, page, event, signalLeft, answers.left);
+        }
+    }
+}

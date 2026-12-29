@@ -1,3 +1,5 @@
+import { written, nativeFlow, writtenExit } from "../frame/events.js";
+import { signalFailed, signalCompleted, signalClosed, signalExhausted } from "@program/targets/control/bodies";
 import { proceed, continues } from "../statements/exits.js";
 import { type Sequence, type StatementKind, Declare, ReturnValue } from "@core/bodies/statements";
 import { type ExpressionKind, Wait, Literal, Read, Scalar } from "@core/bodies/expressions";
@@ -41,6 +43,7 @@ export function awaitValue(
         const closed = suspend(frame, page, wait, active);
         const answer = deliveryAt(page.body, eventAt(page.body, wait.point), wait, active);
         const failure: borrow<Outcome | null> = answer.failed;
+        written(frame, page, eventAt(page.body, wait.point), signalFailed, failure);
         frame.begin();
         if (is<Path>(failure)) {
             depart(frame, page, failure.transfer, null, null);
@@ -64,6 +67,7 @@ export function suspend(frame: mut<Frame>, page: Source, wait: Suspension, activ
     proceed(frame, page, wait.point);
     const closed: borrow<Outcome | null> = deliveryAt(page.body, eventAt(page.body, wait.pending), wait, active).closed;
     if (!is<Path>(closed)) {
+        written(frame, page, eventAt(page.body, wait.pending), signalClosed, closed);
         return null;
     }
     frame.begin();
@@ -85,6 +89,12 @@ export function resume(
         : is<ExhaustedDelivery>(delivery)
           ? answers.exhausted
           : answers.completed;
+    const selected = is<ErrorDelivery>(delivery)
+        ? signalFailed
+        : is<ExhaustedDelivery>(delivery)
+          ? signalExhausted
+          : signalCompleted;
+    written(frame, page, eventAt(page.body, at), selected, outcome);
     if (is<Path>(outcome)) {
         depart(frame, page, outcome.transfer, null, null);
     }
@@ -244,5 +254,15 @@ export function terminalAwait(frame: mut<Frame>, page: Source, node: Sequence): 
     const value = prefix.count === 0 ? returned : frame.expression(new TailValue(prefix, returned));
     const owner = location(frame, page, end.value);
     frame.statement(new AwaitResult(child, name, value, owner, page.layout.releaseExecutor(end.type) !== null));
+    const waiting = eventAt(page.body, wait.waiting.point);
+    const pending = eventAt(page.body, wait.waiting.pending);
+    const answers = outcomesAt(page.body, waiting, frame.context);
+    const closing = outcomesAt(page.body, pending, frame.context);
+    written(frame, page, waiting, signalFailed, answers.failed);
+    written(frame, page, pending, signalClosed, closing.closed);
+    nativeFlow(frame, page, page.body.expression(input.expression).events);
+    nativeFlow(frame, page, page.body.statement(previous).events);
+    nativeFlow(frame, page, page.body.statement(id).events);
+    writtenExit(frame, page, page.body.statement(id).events);
     return true;
 }

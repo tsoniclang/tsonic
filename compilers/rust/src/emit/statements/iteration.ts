@@ -1,3 +1,5 @@
+import { written } from "../frame/events.js";
+import { signalCompleted, signalFailed, signalExhausted } from "@program/targets/control/bodies";
 import { proceed } from "../statements/exits.js";
 import { kindArray } from "@types/domains/domains";
 import { NextItem } from "../../tree/statement.js";
@@ -79,6 +81,7 @@ export function request(
         }
         const answers = outcomesAt(page.body, request, frame.context);
         const failure: borrow<Outcome | null> = answers.failed;
+        written(frame, page, request, signalFailed, failure);
         frame.begin();
         if (is<Path>(failure)) {
             depart(frame, page, failure.transfer, null, null);
@@ -122,6 +125,7 @@ export function request(
 export function deliver(frame: mut<Frame>, page: Source, loop: Traversal<Use, Suspension, ItemDelivery>): void {
     const event = eventAt(page.body, loop.deliver.point);
     const outcome: borrow<Outcome | null> = outcomesAt(page.body, event, frame.context).completed;
+    written(frame, page, event, signalCompleted, outcome);
     if (is<Path>(outcome)) {
         depart(frame, page, outcome.transfer, null, null);
     }
@@ -138,6 +142,7 @@ export function exhaust(
         eventAt(page.body, loop.request),
         frame.context,
     ).exhausted;
+    written(frame, page, eventAt(page.body, loop.request), signalExhausted, result);
     if (is<Path>(result)) {
         depart(frame, page, result.transfer, null, null);
         if (!is<Point>(result.transfer.arrival)) {

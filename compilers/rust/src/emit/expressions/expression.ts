@@ -1,3 +1,5 @@
+import { handled, nativeFlow, written } from "../frame/events.js";
+import { nativeSignal, writtenSignal, signalFailed, signalReplacement } from "@program/targets/control/bodies";
 import { absence, nullable } from "../../layout/union.js";
 import { pointer } from "../../layout/loan.js";
 import { optionalPayload } from "@program/types/type-contents";
@@ -170,6 +172,13 @@ export function writeExpression(frame: mut<Frame>, page: Source, use: Use): Expr
     if (!page.body.expression(id).reachable) {
         return frame.expression(new Excluded());
     }
+    const result = dispatch(frame, page, use);
+    nativeFlow(frame, page, page.body.expression(id).events);
+    return result;
+}
+
+function dispatch(frame: mut<Frame>, page: Source, use: Use): ExpressionId | null {
+    const id = use.expression;
     const node: borrow<ExpressionKind<Use, Invocation, Suspension>> = page.body.expression(id).kind;
     if (is<Literal>(node)) {
         return writeLiteral(frame, page, id, node);
@@ -608,6 +617,7 @@ export function directFuture(frame: mut<Frame>, page: Source, use: Use): Express
     ) {
         const future = writeCall(frame, page, use.expression, kind, true);
         const task = finishUse(frame, page, use, future);
+        nativeFlow(frame, page, selected.events);
         if (task === null) {
             throw new Error("Missing direct task producer");
         }
@@ -651,10 +661,15 @@ function checkedValue(frame: mut<Frame>, page: Source, id: ExpressionRef, value:
         const replacement = outcomes.replacement;
         if (replacement !== null && !is<Arrive>(page.cleanup.first(replacement))) {
             entryBlock(frame, page, replacement, new RangeCall(event.point, delivered));
+            handled(frame, page, event, signalReplacement, writtenSignal);
             return null;
+        }
+        if (replacement !== null) {
+            handled(frame, page, event, signalReplacement, nativeSignal);
         }
         const outcome: borrow<Outcome | null> = outcomes.failed;
         if (!is<Path>(outcome)) {
+            written(frame, page, event, signalFailed, outcome);
             continue;
         }
         const exit: borrow<Departure> = outcome.transfer;
@@ -663,10 +678,12 @@ function checkedValue(frame: mut<Frame>, page: Source, id: ExpressionRef, value:
             directFinish(page, exit) &&
             !is<Task | SequenceBody | AsyncSequence>(page.body.form)
         ) {
+            handled(frame, page, event, signalFailed, nativeSignal);
             continue;
         }
         frame.begin();
         depart(frame, page, exit, null, null);
+        handled(frame, page, event, signalFailed, writtenSignal);
         const failed = frame.end();
         const unit = page.program.types.kind(page.body.expression(id).type).same(kindVoid);
         delivered = frame.expression(new Fallible(delivered, failed, unit));

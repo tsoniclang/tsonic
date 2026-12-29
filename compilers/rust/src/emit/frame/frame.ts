@@ -17,7 +17,7 @@ import type { ClosureId, ClosureKey } from "@core/storage/key";
 import type { BindingRef, ExpressionRef, Point } from "@core/bodies/structure";
 import type { borrow, mut, owned, uint32 } from "@platform/core";
 import type { List } from "@platform/list";
-import type { SelectedBody } from "@program/targets/control/bodies";
+import type { Emission, SelectedBody } from "@program/targets/control/bodies";
 
 import type { Block } from "../../tree/block.js";
 import type { Resume, Statement } from "../../tree/statement.js";
@@ -42,6 +42,7 @@ export class FinalizerRoute implements ImplicitlyCopyable {
 }
 
 export class Frame {
+    emission: Emission;
     tree: mut<Tree, tree>;
     readonly owner: uint32;
     readonly storage: List<Home>;
@@ -114,6 +115,7 @@ export class Frame {
         this.first = tree.bindings.count() - rowCount(storage);
         this.tree = tree;
         this.owner = body.owner.serial;
+        this.emission = body.emission();
         this.storage = move(storage);
 
         this.context = null;

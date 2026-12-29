@@ -1,3 +1,5 @@
+import { handled } from "../frame/events.js";
+import { signalReplacement, writtenSignal } from "@program/targets/control/bodies";
 import { proceed } from "../statements/exits.js";
 import type { Location } from "@program/targets/control/events";
 import type { borrow } from "@platform/core";
@@ -92,6 +94,7 @@ export function replace(
         return;
     }
     entryBlock(frame, page, entry, input);
+    handled(frame, page, event, signalReplacement, writtenSignal);
 }
 
 export function install(frame: mut<Frame>, page: Source, work: InstallValue, prepared: Prepared | null): void {
@@ -161,6 +164,7 @@ function splitReplacement(frame: mut<Frame>, page: Source, event: Event, input: 
         frame.context = new FinalizeAt(active.body, rowAt(selected.context.waiting, 0).entry);
         frame.begin();
         entryBlock(frame, page, replacement, input);
+        frame.emission.handle(event, group, signalReplacement, writtenSignal);
         const body = frame.end();
         frame.context = active;
         const patterns = frame.tree.expressions.run(keys);

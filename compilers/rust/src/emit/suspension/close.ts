@@ -1,3 +1,5 @@
+import { written } from "../frame/events.js";
+import { signalClosed } from "@program/targets/control/bodies";
 import type { EntryKey } from "@program/targets/control/events";
 import { BindingRef } from "@core/bodies/structure";
 import { type Departure, Closing, Finish } from "@program/targets/control/events";
@@ -45,6 +47,7 @@ export function closeUnopened(frame: mut<Frame>, page: Source, initial: Suspensi
 export function closePaused(frame: mut<Frame>, page: Source, wait: Suspension, active: Resumption): void {
     const event = eventAt(page.body, wait.pending);
     const outcome: borrow<Outcome | null> = deliveryAt(page.body, event, wait, active).closed;
+    written(frame, page, event, signalClosed, outcome);
     if (is<Path>(outcome)) {
         if (!forwardClose(frame, page, outcome.transfer, active)) {
             depart(frame, page, outcome.transfer, null, active.outstanding);

@@ -1,3 +1,5 @@
+import { nativeFlow, written, writtenExit } from "../frame/events.js";
+import { signalCompleted, signalLeft, signalFailed } from "@program/targets/control/bodies";
 import { nullable } from "../../layout/union.js";
 import { Literal as NativeLiteral } from "../../tree/literal.js";
 import { samePoint } from "@core/bodies/structure";
@@ -114,6 +116,11 @@ export function writeStatement(frame: mut<Frame>, page: Source, id: StatementRef
     if (!page.body.statement(id).reachable) {
         return;
     }
+    dispatch(frame, page, id);
+    nativeFlow(frame, page, page.body.statement(id).events);
+}
+
+function dispatch(frame: mut<Frame>, page: Source, id: StatementRef): void {
     const node: borrow<StatementKind<Use, Suspension, ItemDelivery>> = page.body.statement(id).kind;
     if (is<Sequence>(node)) {
         return writeSequence(frame, page, id, node);
@@ -395,6 +402,8 @@ function writeUpdate(frame: mut<Frame>, page: Source, id: StatementRef, node: Up
     if (value === null) {
         throw new Error("Missing Rust arithmetic operation");
     }
+    const answers = outcomesAt(page.body, event, frame.context);
+    written(frame, page, event, signalFailed, answers.failed);
     replace(frame, page, node, place, value);
 }
 
@@ -505,6 +514,7 @@ function writeLoop(frame: mut<Frame>, page: Source, id: StatementRef, node: Loop
         prepare.count === 0 && is<NativeLiteral>(literal) && literal.type.name === "bool" && literal.bits.word3 !== 0;
     const head = frame.closeLoop(label, prepare, always ? null : test);
     frame.statement(new Repeat(label, body, next, null, head));
+    writtenExit(frame, page, page.body.statement(id).events);
 }
 
 function writeTraversal(
@@ -530,6 +540,7 @@ function writeTraversal(
     const head = frame.closeLoop(id.position, none, null);
     frame.statement(new Repeat(id.position, body, none, scan, head));
     close(frame, page, node);
+    writtenExit(frame, page, page.body.statement(id).events);
 }
 
 function writeProtected(frame: mut<Frame>, page: Source, id: StatementRef, node: Protected): void {
@@ -637,6 +648,7 @@ function finalizerExit(page: Source, finalizer: StatementRef): borrow<SharedEven
 // remains on the checked completion, never the continuation a second time.
 function residual(frame: mut<Frame>, page: Source, event: SharedEvent): void {
     const outcome: borrow<Outcome | null> = outcomesAt(page.body, event, frame.context).completed;
+    written(frame, page, event, signalCompleted, outcome);
     if (is<Path>(outcome)) {
         enterCleanup(frame, page, outcome.transfer, null);
     }
@@ -782,6 +794,14 @@ function caughtReturn(frame: mut<Frame>, page: Source, node: Protected, finalize
     const binding = error === null ? null : frame.name(error);
     const saved = frame.fresh();
     frame.statement(new CaughtValue(saved, attempted, binding, result));
+    written(frame, page, invoke, signalFailed, failed);
+    nativeFlow(frame, page, page.body.expression(value.expression).events);
+    nativeFlow(frame, page, page.body.statement(node.body).events);
+    nativeFlow(frame, page, page.body.statement(handler.body).events);
+    nativeFlow(frame, page, page.body.statement(first.site).events);
+    nativeFlow(frame, page, page.body.statement(second.site).events);
+    writtenExit(frame, page, page.body.statement(first.site).events);
+    writtenExit(frame, page, page.body.statement(second.site).events);
     const outer = frame.context;
     frame.context = first.entry;
     writeStatement(frame, page, finalizer);
@@ -870,6 +890,8 @@ function point(frame: mut<Frame>, page: Source, at: Point): void {
     }
     const outcome: borrow<Outcome | null> = answers.completed;
     const left: borrow<Outcome | null> = answers.left;
+    written(frame, page, event, signalCompleted, outcome);
+    written(frame, page, event, signalLeft, left);
     if (is<Path>(outcome)) {
         depart(frame, page, outcome.transfer, null, null);
     } else if (is<Path>(left)) {
@@ -907,6 +929,7 @@ function leave(frame: mut<Frame>, page: Source, id: StatementRef, value: Express
         }
         const answers = outcomesAt(page.body, event, frame.context);
         const exit: borrow<Outcome | null> = answers.left;
+        written(frame, page, event, signalLeft, exit);
         if (is<Path>(exit)) {
             if (value !== null && directFinish(page, exit.transfer) && returnsCall(frame, page, id)) {
                 let result = new NativeReturn(value, false, false);

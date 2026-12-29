@@ -1,3 +1,5 @@
+import { written, handled } from "../frame/events.js";
+import { signalFailed, nativeSignal } from "@program/targets/control/bodies";
 import { kindSlice } from "@types/domains/domains";
 import type { ConstantId } from "@core/storage/constant";
 import type { Fault } from "@types/domains/operators";
@@ -54,6 +56,8 @@ export function bound(frame: mut<Frame>, page: Source, event: Event, base: Expre
         length = constant(frame.tree, forms, limit);
     }
     if (is<Proven>(check.policy) || (is<TestOnly>(check.policy) && !page.layout.test)) {
+        const answers = outcomesAt(page.body, event, frame.context);
+        written(frame, page, event, signalFailed, answers.failed);
         return;
     }
     const measured = length;
@@ -68,6 +72,16 @@ export function bound(frame: mut<Frame>, page: Source, event: Event, base: Expre
     const call = new Builtin(path, frame.tree.expressions.run(args), true);
     const value = frame.expression(call);
     const outcome: borrow<Outcome | null> = outcomesAt(page.body, event, frame.context).failed;
+    if (
+        is<Path>(outcome) &&
+        is<Raise>(outcome.transfer.pending.reason) &&
+        directFinish(page, outcome.transfer) &&
+        !is<Task | SequenceBody | AsyncSequence>(page.body.form)
+    ) {
+        handled(frame, page, event, signalFailed, nativeSignal);
+    } else {
+        written(frame, page, event, signalFailed, outcome);
+    }
     if (
         is<Path>(outcome) &&
         (!is<Raise>(outcome.transfer.pending.reason) ||
@@ -98,6 +112,16 @@ export function split(frame: mut<Frame>, page: Source, row: Split<Use>, source: 
     args.append(frame.expression(new TextValue(placeText(page.program, event.site), false)));
     const name = row.mode.mutable() ? "tsonic_runtime::slice::split_mut" : "tsonic_runtime::slice::split";
     const outcome: borrow<Outcome | null> = outcomesAt(page.body, event, frame.context).failed;
+    if (
+        is<Path>(outcome) &&
+        is<Raise>(outcome.transfer.pending.reason) &&
+        directFinish(page, outcome.transfer) &&
+        !is<Task | SequenceBody | AsyncSequence>(page.body.form)
+    ) {
+        handled(frame, page, event, signalFailed, nativeSignal);
+    } else {
+        written(frame, page, event, signalFailed, outcome);
+    }
     const call = new Builtin(name, frame.tree.expressions.run(args), is<Path>(outcome));
     const value = frame.expression(call);
     let result = value;
