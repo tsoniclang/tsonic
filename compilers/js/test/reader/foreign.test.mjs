@@ -317,17 +317,16 @@ export declare class Point implements Copy {
     }
 });
 
-test("an owner of a native file holds values of the program, moves, and supplies an interface", () => {
+function nativeDeque(main, head, options = {}, files = {}) {
     const receiver = { escapes: "no", writes: ["contents", "none"] };
-    const make = (main, head, options = {}, files = {}) =>
-        compile(
-            {
-                ...files,
-                "main.ts": `import { Deque, type Source } from "./deque";
+    return compile(
+        {
+            ...files,
+            "main.ts": `import { Deque, type Source } from "./deque";
             class Camera { readonly n: int32; constructor(n: int32) { this.n = n; } }
             class File { n: int32; constructor(n: int32) { this.n = n; } @drop close(this: mut<File>): void { this.n = 0; } }
             ${main}`,
-                "deque.ts": `import { attr, native } from "lang:attributes";
+            "deque.ts": `import { attr, native } from "lang:attributes";
             import { Deque as HostDeque } from "./provided.js";
             export interface Source<T> { next(this: mut<this>): T | null; }
             attr(native({ binds: HostDeque, category: "owner", release: "${options.release ?? "platform"}", types: [{ takes: "any", storage: "stored" }] }), {
@@ -342,11 +341,14 @@ test("an owner of a native file holds values of the program, moves, and supplies
                 next(this: mut<Deque<T>>): T | null;
                 close(this: owned<Deque<T>>): uint32;
             }`,
-                "provided.js":
-                    "export class Deque { #items = []; push(item) { this.#items.push(item); } next() { return this.#items.shift() ?? null; } close() { return this.#items.length; } }",
-            },
-            { settings: { autoImport: ["lang:all"] }, ...options },
-        );
+            "provided.js":
+                "export class Deque { #items = []; push(item) { this.#items.push(item); } next() { return this.#items.shift() ?? null; } close() { return this.#items.length; } }",
+        },
+        { settings: { autoImport: ["lang:all"] }, ...options },
+    );
+}
+
+test("an owner of a native file holds values of the program, moves, and supplies an interface", () => {
     const views = `function first(source: mut<Source<Camera>>): int32 { const camera = source.next(); return camera === null ? 0 : camera.n; }
         export function run(): int32 {
             let deque = new Deque<Camera>();
@@ -356,15 +358,19 @@ test("an owner of a native file holds values of the program, moves, and supplies
             let source: Source<Camera> = move(deque);
             return (camera === null ? 0 : camera.n) * 10 + first(source);
         }`;
-    exercise(make(views, "Source<T>", { names: ["run"] }), "assert.equal(api.run(), 45);");
+    exercise(nativeDeque(views, "Source<T>", { names: ["run"] }), "assert.equal(api.run(), 45);");
     const finished =
         "export function run(): uint32 { let deque = new Deque<Camera>(); deque.push(new Camera(1)); return move(deque).close(); }";
-    exercise(make(finished, "Source<T>", { names: ["run"], release: "finish" }), "assert.equal(api.run(), 1);");
+    exercise(nativeDeque(finished, "Source<T>", { names: ["run"], release: "finish" }), "assert.equal(api.run(), 1);");
     const reject = /^deque\.ts:10:\d+ JS_PROVIDER Deque holds a value with a release in private native storage\n$/;
-    make("export function main(): void { let deque = new Deque<File>(); deque.push(new File(1)); }", "Source<T>", {
-        reject,
-    });
-    make(
+    nativeDeque(
+        "export function main(): void { let deque = new Deque<File>(); deque.push(new File(1)); }",
+        "Source<T>",
+        {
+            reject,
+        },
+    );
+    nativeDeque(
         `
         import { attr, native } from "lang:attributes";
         import { items as hostItems } from "./items.js";
@@ -385,9 +391,26 @@ test("an owner of a native file holds values of the program, moves, and supplies
         }`,
         },
     );
-    make("export function main(): void { let deque = new Deque<int32>(); deque.push(1); }", "Source<T>, Clone", {
-        reject: /^deque\.ts:10:\d+ JS_PROVIDER Deque cannot implement Clone/,
+    nativeDeque("export function main(): void { let deque = new Deque<int32>(); deque.push(1); }", "Source<T>, Clone", {
+        reject: /^deque\.ts:10:\d+ CAP02 .*must declare \[operators\.clone\]\./,
     });
+});
+
+test("a native owner cannot hide a value that still needs explicit finish", () => {
+    nativeDeque(
+        `class Work { constructor() {} @finish end(this: owned<Work>): void {} }
+        export function run(): uint32 {
+            let deque = new Deque<Work>();
+            deque.push(new Work());
+            return move(deque).close();
+        }`,
+        "Source<T>",
+        {
+            names: ["run"],
+            release: "finish",
+            reject: /^deque\.ts:10:\d+ JS_PROVIDER Deque holds a value that needs explicit finish in private native storage\n$/,
+        },
+    );
 });
 
 test("a native file can have a place of its own, with any characters in its path", () => {

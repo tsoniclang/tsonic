@@ -149,7 +149,9 @@ function line(group, entry) {
     const { name, symbol, fails, waits } = entry;
     const values = pairs[group][name].map(arg => "black_box(" + arg + ")");
     const args = values.join(", ");
-    if (entry.types.at(-1) === "&crate::case_driver::Executor") {
+    // The driver supplies the last input of an executor-dependent entry.
+    // Rust checks the type through the generated crate's own re-export.
+    if (group === "waits" && entry.types.length === values.length + 1) {
         values.push("&generated::case_driver::Executor");
     }
     assert.equal(values.length, entry.types.length, name + " " + entry.types.join(" "));
