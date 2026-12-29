@@ -46,7 +46,7 @@ export function suspend(frame: mut<Frame>, source: Source, wait: Suspension, val
         }
     }
     const awaited = frame.add(new Await(value, job));
-    const result = protectedValue(frame, source, eventAt(source.body, wait.point), awaited, "");
+    const result = protectedValue(frame, source, wait, awaited, "");
     return resume(frame, source, wait, result);
 }
 

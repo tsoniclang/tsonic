@@ -28,6 +28,14 @@ import type { List } from "@platform/list";
 export function writeEnd(frame: mut<Frame>, source: Source, end: End): void {
     if (is<EndValue>(end)) {
         const root = end.value.root;
+        if (
+            is<BindingRef>(root) &&
+            rowCount(end.value.path) === 0 &&
+            frame.claimed !== null &&
+            frame.claimed === root.position
+        ) {
+            return;
+        }
         if (is<BindingRef>(root) && frame.homes.functions.containsKey(root.position)) {
             return;
         }
@@ -105,10 +113,11 @@ export function writeEnd(frame: mut<Frame>, source: Source, end: End): void {
         frame.emit(new While(more, block, false));
         return;
     }
-    if (is<EndOffer>(end) && frame.claimed !== null && frame.claimed === end.value.position) {
+    const owner = is<EndOffer>(end) ? end.value : end.binding;
+    if (frame.claimed !== null && frame.claimed === owner.position) {
         return;
     }
-    const index = frame.homes.local(is<EndOffer>(end) ? end.value : end.binding);
+    const index = frame.homes.local(owner);
     const type = frame.routine.variables[index].type;
     const reference = frame.add(new Reference(index));
     const call = frame.add(new Syntax(["", ".End()"], [reference]));

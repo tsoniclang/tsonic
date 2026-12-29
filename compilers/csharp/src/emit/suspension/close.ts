@@ -1,3 +1,4 @@
+import { Suspend } from "@core/bodies/structure";
 import { signalClosed } from "@program/targets/control/bodies";
 import { SequenceBody } from "@program/targets/control/bodies";
 import { rowAt, rowCount } from "@platform/list";
@@ -11,7 +12,7 @@ import { Reference, Syntax } from "../../tree/expression.js";
 import { Yield, Assign, Declare, If, Try } from "../../tree/statement.js";
 import type { Frame } from "../frame/frame.js";
 import type { Source } from "../frame/source.js";
-import type { Suspension, Event } from "@program/targets/control/events";
+import type { Suspension } from "@program/targets/control/events";
 
 export function closeUnopened(frame: mut<Frame>, source: Source, initial: Suspension): void {
     const at = eventAt(source.body, initial.point);
@@ -36,7 +37,8 @@ export function closeUnopened(frame: mut<Frame>, source: Source, initial: Suspen
     }
 }
 
-export function closePaused(frame: mut<Frame>, source: Source, event: Event): uint32 | null {
+export function closePaused(frame: mut<Frame>, source: Source, wait: Suspension): uint32 | null {
+    const event = eventAt(source.body, wait.point);
     const groups = source.cleanup.nativeGroups(event);
     const block = frame.routine.child();
     frame.routine.enter(block);
@@ -47,7 +49,19 @@ export function closePaused(frame: mut<Frame>, source: Source, event: Event): ui
         if (is<Path>(closed)) {
             const work = frame.routine.child();
             frame.routine.enter(work);
+            const prior = frame.claimed;
+            if (is<Suspend>(event.phase)) {
+                for (let j: uint32 = 0; j < rowCount(wait.cases); j += 1) {
+                    const active = rowAt(wait.cases, j);
+                    const child = active.outstanding;
+                    if (active.context === group.representative && child !== null) {
+                        frame.claimed = child.position;
+                        break;
+                    }
+                }
+            }
             enterCleanup(frame, source, closed.transfer, null);
+            frame.claimed = prior;
             frame.routine.leave();
             emitGroup(frame, event, group, rowCount(groups), work);
         }

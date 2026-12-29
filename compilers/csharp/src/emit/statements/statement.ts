@@ -7,7 +7,7 @@ import { BoundCheck, MoveValue, CopyValue, Impossible, Outcomes } from "@program
 import { armOf } from "../values/place.js";
 import { armType } from "../../layout/shape.js";
 import { FunctionValue, type ExpressionKind } from "@core/bodies/expressions";
-import { StatementRef, Enter, Complete, Leave } from "@core/bodies/structure";
+import { StatementRef, Enter, Complete } from "@core/bodies/structure";
 import { checkBound, finishValue, observe } from "../expressions/places.js";
 import { sliceOf, enumerate, extentOf, elementOf } from "../values/array.js";
 import type { ConstantId } from "@core/storage/constant";
@@ -69,7 +69,7 @@ import {
     CloseBody,
     Offer,
 } from "@core/bodies/statements";
-import type { Event, Use, ItemDelivery, Suspension } from "@program/targets/control/events";
+import type { Use, ItemDelivery, Suspension } from "@program/targets/control/events";
 
 export function writeStatement(frame: mut<Frame>, source: Source, id: StatementRef): void {
     const entry = source.body.statement(id);
@@ -534,12 +534,9 @@ export function writeLoop(frame: mut<Frame>, source: Source, id: StatementRef, n
     frame.routine.leave();
     const stop = frame.routine.child();
     frame.routine.enter(stop);
-    const events: borrow<List<Event>> = source.body.statement(id).events;
-    for (let i: uint32 = 0; i < rowCount(events); i += 1) {
-        const event = rowAt(events, i);
-        if (is<Leave>(event.phase)) {
-            implicitLeave(frame, source, event);
-        }
+    const exhausted = node.exhausted;
+    if (exhausted !== null) {
+        implicitLeave(frame, source, eventAt(source.body, exhausted));
     }
     frame.routine.leave();
     const body = frame.routine.child();

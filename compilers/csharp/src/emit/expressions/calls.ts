@@ -1,6 +1,4 @@
 import { closePaused } from "../suspension/close.js";
-import { Await } from "../../tree/expression.js";
-import { Request, Suspend } from "@core/bodies/structure";
 import { signalReplacement, writtenSignal, nativeSignal } from "@program/targets/control/bodies";
 import type { Selection } from "@program/targets/control/select";
 import { finishValue } from "./places.js";
@@ -28,7 +26,7 @@ import type { Frame } from "../frame/frame.js";
 import type { Source } from "../frame/source.js";
 import { Read, type Call, type ExpressionKind } from "@core/bodies/expressions";
 import { type Invocation, Forward, Submissions, Callable, Host } from "@program/targets/control/bodies";
-import type { Location, Use, Suspension } from "@program/targets/control/events";
+import { type Location, type Use, Suspension } from "@program/targets/control/events";
 
 export function handoff(frame: mut<Frame>, source: Source, call: Call<Use, Invocation>, values: uint32[]): void {
     completeAt(frame, source, call.handoff);
@@ -136,10 +134,11 @@ export function invoke(
 export function protectedValue(
     frame: mut<Frame>,
     source: Source,
-    event: Event,
+    operation: Event | Suspension,
     call: uint32,
     reference: string,
 ): uint32 {
+    const event: borrow<Event> = is<Suspension>(operation) ? eventAt(source.body, operation.point) : operation;
     if (!event.reachable) {
         return call;
     }
@@ -178,10 +177,7 @@ export function protectedValue(
         }
         return call;
     }
-    const closing =
-        is<Suspend | Request>(event.phase) && is<Await>(frame.routine.expressions[call])
-            ? closePaused(frame, source, event)
-            : null;
+    const closing = is<Suspension>(operation) ? closePaused(frame, source, operation) : null;
     let handler: uint32 | null = null;
     if (fails) {
         const block = frame.routine.child();
