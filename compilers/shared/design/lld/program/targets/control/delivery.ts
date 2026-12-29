@@ -7,6 +7,7 @@ import type { Point } from "../../../core/bodies/structure.js";
 import type { TypeId } from "../../../types/rows/type-rows.js";
 import type { Observations } from "./observations.js";
 
+/** [lld] Index delivered payloads by their original starts in a single body. */
 export class Deliveries {
     /** [lld]
      * Index the possible continuations of saved returns once. A saved return

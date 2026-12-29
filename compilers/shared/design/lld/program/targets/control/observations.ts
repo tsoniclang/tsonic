@@ -83,8 +83,11 @@ export class Observations {
      * absent permission preserves the original grant and required saves.
      *
      * Compute last from all reachable continuations, including later loop
-     * visits, dependent conversions, cleanup and resumes. Keep intervals
-     * private. For a return, bind support for each result part and every
+     * visits, dependent conversions, cleanup and resumes. Count reached
+     * observations of PointUses.supporting in the existing per-binding
+     * state, including selectors and backing. Never discount a verified
+     * use because a writer could erase it. A sole demand is insufficient
+     * with a surviving dependency or repeatable use. Keep intervals private. For a return, bind support for each result part and every
      * possible original backing at that return. Preserve the stronger direct
      * wholeBacking permission only when verified for the delivered type.
      */
@@ -97,7 +100,8 @@ export class Observations {
      * Prove stability over the entire active traversal, including back edges, writes through
      * aliases, selected calls, intervening ends and suspension. A change to the collection
      * or its elements precludes this permission. Advancing a separate cursor is not a write
-     * to the collection. Withhold the permission on uncertainty. Reject missing item evidence.
+     * to the collection. Traverse the selected loan flow in both directions,
+     * without recomputing aliases. Withhold permission on uncertainty. Reject missing item evidence.
      */
     item(deliver: Point): ItemDelivery {
         design();

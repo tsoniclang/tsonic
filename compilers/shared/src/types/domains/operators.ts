@@ -14,6 +14,7 @@ import {
     opShiftRightUnsigned,
     opSubtract,
     type NumericOperator,
+    shift,
 } from "../../syntax/tokens/operators.js";
 import { type NumericDomain } from "../../names/declarations/standard.js";
 import { conversionRule, convertIntegerModulo, convertPreserve, floating } from "./domains.js";
@@ -43,6 +44,16 @@ export const faultOrder = new Fault("Order", "The end is before the start");
 // The program gives the text.
 export const faultThrow = new Fault("Throw", "");
 // No evaluation takes a lock or asks a match, so only a backend uses these two.
+
+export function arithmeticFault(operator: NumericOperator, domain: NumericDomain): Fault | null {
+    if (floating(domain)) {
+        return null;
+    }
+    if (operator.same(opDivide) || operator.same(opRemainder)) {
+        return faultZeroDivisor;
+    }
+    return shift(operator) ? faultShiftRange : null;
+}
 
 class ArithmeticPolicy implements ImplicitlyCopyable {
     readonly label: ArithmeticName;
