@@ -10,10 +10,15 @@ import type { NumericOperation } from "../../types/domains/operators.js";
 import type { PassingMode } from "../../types/rows/type-rows.js";
 import type { BindingRef, Point, ScopeRef, StatementRef } from "./structure.js";
 
+/** [lld] A block retains both boundaries even with no child. */
 export class Sequence {
+    /** [lld] Scope entered by this sequence. */
     readonly scope: ScopeRef;
+    /** [lld] Direct statements in execution order. */
     readonly children: List<StatementRef>;
+    /** [lld] Arrival before the first statement. */
     readonly enter: Point;
+    /** [lld] Normal exit after the last statement. */
     readonly fallthrough: Point;
 
     constructor(scope: ScopeRef, children: owned<List<StatementRef>>, enter: Point, fallthrough: Point) {
@@ -21,7 +26,9 @@ export class Sequence {
     }
 }
 
+/** [lld] Execute a child for its effects. */
 export class Evaluate<U> {
+    /** [lld] Expression whose unused result still has any required end. */
     readonly value: origins<U, value>;
 
     constructor(value: owned<U>) {
@@ -29,9 +36,13 @@ export class Evaluate<U> {
     }
 }
 
+/** [lld] Introduce one lexical or generated binding. */
 export class Declare<U> {
+    /** [lld] Storage acquired here. */
     readonly binding: BindingRef;
+    /** [lld] Absent only for a declaration without initialization. */
     readonly initial: origins<U | null, initial>;
+    /** [lld] Point where initialization duties take effect. */
     readonly complete: Point;
 
     constructor(binding: BindingRef, initial: owned<U | null>, complete: Point) {
@@ -39,11 +50,17 @@ export class Declare<U> {
     }
 }
 
+/** [lld] One destructuring action, possibly a hole. */
 export class Part<U> {
+    /** [lld] Selected field or element position when fixed. */
     readonly field: uint32 | null;
+    /** [lld] Computed selector evaluated once if present. */
     readonly selector: origins<U | null, selector>;
+    /** [lld] Destination when this component binds a value. */
     readonly binding: BindingRef | null;
+    /** [lld] Collect the remaining components at this position. */
     readonly rest: boolean;
+    /** [lld] Point at which the component becomes the receiver's responsibility. */
     readonly acquire: Point;
 
     constructor(
@@ -57,9 +74,13 @@ export class Part<U> {
     }
 }
 
+/** [lld] Take parts in the checked order from one source. */
 export class Destructure<U> {
+    /** [lld] Subject evaluated once before extraction. */
     readonly source: origins<U, source>;
+    /** [lld] Ordered actions including holes and rest. */
     readonly parts: List<Part<U>>;
+    /** [lld] Exit after all acquisitions. */
     readonly complete: Point;
 
     constructor(source: owned<U>, parts: owned<List<Part<U>>>, complete: Point) {
@@ -67,10 +88,15 @@ export class Destructure<U> {
     }
 }
 
+/** [lld] Select a location before evaluating its replacement. */
 export class Store<U> {
+    /** [lld] Location including saved selectors. */
     readonly place: origins<U, place>;
+    /** [lld] Right operand. */
     readonly value: origins<U, value>;
+    /** [lld] End or displace the old occupant here. */
     readonly replace: Point;
+    /** [lld] Install even after failed replacement when the departure requires it. */
     readonly install: Point;
 
     constructor(place: owned<U>, value: owned<U>, replace: Point, install: Point) {
@@ -78,13 +104,21 @@ export class Store<U> {
     }
 }
 
+/** [lld] Read a selected numeric place once before evaluating the right side. */
 export class Update<U> {
+    /** [lld] Stable destination for the read and write. */
     readonly place: origins<U, place>;
+    /** [lld] Observation of the old value. */
     readonly old: Point;
+    /** [lld] Operand evaluated after the old read. */
     readonly right: origins<U, right>;
+    /** [lld] Selected width, operation and arithmetic policy. */
     readonly operation: NumericOperation;
+    /** [lld] Numeric result and any computation failure. */
     readonly compute: Point;
+    /** [lld] Displacement of the old occupant. */
     readonly replace: Point;
+    /** [lld] Write of the computed value. */
     readonly install: Point;
 
     constructor(
@@ -100,13 +134,21 @@ export class Update<U> {
     }
 }
 
+/** [lld] Form the two checked rights in one operation. */
 export class Split<U> {
+    /** [lld] Original backing. */
     readonly source: origins<U, source>;
+    /** [lld] Boundary evaluated once. */
     readonly at: origins<U, at>;
+    /** [lld] Binding for the prefix. */
     readonly left: BindingRef;
+    /** [lld] Binding for the suffix. */
     readonly right: BindingRef;
+    /** [lld] Rights granted to both parts. */
     readonly mode: PassingMode;
+    /** [lld] First point covered by the split. */
     readonly begin: Point;
+    /** [lld] Point where the split rights cease. */
     readonly end: Point;
 
     constructor(
@@ -122,9 +164,13 @@ export class Split<U> {
     }
 }
 
+/** [lld] Select a single statement child by a predicate. */
 export class Branch<U> {
+    /** [lld] Boolean input with its decision point. */
     readonly test: origins<U, test>;
+    /** [lld] Child reached when true. */
     readonly yes: StatementRef;
+    /** [lld] Optional false child. */
     readonly no: StatementRef | null;
 
     constructor(test: owned<U>, yes: StatementRef, no: StatementRef | null) {
@@ -132,9 +178,13 @@ export class Branch<U> {
     }
 }
 
+/** [lld] One switch destination with its ordered predicates. */
 export class Arm<U> {
+    /** [lld] Boolean tests against the retained subject, empty for a final default. */
     readonly keys: List<U>;
+    /** [lld] Additional test after a matching key if present. */
     readonly guard: origins<U | null, guard>;
+    /** [lld] Shared destination of the matching labels. */
     readonly body: StatementRef;
 
     constructor(keys: owned<List<U>>, guard: owned<U | null>, body: StatementRef) {
@@ -142,9 +192,13 @@ export class Arm<U> {
     }
 }
 
+/** [lld] Keep the chosen switch structure through closure. */
 export class Choose<U> {
+    /** [lld] Single evaluation used by the tests. */
     readonly subject: origins<U, subject>;
+    /** [lld] Arms in source order. */
     readonly arms: List<Arm<U>>;
+    /** [lld] Destination when no key matches, absent for direct fallthrough or an impossible miss. */
     readonly miss: StatementRef | null;
 
     constructor(subject: owned<U>, arms: owned<List<Arm<U>>>, miss: StatementRef | null) {
@@ -152,13 +206,21 @@ export class Choose<U> {
     }
 }
 
+/** [lld] Represent pre-test, post-test and counted loops. */
 export class Loop<U> {
+    /** [lld] One-time initializer if supplied. */
     readonly initial: StatementRef | null;
+    /** [lld] Repeated predicate if present. */
     readonly test: origins<U | null, test>;
+    /** [lld] Check the predicate after each body when set. */
     readonly testAfterBody: boolean;
+    /** [lld] Iteration statements. */
     readonly body: StatementRef;
+    /** [lld] Optional step including the continue path. */
     readonly step: StatementRef | null;
+    /** [lld] Exact continuation including a required step. */
     readonly onContinue: Point;
+    /** [lld] First point outside this loop. */
     readonly onBreak: Point;
 
     constructor(
@@ -174,7 +236,9 @@ export class Loop<U> {
     }
 }
 
+/** [lld] Traverse elements in the checked collection order. */
 export class Elements implements ImplicitlyCopyable {
+    /** [lld] Retain an index only for a required use or check. */
     readonly index: BindingRef | null;
 
     constructor(index: BindingRef | null) {
@@ -182,9 +246,12 @@ export class Elements implements ImplicitlyCopyable {
     }
 }
 
+/** [lld] Traverse selected scalar values. */
 export class Scalars implements ImplicitlyCopyable {}
 
+/** [lld] Use the selected cursor implementation. */
 export class Cursor<U> {
+    /** [lld] Call that advances this cursor once per request. */
     readonly advance: origins<U, advance>;
 
     constructor(advance: owned<U>) {
@@ -192,21 +259,35 @@ export class Cursor<U> {
     }
 }
 
+/** [lld] Ask a producer for a value, failure or exhaustion. */
 export class Producer implements ImplicitlyCopyable {}
 
+/** [lld] Governs item acquisition independently of the native loop spelling. */
 export type Protocol<U> = Elements | Scalars | Cursor<U> | Producer;
 
+/** [lld] Bind each delivery once and preserve the exit paths. */
 export class Traversal<U, W> {
+    /** [lld] Iterable evaluated once. */
     readonly source: origins<U, source>;
+    /** [lld] Selected form of advancement. */
     readonly protocol: origins<Protocol<U>, protocol>;
+    /** [lld] Start of an item request. */
     readonly request: Point;
+    /** [lld] Frame evidence for a suspending request only. */
     readonly waiting: origins<W | null, waiting>;
+    /** [lld] Item storage initialized on successful delivery. */
     readonly item: BindingRef;
+    /** [lld] Point where the item is acquired. */
     readonly deliver: Point;
+    /** [lld] Statement executed for a delivered item. */
     readonly body: StatementRef;
+    /** [lld] Point reached for the next iteration. */
     readonly onContinue: Point;
+    /** [lld] Exit chosen by a break. */
     readonly onBreak: Point;
+    /** [lld] Exit for a normally exhausted source. */
     readonly exhausted: Point;
+    /** [lld] Selected closing use when required. */
     readonly close: origins<U | null, close>;
 
     constructor(
@@ -226,8 +307,11 @@ export class Traversal<U, W> {
     }
 }
 
+/** [lld] Catch the error that reached this particular protected region. */
 export class Handler implements ImplicitlyCopyable {
+    /** [lld] Storage for a named caught error if present. */
     readonly error: BindingRef | null;
+    /** [lld] Statement run on handler entry. */
     readonly body: StatementRef;
 
     constructor(error: BindingRef | null, body: StatementRef) {
@@ -235,10 +319,15 @@ export class Handler implements ImplicitlyCopyable {
     }
 }
 
+/** [lld] Execute a protected statement with its bound continuations. */
 export class Protected implements ImplicitlyCopyable {
+    /** [lld] Protected child. */
     readonly body: StatementRef;
+    /** [lld] Optional catch with its own scope. */
     readonly handler: Handler | null;
+    /** [lld] Child that runs on each applicable transfer. */
     readonly finalizer: StatementRef | null;
+    /** [lld] Continuation on normal completion. */
     readonly after: Point;
 
     constructor(body: StatementRef, handler: Handler | null, finalizer: StatementRef | null, after: Point) {
@@ -246,7 +335,9 @@ export class Protected implements ImplicitlyCopyable {
     }
 }
 
+/** [lld] Start a return with a checked payload. */
 export class ReturnValue<U> {
+    /** [lld] Absent for a void return. */
     readonly value: origins<U | null, value>;
 
     constructor(value: owned<U | null>) {
@@ -254,7 +345,9 @@ export class ReturnValue<U> {
     }
 }
 
+/** [lld] Raise the evaluated error at the original site. */
 export class ThrowValue<U> {
+    /** [lld] Failure payload consumed by this throw. */
     readonly error: origins<U, error>;
 
     constructor(error: owned<U>) {
@@ -262,7 +355,9 @@ export class ThrowValue<U> {
     }
 }
 
+/** [lld] Exit a specific enclosing loop. */
 export class BreakLoop implements ImplicitlyCopyable {
+    /** [lld] Resolved target including a written label. */
     readonly loop: StatementRef;
 
     constructor(loop: StatementRef) {
@@ -270,7 +365,9 @@ export class BreakLoop implements ImplicitlyCopyable {
     }
 }
 
+/** [lld] Resume a specific enclosing loop. */
 export class ContinueLoop implements ImplicitlyCopyable {
+    /** [lld] Target whose continue point controls the next step. */
     readonly loop: StatementRef;
 
     constructor(loop: StatementRef) {
@@ -278,12 +375,18 @@ export class ContinueLoop implements ImplicitlyCopyable {
     }
 }
 
+/** [lld] Leave the current activation on a close path. */
 export class CloseBody implements ImplicitlyCopyable {}
 
+/** [lld] Yield an item or delegate its production. */
 export class Offer<U, W> {
+    /** [lld] Offered item or delegated source. */
     readonly value: origins<U, value>;
+    /** [lld] Forward the delegated sequence when set. */
     readonly delegated: boolean;
+    /** [lld] Where the receiver accepts ownership. */
     readonly transfer: Point;
+    /** [lld] Request, resume and close evidence for the offer. */
     readonly waiting: origins<W, waiting>;
 
     constructor(value: owned<U>, delegated: boolean, transfer: Point, waiting: owned<W>) {
@@ -291,6 +394,7 @@ export class Offer<U, W> {
     }
 }
 
+/** [lld] The complete executable statement alternatives parameterized by child and suspension facts. */
 export type StatementKind<U, W> =
     | Sequence
     | Evaluate<U>
