@@ -1,4 +1,4 @@
-import { Environment } from "System";
+import { Convert, Environment, Type, TypeCode } from "System";
 import { Directory } from "System.IO";
 import { SafeFileHandle } from "Microsoft.Win32.SafeHandles";
 import { adoptParent as verifyParent } from "service:transfer";
@@ -23,16 +23,23 @@ export function environment(): string[] {
     let values: string[] = [];
     values.reserve(uint32(table.Count()));
     while (entries.MoveNext()) {
-        const key = entries.Key().asString();
+        const key = entries.Key();
         const value = entries.Value();
         if (key === null || value === null) {
             throw new Error("Invalid environment entry");
         }
-        const text = value.asString();
-        if (text === null) {
+        if (
+            Type.GetTypeCode(key.GetType()) !== TypeCode.String ||
+            Type.GetTypeCode(value.GetType()) !== TypeCode.String
+        ) {
+            throw new Error("Invalid environment entry");
+        }
+        const name = Convert.ToString(key);
+        const text = Convert.ToString(value);
+        if (name === null || text === null) {
             throw new Error("Invalid environment value");
         }
-        values.push(key + "=" + text);
+        values.push(name + "=" + text);
     }
     return move(values);
 }

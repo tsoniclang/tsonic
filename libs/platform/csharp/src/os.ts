@@ -1,8 +1,10 @@
 import { Environment } from "System";
+import { CultureInfo } from "System.Globalization";
 import { RuntimeInformation } from "System.Runtime.InteropServices";
 
 export function targetArchitecture(): string {
-    return RuntimeInformation.ProcessArchitecture().ToString().ToLowerInvariant();
+    const name = RuntimeInformation.ProcessArchitecture().ToString();
+    return CultureInfo.InvariantCulture().TextInfo().ToLower(name);
 }
 
 export function processors(): uint32 {

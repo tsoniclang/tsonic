@@ -59,7 +59,7 @@ function numeric(ip: IPAddress, port: uint16): Address {
         return new Address(4, ip.ToString(), port, 0);
     }
     const scope = uint32(ip.ScopeId());
-    return new Address(6, ip.ToString().split("%")[0], port, scope);
+    return new Address(6, new IPAddress(ip.GetAddressBytes()).ToString(), port, scope);
 }
 
 function scopeOf(value: SocketAddress): uint32 {

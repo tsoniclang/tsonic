@@ -59,7 +59,7 @@ function describe(info: UnicastIPAddressInformation, owner: uint32, mac: string,
     if (ip.AddressFamily() !== AddressFamily.InterNetworkV6) {
         throw new Error("Unknown address family");
     }
-    const address = ip.ToString().split("%")[0];
+    const address = new IPAddress(ip.GetAddressBytes()).ToString();
     const netmask = mask(info.PrefixLength());
     return { owner, family: 6, address, netmask, mac, internal, scope: uint32(ip.ScopeId()) };
 }
