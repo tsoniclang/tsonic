@@ -83,6 +83,7 @@ import type { TypeId } from "../../../types/rows/type-rows.js";
 import { siteOf } from "../../rows/program.js";
 import { type Dispatch, valueType } from "../selection/dispatch.js";
 import { SelectionIssue } from "../selection/facts.js";
+import type { StorageUses } from "../selection/storage.js";
 import type { Suppliers } from "../selection/suppliers.js";
 import type { TaskFields } from "../selection/task-fields.js";
 import { bindPlan } from "./plans.js";
@@ -663,6 +664,7 @@ export function publishBody(
     ready: ReadyTasks,
     suppliers: Suppliers,
     fields: TaskFields,
+    storage: StorageUses,
 ): SelectedBody | SelectionIssue {
     const tree = view.code.body.structure();
     const id = bodyId(view, view.number);
@@ -679,7 +681,7 @@ export function publishBody(
             null,
         );
     }
-    const locals = view.bindings();
+    const locals = view.bindings(storage);
     const plan = bindPlan(exits, rowCount(locals));
     if (plan === null) {
         return new SelectionIssue(null, "Unresolved cleanup continuation in selected body", name.site, null);
@@ -702,15 +704,15 @@ export function publishBody(
         }
         appendRow(expressions, new Expression(site, row.type, view.place(key), move(kind), exits.events(key)));
     }
-    const identity = new BodyIdentity(view.owner, id, view.domain, view.selectedNumber, ref(view, tree.root));
+    const identity = new BodyIdentity(view.owner, id, view.domain, view.selectedNumber);
     const allOperations = view.code.body.operationCount();
-    const execution = new Execution(
-        form(view),
-        exits.canSuspend,
-        exits.initial(),
-        allOperations,
+    const execution = new Execution(form(view), ref(view, tree.root), exits.canSuspend, exits.initial(), allOperations);
+    const rows = new SelectedRows(
+        move(statements),
+        move(expressions),
+        move(plan),
+        move(locals),
         taskLoss(view, fields),
     );
-    const rows = new SelectedRows(move(statements), move(expressions), move(locals), move(plan));
     return new SelectedBody(identity, move(execution), move(name), signature(view, id), move(rows));
 }

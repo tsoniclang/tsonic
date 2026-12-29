@@ -886,3 +886,54 @@ test("entry and first demand point to the exporting value in each root", () => {
 });
 
 traversalTests(() => api, compile);
+
+test("the async traversal request owns the frame deliveries and a separate pending point", () => {
+    const assembly = compile(
+        {
+            "entry.ts": `
+async function* items(): AsyncSequence<int32> { yield 1; }
+export async function run(): Task<int32> {
+    let sum: int32 = 0;
+    for await (const n of items()) sum += n;
+    return sum;
+}`,
+        },
+        ["entry.ts"],
+        {},
+        {},
+        { frame: true, executor: true },
+    );
+    assert.equal(api.selectedSuspension(assembly, true), true);
+});
+test("a literal yield keeps its verified offer home until the next request", () => {
+    const assembly = compile(
+        { "entry.ts": "export function* give(): Sequence<int32> { yield 1; }" },
+        ["entry.ts"],
+        {},
+        {},
+        { frame: true },
+    );
+    assert.equal(api.selectedSuspension(assembly, false), true);
+});
+test("a fault before a finalizer cannot propagate directly after storage projection", () => {
+    const assembly = compile({
+        "entry.ts": `
+export function run(n: int32): int32 {
+    try { return 4 / n; }
+    finally { if (n === 0) return 0; }
+}`,
+    });
+    assert.equal(api.protectedFailure(assembly), true);
+});
+test("a store in a finalizer keeps a separate installation for each pending transfer", () => {
+    const assembly = compile({
+        "entry.ts": `
+class Item { constructor() {} @drop close(this: mut<Item>): void {} }
+export function run(early: boolean): void {
+    let item = new Item();
+    try { if (early) return; }
+    finally { item = new Item(); }
+}`,
+    });
+    assert.ok(api.separateInstalls(assembly) >= 2);
+});
