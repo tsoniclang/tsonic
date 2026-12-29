@@ -6,7 +6,8 @@
  * Follow the direct links to substitution's results. An erased decision leaves its required evaluations
  * in their original order and the selected value once. Never hoist an effect out of an argument, short
  * circuit, loop iteration or suspended expression. A skipped child contributes no use, phase or demand.
- * Map Read.acquire and Projection.acquire with their retained occurrence.
+ * Map Read.acquire, Projection.acquire and Coalesce.acquire with their
+ * retained occurrence. Only the present arm owns the last of these.
  * Keep the operation's exact phase through substitution and compaction.
  */
 
