@@ -308,11 +308,11 @@ function labels(
     const statement = builder.statement(at());
     const value = builder.expression(at(), type);
     const take = builder.point(new Observe());
-    builder.endExpression(value, new Read(binding));
+    builder.endExpression(value, new Read(binding, null));
     const subject = new Child(value, ownedPassing, take, null);
     const dynamic = builder.expression(at(), type);
     const first = builder.decision();
-    builder.endExpression(dynamic, new Read(binding));
+    builder.endExpression(dynamic, new Read(binding, null));
     let keys = createList<Child>();
     appendRow(keys, new Child(dynamic, ownedPassing, first, first));
     let later = new IdList<OperationRow>();
@@ -495,7 +495,7 @@ function guardedStore(stamps: mut<BodyStamps>, presence: boolean, when: boolean)
     const store = builder.statement(at());
     const target = builder.expression(at(), type);
     const selection = builder.point(new SelectPlace());
-    builder.endExpression(target, new Read(binding));
+    builder.endExpression(target, new Read(binding, null));
     const old = builder.point(new Observe());
     const decision = builder.point(new TestPoint());
     const condition = new StoreCondition(old, presence, decision, when);

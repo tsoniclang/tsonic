@@ -273,7 +273,7 @@ function called(frame: mut<Frame>, rows: TypedRows, receiver: SlotId, id: Expres
     const place = through(frame, receiver);
     const input = read(frame, row.node, place, mode);
     if (mode.mutable()) {
-        const root = new Read(frame.builder.binding(receiver));
+        const root = new Read(frame.builder.binding(receiver), frame.builder.acquisition(null));
         frame.occurrences.endExpression(frame.builder, root, mode, null);
     }
     const argument = frame.builder.rows.taken.add(input);

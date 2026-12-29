@@ -22,7 +22,8 @@ import type { Access } from "./events.js";
 
 /** [lld]
  * Establish the access of a child from its own acquisition and operand
- * uses. Distinguish passing a result from consuming its source. Follow
+ * uses. Take the named point when present and the observation otherwise.
+ * Distinguish passing a result from consuming its source. Follow
  * a retained take through its exact binding or unpacked field only.
  * Return null on missing evidence. Observations publishes the answer.
  */

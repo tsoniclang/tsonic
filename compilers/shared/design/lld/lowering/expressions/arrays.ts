@@ -98,7 +98,10 @@ export class Snapshot implements ImplicitlyCopyable {
         design();
     }
 
-    /** [lld] Retain the single checked selector for this access across later inputs. */
+    /** [lld] Retain the single checked selector for this access across later inputs.
+     * Put the proof of an already known bound before the element access, just as
+     * a runtime check precedes that access.
+     */
     save(frame: mut<Frame>, rows: TypedRows, value: Taken): void {
         design();
     }

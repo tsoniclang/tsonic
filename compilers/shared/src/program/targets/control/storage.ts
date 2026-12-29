@@ -9,17 +9,9 @@ import {
 } from "../../../core/bodies/expressions.js";
 import type { Child, OpenScalar, OpenQuotation, Pause } from "../../../core/bodies/links.js";
 import { Choose } from "../../../core/bodies/statements.js";
-import {
-    Acquire,
-    BindingRef,
-    ExpressionRef,
-    type Phase,
-    Point,
-    SelectPlace,
-    StatementRef,
-} from "../../../core/bodies/structure.js";
+import { BindingRef, ExpressionRef, SelectPlace, StatementRef } from "../../../core/bodies/structure.js";
 import type { PointUses } from "../../../core/bodies/uses.js";
-import { type List, rowAt, rowCount } from "../../../platform/list.js";
+import { rowAt, rowCount } from "../../../platform/list.js";
 import { ClosureBuild, Widen } from "../../../core/operations/build.js";
 import { resultOf } from "../../../core/bodies/inputs.js";
 import { Id } from "../../../base/identity/id.js";
@@ -557,25 +549,19 @@ export function modeOf(
     const kind: borrow<ExpressionKind<Child, Target, Pause> | OpenScalar | OpenQuotation> = expression.kind;
     const load = is<Read>(kind) || is<Projection<Child>>(kind);
     if (load) {
-        const phases: borrow<List<Phase>> = expression.site.phases;
-        for (let j: uint32 = 0; j <= at.phase; j += 1) {
-            const index = at.phase - j;
-            if (j !== 0 && !is<Acquire>(rowAt(phases, index))) {
-                continue;
+        const acquire = is<Read>(kind) ? kind.acquire : is<Projection<Child>>(kind) ? kind.acquire : null;
+        const point = acquire ?? at;
+        for (let i: uint32 = 0; i < points.count(point); i += 1) {
+            const id = points.operation(point, i);
+            const op = code.body.row(id).operation;
+            if (is<Copy>(op)) {
+                return new CopyValue();
             }
-            const point = new Point(ref, index);
-            for (let i: uint32 = 0; i < points.count(point); i += 1) {
-                const id = points.operation(point, i);
-                const op = code.body.row(id).operation;
-                if (is<Copy>(op)) {
-                    return new CopyValue();
-                }
-                if (is<Move>(op)) {
-                    return consumesPlace(code, id, op) ? new MoveValue() : null;
-                }
-                if (is<Borrow>(op)) {
-                    return new Lend();
-                }
+            if (is<Move>(op)) {
+                return consumesPlace(code, id, op) ? new MoveValue() : null;
+            }
+            if (is<Borrow>(op)) {
+                return new Lend();
             }
         }
     }

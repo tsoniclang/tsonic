@@ -85,10 +85,10 @@ class Construction {
         const type = builder.rows.slots.at(this.input).type;
         nodes.expression(builder, this.origin, type);
         nodes.expression(builder, this.origin, type);
-        const root = new Read(builder.binding(this.input));
+        const root = new Read(builder.binding(this.input), null);
         nodes.endExpression(builder, root, readPassing, null);
         const base = nodes.child(builder.point(new SelectPlace()));
-        nodes.endExpression(builder, new Projection<Child>(base, new ThroughLoan()), readPassing, null);
+        nodes.endExpression(builder, new Projection<Child>(base, new ThroughLoan(), null), readPassing, null);
     }
 
     private component(
@@ -116,7 +116,7 @@ class Construction {
         const selected: Field | ArmValue = is<FieldStep>(part) ? new Field(position) : new ArmValue(type);
         const mode = lent || target !== null ? readPassing : ownedPassing;
         if (lent) {
-            nodes.endExpression(builder, new Projection<Child>(base, selected), readPassing, null);
+            nodes.endExpression(builder, new Projection<Child>(base, selected, null), readPassing, null);
         }
         const slot = mode.owned() ? builder.temporary(type, scope) : builder.loan(type, mode, scope);
         const action: Copy | Borrow = mode.owned() ? new Copy(slot, place) : new Borrow(slot, place, mode, type);
@@ -124,9 +124,19 @@ class Construction {
         builder.append(block, origin, action, observe);
         if (lent) {
             const field = nodes.child(observe);
-            nodes.endExpression(builder, new Projection<Child>(field, new ThroughLoan()), mode, null);
+            nodes.endExpression(
+                builder,
+                new Projection<Child>(field, new ThroughLoan(), mode.owned() ? null : observe),
+                mode,
+                null,
+            );
         } else {
-            nodes.endExpression(builder, new Projection<Child>(base, selected), mode, null);
+            nodes.endExpression(
+                builder,
+                new Projection<Child>(base, selected, mode.owned() ? null : observe),
+                mode,
+                null,
+            );
         }
         if (target === null) {
             return slot;

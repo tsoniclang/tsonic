@@ -90,7 +90,7 @@ function selectedPlace(frame: mut<Frame>): Child {
 function retainedRead(frame: mut<Frame>, origin: Origin, slot: SlotId): void {
     const type = frame.builder.rows.slots.at(slot).type;
     frame.occurrences.expression(frame.builder, origin, type);
-    const name = new BindingRead(frame.builder.binding(slot));
+    const name = new BindingRead(frame.builder.binding(slot), frame.builder.acquisition(null));
     frame.occurrences.endExpression(frame.builder, name, ownedPassing, null);
 }
 
