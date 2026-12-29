@@ -336,10 +336,12 @@ export function startsHere(
 }
 
 export class NativeGroup {
+    readonly point: Point;
     readonly representative: uint32;
     readonly indices: List<uint32>;
 
-    constructor(representative: uint32, indices: owned<List<uint32>>) {
+    constructor(point: Point, representative: uint32, indices: owned<List<uint32>>) {
+        this.point = point;
         this.representative = representative;
         this.indices = move(indices);
     }
@@ -398,7 +400,7 @@ export class Cleanup {
                     appendRow(indices, j);
                 }
             }
-            appendRow(groups, new NativeGroup(i, move(indices)));
+            appendRow(groups, new NativeGroup(event.point, i, move(indices)));
         }
         return move(groups);
     }

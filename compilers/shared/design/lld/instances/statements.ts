@@ -74,6 +74,8 @@ class Additions {
  * destination only, without retaining any demand of the right side, replacement or installation.
  * Keep the selector and bounds,
  * old read with its relocated copy binding, right use, computation and activation in order for Update or the bound place and Store equivalent.
+ * Specialize the selected place, conditional branch and previous operand
+ * together. Relocate both store points only for a surviving write.
  * Rebind both the observation and its first read in Store.previous.
  * Rebind return and throw payloads, CloseBody, and the transfer and three pause points of each offer.
  * Map exact break and continue targets, including forward references. Never re-resolve a label.
