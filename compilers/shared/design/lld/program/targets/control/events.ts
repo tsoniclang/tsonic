@@ -662,6 +662,19 @@ export class BoundCheck {
     }
 }
 
+/** [lld] Group the three verified control facts for one event independently of its source location. */
+export class EventProof implements ImplicitlyCopyable {
+    /** [lld] Supply `Event.reachable` at construction. */
+    readonly reachable: boolean;
+    /** [lld] Supply Event.resumesWaiting at construction. */
+    readonly resumesWaiting: boolean;
+    /** [lld] Supply Event.priorWrite from the verified installation. */
+    readonly priorWrite: boolean;
+    constructor(reachable: boolean, resumesWaiting: boolean, priorWrite: boolean) {
+        design();
+    }
+}
+
 /** [lld] One source phase and its verified reachability. */
 export class EventSite implements ImplicitlyCopyable {
     /** [lld] Supply `Event.point` at construction. */
@@ -670,11 +683,9 @@ export class EventSite implements ImplicitlyCopyable {
     readonly phase: Phase;
     /** [lld] Supply `Event.site` at construction. */
     readonly site: SourceSite;
-    /** [lld] Supply `Event.reachable` at construction. */
-    readonly reachable: boolean;
-    /** [lld] Supply Event.resumesWaiting at construction. */
-    readonly resumesWaiting: boolean;
-    constructor(point: Point, phase: Phase, site: SourceSite, reachable: boolean, resumesWaiting: boolean) {
+    /** [lld] Facts of this exact phase supplied by shared. */
+    readonly proof: EventProof;
+    constructor(point: Point, phase: Phase, site: SourceSite, proof: EventProof) {
         design();
     }
 }
@@ -689,6 +700,14 @@ export class Event {
     readonly site: SourceSite;
     /** [lld] Whether control can reach this phase. */
     readonly reachable: boolean;
+    /** [lld]
+     * At Store.install, Update.install or a pattern installation,
+     * some path to this write already installed the destination in
+     * this lifetime, even if that value subsequently moved out.
+     * False on a fresh binding and away from installations. This
+     * answers neither current occupancy nor permission to mutate.
+     */
+    readonly priorWrite: boolean;
     /** [lld]
      * True only at a reachable finalizer fallthrough with at least one
      * completion, exactly when every completed outcome simply resumes its

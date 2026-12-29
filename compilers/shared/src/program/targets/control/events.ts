@@ -519,18 +519,29 @@ export class BoundCheck {
     }
 }
 
+export class EventProof implements ImplicitlyCopyable {
+    readonly reachable: boolean;
+    readonly resumesWaiting: boolean;
+    readonly priorWrite: boolean;
+
+    constructor(reachable: boolean, resumesWaiting: boolean, priorWrite: boolean) {
+        this.reachable = reachable;
+        this.resumesWaiting = resumesWaiting;
+        this.priorWrite = priorWrite;
+    }
+}
+
 export class EventSite implements ImplicitlyCopyable {
     readonly point: Point;
     readonly phase: Phase;
     readonly site: SourceSite;
-    readonly reachable: boolean;
-    readonly resumesWaiting: boolean;
-    constructor(point: Point, phase: Phase, site: SourceSite, reachable: boolean, resumesWaiting: boolean) {
+    readonly proof: EventProof;
+
+    constructor(point: Point, phase: Phase, site: SourceSite, proof: EventProof) {
         this.point = point;
         this.phase = phase;
         this.site = site;
-        this.reachable = reachable;
-        this.resumesWaiting = resumesWaiting;
+        this.proof = proof;
     }
 }
 
@@ -648,6 +659,7 @@ export class Event {
     readonly phase: Phase;
     readonly site: SourceSite;
     readonly reachable: boolean;
+    readonly priorWrite: boolean;
     readonly resumesWaiting: boolean;
     readonly check: Fault | BoundCheck | null;
     readonly outcomes: Outcomes | List<Outcomes>;
@@ -662,8 +674,9 @@ export class Event {
         this.point = source.point;
         this.phase = source.phase;
         this.site = source.site;
-        this.reachable = source.reachable;
-        this.resumesWaiting = source.resumesWaiting;
+        this.reachable = source.proof.reachable;
+        this.priorWrite = source.proof.priorWrite;
+        this.resumesWaiting = source.proof.resumesWaiting;
         this.check = move(check);
         this.outcomes = move(outcomes);
         this.giveTo = giveTo;
