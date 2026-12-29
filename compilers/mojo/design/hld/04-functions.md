@@ -209,7 +209,7 @@ Only Traversal introduces a traversal. Read its source, protocol, request, deliv
 
 Use a native for when the selected delivery permits it, Mojo can represent the element access and every continue, break, failure and close reaches the required destination. Otherwise write explicit request and delivery. Preserve the successful request, exhausted and failed edges separately. A cursor advances by its selected call. A producer uses the selected suspension. A false request cannot install an item.
 
-The native tree has a distinct iteration statement with binding, view and body. Its printer only spells the statement. The writer owns the decision and the binding of the verified projection. Tests exercise direct, nested, mutable-local, early-exit and optional reads.
+The native tree has a distinct iteration statement with binding, view and body. Its printer only spells the statement. The writer owns the decision and the binding of the selected projection. Tests exercise direct, nested, mutable-local, early-exit and optional reads.
 
 **Element.** Retain the actual span including its original offset.
 

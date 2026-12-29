@@ -5,7 +5,7 @@
 ## 1. Directory structure
 Each folder holds at most 20 direct units. Files sharing a stem, including `.test.mjs` companions, count once. Subfolders have their own counts. The same limit applies to tests, scripts and the native platform. Files have at most 1,050 lines. Prefer 500 and split by subject. Functions have at most five explicit inputs and span at most 120 lines.
 
-This is the post-change list. Inventory checks use the destination tree when the implementation lands. `test/architecture/structure.test.mjs` compares it with the disk in both directions. A planned file has the mark at the end of its line, and the commit that adds the file takes the mark away. A folder without files in this list can contain any. A folder marked `(fixtures)` also admits test inputs and answers ending in `.ts`, `.mojo`, `.json` or `.txt` below it. List its drivers and helpers individually.
+The [file disposition](writer.md#file-disposition) lists the transitions. This inventory gives the destination tree. `test/architecture/structure.test.mjs` compares it with the disk in both directions. A planned file has the mark at the end of its line, and the commit that adds the file takes the mark away. A folder without files in this list can contain any. A folder marked `(fixtures)` also admits test inputs and answers ending in `.ts`, `.mojo`, `.json` or `.txt` below it. List its drivers and helpers individually.
 
     src/
       index.ts               The public Mojo target entry and external inventory
@@ -140,7 +140,7 @@ This is the post-change list. Inventory checks use the destination tree when the
         constructors.ts        Naming selected constructors by the declared receiver and instance
         exports.ts             Entry selection and stable ordering of reached declarations
         frames.ts              Names for selected producer and resumable layouts
-        kernels.ts             Names of selected host variants
+        kernels.ts             The native module of a selected kernel binding
         links.ts              external operations and what implements them
         methods.ts             Native methods for selected declarations and variants
         modules.ts             Module ordering and exports from the closed demand

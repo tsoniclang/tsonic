@@ -110,7 +110,7 @@ the printer. The backend never writes an unparsed source fragment.
 
 ## Functions on the device
 
-For a function-valued device capture read body.binding(body.signature.captures[i]).supplier.
+For a function-valued device capture read `body.binding(body.signature.captures[i]).supplier`.
 Its invocation is the exact nested Device number. Null selects ordinary
 data. A fixed function has a recursive struct of captures or a single
 false bit when empty. A launch visits these fields in

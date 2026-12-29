@@ -103,7 +103,7 @@ Only the waiting chain may then poll the task. Every child was taken
 over before it was linked. A registration left on any member of the
 detached chain is an internal fault and aborts before cleanup.
 
-At a successful Call use the shared retention decision. Both direct
+At a successful Call read Invocation.retainsTask. Both direct
 and indirect calls and external results pass through the same admission
 rule. The two checked callbacks share one owner cell. Publish the frame
 only after the selected driver returns both rights. Transfer wake and

@@ -1,6 +1,6 @@
 # Mojo output from a selected body
 
-These fragments specify the writer's output for the [shared examples](../../../shared/design/hld/body-readings.md). Names such as `File`, `guard` and `end_tickets` stand for the actual closed Mojo types, names and consuming methods. The examples omit module imports. A body fragment includes its enclosing function's raising convention in the description. A function-specific helper is charged to that function even if placed in a separate file. No example is a special case in the writer.
+The first four readings follow the [shared examples](../../../shared/design/hld/body-readings.md). The other ten cover additional language forms and transfers. Names such as `File`, `guard` and `end_tickets` stand for the actual closed Mojo types, names and consuming methods. The examples omit module imports. A function-specific helper is charged to that function even if placed in a separate file. No example is a special case in the writer.
 
 ## 1. Positive elements
 
@@ -69,7 +69,7 @@ Open raises before the live interval. The first two calls take read arguments an
 
 ## 4. The lock in retire
 
-The [original function](../../../../libs/common/src/executor/broker.ts#L292) owns pending and notifications outside this fragment. Both collections have explicit ends. Here `replace` is a whole-value exchange with no intervening end. `end_tickets` consumes the list, running the checked ends in descending order. Both old ends can raise Failure. The local replacement entries each have a single installation on either result of the old end. A native finally can express that one action. Its body never contains the rest of a cleanup plan.
+The [original function](../../../../libs/common/src/executor/broker.ts#L292) owns both pending and notifications until their selected ends. Both collections have explicit ends. Here `replace` is a whole-value exchange with no intervening end. `end_tickets` consumes the list, running the checked ends in descending order. Both old ends can raise Failure. The local replacement entries each have a single installation on either result of the old end. A native finally can express that one action. Its body never contains the rest of a cleanup plan.
 
 ```mojo
 def retire(broker: Broker, var error: Optional[Failure], ending: Bool,

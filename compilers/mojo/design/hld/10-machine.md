@@ -93,7 +93,7 @@ second load. Use one synchronization discipline for every access to a word.
 
 For detached parts finish every remaining end after a failure. Each failing
 end replaces the pending error under part 8. The last failure reaches the
-selected FailedEnd route. Empty elements still count.
+selected residual failed departure. Empty elements still count.
 Carried loans follow the result slot through every move and exchange.
 
 Use ListAction alone for sequence length and changes. A temporary loan
