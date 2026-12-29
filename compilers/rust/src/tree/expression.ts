@@ -1,3 +1,4 @@
+import type { Block } from "./block.js";
 import { machinePremise, type MachineElement, type Growth } from "./instruction.js";
 import type { MachineOp } from "@core/operations/machine";
 import type { Arity, ArrowForm, Parameter, Type } from "./type.js";
@@ -302,6 +303,10 @@ export class RuntimeOperation implements ImplicitlyCopyable {
 }
 
 export type Expression =
+    | Fallible
+    | IfValue
+    | TailValue
+    | Truth
     | Instruction
     | ByteStep
     | RuntimeOperation
@@ -685,5 +690,41 @@ export class Separated implements ImplicitlyCopyable {
     constructor(part: Part, fields: Run<Initializer>) {
         this.part = part;
         this.fields = fields;
+    }
+}
+
+export class Truth implements ImplicitlyCopyable {
+    readonly value: boolean;
+    constructor(value: boolean) {
+        this.value = value;
+    }
+}
+
+export class TailValue implements ImplicitlyCopyable {
+    readonly before: Block;
+    readonly value: Id<Expression>;
+    constructor(before: Block, value: Id<Expression>) {
+        this.before = before;
+        this.value = value;
+    }
+}
+
+export class IfValue implements ImplicitlyCopyable {
+    readonly test: Id<Expression>;
+    readonly yes: Id<Expression> | null;
+    readonly no: Id<Expression>;
+    constructor(test: Id<Expression>, yes: Id<Expression> | null, no: Id<Expression>) {
+        this.test = test;
+        this.yes = yes;
+        this.no = no;
+    }
+}
+
+export class Fallible implements ImplicitlyCopyable {
+    readonly value: Id<Expression>;
+    readonly failed: Block;
+    constructor(value: Id<Expression>, failed: Block) {
+        this.value = value;
+        this.failed = failed;
     }
 }

@@ -31,6 +31,10 @@ import type { Invocation } from "@program/targets/control/bodies";
 import type { Suspension, Use } from "@program/targets/control/events";
 import type { ExpressionId, Frame } from "../frame/frame.js";
 
+/** [lld] A required operand must produce a Rust expression, including unit. */
+export function operand(frame: mut<Frame>, use: Use): ExpressionId {
+    design();
+}
 /** [lld] Visit this child at its source position. Apply observe, save, selectors, support, activation, decision and handoff as given. A void or stopped child has no native value. */
 export function writeUse(frame: mut<Frame>, use: Use): ExpressionId | null {
     design();

@@ -1,0 +1,63 @@
+import { rowAt, rowCount, appendRow, createList } from "@platform/list";
+import { move } from "@platform/core";
+import { Forms, contentType } from "../types/typing.js";
+import { Binding as Name, LocalName } from "../../tree/binding.js";
+
+import type { Id } from "@base/identity/id";
+import { BindingRef } from "@core/bodies/structure";
+import type { borrow, mut, uint32 } from "@platform/core";
+import type { List } from "@platform/list";
+import type { Binding, SelectedBody } from "@program/targets/control/bodies";
+import type { Type } from "../../tree/type.js";
+import type { Link } from "./link.js";
+
+export class Home {
+    readonly type: Id<Type> | null;
+    readonly field: uint32 | null;
+    readonly explicitEnd: boolean;
+    constructor(type: Id<Type> | null, field: uint32 | null, explicitEnd: boolean) {
+        this.type = type;
+        this.field = field;
+        this.explicitEnd = explicitEnd;
+    }
+}
+
+export function binding(body: SelectedBody, id: BindingRef): borrow<Binding, body> {
+    return body.binding(id);
+}
+
+export function homes(link: mut<Link>, body: SelectedBody): List<Home> {
+    let result = createList<Home>();
+    let next: uint32 = 0;
+    const forms = new Forms(link.program, link.layout);
+    for (let i: uint32 = 0; i < rowCount(body.bindings); i += 1) {
+        const id = new BindingRef(body.owner, i);
+        const row = binding(body, id);
+        const store = row.storage;
+        const field = store.suspended ? next : null;
+        if (field !== null) next += 1;
+        const type = contentType(link.tree, forms, row.type, row.mode, false);
+        const item = type === null ? null : link.tree.types.add(type);
+        const explicitEnd =
+            row.mode.owned() &&
+            (link.layout.ends(row.type) ||
+                store.partial ||
+                store.requiresBacking ||
+                store.sharedCell ||
+                store.suspended);
+        const word = row.name;
+        const name = word === null ? null : new LocalName(word, row.declaration === null, true);
+        const home = link.tree.bindings.add(new Name(null, name, store.conditional && explicitEnd, null));
+        if (!row.mode.owned()) link.tree.markReference(home);
+        appendRow(result, new Home(item, field, explicitEnd));
+    }
+    return move(result);
+}
+
+export function retained(body: SelectedBody, storage: List<Home>): List<BindingRef> {
+    let result = createList<BindingRef>();
+    for (let i: uint32 = 0; i < rowCount(storage); i += 1) {
+        if (rowAt(storage, i).explicitEnd) appendRow(result, new BindingRef(body.owner, i));
+    }
+    return move(result);
+}

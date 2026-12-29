@@ -1,69 +1,150 @@
-import type { BodyForm } from "@core/bodies/function";
-import type { Uses } from "./source.js";
-import type { ConstructionPlan } from "../../selection/constructors.js";
-import type { Verified } from "@core/bodies/verified";
+import { move, is, Error } from "@platform/core";
+import { rowCount, rowAt } from "@platform/list";
+import { IdList } from "@base/identity/list";
+import { Uint32Vector } from "@base/identity/uint32-vector";
+import { PairIndex } from "@base/identity/pair-index";
+import { StatementRef } from "@core/bodies/structure";
+
+import { Binding } from "../../tree/binding.js";
+import type { Type } from "../../tree/type.js";
+import type { Guard } from "@program/targets/control/events";
+import type { BindingRef, Point } from "@core/bodies/structure";
+import type { borrow, mut, owned, uint32 } from "@platform/core";
+import type { List } from "@platform/list";
+import type { SelectedBody } from "@program/targets/control/bodies";
+import type { Cleanup } from "@program/targets/control/cleanup";
+import type { Block } from "../../tree/block.js";
+import type { Statement } from "../../tree/statement.js";
+import type { Home } from "./bindings.js";
+import type { Link } from "./link.js";
 import { Id } from "@base/identity/id";
-import { isResult, type SlotId } from "@core/storage/slot";
-import type { Layout } from "../../layout/layout.js";
-import type { borrow, ImplicitlyCopyable, uint32 } from "@platform/core";
-import type { Binding } from "../../tree/binding.js";
+import type { Expression } from "../../tree/expression.js";
 
-// The routine reserves one consecutive run of bindings in slot order.
-export class Frame implements ImplicitlyCopyable {
-    readonly uses: borrow<Uses, uses>;
-    readonly layout: borrow<Layout, layout>;
-    readonly test: boolean;
-    readonly waits: boolean;
-    readonly yields: boolean;
+export type ExpressionId = Id<Expression>;
+
+export class Frame {
+    link: mut<Link, link>;
+    readonly body: borrow<SelectedBody, body>;
+    readonly storage: List<Home>;
+    readonly cleanup: Cleanup;
+    context: uint32;
+    private blocks: Uint32Vector;
+    private pending: IdList<Statement>;
+    private flags: PairIndex;
+    private parts: PairIndex;
+    private handlers: PairIndex;
+    selectedFailure: Block | null;
+    rememberFailure: boolean;
+    replacement: ExpressionId | null;
+    replacementPlace: ExpressionId | null;
+    sample: PairIndex;
+    routes: IdList<Statement>;
+    routeLabels: Uint32Vector;
+    currentLoop: uint32;
+    result: ExpressionId | null;
+    environment: Id<Binding> | null;
+    cursor: Id<Binding> | null;
+    iterator: ExpressionId | null;
+    closing: Block | null;
+    delivery: Id<Binding> | null;
+    private points: PairIndex;
+    private joins: PairIndex;
     readonly first: uint32;
-
-    readonly fields: uint32;
-    readonly assembled: boolean;
-    readonly object: SlotId | null;
-
-    constructor(first: uint32, plan: ConstructionPlan, form: BodyForm, layout: Layout, uses: Uses) {
-        this.layout = layout;
-        this.test = layout.test;
-        this.uses = uses;
-        this.yields = form.yields;
-        this.waits = form.waits;
-        this.first = first;
-        this.object = plan.object;
-        this.fields = plan.fields;
-        this.assembled = plan.assembled;
+    name(id: BindingRef): Id<Binding> {
+        this.body.binding(id);
+        return new Id<Binding>(this.first + id.position);
+    }
+    expression(this: mut<Frame>, value: Expression): ExpressionId {
+        return this.link.tree.expressions.add(value);
+    }
+    flag(this: mut<Frame>, guard: Guard): Id<Binding> {
+        const scope = guard.scope.position;
+        const found = this.flags.lookup(scope, guard.position);
+        if (found !== null) return new Id<Binding>(found);
+        const id = this.link.tree.bindings.add(new Binding(null, null, false, null));
+        this.flags.insert(scope, guard.position, id.position);
+        return id;
+    }
+    type(id: BindingRef): Type {
+        const type = rowAt(this.storage, id.position).type;
+        if (type === null) throw new Error("Missing Rust storage type");
+        return this.link.tree.types.at(type);
     }
 
-    field(position: uint32): Id<Binding> {
-        return new Id<Binding>(this.first - this.fields + position);
+    constructor(link: mut<Link>, body: SelectedBody, storage: owned<List<Home>>, cleanup: owned<Cleanup>) {
+        this.link = link;
+        this.body = body;
+        this.first = link.tree.bindings.count() - rowCount(storage);
+        this.storage = move(storage);
+        this.cleanup = move(cleanup);
+        this.context = 0;
+        this.blocks = new Uint32Vector(0xffff_ffff);
+        this.pending = new IdList<Statement>();
+        this.flags = new PairIndex();
+        this.parts = new PairIndex();
+        this.handlers = new PairIndex();
+        this.sample = new PairIndex();
+        this.selectedFailure = null;
+        this.rememberFailure = false;
+        this.replacement = null;
+        this.replacementPlace = null;
+        this.routes = new IdList<Statement>();
+        this.routeLabels = new Uint32Vector(0xffff_ffff);
+        this.currentLoop = 0;
+        this.result = null;
+        this.environment = null;
+        this.cursor = null;
+        this.iterator = null;
+        this.closing = null;
+        this.delivery = null;
+        this.points = new PairIndex();
+        this.joins = new PairIndex();
+        this.blocks.append(0);
     }
-
-    building(slot: SlotId): boolean {
-        const object = this.object;
-        return object !== null && object.same(slot);
+    statement(this: mut<Frame>, value: owned<Statement>): void {
+        this.pending.append(this.link.tree.addStatement(value));
     }
-
-    // A finalizer can replace an ordinary result without a language
-    // release. Keep Rust ownership until the selected return takes it.
-    pending(code: Verified, slot: SlotId): boolean {
-        // The traversal source is absent during a request, after exhaustion
-        // and on failure. Only an Item restores it before executing the body.
-        if (this.uses.producer(slot)) {
-            return true;
-        }
-        if (this.building(slot)) {
-            return false;
-        }
-        if (this.layout.rounds.consumer(this.uses.body) && isResult(code.body.slot(slot))) {
-            return true;
-        }
-        if (code.waitingCount() === 0) {
-            return false;
-        }
-        const row = code.body.slot(slot);
-        return isResult(row) && !this.layout.releasing.has(row.type);
+    local(this: mut<Frame>, id: BindingRef): ExpressionId {
+        const name = this.name(id);
+        return this.link.tree.read(name);
     }
-
-    name(slot: SlotId): Id<Binding> {
-        return new Id<Binding>(this.first + slot.position);
+    destination(this: mut<Frame>, point: Point, context: uint32): uint32 {
+        const node = point.node;
+        const pos = node.position * 2 + (is<StatementRef>(node) ? 0 : 1);
+        const number = this.points.lookup(pos, point.phase);
+        const index = number === null ? this.points.count() : number;
+        if (number === null) this.points.insert(pos, point.phase, index);
+        const label = this.joins.lookup(index, context);
+        if (label !== null) return label;
+        const next = this.joins.count();
+        this.joins.insert(index, context, next);
+        return next;
+    }
+    begin(this: mut<Frame>): void {
+        this.blocks.append(this.pending.count());
+    }
+    end(this: mut<Frame>): Block {
+        const start = this.blocks.pop();
+        let block = new IdList<Statement>();
+        for (let i: uint32 = start; i < this.pending.count(); i += 1) block.append(this.pending.at(i));
+        this.pending.truncate(start);
+        return this.link.tree.block(block);
+    }
+    part(this: mut<Frame>, id: BindingRef, index: uint32): Id<Binding> {
+        const found = this.parts.lookup(id.position, index);
+        if (found !== null) return new Id<Binding>(found);
+        const key = this.fresh();
+        this.parts.insert(id.position, index, key.position);
+        return key;
+    }
+    fresh(this: mut<Frame>): Id<Binding> {
+        return this.link.tree.bindings.add(new Binding(null, null, false, null));
+    }
+    handler(this: mut<Frame>, index: uint32): Id<Binding> {
+        const found = this.handlers.lookup(index, 0);
+        if (found !== null) return new Id<Binding>(found);
+        const key = this.fresh();
+        this.handlers.insert(index, 0, key.position);
+        return key;
     }
 }

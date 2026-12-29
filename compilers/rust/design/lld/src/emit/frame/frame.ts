@@ -4,6 +4,9 @@
  */
 
 import { design } from "../../../design.js";
+import type { Binding } from "../../tree/binding.js";
+import type { Type } from "../../tree/type.js";
+import type { Guard } from "@program/targets/control/events";
 import type { BindingRef, Point } from "@core/bodies/structure";
 import type { borrow, mut, owned, uint32 } from "@platform/core";
 import type { List } from "@platform/list";
@@ -31,6 +34,36 @@ export class Frame {
     readonly cleanup: Cleanup;
     /** [lld] Selected waiting and closing context for this native arm. */
     context: uint32;
+    /** [lld] Contiguous native names and unsealed output, partitioned by lexical block. */
+    readonly first: uint32;
+    /** [lld] Native local identifier for a stamped binding. */
+    name(id: BindingRef): Id<Binding> {
+        design();
+    }
+    /** [lld] Append a typed Rust expression. */
+    expression(this: mut<Frame>, value: Expression): ExpressionId {
+        design();
+    }
+    /** [lld] One boolean home per projected guard. */
+    flag(this: mut<Frame>, guard: Guard): Id<Binding> {
+        design();
+    }
+    /** [lld] Read the chosen type of a present binding. */
+    type(id: BindingRef): Type {
+        design();
+    }
+    /** [lld] Name a separately initialized receiver member. */
+    part(this: mut<Frame>, id: BindingRef, index: uint32): Id<Binding> {
+        design();
+    }
+    /** [lld] Reserve a native temporary. */
+    fresh(this: mut<Frame>): Id<Binding> {
+        design();
+    }
+    /** [lld] Stable name for a handler without a source variable. */
+    handler(this: mut<Frame>, index: uint32): Id<Binding> {
+        design();
+    }
     /** [lld] Begin an empty root block and reserve names for shared cleanup and resume joins. */
     constructor(link: mut<Link>, body: SelectedBody, storage: owned<List<Home>>, cleanup: owned<Cleanup>) {
         design();

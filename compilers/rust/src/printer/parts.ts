@@ -142,7 +142,7 @@ export function setFlag(out: mut<Writer>, tree: Tree, row: Assign): void {
 }
 
 export function hold(out: mut<Writer>, tree: Tree, row: Hold): void {
-    out.text("let ");
+    out.text(tree.mutable(row.target) ? "let mut " : "let ");
     out.text(binding(tree, row.target));
     out.text(" = ");
     const arm = row.variant;
@@ -231,49 +231,20 @@ export function store(out: mut<Writer>, tree: Tree, row: Store): void {
 }
 
 export function grow(out: mut<Writer>, tree: Tree, row: Grow): void {
-    const active = row.active;
-    if (active !== null) {
-        out.text("if ");
-        out.text(binding(tree, active.name));
-        out.text(" == ");
-        out.text(decimal(active.source));
-        out.text(" ");
-    }
-    out.text("{ let (");
-    const tag = row.tag;
-    if (tag === null) {
-        out.text("prefix, suffix");
-    } else {
-        if (tag.optional) {
-            out.text("Some(");
-        }
-        out.text(tag.path);
-        out.text(tag.optional ? "(prefix)), Some(" : "(prefix), ");
-        out.text(tag.path);
-        out.text(tag.optional ? "(suffix))" : "(suffix)");
-    }
-    out.text(") = (");
-    expression(out, tree, row.target);
-    out.text(", ");
+    out.text("{ let suffix = ");
     expression(out, tree, row.suffix);
-    out.text(tag === null ? "); " : ") else { unreachable!() }; ");
-    const items = row.items;
-    if (items === null) {
-        out.text("tsonic_runtime::words::extend(&*suffix, prefix); ");
-    } else if (items.count === 0) {
-        out.text("tsonic_runtime::list::spread_list(prefix, 0, core::mem::take(suffix)); ");
-    } else {
-        for (let i: uint32 = 0; i < items.count; i += 1) {
-            out.text("tsonic_runtime::list::add(prefix, ");
-            expression(out, tree, tree.expressions.item(items, i));
-            out.text("); ");
-        }
+    out.text("; ");
+    expression(out, tree, row.target);
+    out.text(".reserve(suffix.len()");
+    if (row.remaining !== 0) {
+        out.text(" + ");
+        out.text(decimal(row.remaining));
     }
-    out.text("core::mem::swap(prefix, suffix); }");
+    out.text("); ");
+    expression(out, tree, row.target);
+    out.text(".extend(suffix); }");
 }
 
-// Only the discriminant is observed. A wildcard leaves the payload in
-// place and preserves the checked access of every later projection.
 export function evaluate(out: mut<Writer>, tree: Tree, row: Evaluate): void {
     // The impossible successor is checked even when rustc already knows
     // that this particular call returns Infallible (part 2, Divergence).

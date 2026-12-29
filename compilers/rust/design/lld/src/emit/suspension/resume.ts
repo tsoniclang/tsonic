@@ -5,6 +5,11 @@
 
 import { design } from "../../../design.js";
 import type { mut } from "@platform/core";
+import type { ExpressionId } from "../frame/frame.js";
+/** [lld] Consume a single selected task and read its delivered Rust value. */
+export function awaitValue(frame: mut<Frame>, wait: Suspension, task: ExpressionId): ExpressionId {
+    design();
+}
 import type { Frame } from "../frame/frame.js";
 import type { Suspension, Resumption, Delivery } from "@program/targets/control/events";
 

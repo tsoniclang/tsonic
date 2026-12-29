@@ -28,6 +28,8 @@ import { Rows } from "./rows.js";
 import { Run } from "./run.js";
 import {
     Branch,
+    PushItem,
+    Grow,
     Store,
     Return,
     Guarded,
@@ -45,13 +47,8 @@ import {
     localJump,
     type Pause,
     repeatLoop,
-    Visit,
-    Depart,
     Resume,
-    forwardRound,
-    walkRound,
     type MatchArm,
-    type Offer,
     Delivery,
     Request,
     type Repeat,
@@ -94,86 +91,6 @@ export class Tree {
     templateParts: Rows<TemplatePart>;
     arms: Rows<MatchArm>;
     tags: Rows<VariantPath>;
-
-    private requests: Rows<Request>;
-    private relay: Offer | null;
-
-    begin(this: mut<Tree>, request: Request): void {
-        if (request.mode === walkRound) {
-            this.assigned(request.target, false);
-        }
-        const index = this.requests.add(request);
-        this.enter(index.position);
-    }
-
-    forward(this: mut<Tree>, offer: Offer): void {
-        this.relay = offer;
-    }
-
-    transfers: Rows<Resume>;
-    private targets: Uint32Vector;
-    private active: Uint32Vector;
-    private consumerExits: PairIndex;
-
-    consumerExit(row: Visit): boolean {
-        return this.consumerExits.lookup(row.request.source.position, row.loop.label) !== null;
-    }
-
-    enter(this: mut<Tree>, index: uint32): void {
-        this.active.append(index);
-    }
-    leave(this: mut<Tree>): uint32 {
-        return this.active.pop();
-    }
-    walking(): uint32 | null {
-        const n = this.active.count();
-        return n === 0 ? null : this.requests.row(this.active.at(n - 1)).source.position;
-    }
-
-    depart(this: mut<Tree>, index: uint32, rest: Block, error: boolean): Id<Statement> {
-        const number = this.transfers.count() + 1;
-        this.targets.append(index);
-        this.transfers.add(new Resume(number, rest, error));
-        const mode = this.requests.row(index).mode;
-        return this.addStatement(new Depart(number, error, mode));
-    }
-    private localKeys: Uint32Vector;
-    private declarations: IdList<Statement>;
-
-    local(this: mut<Tree>, source: uint32, rows: IdList<Statement>): void {
-        for (let i: uint32 = 0; i < rows.count(); i += 1) {
-            this.localKeys.append(source);
-            this.declarations.append(rows.at(i));
-        }
-    }
-
-    visit(this: mut<Tree>, source: uint32, loop: Repeat): Visit {
-        let locals = new IdList<Statement>();
-        for (let i: uint32 = 0; i < this.localKeys.count(); i += 1) {
-            if (this.localKeys.at(i) === source) {
-                locals.append(this.declarations.at(i));
-            }
-        }
-        const block = this.block(locals);
-        const index = this.leave();
-        const request = this.requests.row(index);
-        if (request.source.position !== source) {
-            throw new Error("Traversal nesting disagrees with the request");
-        }
-        let exits = new IdList<Resume>();
-        for (let j: uint32 = 0; j < this.targets.count(); j += 1) {
-            if (this.targets.at(j) === index) {
-                exits.append(new Id<Resume>(j));
-            }
-        }
-        const routes = this.transfers.run(exits);
-        const relay = this.relay;
-        this.relay = null;
-        if ((request.mode === forwardRound) !== (relay !== null)) {
-            throw new Error("Missing forwarding yield");
-        }
-        return new Visit(loop, request, block, routes, relay);
-    }
 
     // Only an unlabelled local exit can use Rust's implicit destination.
     // Step state is per label. A new function can reuse the same numbers.
@@ -552,15 +469,7 @@ export class Tree {
         this.usage = new Usage();
         this.activeArm = null;
         this.joint = new PairIndex();
-        this.requests = new Rows<Request>();
-        this.relay = null;
-        this.active = new Uint32Vector(0xffff_ffff);
         this.labels = new PairIndex();
-        this.consumerExits = new PairIndex();
-        this.targets = new Uint32Vector(0xffff_ffff);
-        this.transfers = new Rows<Resume>();
-        this.localKeys = new Uint32Vector(0xffff_ffff);
-        this.declarations = new IdList<Statement>();
         this.directLoop = 0;
         this.repeating = false;
         this.loopDepth = 0;
@@ -620,6 +529,11 @@ export class Tree {
 
     addStatement(this: mut<Tree>, statement: Statement): Id<Statement> {
         this.destinationsOf(statement);
+        if (is<PushItem | Grow>(statement)) {
+            const expr = this.expressions.at(statement.target);
+            if (is<Variable>(expr)) this.assigned(expr.name, true);
+        }
+        if (is<Request>(statement)) this.assigned(statement.source, true);
         if (is<CatchError>(statement)) {
             this.labels.insert(0, statement.target.position, 1);
         }
@@ -628,10 +542,6 @@ export class Tree {
             if (statement.target === "break 'outer") {
                 if (this.directLoop === label + 1) {
                     return this.statements.add(localJump(label, true));
-                }
-                const source = this.walking();
-                if (source !== null) {
-                    this.consumerExits.insert(source, label, 1);
                 }
                 this.exits.replace(label, 1);
             } else if (statement.target === "break 'step") {

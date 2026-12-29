@@ -2,8 +2,8 @@ import { optionalPayload } from "@program/types/type-contents";
 import { fieldPath } from "../../layout/packed.js";
 import type { Id } from "@base/identity/id";
 import { IdList } from "@base/identity/list";
-import type { Verified } from "@core/bodies/verified";
-import type { SharedStep } from "@core/storage/place";
+import { rowAt, rowCount } from "@platform/list";
+import type { SharedField } from "@core/bodies/expressions";
 import type { Forms } from "../types/typing.js";
 import type { ImplicitlyCopyable, borrow, mut, uint32 } from "@platform/core";
 import type { Program } from "@program/rows/program";
@@ -57,54 +57,48 @@ export function pack(tree: mut<Tree>, forms: Forms, union: TypeId, arm: TypeId, 
     return tree.expressions.add(new Optional(payload));
 }
 
-export function common(
-    tree: mut<Tree>,
-    forms: Forms,
-    code: Verified,
-    owner: ArmSource,
-    step: SharedStep,
-): Id<Expression> | null {
+export function common(tree: mut<Tree>, forms: Forms, owner: ArmSource, step: SharedField): Id<Expression> | null {
     const type = owner.type;
-    if (step.fields.count === 0) {
+    if (rowCount(step.members) === 0) {
         return null;
     }
     if (!tagged(forms.program, type)) {
-        if (step.fields.count !== 1) {
+        if (rowCount(step.members) !== 1) {
             return null;
         }
-        const field = code.body.member(code.body.at(step.fields, 0));
-        const at = field.position;
+        const field = rowAt(step.members, 0);
+        const at = field.field;
         if (at === null) {
             return null;
         }
-        const value = selectArm(tree, forms, owner, field.member);
+        const value = selectArm(tree, forms, owner, field.type);
         if (value === null) {
             return null;
         }
-        return tree.expressions.add(new Field(value, fieldPath(forms.program, forms.layout.fields, field.member, at)));
+        return tree.expressions.add(new Field(value, fieldPath(forms.program, forms.layout.fields, field.type, at)));
     }
     const optional = nullable(forms.program, type);
     let fields = new IdList<Projection>();
-    for (let i: uint32 = 0; i < step.fields.count; i += 1) {
-        const field = code.body.member(code.body.at(step.fields, i));
-        const at = field.position;
-        if (at === null || forms.program.fieldsOf(field.member) === null) {
+    for (let i: uint32 = 0; i < rowCount(step.members); i += 1) {
+        const field = rowAt(step.members, i);
+        const at = field.field;
+        if (at === null || forms.program.fieldsOf(field.type) === null) {
             return null;
         }
-        const tag = new VariantPath(armPath(tree, forms, type, field.member, owner.loan), optional);
+        const tag = new VariantPath(armPath(tree, forms, type, field.type, owner.loan), optional);
         fields.append(
             tree.projections.add(
                 new Projection(
                     tag,
-                    forms.layout.boxes.has(field.member),
-                    fieldPath(forms.program, forms.layout.fields, field.member, at),
+                    forms.layout.boxes.has(field.type),
+                    fieldPath(forms.program, forms.layout.fields, field.type, at),
                 ),
             ),
         );
     }
     const run = tree.projections.run(fields);
     return tree.expressions.add(
-        new Common(owner.value, run, owner.write, step.fields.count === forms.program.types.memberCount(type)),
+        new Common(owner.value, run, owner.write, rowCount(step.members) === forms.program.types.memberCount(type)),
     );
 }
 

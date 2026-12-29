@@ -1,3 +1,5 @@
+import { Truth, TailValue, IfValue, Fallible } from "../tree/expression.js";
+import { sequence } from "./statement.js";
 import type { ArrowForm } from "../tree/type.js";
 import { Instruction } from "../tree/expression.js";
 import { MachinePrinter } from "./machine.js";
@@ -72,6 +74,42 @@ export function printExpression(out: mut<Writer>, tree: Tree, id: Id<Expression>
 }
 export function plain(out: mut<Writer>, tree: Tree, id: Id<Expression>, propagate: boolean): void {
     const row = tree.expressions.at(id);
+    if (is<Truth>(row)) {
+        out.text(row.value ? "true" : "false");
+        return;
+    }
+    if (is<TailValue>(row)) {
+        out.text("{ ");
+        sequence(out, tree, row.before);
+        expression(out, tree, row.value);
+        out.text(" }");
+        return;
+    }
+    if (is<Fallible>(row)) {
+        out.text("match ");
+        printExpression(out, tree, row.value, false);
+        out.text(" { Ok(value) => value, Err(ts0_error) => { ");
+        sequence(out, tree, row.failed);
+        out.text(" } }");
+        return;
+    }
+    if (is<IfValue>(row)) {
+        const yes = row.yes;
+        if (yes === null) {
+            out.text("match ");
+            expression(out, tree, row.test);
+            out.text(" { Some(value) => value, None => ");
+        } else {
+            out.text("if ");
+            expression(out, tree, row.test);
+            out.text(" { ");
+            expression(out, tree, yes);
+            out.text(" } else { ");
+        }
+        expression(out, tree, row.no);
+        out.text(" }");
+        return;
+    }
     if (is<Instruction>(row)) {
         return new MachinePrinter(expression).instruction(out, tree, row, propagate);
     }

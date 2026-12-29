@@ -108,9 +108,10 @@ export class Traversal implements ImplicitlyCopyable {
 export class ReadNext implements ImplicitlyCopyable {
     readonly request: uint32;
     readonly target: Id<Binding>;
-    readonly item: string;
+    readonly index: Id<Binding> | null;
+    readonly copy: boolean;
     readonly exhausted: Block;
-    constructor(request: uint32, target: Id<Binding>, item: string, exhausted: Block) {
+    constructor(request: uint32, target: Id<Binding>, index: Id<Binding> | null, exhausted: Block, copy: boolean) {
         design();
     }
 }
@@ -346,7 +347,8 @@ export class Grow implements ImplicitlyCopyable {
     readonly target: Id<Expression>;
     /** [lld] Acquired suffix, evaluated once. */
     readonly suffix: Id<Expression>;
-    constructor(target: Id<Expression>, suffix: Id<Expression>) {
+    readonly remaining: uint32;
+    constructor(target: Id<Expression>, suffix: Id<Expression>, remaining: uint32) {
         design();
     }
 }
@@ -403,6 +405,9 @@ export class PinnedFrame implements ImplicitlyCopyable {
 }
 
 export type Statement =
+    | Bisect
+    | IndexGuard
+    | PushItem
     | Match
     | Choice
     | Depart
@@ -548,6 +553,38 @@ export class Installed implements ImplicitlyCopyable {
     readonly part: Part;
     readonly value: Id<Expression>;
     constructor(part: Part, value: Id<Expression>) {
+        design();
+    }
+}
+
+/** [lld] One element of a list under construction. */
+export class PushItem implements ImplicitlyCopyable {
+    readonly target: Id<Expression>;
+    readonly value: Id<Expression>;
+    constructor(target: Id<Expression>, value: Id<Expression>) {
+        design();
+    }
+}
+
+/** [lld] One checked destructuring element. */
+export class IndexGuard implements ImplicitlyCopyable {
+    readonly limit: Id<Expression>;
+    readonly index: uint32;
+    readonly failed: Block;
+    readonly site: string;
+    constructor(limit: Id<Expression>, index: uint32, failed: Block, site: string) {
+        design();
+    }
+}
+
+/** [lld] A checked Rust slice split. */
+export class Bisect implements ImplicitlyCopyable {
+    readonly value: Id<Expression>;
+    readonly index: Id<Expression>;
+    readonly left: Id<Binding>;
+    readonly right: Id<Binding>;
+    readonly mutable: boolean;
+    constructor(value: Id<Expression>, index: Id<Expression>, left: Id<Binding>, right: Id<Binding>, mutable: boolean) {
         design();
     }
 }

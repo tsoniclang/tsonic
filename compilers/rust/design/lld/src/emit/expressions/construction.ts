@@ -11,6 +11,10 @@ import type { BindingRef } from "@core/bodies/structure";
 import type { AppendRange, FieldGroup, Initializer } from "@core/bodies/expressions";
 import type { Use } from "@program/targets/control/events";
 
+/** [lld] Assemble the selected receiver only after all installs have succeeded. */
+export function completeReceiver(frame: mut<Frame>, receiver: BindingRef): ExpressionId {
+    design();
+}
 /** [lld] Install at the selected position and phase. Publish this duty only when the field has been acquired. */
 export function installField(
     frame: mut<Frame>,

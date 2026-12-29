@@ -1,3 +1,4 @@
+import type { Block } from "./block.js";
 /** [lld]
  * Owns: Expressions.
  * Excludes: Source semantics or an executable copy of shared instructions.
@@ -262,6 +263,10 @@ export class RuntimeOperation implements ImplicitlyCopyable {
 }
 
 export type Expression =
+    | Fallible
+    | IfValue
+    | TailValue
+    | Truth
     | Instruction
     | ByteStep
     | RuntimeOperation
@@ -579,6 +584,42 @@ export class Separated implements ImplicitlyCopyable {
     readonly part: Part;
     readonly fields: Run<Initializer>;
     constructor(part: Part, fields: Run<Initializer>) {
+        design();
+    }
+}
+
+/** [lld] A Rust boolean literal. */
+export class Truth implements ImplicitlyCopyable {
+    readonly value: boolean;
+    constructor(value: boolean) {
+        design();
+    }
+}
+
+/** [lld] Rust value with lexical preparation, including an expression arm. */
+export class TailValue implements ImplicitlyCopyable {
+    readonly before: Block;
+    readonly value: Id<Expression>;
+    constructor(before: Block, value: Id<Expression>) {
+        design();
+    }
+}
+
+/** [lld] Evaluate just one selected Rust expression. A null yes arm unwraps Some in a match. */
+export class IfValue implements ImplicitlyCopyable {
+    readonly test: Id<Expression>;
+    readonly yes: Id<Expression> | null;
+    readonly no: Id<Expression>;
+    constructor(test: Id<Expression>, yes: Id<Expression> | null, no: Id<Expression>) {
+        design();
+    }
+}
+
+/** [lld] Match a Rust Result at its own evaluation position when failure cannot pass on directly. */
+export class Fallible implements ImplicitlyCopyable {
+    readonly value: Id<Expression>;
+    readonly failed: Block;
+    constructor(value: Id<Expression>, failed: Block) {
         design();
     }
 }

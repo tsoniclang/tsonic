@@ -41,7 +41,7 @@ import { Forms, contentType, nativeArgument, rustPath } from "../types/typing.js
 import { children, convert, Side } from "./conversion.js";
 
 function nativeEffects(fails: boolean, isolated: boolean, inline: boolean): Effects {
-    return new Effects(fails, new Convention(false, false, false, isolated), null, inline, 0);
+    return new Effects(fails, new Convention(false, false, false, isolated), null, inline);
 }
 
 // One wrapper per demanded closed form. Callers retain the signature

@@ -10,6 +10,10 @@ import type { ExpressionId, Frame } from "../frame/frame.js";
 import type { Location, Use } from "@program/targets/control/events";
 import type { BindingRef } from "@core/bodies/structure";
 
+/** [lld] Load the selected root of a projection, including module storage. */
+export function location(frame: mut<Frame>, place: Location): ExpressionId {
+    design();
+}
 /** [lld] Address the evaluated root and path with their original saved selectors. Do not fetch contents or activate a later right. */
 export function selectPlace(frame: mut<Frame>, place: Location, value: ExpressionId): ExpressionId {
     design();

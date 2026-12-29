@@ -1,6 +1,6 @@
 import { queues } from "./release/work.js";
 import { driverModule } from "./driver.js";
-import { walker } from "./walk.js";
+
 import { binding, functionSpelling, typeSpelling } from "./names.js";
 import { Error, is, type mut, type uint32 } from "@platform/core";
 import { TextIndex } from "@base/text/text-index";
@@ -27,24 +27,14 @@ import {
     Start,
     Struct,
 } from "../tree/item.js";
-import { Routine, walkOnly, bothEntries, localRequests, localBoth } from "../tree/routine.js";
+import { Routine } from "../tree/routine.js";
 import type { Tree } from "../tree/tree.js";
 import { sliceView, structure, trait } from "./struct.js";
 import { arrowType, parameter, renderType, printType, taskResult } from "./types.js";
 import { block } from "./statement.js";
 import { Writer } from "./writer.js";
 
-function localProducer(row: Routine): boolean {
-    return row.effects.yields && (row.effects.entries === localRequests || row.effects.entries === localBoth);
-}
-
 function routine(out: mut<Writer>, tree: Tree, row: Routine): void {
-    if (row.effects.yields && !row.effects.waits && row.effects.entries === walkOnly) {
-        return walker(out, tree, row);
-    }
-    if (localProducer(row)) {
-        return producer(out, tree, row);
-    }
     const owner = row.item.owner;
     if (owner !== null) {
         out.text("impl crate::");
@@ -183,29 +173,19 @@ function fixedExport(out: mut<Writer>, tree: Tree, row: Routine, symbol: string)
 // Both storage forms enter the very same future. Only the adapter
 // returning an independent sequence needs a type-erased allocation.
 function producer(out: mut<Writer>, tree: Tree, row: Routine): void {
-    const mixed = !row.effects.waits && (row.effects.entries === bothEntries || row.effects.entries === localBoth);
-    if (!localProducer(row)) {
-        out.text(" { ");
-        if (mixed) {
-            out.text("tsonic_runtime::sequence::prepare(");
-            argumentsOf(out, tree, row);
-            out.text(", |");
-            argumentsOf(out, tree, row);
-            out.text("| ");
-        }
-        out.text("tsonic_runtime::sequence::");
-        out.text(row.effects.waits ? "async_sequence" : "sequence");
-        out.text("(move |items| produce_");
-        out.text(row.item.worker);
-        out.text("(items");
-        for (let i: uint32 = 0; i < row.inputs.count; i += 1) {
-            out.text(", ");
-            out.text(binding(tree, tree.parameters.at(tree.parameters.item(row.inputs, i)).name));
-        }
-        out.text("))");
-        out.text(mixed ? ") }" : " }");
-        endImplementation(out, row);
+    out.text(" { ");
+    out.text("tsonic_runtime::sequence::");
+    out.text(row.effects.waits ? "async_sequence" : "sequence");
+    out.text("(move |items| produce_");
+    out.text(row.item.worker);
+    out.text("(items");
+    for (let i: uint32 = 0; i < row.inputs.count; i += 1) {
+        out.text(", ");
+        out.text(binding(tree, tree.parameters.at(tree.parameters.item(row.inputs, i)).name));
     }
+    out.text("))");
+    out.text(" }");
+    endImplementation(out, row);
     const item = row.result.inner;
     if (item === null) {
         throw new Error("Missing producer item type");
@@ -225,9 +205,6 @@ function producer(out: mut<Writer>, tree: Tree, row: Routine): void {
     }
     out.text(") -> tsonic_runtime::task::Delivery<()> ");
     block(out, tree, row.body);
-    if (mixed) {
-        walker(out, tree, row);
-    }
 }
 
 function argumentsOf(out: mut<Writer>, tree: Tree, row: Routine): void {
