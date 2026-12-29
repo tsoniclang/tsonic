@@ -27,7 +27,7 @@ import { CallSignature } from "@core/storage/signature";
 import { contentType } from "../types/typing.js";
 import { Id } from "@base/identity/id";
 import type { ExternalKey } from "@core/storage/key";
-import { OrderedStart, PassOn, Handler as NativeHandler, NoWork } from "@program/targets/control/cleanup";
+import { OrderedStart, EnterCleanup, PassOn, Handler as NativeHandler, NoWork } from "@program/targets/control/cleanup";
 import { eagerAnswer, finishStep } from "../suspension/resume.js";
 import { counted } from "../adapters/view.js";
 import { save } from "../expressions/places.js";
@@ -314,10 +314,10 @@ export function passThrough(reading: Reading, frame: Frame, departure: Departure
         return false;
     }
     const choice = rowAt(reading.cleanup.entries, departure.entry.position).failure;
-    if (choice !== null) {
-        return is<PassOn>(choice) || is<NativeHandler>(choice);
+    if (choice !== null && (is<PassOn>(choice) || is<NativeHandler>(choice))) {
+        return true;
     }
-    let key = departure.entry;
+    let key = is<EnterCleanup>(choice) ? choice.entry : departure.entry;
     while (true) {
         const entry = rowAt(reading.cleanup.entries, key.position);
         const terminal = frame.terminal;

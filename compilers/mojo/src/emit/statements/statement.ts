@@ -1,3 +1,4 @@
+import { lexicalEnds, beginIntervals, endIntervals } from "../cleanup/ordered.js";
 import {
     Outcomes,
     ReturnResult,
@@ -154,17 +155,27 @@ export function writeStatement(reading: Reading, frame: mut<Frame>, id: Statemen
 
 function writeSequence(reading: Reading, frame: mut<Frame>, id: StatementRef, node: Sequence): void {
     const region = rowAt(reading.cleanup.regions, node.scope.position);
+    const root = id.position === reading.body.root.position;
+    const intervals: uint32 = root ? lexicalEnds(reading, frame, node) : 0;
     enterScope(frame, region);
+    let remaining = intervals;
+    if (intervals !== 0) {
+        frame.terminal = node.scope;
+        remaining = beginIntervals(reading, frame, node.scope, remaining, null);
+    }
     complete(reading, frame, node.enter);
     for (let i: uint32 = 0; i < rowCount(node.children); i += 1) {
-        writeStatement(reading, frame, rowAt(node.children, i));
+        const child = rowAt(node.children, i);
+        writeStatement(reading, frame, child);
+        if (remaining !== 0) {
+            remaining = beginIntervals(reading, frame, node.scope, remaining, child);
+        }
     }
     const exit = eventAt(reading.body, node.fallthrough);
     if (exit.reachable) {
         const answers = outcomesAt(exit, frame.context);
         const edge: borrow<Outcome | null> = answers.left === null ? answers.completed : answers.left;
         applyChanges(frame, exit.changes);
-        const root = id.position === reading.body.root.position;
         if (exit.resumesWaiting) {
             if (edge !== null && is<Path>(edge)) {
                 enterCleanup(reading, frame, edge.transfer, null);
@@ -190,6 +201,10 @@ function writeSequence(reading: Reading, frame: mut<Frame>, id: StatementRef, no
         ) {
             finishStep(frame, null);
         }
+    }
+    if (intervals !== 0) {
+        endIntervals(reading, frame, node.scope);
+        frame.terminal = null;
     }
     finishScope(frame, region);
 }

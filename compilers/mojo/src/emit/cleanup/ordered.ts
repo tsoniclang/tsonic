@@ -1,7 +1,14 @@
-import { BindingRef, type ScopeRef } from "@core/bodies/structure";
+import { type StatementRef, Enter, type Point, BindingRef, type ScopeRef } from "@core/bodies/structure";
+import { Declare, Sequence, type StatementKind } from "@core/bodies/statements";
+import {
+    EntryKey,
+    type Use,
+    type Suspension,
+    type ItemDelivery,
+    type Departure,
+} from "@program/targets/control/events";
+import { needsFrame } from "../../selection/frames.js";
 import { EndValue, type Entry, Ordered, type OrderedStart } from "@program/targets/control/cleanup";
-import { Sequence, type StatementKind } from "@core/bodies/statements";
-import type { Use, Suspension, ItemDelivery, Departure } from "@program/targets/control/events";
 import { Task } from "@program/targets/control/bodies";
 import { method0 } from "../frame/expression.js";
 import { is, Error, type borrow, type uint32, type mut } from "@platform/core";
@@ -163,5 +170,120 @@ function terminalEnds(reading: Reading, frame: mut<Frame>, order: Ordered, first
             frame.statement(new Protect(body, null, rest));
             return;
         }
+    }
+}
+
+export function lexicalEnds(reading: Reading, frame: Frame, root: Sequence): uint32 {
+    if (needsFrame(reading.body) || is<Task>(reading.body.form)) {
+        return 0;
+    }
+    const region = rowAt(reading.cleanup.regions, root.scope.position);
+    if (region === null || !is<Ordered>(region.form) || rowCount(region.initial) !== 0) {
+        return 0;
+    }
+    const order: borrow<Ordered> = region.form;
+    const count = rowCount(order.ends);
+    if (count === 0) {
+        return 0;
+    }
+    for (let i: uint32 = 0; i < count; i += 1) {
+        const end = rowAt(order.ends, i);
+        if (end.activeFrom === null || end.condition !== null || rowCount(end.before) !== 0) {
+            return 0;
+        }
+    }
+    let exits: uint32 = 0;
+    for (let i: uint32 = 0; i < rowCount(reading.cleanup.entries); i += 1) {
+        const entry = rowAt(reading.cleanup.entries, i);
+        const scope = entry.scope;
+        if (scope === null || scope.position !== root.scope.position || !is<OrderedStart>(entry.start)) {
+            continue;
+        }
+        const failure: borrow<Departure | null> = entry.onFailure;
+        if (
+            is<EntryKey>(entry.success) ||
+            entry.install !== null ||
+            rowCount(entry.changes) !== 0 ||
+            rowCount(entry.sample) !== 0 ||
+            (failure !== null && !passThrough(reading, frame, failure))
+        ) {
+            return 0;
+        }
+        exits += 1;
+    }
+    if (exits < 2) {
+        return 0;
+    }
+    // An ordered interval can be a native finally only at a lexical boundary.
+    let remaining = count - startsHere(reading, order, count, null);
+    for (let i: uint32 = 0; remaining !== 0 && i < rowCount(root.children); i += 1) {
+        const opened = startsHere(reading, order, remaining, rowAt(root.children, i));
+        remaining -= opened;
+    }
+    return remaining === 0 ? count : 0;
+}
+
+function startsHere(reading: Reading, order: Ordered, remaining: uint32, child: StatementRef | null): uint32 {
+    let count: uint32 = 0;
+    while (count < remaining) {
+        const start: Enter | Point | null = rowAt(order.ends, remaining - count - 1).activeFrom;
+        if (start === null) {
+            break;
+        }
+        if (is<Enter>(start)) {
+            if (child !== null) {
+                break;
+            }
+        } else {
+            const node = start.node;
+            if (
+                child === null ||
+                !is<StatementRef>(node) ||
+                node.owner.serial !== child.owner.serial ||
+                node.position !== child.position
+            ) {
+                break;
+            }
+            const form: borrow<StatementKind<Use, Suspension, ItemDelivery>> = reading.body.statement(child).kind;
+            if (!is<Declare<Use>>(form) || form.complete.phase !== start.phase) {
+                break;
+            }
+        }
+        count += 1;
+    }
+    return count;
+}
+
+export function beginIntervals(
+    reading: Reading,
+    frame: mut<Frame>,
+    scope: ScopeRef,
+    remaining: uint32,
+    child: StatementRef | null,
+): uint32 {
+    const region = rowAt(reading.cleanup.regions, scope.position);
+    if (region === null || !is<Ordered>(region.form)) {
+        throw new Error("Missing ordered scope at interval start");
+    }
+    const count = startsHere(reading, region.form, remaining, child);
+    for (let i: uint32 = 0; i < count; i += 1) {
+        frame.begin();
+    }
+    return remaining - count;
+}
+
+export function endIntervals(reading: Reading, frame: mut<Frame>, scope: ScopeRef): void {
+    const region = rowAt(reading.cleanup.regions, scope.position);
+    if (region === null || !is<Ordered>(region.form)) {
+        throw new Error("Missing ordered scope at interval end");
+    }
+    const order: borrow<Ordered> = region.form;
+    for (let i: uint32 = 0; i < rowCount(order.ends); i += 1) {
+        const end = rowAt(order.ends, i);
+        const body = frame.end();
+        frame.begin();
+        writeEnd(reading, frame, end.work, end.site, null);
+        const after = frame.end();
+        frame.statement(new Protect(body, null, after));
     }
 }
