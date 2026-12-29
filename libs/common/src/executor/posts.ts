@@ -6,6 +6,9 @@ import { damaged } from "../host-failure";
 import { Inbox } from "../threads/inbox";
 import type { Wake } from "./drive";
 
+// The owner keeps the task. Only the port and its ticket travel.
+export type Posted = { port: Port; ticket: uint64; task: Task<void> };
+
 // Numeric posts cannot block the thread which makes the next turn possible.
 export class Port implements Clone {
     private readonly inbox: Arc<Mutex<Inbox<uint64>>>;

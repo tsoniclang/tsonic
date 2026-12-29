@@ -212,6 +212,31 @@ test("unreached job and scope operations do not demand a JavaScript provider", (
     run(cwd, ["out/js/start.mjs"]);
 });
 
+test("a blocked channel wait fails without losing the lock or the queued item", () => {
+    const cwd = project(`import { channel } from "common:threads";
+export function main(): void {
+    const jobs = channel<uint32>(1);
+    const blocked = "Cannot wait on the only JavaScript thread because no other thread can notify it";
+    try {
+        jobs.receiver.receive();
+        throw new Error("empty receive succeeded");
+    } catch (error) {
+        if (error.message !== blocked) throw move(error);
+    }
+    jobs.sender.send(17);
+    try {
+        jobs.sender.send(23);
+        throw new Error("full send succeeded");
+    } catch (error) {
+        if (error.message !== blocked) throw move(error);
+    }
+    const item = jobs.receiver.receive();
+    if (item === null || item.value !== 17) throw new Error("lost queued item");
+}`);
+    run(cwd, [command, "build"]);
+    run(cwd, ["out/js/start.mjs"]);
+});
+
 test("the platform supplies condition notifications and all four supported fences", () => {
     const cwd = project(`import { Condvar } from "common:mutex";
 import { fence, Acquire, Release, AcqRel, SeqCst } from "common:atomic";
