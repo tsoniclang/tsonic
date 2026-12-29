@@ -747,7 +747,7 @@ export function selectedSuspension(assembly: mut<Assembly>, traversal: boolean):
         }
         if (!traversal && is<Offer<Use, Suspension>>(stmt.kind)) {
             const frames: borrow<Suspension> = stmt.kind.waiting;
-            if (rowCount(frames.cases) !== 1) {
+            if (!frames.cancellable || rowCount(frames.cases) !== 1) {
                 return false;
             }
             const frame = rowAt(frames.cases, 0);

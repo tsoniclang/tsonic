@@ -592,7 +592,6 @@ export class PausePoints implements ImplicitlyCopyable {
 export class Suspension {
     readonly point: Point;
     readonly immediate: ImmediateProducer | null;
-    readonly turnRequired: boolean;
     readonly cancellable: boolean;
     readonly ready: Point;
     readonly pending: Point;
@@ -602,13 +601,11 @@ export class Suspension {
     constructor(
         points: PausePoints,
         immediate: ImmediateProducer | null,
-        turnRequired: boolean,
         cancellable: boolean,
         cases: owned<List<Resumption>>,
     ) {
         this.point = points.point;
         this.immediate = immediate;
-        this.turnRequired = turnRequired;
         this.cancellable = cancellable;
         this.ready = points.ready;
         this.pending = points.pending;

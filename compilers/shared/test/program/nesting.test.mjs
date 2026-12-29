@@ -479,6 +479,7 @@ test("a compound update carries its old numeric value through right-side suspens
     assert.ok(update.saved);
     assert.notDeepEqual(update.saved, update.place.place.root.value);
     assert.equal(api.bindingAt(body.sample, update.saved).name, null);
+    assert.ok(wait.value.waiting.cancellable);
     assert.ok(wait.value.waiting.cases.length > 0);
     for (const path of wait.value.waiting.cases) {
         assert.ok(path.live.some(value => value.position === update.saved.position));
