@@ -177,6 +177,13 @@ with equal module paths but different instance ids.
 
 ### 8.1. First command imports
 
+The four first command builds use the same installed source resolver.
+Register launch, executor, install, frame, uncaught, host and claim with
+the project before asking for imports. Add each module once using the
+installed package identity and variant. These entries are driver inputs,
+never extra public roots. A source-only compiler bootstrap has no installed
+resolver and no package driver.
+
 The Node URL provider imports Address from common:url/endpoint. During
 the first command build, collect common: modules from the wrapper's
 installed @tsonic/common source, including their relative imports and
