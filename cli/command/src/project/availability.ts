@@ -1,6 +1,7 @@
 // Part 21 section 6. Start with the files that exist. Remove a target
 // only on evidence of a dependency supplied for another target.
 import {
+    addForm,
     addModule,
     addRoot,
     createProject,
@@ -195,7 +196,28 @@ export class Coverage {
         if (file === null) {
             return;
         }
-        const content = this.sources.preview(file.path, findings);
+        // A question has one site per address. Ask separately when a dependency
+        // occurs in both the selected body and the common contract.
+        const form = file.form;
+        if (form !== null && !pkg.installed) {
+            this.questions(position, form, true, libraries, target, findings);
+        }
+        this.questions(position, file.path, false, libraries, target, findings);
+    }
+
+    private questions<T extends Target>(
+        this: mut<Coverage>,
+        position: uint32,
+        path: string,
+        form: boolean,
+        libraries: mut<Libraries>,
+        target: T,
+        findings: mut<Findings>,
+    ): void {
+        const owner = this.rows[position].owner;
+        const module = this.rows[position].module;
+        const pkg: borrow<Package> = libraries.packages[owner];
+        const content = this.sources.preview(path, findings);
         if (content === null) {
             return;
         }
@@ -203,8 +225,15 @@ export class Coverage {
         // including re-exports. Do not interpret source text in the command.
         let project = sourceProject(false, 1);
         nativeEnding(project, target.sourceEnding());
-        addModule(project, pkg.instance, module, target.input(move(content)));
-        nameModule(project, module, pkg.physical(file.path), shown(file.path));
+        if (form) {
+            // A form is reached through its module. Leave the body empty in
+            // this query so that only the public dependencies contribute.
+            addModule(project, pkg.instance, module, target.input([]));
+            addForm(project, pkg.instance, `/${module}`, target.input(move(content)));
+        } else {
+            addModule(project, pkg.instance, module, target.input(move(content)));
+        }
+        nameModule(project, module, pkg.physical(path), shown(path));
         addRoot(project, pkg.instance, module);
         const wanted = wantedModules(project);
         if (wanted.state === "stopped") {
@@ -212,7 +241,7 @@ export class Coverage {
             return;
         }
         for (let i: uint32 = 0; i < rowCount(wanted.rows); i += 1) {
-            this.follow(position, rowAt(wanted.rows, i), libraries, target, findings);
+            this.follow(position, rowAt(wanted.rows, i), form, libraries, target, findings);
         }
     }
 
@@ -220,6 +249,7 @@ export class Coverage {
         this: mut<Coverage>,
         position: uint32,
         row: WantedRow,
+        form: boolean,
         libraries: mut<Libraries>,
         target: T,
         findings: mut<Findings>,
@@ -241,7 +271,7 @@ export class Coverage {
             const destination = contains(targets, target.name())
                 ? this.insert(owner, path, libraries.packages[owner], target.name())
                 : null;
-            this.edge(position, row.specifier, targets, destination);
+            this.edge(position, form, row.specifier, targets, destination);
             return;
         }
         const meaning = libraries.find(owner, row.specifier, target, findings);
@@ -257,10 +287,17 @@ export class Coverage {
         const destination = is<Meant>(meaning)
             ? this.insert(meaning.owner, meaning.module, libraries.packages[meaning.owner], target.name())
             : null;
-        this.edge(position, row.specifier, targets, destination);
+        this.edge(position, form, row.specifier, targets, destination);
     }
 
-    private edge(this: mut<Coverage>, from: uint32, text: string, targets: string[], to: uint32 | null): void {
+    private edge(
+        this: mut<Coverage>,
+        from: uint32,
+        form: boolean,
+        text: string,
+        targets: string[],
+        to: uint32 | null,
+    ): void {
         let known = false;
         for (const name of this.rows[from].initial) {
             if (contains(targets, name)) {
@@ -271,11 +308,12 @@ export class Coverage {
             this.breakAt(from);
             return;
         }
-        for (let i: uint32 = 0; i < this.rows[from].body.len(); i += 1) {
-            const name = this.rows[from].body[i];
+        const count = form ? this.rows[from].initial.len() : this.rows[from].body.len();
+        for (let i: uint32 = 0; i < count; i += 1) {
+            const name = form ? this.rows[from].initial[i] : this.rows[from].body[i];
             if (!contains(targets, name)) {
                 this.lose(from, name, new Loss(text, text));
-            } else if (to !== null && contains(this.rows[to].body, name)) {
+            } else if (to !== null && contains(this.rows[to].initial, name)) {
                 this.rows[to].importers.push(new Importer(from, name));
                 if (this.rows[to].broken) {
                     this.breakAt(from);
