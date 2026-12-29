@@ -52,7 +52,7 @@ function writeDeclare(reading: Reading, frame: mut<Frame>, id: StatementRef, nod
     design();
 }
 
-/** [lld] Evaluate the subject once and take the indicated fields in order. Preserve selectors, rest, holes, acquisition events and completion. Use tailof for the owned suffix from an array or list view. A split through a loan keeps its span. A rest owner is a separate list. */
+/** [lld] Evaluate the subject once and take the indicated fields in order. Bind a supplied count with counted so the native length uses the language width. Preserve selectors, rest, holes, acquisition events and completion. Use tailof for the owned suffix from an array or list view. A split through a loan keeps its span. A rest owner is a separate list. */
 function writeDestructure(reading: Reading, frame: mut<Frame>, id: StatementRef, node: Destructure<Use>): void {
     design();
 }

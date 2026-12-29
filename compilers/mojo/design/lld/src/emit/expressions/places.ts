@@ -12,7 +12,7 @@ import type { Location, Use } from "@program/targets/control/events";
 import type { BindingRef } from "@core/bodies/structure";
 import type { TypeId } from "@types/rows/type-rows";
 
-/** [lld] Address the evaluated root and path with their original saved selectors. Do not fetch contents or activate a later right. */
+/** [lld] Address the evaluated root and path with their original saved selectors. The first Deref of a binding is represented by its exposed local. Later dereferences open the stored pointer at the selected member. Do not fetch contents or activate a later right. */
 export function selectPlace(reading: Reading, frame: mut<Frame>, place: Location, value: ExpressionId): ExpressionId {
     design();
 }

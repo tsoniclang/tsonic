@@ -58,7 +58,7 @@ function writeRead(frame: mut<Frame>, id: ExpressionRef, node: Read): Expression
     design();
 }
 
-/** [lld] Visit the base before its chosen field, shared member, arm, through-loan or checked selector. A SelectOnly field with a supplied destination place names the storage slot. For an intermediate base, expose the held loan before addressing the next member. The native pointer projection does not copy or move the pointee. Do not repeat an effectful index. A projected absence evaluates its base but has no payload to unbox. A device bound check returns its predicate to this projection. Use deviceRead for a selected value and deviceLoan for an address or destination so an invalid access never forms an out-of-bounds address. */
+/** [lld] Visit the base before its chosen field, shared member, arm, through-loan or checked selector. A SelectOnly field with a supplied destination place names the storage slot. For an intermediate base, expose the held loan before addressing the next member. The native pointer projection does not copy or move the pointee. ThroughLoan keeps the exposed place of its base. Native inputs name their referent directly and a stored loan is already opened by local or field selection. Do not repeat an effectful index. A projected absence evaluates its base but has no payload to unbox. A device bound check returns its predicate to this projection. Use deviceRead for a selected value and deviceLoan for an address or destination so an invalid access never forms an out-of-bounds address. */
 function writeProjection(
     reading: Reading,
     frame: mut<Frame>,
@@ -134,7 +134,7 @@ function writeCoalesce(
     design();
 }
 
-/** [lld] Stop at a never-valued initializer after its effects and failed edge, without installing a value or sealing the receiver. Record demand for the fieldwise constructor on this visit. Emit parts in order and seal the receiver only at complete. */
+/** [lld] Stop at a never-valued initializer, spread source or group field after its effects and failed edge, without installing a value or sealing the receiver. Record demand for the fieldwise constructor on this visit. Emit parts in order and seal the receiver only at complete. */
 function writeConstruct(
     reading: Reading,
     frame: mut<Frame>,
