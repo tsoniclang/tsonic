@@ -1144,19 +1144,21 @@ test("the result of a nested coalescence is saved separately from the payload it
     }
 });
 
-test("a delegated offer retains the acquired sequence for closing", () => {
+test("a traversal retains the acquired sequence while both offers transfer only their items", () => {
     const body = compile(`
         function* items(): Sequence<int32> { yield 2; }
         export function* run(): Sequence<int32> { yield 1; yield* items(); }
     `)();
     const offers = body.statements.filter(row => api.variantStatement(row.row.kind) === "Offer");
-    const delegated = offers.find(row => row.value.delegated).value;
-    assert.deepEqual(delegated.value.handoff, delegated.transfer);
-    assert.equal(api.phaseName(body.event(delegated.transfer).phase), "Acquire");
-    assert.ok(delegated.value.save);
-    assert.equal(api.bindingAt(body.sample, delegated.value.save).name, null);
-    const single = offers.find(row => !row.value.delegated).value;
-    assert.equal(single.value.save, null);
+    const loop = body.statements.find(row => api.variantStatement(row.row.kind) === "Traversal").value;
+    assert.ok(loop.source.save);
+    assert.equal(api.bindingAt(body.sample, loop.source.save).name, null);
+    assert.equal(offers.length, 2);
+    for (const { value: offer } of offers) {
+        assert.deepEqual(offer.value.handoff, offer.transfer);
+        assert.equal(api.phaseName(body.event(offer.transfer).phase), "Acquire");
+        assert.equal(offer.value.save, null);
+    }
 });
 
 test("a computed test subject delivers its read loan at the producer observation", () => {
@@ -1216,4 +1218,54 @@ test("a nonreturning right operand keeps the original simple, indexed and compou
             assert.ok(store.previous);
         }
     }
+});
+
+test("a view that moves its source takes its base at the transfer", () => {
+    const body = compile(`
+        export function run(): void {
+            if (true ?? null ?? true) return;
+        }
+    `)();
+    const cast = body.expressions.find(row => api.variantExpression(row.row.kind) === "Cast");
+    assert.ok(cast);
+    const take = cast.value.value.handoff;
+    assert.equal(take.node.value.position, cast.position);
+    assert.equal(api.phaseName(body.event(take).phase), "Acquire");
+});
+
+test("a joined loan survives the wait for a later argument in its own slot", () => {
+    const body = compile(
+        `
+        class C { n: int32; constructor() { this.n = 6; } }
+        async function w(): Task<int32> { return 1; }
+        function two(a: C, b: int32): int32 { return a.n + b; }
+        export async function run(b: boolean): Task<int32> {
+            return two(b ? new C() : new C(), await w());
+        }`,
+        (client, project) => {
+            addExecutor(client, project);
+            addFrame(client, project);
+        },
+    )();
+    const call = body.named("call").find(row => row.value.inputs.length === 2);
+    const [input, later] = call.value.inputs;
+    assert.equal(body.expression(later).name, "wait");
+    assert.equal(input.wholeBacking, null);
+    assert.equal(input.support.length, 2);
+    assert.ok(input.save);
+    for (const source of input.support) {
+        assert.notDeepEqual(input.save, source.backing.root.value);
+    }
+});
+
+test("an uninhabited traversal item has no private completion to publish", () => {
+    const body = compile(`
+        export function run(): int32 {
+            const values: never[] = [];
+            for (const value of values) return value;
+            return 3;
+        }
+    `)();
+    const [loop] = body.named("traversal");
+    assert.ok(loop.value.item);
 });
