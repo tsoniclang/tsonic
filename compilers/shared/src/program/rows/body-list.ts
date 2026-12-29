@@ -2,7 +2,7 @@ import { Id } from "../../base/identity/id.js";
 import { type Uint32Vector, zeros } from "../../base/identity/uint32-vector.js";
 import type { Body } from "../../core/bodies/body.js";
 import type { BodyForm } from "../../core/bodies/function.js";
-import type { ClosureId, ClosureKey, InstanceId, InstanceKey } from "../../core/storage/key.js";
+import type { BodyId, ClosureId, ClosureKey, InstanceId, InstanceKey } from "../../core/storage/key.js";
 import { isResult, type Slot, type SlotId } from "../../core/storage/slot.js";
 import type { Verified } from "../../core/bodies/verified.js";
 import type { borrow, mut, uint32 } from "../../platform/core.js";
@@ -23,6 +23,10 @@ export class BodyList {
     }
     closure(id: ClosureId): uint32 {
         return this.instances + id.position;
+    }
+
+    identity(body: uint32): BodyId {
+        return body < this.instances ? new Id<InstanceKey>(body) : new Id<ClosureKey>(body - this.instances);
     }
 
     code(program: Program, body: uint32): borrow<Verified, program> {
