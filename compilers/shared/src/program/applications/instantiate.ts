@@ -1,4 +1,4 @@
-import { OperatorUse } from "../../signatures/contracts/contracts.js";
+import { OperatorUse as OperatorQuery } from "../../signatures/contracts/contracts.js";
 import { selectOperator } from "../../signatures/relations/operator-bounds.js";
 import { CallableHeader } from "../../signatures/types/publication.js";
 import { Ways } from "../../core/bodies/ways.js";
@@ -436,7 +436,7 @@ class Filling {
             const evidence = selectOperator(
                 demand.bindings,
                 headers,
-                new OperatorUse(bound.requirement.operator, left, right, this.site),
+                new OperatorQuery(bound.requirement.operator, left, right, this.site),
                 reports,
             );
             if (evidence === null || !evidence.result.same(map.type(bound.result))) {
