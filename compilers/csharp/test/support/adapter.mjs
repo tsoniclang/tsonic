@@ -55,14 +55,45 @@ export async function engine() {
     return api;
 }
 
+function fixtureMember(site) {
+    if (site.instance !== "app") {
+        return null;
+    }
+    if (site.source === "entry") {
+        if (site.name === "foreign") {
+            return "same";
+        }
+        if (site.name === "read") {
+            return "abs";
+        }
+    }
+    if (site.source !== "native.ts") {
+        return null;
+    }
+    if (site.constructs) {
+        return "constructor";
+    }
+    if (site.declaringClass === null) {
+        if (site.name === "get") {
+            return "forward";
+        }
+        if (site.name === "pass") {
+            return "same";
+        }
+    }
+    return site.name;
+}
+
 export function adapter(api) {
-    function optionsFor(program, internalOnly) {
+    function optionsFor(program, internalOnly, called = false) {
         const options = api.createOptions();
         options.identity = "case";
         options.internalOnly = internalOnly;
         for (const type of api.externalTypes(program)) {
             if (type.instance === "driver" && type.source === "executor.ts" && type.name === "Executor") {
                 api.supplySourceClass(options, type.id, "CaseExecutor");
+            } else if (called && type.instance === "app" && type.source === "native.ts" && type.name === "Cell") {
+                api.supplySourceClass(options, type.id, "CaseProvider.Cell");
             }
         }
         for (const site of api.externals(program)) {
@@ -73,6 +104,11 @@ export function adapter(api) {
             }
             if (instance === "driver" && source === "frame.ts") {
                 api.supplySerialSource(program, options, id, "CaseFrames", site.name);
+                continue;
+            }
+            const fixture = called ? fixtureMember(site) : null;
+            if (fixture !== null) {
+                api.supplySerialSource(program, options, id, "CaseProvider", fixture);
                 continue;
             }
             const described = id.startsWith("boundary#");
@@ -98,7 +134,7 @@ export function adapter(api) {
         return api.emitCSharp(assembly, options);
     }
     function emit(assembly, root, names) {
-        const options = optionsFor(assembly.program, false);
+        const options = optionsFor(assembly.program, false, true);
         for (const name of names) {
             api.selectNamed(options, root, name);
         }
