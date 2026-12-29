@@ -224,6 +224,13 @@ The choices of constants cover both arms of a conditional, a missing value, a sw
 
 Each set sends its prepared programs to `runBatch` in the same runner as the corpus. The runner matches pending names against actual refusals of the target and delivers each call's answer once. Checking and selection of generated sources precede this step. The comparison uses the model or the other members of the group. A missing member cannot make its siblings appear equal.
 
+The shared four-form generator passes the owner of a maker into a task
+or sequence. A nested call can borrow the maker while its owner lives.
+For a cloneable value it can repeat a view of the counter log. A library
+client can supply independent handles for the same forms. It supplies the
+declaration, construction and duplication of a handle. Shared reads no
+client source and assumes no installed package.
+
 The four forms of a generic function are the generic and written versions, each with and without guards. Each accepted form must give the same trace with no live owners at the end. The forms of seed seven instead require `CLOSE01` for suspension during close. Each seed is a separate group.
 
 Releases are compared with an order calculated from the construction of the value. Each step appends its number to a running hash, including the steps after a failure. The last failure is the one the caller sees. For nested values include clearing, removing, replacing and dropping. In all three sets the test boundary `started` takes the first item of a synchronous sequence and returns the suspended sequence. Releasing it runs its `finally`. This can fail even in a hook with no written operation that can fail. For long chains take both field orders for each of nine ways to own another node. Each chain runs once without errors and once with two. Each tree seed makes six trees with a mixture of fields. The full samples require multiple failures in more than fifty nested programs and more than forty trees.
