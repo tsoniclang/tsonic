@@ -1,5 +1,5 @@
 /** [lld]
- * Close the proofs of published native bounds after layout construction and before handing off the program.
+ * Close the proofs of native bounds and checked captures after layout construction and before handing off the program.
  * Owns: Sequence the stages, check every selected body and publish reachable instances
  * Excludes: Admission
  */

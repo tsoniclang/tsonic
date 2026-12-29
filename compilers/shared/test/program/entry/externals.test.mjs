@@ -260,6 +260,51 @@ export function run(s: Shared<Signals<Lock<Data>>>, unused: Lock<Local>): void {
     assert.deepEqual(proofs(program, "Local"), [false, false]);
 });
 
+test("a Send closure publishes each capture and the exact conditional premises without a native type argument", () => {
+    const program = compile(
+        `class Data implements Unsafe<Send> {}
+class Other implements Unsafe<Send> {}
+class Local implements ThreadBound {}
+class Lock<T> implements Unsafe<Sync, Send<T>> {
+    readonly data: UnsafeCell<T>;
+    constructor(value: owned<T>) { this.data = enclose(move(value)); }
+}
+class Shared<T> implements Unsafe<Send, Sync<T>> {
+    readonly item: T;
+    constructor(item: owned<T>) { this.item = move(item); }
+}
+function see<T>(value: T): void {}
+export function make(s: owned<Shared<Lock<Data>>>, second: owned<Other>, unused: Lock<Local>): once<() => void> & Send {
+    return move((): void => { see(s); see(second); });
+}`,
+        { native: "", named: [] },
+    );
+    assert.deepEqual(proofs(program, "Shared<Lock<Data>>"), [true, false]);
+    assert.deepEqual(proofs(program, "Lock<Data>"), [false, true]);
+    assert.deepEqual(proofs(program, "Data"), [true, false]);
+    assert.deepEqual(proofs(program, "Other"), [true, false]);
+    assert.deepEqual(proofs(program, "UnsafeCell<Data>"), [false, false]);
+    assert.deepEqual(proofs(program, "Lock<Local>"), [false, false]);
+    assert.deepEqual(proofs(program, "Local"), [false, false]);
+});
+
+test("a shared callable publishes Sync for its environment but an ordinary capture publishes neither bound", () => {
+    const program = compile(
+        `class Visible implements Unsafe<Sync> {}
+class Private implements Unsafe<Sync> {}
+function see<T>(value: T): void {}
+export function shared(value: owned<Visible>): (() => void) & Sync {
+    return move((): void => { see(value); });
+}
+export function local(value: owned<Private>): () => void {
+    return move((): void => { see(value); });
+}`,
+        { native: "", named: [] },
+    );
+    assert.deepEqual(proofs(program, "Visible"), [false, true]);
+    assert.deepEqual(proofs(program, "Private"), [false, false]);
+});
+
 test("the closure of a native class bound terminates on recursive fields and skips empty arrays", () => {
     const native = "export declare class Holder<T extends Sync> { private items: T[]; }";
     const program = compile(
