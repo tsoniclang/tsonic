@@ -79,7 +79,7 @@ npx tsonic check --diagnostics 5
 
 ## Check a library
 
-With no entry or selected host functions in the settings, `check` reads every source module available to this target. A source library is not emitted on its own. A check of the final application can therefore find a missing [native implementation](../modules/native-files.md) that the source-only check could not find.
+With no entry or selected host functions in the settings, `check` starts from every [public module](../modules/writing-libraries.md#keep-calculations-inside-the-library) available on the target. It follows their dependencies and checks every function in the selected modules, including unused functions. A source library is not emitted on its own. A check of the final application can therefore find a missing [native implementation](../modules/native-files.md) that the source-only check could not find.
 
 ```sh {project="packages"}
 npx tsonic new --library prices

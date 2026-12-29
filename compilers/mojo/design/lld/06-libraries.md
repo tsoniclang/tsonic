@@ -371,7 +371,7 @@ Only the representation operations in [the shared boundary table](../../../share
 
 - Device and vector operations follow [part 9](09-kernels.md) and the selected vector width. Unfilled lists and arrays preserve the memory contract initialization proof.
 - [Part 6A](06a-boundaries.md#raw-addresses) owns raw addresses. A native allocator or a slice from a pointer is a regular linked call with its stated origins.
-- Both suspension overloads and uncaught delivery follow part 5. Host and claim preserve error identity and exclusive offer state under part 4 §11. Native failure detail and terminal damage are ordinary selected calls. A nonreturning call has no successor.
+- Both suspension overloads and package delivery of detached failures follow part 5. Host and claim preserve error identity and exclusive offer state under part 4 §11. Native failure detail and terminal damage are ordinary selected calls. A nonreturning call has no successor.
 - Resolve `target.linux` once on the selected system, using CompilationTarget.is_linux() for multi-system output. Do not introduce hidden state, a failure edge or dependency on an inactive branch.
 
 All package scheduling, process storage, locks, timers, thread entry, diagnostics and I/O follow their ordinary links and checked bodies. Preserve concrete argument and result origins, retention, failure and handoff even when two declarations have identical native representations.
