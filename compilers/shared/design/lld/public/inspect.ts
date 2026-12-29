@@ -3,6 +3,7 @@
  * Excludes: Discovery and language decisions
  */
 import { design } from "../design.js";
+import type { Types } from "../types/formation/formation.js";
 import type { Inspection } from "../project/check.js";
 import type { Check } from "./check.js";
 import type { Units } from "../base/text/units.js";
@@ -22,6 +23,11 @@ export class InspectionView {
     constructor(source: owned<Inspection>, check: owned<Check | null>) {
         design();
     }
+}
+
+// [lld] Finish the host transfer of an accepted inspection, preserving the immutability of writer programs.
+export function inspectionChecked(source: owned<Inspection>, types: owned<Types>): InspectionView {
+    design();
 }
 
 export class FileRow {
