@@ -100,7 +100,10 @@ export function arrowsOf(rows: TypedRows, first: uint32): Arrows {
  * Each explicit departure owns its reason, even if it has no cleanup.
  * The exit operation and payload take share one Leave. Await and Yield
  * link to the suspension point of the very Wait or Offer that owns them.
- * A never-returning payload has a child but no successful exit operation.
+ * If the operand of return, throw or yield never returns, retain only
+ * its evaluation at the written position. Use Evaluate with no transfer,
+ * Leave or suspension. This includes a return superseded by a finalizer.
+ * A void expression that completes normally can still return from a void body.
  * Before returning a group with a loop test, switch key or guard, supply one
  * ScalarConstant of boolean type and value false in this group's constant
  * range. Reuse the first such literal there or append it once, including
