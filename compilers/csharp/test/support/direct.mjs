@@ -13,17 +13,22 @@ const worker = `    static void Worker(Action run) {
 export function direct(programs) {
     const methods = [],
         dispatch = [];
-    for (const { id, host, inputs, thread } of programs) {
-        const calls = inputs.map(({ owner, name, args }) => {
+    for (const { id, inputs, thread } of programs) {
+        const calls = [];
+        if (inputs.some(input => input.executor)) {
+            calls.push("        using var executor = new System.Threading.CancellationTokenSource();");
+        }
+        for (const { owner, name, args, executor } of inputs) {
             if (!args.every(Number.isSafeInteger)) {
                 throw Error("Unexpected generated argument for " + name);
             }
-            return `        await Put(w, ${owner}.@${name}(${args.join(", ")}));`;
-        });
+            const values = executor ? ["executor", ...args] : args;
+            calls.push(`        await Put(w, ${owner}.@${name}(${values.join(", ")}));`);
+        }
         methods.push(`    static async Task Run${id}(Utf8JsonWriter w) {
 ${calls.join("\n")}
     }`);
-        const call = host ? `${host}.Run(() => Run${id}(w))` : `Run${id}(w).GetAwaiter().GetResult()`;
+        const call = `Run${id}(w).GetAwaiter().GetResult()`;
         dispatch.push(`                case "C${id}": ${thread ? "Worker(() => " + call + ")" : call}; break;`);
     }
     return `using System;

@@ -75,9 +75,15 @@ function stage(cwd, row, group) {
         if (entries.length !== 1) {
             throw Error("Ambiguous entry " + row.name);
         }
-        return { owner: owner(entries[0].owner), name: entries[0].method, args: call.with ?? [] };
+        const entry = entries[0];
+        return {
+            owner: owner(entry.owner),
+            name: entry.method,
+            executor: entry.executor !== "",
+            args: call.with ?? [],
+        };
     });
-    const request = { host: out.host === null ? null : owner(out.host), inputs };
+    const request = { inputs };
     writeFileSync(join(folder, "calls.json"), JSON.stringify(request));
     return { id: row.id, thread: row.thread, ...request };
 }

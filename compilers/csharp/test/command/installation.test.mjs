@@ -412,5 +412,5 @@ export declare function get(): int32;`,
     declare("program");
     assert.match(project.build(1), /CSHARP_ATTRIBUTE.*cname/);
     declare("any");
-    assert.equal(project.build().host, null);
+    assert.ok(!Object.hasOwn(project.build(), "host"));
 });
