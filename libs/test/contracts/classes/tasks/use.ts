@@ -81,7 +81,9 @@ async function installations(): Task<void> {
     } catch (error) {
         caught = error.message === "registration";
     }
-    if (!caught || failed.value.get() !== 0) throw new Error("registration cleanup");
+    if (!caught || failed.value.get() !== 0) {
+        throw new Error("registration cleanup");
+    }
 
     const pending = new Rc<Cell<uint32>>(new Cell<uint32>(0));
     const cancel = watch(pending, false, false);
@@ -91,7 +93,9 @@ async function installations(): Task<void> {
     const other = new Rc<Cell<uint32>>(new Cell<uint32>(0));
     const revoke = watch(queued, true, false);
     const later = watch(other, true, true);
-    if (queued.value.get() !== 0 || other.value.get() !== 0) throw new Error("inline resumption");
+    if (queued.value.get() !== 0 || other.value.get() !== 0) {
+        throw new Error("inline resumption");
+    }
     revoke();
     await turn();
     later();

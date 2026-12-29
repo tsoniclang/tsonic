@@ -993,7 +993,10 @@ test("all six private driver slots can be registered and none can be repeated", 
         for (const name of names) {
             addDriver(project, name, key.instance, key.module, name);
         }
-        if (names.length === 2) invalid(project, "IN03", "driver");
-        else assert.equal(accept(project).count(), 2);
+        if (names.length === 2) {
+            invalid(project, "IN03", "driver");
+        } else {
+            assert.equal(accept(project).count(), 2);
+        }
     }
 });
