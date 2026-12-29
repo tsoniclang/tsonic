@@ -3,12 +3,13 @@
  * Excludes: Duplicating installation on an ordinary continuation.
  */
 
+import type { Store, Update } from "@core/bodies/statements";
+import type { Use } from "@program/targets/control/events";
 import type { ImplicitlyCopyable, uint32, mut } from "@platform/core";
 import type { Reading } from "../frame/source.js";
 import { design } from "../../../design.js";
 import type { Frame } from "../frame/frame.js";
 import type { ExpressionId } from "../frame/expression.js";
-import type { Point } from "@core/bodies/structure";
 import type { InstallValue } from "@program/targets/control/cleanup";
 
 /** [lld] Own the prepared operands of one replacement across both successful and failing ends. The destination determines how to install. A native variable or direct field has Mojo initialization tracking, including an out receiver during construction. A take through a pointer or another untracked projection instead requires fillplace. Never decide this from the incoming type. Nested cleanup gets its own installation. */
@@ -25,11 +26,11 @@ export class Installation implements ImplicitlyCopyable {
     }
 }
 
-/** [lld] Read Outcomes.replacement at the replace event. Materialize a nontrivial incoming owner before the old end. Bind the supplied indirect destination for the duration of the replacement. Enter its local plan with the prepared operands, or write directly at installation when absent. Return true if the entry owns installation. A null InstallValue.source is the computed operand itself. Evaluate that operand into a single temporary before entering the old end. Both outcomes use the same saved replacement. */
+/** [lld] Read Outcomes.replacement at the replace event. Materialize a nontrivial incoming owner before the old end. Bind the supplied indirect destination for the duration of the replacement. Enter its local plan with the prepared operands, or write directly at installation when absent. Return true if the entry owns installation. A null InstallValue.source is the computed operand itself. Evaluate that operand into a single temporary before entering the old end. Both outcomes use the same saved replacement. Read node.replace. With no replacement, install an ordinary unsaved direct store of a whole owned local in its Keep with fill. The first store cannot ask an empty home for at(). A projected, captured cell, updated or conditional target still denotes the evaluated place. Never redirect a saved place or a planned installation. */
 export function replace(
     reading: Reading,
     frame: mut<Frame>,
-    at: Point,
+    node: Store<Use> | Update<Use>,
     place: ExpressionId,
     value: ExpressionId,
 ): boolean {

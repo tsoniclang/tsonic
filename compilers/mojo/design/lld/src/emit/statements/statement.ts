@@ -49,7 +49,7 @@ function writeEvaluate(reading: Reading, frame: mut<Frame>, id: StatementRef, no
     design();
 }
 
-/** [lld] An initializer that stops, including a stopped result inside a typed prefix, has no binding or acquisition. Bind the delivered initializer once and start the duty at complete. Preserve an uninitialized declaration as a hole. Repack a narrower initializer to the declared sum before saving its owner or view. In a step, give initialized local declarations with published backing support a home visible across sibling state guards. A scalar result with no backing stays local to its receiving segment. Keep their initialization at the selected statement. Only selected fields survive a suspension. */
+/** [lld] An initializer that stops, including a stopped result inside a typed prefix, has no binding or acquisition. Bind the delivered initializer once and start the duty at complete. Preserve an uninitialized declaration as a hole. Repack a narrower initializer to the declared sum before saving its owner or view. In a step, give initialized local declarations with published backing support a home visible across sibling state guards. A scalar result with no backing stays local to its receiving segment. Keep their initialization at the selected statement. Only selected fields survive a suspension. In a step, reserve an empty local Keep in the prefix for an uninitialized declaration shared by sibling guards. A guarded local likewise needs an empty container. Do not acquire a value or add a frame field for a hole. */
 function writeDeclare(reading: Reading, frame: mut<Frame>, id: StatementRef, node: Declare<Use>): void {
     design();
 }
