@@ -6,7 +6,7 @@
 
 import { design } from "../../design.js";
 import type { List } from "../../platform/list.js";
-import type { borrow } from "../../platform/core.js";
+import type { borrow, mut } from "../../platform/core.js";
 import type { Fillers } from "./fillers.js";
 import type { IdList } from "../../base/identity/list.js";
 import type { OperationRow } from "../operations/operation.js";
@@ -15,7 +15,7 @@ import type { Call } from "./expressions.js";
 import type { Child, Site } from "./links.js";
 import type { Test as Presence } from "../operations/compute.js";
 import type { SlotId } from "../storage/slot.js";
-import type { ExpressionRef, Occurrence, StatementRef } from "./structure.js";
+import type { ExpressionRef, Occurrence, Phase, Point, StatementRef } from "./structure.js";
 import type { Use, Verified } from "./verified.js";
 
 /** [lld] Compare family, body stamp and position. */
@@ -37,6 +37,33 @@ export function observedPresence(
     result: SlotId,
 ): Presence | null {
     design();
+}
+
+/** [lld]
+ * Match a read or projection to its own acquisition after any bounds check.
+ * A loan taken from the exact temporary just copied or moved delivers that
+ * result. It is not a second access to the source.
+ */
+export class AccessProof {
+    constructor(named: Point | null) {
+        design();
+    }
+
+    /** [lld] Require a single transfer at each acquisition and check its place in the result chain. */
+    accept(
+        this: mut<AccessProof>,
+        code: Verified,
+        point: Point,
+        operations: IdList<OperationRow>,
+        phase: Phase,
+    ): boolean {
+        design();
+    }
+
+    /** [lld] Every named acquisition must have been matched to an actual transfer. */
+    complete(): boolean {
+        design();
+    }
 }
 
 /** [lld] Require the call's own handoff before invoke and that exact transfer for each input. */

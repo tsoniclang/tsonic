@@ -382,11 +382,13 @@ function statement(exits: Departures, op: SourceStatement): ClosedStatement {
 }
 
 function projection(view: Observations, op: Projection<Child>): Projection<Use> {
+    const acquire = op.acquire === null ? null : view.point(op.acquire);
     const part: borrow<Field | SharedField | ArmValue | Element<Child> | ThroughLoan> = op.part;
     if (is<Element<Child>>(part)) {
         return new Projection<Use>(
             view.use(op.base),
             new Element<Use>(view.use(part.selector), view.point(part.bounds)),
+            acquire,
         );
     }
     if (is<SharedField>(part)) {
@@ -394,15 +396,15 @@ function projection(view: Observations, op: Projection<Child>): Projection<Use> 
         for (let i: uint32 = 0; i < rowCount(part.members); i += 1) {
             appendRow(members, rowAt(part.members, i));
         }
-        return new Projection<Use>(view.use(op.base), new SharedField(part.name, part.type, move(members)));
+        return new Projection<Use>(view.use(op.base), new SharedField(part.name, part.type, move(members)), acquire);
     }
     if (is<Field>(part)) {
-        return new Projection<Use>(view.use(op.base), new Field(part.position));
+        return new Projection<Use>(view.use(op.base), new Field(part.position), acquire);
     }
     if (is<ArmValue>(part)) {
-        return new Projection<Use>(view.use(op.base), new ArmValue(part.type));
+        return new Projection<Use>(view.use(op.base), new ArmValue(part.type), acquire);
     }
-    return new Projection<Use>(view.use(op.base), new ThroughLoan());
+    return new Projection<Use>(view.use(op.base), new ThroughLoan(), acquire);
 }
 
 function initializer(view: Observations, value: Initializer<Child>): Initializer<Use> {
@@ -476,7 +478,10 @@ function expression(
     }
     if (is<Read>(op)) {
         const root = op.root;
-        return new Read(is<BindingRef>(root) ? view.read(id, root) : root);
+        return new Read(
+            is<BindingRef>(root) ? view.read(id, root) : root,
+            op.acquire === null ? null : view.point(op.acquire),
+        );
     }
     if (is<Projection<Child>>(op)) {
         return projection(view, op);
