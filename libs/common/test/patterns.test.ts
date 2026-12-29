@@ -155,10 +155,11 @@ test("the limits for groups are the same everywhere", () => {
     checkPatterns([
         [nested(256), true],
         [nested(257), false, "(", "Groups are nested more than 256 deep"],
-        ["()".repeat(32767), true],
-        ["()".repeat(32768), false, "(", "The pattern has more than 32767 groups"],
-        ["(?:)".repeat(40000), true],
     ]);
+    // Each large spelling has its own evaluation budget, as it does in a separate project.
+    checkPatterns([["()".repeat(32767), true]]);
+    checkPatterns([["()".repeat(32768), false, "(", "The pattern has more than 32767 groups"]]);
+    checkPatterns([["(?:)".repeat(40000), true]]);
 });
 
 test("the reader and the engine agree about patterns from random parts", () => {
