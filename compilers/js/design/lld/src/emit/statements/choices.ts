@@ -7,12 +7,12 @@ import type { Source } from "../frame/source.js";
 import type { ExpressionId } from "../frame/expression.js";
 import type { Block } from "../../tree/block.js";
 
-/** [lld] Build the ordered comparisons of one arm. A key evaluates the remaining keys only on a miss. Complete reached keys inside out before a supplied joint test. For a direct key defer its completion to the arm join. */
+/** [lld] Build the ordered comparisons of one arm. A key evaluates the remaining keys only on a miss. Complete reached keys inside out before Arm.decision when present. For a direct key defer its completion to the arm join. */
 function matchKeys(frame: mut<Frame>, source: Source, arm: Arm<Use>): ExpressionId {
     design();
 }
 
-/** [lld] Take a matching arm once, otherwise execute the already built remaining search. Test a guard only on a match. Complete a reached guard and then the enclosing decision on normal rejoining. A null hit shares the miss block. */
+/** [lld] Take a matching arm once, otherwise execute the already built remaining search. Take Arm.decision on the matched flag if supplied. Test a guard only on a match. Complete a reached guard and then the enclosing decision on normal rejoining. A null hit shares the miss block. */
 export function comparison(
     frame: mut<Frame>,
     source: Source,

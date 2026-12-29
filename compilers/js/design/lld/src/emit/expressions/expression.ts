@@ -47,7 +47,7 @@ export function writeValue(frame: mut<Frame>, source: Source, use: Use): Express
     design();
 }
 
-/** [lld] Spell the selected constant from its exact bits and active type, preserving negative zero and integer width. */
+/** [lld] Spell the selected constant from its exact bits and active type, preserving negative zero and integer width. Complete Literal.install when materialized. */
 export function writeLiteral(frame: mut<Frame>, source: Source, id: ExpressionRef, node: Literal): Stored {
     design();
 }
@@ -152,6 +152,7 @@ export function writeInterpolate(frame: mut<Frame>, source: Source, id: Expressi
 }
 
 /** [lld] Take captures in order at creation. For a loan preserve the location pair or lexical reference, including a forwarded whole loan. Snapshot owned captures independently of shared source cells. Use the selected body identity and environment end. Capture a moved value independently of subsequent assignments. */
+/** [lld] Apply FunctionValue.complete after the selected capture evaluations and closure creation, including an empty environment. */
 export function writeFunctionValue(
     frame: mut<Frame>,
     source: Source,
