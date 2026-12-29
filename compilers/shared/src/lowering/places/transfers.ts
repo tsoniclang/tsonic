@@ -1,9 +1,5 @@
-import {
-    Acquire as AcquirePhase,
-    Invoke as InvokePhase,
-    Observe as ObservePhase,
-} from "../../core/bodies/structure.js";
-import { Call } from "../../core/operations/call.js";
+import { Acquire as AcquirePhase, Observe as ObservePhase } from "../../core/bodies/structure.js";
+
 import { Id } from "../../base/identity/id.js";
 import { Origin, roleArgument, roleImplicitCopy, roleReceiver, roleTransfer } from "../../core/storage/origin.js";
 import type { PlaceId, Taken } from "../../core/storage/place.js";
@@ -11,7 +7,7 @@ import { Slot, type SlotId } from "../../core/storage/slot.js";
 import { Borrow, Copy, Move } from "../../core/operations/transfer.js";
 import { is, type mut } from "../../platform/core.js";
 import type { NodeId } from "../../syntax/nodes/node.js";
-import { type PassingMode, readPassing, type TypeId } from "../../types/rows/type-rows.js";
+import { type PassingMode, type TypeId } from "../../types/rows/type-rows.js";
 import type { Frame } from "../frame/frame.js";
 import { through } from "./places.js";
 
@@ -48,16 +44,7 @@ export function transfer(frame: mut<Frame>, origin: Origin, place: PlaceId, resu
         frame.emit(origin, new Move(result, place), new AcquirePhase());
         return;
     }
-    const type = frame.builder.rows.slots.at(result).type;
-    const target = frame.targets.copy(type);
-    if (target === null) {
-        frame.emit(origin, new Copy(result, place), new ObservePhase());
-        return;
-    }
-    const input = viewed(frame, origin.node, place, readPassing, type);
-    const given = frame.builder.rows.taken.add(input);
-    const args = frame.builder.rows.pool.single(given);
-    frame.emit(origin, new Call(result, target, args), new InvokePhase());
+    frame.emit(origin, new Copy(result, place), new ObservePhase());
 }
 
 // A null mode requests the original temporary, for a later place projection.

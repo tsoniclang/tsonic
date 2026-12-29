@@ -5,6 +5,7 @@
  */
 
 import { design } from "../../design.js";
+import type { CopyTarget } from "../../core/operations/call.js";
 import type { InstanceId } from "../../core/storage/key.js";
 import { Arena } from "../../base/identity/arena.js";
 import { Id } from "../../base/identity/id.js";
@@ -178,6 +179,20 @@ export function scheduleIndices(
     design();
 }
 
+/** [lld] Carry the selected clone until its single read input is complete. */
+export class CloneInput implements ImplicitlyCopyable {
+    readonly visit: Visit;
+    readonly target: InstanceId | CopyTarget;
+
+    constructor(visit: Visit, target: InstanceId | CopyTarget) {
+        design();
+    }
+}
+
+/** [lld]
+ * A fresh executor input passes through a private identity routine.
+ * Record the routine and its argument as a call before the next input.
+ */
 export class JobInput implements ImplicitlyCopyable {
     readonly input: ExpressionId;
     readonly type: TypeId;
@@ -193,6 +208,7 @@ export class JobInput implements ImplicitlyCopyable {
 }
 
 export type Task =
+    | CloneInput
     | JobInput
     | IndexInput
     | PathPart

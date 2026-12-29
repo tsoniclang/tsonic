@@ -1,3 +1,14 @@
+import { BindingRef, StatementRef, ExpressionRef } from "../../../src/core/bodies/structure.js";
+import { Offer, Traversal } from "../../../src/core/bodies/statements.js";
+import { Host } from "../../../src/program/targets/control/bodies.js";
+import {
+    type ItemDelivery,
+    Outcomes,
+    Path,
+    type Suspension,
+    type Use,
+} from "../../../src/program/targets/control/events.js";
+import { Handler, Install, Action as CleanupAction, StepRef } from "../../../src/program/targets/control/cleanup.js";
 import { Id } from "../../../src/base/identity/id.js";
 import { type Uint32Vector, zeros } from "../../../src/base/identity/uint32-vector.js";
 import type { Body } from "../../../src/core/bodies/body.js";
@@ -702,4 +713,104 @@ export function rounds(program: Program): List<boolean> {
         }
     }
     return move(found);
+}
+
+export function selectedSuspension(assembly: mut<Assembly>, traversal: boolean): boolean {
+    const selected = reachOf(assembly, 0);
+    const entry = assembly.program.entry(0).instance;
+    const body = selected.body(entry.position, new Host());
+    const tree = assembly.program.instance(entry).code.body.structure();
+    for (let i: uint32 = 0; i < rowCount(tree.statements); i += 1) {
+        const stmt = body.statement(new StatementRef(body.owner, i));
+        if (traversal && is<Traversal<Use, Suspension, ItemDelivery>>(stmt.kind)) {
+            const at = stmt.kind.request;
+            const pause: borrow<Suspension | null> = stmt.kind.waiting;
+            const event = rowAt(stmt.events, at.phase);
+            if (
+                pause === null ||
+                pause.point.phase !== at.phase ||
+                pause.pending.phase === at.phase ||
+                !pause.cancellable ||
+                !pause.turnRequired ||
+                rowCount(pause.cases) !== 1 ||
+                !is<Outcomes>(event.outcomes)
+            ) {
+                return false;
+            }
+            const frame = rowAt(pause.cases, 0);
+            return (
+                frame.context === 0 &&
+                frame.outstanding !== null &&
+                is<Path>(event.outcomes.closed) &&
+                is<Path>(event.outcomes.exhausted) &&
+                is<Path>(event.outcomes.completed)
+            );
+        }
+        if (!traversal && is<Offer<Use, Suspension>>(stmt.kind)) {
+            const frames: borrow<Suspension> = stmt.kind.waiting;
+            if (rowCount(frames.cases) !== 1) {
+                return false;
+            }
+            const frame = rowAt(frames.cases, 0);
+            const offer = frame.offer;
+            if (offer === null || !body.binding(offer).storage.suspended) {
+                return false;
+            }
+            for (let j: uint32 = 0; j < rowCount(frame.live); j += 1) {
+                if (rowAt(frame.live, j).position === offer.position) {
+                    return true;
+                }
+            }
+        }
+    }
+    return false;
+}
+
+export function protectedFailure(assembly: mut<Assembly>): boolean {
+    const selected = reachOf(assembly, 0);
+    const id = assembly.program.entry(0).instance;
+    const body = selected.body(id.position, new Host());
+    const plan = body.cleanup(createList<BindingRef>());
+    const tree = assembly.program.instance(id).code.body.structure();
+    for (let i: uint32 = 0; i < rowCount(tree.expressions); i += 1) {
+        const row = body.expression(new ExpressionRef(body.owner, i));
+        for (let j: uint32 = 0; j < rowCount(row.events); j += 1) {
+            const event = rowAt(row.events, j);
+            if (is<Outcomes>(event.outcomes) && is<Path>(event.outcomes.failed)) {
+                const key = event.outcomes.failed.transfer.entry;
+                return is<Handler>(rowAt(plan.entries, key.position).failure);
+            }
+        }
+    }
+    return false;
+}
+
+export function separateInstalls(assembly: mut<Assembly>): uint32 {
+    const selected = reachOf(assembly, 0);
+    const id = assembly.program.entry(0).instance;
+    const body = selected.body(id.position, new Host());
+    const plan = body.cleanup(createList<BindingRef>());
+    let count: uint32 = 0;
+    for (let i: uint32 = 0; i < rowCount(plan.entries); i += 1) {
+        const entry = rowAt(plan.entries, i);
+        const at = entry.start;
+        if (entry.install === null || !is<StepRef>(at)) {
+            continue;
+        }
+        const local = rowAt(plan.generals, at.plan.position);
+        let matched = false;
+        for (let j: uint32 = 0; j < rowCount(local.steps); j += 1) {
+            const action = rowAt(local.steps, j);
+            if (is<CleanupAction>(action) && is<Install>(action.work)) {
+                if (action.work.entry.position !== i) {
+                    return 0;
+                }
+                matched = true;
+            }
+        }
+        if (matched) {
+            count += 1;
+        }
+    }
+    return count;
 }

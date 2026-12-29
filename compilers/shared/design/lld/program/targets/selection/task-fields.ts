@@ -9,6 +9,7 @@ import type { TypeId } from "../../../types/rows/type-rows.js";
 import type { Program } from "../../rows/program.js";
 import type { Facts } from "./facts.js";
 
+/** [lld] Index mandatory task fields once per selection. */
 export class TaskFields {
     /** [lld] Propagate a mandatory task field through mandatory owned fields only. */
     constructor(program: Program, selected: Facts) {

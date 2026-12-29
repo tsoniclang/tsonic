@@ -1,14 +1,14 @@
-import { Invoke as InvokePhase } from "../../core/bodies/structure.js";
 import { Origin, roleWritten } from "../../core/storage/origin.js";
 import type { InstanceId } from "../../core/storage/key.js";
-import { Call } from "../../core/operations/call.js";
+import type { CopyTarget } from "../../core/operations/call.js";
+import { unary } from "../frame/invocation.js";
 import { Arena } from "../../base/identity/arena.js";
 import { IdList } from "../../base/identity/list.js";
 import { Id } from "../../base/identity/id.js";
 import { Slot } from "../../core/storage/slot.js";
 import type { Block } from "../../core/storage/block.js";
 import type { Taken } from "../../core/storage/place.js";
-import { Error, is, type ImplicitlyCopyable, type mut } from "../../platform/core.js";
+import { Error, is, move, type ImplicitlyCopyable, type mut } from "../../platform/core.js";
 import { appendRow, type List, rowAt, rowCount } from "../../platform/list.js";
 import { kindAbsence, kindNever, lengthVaries } from "../../types/domains/domains.js";
 import {
@@ -292,6 +292,16 @@ export function scheduleIndices(
     }
 }
 
+export class CloneInput implements ImplicitlyCopyable {
+    readonly visit: Visit;
+    readonly target: InstanceId | CopyTarget;
+
+    constructor(visit: Visit, target: InstanceId | CopyTarget) {
+        this.visit = visit;
+        this.target = target;
+    }
+}
+
 // Finish this input before the next argument. Verification sees the ordinary
 // transfer into the private identity function and cleanup of its result.
 export class JobInput implements ImplicitlyCopyable {
@@ -306,19 +316,18 @@ export class JobInput implements ImplicitlyCopyable {
     }
 
     finish(frame: mut<Frame>, rows: TypedRows, value: Taken | null): Taken | null {
-        if (value === null) {
-            return null;
-        }
-        const result = frame.temporary(this.type);
-        let values = new IdList<Taken>();
-        values.append(frame.builder.rows.taken.add(value));
-        const call = new Call(result, this.plain, frame.builder.rows.pool.run(values));
-        frame.emit(new Origin(rows.expressions.at(this.input).node, roleWritten), call, new InvokePhase());
+        const origin = new Origin(rows.expressions.at(this.input).node, roleWritten);
+        frame.occurrences.wrap(frame.builder, origin, this.type);
+        const result = value === null ? null : frame.temporary(this.type);
+        const answer = unary(frame, origin, this.plain, result, value);
+        const call = answer.expression(frame, 1, false);
+        frame.occurrences.endExpression(frame.builder, move(call), ownedPassing, null);
         return result;
     }
 }
 
 export type Task =
+    | CloneInput
     | JobInput
     | IndexInput
     | PathPart

@@ -46,6 +46,7 @@ export class LoanFlow {
     edgeCount(): uint32 {
         design();
     }
+    /** [lld] Read the zero-based position. Subtract one from a nonzero traversal cursor only here. */
     edge(position: uint32): LoanEdge {
         design();
     }
@@ -53,12 +54,14 @@ export class LoanFlow {
     firstFrom(node: uint32): uint32 {
         design();
     }
+    /** [lld] Pass the preceding nonzero cursor unchanged. Zero ends the traversal. */
     nextFrom(edge: uint32): uint32 {
         design();
     }
     firstTo(node: uint32): uint32 {
         design();
     }
+    /** [lld] Pass the preceding nonzero cursor unchanged. Zero ends the traversal. */
     nextTo(edge: uint32): uint32 {
         design();
     }

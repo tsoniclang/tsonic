@@ -1,3 +1,4 @@
+import type { StorageNeeds } from "../selection/storage.js";
 import { Error, is, move } from "../../../platform/core.js";
 import type { borrow, ImplicitlyCopyable, owned, uint32 } from "../../../platform/core.js";
 import { createList, type List, rowAt, rowCount } from "../../../platform/list.js";
@@ -279,7 +280,18 @@ export class Storage {
     readonly escapes: boolean;
     readonly support: List<Support>;
 
-    constructor(sharing: Sharing, lifetime: Lifetime, support: owned<List<Support>>) {
+    readonly list: StorageNeeds | null;
+    readonly requiresBacking: boolean;
+
+    constructor(
+        sharing: Sharing,
+        lifetime: Lifetime,
+        support: owned<List<Support>>,
+        list: StorageNeeds | null,
+        requiresBacking: boolean,
+    ) {
+        this.list = list;
+        this.requiresBacking = requiresBacking;
         this.addressRequired = sharing.addressRequired;
         this.sharedCell = sharing.sharedCell;
         this.captured = sharing.captured;
@@ -328,21 +340,24 @@ export class Binding {
 }
 
 export class SelectedRows {
-    readonly statements: List<Statement>;
-    readonly expressions: List<Expression>;
+    statements: List<Statement>;
+    expressions: List<Expression>;
+    cleanup: CleanupPlan;
     bindings: List<Binding>;
-    readonly cleanup: CleanupPlan;
+    readonly taskLoss: TaskLoss | null;
 
     constructor(
         statements: owned<List<Statement>>,
         expressions: owned<List<Expression>>,
-        bindings: owned<List<Binding>>,
         cleanup: owned<CleanupPlan>,
+        bindings: owned<List<Binding>>,
+        taskLoss: TaskLoss | null,
     ) {
         this.statements = move(statements);
         this.expressions = move(expressions);
-        this.bindings = move(bindings);
         this.cleanup = move(cleanup);
+        this.bindings = move(bindings);
+        this.taskLoss = taskLoss;
     }
 }
 
@@ -351,13 +366,12 @@ export class BodyIdentity implements ImplicitlyCopyable {
     readonly id: BodyId;
     readonly domain: Domain;
     readonly number: uint32;
-    readonly root: StatementRef;
-    constructor(owner: BodyStamp, id: BodyId, domain: Domain, number: uint32, root: StatementRef) {
-        this.root = root;
-        this.number = number;
+
+    constructor(owner: BodyStamp, id: BodyId, domain: Domain, number: uint32) {
         this.owner = owner;
         this.id = id;
         this.domain = domain;
+        this.number = number;
     }
 }
 
@@ -374,19 +388,14 @@ export class TaskLoss implements ImplicitlyCopyable {
 
 export class Execution {
     readonly form: Form;
+    readonly root: StatementRef;
     readonly canSuspend: boolean;
     initial: Suspension | null;
     readonly cost: uint32;
-    readonly taskLoss: TaskLoss | null;
-    constructor(
-        form: Form,
-        canSuspend: boolean,
-        initial: owned<Suspension | null>,
-        cost: uint32,
-        taskLoss: TaskLoss | null,
-    ) {
+
+    constructor(form: Form, root: StatementRef, canSuspend: boolean, initial: owned<Suspension | null>, cost: uint32) {
         this.form = form;
-        this.taskLoss = taskLoss;
+        this.root = root;
         this.canSuspend = canSuspend;
         this.initial = move(initial);
         this.cost = cost;
@@ -423,12 +432,12 @@ export class SelectedBody {
         this.definition = move(definition);
         this.form = execution.form;
         this.signature = move(signature);
-        this.root = identity.root;
+        this.root = execution.root;
         this.canSuspend = execution.canSuspend;
         this.initial = move(execution.initial);
         execution.initial = null;
         this.cost = execution.cost;
-        this.taskLoss = execution.taskLoss;
+        this.taskLoss = rows.taskLoss;
         const emptyBindings = createList<Binding>();
         this.bindings = move(rows.bindings);
         rows.bindings = move(emptyBindings);

@@ -1,6 +1,5 @@
 import type { Verified } from "../../../core/bodies/verified.js";
 import type { ScopeRow } from "../../../core/bodies/links.js";
-import type { Types } from "../../../types/formation/formation.js";
 import { Id } from "../../../base/identity/id.js";
 import { PairIndex } from "../../../base/identity/pair-index.js";
 import { zeros, type Uint32Vector } from "../../../base/identity/uint32-vector.js";
@@ -10,7 +9,7 @@ import {
     ByFlag,
     EndRemaining,
     type FlagId,
-    Handler as Caught,
+    CallerError,
     IfReady,
     Install as Write,
     Lose,
@@ -153,33 +152,82 @@ function install(view: Observations, row: Write): InstallValue {
     return new InstallValue(view.location(row.place), is<Id<Slot>>(value) ? view.binding(value) : value, at);
 }
 
+function follow(pending: mut<List<ActionId>>, next: ActionId | null): void {
+    if (next !== null) {
+        appendRow(pending, next);
+    }
+}
+
+// A statement in a finalizer has one write, but may have many starts.
+// Each start owns its own pair of normal and exceptional installations.
+// Stop at Install. The outer scope's work belongs to another entry.
 class Installations {
-    private readonly owners: Uint32Vector;
-    private readonly writes: Uint32Vector;
+    private owners: Uint32Vector;
+    private writes: Uint32Vector;
+    valid: boolean;
 
     constructor(exits: Departures) {
         const code: borrow<Verified> = exits.view.code;
-        let owners = zeros(code.body.operationCount());
-        let writes = zeros(code.body.operationCount());
+        this.owners = zeros(code.actionCount());
+        this.writes = zeros(code.startCount());
+        this.valid = true;
         for (let i: uint32 = 0; i < code.startCount(); i += 1) {
             const id = new Id<Start>(i);
             const at = code.start(id).site;
-            if (is<Replace>(at) && is<Possible>(code.answer(id))) {
-                owners.replace(at.write.position, exits.entry(id, 0).position + 1);
+            const answer = code.answer(id);
+            if (is<Replace>(at) && is<Possible>(answer)) {
+                if (!this.connect(exits, id, at.write, code.route(answer.route).first)) {
+                    this.valid = false;
+                }
             }
         }
-        for (let i: uint32 = 0; i < code.actionCount(); i += 1) {
-            const work = code.action(new Id<ProofAction>(i)).work;
-            if (is<Write>(work)) {
-                writes.replace(work.write.position, i + 1);
-            }
-        }
-        this.owners = move(owners);
-        this.writes = move(writes);
     }
 
-    entry(view: Observations, op: OperationId): EntryKey {
-        const position = this.owners.at(op.position);
+    private connect(
+        this: mut<Installations>,
+        exits: Departures,
+        id: StartId,
+        op: OperationId,
+        first: ActionId | null,
+    ): boolean {
+        const code: borrow<Verified> = exits.view.code;
+        const owner = exits.entry(id, 0).position + 1;
+        let pending = createList<ActionId>();
+        follow(pending, first);
+        while (rowCount(pending) !== 0) {
+            const next = popRow(pending);
+            const seen = this.owners.at(next.position);
+            if (seen !== 0) {
+                if (seen !== owner) {
+                    return false;
+                }
+                continue;
+            }
+            this.owners.replace(next.position, owner);
+            const action = code.action(next);
+            const work = action.work;
+            if (is<Write>(work)) {
+                if (!work.write.same(op)) {
+                    return false;
+                }
+                this.writes.replace(id.position, next.position + 1);
+                continue;
+            }
+            follow(pending, action.then);
+            if (is<Select>(work)) {
+                follow(pending, work.yes);
+                follow(pending, work.no);
+            }
+            const failure = action.failure;
+            if (is<Possible>(failure)) {
+                follow(pending, code.route(failure.route).first);
+            }
+        }
+        return this.writes.at(id.position) !== 0;
+    }
+
+    entry(view: Observations, action: ActionId): EntryKey {
+        const position = this.owners.at(action.position);
         if (position === 0) {
             throw new Error("Installation has no store entry");
         }
@@ -187,14 +235,11 @@ class Installations {
     }
 
     value(view: Observations, id: StartId): InstallValue | null {
-        const site = view.code.start(id).site;
-        if (is<Replace>(site)) {
-            const action = this.writes.at(site.write.position);
-            if (action !== 0) {
-                const work = view.code.action(new Id<ProofAction>(action - 1)).work;
-                if (is<Write>(work)) {
-                    return install(view, work);
-                }
+        const action = this.writes.at(id.position);
+        if (action !== 0) {
+            const work = view.code.action(new Id<ProofAction>(action - 1)).work;
+            if (is<Write>(work)) {
+                return install(view, work);
             }
         }
         return null;
@@ -206,7 +251,7 @@ function duty(exits: Departures, installs: Installations, id: ActionId): Work {
     const code: borrow<Verified> = view.code;
     const work = code.action(id).work;
     if (is<Write>(work)) {
-        return new Install(installs.entry(view, work.write));
+        return new Install(installs.entry(view, id));
     }
     const slot = source(view, id);
     if (slot === null) {
@@ -228,15 +273,14 @@ function duty(exits: Departures, installs: Installations, id: ActionId): Work {
     if (is<EndRemaining>(work)) {
         const live = code.remaining(work.parts).live;
         if (is<Range>(live)) {
-            const types: borrow<Types> = view.program.types;
-            const at = insideAt(types.kind(type));
+            const at = insideAt(view.program.types.kind(type));
             if (at === null) {
                 throw new Error("Shortened collection has no element");
             }
             return new EndRange(
                 local,
                 view.point(code.body.structure().link(live.bounds).point),
-                types.argument(type, at),
+                view.program.types.argument(type, at),
             );
         }
     }
@@ -283,7 +327,18 @@ function fallback(exits: Departures, id: StartId): Failure | null {
         const route = code.route(answer.route);
         const reason = route.reason;
         if (is<Raising>(reason) || (is<ClosingBody>(reason) && reason.error !== null)) {
-            return is<Caught>(route.to) ? new Handler() : new PassOn();
+            const from = code.start(id);
+            const to = code.arrival(answer.route);
+            if (
+                is<CallerError>(route.to) &&
+                from.waiting === null &&
+                from.closing === null &&
+                to.waiting === null &&
+                to.closing === null
+            ) {
+                return new PassOn();
+            }
+            return new Handler();
         }
     }
     return null;
@@ -438,6 +493,9 @@ export function bindPlan(exits: Departures, bindingCount: uint32): CleanupPlan |
     const view: borrow<Observations> = exits.view;
     const code: borrow<Verified> = view.code;
     const installs = new Installations(exits);
+    if (!installs.valid) {
+        return null;
+    }
     let entries = createList<Entry>();
     let regions = createList<Region | null>();
     let locals = createList<Local>();

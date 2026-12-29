@@ -17,6 +17,8 @@ import type { Frame } from "../frame/frame.js";
 /** [lld]
  * Consume the evaluated value before using a known truth value. Its effects
  * and decision point survive constant reasoning until a choice is folded.
+ * When evaluation gave a literal, keep its own constant identity for the
+ * decision. Materialize known truth only for a nonliteral result.
  */
 export function predicate(frame: mut<Frame>, rows: TypedRows, id: ExpressionId, value: Taken | null): Operand | null {
     design();
