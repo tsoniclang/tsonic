@@ -102,7 +102,7 @@ test("128-bit integer boundaries survive conversion and interpolation", () => {
         ],
         `using System;
 namespace Tsonic.Runtime;
-static class Messages { internal const string ZeroDivisor = "zero", ShiftRange = "shift"; }
+static class Messages { internal const string ZeroDivisor = "zero", ShiftRange = "shift", ConversionRange = "range"; }
 static class Probe {
     static int Main() {
         const string lo = "-170141183460469231731687303715884105728";

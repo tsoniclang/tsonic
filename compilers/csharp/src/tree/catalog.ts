@@ -217,6 +217,7 @@ export class Runtime {
             }
             if (value.truncating) {
                 this.numbers = true;
+                this.faults = true;
             }
             this.operand(value.value);
         }

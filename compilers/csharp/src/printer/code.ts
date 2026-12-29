@@ -368,7 +368,7 @@ export function expression(symbols: Symbols, row: Routine, value: Expression, si
         return numericCall(symbols, row, value, site);
     }
     if (is<Cast>(value)) {
-        return castExpression(symbols, row, value);
+        return castExpression(symbols, row, value, site);
     }
     if (is<DefaultValue>(value)) {
         return "default";
@@ -490,7 +490,7 @@ function runtimeExpression(symbols: Symbols, row: Routine, call: TextCall, site:
     return value;
 }
 
-function castExpression(symbols: Symbols, row: Routine, value: Cast): string {
+function castExpression(symbols: Symbols, row: Routine, value: Cast, site: string): string {
     const name = value.type.keyword;
     const inner = operand(symbols, row, value.value);
     const via = value.via;
@@ -503,7 +503,10 @@ function castExpression(symbols: Symbols, row: Routine, value: Cast): string {
         const method = name === "float" ? "ToSingle" : "ToDouble";
         return `${symbols.support("SmallFloat")}.${method}(${source})`;
     }
-    let input = value.truncating ? symbols.support("Number") + ".Read(" + source + ")" : source;
+    if (value.truncating) {
+        return `${symbols.support("Number")}.Truncate<${name}>(${source}, ${site})`;
+    }
+    let input = source;
     if (value.symbol === "-" && name === "ulong") {
         input = "0UL - " + input;
     } else if (value.symbol === "-" && name === "global::System.UInt128") {
@@ -511,8 +514,7 @@ function castExpression(symbols: Symbols, row: Routine, value: Cast): string {
     } else {
         input = value.symbol + input;
     }
-    const mode = value.truncating ? "checked" : "unchecked";
-    return `${mode}((${name})(${input}))`;
+    return `unchecked((${name})(${input}))`;
 }
 
 function binaryExpression(symbols: Symbols, row: Routine, value: Binary): string {
