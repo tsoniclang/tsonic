@@ -48,6 +48,18 @@ export function widenValue(frame: mut<Frame>, source: Source, node: Cast<Use>, v
 }
 
 export function deliverValue(frame: mut<Frame>, source: Source, from: TypeId, to: TypeId, value: uint32): uint32 {
+    if (
+        from.position === to.position &&
+        frame.routine.expressionTypes[value].keyword === "global::Tsonic.Runtime.UnionLoan" &&
+        tagged(source.program, to)
+    ) {
+        const previous = frame.type;
+        frame.type = armType(source.layout.shapes, to);
+        frame.variants.push(to);
+        const loaded = frame.add(new Syntax([frame.type.keyword + ".Read(", ")"], [value]));
+        frame.type = previous;
+        return loaded;
+    }
     if (from.position === to.position || source.program.types.kind(from).same(kindNever)) {
         return value;
     }

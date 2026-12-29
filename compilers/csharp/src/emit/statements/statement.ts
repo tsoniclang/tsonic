@@ -1,4 +1,3 @@
-import type { Event } from "@program/targets/control/events";
 import { kindNever, kindVoid } from "@types/domains/domains";
 import { emitOffer } from "../suspension/close.js";
 import { declareGuards, completeAt } from "../cleanup/entries.js";
@@ -13,13 +12,12 @@ import { sliceOf, enumerate, extentOf, elementOf } from "../values/array.js";
 import type { ConstantId } from "@core/storage/constant";
 import { constantOperand } from "../values/constant.js";
 import { LocalFunction, Label, Goto } from "../../tree/statement.js";
-import type { Protocol, StatementKind } from "@core/bodies/statements";
 import type { Fault } from "@types/domains/operators";
 import { type List, rowAt, rowCount } from "@platform/list";
 import { Ordered } from "@program/targets/control/cleanup";
 import { unionRead, deliverValue } from "../values/union.js";
 import { type Invocation, Task, SequenceBody, AsyncSequence } from "@program/targets/control/bodies";
-import { Cursor, Elements, Scalars, Producer } from "@core/bodies/statements";
+import { Cursor, Elements, Scalars, Producer, type Protocol, type StatementKind } from "@core/bodies/statements";
 import { eventAt, nativeEdges } from "../frame/events.js";
 import { mark } from "../frame/frame.js";
 import { writeExpression, writeUse, writeInto, writeStoredLoan, finishNever } from "../expressions/expression.js";
@@ -70,7 +68,7 @@ import {
     CloseBody,
     Offer,
 } from "@core/bodies/statements";
-import type { Use, ItemDelivery, Suspension } from "@program/targets/control/events";
+import type { Event, Use, ItemDelivery, Suspension } from "@program/targets/control/events";
 
 export function writeStatement(frame: mut<Frame>, source: Source, id: StatementRef): void {
     const entry = source.body.statement(id);
@@ -401,9 +399,12 @@ export function writeStore(frame: mut<Frame>, source: Source, id: StatementRef, 
         frame.emit(new If(test, block, null));
         frame.routine.enter(block);
     }
-    const value = frame.routine.expressionTypes[target].address
+    const native = frame.routine.expressionTypes[target];
+    const value = native.address
         ? writeStoredLoan(frame, source, node.value)
-        : writeInto(frame, source, node.value, source.body.expression(node.place.expression).type);
+        : native.keyword === "global::Tsonic.Runtime.UnionLoan"
+          ? unionRead(frame, source, node.value, writeUse(frame, source, node.value))
+          : writeInto(frame, source, node.value, source.body.expression(node.place.expression).type);
     if (eventAt(source.body, node.value.observe).reachable) {
         replaceValue(frame, source, node, target, value);
     } else {
@@ -450,6 +451,8 @@ export function writeSplit(frame: mut<Frame>, source: Source, id: StatementRef, 
     const middle = frame.keep(at);
     const left = frame.homes.local(node.left);
     const right = frame.homes.local(node.right);
+    frame.routine.variables[left].type = frame.routine.expressionTypes[range];
+    frame.routine.variables[right].type = frame.routine.expressionTypes[range];
     const event = eventAt(source.body, node.begin);
     const length = extentOf(frame, view);
     checkBound(frame, source, event, middle, length);

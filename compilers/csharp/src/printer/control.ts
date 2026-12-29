@@ -1,6 +1,6 @@
 import { unitLength } from "@platform/strings";
 import { Evaluate, Assign } from "../tree/statement.js";
-import type { Case, Statement } from "../tree/statement.js";
+import type { Case, Statement, Reader } from "../tree/statement.js";
 import type { Tree } from "../tree/tree.js";
 import { typeName } from "./types.js";
 import {
@@ -304,7 +304,7 @@ function delayedHandler(stack: mut<Piece[]>, symbols: Symbols, row: Routine, pre
 }
 
 function caughtReader(stack: mut<Piece[]>, symbols: Symbols, row: Routine, prefix: string, guard: Try): void {
-    const reader = guard.reader;
+    const reader: borrow<Reader | null> = guard.reader;
     if (reader === null) {
         throw new Error("Missing protected iterator");
     }

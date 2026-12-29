@@ -42,6 +42,7 @@ export class Frame {
     joins: FinalizerJoin[];
     waiting: Map<uint32, uint32>;
     pendingResults: Set<uint32>;
+    storedResult: boolean;
     resultHome: uint32 | null;
 
     emit(this: mut<Frame>, item: owned<Statement>): void {
@@ -93,6 +94,7 @@ export class Frame {
         this.joins = [];
         this.waiting = new Map<uint32, uint32>();
         this.pendingResults = new Set<uint32>();
+        this.storedResult = false;
         this.resultHome = null;
     }
 

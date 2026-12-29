@@ -55,7 +55,7 @@ import {
 } from "../../tree/expression.js";
 import { Type } from "../../tree/type.js";
 import { Declare, Evaluate, Assign, If, Try, Raise } from "../../tree/statement.js";
-import { observe, save, checkBound, finishValue } from "./places.js";
+import { observe, save, checkBound, finishValue, addressable } from "./places.js";
 import { invoke, handoff, protectedValue } from "./calls.js";
 import { sliceOf, array, beginAggregate, extentOf, elementOf } from "../values/array.js";
 import { initialValue, installField, appendRange, installGroup } from "./construction.js";
@@ -167,11 +167,14 @@ function writeReceiver(frame: mut<Frame>, source: Source, use: Use, writable: bo
     if (!source.body.expression(use.expression).reachable) {
         return frame.add(new DefaultValue());
     }
+    const prior = frame.storedResult;
+    frame.storedResult = stored;
     const previous = frame.resultHome;
     const saved = use.save;
     frame.resultHome = saved !== null && use.mode.owned() ? frame.homes.local(saved) : null;
     const value = writeExpression(frame, source, use.expression, writable);
     frame.resultHome = previous;
+    frame.storedResult = prior;
     if (!eventAt(source.body, use.observe).reachable) {
         return value;
     }
@@ -297,7 +300,8 @@ export function writeProjection(
 
 export function writeTypeTest(frame: mut<Frame>, source: Source, id: ExpressionRef, node: TypeTest<Use>): uint32 {
     const value = writeUse(frame, source, node.value);
-    return test(frame, source, node, value);
+    const ready = finishValue(frame, source, node.value.handoff, value, "");
+    return test(frame, source, node, ready);
 }
 
 export function writeCast(frame: mut<Frame>, source: Source, id: ExpressionRef, node: Cast<Use>): uint32 {
@@ -373,13 +377,15 @@ export function writeConditional(
     writable: boolean,
 ): uint32 {
     const condition = writeUse(frame, source, node.test);
+    const stored = frame.storedResult && !node.yes.mode.owned() && !node.no.mode.owned();
+    const target = source.body.expression(id).type;
     if (!source.body.expression(node.no.expression).reachable) {
         discard(frame, condition);
-        return writeInto(frame, source, node.yes, source.body.expression(id).type);
+        return stored ? writeStoredLoan(frame, source, node.yes) : writeInto(frame, source, node.yes, target);
     }
     if (!source.body.expression(node.yes.expression).reachable) {
         discard(frame, condition);
-        return writeInto(frame, source, node.no, source.body.expression(id).type);
+        return stored ? writeStoredLoan(frame, source, node.no) : writeInto(frame, source, node.no, target);
     }
     const yesNever = source.program.types.kind(source.body.expression(node.yes.expression).type).same(kindNever);
     const noNever = source.program.types.kind(source.body.expression(node.no.expression).type).same(kindNever);
@@ -391,20 +397,34 @@ export function writeConditional(
         finishNever(frame, op);
         frame.routine.leave();
         frame.emit(new If(test, stopped, null));
-        const target = source.body.expression(id).type;
-        return yesNever ? writeInto(frame, source, node.no, target) : writeInto(frame, source, node.yes, target);
+        return yesNever
+            ? stored
+                ? writeStoredLoan(frame, source, node.no)
+                : writeInto(frame, source, node.no, target)
+            : stored
+              ? writeStoredLoan(frame, source, node.yes)
+              : writeInto(frame, source, node.yes, target);
     }
     const yes = frame.routine.child();
     frame.routine.enter(yes);
-    const first = writeInto(frame, source, node.yes, source.body.expression(id).type);
+    const first = stored ? writeStoredLoan(frame, source, node.yes) : writeInto(frame, source, node.yes, target);
     frame.routine.leave();
     const no = frame.routine.child();
     frame.routine.enter(no);
-    const second = writeInto(frame, source, node.no, source.body.expression(id).type);
+    const second = stored ? writeStoredLoan(frame, source, node.no) : writeInto(frame, source, node.no, target);
     frame.routine.leave();
+    if (stored) {
+        frame.type = frame.routine.expressionTypes[first];
+    }
     if (frame.routine.blocks[yes].nodes.len() === 0 && frame.routine.blocks[no].nodes.len() === 0) {
         let choice = new NativeConditional(condition, first, second);
-        choice.byRef = writable || (node.yes.mode.mutable() && node.no.mode.mutable());
+        choice.byRef =
+            !stored &&
+            (writable ||
+                (addressable(source, node.yes) &&
+                    addressable(source, node.no) &&
+                    !frame.type.union &&
+                    !frame.type.view));
         return frame.add(move(choice));
     }
     const type = frame.type;

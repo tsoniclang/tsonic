@@ -1,3 +1,7 @@
+import { nativeEdges } from "../frame/events.js";
+import { Projection, type ExpressionKind } from "@core/bodies/expressions";
+import type { Invocation } from "@program/targets/control/bodies";
+import type { Suspension } from "@program/targets/control/events";
 import { observe } from "./places.js";
 import { completeAt } from "../cleanup/entries.js";
 import { fieldOf } from "../values/place.js";
@@ -106,11 +110,18 @@ export function installGroup(
             const outer = frame.type;
             frame.type = frame.routine.variables[slot].type;
             const part = frame.add(new Reference(slot));
+            const entry = source.body.expression(use.expression);
+            const node: borrow<ExpressionKind<Use, Invocation, Suspension>> = entry.kind;
+            if (is<Projection<Use>>(node)) {
+                nativeEdges(frame, source, source.body.expression(node.base.expression).events);
+                completeAt(frame, source, node.base.handoff);
+            }
+            nativeEdges(frame, source, entry.events);
             expression = observe(frame, source, use, part);
             completeAt(frame, source, use.observe);
             frame.type = outer;
         } else {
-            expression = writeUse(frame, source, use);
+            expression = initialValue(frame, source, item, receiver);
         }
         installField(frame, source, item, receiver, expression);
     }

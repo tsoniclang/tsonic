@@ -201,7 +201,7 @@ export function measured(frame: mut<Frame>, source: Source, length: MeasuredLeng
     return frame.add(new Reference(home));
 }
 
-function addressable(source: Source, use: Use): boolean {
+export function addressable(source: Source, use: Use): boolean {
     if (!is<Lend | SelectOnly>(use.access)) {
         return false;
     }
