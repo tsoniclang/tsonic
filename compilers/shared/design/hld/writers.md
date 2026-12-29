@@ -325,23 +325,21 @@ must name one ordinary synchronous function with a body, no receiver,
 no type or quoted inputs and this closed signature.
 
 ```ts
-type Poll = () => boolean;
+type PollRoot = () => boolean | null;
 type Action = () => void;
 type Rights = { stop: Action; wake: Action & Send };
 
 export function frame(
-    poll: owned<Poll>,
+    poll: owned<PollRoot>,
     end: owned<Action>,
     independent: boolean,
-    producer: boolean,
 ): origins<Rights, never>
 ```
 
 Register one frame per independently driven root, once in its lifetime.
 The main task, a background task and work independently awaited by an
 outside caller have roots. The launch package can transfer its main
-completion task through Background. That transfer is the main root,
-not an additional registration. Do not allocate a frame for each child
+completion task through Background. Use the same root in that case. Do not allocate a frame for each child
 await, item request, forwarding call or change of waiting point. For
 example, a main loop awaiting mid which awaits a timer has one frame
 for the whole loop. Each new timer still owns its own subscription.
@@ -351,8 +349,8 @@ with its launch, or a task or asynchronous sequence passed out to an
 independent caller. Follow the directions of the checked boundary,
 including results inside records. An ordinary call to the function or
 an Await or Advance inside another task does not select the slot.
-Report a missing entry when needed. Close its
-body, dependencies and both result ends in the same selection. Poll
+Report a missing entry when needed. Close its body, dependencies
+and both result ends in the same selection. Poll
 and end cross into the package. The two rights cross back. Reject an
 executor requirement on invoking or ending the wake right. Use the
 checked result fields. There is no writer lookup of package names.
@@ -362,15 +360,27 @@ publish the waiting state before enabling notification. Pass the caller
 executor to the selected body when it requires one. Poll and end run
 only on that owner, never during admission. The package schedules an
 initial poll and later polls on notification. Recheck readiness on
-each poll. Return true on completion. Keep a pending frame until a
-wake or close. Coalesce wakes without losing one that races a poll.
-Do not recursively resume a chain of pending parents.
+each poll. Report the current state on every return.
+
+| Poll result | Meaning | Owner action |
+| --- | --- | --- |
+| `true` | Complete | Retire and end. |
+| `false` | Pending on the owner | Keep the root until wake or close. |
+| `null` | Pending with a foreign producer | Account for the producer until wake or close. |
+
+Coalesce wakes without losing one that races a poll. A root can change
+between local and foreign waits. Never infer a permanent producer from
+a previous poll. Do not recursively resume a chain of pending parents.
 
 Use independent for an independent liveness claim. Launch already holds
 the main claim. Background transfers the prepared task without such a
-claim. Use producer while this registration awaits a foreign publication.
-A producer explains where a wake can come from. It does not keep a
-background task alive on its own. Keep a child in its parent's native task or continuation.
+claim. A producer alone cannot keep a background task alive.
+All four writers may use native child storage, polling, continuation
+chaining and synchronous delivery of already ready results. For example,
+a Rust future can poll its child and a C# awaiter can retain a managed
+continuation. These choices preserve the checked ownership, order,
+owner affinity, bounded stack, close paths and single result transfer.
+Keep root admission, wake, liveness and retirement with the package.
 Each pending leaf retains its own invalidation state and signals the
 root. Discard stale outcomes at the leaf before they can touch a later
 waiting point. Keep typed results, loans and continuations on the owner. Publish a foreign result before invoking wake. Only that
