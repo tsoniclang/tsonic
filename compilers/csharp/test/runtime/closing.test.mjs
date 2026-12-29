@@ -528,3 +528,56 @@ static class Probe
 }`,
     );
 });
+
+test("a failed end keeps its caller for the child on the same work stack", () => {
+    run(
+        ["Fault.cs", "storage/Loan.cs", "storage/Pending.cs"],
+        `using System;
+namespace Tsonic.Runtime;
+
+readonly record struct Caller(object Identity);
+
+readonly struct Child : PendingAction
+{
+    public static void Step(ref Pending pending)
+    {
+        var caller = pending.Caller<Caller>();
+        if (caller.Identity != Probe.Identity || pending.Data<int>() != 42 ||
+            pending.Error != Probe.Failure) { throw new Exception("wrong child context"); }
+        Probe.Visited++;
+        pending.Pop();
+    }
+}
+
+readonly struct Parent : PendingAction
+{
+    public static void Step(ref Pending pending)
+    {
+        if (pending.Advance() == 0)
+        {
+            try { throw Probe.Failure; }
+            catch (Fault error) { pending.Error = error; }
+            Work<Child>.Push(ref pending, ref pending.Data<int>());
+        }
+        else { pending.Pop(); }
+    }
+}
+
+class Probe
+{
+    internal static readonly object Identity = new();
+    internal static readonly Fault Failure = new("parent");
+    internal static int Visited;
+
+    static void Main()
+    {
+        int value = 42;
+        try { Work<Parent>.Run(new Caller(Identity), ref value); throw new Exception("lost failure"); }
+        catch (Fault error) when (error == Failure) {}
+        if (value != 0 || Visited != 1) { throw new Exception("child was not consumed once"); }
+        try { Work<Child>.Run(ref value); throw new Exception("missing caller accepted"); }
+        catch (InvalidOperationException error) when (error.Message == "Release without its executor") {}
+    }
+}`,
+    );
+});

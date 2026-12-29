@@ -1,5 +1,6 @@
 {
   "approved": [
+    ["runtime/storage/Pending.cs", 72, "96eedabc97c5bc7ec1916b3c792969f265d436b8d83d9631d9f2d0c19f930aa6", "Claude and Ada, 29 December 2026, A-2830"],
     ["runtime/sharing/Entry.cs", 167, "3757b476dafd5a3b14c16973b41c4ddab19bca1b60b8d57fea517351c2acb466", "Claude and Ada, 29 December 2026, A-2829 and 508, package frames and late result delivery"],
     ["runtime/async/AsyncSequence.cs", 175, "cf70fb91ec3bb24419631e5cf4c8730ebfab971523dfe9b2f94f248e3f0ce939", "Claude and Ada, 29 December 2026, A-2829 and 508, package frames and late result delivery"],
     ["runtime/async/Background.cs", 88, "65340cd63dee6e7e9b5d12c26935aaabca5e94f2507142d4e380c10b2058f116", "Claude and Ada, 29 December 2026, A-2829 and 508, package frames and late result delivery"],
@@ -61,7 +62,6 @@
     ["runtime/storage/Foreign.cs", 62, "1a420f3ee572f4577547014ca3a5734111d9bc85cf854b2e549d3ca6ef9083a3"],
     ["runtime/storage/Handles.cs", 86, "7c894854cdf61bb3d62cd15f3f6c6ba6dc99e3fd472a345bbca61f68e7ca738a"],
     ["runtime/storage/Loan.cs", 91, "95cffdda97714cd4bc5a20ad73016a7dc1f277e893d3f5e0539db37a6e8d1859"],
-    ["runtime/storage/Pending.cs", 57, "84eeb84cff0a8c0c8f78859d91ef8bcbc556f1cad54be5c169572e216946ef18"],
     ["runtime/storage/Place.cs", 11, "f679ed3b02ffdb17b4ea248257bbc391cb18ba31bc9760b849438895f130d4f9"],
     ["runtime/storage/ReferenceHandles.cs", 21, "367d1cb07c1b600a4cb300eb714803c7d160b8c002ae1697e862d6f725cdf470"],
     ["runtime/text/Case.cs", 91, "e6537a9ee1570aa556b9e7a334608b320ae5db615673e34734f4583ce08d36c8"],
