@@ -1,14 +1,13 @@
-import { declare } from "../frame/bindings.js";
+import { declare } from "../frame/declarations.js";
 import { complete } from "../cleanup/entries.js";
 import { countOf } from "../values/slice.js";
-import type { ExpressionId } from "../frame/expression.js";
-import { Stored } from "../values/place.js";
+import { type ExpressionId, binary } from "../frame/expression.js";
+import { Stored } from "../values/address.js";
 import { Error, is, type mut } from "@platform/core";
 import { type BoundCheck, MeasuredLength, Proven, TestOnly } from "@program/targets/control/events";
 import type { SourceSite } from "@program/rows/program";
 import { runtimeBounds } from "../../runtime/catalog.js";
 import { operatorGreater, operatorGreaterEqual } from "../../tree/operator.js";
-import { binary } from "../frame/expression.js";
 import { FaultSite, type Frame } from "../frame/frame.js";
 import type { Source } from "../frame/source.js";
 import { coordinate } from "../values/place.js";

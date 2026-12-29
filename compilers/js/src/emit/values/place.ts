@@ -5,7 +5,7 @@ import { BindingRef } from "@core/bodies/structure";
 import { SharedField } from "@core/bodies/expressions";
 import { ArmPath, Deref, FieldPath, Location } from "@program/targets/control/events";
 import type { Field } from "@core/storage/layout";
-import { Error, type ImplicitlyCopyable, is, type mut, type uint32 } from "@platform/core";
+import { Error, is, type mut, type uint32 } from "@platform/core";
 import { fieldAt } from "../../layout/model/place.js";
 import { ListShape, replaceable, SliceShape } from "../../layout/model/shape.js";
 import { concat, decimal } from "../../platform/format.js";
@@ -17,38 +17,7 @@ import { constantValue } from "./constant.js";
 import { object, nothing, binary, type ExpressionId, integer, member, text } from "../frame/expression.js";
 import type { Frame } from "../frame/frame.js";
 import type { Source } from "../frame/source.js";
-
-export class Address implements ImplicitlyCopyable {
-    readonly base: ExpressionId;
-    readonly key: ExpressionId | null;
-    readonly known: string | null;
-    readonly companion: ExpressionId | null;
-
-    constructor(base: ExpressionId, key: ExpressionId | null, known: string | null, companion: ExpressionId | null) {
-        this.base = base;
-        this.key = key;
-        this.known = known;
-        this.companion = companion;
-    }
-}
-
-export class Stored implements ImplicitlyCopyable {
-    readonly value: ExpressionId;
-    readonly key: ExpressionId | null;
-
-    readonly field: Address | null;
-
-    constructor(value: ExpressionId, location: ExpressionId | Address | null) {
-        this.value = value;
-        if (is<Address>(location)) {
-            this.field = location;
-            this.key = null;
-        } else {
-            this.field = null;
-            this.key = location;
-        }
-    }
-}
+import { Address, Stored } from "./address.js";
 
 export function held(frame: mut<Frame>, value: Stored): Stored {
     const base = frame.keep(value.value, null);

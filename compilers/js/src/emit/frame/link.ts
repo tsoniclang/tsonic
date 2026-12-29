@@ -1,4 +1,4 @@
-import type { Stored } from "../values/place.js";
+import type { Stored } from "../values/address.js";
 import { Id } from "@base/identity/id";
 import { IdList } from "@base/identity/list";
 import { TextIndex } from "@base/text/text-index";
@@ -13,18 +13,24 @@ import type {
     InstanceKey,
     ModuleConstantId,
 } from "@core/storage/key";
-import type { SourceSite } from "@program/rows/program";
-import { move, type owned } from "@platform/core";
+import type { SourceSite, Program } from "@program/rows/program";
+import {
+    move,
+    type owned,
+    type borrow,
+    Error,
+    type ImplicitlyCopyable,
+    is,
+    type mut,
+    type uint32,
+} from "@platform/core";
 import { appendRow, createList, type List, popRow, rowAt, rowCount } from "@platform/list";
 import type { Module } from "@program/rows/boundary";
 import { Refusal, siteOf } from "@program/targets/refusal";
-import type { Program } from "@program/rows/program";
 import type { ModuleId, ModuleKey } from "@source/project";
 import type { TypeId, TypeRow } from "@types/rows/type-rows";
-import { type borrow, Error, type ImplicitlyCopyable, is, type mut, type uint32 } from "@platform/core";
 import { concat, decimal } from "../../platform/format.js";
-import { runtimeErrorFrom } from "../../runtime/catalog.js";
-import type { RuntimeFile, RuntimeFunction } from "../../runtime/catalog.js";
+import { runtimeErrorFrom, type RuntimeFile, type RuntimeFunction } from "../../runtime/catalog.js";
 import type { RuntimeFiles } from "../../runtime/files.js";
 import { codeLimit, inInstance } from "../../selection/diagnostic.js";
 import { accessNamed, needsAdapter, provided, type LibraryExport } from "../../selection/library.js";

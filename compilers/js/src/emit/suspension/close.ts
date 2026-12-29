@@ -1,4 +1,5 @@
-import { closed, writeSignal } from "../cleanup/groups.js";
+import { closed } from "../cleanup/groups.js";
+import { writeSignal } from "../cleanup/entries.js";
 import type { Id } from "@base/identity/id";
 import { Binding } from "../../tree/binding.js";
 import type { Block } from "../../tree/block.js";
@@ -7,8 +8,8 @@ import { Assign } from "../../tree/expression.js";
 import { operatorOr } from "../../tree/operator.js";
 import { Caught, Constant, If, Protect, Raise } from "../../tree/statement.js";
 import { binary, reference } from "../frame/expression.js";
-import { type mut } from "@platform/core";
-import { type Suspension } from "@program/targets/control/events";
+import type { mut } from "@platform/core";
+import type { Suspension } from "@program/targets/control/events";
 import { eventAt } from "../frame/events.js";
 import type { Frame } from "../frame/frame.js";
 import type { Source } from "../frame/source.js";

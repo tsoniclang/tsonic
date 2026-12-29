@@ -23,7 +23,8 @@ import { copierOf } from "../adapters/helper.js";
 import { type ExpressionId, integer, invokeMember, member, nothing } from "../frame/expression.js";
 import type { Frame } from "../frame/frame.js";
 import type { Source } from "../frame/source.js";
-import { fieldRow, keyField, type Stored } from "../values/place.js";
+import { fieldRow, keyField } from "../values/place.js";
+import type { Stored } from "../values/address.js";
 import { Whole } from "../values/slice.js";
 
 function owner(source: Source, point: Point): TypeId {

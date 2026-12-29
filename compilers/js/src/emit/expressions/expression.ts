@@ -6,19 +6,28 @@ import {
     failed,
     no as onNo,
     yes as onYes,
-    writeSignal,
 } from "../cleanup/groups.js";
+import { writeSignal, complete, quiet, protectedWork } from "../cleanup/entries.js";
 import type { TypeId } from "@types/rows/type-rows";
 import { CallSignature } from "@core/storage/signature";
 import { directArgument } from "../../layout/loans/forms.js";
-import { Deref, Impossible, Lend } from "@program/targets/control/events";
-import { declare } from "../frame/bindings.js";
+import {
+    Deref,
+    Impossible,
+    Lend,
+    SelectOnly,
+    type Location,
+    type Suspension,
+    Use,
+    BoundCheck,
+    type Event,
+} from "@program/targets/control/events";
+import { declare } from "../frame/declarations.js";
 import { MachineTarget, Storage, ListAction, SliceAction, listInsert } from "@core/operations/machine";
 import { Id } from "@base/identity/id";
 import type { InstanceKey, ClosureKey } from "@core/storage/key";
 import { kindNever, kindTask, kindVoid } from "@types/domains/domains";
 import { TruthLiteral, keywordEmpty } from "../../tree/literal.js";
-import { SelectOnly } from "@program/targets/control/events";
 import type { Fault } from "@types/domains/operators";
 import {
     type ExpressionKind,
@@ -52,7 +61,6 @@ import {
 } from "@core/bodies/expressions";
 import { Acquire, Convert, BindingRef, type ExpressionRef, type Point, samePoint } from "@core/bodies/structure";
 import { type borrow, Error, is, move, type mut, type uint32 } from "@platform/core";
-import { type Location, type Suspension, Use } from "@program/targets/control/events";
 import {
     Host,
     type Target,
@@ -61,13 +69,12 @@ import {
     type Invocation,
     Submissions,
 } from "@program/targets/control/bodies";
-import { Address, content, held, fieldAddress, fieldRow, emptyObject, Stored } from "../values/place.js";
-import type { Frame } from "../frame/frame.js";
+import { Address, Stored } from "../values/address.js";
+import { content, held, fieldAddress, fieldRow, emptyObject } from "../values/place.js";
+import { type Frame, FaultSite } from "../frame/frame.js";
 import type { Source } from "../frame/source.js";
-
 import { IdList } from "@base/identity/list";
 import { type List, replaceRow, appendRow, createList, popRow, rowAt, rowCount } from "@platform/list";
-import { BoundCheck, type Event } from "@program/targets/control/events";
 import { UnionShape, ArrayShape, ListShape, SliceShape } from "../../layout/model/shape.js";
 import { runtimeBackground, runtimeObserved, runtimeTakeTask } from "../../runtime/catalog.js";
 import { Binding } from "../../tree/binding.js";
@@ -82,11 +89,9 @@ import {
     operatorOr,
 } from "../../tree/operator.js";
 import { Caught, Protect, Evaluate, If, type Statement, Variable } from "../../tree/statement.js";
-import { complete, quiet, protectedWork } from "../cleanup/entries.js";
 import { releaser } from "../cleanup/release.js";
 import { contexts, eventAt } from "../frame/events.js";
 import { invoke2, list, binary, type ExpressionId, integer, member, reference, unary } from "../frame/expression.js";
-import { FaultSite } from "../frame/frame.js";
 import { resume, suspend } from "../suspension/resume.js";
 import { emptyArray, emptyList, zeroArray } from "../values/array.js";
 import { constantValue } from "../values/constant.js";

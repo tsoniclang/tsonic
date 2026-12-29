@@ -1,9 +1,18 @@
 import { runtimeDropBytes, runtimeGaps, runtimeLeaveOut, runtimeMakeBytes } from "../../runtime/catalog.js";
 import { intrinsicArray } from "../../tree/intrinsic.js";
-import { canFail, checkResults, completed, left, payload as exitPayload, writeSignal } from "../cleanup/groups.js";
+import {
+    canFail,
+    checkResults,
+    completed,
+    left,
+    payload as exitPayload,
+    explicitWork,
+    failed,
+} from "../cleanup/groups.js";
+import { writeSignal, complete, resumeWaiting, protectedWork, quiet } from "../cleanup/entries.js";
 import { activate } from "../cleanup/ends.js";
 import { AsyncSequence, Task } from "@program/targets/control/bodies";
-import { copied } from "../adapters/helper.js";
+import { copied, same } from "../adapters/helper.js";
 import { closeEnds, openEnd } from "../cleanup/ordered.js";
 import {
     type StatementKind,
@@ -26,26 +35,29 @@ import {
     ContinueLoop,
     CloseBody,
     Offer,
+    type Protocol,
+    Cursor,
+    Elements,
+    Producer,
+    Scalars,
 } from "@core/bodies/statements";
-import { type BindingRef, type StatementRef, Convert, Enter, Install, Leave, Observe } from "@core/bodies/structure";
+import { type BindingRef, StatementRef, Convert, Enter, Install, Leave, Observe } from "@core/bodies/structure";
 import { type borrow, Error, is, type mut, type uint32 } from "@platform/core";
-import { type Event, type ItemDelivery, type Suspension, type Use } from "@program/targets/control/events";
-import type { Frame } from "../frame/frame.js";
+import { type Event, type ItemDelivery, type Suspension, type Use, CopyValue } from "@program/targets/control/events";
+import { type Frame, FaultSite } from "../frame/frame.js";
 import type { Source } from "../frame/source.js";
-
 import { Id } from "@base/identity/id";
 import { IdList } from "@base/identity/list";
 import { type List, rowAt, rowCount } from "@platform/list";
 import type { ConstantId } from "@core/storage/constant";
 import { constantValue } from "../values/constant.js";
-
-import { ArrayShape, ListShape, type Shape } from "../../layout/model/shape.js";
+import { ArrayShape, ListShape, type Shape, SliceShape } from "../../layout/model/shape.js";
 import { cell } from "../../layout/loans/forms.js";
 import { Binding, Label } from "../../tree/binding.js";
 import type { Block } from "../../tree/block.js";
 import { Assign, Choice, Element, type Expression, YieldValue } from "../../tree/expression.js";
 import { TruthLiteral } from "../../tree/literal.js";
-import { operatorLess, operatorNot } from "../../tree/operator.js";
+import { operatorLess, operatorNot, operatorEqual, operatorAdd } from "../../tree/operator.js";
 import {
     DoWhile,
     ArrayPattern,
@@ -62,8 +74,8 @@ import {
     Return,
     Switch,
     Variable,
+    ForOf,
 } from "../../tree/statement.js";
-import { complete, resumeWaiting, protectedWork, quiet } from "../cleanup/entries.js";
 import {
     bounds,
     decision,
@@ -74,7 +86,8 @@ import {
     writeValue,
 } from "../expressions/expression.js";
 import { selectPlace } from "../expressions/places.js";
-import { binding, declare, storeSlot } from "../frame/bindings.js";
+import { binding } from "../frame/bindings.js";
+import { declare, storeSlot } from "../frame/declarations.js";
 import { eventAt } from "../frame/events.js";
 import {
     binary,
@@ -87,16 +100,16 @@ import {
     reference,
     unary,
 } from "../frame/expression.js";
-import { FaultSite } from "../frame/frame.js";
 import { beginClose, bypassClosed, closePaused, preserveClose } from "../suspension/close.js";
 import { resume, suspend } from "../suspension/resume.js";
 import { arithmetic } from "../values/number.js";
-import { Address, content, fieldRow, Stored } from "../values/place.js";
+import { Address, Stored } from "../values/address.js";
+import { content, fieldRow } from "../values/place.js";
 import { countOf, Whole } from "../values/slice.js";
 import { present } from "../values/union.js";
 import { jump, usedLabel } from "./exits.js";
-import { request } from "./iteration.js";
 import { replace } from "./stores.js";
+import { type Walk, advance, deliver, exhaust, close } from "./iteration.js";
 
 export function writeStatement(frame: mut<Frame>, source: Source, id: StatementRef): void {
     const row = source.body.statement(id);
@@ -880,4 +893,116 @@ function skippedItems(
     args.append(value);
     args.append(list(frame.link.tree, positions));
     return frame.link.invoke(rest ? runtimeGaps : runtimeLeaveOut, args);
+}
+
+export function request(frame: mut<Frame>, source: Source, loop: Walk, collection: Stored): void {
+    const target = loop.request.node;
+    if (!is<StatementRef>(target)) {
+        throw new Error("Traversal request outside its statement");
+    }
+    const protocol: borrow<Protocol<Use>> = loop.protocol;
+    const type = source.body.expression(loop.source.expression).type;
+    const shape = source.layout.shapes.at(type);
+    const dense = is<ArrayShape>(shape) ? !shape.packed : is<ListShape>(shape) && !shape.packed;
+    const local = source.body.binding(loop.item);
+    const direct =
+        dense &&
+        loop.deliver.sourceUnchanged &&
+        is<Elements>(protocol) &&
+        protocol.index === null &&
+        frame.homes.key(loop.item) === null &&
+        !local.mutable &&
+        !cell(source.program.types, local) &&
+        (!is<CopyValue>(loop.deliver.access) || same(source.layout, local.type));
+    const sequence = direct || is<Cursor<Use>>(protocol) ? collection.value : frame.keep(collection.value, "items");
+    const explicit = loop.close !== null && is<Cursor<Use>>(protocol);
+    if (explicit) {
+        frame.enter();
+    }
+    frame.enter();
+    const at = eventAt(source.body, loop.request);
+    const wait: borrow<Suspension | null> = loop.waiting;
+    const controlled =
+        is<Producer>(protocol) &&
+        (loop.source.save !== null ||
+            explicitWork(frame, source, at, failed) ||
+            explicitWork(frame, source, at, completed) ||
+            (wait !== null && explicitWork(frame, source, eventAt(source.body, wait.point), failed)));
+    if (!controlled) {
+        complete(frame, source, loop.request);
+    }
+    let index: Id<Binding> | null = null;
+    let iterator: Id<Binding> | null = null;
+    let test: ExpressionId | null = null;
+    if (controlled) {
+        advance(frame, source, loop, sequence);
+    } else if (direct) {
+        iterator = frame.homes.name(loop.item);
+        complete(frame, source, loop.deliver.point);
+    } else if (is<Elements>(protocol)) {
+        const native = protocol.index;
+        const binding = native === null ? frame.link.tree.bindings.add(new Binding("index")) : frame.homes.name(native);
+        index = binding;
+        const i = reference(frame.link.tree, binding);
+        const count = countOf(frame, source, type, sequence);
+        test = binary(frame.link.tree, operatorLess, i, count);
+        let base = sequence;
+        let at = i;
+        if (is<SliceShape>(shape) || (is<ListShape>(shape) && shape.packed)) {
+            base = member(frame.link.tree, sequence, "data");
+        }
+        if (is<SliceShape>(shape)) {
+            const start = member(frame.link.tree, sequence, "start");
+            at = binary(frame.link.tree, operatorAdd, start, i);
+        }
+        if (frame.homes.key(loop.item) !== null) {
+            deliver(frame, source, loop, new Stored(base, at));
+        } else {
+            const item = frame.link.tree.addExpression(new Element(base, at));
+            deliver(frame, source, loop, new Stored(item, null));
+        }
+    } else if (is<Cursor<Use>>(protocol)) {
+        const next = writeUse(frame, source, protocol.advance);
+        const item = frame.keep(next.value, "next");
+        const empty = nothing(frame.link.tree);
+        const done = binary(frame.link.tree, operatorEqual, item, empty);
+        frame.enter();
+        frame.statement(new Break(null));
+        const items = frame.leave();
+        const end = frame.link.tree.block(items);
+        frame.statement(new If(done, end, null));
+        deliver(frame, source, loop, new Stored(item, next.key));
+    } else {
+        iterator = frame.link.tree.bindings.add(new Binding("item"));
+        let value = reference(frame.link.tree, iterator);
+        if (is<Scalars>(protocol)) {
+            let args = new IdList<Expression>();
+            args.append(integer(frame.link.tree, 0));
+            value = invokeMember(frame.link.tree, value, "codePointAt", args);
+        }
+        deliver(frame, source, loop, new Stored(value, null));
+    }
+    loopBody(frame, source, target, loop.body);
+    complete(frame, source, loop.onContinue);
+    const body = frame.leave();
+    const block = frame.link.tree.block(body);
+    const name = usedLabel(frame, target, false);
+    if (iterator !== null) {
+        frame.statement(new ForOf(name, iterator, sequence, block, loop.waiting !== null));
+    } else {
+        frame.statement(new Repeat(name, test, null, block, index));
+    }
+    if (!controlled) {
+        exhaust(frame, source, loop);
+    }
+    if (explicit) {
+        const statements = frame.leave();
+        const main = frame.link.tree.block(statements);
+        frame.enter();
+        close(frame, source, loop);
+        const ends = frame.leave();
+        const finalizer = frame.link.tree.block(ends);
+        frame.statement(new Protect(main, new Finalized(finalizer)));
+    }
+    complete(frame, source, loop.onBreak);
 }

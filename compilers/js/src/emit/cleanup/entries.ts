@@ -1,7 +1,7 @@
 import { Id } from "@base/identity/id";
 import { TruthLiteral } from "../../tree/literal.js";
 import { Assign } from "../../tree/expression.js";
-import { completed, explicitWork, failed, writeSignal } from "./groups.js";
+import { completed, explicitWork, failed, signal, member, replacement } from "./groups.js";
 import { operatorEqual } from "../../tree/operator.js";
 import type { Point } from "@core/bodies/structure";
 import {
@@ -24,6 +24,10 @@ import {
     Ordered,
     OrderedStart,
     StepRef,
+    EndRange,
+    type Work,
+    Guarded,
+    Install,
 } from "@program/targets/control/cleanup";
 import {
     type Arrival,
@@ -33,17 +37,18 @@ import {
     EntryKey,
     type Outcome,
     Path,
+    type Outcomes,
 } from "@program/targets/control/events";
 import { Binding } from "../../tree/binding.js";
 import type { Block } from "../../tree/block.js";
-import { Caught, If, Protect, Raise } from "../../tree/statement.js";
+import { Caught, If, Protect, Raise, Finalized } from "../../tree/statement.js";
 import { retained } from "../frame/bindings.js";
 import { binary, integer, reference } from "../frame/expression.js";
 import type { Frame } from "../frame/frame.js";
 import type { Source } from "../frame/source.js";
-import { applyChanges, capture } from "./ends.js";
-import { writeGeneral } from "./general.js";
+import { applyChanges, capture, nativeEnd, sampled, writeEnd } from "./ends.js";
 import { writeOrdered } from "./ordered.js";
+import { installOnBoth } from "./general.js";
 
 export function projectCleanup(body: SelectedBody): Cleanup {
     const keep = retained();
@@ -220,5 +225,127 @@ function bypass(frame: mut<Frame>, arrival: Arrival): void {
         const yes = frame.link.tree.addExpression(new TruthLiteral(true));
         const set = frame.link.tree.addExpression(new Assign(target, yes));
         frame.effect(set);
+    }
+}
+
+function arm(frame: mut<Frame>, source: Source, entry: Entry, step: StepRef | null, install: Block | null): Block {
+    frame.enter();
+    if (step !== null) {
+        writeGeneral(frame, source, entry, step, install);
+    }
+    const items = frame.leave();
+    return frame.link.tree.block(items);
+}
+
+export function writeGeneral(
+    frame: mut<Frame>,
+    source: Source,
+    entry: Entry,
+    start: StepRef,
+    installation: Block | null,
+): void {
+    let next: StepRef | null = start;
+    while (next !== null) {
+        if (next.plan.owner.serial !== source.cleanup.owner.serial) {
+            throw new Error("Foreign cleanup plan");
+        }
+        const plan = rowAt(source.cleanup.generals, next.plan.position);
+        const step = rowAt(plan.steps, next.position);
+        if (is<Guarded>(step)) {
+            const test = sampled(frame, step.sample);
+            const yes = arm(frame, source, entry, step.yes, installation);
+            const no = step.no === null ? null : arm(frame, source, entry, step.no, installation);
+            frame.statement(new If(test, yes, no));
+            return;
+        }
+        applyChanges(frame, step.before);
+        const work: borrow<Work> = step.work;
+        const failure: borrow<Departure | null> = step.failure;
+        if (is<Install | EndRange>(work)) {
+            if (installation === null) {
+                throw new Error("Missing prepared replacement");
+            }
+            if (is<Install>(work) && work.entry.owner.serial !== entry.key.owner.serial) {
+                throw new Error("Foreign installation");
+            }
+            if (is<EndRange>(work) && failure !== null) {
+                protectedWork(frame, source, installation, failure, null);
+                next = step.success;
+                continue;
+            }
+            for (let i: uint32 = 0; i < installation.count; i += 1) {
+                const item = frame.link.tree.identity(installation, i);
+                frame.include(item);
+            }
+        } else if (!nativeEnd(source, work)) {
+            next = step.success;
+            continue;
+        } else if (failure === null) {
+            writeEnd(frame, source, work, step.site);
+        } else {
+            frame.enter();
+            writeEnd(frame, source, work, step.site);
+            const items = frame.leave();
+            const block = frame.link.tree.block(items);
+            if (installation !== null && installOnBoth(frame, source, step, failure, entry.key)) {
+                frame.statement(new Protect(block, new Finalized(installation)));
+                return;
+            }
+            protectedWork(frame, source, block, failure, installation);
+        }
+        next = step.success;
+    }
+}
+
+function perform(frame: mut<Frame>, source: Source, row: Outcomes, kind: uint32, installation: Block | null): void {
+    if (kind !== replacement) {
+        onExit(frame, source, signal(row, kind));
+        return;
+    }
+    const key = row.replacement;
+    if (key !== null && is<EntryKey>(source.cleanup.first(key))) {
+        enterCleanup(frame, source, key, installation);
+    } else if (installation !== null) {
+        for (let i: uint32 = 0; i < installation.count; i += 1) {
+            const item = frame.link.tree.identity(installation, i);
+            frame.include(item);
+        }
+    }
+}
+
+export function writeSignal(
+    frame: mut<Frame>,
+    source: Source,
+    event: Event,
+    kind: uint32,
+    installation: Block | null,
+): void {
+    if (!event.reachable) {
+        return;
+    }
+    if (contexts(event) === 1) {
+        perform(frame, source, event.at(0), kind, installation);
+        return;
+    }
+    if (frame.active === null) {
+        const index = event.index(frame.initial);
+        perform(frame, source, event.at(index), kind, installation);
+        return;
+    }
+    const groups = source.cleanup.nativeGroups(event);
+    if (rowCount(groups) === 1) {
+        perform(frame, source, event.at(rowAt(groups, 0).representative), kind, installation);
+        return;
+    }
+    for (let i: uint32 = 0; i < rowCount(groups); i += 1) {
+        const group = rowAt(groups, i);
+        frame.enter();
+        perform(frame, source, event.at(group.representative), kind, installation);
+        const items = frame.leave();
+        if (items.count() !== 0) {
+            const condition = member(frame, event, group);
+            const body = frame.link.tree.block(items);
+            frame.statement(new If(condition, body, null));
+        }
     }
 }

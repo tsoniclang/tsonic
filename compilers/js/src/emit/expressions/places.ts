@@ -11,7 +11,7 @@ import type { Expression } from "../../tree/expression.js";
 import { integer, list } from "../frame/expression.js";
 import { cell } from "../../layout/loans/forms.js";
 import { eventAt } from "../frame/events.js";
-import { declare, storeSlot } from "../frame/bindings.js";
+import { declare, storeSlot } from "../frame/declarations.js";
 import { type borrow, Error, is, type mut } from "@platform/core";
 import { CopyValue, Deref, Lend, type Location, SelectOnly, type Use } from "@program/targets/control/events";
 import {
@@ -27,7 +27,8 @@ import {
 import { copied } from "../adapters/helper.js";
 import type { Frame } from "../frame/frame.js";
 import type { Source } from "../frame/source.js";
-import { Address, content, passedKey, placeAddress, Stored } from "../values/place.js";
+import { Address, Stored } from "../values/address.js";
+import { content, passedKey, placeAddress } from "../values/place.js";
 
 export function selectPlace(frame: mut<Frame>, source: Source, use: Use, selected: Stored): Address {
     const field = selected.field;

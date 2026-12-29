@@ -59,7 +59,8 @@ import {
 import type { Source } from "../frame/source.js";
 import { endAction } from "../cleanup/release.js";
 import { atomicArray } from "../values/word.js";
-import { Address, content, Stored } from "../values/place.js";
+import { Address, Stored } from "../values/address.js";
+import { content } from "../values/place.js";
 import { countOf, sliceOf, Whole } from "../values/slice.js";
 import { inUnion } from "../values/union.js";
 import { remove } from "./list.js";

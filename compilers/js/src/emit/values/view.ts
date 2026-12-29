@@ -1,14 +1,14 @@
 import { IdList } from "@base/identity/list";
 import type { DeliveryId } from "@core/storage/key";
 import type { Program } from "@program/rows/program";
-import { type mut } from "@platform/core";
+import type { mut } from "@platform/core";
 import { methodsName, valueName } from "../../layout/model/view.js";
 import { concat } from "../../platform/format.js";
 import { FieldValue } from "../../tree/expression.js";
 import type { Tree } from "../../tree/tree.js";
 import { object, type ExpressionId, member, reference, text } from "../frame/expression.js";
 import type { Frame } from "../frame/frame.js";
-import { Stored } from "./place.js";
+import { Stored } from "./address.js";
 import type { Source } from "../frame/source.js";
 
 export function viewed(tree: mut<Tree>, view: ExpressionId): ExpressionId {

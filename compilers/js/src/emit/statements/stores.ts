@@ -1,16 +1,17 @@
-import { explicitWork, replacement, writeSignal } from "../cleanup/groups.js";
+import { explicitWork, replacement } from "../cleanup/groups.js";
+import { writeSignal, complete } from "../cleanup/entries.js";
 import { is, type mut, type uint32 } from "@platform/core";
 import { Store, type Update } from "@core/bodies/statements";
-import { type Point } from "@core/bodies/structure";
+import type { Point } from "@core/bodies/structure";
 import { InstallValue } from "@program/targets/control/cleanup";
-import { type Use } from "@program/targets/control/events";
+import type { Use } from "@program/targets/control/events";
 import type { Block } from "../../tree/block.js";
 import { Assign } from "../../tree/expression.js";
-import { complete } from "../cleanup/entries.js";
 import { eventAt } from "../frame/events.js";
 import type { Frame } from "../frame/frame.js";
 import type { Source } from "../frame/source.js";
-import { type Address, content, held, Stored } from "../values/place.js";
+import { type Address, Stored } from "../values/address.js";
+import { content, held } from "../values/place.js";
 
 export function replace(
     frame: mut<Frame>,

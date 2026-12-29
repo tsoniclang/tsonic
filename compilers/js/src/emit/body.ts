@@ -1,10 +1,9 @@
 import { initialize } from "./cleanup/ends.js";
 import { emptyObject } from "./values/place.js";
-import { keywordThis } from "../tree/literal.js";
+import { keywordThis, TruthLiteral } from "../tree/literal.js";
 import { kindTask } from "@types/domains/domains";
 import type { InstanceKey } from "@core/storage/key";
 import { Id } from "@base/identity/id";
-import { TruthLiteral } from "../tree/literal.js";
 import type { Suspension } from "@program/targets/control/events";
 import { IdList } from "@base/identity/list";
 import type { BindingRef } from "@core/bodies/structure";
@@ -41,8 +40,9 @@ import {
 import { Constant, Return } from "../tree/statement.js";
 import { inputNote } from "./attributes.js";
 import { nativeLimits } from "./cleanup/ordered.js";
-import { Stored } from "./values/place.js";
-import { declare, Homes } from "./frame/bindings.js";
+import { Stored } from "./values/address.js";
+import { declare } from "./frame/declarations.js";
+import { Homes } from "./frame/bindings.js";
 import { binary, invoke, invokeMember, list, nothing, reference } from "./frame/expression.js";
 import { Frame } from "./frame/frame.js";
 import type { Link } from "./frame/link.js";
