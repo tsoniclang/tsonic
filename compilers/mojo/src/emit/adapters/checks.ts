@@ -153,7 +153,6 @@ function scratch(frame: mut<Frame>, type: TypeId, test: ExpressionId): Expressio
     return method0(frame.link.tree, storage, "value");
 }
 
-
 // A failed read supplies a value without forming either address.
 export function deviceRead(frame: mut<Frame>, type: TypeId, value: ExpressionId, test: ExpressionId): ExpressionId {
     const zero = deviceZero(frame.link, type);

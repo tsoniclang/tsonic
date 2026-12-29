@@ -235,6 +235,20 @@ for (const thread of [false, true]) {
     });
 }
 
+test("a moved fixed array keeps element order between the other list elements", async () => {
+    const text = "a".repeat(256);
+    const sample = {
+        name: "fixed array spread in source order",
+        source: `export function run(s: string): string[] {
+    let xs: string[3] = [s + "3", s + "1", s + "2"];
+    return ["before", ...move(xs), "after"];
+}`,
+        calls: [{ call: "run", with: [text], gives: ["before", text + "3", text + "1", text + "2", "after"] }],
+    };
+    const { counts } = await runSet(engine(), [sample], { runAll });
+    assert.deepEqual(counts, { programs: 1, refused: 0, calls: 1 });
+});
+
 test("unpacking ends long strings in an unclaimed tail and fixed array gaps", async () => {
     const text = "a".repeat(256);
     const cases = ["string[]", "string[4]"].map(type => ({

@@ -1,10 +1,13 @@
 file	lines	sha256	decision
+reader/digest.mojo	82	5004bcaf7777c70b62c53927ee54f1bfa339fb79361a79022c9768f1c1882bec	Claude and Ada, 29 December 2026, Milo part-286, replies 572 and 573, A-2961. Checked digest conversion.
 runtime/async/frame.mojo	712	8cb49b23b6b8bbfd764839dcac2f3f08e57a3271b0978235228a9b04c33e8b8d	Claude and Ada, 29 December 2026, part-239 and A-2894. Owner registration, takeover and refusal.
 runtime/async/inbox.mojo	71	65a0c6120d632398b5ca92d19c8ae334bbcd04e02693f50aea0a62b826050d6c	Claude and Ada, 29 December 2026, Milo part-200 and reply 462. Borrow the selected executor and retain only native storage and transfers.
 runtime/async/pool.mojo	447	eaef003ea6bd454a8fc55add107a7a1adc1c061851e56248995598b8c050bc0d	Claude and Ada, 29 December 2026, Milo part-245 and replies 513 and 516, A-2905. No immutable slot loan across a join wait.
 runtime/async/producer.mojo	141	83cd8df6b2eca45a791eb1b78fccc147a6f58a75bb30fc95d93f0a881fcf0d73	Claude and Ada, 29 December 2026, Milo part-200 and reply 462. Borrow the selected executor and retain only native storage and transfers.
 runtime/async/task.mojo	67	7557db16f96ec37c23047f396a49aa556b61dde0d804b3f7a387a357ddcea64d	Claude and Ada, 29 December 2026, Milo part-200 and reply 462. Borrow the selected executor and retain only native storage and transfers.
-runtime/collections/list.mojo	226	8389fd05ca45f991062c6dc5ebc608917dbae207a29b2b5c690bf041646a7cc3	Claude and Ada, 29 December 2026, replies 544 and 546, A-2937. List storage and exact numeric tables.
+runtime/collections/list.mojo	213	91089d3cb6b969374c9185220309188d11804eed48def85cb1615ab186861961	Claude and Ada, 29 December 2026, Milo part-285, replies 571 and 573, A-2961. Ordered fixed array transfers.
+runtime/numbers/number_text.mojo	242	0fe8da6a7ec0bf6f0dae9296c3d9d32413e4681ac9623d2a9018a76714ebc217	Claude and Ada, 29 December 2026, Milo part-285, replies 571 and 573, A-2961. Checked digit prefix.
+runtime/text/text.mojo	27	51a2b09d11a90adf5bcda8f710c3591338ef5cc538cf097d170db1b15d7f69d3	Claude and Ada, 29 December 2026, Milo part-285, replies 571 and 573, A-2961. Native String construction.
 test/command/callbacks/src/edge.mojo	34	e40cc3733b88c57e611306b92d02529e0fbdb9040de550d5220279e3d50dc521	Claude, 29 December 2026, Milo part-246 and reply 514. Explicit native owners, results and callback ends.
 test/command/callbacks/src/listener.mojo	9	28b03e6874aee45d3509a4f00d03fbe4543e5fe8b0fea03ae7dec7d6313fab84	Claude, 29 December 2026, Milo part-246 and reply 514. Explicit native owners, results and callback ends.
 test/command/callbacks/src/problems.mojo	33	1d0774cf7966207c2b72b43a23740c3981ceeb03efcfb9a53183ffdef264f35f	Claude, 29 December 2026, Milo part-246 and reply 514. Explicit native owners, results and callback ends.
@@ -22,6 +25,7 @@ test/runtime/closing.mojo	261	bf05de0caf285274acdcb7e0f40e89bda7e3a2b9c29e2a3f82
 test/runtime/frame.mojo	321	07f2df86ce221580b6bf0954871da74033b9002e3534199ba863ef8f59516787	Claude and Ada, 29 December 2026, part-222 and A-2874. Separate step input and owner at close.
 test/runtime/scope.mojo	52	154e144d55155c59d83de0879da8487b2ac797dd43703b74c3ff5f2cfc2f8a6e	Claude and Ada, 29 December 2026, A-2848 and A-2850. Scope joins on body and worker failure.
 test/runtime/subscription.mojo	74	652c665adefc5be63338ac6ce265088fc6c2ca139df25f1ebb2060d202c17f2a	Claude and Ada, 29 December 2026, part-213 and A-2866. First delivery, cancellation and late outcomes.
+test/runtime/text.mojo	71	4ed20952fe93c0c8247c32a79dc347a16ea3e48e59b78e4379ca456f32a930de	Claude and Ada, 29 December 2026, Milo part-285, replies 571 and 573, A-2961. Variadic String cases.
 test/runtime/walk.mojo	47	8682311a025ec2d1aa418d84606dfd399c65cd15ba2a2ac63f5eec69455123ea	Claude, 29 December 2026, Milo part-209 and reply 469. Executor, delivery and retirement cases.
 test/support/boundary/callbacks.mojo	119	4c31bcd48755be3c6c19eeec23634fbc665ac150bb82e69b13f66e99e51f354f	Claude, 29 December 2026, Milo part-241 and reply 506. Owned native callback delivery and the saved callback lifetime.
 test/support/boundary/operations.mojo	206	1e48ad7a1e873312f0e4e667c83a09730238689aa6bc698ad4b0632299024502	Claude, 29 December 2026, Milo part-241 and reply 506. Per-case accounting and the test native signatures.

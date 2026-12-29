@@ -211,13 +211,16 @@ function accessSpot(frame: mut<Frame>, source: Source, id: PlaceId, count: uint3
     const result = projection(frame, source, id, count);
     const test = result.valid;
     const op = source.code.body.row(frame.current).operation;
-    const spot = is<Borrow>(op) && op.place.same(id)
-        ? checkedAddress(frame.link, result.spot, source.body, frame.current, id)
-        : result.spot;
+    const spot =
+        is<Borrow>(op) && op.place.same(id)
+            ? checkedAddress(frame.link, result.spot, source.body, frame.current, id)
+            : result.spot;
     if (test === null) {
         return spot;
     }
-    const needsPlace = !access.owned() && !frame.link.gpu.registerRead(spot.type, access) &&
+    const needsPlace =
+        !access.owned() &&
+        !frame.link.gpu.registerRead(spot.type, access) &&
         !loanForm(source.program, spot.type, access.mutable()).same(loanValue);
     const value = needsPlace
         ? deviceLoan(frame, spot.type, spot.value, test, access.mutable())
