@@ -178,7 +178,28 @@ put its slot on the free list and transfer the value. An insertion can
 reuse that slot but always links the new row at the tail. Grow the
 buckets with the stored hashes. No payload has to move to close a gap.
 
-For clear, reset the index before the list releases detached entries. For set, stage the incoming owner and use the language replacement action which installs it even when the old end fails. For replace and remove transfer the old owner intact. Do not equate a nullable stored payload with a missing row. Do not require Clone of a map value. The private implementation must have the same coverage as part 18 including owners that can be dropped and values containing loans.
+Keep a Block<Link> beside the block of rows. Both have the same
+capacity. The first used links are initialized, including free slots.
+The next vacancy is the free head or used + 1. Allocate both replacement
+blocks before moving either prefix. Transfer all used links, and transfer
+only live rows. Walk their chain when there are holes.
+
+Check each supplied link against 1 through used for next, hash, chain,
+connect, row, change, assign and remove. For a row also reject a hole.
+Only append, unlink and clear maintain the live chain. Consequently the
+tail and each nonzero predecessor of a live row identify live slots with
+zero-based indices below used. The private last, rest and unlink path
+can use those indices directly without a fallible list access.
+
+For clear, reset the index before the rows release detached entries.
+Unlink each live tail before ending its value and then its key. After
+a failure finish the remaining tails through nested finally blocks as
+specified in LLD-language-inputs. The last release failure wins. Empty
+the link prefix, including holes, before reuse or block release. A Link
+contains only integers and has no cleanup. Leave head, tail, free and used
+at zero even on failure.
+
+For set, stage the incoming owner and use the language replacement action which installs it even when the old end fails. For replace and remove transfer the old owner intact. Do not equate a nullable stored payload with a missing row. Do not require Clone of a map value. The private implementation must have the same coverage as part 18 including owners that can be dropped and values containing loans.
 
 Test the index independently against a linear list. Include full-hash collisions between different keys, distinct hashes in one bucket, removal at the head and in the middle, reinsertion, repeated slot reuse, growth, reserve, mutable access and empty reuse. Separately test closure of the owning map with failing and successful owner releases. The closed trial does not establish the generic ownership contract.
 
@@ -1772,7 +1793,9 @@ spelling and a privileged version of a public operation play no role.
   one. Pass a plain job directly. Keep this choice in the compiler's
   adapter for the declared input effect.
   process/terminal.ts owns rawMode. Take one TerminalState per executor
-  with slot(executor, terminalState). Lend its value to updateRawMode
+  with slot(executor, () => terminalState()). The factory calls the
+  provider only for a new slot. The demand must identify an actual call.
+  Lend its value to updateRawMode
   for each read or change. Retirement of that state restores the terminal.
   Keep terminal queries independent. Provider files process/native.ts
   expose the factory and operation. The service retirement binding uses
@@ -1850,7 +1873,7 @@ ordinary function body and the imports used only there.
 | --- | --- |
 | `child_process/system.ts` forwards launch, signal and reap. | `child_process/system.rust.ts` combines the Rust provider’s PID, separate pipe files and exit monitor. Serialize status collection and signalling, reap an abandoned PID once, and expose the files before endpoint adoption for the service. |
 | `fs/source.ts` forwards watch creation and polling. | `fs/source.rust.ts` owns the notification file, subscriptions, paths and pending removals. The Rust provider returns individual inotify or kqueue events. Track reused identifiers, scan changed directories and translate events to relative names under the watch lock. |
-| `os/host.ts` forwards VM, CPU and interface samples. | `os/host.rust.ts` keeps one Mach host port per process for the Rust sampling calls. The Rust interface walker yields an address at a time. Assign one index to each interface name in that snapshot. |
+| `os/host.ts` calls the three matching `platform:os` functions for VM, CPU and interface samples. Rust supplies the result types but builds the samples in the Rust owner. | `os/host.rust.ts` keeps one Mach host port per process for the Rust sampling calls. The Rust interface walker yields an address at a time. Assign one index to each interface name in that snapshot. |
 | `process/host.ts` defines three functions. Each calls the matching operation in `platform:process` for mask access, signal subscription or release. Rust lacks those three exports. | `process/host.rust.ts` serializes process-wide mask changes and reads Linux status without changing the mask. The Rust provider exposes signal slots and raw files. Keep the slots alive across handler restoration and return a descriptor for the service or an endpoint for local callers. |
 | `collections/seed.ts` uses a fixed seed and scalar iteration during evaluation. | `collections/seed.rust.ts` obtains a process seed from the Rust host and delegates mixing to the shared block reader over UTF-8 bytes. Evaluation has no host randomness. |
 | `text/units.ts` walks scalar boundaries using UTF-16 source units in evaluation. | `text/units.rust.ts` re-exports native access, slicing and scalar construction and selects UTF-8 byte offsets because Rust strings use UTF-8. |
@@ -1871,7 +1894,9 @@ against the raw platform operations themselves. Record callback use,
 descriptor transfer, wait behavior and failure at that boundary. Pair
 registration and release on a mutable signal slot under the common lock.
 A directory sequence supplies its entries lazily, with errors during
-iteration. Use the generator's declared name as the supplier. Each
+iteration. Name its local import scanDirectory in the demand to distinguish
+it from the directory field. Use the generator's declared name as the
+supplier. Each
 operation needs a real call, including constructors and aliased imports.
 
 ### Package callers and supplier declarations
