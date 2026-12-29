@@ -31,6 +31,7 @@ export class Failures {
     body(number: uint32): boolean {
         design();
     }
+    /** [lld] For closed callables count only the selected owned captures and any explicit hook. */
     release(type: TypeId): boolean {
         design();
     }

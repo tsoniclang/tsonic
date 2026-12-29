@@ -100,8 +100,9 @@ export class Observations {
      * For read arguments follow the delivered loan back through widening to
      * the original observation. Check stability through the whole call,
      * including mutable inputs of that same call.
-     * A switch saves the subject in the exact destination of its acquisition
-     * write so all predicates see that one evaluation.
+     * A switch and a retaining type test save their subject in the exact
+     * destination of its acquisition write. Predicates and selected arm
+     * reads refer to the same evaluation.
      * Resolve activation at observation, deferred until the named child or
      * jointly at call handoff using the verified jointActivation proof. An
      * absent permission preserves the original grant and required saves.

@@ -16,6 +16,11 @@
  * For a coalescing choice with a projected result, save the left operand,
  * test its presence and project the chosen arm as a Conditional. A bare
  * coalescing choice uses Coalesce with one left operand and a fallback.
+ * When a present arm is possible and the place continues, the presence
+ * test takes its subject at Acquire. Save that exact operand once, with
+ * its existing access, and observe the saved place. The positive arm
+ * projects the saved binding through its checked payload. A statically
+ * absent subject has no positive place and keeps only its fallback.
  * Keep a quotation as OpenQuotation at its parameter position, without a
  * read of the proof temporary. Lower default array initialization to Fill
  * without child inputs. The same completion point owns its ArrayFill proof.

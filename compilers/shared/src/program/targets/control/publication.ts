@@ -59,6 +59,7 @@ import {
     Offer,
     Part,
     PatternCheck,
+    PatternDelivery,
     Producer,
     Protected,
     type Protocol,
@@ -280,7 +281,16 @@ function statement(exits: Departures, op: SourceStatement): ClosedStatement {
         return unpack(view, op);
     }
     if (is<PatternCheck<Child>>(op)) {
-        return new PatternCheck<Use>(view.use(op.limit), op.index, view.point(op.check));
+        const delivery = op.delivery;
+        const selected =
+            delivery === null
+                ? null
+                : new PatternDelivery(
+                      binding(view, delivery.staged),
+                      binding(view, delivery.binding),
+                      view.point(delivery.acquire),
+                  );
+        return new PatternCheck<Use>(view.use(op.limit), op.index, view.point(op.check), selected);
     }
     if (is<Store<Child>>(op)) {
         const old = op.condition;

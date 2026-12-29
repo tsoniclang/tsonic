@@ -705,11 +705,13 @@ export class PausePoints implements ImplicitlyCopyable {
 export class Suspension {
     /** [lld] Event owning the applicable outcomes, including closed. */
     readonly point: Point;
-    /** [lld] Selected immediate producer when proved. Scheduling and cancellation still apply. */
+    /** [lld] Selected immediate producer when proved. The target owns native delivery order. */
     readonly immediate: ImmediateProducer | null;
-    /** [lld] Whether immediate completion must still take a scheduling turn. */
-    readonly turnRequired: boolean;
-    /** [lld] Whether this pause permits a cancellation opportunity. */
+    /** [lld]
+     * Whether this operation may be closed while pending. Keep its close
+     * path and live state even if it can complete immediately. This fact
+     * imposes no delay on a ready result.
+     */
     readonly cancellable: boolean;
     /** [lld] Position reached on immediate readiness. */
     readonly ready: Point;
@@ -723,7 +725,6 @@ export class Suspension {
     constructor(
         points: PausePoints,
         immediate: ImmediateProducer | null,
-        turnRequired: boolean,
         cancellable: boolean,
         cases: owned<List<Resumption>>,
     ) {

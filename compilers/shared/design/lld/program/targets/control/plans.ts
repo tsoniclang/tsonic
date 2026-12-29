@@ -29,6 +29,9 @@ import type { CleanupPlan } from "./projection.js";
  * Bind equal suffixes once within the scope. Require equal live parts,
  * ownership, sites, snapshots, changes, normal and failed successors and
  * surviving context. Keep distinct incoming reasons and payloads as data.
+ * Mark a declaration completion as the start of an active interval only
+ * when the binding has that unique initialization and remains owned until
+ * its scope ends. A move, replacement or partial departure forbids the mark.
  * Prove Ordered while binding the work and again after projection, using the same rule.
  */
 export function bindPlan(exits: Departures, bindingCount: uint32): CleanupPlan | null {

@@ -1,4 +1,6 @@
 /** [lld]
+ * Keep both binding identities and the exact acquisition of a checked
+ * pattern delivery together with the check across selection.
  * Owns: Which named children and binding declarations survive the decisions of active, before assigning new ids
  * Excludes: Answering a test, traversing syntax, proving a path or closing a type
  *
