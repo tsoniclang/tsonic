@@ -824,11 +824,16 @@ function fixedMember(whole: Whole, bindings: Bindings, head: ExternalHead, types
     return true;
 }
 
-function operationEffects(whole: Whole, ends: boolean | null, link: ForeignLink | null): OperationRule {
+function operationEffects(
+    whole: Whole,
+    ends: boolean | null,
+    link: ForeignLink | null,
+    direct: boolean,
+): OperationRule {
     const unsupported: string | null =
         whole.thread !== null
             ? "a function that belongs to the thread of an input is not supported yet"
-            : whole.independent === null
+            : whole.independent === null && !direct
               ? "the native declaration does not state a calling thread"
               : null;
     // Project a premise for the call only. The reader's evidence stays
@@ -977,7 +982,9 @@ function statedOf(bindings: Bindings, head: ExternalHead, types: Types, reports:
     if (!valid || places === null) {
         return null;
     }
-    const effects = operationEffects(whole, ends, link);
+    const direct =
+        item.place.start !== null && syntax.items.directFile(syntax.fileOf(node).parsed.unit().id().position);
+    const effects = operationEffects(whole, ends, link, direct);
     const key = whole.runtime;
     if (key !== null) {
         const shape = new RuntimeSignature(key, head.declaration, signature, result, arity);

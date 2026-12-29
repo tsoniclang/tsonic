@@ -132,15 +132,33 @@ public sealed class Lock : Owner
         }
     }
 
-    public bool enter()
+    public Grant enter()
     {
-        if (gate.IsHeldByCurrentThread) return false;
+        if (gate.IsHeldByCurrentThread) throw new InvalidOperationException("The lock is already held");
+        var grant = new Grant(this);
         gate.Enter();
-        return true;
+        return grant;
     }
 
-    public void leave() => gate.Exit();
+    internal void Suspend() => gate.Exit();
+    internal void Resume() => gate.Enter();
     public override void Dispose() { }
+}
+
+public sealed class Grant : Owner
+{
+    private Lock? owner;
+    internal Grant(Lock owner) => this.owner = owner;
+    internal Lock Held => owner ?? throw new ObjectDisposedException(nameof(Grant));
+
+    public void leave()
+    {
+        if (owner is null) return;
+        owner.Suspend();
+        owner = null;
+    }
+
+    public override void Dispose() => leave();
 }
 
 // Enrollment and notification share a monitor independent of the grant.
@@ -151,8 +169,9 @@ public sealed class WaitSet : Owner
 
     private long bound;
 
-    public bool wait(Lock @lock)
+    public bool wait(ref Grant grant)
     {
+        Lock @lock = grant.Held;
         bool released = false;
         try
         {
@@ -160,7 +179,7 @@ public sealed class WaitSet : Owner
             {
                 if (bound == 0) bound = @lock.Identify();
                 else if (bound != @lock.Identity) return false;
-                @lock.leave();
+                @lock.Suspend();
                 released = true;
                 System.Threading.Monitor.Wait(queue);
                 return true;
@@ -168,7 +187,7 @@ public sealed class WaitSet : Owner
         }
         finally
         {
-            if (released) @lock.enter();
+            if (released) @lock.Resume();
         }
     }
 

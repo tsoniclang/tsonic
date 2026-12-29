@@ -25,28 +25,29 @@ export function statFile(fd: int32): int64[8] {
 }
 
 export function readSome(fd: int32, data: mut<Slice<uint8>>): uint32 | null {
-    return receive(fd, data, null, true);
+    return receive(fd, data, null);
 }
 
 export function writeSome(fd: int32, data: Slice<uint8>): uint32 | null {
-    return send(fd, data, null, true);
+    return send(fd, data, null);
 }
 
 export function readAt(fd: int32, data: mut<Slice<uint8>>, position: int64): uint32 | null {
-    return receive(fd, data, position, true);
+    return receive(fd, data, position);
 }
 
 export function writeAt(fd: int32, data: Slice<uint8>, position: int64): uint32 | null {
-    return send(fd, data, position, true);
-}
-
-function numberOf(fd: int32): int32 {
-    return fd;
+    return send(fd, data, position);
 }
 
 export function waitReady(fds: Slice<int32>, writing: Slice<boolean>, milliseconds: int32): uint32[] {
     if (fds.len() === 0 || writing.len() !== fds.len()) {
         throw new Error("Invalid poll set");
     }
-    return wait(fds, numberOf, writing, milliseconds);
+    for (const fd of fds) {
+        if (fd < 0) {
+            throw new Error("Invalid descriptor");
+        }
+    }
+    return wait(fds, writing, milliseconds);
 }

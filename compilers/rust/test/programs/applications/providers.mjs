@@ -39,7 +39,8 @@ export function platformFunctions(project, options, request, source) {
 
 function threads(project, options) {
     const members = {
-        Lock: ["constructor", "enter", "leave"],
+        Lock: ["constructor", "enter"],
+        Grant: ["leave"],
         WaitSet: ["constructor", "wait", "notifyOne", "notifyAll"],
         Handle: ["join"],
     };
@@ -55,19 +56,13 @@ function threads(project, options) {
             api.declareBinding(project, key, owner, name, constructor ? "constructor" : "method", Number(input));
             api.linkFunction(options, key, path + "::" + (constructor ? "new" : name));
             if (!constructor) {
-                api.linkValue(options, name === "join" ? "direct" : "&");
+                api.linkValue(options, name === "join" ? "direct" : name === "leave" ? "&mut" : "&");
             }
             if (input) {
-                api.linkValue(options, "&");
+                api.linkValue(options, "&mut");
             }
             api.linkValue(options, "direct");
-            api.linkNeeds(
-                options,
-                name === "join" ? "failure" : "none",
-                null,
-                null,
-                input || name === "leave" ? "unsafe" : "safe",
-            );
+            api.linkNeeds(options, name === "join" || name === "enter" ? "failure" : "none", null, null, "safe");
         }
     }
     for (const name of ["start", "submit"]) {

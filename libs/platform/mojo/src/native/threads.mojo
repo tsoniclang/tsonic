@@ -232,7 +232,7 @@ def _bind_identity(ref number: Atomic[UInt64]) raises Failure -> UInt64:
     raise Failure("No mutex identities left", "")
 
 
-struct Lock(Movable):
+struct _LockState(Movable):
     var _gate: Gate
     var _identity: Atomic[UInt64]
 
@@ -251,6 +251,36 @@ struct Lock(Movable):
         self._gate.leave()
 
 
+struct Lock(Movable):
+    var _state: ArcPointer[_LockState]
+
+    def __init__(out self):
+        self._state = ArcPointer(_LockState())
+
+    def enter(ref self) raises Failure -> Grant:
+        if not self._state[].enter():
+            raise Failure("The lock is already held", "")
+        return Grant(self._state.copy())
+
+
+struct Grant(Movable):
+    var _state: ArcPointer[_LockState]
+    var _held: Bool
+
+    def __init__(out self, var state: ArcPointer[_LockState]):
+        self._state = state^
+        self._held = True
+
+    def leave(mut self):
+        if self._held:
+            self._state[].leave()
+            self._held = False
+
+    def __deinit__(deinit self):
+        if self._held:
+            self._state[].leave()
+
+
 struct WaitSet(Movable):
     var _lock: SleepingLock
     var _changed: Signal
@@ -261,9 +291,10 @@ struct WaitSet(Movable):
         self._changed = Signal()
         self._identity = Atomic[UInt64](0)
 
-    def wait(ref self, ref lock: Lock) raises Failure -> Bool:
+    def wait(ref self, mut grant: Grant) raises Failure -> Bool:
+        ref lock = grant._state[]
         var thread = external_call["pthread_self", UInt64]()
-        if not lock._gate.held(thread):
+        if not grant._held or not lock._gate.held(thread):
             raise Failure("The caller does not hold the lock", "")
         var number = _bind_identity(lock._identity)
         # Notifications take this same lock until pthread_cond_wait enrolls us.

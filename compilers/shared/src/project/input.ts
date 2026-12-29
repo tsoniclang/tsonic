@@ -19,13 +19,13 @@ import {
 import { InputIssue } from "../diagnostics/input.js";
 import type { Reports } from "../diagnostics/reports.js";
 import { Address, ModulePaths } from "../names/modules/paths.js";
-import { validEnding, validMapping } from "../names/modules/relative.js";
+import { relative, validEnding, validMapping } from "../names/modules/relative.js";
 import { identifierText } from "../syntax/tokens/scan.js";
 import { byteLength, SourceText } from "../platform/text.js";
 import { isLeft, leftValue, rightValue } from "../platform/choice.js";
 import { type borrow, isUint32, move, type mut, type owned, type uint32 } from "../platform/core.js";
 import { byteWidth, holdBytes } from "../platform/input.js";
-import { appendRow, createList, popRow, rowAt, rowCount, type List } from "../platform/list.js";
+import { appendRow, createList, editRow, popRow, rowAt, rowCount, type List } from "../platform/list.js";
 import { validLabel } from "../platform/strings.js";
 import { decodeSource } from "../platform/utf8.js";
 import { Catalog, type Route } from "../source/catalog.js";
@@ -554,6 +554,9 @@ export class Admitted {
             // The catalog contains all files before the described modules, even if discovery took a file.
             if (boundary !== null && position >= boundary && destination.position < rowCount(input.inputs)) {
                 return this.refused(InputIssue.late("mapping", key), problems);
+            }
+            if (destination.position >= rowCount(input.inputs) && rowCount(this.items) !== 0) {
+                editRow(this.items, 0).importedThrough(destination.position, relative(route.specifier));
             }
             const address = this.paths.address(new Address(route.owner, route.specifier, true));
             if (this.routes.insert(address.position, destination.position, position) !== null) {

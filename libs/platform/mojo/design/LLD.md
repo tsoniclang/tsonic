@@ -426,7 +426,7 @@ in registration order supplies the single group cleanup failure. It
 replaces a pending body failure. Without one, resume the body exit.
 
 A Lock holds the platform gate inline. Test the calling thread for
-reentry and return false on a second entry. Release wakes only a
+reentry before returning a Grant tied to the outer lock. Fail on a second entry. Release wakes only a
 registered waiter. No uncontended operation needs a system call.
 The identity word starts at zero. On first wait use the process
 counter and compare and exchange to install a permanent nonzero number.
