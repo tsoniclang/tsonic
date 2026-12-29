@@ -223,6 +223,10 @@ export class Observations {
      * preserves its acquisition for later reads. For a cursor traversal the
      * same acquisition rule saves the iterator result in the binding
      * borrowed by each advance, separately from its iterable backing.
+     * At each cursor request, save the owned result of next in the
+     * destination of the request write. This is the supplier for cleanup
+     * of the optional result after moving out its present arm. A borrowed
+     * result needs a save only if held across suspension.
      * Name the acquired source in Use.save for every owned traversal,
      * including a fresh producer, an owned list and a binding reused
      * directly. Preserve an already held owner in place without a
