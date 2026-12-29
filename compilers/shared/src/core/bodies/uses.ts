@@ -63,6 +63,7 @@ import {
     Projection,
     AppendRange,
     Call as InvokeValue,
+    Wait,
     Construct,
     type ExpressionKind,
     Initializer,
@@ -282,6 +283,7 @@ class PhaseUses {
 
 class InputUse {
     parent: Occurrence | null;
+    edge: Child | null;
     readonly observation: Point;
     uses: IdList<Use>;
     place: PlaceId | null;
@@ -289,6 +291,7 @@ class InputUse {
 
     constructor(node: ExpressionRef, site: Site) {
         this.parent = null;
+        this.edge = null;
         this.uses = new IdList<Use>();
         this.place = null;
         this.joined = false;
@@ -450,6 +453,7 @@ class PhaseIndex {
                 return false;
             }
             editRow(this.inputs, id.position).parent = owner;
+            editRow(this.inputs, id.position).edge = edge;
             appendRow(editRow(this.phases, phase).children, edge);
         }
         return true;
@@ -605,7 +609,18 @@ class PhaseIndex {
             if (is<InvokeValue<Child, Target>>(kind) && !handoff(node, row.site, kind, children)) {
                 return false;
             }
-            const invoke = is<InvokeValue<Child, Target>>(kind) ? kind.invoke : null;
+            let invoke: Point | null = is<InvokeValue<Child, Target>>(kind) ? kind.invoke : null;
+            if (is<Wait<Child, Pause>>(kind)) {
+                const suspend = kind.waiting.suspend;
+                if (
+                    !sameNode(suspend.node, node) ||
+                    !sameNode(kind.task.take.node, node) ||
+                    kind.task.take.phase >= suspend.phase
+                ) {
+                    return false;
+                }
+                invoke = suspend;
+            }
             if (!this.attach(tree, node, children, invoke)) {
                 return false;
             }
@@ -996,6 +1011,14 @@ export class PointUses {
             throw new Error("Missing body operand owner");
         }
         return parent;
+    }
+
+    edge(child: ExpressionRef): Child {
+        const edge = this.table.input(child).edge;
+        if (edge === null) {
+            throw new Error("Missing body operand edge");
+        }
+        return edge;
     }
 
     count(point: Point): uint32 {
