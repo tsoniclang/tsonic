@@ -40,8 +40,11 @@ export function checked(owner: BodyStamp, id: Occurrence | BindingRef | ScopeRef
 
 /** [lld] One reached group of labels. A null destination requires a fresh impossible empty sequence. */
 export class Labels {
+    /** [lld] Reached tests in evaluation order. An empty list denotes the final default. */
     readonly keys: List<Child>;
+    /** [lld] Test reached only after a key matches. Null when the match suffices. */
     readonly guard: Child | null;
+    /** [lld] Original live destination. Null when only the label effects remain. */
     readonly body: StatementRef | null;
 
     constructor(keys: owned<List<Child>>, guard: Child | null, body: StatementRef | null) {
@@ -51,7 +54,9 @@ export class Labels {
 
 /** [lld] Retained arms and the one shared miss, computed once from the original decision points. */
 export class Cases {
+    /** [lld] Surviving label groups, including effectful failures, in source order. */
     readonly arms: List<Labels>;
+    /** [lld] Destination after all tests fail, shared with the default when present. */
     readonly miss: StatementRef | null;
 
     constructor(arms: owned<List<Labels>>, miss: StatementRef | null) {
