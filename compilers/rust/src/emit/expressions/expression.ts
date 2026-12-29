@@ -399,8 +399,17 @@ function writeShortCircuit(
 
 function writeCoalesce(frame: mut<Frame>, page: Source, id: ExpressionRef, node: Coalesce<Use>): ExpressionId | null {
     const test = operand(frame, page, node.left);
+    const acquire = node.acquire;
+    frame.begin();
+    if (acquire !== null) {
+        proceed(frame, page, acquire);
+    }
+    const present = frame.end();
     const fallback = arm(frame, page, node.fallback);
     let choice = new IfValue(test, null, fallback);
+    if (present.count !== 0) {
+        choice.present = present;
+    }
     choice.keepOption = page.body.expression(node.left.expression).type.same(page.body.expression(id).type);
     return frame.expression(choice);
 }

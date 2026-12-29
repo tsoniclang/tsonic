@@ -355,3 +355,38 @@ fn main() {
 `,
     );
 });
+
+test("a present or fallback Mark is acquired and ended exactly once", async () => {
+    const cases = [];
+    for (const nested of [false, true]) {
+        const fallback = nested ? "maybe(!on) ?? new Mark(6)" : "new Mark(6)";
+        const content = {
+            library: true,
+            boundary: true,
+            ambient: { app: ["lang:all"] },
+            accepted: ["run"],
+            source: [
+                'import { record, notes } from "./boundary";',
+                "class Mark {",
+                "    n: int32;",
+                "    constructor(n: int32) { this.n = n; }",
+                "    @drop end(this: mut<Mark>): void { record(this.n); }",
+                "}",
+                "function maybe(on: boolean): Mark | null { return on ? new Mark(3) : null; }",
+                "function useMark(on: boolean): void {",
+                "    const got: Mark = maybe(on) ?? " + fallback + ";",
+                "    record(got.n + 10);",
+                "}",
+                "export function run(on: boolean): int32[] { useMark(on); return notes(); }",
+            ],
+            calls: [
+                { call: "run", with: [true], gives: [13, 3] },
+                { call: "run", with: [false], gives: nested ? [13, 3] : [16, 6] },
+            ],
+        };
+        cases.push({ name: nested ? "rust/coalesce:nested" : "rust/coalesce:plain", content });
+    }
+    const { ran, wrong } = await runCalls(engine(), cases, { runAll });
+    assert.deepEqual(wrong, []);
+    assert.equal(ran, cases.length);
+});

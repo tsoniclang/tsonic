@@ -18,7 +18,7 @@ export function compileReading(number, variant) {
     linkFrame(assembly.program, options, true);
     for (const site of api.externals(assembly.program)) {
         if (site.instance === "app" && site.name === "later") {
-            const target = variant === "turn" ? "crate::provider::later" : "crate::paused::later";
+            const target = variant === "turn" ? "crate::case_driver::later" : "crate::paused::later";
             api.linkFunction(options, site.id, target);
             api.linkValue(options, "direct");
             api.linkNeeds(options, "none", "failure", null, "safe");

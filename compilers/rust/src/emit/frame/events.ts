@@ -1,6 +1,6 @@
 import { Error, is, type borrow, type uint32 } from "@platform/core";
 import { rowAt } from "@platform/list";
-import { StatementRef, type Point } from "@core/bodies/structure";
+import { samePoint, StatementRef, type Point } from "@core/bodies/structure";
 import { Sequence, type StatementKind } from "@core/bodies/statements";
 import type { SelectedBody } from "@program/targets/control/bodies";
 import {
@@ -9,7 +9,6 @@ import {
     type ItemDelivery,
     Outcomes,
     type Resumption,
-    samePoint,
     type Suspension,
     type Use,
 } from "@program/targets/control/events";
@@ -31,7 +30,7 @@ export function contextIndex(body: SelectedBody, event: Event, active: FinalizeA
     if (!is<Sequence>(node)) {
         throw new Error("Expected a selected sequence entry");
     }
-    const entry = active === null ? 0 : active.context;
+    const entry: uint32 = active === null ? 0 : active.context;
     if (samePoint(event.point, node.enter)) {
         return entry;
     }

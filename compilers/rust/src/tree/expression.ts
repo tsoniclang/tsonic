@@ -730,11 +730,13 @@ export class TailValue implements ImplicitlyCopyable {
 
 export class IfValue implements ImplicitlyCopyable {
     keepOption: boolean;
+    present: Block | null;
     readonly test: Id<Expression>;
     readonly yes: Id<Expression> | null;
     readonly no: Id<Expression>;
     constructor(test: Id<Expression>, yes: Id<Expression> | null, no: Id<Expression>) {
         this.keepOption = false;
+        this.present = null;
         this.test = test;
         this.yes = yes;
         this.no = no;

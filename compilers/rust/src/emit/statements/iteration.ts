@@ -89,7 +89,7 @@ export function request(
         return null;
     }
     const access = loop.deliver.access;
-    const index = is<Elements | Scalars>(kind) ? kind.index : null;
+    const index = is<Elements>(kind) ? kind.index : is<Scalars>(kind) ? kind.index : null;
     const scalar = is<Scalars>(kind);
     const changing = !scalar && !loop.deliver.sourceUnchanged;
     const binding = page.body.binding(loop.item);

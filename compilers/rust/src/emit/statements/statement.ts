@@ -1,5 +1,5 @@
 import { Literal as NativeLiteral } from "../../tree/literal.js";
-import { samePoint } from "@program/targets/control/events";
+import { samePoint } from "@core/bodies/structure";
 import { opShiftRightUnsigned } from "@syntax/tokens/operators";
 import { logicalRight } from "../values/number.js";
 import { proceed, continues } from "../statements/exits.js";
@@ -47,6 +47,7 @@ import {
     MatchArm,
     Handled,
     Finalized,
+    Resume,
     Cases,
     Group,
     Decompose,
@@ -71,7 +72,7 @@ import { placeText } from "../frame/link.js";
 import { writeUse, writeExpression, operand } from "../expressions/expression.js";
 import { assembleReceiver } from "../expressions/construction.js";
 import { arithmetic, checked } from "../values/number.js";
-import { enterRegion } from "../cleanup/entries.js";
+import { enterCleanup, enterRegion } from "../cleanup/entries.js";
 import { suspend, terminalAwait } from "../suspension/resume.js";
 import { save } from "../expressions/places.js";
 import { replace } from "./stores.js";
@@ -104,7 +105,7 @@ import {
     Offer,
 } from "@core/bodies/statements";
 import { StatementRef } from "@core/bodies/structure";
-import type { mut } from "@platform/core";
+import type { ImplicitlyCopyable, mut } from "@platform/core";
 import type { ItemDelivery, Suspension, Use } from "@program/targets/control/events";
 import type { Frame } from "../frame/frame.js";
 
@@ -514,8 +515,13 @@ function writeProtected(frame: mut<Frame>, page: Source, id: StatementRef, node:
         point(frame, page, node.after);
         return;
     }
+    const finish = finalizerExit(page, finalizer);
+    const split = finish.resumesWaiting && rowCount(page.cleanup.nativeGroups(finish)) > 1;
     const native =
-        resumesWaiting(page, finalizer) && !is<ConstructorBody | Task | SequenceBody | AsyncSequence>(page.body.form);
+        finish.resumesWaiting &&
+        !split &&
+        !node.leavesFinalizer &&
+        !is<ConstructorBody | Task | SequenceBody | AsyncSequence>(page.body.form);
     if (native && caughtReturn(frame, page, node, finalizer)) {
         return;
     }
@@ -523,16 +529,18 @@ function writeProtected(frame: mut<Frame>, page: Source, id: StatementRef, node:
     frame.begin();
     protectedBody(frame, page, node);
     const body = frame.end();
-    const cleanup = block(frame, page, finalizer);
-    let forward = native && !node.leavesFinalizer && page.body.signature.fails;
-    let present = false;
+    const limit = rowCount(frame.routes);
+    let forward = native && page.body.signature.fails;
+    let active: FinalizeAt | null = null;
     let carries = false;
-    for (let i: uint32 = start; i < rowCount(frame.routes); i += 1) {
+    for (let i: uint32 = start; i < limit; i += 1) {
         const route = rowAt(frame.routes, i);
         if (route.entry.body.position !== finalizer.position) {
             continue;
         }
-        present = true;
+        if (active === null) {
+            active = route.entry;
+        }
         if (route.resume.payload !== null) {
             carries = true;
         }
@@ -541,34 +549,74 @@ function writeProtected(frame: mut<Frame>, page: Source, id: StatementRef, node:
             forward = false;
         }
     }
-    if (!present) {
+    if (active === null) {
         frame.statement(new Group(body));
-        frame.statement(new Group(cleanup));
-    } else {
-        let wrapped = new Finalized(finalizer.position, body, cleanup, carries);
-        wrapped.forward = forward;
-        frame.statement(wrapped);
-        if (!completes(frame, page, finalizer)) {
-            return;
-        }
-        if (!forward) {
-            let routes = new IdList<Statement>();
-            for (let i: uint32 = start; i < rowCount(frame.routes); i += 1) {
-                const route = rowAt(frame.routes, i);
-                if (route.entry.body.position === finalizer.position) {
-                    routes.append(frame.tree.addStatement(route.resume, false));
-                }
+        point(frame, page, node.after);
+        return;
+    }
+    const outer = frame.context;
+    frame.context = active;
+    const cleanup = block(frame, page, finalizer);
+    const resume = completes(frame, page, finalizer);
+    frame.context = outer;
+    let wrapped = new Finalized(finalizer.position, body, cleanup, carries);
+    wrapped.forward = forward;
+    frame.statement(wrapped);
+    if (!resume) {
+        return;
+    }
+    if (!forward) {
+        let routes = new IdList<Statement>();
+        for (let i: uint32 = start; i < limit; i += 1) {
+            const route = rowAt(frame.routes, i);
+            const entry = route.entry;
+            if (entry.body.position !== finalizer.position) {
+                continue;
             }
-            const arms = frame.tree.block(routes);
-            frame.statement(new Cases(finalizer.position, arms));
+            const arm = route.resume;
+            if (split) {
+                frame.context = entry;
+                frame.begin();
+                residual(frame, page, finish);
+                frame.context = outer;
+                frame.statement(new Group(arm.body));
+                const tail = frame.end();
+                routes.append(frame.tree.addStatement(new Resume(arm.number, tail, arm.error, arm.payload), false));
+            } else {
+                routes.append(frame.tree.addStatement(arm, false));
+            }
         }
+        const arms = frame.tree.block(routes);
+        frame.statement(new Cases(finalizer.position, arms));
     }
     point(frame, page, node.after);
 }
 
-function resumesWaiting(page: Source, finalizer: StatementRef): boolean {
+function finalizerExit(page: Source, finalizer: StatementRef): borrow<SharedEvent, page> {
     const node: borrow<StatementKind<Use, Suspension, ItemDelivery>> = page.body.statement(finalizer).kind;
-    return is<Sequence>(node) && eventAt(page.body, node.fallthrough).resumesWaiting;
+    if (!is<Sequence>(node)) {
+        throw new Error("Expected a selected finalizer sequence");
+    }
+    return eventAt(page.body, node.fallthrough);
+}
+
+// The labelled block already owns the continuation. Run only the work that
+// remains on the checked completion, never the continuation a second time.
+function residual(frame: mut<Frame>, page: Source, event: SharedEvent): void {
+    const outcome: borrow<Outcome | null> = outcomesAt(page.body, event, frame.context).completed;
+    if (is<Path>(outcome)) {
+        enterCleanup(frame, page, outcome.transfer, null);
+    }
+}
+
+class FinalizedReturn implements ImplicitlyCopyable {
+    readonly site: StatementRef;
+    readonly entry: FinalizeAt;
+
+    constructor(site: StatementRef, entry: FinalizeAt) {
+        this.site = site;
+        this.entry = entry;
+    }
 }
 
 // The two return sites may use a single Rust value only when they have
@@ -578,7 +626,7 @@ function throughFinalizer(
     page: Source,
     body: StatementRef,
     finalizer: StatementRef,
-): StatementRef | null {
+): FinalizedReturn | null {
     const sequence: borrow<StatementKind<Use, Suspension, ItemDelivery>> = page.body.statement(body).kind;
     if (
         !is<Sequence>(sequence) ||
@@ -627,7 +675,7 @@ function throughFinalizer(
                 is<Finish>(rowAt(exit.continuation, 0)) &&
                 unchanged(page, exit)
             ) {
-                return site;
+                return new FinalizedReturn(site, arrival);
             }
             return null;
         }
@@ -645,8 +693,8 @@ function caughtReturn(frame: mut<Frame>, page: Source, node: Protected, finalize
     if (first === null || second === null) {
         return false;
     }
-    const tried: borrow<StatementKind<Use, Suspension, ItemDelivery>> = page.body.statement(first).kind;
-    const caught: borrow<StatementKind<Use, Suspension, ItemDelivery>> = page.body.statement(second).kind;
+    const tried: borrow<StatementKind<Use, Suspension, ItemDelivery>> = page.body.statement(first.site).kind;
+    const caught: borrow<StatementKind<Use, Suspension, ItemDelivery>> = page.body.statement(second.site).kind;
     if (!is<ReturnValue<Use>>(tried) || !is<ReturnValue<Use>>(caught)) {
         return false;
     }
@@ -701,7 +749,10 @@ function caughtReturn(frame: mut<Frame>, page: Source, node: Protected, finalize
     const binding = error === null ? null : frame.name(error);
     const saved = frame.fresh();
     frame.statement(new CaughtValue(saved, attempted, binding, result));
+    const outer = frame.context;
+    frame.context = first.entry;
     writeStatement(frame, page, finalizer);
+    frame.context = outer;
     const returned = frame.tree.read(saved);
     frame.statement(new NativeReturn(returned, page.body.signature.fails, false));
     return true;
@@ -771,6 +822,9 @@ function point(frame: mut<Frame>, page: Source, at: Point): void {
         return;
     }
     if (event.resumesWaiting) {
+        if (rowCount(page.cleanup.nativeGroups(event)) === 1) {
+            residual(frame, page, event);
+        }
         return;
     }
     const answers = outcomesAt(page.body, event, frame.context);

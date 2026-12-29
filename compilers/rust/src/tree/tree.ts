@@ -41,13 +41,11 @@ import {
     End,
     Cases,
     Assign,
-    CatchError,
     Decompose,
     Handled,
     Jump,
     Pair,
     localJump,
-    type Pause,
     repeatLoop,
     Resume,
     type MatchArm,
@@ -168,7 +166,8 @@ export class Tree {
             if (is<Variable>(place)) {
                 const name = place.name;
                 const target = this.bindings.at(name);
-                if (target.local !== null || target.wanted === "part") {
+                const wanted = target.wanted;
+                if (target.local !== null || (wanted !== null && wanted === "part")) {
                     this.writeBinding(name, loop);
                 }
             }
@@ -300,7 +299,6 @@ export class Tree {
         this.usage = new Usage();
         this.activeArm = null;
         this.joint = new PairIndex();
-        this.labels = new PairIndex();
         this.patterns = new PairIndex();
         this.nested = new Uint32Vector(0xffff_ffff);
         this.placeWrites = new Uint32Vector(0xffff_ffff);
@@ -336,22 +334,6 @@ export class Tree {
         this.tags = new Rows<VariantPath>();
     }
 
-    // Catch bindings are unique in this module. Waiting numbers are local to a body.
-    private labels: PairIndex;
-
-    caught(error: Id<Binding>): boolean {
-        return this.labels.lookup(0, error.position) !== null;
-    }
-
-    pause(this: mut<Tree>, body: uint32, row: Pause): Id<Statement> {
-        this.labels.insert(body + 1, row.number, 1);
-        return this.statements.add(row);
-    }
-
-    saved(body: uint32, number: uint32): boolean {
-        return this.labels.lookup(body + 1, number) !== null;
-    }
-
     addStatement(this: mut<Tree>, statement: Statement, loop: boolean): Id<Statement> {
         this.destinationsOf(statement, loop);
         if (is<PushItem | Grow>(statement)) {
@@ -362,9 +344,6 @@ export class Tree {
         }
         if (is<Request>(statement)) {
             this.markWrite(statement.source);
-        }
-        if (is<CatchError>(statement)) {
-            this.labels.insert(0, statement.target.position, 1);
         }
         return this.statements.add(statement);
     }
