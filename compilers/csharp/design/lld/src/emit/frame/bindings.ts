@@ -66,7 +66,7 @@ function memberKey(row: Routine, receiver: uint32): string {
     design();
 }
 
-/** [lld] Reserve a local function for a directCallOnly initializer whose captures can use the original C# locals. Retain all other callable storage. */
+/** [lld] Reserve a local function for a directCallOnly initializer whose captures can use the original C# locals. Retain all other callable storage. Use the environment form if a nested capture needs a stored loan. A local function cannot expose the address of a stack capture to an inner environment. */
 function reserveLocal(body: SelectedBody, layout: mut<Layout>, row: Routine, id: BindingRef): uint32 | null {
     design();
 }

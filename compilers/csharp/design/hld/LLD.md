@@ -223,8 +223,10 @@ location, with the published changes at their original points.
 `tree/catalog` owns the native feature set produced during construction.
 Only `runtime/files` maps that set to support files. This keeps emission
 and layout independent of runtime packaging. A projection used as a
-writable or returned loan consults `layout/loan.lend` at the use and
-keeps the declaring home's address. The public ownership decision reads
+writable or returned loan keeps the declaring home's address. The
+formal passing mode and physical representation determine the argument
+prefix. A read of an interior-mutable record takes `ref` even if the
+owner needs no persistent address. The public ownership decision reads
 `TypeContents` directly, including transitive hidden fields and hooks.
 An invocation carries only its selected method, slot, arguments and
 native calling convention. It has no verifier operation number.

@@ -1,6 +1,5 @@
 import type { BindingRef } from "@core/bodies/structure";
-import type { Binding, SelectedBody } from "@program/targets/control/bodies";
-import type { Use } from "@program/targets/control/events";
+import type { SelectedBody } from "@program/targets/control/bodies";
 import { design } from "../../design.js";
 import type { ResultBinding } from "@types/rows/origins";
 import type { Program } from "@program/rows/program";
@@ -20,11 +19,6 @@ export function carried(program: Program, type: TypeId, read: boolean): boolean 
 }
 
 export function resultType(type: Type, read: boolean, ownedResult: boolean, native: boolean): Type {
-    design();
-}
-
-/** [lld] Choose in or ref from the exact use and binding storage, preserving identity. */
-export function lend(use: Use, binding: Binding): boolean {
     design();
 }
 

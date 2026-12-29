@@ -10,7 +10,7 @@ export function emitTypes(program: Program, layout: Layout, used: mut<Runtime>):
     design();
 }
 
-/** [lld] Determine the physical field once for declaration, construction and projection, including managed locations and read descriptors. */
+/** [lld] Determine the physical field once for declaration, construction and projection, including managed locations and read descriptors. A borrowed scalar field also needs the descriptor for its original location. A record reconstruction can carry that same loan beyond replacement of the old record. */
 export function fieldStorage(layout: Layout, field: Field): Type {
     design();
 }

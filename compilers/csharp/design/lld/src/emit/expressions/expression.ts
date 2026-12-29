@@ -47,7 +47,7 @@ export function writeRead(frame: mut<Frame>, source: Source, id: ExpressionRef, 
     design();
 }
 
-/** [lld] Evaluate base and selector once. Project the actual field, shared member, active arm, saved element or dereferenced loan. Apply Projection.acquire once after selection succeeds, separate from base and selector acquisition. Preserve the physical loan of the base through a ThroughLoan projection. The consuming use chooses between forwarding that descriptor and accessing its Value. This keeps a retained field from becoming a loan of a loan. For an Element, handle the failure at its bounds even for an acknowledged or proven access where the CLR writer emits no bounds branch. Do not measure the receiver when the projected policy omits the check. */
+/** [lld] Evaluate base and selector once. Project the actual field, shared member, active arm, saved element or dereferenced loan. Apply Projection.acquire once after selection succeeds, separate from base and selector acquisition. Preserve the physical loan of the base through a ThroughLoan projection. The consuming use chooses between forwarding that descriptor and accessing its Value. This keeps a retained field from becoming a loan of a loan. For an Element, handle the failure at its bounds even for an acknowledged or proven access where the CLR writer emits no bounds branch. Do not measure the receiver when the projected policy omits the check. A record spread may project a field into a wider union. Apply that conversion from the declared field type to the selected expression type before saving the projection. Keep a stored field descriptor until the selected dereference. */
 export function writeProjection(
     frame: mut<Frame>,
     source: Source,
@@ -166,7 +166,7 @@ export function writeInto(frame: mut<Frame>, source: Source, use: Use, target: T
     design();
 }
 
-/** [lld] Evaluate the argument at its source position and use the selected parameter representation. For a known callable selected as a direct lexical function, read the actual selected formal just as for an instance. Pass a stored address if the closure body requires one. Indirect function values keep the ordinary delegate ABI. */
+/** [lld] Evaluate the argument at its source position and use the selected parameter representation. For a known callable selected as a direct lexical function, read the actual selected formal just as for an instance. Pass a stored address if the closure body requires one. Indirect function values keep the ordinary delegate ABI. Resolve the selected formal before deciding whether an owned argument can go straight to the parameter. A constant or owned temporary for a retained read goes into fresh storage. An ordinary value argument still takes its destination conversion. */
 export function writeArgument(frame: mut<Frame>, source: Source, node: Call<Use, Invocation>, index: uint32): uint32 {
     design();
 }
@@ -176,7 +176,7 @@ function writeReceiver(frame: mut<Frame>, source: Source, use: Use, writable: bo
     design();
 }
 
-/** [lld] Evaluate a loan once. Forward its typed descriptor or capture its selected managed backing. A newly produced call value with no selected place and an owned result can initialize its own cell. Never return a byref to a temporary expression. A copied input gets a snapshot of its actual value even when shared names a synthetic wholeBacking. Reuse an existing descriptor, including through a projected borrowed field. A plain ref local is never closed over. A location getter needs an actual retained projection. Captured bindings, stored loan fields, an escaping aggregate loan and activation storage select retention. Forward a prepared descriptor, whole cell or specialized index directly. Keep ordinary in and ref calls free of delegates. */
+/** [lld] Evaluate a loan once. Forward its typed descriptor or capture its selected managed backing. A newly produced call value with no selected place and an owned result can initialize its own cell. Never return a byref to a temporary expression. A copied input gets a snapshot of its actual value even when shared names a synthetic wholeBacking. Reuse an existing descriptor, including through a projected borrowed field. A plain ref local is never closed over. A location getter needs an actual retained projection. Captured bindings, stored loan fields, an escaping aggregate loan and activation storage select retention. Forward a prepared descriptor, whole cell or specialized index directly. Keep ordinary in and ref calls free of delegates. An immutable scalar already passed by value has no caller address. Give that value a stable snapshot if a nested call needs a retained read. Never return a reference to a value parameter from a getter. */
 export function writeStoredLoan(frame: mut<Frame>, source: Source, use: Use): uint32 {
     design();
 }
