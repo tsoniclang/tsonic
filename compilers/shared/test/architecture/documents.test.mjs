@@ -366,6 +366,6 @@ test("diagnostic coverage rejects missing and extra codes, a shortened range and
 });
 
 test("the command has a sentence for every code in the handbook, and no other", () => {
-    const sentences = sentenceCodes(readFileSync("../../cli/command/src/output/messages.ts", "utf8"));
+    const sentences = sentenceCodes(readFileSync("src/public/messages.ts", "utf8"));
     assert.deepEqual(sentences.toSorted(), handbookCodes.toSorted());
 });

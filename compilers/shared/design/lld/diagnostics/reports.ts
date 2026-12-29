@@ -32,6 +32,7 @@ export class TrialFindings {
 }
 
 export class Reports {
+    inspecting: boolean;
     beginTrial(this: mut<Reports>): TrialFindings {
         design();
     }

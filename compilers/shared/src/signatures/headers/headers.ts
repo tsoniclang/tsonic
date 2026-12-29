@@ -101,6 +101,14 @@ function checkRest(syntax: Syntax, definition: NodeId, types: Types, input: Inpu
     reports.report(Finding.hinted(issueSIG01, syntax.span(syntax.child(parameter, 1)), null, wholeArray));
 }
 
+export class InspectedHeaders {
+    rows: Declarations | null;
+
+    constructor() {
+        this.rows = null;
+    }
+}
+
 export class HeaderTasks {
     private rows: Declarations;
     private table: Types;
@@ -786,7 +794,13 @@ export class HeaderTasks {
     editTypes(this: mut<HeaderTasks>): mut<Types> {
         return this.table;
     }
-    intoTypes(this: owned<HeaderTasks>): Types {
+    intoTypes(this: owned<HeaderTasks>, reports: Reports, inspected: mut<InspectedHeaders>): Types {
+        if (reports.inspecting) {
+            const replacement = new Declarations(0);
+            const declarations = move(this.rows);
+            this.rows = move(replacement);
+            inspected.rows = move(declarations);
+        }
         const empty = new Types();
         const table = move(this.table);
         this.table = move(empty);
