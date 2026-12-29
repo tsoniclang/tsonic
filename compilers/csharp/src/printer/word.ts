@@ -1,14 +1,5 @@
 // LLD 11 §2. The caller supplies the writable place and ordered actuals.
-import {
-    type Atomic,
-    Init,
-    Load,
-    Store,
-    Exchange,
-    CompareExchange,
-    successOrder,
-    validWord,
-} from "@core/operations/machine";
+import { type Atomic, Init, Load, Store, Exchange, CompareExchange, successOrder } from "@core/operations/machine";
 import { sequential, MemoryOrder } from "@types/builtins/orders";
 import { kindBoolean } from "@types/domains/domains";
 import type { Element } from "../layout/carrier.js";
@@ -52,7 +43,7 @@ function instruction(row: Atomic, element: Element, args: string[]): string {
 }
 
 export function wordCall(row: Atomic, owner: string, element: Element, args: string[]): string {
-    if (element.managedOrigin || !validWord(row, element.kind, element.pointer)) {
+    if (element.managedOrigin) {
         throw new Error("Unsupported atomic operation");
     }
     if (is<Init>(row.action)) {

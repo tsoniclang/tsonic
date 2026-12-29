@@ -2,7 +2,6 @@
 // call path. This printer never evaluates an address or an input twice.
 import {
     type MachineTarget,
-    validMachineShape,
     Storage,
     storageAllocate,
     storageCapacity,
@@ -171,7 +170,7 @@ export function unitCall(target: MachineTarget, value: string, site: string): st
 }
 
 export function machineCall(target: MachineTarget, site: MachineSite, args: string[]): string {
-    if (!target.type.same(site.type) || !validMachineShape(target, site.carrier, args.count)) {
+    if (!target.type.same(site.type)) {
         throw new Error("Invalid closed machine call");
     }
     const row = target.operation;

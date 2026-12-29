@@ -10,7 +10,7 @@ export function startModule(method: string, fails: boolean): CSharpFile {
         }
         catch (global::Tsonic.Runtime.Fault failure)
         {
-            global::System.Console.Error.WriteLine(failure.Message);
+            global::System.Console.Error.WriteLine("Error: " + failure.Message);
             return 1;
         }`
         : call;

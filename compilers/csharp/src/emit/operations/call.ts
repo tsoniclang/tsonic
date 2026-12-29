@@ -5,7 +5,6 @@ import {
     SliceAction,
     ReplaceValue,
     ScalarUnit,
-    validMachineShape,
 } from "@core/operations/machine";
 import type { Shapes } from "../../layout/size.js";
 import { loan, lend, carried } from "../../layout/loan.js";
@@ -37,9 +36,6 @@ export function call(
 ): Assign | null {
     const program: borrow<Program> = shapes.program;
     if (is<MachineTarget>(target)) {
-        if (!validMachineShape(target, program.types.carrier(target.type), operation.inputs.count)) {
-            return null;
-        }
         const op = target.operation;
         if (is<ListAction | SliceAction>(op)) {
             return listCall(shapes, rows, operation, op);

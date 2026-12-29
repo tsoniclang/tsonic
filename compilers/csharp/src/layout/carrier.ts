@@ -1,8 +1,7 @@
 // LLD 11 §§1–2. Use only the element of the published closed carrier.
 import type { ImplicitlyCopyable } from "@platform/core";
 import { type Carrier, carrierBlock, carrierUnsafeCell } from "@types/rows/carrier";
-import { type Kind, kindBoolean, kindNominal } from "@types/domains/domains";
-import { atomicElement } from "@types/builtins/orders";
+import { type Kind, kindBoolean } from "@types/domains/domains";
 import type { TypeId } from "@types/rows/type-rows";
 
 export class Element implements ImplicitlyCopyable {
@@ -32,9 +31,6 @@ export function carrierType(row: Carrier, element: Element): string {
     }
     if (carrierUnsafeCell.same(row.kind)) {
         return runtime + "Interior" + suffix;
-    }
-    if (!atomicElement(element.kind, element.pointer) || element.pointer !== element.kind.same(kindNominal)) {
-        throw new Error("Unsupported Word element");
     }
     if (element.kind.same(kindBoolean)) {
         return runtime + "Word<byte>";
