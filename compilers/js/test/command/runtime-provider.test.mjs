@@ -1,27 +1,16 @@
 import assert from "node:assert/strict";
-import { mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, symlinkSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
-import { command, run } from "../support/project.mjs";
+import { command, installCommand, run } from "../support/project.mjs";
 
 const root = fileURLToPath(new URL("../..", import.meta.url));
 const manifest = () => JSON.parse(readFileSync(join(root, "package.json")));
 function project(source, replace) {
     const cwd = mkdtempSync(join(tmpdir(), "js-provider-"));
-    const packages = join(cwd, "node_modules/@tsonic");
-    mkdirSync(packages, { recursive: true });
-    const wrapper = join(packages, "javascript");
-    if (!replace) {
-        symlinkSync(root, wrapper, "dir");
-    } else {
-        const metadata = manifest();
-        replace(metadata);
-        mkdirSync(wrapper);
-        writeFileSync(join(wrapper, "package.json"), JSON.stringify(metadata));
-    }
-    symlinkSync(realpathSync(join(root, "node_modules/@tsonic/common")), join(packages, "common"), "dir");
+    installCommand(cwd, replace);
     const dependencies = { "@tsonic/common": manifest().dependencies["@tsonic/common"] };
     writeFileSync(join(cwd, "package.json"), JSON.stringify({ type: "module", dependencies }));
     writeFileSync(join(cwd, "tsonic.json"), JSON.stringify({ main: "src/main.ts", targets: ["js"] }));
@@ -179,11 +168,6 @@ const { suspension } = await import(
 for (const { name, source, code, trace } of suspension) {
     test(name, () => {
         const cwd = project(source);
-        symlinkSync(
-            realpathSync(join(root, "node_modules/@tsonic/node-js")),
-            join(cwd, "node_modules/@tsonic/node-js"),
-            "dir",
-        );
         const dependencies = manifest().dependencies;
         writeFileSync(
             join(cwd, "package.json"),
