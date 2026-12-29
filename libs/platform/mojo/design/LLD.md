@@ -412,7 +412,8 @@ of a void pool job and two synchronization primitives.
 The scope borrows its body and reads the selected Executor through the
 last join. Body supplies only invoke. The caller ends the body. Neither
 the body nor the caller's executor passes to a worker.
-Only the invoking thread registers workers. Reserve their join rights
+Group keeps its join list at one stable address in an ArcPointer. Only
+the invoking thread registers workers. Reserve their join rights
 before launch. Join every accepted worker before releasing any loan
 or parent environment, even on body failure. The first failed worker
 in registration order supplies the single group cleanup failure. It
@@ -446,7 +447,9 @@ no value. Every native body needs a value import from a header.
 
 Use the section 8 companion modules at the ordinary native declaration.
 Source declarations own the closed types, permissions and calling thread.
-The target passes the selected caller executor. The native provider never
+The target passes the selected caller executor after all declared inputs.
+Executor reservation reads that trailing argument on the calling thread,
+including a worker with its own executor. The native provider never
 creates a second executor. The following replaces the corresponding
 special cases in sections 4, 6 and 11 as their users migrate.
 
