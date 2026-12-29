@@ -1,7 +1,7 @@
 import { compareTrees } from "./compare.mjs";
 import { generate } from "./generate.mjs";
 import { history } from "./history.mjs";
-import { read, models, snapshot } from "./verify.mjs";
+import { dependencies, read, models, snapshot } from "./verify.mjs";
 
 function options(args) {
     const components = [];
@@ -57,9 +57,10 @@ async function run(command, args) {
     if (command !== "check" || dry) {
         throw Error("Expected generate or check");
     }
+    const inputs = dependencies(components);
     const { findings } = range
-        ? await history(components, range, moving)
-        : await snapshot(models(components.map(read)), moving);
+        ? await history(inputs, range, moving)
+        : await snapshot(models(inputs.map(read)), moving);
     let errors = 0;
     for (const f of findings) {
         if (!f.hint) {
