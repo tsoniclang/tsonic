@@ -4,7 +4,7 @@ import { is, type ImplicitlyCopyable, type uint32 } from "../../platform/core.js
 import type { OpenNumber } from "../../types/builtins/open-numbers.js";
 import type { Scalar } from "../../types/domains/value.js";
 import type { ExternalId, InstanceId } from "./key.js";
-import type { Run } from "./run.js";
+import type { Run, ProgramPool } from "./run.js";
 
 // A symbolic scalar operand of a template. Only its domain is known until specialization.
 // A type key is resolved before publishing or evaluating a closed body.
@@ -58,9 +58,9 @@ export class AbsentConstant implements ImplicitlyCopyable {
 // An object by the positions of its fields, an array by its elements, or the payload of a union.
 export class AggregateConstant implements ImplicitlyCopyable {
     readonly type: TypeId;
-    readonly components: Run<Constant>;
+    readonly components: Run<Constant, ProgramPool>;
 
-    constructor(type: TypeId, components: Run<Constant>) {
+    constructor(type: TypeId, components: Run<Constant, ProgramPool>) {
         this.type = type;
         this.components = components;
     }
@@ -79,9 +79,9 @@ export class ChangedElement implements ImplicitlyCopyable {
 // An array of zero values, except for these elements. Their positions rise.
 export class FilledConstant implements ImplicitlyCopyable {
     readonly type: TypeId;
-    readonly changes: Run<ChangedElement>;
+    readonly changes: Run<ChangedElement, ProgramPool>;
 
-    constructor(type: TypeId, changes: Run<ChangedElement>) {
+    constructor(type: TypeId, changes: Run<ChangedElement, ProgramPool>) {
         this.type = type;
         this.changes = changes;
     }

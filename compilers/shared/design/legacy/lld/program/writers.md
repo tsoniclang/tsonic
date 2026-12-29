@@ -18,7 +18,11 @@ matching the name of a type.
    before native discovery. Bind once. The same selected declarations feed
    verification, constant evaluation, emission and linking.
 2. Obtain the immutable `Program` under part 11. Index operations within
-   each verified body. Use `program.at(run,i)` for the rows of a run.
+   each verified body. Read `Run<Row, Family>` only through its owner.
+   Use `program.at` for ProgramPool, `body.at` for BodyPool and
+   `verified.at` for VerifiedPool. For example, with `body = verified.body`
+   read a call input as `body.taken(body.at(call.inputs, i))`. A run
+   stores only its first offset and count. The family is a static type.
    No writer sees open instances, evaluates the slash factory or invents
    missing effects for a described function.
 3. Call `select(program, choices)` once per output. Part 24 owns that
@@ -48,20 +52,21 @@ for the closed type and its end. A class holding a carrier is an ordinary
 class with ordinary field paths. No target recognizes a wrapper.
 
 ```text
-MachineTarget = (operation: MachineOp, type: TypeId, view: TypeId?)
-MachineOp     = Storage(action) | Interior(action) | Atomic(action, order?, failure?)
-              | ListAction(action, clone: InstanceId?) | SliceAction(action)
-              | ScalarUnit(action) | ErrorAction(action) | ReplaceValue
+MachineTarget = (operation: MachineOp, type: TypeId)
+MachineOp     = Storage(action) | Interior(action) | Atomic(action)
+              | ListAction(action) | SliceAction(action)
+              | ScalarUnit(action) | ErrorAction(action) | ReplaceValue(view: TypeId?)
 Order         = Relaxed | Acquire | Release | AcqRel | SeqCst
 ```
 
-Read the target from `Call.target`. Read `program.driverRoots` for the checked inputs and `selection.driver` for the reached subset. The call holds the result slot and
+Read the selected target of a call with `selection.index.target(body, operation, call)`. For a machine instruction this is the original `Call.target`. Read `program.driverRoots` for the checked inputs and `selection.driver` for the reached subset. The call holds the result slot and
 ordered `Taken` inputs. The type is the closed carrier for the first
 three families, the storage or scalar operand type for list, slice and
 scalar, the constructed Error for error conversion and the declared place
 type for exchange of a value. Only ReplaceValue may have `view`, the
-known old type. A typed action is an enum of the following row, never a
-string in the delivered program. Checked input modes are those of the
+known old type. Compare data-free choices with their named constants, for example
+`carrier.kind.same(carrierBlock)` and `storage.action.same(storageRead)`.
+Narrow a data-bearing action before reading its fields. Checked input modes are those of the
 linked declaration. Carrier arguments are runtime operands. Type arguments
 and order arguments are absent from the operand run.
 
@@ -69,8 +74,8 @@ and order arguments are absent from the operand run.
 | --- | --- |
 | Storage | Allocate, Capacity, Put, Read, Edit, Take, End, Transfer, Slide, Free. Use [part 26 §1](../26-public-contracts.md#1-typed-storage) for slot order and initialized ranges. A Read or Edit lends the real slot. Only End can run a user release. End selects the element end even without another use of T. |
 | Interior | Enclose, Open, Exclusive, Access, Inspect. Enclose takes T. Open transfers it out and consumes the empty cell. All three projections have cell backing. Inspect lends for reading and requires exclusion of writers. Access permits interior writes and grants no thread permission. |
-| Atomic | Init, Load, Store, Exchange, CompareExchange, FetchAdd. The last five have exactly one success order and only CompareExchange has a failure order. Validate the [matrix](../26-public-contracts.md#6-atomic-operations) against the closed width. Return the value before the update. |
-| ListAction | Len, Push, Insert, Append, AppendOwned, Pop, Remove, Swap, Clear, Reserve, Resize. Len includes arrays and slices. Swap also accepts their writable views. Reserve consumes an additional count. |
+| Atomic | Init, Load, Store, Exchange, CompareExchange, FetchAdd. Read `action.order` on every case except Init and `action.failure` only on CompareExchange. Validate the [matrix](../26-public-contracts.md#6-atomic-operations) against the closed width. Return the value before the update. |
+| ListAction | Len, Push, Insert, Append, AppendOwned, Pop, Remove, Swap, Clear, Reserve, Resize. Only Resize has `action.clone`, the optional selected instance. Compare the other methods with constants such as `listPush`. Len includes arrays and slices. Swap also accepts their writable views. Reserve consumes an additional count. |
 | SliceAction | Part, PartToChange. The two Halves obligations use the existing two-destination Split operation, with its actual read or change rights. Never return a hidden pair. |
 | ScalarUnit | CharCode, Code8, Code16, FromCode. Preserve early range refusal for a known scalar and the checked conversion edge for a variable. |
 | ErrorAction | Error, NativeError, Message. Build a normal error from the message or preserve the selected native identity and payload through conversion, including a single claim and its original site. Message reads the error of the target and gives a new owned string. Its type is Error, the error is its one read input, and it cannot fail. |
@@ -122,6 +127,8 @@ and failure phases are obligations. Preserve a nonreturning operation as
 terminal. `Fresh` and `Receiver` are the only special bounded input forms.
 For a region handoff use the selected Suppliers and the exact loan ends
 under [bounded inputs](checked-program.md#bounded-inputs).
+
+Keep each checked `RuntimeRole` on the operation or class. Compare it with a named role using `same`, for example `roleTaskSuspend.same(effects.runtime)`. Read its `key` only when producing external text.
 
 The following exhaustive list accounts for the old 48 role responsibilities.
 Keep a checked discriminant only where the writer must implement the

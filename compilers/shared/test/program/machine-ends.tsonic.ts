@@ -7,21 +7,21 @@ import type { LivePlace, Start, Waiting } from "../../src/core/bodies/release.js
 import { Facts, neverFails, OperationFacts, Outcome, type Use, Verified } from "../../src/core/bodies/verified.js";
 import { Call, type Target } from "../../src/core/operations/call.js";
 import {
-    Clear,
-    End,
+    listClear,
+    storageEnd,
     ListAction,
     MachineTarget,
     Resize,
     Storage,
-    Take,
-    Transfer,
+    storageTake,
+    storageTransfer,
 } from "../../src/core/operations/machine.js";
 import type { OperationRow } from "../../src/core/operations/operation.js";
 import type { ExternalKey, InstanceKey } from "../../src/core/storage/key.js";
 import { Cleanup, type CleanupPart, PayloadPart } from "../../src/core/storage/layout.js";
 import { Origin, roleWritten } from "../../src/core/storage/origin.js";
 import type { Taken } from "../../src/core/storage/place.js";
-import { Run } from "../../src/core/storage/run.js";
+import { Run, type BodyPool, type ProgramPool, type VerifiedPool } from "../../src/core/storage/run.js";
 import { CallSignature, Definition, type Input } from "../../src/core/storage/signature.js";
 import type { Declaration } from "../../src/names/declarations/declaration.js";
 import { move, type mut, type uint32 } from "../../src/platform/core.js";
@@ -56,24 +56,24 @@ import { ownedPassing, type TypeId, type TypeRow } from "../../src/types/rows/ty
 
 const here = new Origin(new Id<Node>(0), roleWritten);
 const home = new Id<ModuleKey>(0);
-const application = new Application(null, new Run<TypeRow>(0, 0));
+const application = new Application(null, new Run<TypeRow, ProgramPool>(0, 0));
 
 // Only the reached targets and the ownership edges enter these two graphs.
 // The ordinary call fixtures in machine.tsonic.ts cover the operand layouts.
 function operation(rows: mut<ProgramRows>, signature: CallSignature, target: Target, name: string): void {
     let builder = new Builder();
     let ops = new IdList<OperationRow>();
-    builder.append(ops, here, new Call(null, target, new Run<Taken>(0, 0)));
+    builder.append(ops, here, new Call(null, target, new Run<Taken, BodyPool>(0, 0)));
     const block = builder.rows.block(ops);
     const body = move(builder).finish(block, null);
     let facts = new Facts(neverFails);
     facts.operations.append(
         new OperationFacts(
             new Outcome(true, false, true),
-            new Run<Start>(0, 0),
-            new Run<LivePlace>(0, 0),
-            new Run<Waiting>(0, 0),
-            new Run<Use>(0, 0),
+            new Run<Start, VerifiedPool>(0, 0),
+            new Run<LivePlace, VerifiedPool>(0, 0),
+            new Run<Waiting, VerifiedPool>(0, 0),
+            new Run<Use, VerifiedPool>(0, 0),
         ),
     );
     const definition = new Definition(here, home, name);
@@ -95,7 +95,7 @@ function hook(rows: mut<ProgramRows>, signature: CallSignature, item: TypeId): v
     const rules = new ExternalRules("tick", true, effects, null, move(inputs));
     rows.externals.append(new External(source, new Overload(null, 0, null), application, signature, move(rules)));
     operation(rows, signature, new Id<ExternalKey>(0), "close");
-    rows.addCleanup(new Cleanup(item, new Id<InstanceKey>(1), new Run<CleanupPart>(0, 0)));
+    rows.addCleanup(new Cleanup(item, new Id<InstanceKey>(1), new Run<CleanupPart, ProgramPool>(0, 0)));
     rows.addEvidence(item, false, false);
 }
 
@@ -104,13 +104,13 @@ function call(types: mut<Types>, rows: mut<ProgramRows>, item: TypeId, action: s
     args.append(item);
     const block = types.library(kindBlock, args);
     if (action === "End") {
-        return new MachineTarget(new Storage(new End()), block, null);
+        return new MachineTarget(new Storage(storageEnd), block);
     }
     if (action === "Take") {
-        return new MachineTarget(new Storage(new Take()), block, null);
+        return new MachineTarget(new Storage(storageTake), block);
     }
     if (action === "Transfer") {
-        return new MachineTarget(new Storage(new Transfer()), block, null);
+        return new MachineTarget(new Storage(storageTransfer), block);
     }
     if (action === "Cell") {
         const cell = types.library(kindUnsafeCell, args);
@@ -122,15 +122,21 @@ function call(types: mut<Types>, rows: mut<ProgramRows>, item: TypeId, action: s
         args.append(cell);
     }
     const list = types.library(kindList, args);
-    const op = new ListAction(action === "Resize" ? new Resize() : new Clear(), null);
-    return new MachineTarget(op, list, null);
+    const op = new ListAction(action === "Resize" ? new Resize(null) : listClear);
+    return new MachineTarget(op, list);
 }
 
 function fixture(action: string): Program {
     let types = new Types();
     const item = types.nominal(new Id<Declaration>(0), new IdList<TypeRow>(), kindNominal);
     const result = types.primitive(kindVoid);
-    const signature = new CallSignature(new Run<Input>(0, 0), false, result, ownedPassing, types.ownedBinding());
+    const signature = new CallSignature(
+        new Run<Input, ProgramPool>(0, 0),
+        false,
+        result,
+        ownedPassing,
+        types.ownedBinding(),
+    );
     let rows = new ProgramRows();
     rows.modules.append(new Module("demo", "main", "main.ts"));
     const target = call(types, rows, item, action);

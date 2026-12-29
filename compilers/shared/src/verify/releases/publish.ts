@@ -66,7 +66,7 @@ import { Call, elementUse } from "../../core/operations/call.js";
 import { Pin, Write } from "../../core/operations/transfer.js";
 import { type ScopeId } from "../../core/storage/marks.js";
 import { ElementStep, FieldStep, Place, type PlaceId, type Step, type Taken } from "../../core/storage/place.js";
-import { Run } from "../../core/storage/run.js";
+import { Run, type VerifiedPool } from "../../core/storage/run.js";
 import { ownedPassing, type TypeId, type TypeRow } from "../../types/rows/type-rows.js";
 import { temporarySlot, Slot, type SlotId } from "../../core/storage/slot.js";
 import { type borrow, Error, is, move, type mut, type origins, type owned, type uint32 } from "../../platform/core.js";
@@ -531,7 +531,7 @@ export class Publication {
 
     private routes(this: mut<Publication>): void {
         for (let i: uint32 = 0; i < this.facts.starts.count(); i += 1) {
-            this.facts.spans.append(new Run<ScopeExit>(0, 0));
+            this.facts.spans.append(new Run<ScopeExit, VerifiedPool>(0, 0));
             this.facts.replaced.append(null);
         }
         this.chains();
@@ -611,7 +611,12 @@ export class Publication {
         }
     }
 
-    private live(this: mut<Publication>, survivors: Survivors, id: OperationId, before: uint32 | null): Run<LivePlace> {
+    private live(
+        this: mut<Publication>,
+        survivors: Survivors,
+        id: OperationId,
+        before: uint32 | null,
+    ): Run<LivePlace, VerifiedPool> {
         let rows = new IdList<LivePlace>();
         const op = this.records.body.row(id).operation;
         const first = before === null ? survivors.first(id.position) : survivors.firstAt(before);
@@ -671,7 +676,7 @@ export class Publication {
         return new Id<Slot>(position);
     }
 
-    private frame(this: mut<Publication>, t: Transfer, pause: Paused, live: Run<LivePlace>): void {
+    private frame(this: mut<Publication>, t: Transfer, pause: Paused, live: Run<LivePlace, VerifiedPool>): void {
         const id = pause.point;
         const op = this.records.body.row(id).operation;
         const starts = this.graph.operations.at(id.position);
@@ -714,7 +719,7 @@ export class Publication {
         }
     }
 
-    private uses(this: mut<Publication>, site: OperationId | ActionId, rows: List<OperandUse>): Run<Use> {
+    private uses(this: mut<Publication>, site: OperationId | ActionId, rows: List<OperandUse>): Run<Use, VerifiedPool> {
         let uses = new IdList<Use>();
         for (let j: uint32 = 0; j < rowCount(rows); j += 1) {
             const row: OperandUse = rowAt(rows, j);

@@ -1,4 +1,4 @@
-import { Code8, Code16, FromCode, type ScalarUnitKind } from "../../core/operations/machine.js";
+import { scalarCode8, scalarCode16, scalarFromCode, type ScalarMethod } from "../../core/operations/machine.js";
 import type { Join } from "../../core/operations/build.js";
 import type { Taken } from "../../core/storage/place.js";
 import type { Verified } from "../../core/bodies/verified.js";
@@ -21,7 +21,7 @@ export function scalarUnit(
     machine: mut<Machine>,
     source: Source,
     site: Instruction,
-    action: ScalarUnitKind,
+    action: ScalarMethod,
 ): Fault | null {
     const code: borrow<Verified> = site.code;
     const value = takeFlat(machine, source, code, inputOf(code, site.call, 0));
@@ -30,16 +30,16 @@ export function scalarUnit(
     }
     const unit = value.bits.word3;
     const result = resultOf(site.call);
-    if (is<FromCode>(action)) {
+    if (scalarFromCode.same(action)) {
         if (!scalarValue(unit)) {
             return faultConversionRange;
         }
         give(machine, result, plainCell(Scalar.character(unit)));
     } else {
-        if ((is<Code8>(action) && unit > 127) || (is<Code16>(action) && unit > 65535)) {
+        if ((scalarCode8.same(action) && unit > 127) || (scalarCode16.same(action) && unit > 65535)) {
             return faultConversionRange;
         }
-        const domain = is<Code8>(action) ? domainUInt8 : is<Code16>(action) ? domainUInt16 : domainUInt32;
+        const domain = scalarCode8.same(action) ? domainUInt8 : scalarCode16.same(action) ? domainUInt16 : domainUInt32;
         give(machine, result, plainCell(numberOf(unit, domain)));
     }
     return null;

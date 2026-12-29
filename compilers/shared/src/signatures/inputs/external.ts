@@ -68,6 +68,10 @@ import {
     writesContents,
     writesNothing,
     writesWhole,
+    roleTargetLinux,
+    roleTaskSuspend,
+    roleFailureClaim,
+    roleSimdStore,
 } from "../../source/facts.js";
 import { PairIndex } from "../../base/identity/pair-index.js";
 import type { Bindings } from "../../names/resolution/scopes.js";
@@ -136,7 +140,7 @@ class Link {
 class Whole {
     link: Link;
     fixed: boolean;
-    runtime: string | null;
+    runtime: RuntimeRole | null;
     noResultCalls: boolean;
     needsExecutor: boolean;
     reenters: boolean | null;
@@ -199,7 +203,7 @@ class Whole {
             } else if (is<ForeignFact>(fact)) {
                 this.link.learn(fact);
             } else if (is<RuntimeRole>(fact)) {
-                this.runtime = fact.key;
+                this.runtime = fact;
             } else if (is<FixedValue>(fact)) {
                 this.fixed = true;
             } else if (is<NoResultCalls>(fact)) {
@@ -860,12 +864,12 @@ function acceptsInput(types: Types, input: Input, item: Item, whole: Whole, resi
     if (accepted.condition !== null || accepted.limited()) {
         return null;
     }
-    if (input.access.owned() && accepted.retained !== (runtime !== "task.suspend" || slot !== 0)) {
+    if (input.access.owned() && accepted.retained !== (!roleTaskSuspend.same(runtime) || slot !== 0)) {
         return null;
     }
     if (
         input.access.mutable() &&
-        (accepted.normal.changes() !== (runtime === "simd.store" || runtime === "failure.claim") ||
+        (accepted.normal.changes() !== (roleSimdStore.same(runtime) || roleFailureClaim.same(runtime)) ||
             accepted.normal.whole() ||
             accepted.failure.changes())
     ) {
@@ -917,7 +921,7 @@ function statedOf(bindings: Bindings, head: ExternalHead, types: Types, reports:
     if (
         !validPlatform(whole) ||
         !callbackContexts(types, head, item) ||
-        ((whole.runtime ?? "") === "target.linux" && !systemContract(item))
+        (roleTargetLinux.same(whole.runtime) && !systemContract(item))
     ) {
         return invalidContract(reports, site);
     }

@@ -286,26 +286,27 @@ export class Takes implements ImplicitlyCopyable {
 }
 
 // Evidence for one type argument that has no visible field.
-class StoredArgument implements ImplicitlyCopyable {}
-class PendingArgument implements ImplicitlyCopyable {}
-class AbsentArgument implements ImplicitlyCopyable {}
-type Storage = StoredArgument | PendingArgument | AbsentArgument;
-
-export class HiddenStorage implements ImplicitlyCopyable {
-    private readonly kind: Storage;
-    constructor(kind: Storage) {
-        this.kind = kind;
+class HiddenStorage implements ImplicitlyCopyable {
+    private readonly label: string;
+    constructor(label: string) {
+        this.label = label;
     }
     present(): boolean {
-        return !is<AbsentArgument>(this.kind);
+        return !this.same(argumentAbsent);
     }
     pending(): boolean {
-        return is<PendingArgument>(this.kind);
+        return this.same(argumentPending);
     }
     same(other: HiddenStorage): boolean {
-        return this.present() === other.present() && this.pending() === other.pending();
+        return this.label === other.label;
     }
 }
+
+export type { HiddenStorage };
+
+const argumentStored = new HiddenStorage("Stored");
+const argumentPending = new HiddenStorage("Pending");
+const argumentAbsent = new HiddenStorage("Absent");
 
 // Only a type head supplied by the platform reader can carry this evidence.
 export class NativeError implements ImplicitlyCopyable {
@@ -355,45 +356,114 @@ export class AllowedTruth implements ImplicitlyCopyable {
 export type AllowedValue = AllowedText | AllowedNumber | AllowedTruth;
 
 // A declared operation or type can request one of the runtime's checked contracts.
-export class RuntimeRole implements ImplicitlyCopyable {
+class RuntimeRole implements ImplicitlyCopyable {
     readonly key: string;
     readonly type: boolean;
 
-    private constructor(key: string, type: boolean) {
+    constructor(key: string, type: boolean) {
         this.key = key;
         this.type = type;
     }
 
+    same(other: RuntimeRole | null): boolean {
+        return other !== null && this.key === other.key;
+    }
+
     static named(key: string): RuntimeRole | null {
-        if (key === "gpu.at" || key === "pointer.Pointer" || key === "simd.Packed") {
-            return new RuntimeRole(key, true);
+        if (key === roleGpuAt.key) {
+            return roleGpuAt;
         }
-        if (
-            key === "gpu.launch" ||
-            key === "target.linux" ||
-            key === "task.suspend" ||
-            key === "task.uncaught" ||
-            key === "failure.host" ||
-            key === "failure.claim" ||
-            key === "memory.list" ||
-            key === "memory.array" ||
-            key === "pointer.address" ||
-            key === "pointer.copyPrefix" ||
-            key === "pointer.cast" ||
-            key === "pointer.read" ||
-            key === "pointer.write" ||
-            key === "pointer.offset" ||
-            key === "simd.pack" ||
-            key === "simd.lanes" ||
-            key === "simd.load" ||
-            key === "simd.store" ||
-            key === "simd.gather"
-        ) {
-            return new RuntimeRole(key, false);
+        if (key === rolePointer.key) {
+            return rolePointer;
+        }
+        if (key === roleSimdPacked.key) {
+            return roleSimdPacked;
+        }
+        if (key === roleGpuLaunch.key) {
+            return roleGpuLaunch;
+        }
+        if (key === roleTargetLinux.key) {
+            return roleTargetLinux;
+        }
+        if (key === roleTaskSuspend.key) {
+            return roleTaskSuspend;
+        }
+        if (key === roleTaskUncaught.key) {
+            return roleTaskUncaught;
+        }
+        if (key === roleFailureHost.key) {
+            return roleFailureHost;
+        }
+        if (key === roleFailureClaim.key) {
+            return roleFailureClaim;
+        }
+        if (key === roleMemoryList.key) {
+            return roleMemoryList;
+        }
+        if (key === roleMemoryArray.key) {
+            return roleMemoryArray;
+        }
+        if (key === rolePointerAddress.key) {
+            return rolePointerAddress;
+        }
+        if (key === rolePointerCopyPrefix.key) {
+            return rolePointerCopyPrefix;
+        }
+        if (key === rolePointerCast.key) {
+            return rolePointerCast;
+        }
+        if (key === rolePointerRead.key) {
+            return rolePointerRead;
+        }
+        if (key === rolePointerWrite.key) {
+            return rolePointerWrite;
+        }
+        if (key === rolePointerOffset.key) {
+            return rolePointerOffset;
+        }
+        if (key === roleSimdPack.key) {
+            return roleSimdPack;
+        }
+        if (key === roleSimdLanes.key) {
+            return roleSimdLanes;
+        }
+        if (key === roleSimdLoad.key) {
+            return roleSimdLoad;
+        }
+        if (key === roleSimdStore.key) {
+            return roleSimdStore;
+        }
+        if (key === roleSimdGather.key) {
+            return roleSimdGather;
         }
         return null;
     }
 }
+
+export type { RuntimeRole };
+
+export const roleGpuAt = new RuntimeRole("gpu.at", true);
+export const rolePointer = new RuntimeRole("pointer.Pointer", true);
+export const roleSimdPacked = new RuntimeRole("simd.Packed", true);
+export const roleGpuLaunch = new RuntimeRole("gpu.launch", false);
+export const roleTargetLinux = new RuntimeRole("target.linux", false);
+export const roleTaskSuspend = new RuntimeRole("task.suspend", false);
+export const roleTaskUncaught = new RuntimeRole("task.uncaught", false);
+export const roleFailureHost = new RuntimeRole("failure.host", false);
+export const roleFailureClaim = new RuntimeRole("failure.claim", false);
+export const roleMemoryList = new RuntimeRole("memory.list", false);
+export const roleMemoryArray = new RuntimeRole("memory.array", false);
+export const rolePointerAddress = new RuntimeRole("pointer.address", false);
+export const rolePointerCopyPrefix = new RuntimeRole("pointer.copyPrefix", false);
+export const rolePointerCast = new RuntimeRole("pointer.cast", false);
+export const rolePointerRead = new RuntimeRole("pointer.read", false);
+export const rolePointerWrite = new RuntimeRole("pointer.write", false);
+export const rolePointerOffset = new RuntimeRole("pointer.offset", false);
+export const roleSimdPack = new RuntimeRole("simd.pack", false);
+export const roleSimdLanes = new RuntimeRole("simd.lanes", false);
+export const roleSimdLoad = new RuntimeRole("simd.load", false);
+export const roleSimdStore = new RuntimeRole("simd.store", false);
+export const roleSimdGather = new RuntimeRole("simd.gather", false);
 
 export class ForeignFact implements ImplicitlyCopyable {
     readonly name: string;
@@ -756,12 +826,12 @@ export function factNamed(name: string, value: string): Fact | null {
     }
     if (name === "storage") {
         if (value === "stored") {
-            return new HiddenStorage(new StoredArgument());
+            return argumentStored;
         }
         if (value === "pending") {
-            return new HiddenStorage(new PendingArgument());
+            return argumentPending;
         }
-        return value === "absent" ? new HiddenStorage(new AbsentArgument()) : null;
+        return value === "absent" ? argumentAbsent : null;
     }
     if (name === "takes") {
         return value === "any" ? new Takes(true) : value === "plain" ? new Takes(false) : null;

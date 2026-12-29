@@ -7,7 +7,7 @@ import { PairIndex } from "../../base/identity/pair-index.js";
 import { IdList } from "../../base/identity/list.js";
 import type { Constant } from "../../core/storage/constant.js";
 import { type BodyId, DeliveryKey, ExternalKey, type InstanceId, InstanceKey } from "../../core/storage/key.js";
-import { Run } from "../../core/storage/run.js";
+import { Run, type DirectRows } from "../../core/storage/run.js";
 import type { Reports } from "../../diagnostics/reports.js";
 import { type Conversion, Range, Template, varies } from "../../instances/template.js";
 import type { DeclarationId } from "../../names/declarations/declaration.js";
@@ -180,8 +180,8 @@ export class Proof {
                 work.pending.varied.replace(i, 1);
             }
             if (open) {
-                const constants = new Run<Constant>(first, this.shared.constants.count() - first);
-                const values = new Run<Conversion>(conversions, rowCount(group.conversions) - conversions);
+                const constants = new Run<Constant, DirectRows>(first, this.shared.constants.count() - first);
+                const values = new Run<Conversion, DirectRows>(conversions, rowCount(group.conversions) - conversions);
                 work.ranges.add(new Range(closures, constants, values));
             }
         }

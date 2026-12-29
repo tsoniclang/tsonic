@@ -17,7 +17,7 @@ import {
     taskForm,
 } from "../../../src/core/bodies/function.js";
 import { ProgramRows } from "../../../src/program/rows/program.js";
-import { Run } from "../../../src/core/storage/run.js";
+import { Run, type ProgramPool } from "../../../src/core/storage/run.js";
 import { CallSignature, Input } from "../../../src/core/storage/signature.js";
 import { checked } from "./checked.tsonic.js";
 import { move, type mut, type owned, type uint32 } from "../../../src/platform/core.js";
@@ -85,7 +85,7 @@ export function instance(
     const named = definition(builder, name);
     const code = finish(move(draft), result, builder.rows, builder.types);
     builder.rows.instances.append(
-        new Instance(named, new Application(null, new Run<TypeRow>(0, 0)), form, header, move(code)),
+        new Instance(named, new Application(null, new Run<TypeRow, ProgramPool>(0, 0)), form, header, move(code)),
     );
     return position;
 }

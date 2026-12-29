@@ -12,7 +12,7 @@ import { EvaluationTarget, RequirementTarget } from "../core/operations/call.js"
 import { type Constant } from "../core/storage/constant.js";
 import { type ClosureKey, type DeliveryKey, type ExternalId, type InstanceId } from "../core/storage/key.js";
 import type { Origin } from "../core/storage/origin.js";
-import type { Run } from "../core/storage/run.js";
+import type { Run, DirectRows } from "../core/storage/run.js";
 import { Ways } from "../core/bodies/ways.js";
 import type { Reports } from "../diagnostics/reports.js";
 import { type borrow, type ImplicitlyCopyable, type mut, type owned, type uint32 } from "../platform/core.js";
@@ -78,7 +78,12 @@ export class References {
         design();
     }
 
-    named(this: mut<References>, constants: Arena<Constant>, run: Run<Constant>, marks: Uint32Vector): void {
+    named(
+        this: mut<References>,
+        constants: Arena<Constant>,
+        run: Run<Constant, DirectRows>,
+        marks: Uint32Vector,
+    ): void {
         design();
     }
 }
@@ -137,7 +142,7 @@ export class Selection {
         codes: C,
         closures: IdList<ClosureKey>,
         constants: Arena<Constant>,
-        range: Run<Constant>,
+        range: Run<Constant, DirectRows>,
     ): Part {
         design();
     }

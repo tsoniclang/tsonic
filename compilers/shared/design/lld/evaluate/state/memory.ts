@@ -7,15 +7,15 @@ import { design } from "../../design.js";
 import { Uint32Vector } from "../../base/identity/uint32-vector.js";
 import { type ImplicitlyCopyable, type mut, type uint32 } from "../../platform/core.js";
 import type { TypeId } from "../../types/rows/type-rows.js";
-import type { CarrierKind } from "../../types/rows/carrier.js";
+import type { CarrierForm } from "../../types/rows/carrier.js";
 import { type Cell, type ObjectId } from "./value.js";
 
 export class Allocation implements ImplicitlyCopyable {
     readonly type: TypeId;
-    readonly kind: CarrierKind;
+    readonly kind: CarrierForm;
     readonly retired: boolean;
 
-    constructor(type: TypeId, kind: CarrierKind, retired: boolean) {
+    constructor(type: TypeId, kind: CarrierForm, retired: boolean) {
         design();
     }
 }

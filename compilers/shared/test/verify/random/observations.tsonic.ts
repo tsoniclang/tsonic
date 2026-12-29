@@ -262,7 +262,7 @@ import type { InstanceKey } from "../../../src/core/storage/key.js";
 import { rootScope } from "../../../src/core/storage/marks.js";
 import { Origin, roleWritten } from "../../../src/core/storage/origin.js";
 import { Place, type Step } from "../../../src/core/storage/place.js";
-import { Run } from "../../../src/core/storage/run.js";
+import { Run, type BodyPool } from "../../../src/core/storage/run.js";
 import { Counter } from "../../../src/diagnostics/counter.js";
 import { budgetWork } from "../../../src/diagnostics/dimensions.js";
 import { Reports } from "../../../src/diagnostics/reports.js";
@@ -366,7 +366,7 @@ export function uniqueFunction(kind: uint32): boolean {
     const type = new Id<TypeRow>(0);
     const role: SlotRole = kind === 0 ? localSlot : kind === 1 ? new InputSlot(0) : new CaptureSlot(0);
     const slot = rows.slots.add(new Slot(role, type, ownedPassing, null, rootScope()));
-    const place = rows.places.add(new Place(slot, new Run<Step>(0, 0), type));
+    const place = rows.places.add(new Place(slot, new Run<Step, BodyPool>(0, 0), type));
     const write = new Write(place, new Id<Constant>(0), null);
     rows.operations.add(new OperationRow(new Origin(new Id<Node>(0), roleWritten), write));
     const fillers = new Fillers(rows);
@@ -379,8 +379,8 @@ export function circularFunction(): boolean {
     const type = new Id<TypeRow>(0);
     const a = rows.slots.add(new Slot(localSlot, type, ownedPassing, null, rootScope()));
     const b = rows.slots.add(new Slot(localSlot, type, ownedPassing, null, rootScope()));
-    const one = rows.places.add(new Place(a, new Run<Step>(0, 0), type));
-    const two = rows.places.add(new Place(b, new Run<Step>(0, 0), type));
+    const one = rows.places.add(new Place(a, new Run<Step, BodyPool>(0, 0), type));
+    const two = rows.places.add(new Place(b, new Run<Step, BodyPool>(0, 0), type));
     const origin = new Origin(new Id<Node>(0), roleWritten);
     rows.operations.add(new OperationRow(origin, new Copy(a, two)));
     rows.operations.add(new OperationRow(origin, new Copy(b, one)));
@@ -408,7 +408,7 @@ function looping(): Body {
     let ids = new IdList<OperationRow>();
     ids.append(id);
     const root = rows.block(ids);
-    return new Body(move(rows), new Run<Slot>(0, 0), new Run<Slot>(0, 0), null, root);
+    return new Body(move(rows), new Run<Slot, BodyPool>(0, 0), new Run<Slot, BodyPool>(0, 0), null, root);
 }
 
 export function emptyRoutes(jumping: boolean): boolean {
@@ -435,7 +435,13 @@ export function closingJump(kind: uint32): boolean {
     const loop = new Id<LoopMark>(2);
     const exit: Exit = kind === 0 ? new BreakExit(loop) : kind === 1 ? new ContinueExit(loop) : new ReturnExit(null);
     const id = rows.operations.add(new OperationRow(at(0), new Leave(exit)));
-    const body = new Body(move(rows), new Run<Slot>(0, 0), new Run<Slot>(0, 0), null, new Block(0, 0));
+    const body = new Body(
+        move(rows),
+        new Run<Slot, BodyPool>(0, 0),
+        new Run<Slot, BodyPool>(0, 0),
+        null,
+        new Block(0, 0),
+    );
     const edge = new Edge(id, kind === 3 ? wayClosed : wayLeft);
     const reason = waitingReason(body, new Departing(edge, null, false, true, true));
     if (kind === 0) {
@@ -511,7 +517,13 @@ export function testBasis(change: uint32): boolean {
         fields.append(rows.steps.add(new FieldStep(change, type)));
     }
     const changed = rows.places.add(new Place(slot, rows.pool.run(fields), type));
-    const body = new Body(move(rows), new Run<Slot>(0, 0), new Run<Slot>(0, 0), null, new Block(0, 0));
+    const body = new Body(
+        move(rows),
+        new Run<Slot, BodyPool>(0, 0),
+        new Run<Slot, BodyPool>(0, 0),
+        null,
+        new Block(0, 0),
+    );
     return invalidates(body, left, changed);
 }
 
@@ -662,7 +674,7 @@ function guarded(replace: boolean): Body {
     const last = rows.scopes.add(new ScopeMark());
     const slot = rows.slots.add(new Slot(resultSlot, typeAt(1), ownedPassing, null, rootScope()));
     const error = rows.slots.add(new Slot(localSlot, typeAt(0), ownedPassing, null, rootScope()));
-    const place = rows.places.add(new Place(slot, new Run<Step>(0, 0), typeAt(1)));
+    const place = rows.places.add(new Place(slot, new Run<Step, BodyPool>(0, 0), typeAt(1)));
     let ids = new IdList<OperationRow>();
     ids.append(rows.operations.add(new OperationRow(at(0), new Write(place, new Id<Constant>(0), null))));
     ids.append(rows.operations.add(new OperationRow(at(1), new Leave(new ReturnExit(slot)))));
@@ -682,7 +694,7 @@ function guarded(replace: boolean): Body {
     ids.append(rows.operations.add(new OperationRow(at(5), new Protect(body, null, finalizer))));
     const root = rows.block(ids);
     const result = new Result(typeAt(1), ownedPassing);
-    return new Body(move(rows), new Run<Slot>(0, 0), new Run<Slot>(0, 0), result, root);
+    return new Body(move(rows), new Run<Slot, BodyPool>(0, 0), new Run<Slot, BodyPool>(0, 0), result, root);
 }
 
 function released(records: Records, building: boolean): uint32 {
@@ -772,6 +784,6 @@ export function receiverEnd(reverse: boolean, complete: boolean): uint32 {
     ids.append(rows.operations.add(new OperationRow(at(4), new Leave(new ThrowExit(new Id<Constant>(1))))));
     const root = rows.block(ids);
     const result = new Result(typeAt(2), ownedPassing);
-    const body = new Body(move(rows), new Run<Slot>(0, 0), new Run<Slot>(0, 0), result, root);
+    const body = new Body(move(rows), new Run<Slot, BodyPool>(0, 0), new Run<Slot, BodyPool>(0, 0), result, root);
     return runOwner(body, true);
 }

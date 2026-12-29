@@ -1,3 +1,4 @@
+import { rolePointer } from "../../source/facts.js";
 import { readPassing, type TypeId } from "../../types/rows/type-rows.js";
 import { ordinaryForm } from "../../core/bodies/function.js";
 import {
@@ -5,15 +6,15 @@ import {
     Init,
     Store,
     validWord,
-    Len,
+    listLen,
     ListAction,
     MachineTarget,
-    PartToChange,
-    Pop,
-    Remove,
+    slicePartToChange,
+    listPop,
+    listRemove,
     Resize,
     SliceAction,
-    Swap,
+    listSwap,
 } from "../../core/operations/machine.js";
 import { type Call } from "../../core/operations/call.js";
 import { hasElements, kindList, kindNever, kindSlice, kindString, kindUInt32 } from "../../types/domains/domains.js";
@@ -24,7 +25,7 @@ import { storedType } from "../../core/storage/constant.js";
 import { is, type uint32 } from "../../platform/core.js";
 import type { Program } from "../rows/program.js";
 
-function validResize(program: Program, body: Body, op: Call, action: ListAction, element: TypeId): boolean {
+function validResize(program: Program, body: Body, op: Call, action: Resize, element: TypeId): boolean {
     if (op.result !== null || !program.copies(element)) {
         return false;
     }
@@ -83,32 +84,32 @@ export function validCollection(program: Program, body: Body, op: Call, target: 
         if (!program.types.kind(slot.type).same(kindSlice) || !program.types.argument(slot.type, 0).same(element)) {
             return false;
         }
-        const edit = is<PartToChange>(action.action);
+        const edit = slicePartToChange.same(action.action);
         return !slot.content.owned() && slot.content.mutable() === edit && (!edit || receiver.mutable());
     }
     if (!is<ListAction>(action)) {
         return false;
     }
     const step = action.action;
-    if (is<Len>(step)) {
+    if (listLen.same(step)) {
         return result !== null && program.types.kind(body.slot(result).type).same(kindUInt32);
     }
     if (!receiver.mutable()) {
         return false;
     }
-    if (is<Swap>(step)) {
+    if (listSwap.same(step)) {
         return result === null;
     }
     if (!kind.same(kindList)) {
         return false;
     }
     if (is<Resize>(step)) {
-        return validResize(program, body, op, action, element);
+        return validResize(program, body, op, step, element);
     }
-    if (is<Pop>(step)) {
+    if (listPop.same(step)) {
         return result !== null;
     }
-    if (is<Remove>(step)) {
+    if (listRemove.same(step)) {
         // The bounds check still runs for never[]. There is no value on its normal edge.
         if (program.types.kind(element).same(kindNever)) {
             return result === null;
@@ -127,12 +128,12 @@ export function validAtomicCall(
     atomic: Atomic,
 ): boolean {
     const word = target.type;
-    if (target.view !== null || program.types.argumentCount(word) !== 1) {
+    if (program.types.argumentCount(word) !== 1) {
         return false;
     }
     const element = program.types.argument(word, 0);
     const form = program.classForm(element);
-    if (!validWord(atomic, program.types.kind(element), form !== null && (form.runtime ?? "") === "pointer.Pointer")) {
+    if (!validWord(atomic, program.types.kind(element), form !== null && rolePointer.same(form.runtime))) {
         return false;
     }
     const init = is<Init>(atomic.action);

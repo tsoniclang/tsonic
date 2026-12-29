@@ -11,7 +11,7 @@ import type { Verified } from "./verified.js";
 import { type ImplicitlyCopyable, type owned } from "../../platform/core.js";
 import type { ModuleId } from "../../source/project.js";
 import type { TypeId, TypeRow } from "../../types/rows/type-rows.js";
-import type { Run } from "../storage/run.js";
+import type { Run, ProgramPool } from "../storage/run.js";
 import type { CallSignature, Definition } from "../storage/signature.js";
 
 class BodyForm implements ImplicitlyCopyable {
@@ -47,9 +47,9 @@ export function constructorForm(receiver: SlotId): BodyForm {
 
 export class Application implements ImplicitlyCopyable {
     readonly owner: TypeId | null;
-    readonly actuals: Run<TypeRow>;
+    readonly actuals: Run<TypeRow, ProgramPool>;
 
-    constructor(owner: TypeId | null, actuals: Run<TypeRow>) {
+    constructor(owner: TypeId | null, actuals: Run<TypeRow, ProgramPool>) {
         design();
     }
 }

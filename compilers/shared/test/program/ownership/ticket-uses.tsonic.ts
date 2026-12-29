@@ -47,7 +47,7 @@ import { ResolvedEffect } from "../../../src/core/bodies/ways.js";
 import type { OperationRow } from "../../../src/core/operations/operation.js";
 import type { ScopeMark } from "../../../src/core/storage/marks.js";
 import type { Place, Step } from "../../../src/core/storage/place.js";
-import { Run } from "../../../src/core/storage/run.js";
+import { Run, type ProgramPool, type VerifiedPool } from "../../../src/core/storage/run.js";
 import type { Slot } from "../../../src/core/storage/slot.js";
 import { is, type mut, type uint32 } from "../../../src/platform/core.js";
 import { ownedPassing, readPassing, type TypeId, type TypeRow } from "../../../src/types/rows/type-rows.js";
@@ -59,20 +59,30 @@ export function ticketDriver(types: mut<Types>, rows: mut<ProgramRows>, site: Or
     rows.addName(name, "Executor", site);
     const form = new ClassForm(false, new PlatformClass(categoryOwner, null, null), false, "Executor");
     rows.addForm(name, form);
-    rows.addClass(new ClassLayout(site, type, "Executor", form, new Run<Field>(0, 0)));
+    rows.addClass(new ClassLayout(site, type, "Executor", form, new Run<Field, ProgramPool>(0, 0)));
     rows.addEvidence(type, false, false);
-    rows.addCleanup(new Cleanup(type, null, new Run<CleanupPart>(0, 0)));
+    rows.addCleanup(new Cleanup(type, null, new Run<CleanupPart, ProgramPool>(0, 0)));
     return new Driver(null, type, null, null, null);
 }
 
-function oneUse(f: mut<Facts>, at: Id<OperationRow> | Id<Action>, action: UseAction, source: Subject): Run<Use> {
+function oneUse(
+    f: mut<Facts>,
+    at: Id<OperationRow> | Id<Action>,
+    action: UseAction,
+    source: Subject,
+): Run<Use, VerifiedPool> {
     const access = action.same(useRead) ? readPassing : ownedPassing;
-    const details = new UseDetails(new None(), access, new Run<Support>(0, 0), new Run<Start>(0, 0));
+    const details = new UseDetails(
+        new None(),
+        access,
+        new Run<Support, VerifiedPool>(0, 0),
+        new Run<Start, VerifiedPool>(0, 0),
+    );
     const use = f.uses.add(new Use(at, 0, action, source, details));
     return f.pool.single(use);
 }
 
-export function data(f: mut<Facts>, index: uint32): Run<Use> {
+export function data(f: mut<Facts>, index: uint32): Run<Use, VerifiedPool> {
     if (index === 4) {
         return oneUse(f, new Id<OperationRow>(4), usePut, new Id<Slot>(3));
     }
@@ -85,7 +95,7 @@ export function data(f: mut<Facts>, index: uint32): Run<Use> {
     if (index === 11) {
         return oneUse(f, new Id<OperationRow>(11), useTake, new Id<Slot>(4));
     }
-    return new Run<Use>(0, 0);
+    return new Run<Use, VerifiedPool>(0, 0);
 }
 
 export function cleanupAction(f: mut<Facts>, index: uint32, type: TypeId, change: string): Id<Action> {
@@ -108,23 +118,28 @@ export function cleanupAction(f: mut<Facts>, index: uint32, type: TypeId, change
 }
 
 // The ticket is the only owner saved next to the outstanding task.
-export function saved(f: mut<Facts>, change: string): Run<LivePlace> {
+export function saved(f: mut<Facts>, change: string): Run<LivePlace, VerifiedPool> {
     if (change === "live") {
-        return new Run<LivePlace>(0, 0);
+        return new Run<LivePlace, VerifiedPool>(0, 0);
     }
     let rights = new IdList<Support>();
     const place = new Id<Place>(0);
     if (change === "circular" || change === "cycle") {
         const self = new Id<Support>(f.supports.count());
         const next = change === "cycle" ? new Id<Support>(self.position + 1) : self;
-        const parent = new SupportDetails(next, new Run<Step>(0, 0), true);
+        const parent = new SupportDetails(next, new Run<Step, VerifiedPool>(0, 0), true);
         rights.append(f.supports.add(new Support(place, place, readPassing, parent, null)));
         if (change === "cycle") {
-            const back = new SupportDetails(self, new Run<Step>(0, 0), true);
+            const back = new SupportDetails(self, new Run<Step, VerifiedPool>(0, 0), true);
             rights.append(f.supports.add(new Support(place, place, readPassing, back, null)));
         }
     }
-    const path = new LivePath(f.pool.run(rights), new Run<Slot>(0, 0), new Run<Start>(0, 0), false);
+    const path = new LivePath(
+        f.pool.run(rights),
+        new Run<Slot, VerifiedPool>(0, 0),
+        new Run<Start, VerifiedPool>(0, 0),
+        false,
+    );
     const owner = f.live.add(new LivePlace(place, change !== "duty", null, path));
     return f.pool.single(owner);
 }
@@ -149,7 +164,7 @@ export function twistIntervals(facts: mut<Facts>, change: string): void {
     let root = false;
     for (let i: uint32 = 0; i < facts.exits.count(); i += 1) {
         const row: ScopeExit = facts.exits.at(new Id<ScopeExit>(i));
-        const empty = new Run<ScopeExit>(0, 0);
+        const empty = new Run<ScopeExit, VerifiedPool>(0, 0);
         if (row.scope.position === 2 && change === "missing empty") {
             facts.spans.exchange(row.start, empty);
         }

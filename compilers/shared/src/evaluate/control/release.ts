@@ -2,7 +2,7 @@ import type { Verified } from "../../core/bodies/verified.js";
 import { Value } from "../../core/bodies/ways.js";
 import { Write } from "../../core/operations/transfer.js";
 import { freeBlock, violation } from "../operations/storage.js";
-import { Block, UnsafeCell } from "../../types/rows/carrier.js";
+import { carrierBlock, carrierUnsafeCell } from "../../types/rows/carrier.js";
 import { shrink } from "../operations/lists.js";
 import { codeOf, ownedCapture } from "../state/frame.js";
 import type { ClosureKey, InstanceId } from "../../core/storage/key.js";
@@ -85,12 +85,12 @@ function begin(
     if (is<Id<ObjectMark>>(value)) {
         const allocation = machine.memory.allocation(value);
         if (allocation !== null && allocation.type.same(discarding.type)) {
-            if (is<Block>(allocation.kind)) {
+            if (carrierBlock.same(allocation.kind)) {
                 const reason = freeBlock(machine.memory, account, value);
                 if (reason !== null) {
                     return violation(machine, source, reason);
                 }
-            } else if (is<UnsafeCell>(allocation.kind)) {
+            } else if (carrierUnsafeCell.same(allocation.kind)) {
                 if (allocation.retired) {
                     return violation(machine, source, "The interior cell was already opened");
                 }

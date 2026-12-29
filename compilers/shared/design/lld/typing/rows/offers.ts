@@ -1,7 +1,6 @@
 /** [lld]
- * Owns: Member shapes of collections, texts and maps, patterns, matches, unknown values, positions, resources and type
- *   names
- * Excludes: Checking inputs
+ * Owns: Intrinsic member offers, their results and list requirements
+ * Excludes: Checking inputs and resolving package methods
  */
 
 import { design } from "../../design.js";

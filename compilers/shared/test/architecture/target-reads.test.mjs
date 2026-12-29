@@ -612,3 +612,28 @@ test("a second supplier for the same selected native declaration is a duplicate 
     api.addLink(links, id);
     assert.equal(api.linkedTwice(api.supply(program, links), 0), true);
 });
+
+test("a writer can read the owning action and role but cannot ask a different case for its payload", () => {
+    const reader = `
+        import { roleTaskSuspend, type RuntimeRole } from "@source/facts";
+        import { type Carrier, carrierWord } from "@types/rows/carrier";
+        import type { Run, BodyPool } from "@core/storage/run";
+        import type { Taken } from "@core/storage/place";
+        import { type MachineTarget, type Atomic, type ListAction, type CompareExchange, type Resize, type ReplaceValue, listPush, successOrder } from "@core/operations/machine";
+        function use(target: MachineTarget, atomic: Atomic, list: ListAction, exchange: CompareExchange, resize: Resize,
+                     replacement: ReplaceValue, role: RuntimeRole | null, word: Carrier, inputs: Run<Taken, BodyPool>) {
+            const selected = roleTaskSuspend.same(role) && word.kind.same(carrierWord);
+            const order = successOrder(exchange);
+            const push = listPush.same(list.action);
+            return [exchange.failure, resize.clone, replacement.view, inputs.count, target.type, atomic.action];
+        }
+    `;
+    check(reader);
+    for (const [field, wrong, diagnosis] of [
+        ["exchange.failure", "atomic.failure", /unknown member Atomic.failure/],
+        ["resize.clone", "list.clone", /unknown member ListAction.clone/],
+        ["replacement.view", "target.view", /unknown member MachineTarget.view/],
+    ]) {
+        assert.throws(() => check(reader.replace(field, wrong)), diagnosis);
+    }
+});

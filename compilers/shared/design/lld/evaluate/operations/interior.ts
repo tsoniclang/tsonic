@@ -4,7 +4,7 @@
  */
 
 import { design } from "../../design.js";
-import { type InteriorKind } from "../../core/operations/machine.js";
+import { type InteriorMethod } from "../../core/operations/machine.js";
 import { type mut } from "../../platform/core.js";
 import type { Account } from "../state/account.js";
 import { type Instruction } from "../state/location.js";
@@ -17,7 +17,7 @@ export function interior(
     source: Source,
     account: mut<Account>,
     site: Instruction,
-    action: InteriorKind,
+    action: InteriorMethod,
 ): Escaped | null {
     design();
 }
