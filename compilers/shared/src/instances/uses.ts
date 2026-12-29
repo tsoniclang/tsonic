@@ -1,4 +1,4 @@
-import type { OpenScalar } from "../core/bodies/links.js";
+import type { OpenScalar, OpenQuotation } from "../core/bodies/links.js";
 import type { Target } from "../core/operations/call.js";
 import type { Pause } from "../core/bodies/links.js";
 import type { ExpressionKind } from "../core/bodies/expressions.js";
@@ -115,7 +115,10 @@ export class Uses {
             if (!this.selection.expression(new ExpressionRef(tree.owner, i))) {
                 continue;
             }
-            const op: borrow<ExpressionKind<Child, Target, Pause> | OpenScalar> = rowAt(tree.expressions, i).kind;
+            const op: borrow<ExpressionKind<Child, Target, Pause> | OpenScalar | OpenQuotation> = rowAt(
+                tree.expressions,
+                i,
+            ).kind;
             if (is<Literal>(op)) {
                 this.constants.append(op.constant);
             } else if (is<FunctionValue<Child>>(op)) {

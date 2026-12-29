@@ -11,7 +11,7 @@ import {
     Prefix,
     Read,
 } from "../../src/core/bodies/expressions.js";
-import { Child, type OpenScalar, Pause, type Structure } from "../../src/core/bodies/links.js";
+import { Child, type OpenScalar, type OpenQuotation, Pause, type Structure } from "../../src/core/bodies/links.js";
 import {
     Destructure,
     Evaluate,
@@ -259,7 +259,10 @@ function fields(tree: Structure): boolean {
         return false;
     }
     const id = evalRow.value.expression;
-    const op: borrow<ExpressionKind<Child, Target, Pause> | OpenScalar> = rowAt(tree.expressions, id.position).kind;
+    const op: borrow<ExpressionKind<Child, Target, Pause> | OpenScalar | OpenQuotation> = rowAt(
+        tree.expressions,
+        id.position,
+    ).kind;
     if (!is<Construct<Child>>(op) || rowCount(op.parts) !== 2 || op.receiver.position !== 4) {
         return false;
     }
@@ -353,7 +356,7 @@ function chosen(tree: Structure, yes: boolean, effect: boolean): boolean {
     const value = statement.value;
     const row = rowAt(tree.expressions, value.expression.position);
     const expected: uint32 = yes ? 3 : 4;
-    const op: borrow<ExpressionKind<Child, Target, Pause> | OpenScalar> = row.kind;
+    const op: borrow<ExpressionKind<Child, Target, Pause> | OpenScalar | OpenQuotation> = row.kind;
     if (!effect) {
         return is<Read>(op) && rowCount(tree.expressions) === 1 && row.site.origin.node.position === expected;
     }

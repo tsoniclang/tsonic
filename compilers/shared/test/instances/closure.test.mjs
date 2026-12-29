@@ -57,3 +57,21 @@ test("a silenced handler disappears and only a remaining finalizer retains the p
 test("the generated clone keeps its second-field failure and the exact selected invocation after both rewrites", () => {
     assert.equal(client.generated(), true);
 });
+
+test("quotation relocation and operandless array fill survive both passes", () => {
+    assert.equal(client.forms(), true);
+});
+
+test("switch labels preserve the reached effects, decision owner, shared miss and group-local false", () => {
+    for (const guard of [true, false]) {
+        for (const effect of [true, false]) {
+            for (const answer of [true, false]) {
+                assert.equal(
+                    client.labelSelection(guard, effect, answer),
+                    true,
+                    JSON.stringify({ guard, effect, answer }),
+                );
+            }
+        }
+    }
+});

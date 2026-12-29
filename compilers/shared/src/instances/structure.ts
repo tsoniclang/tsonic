@@ -1,3 +1,4 @@
+import type { ConstantId } from "../core/storage/constant.js";
 import type { Structure } from "../core/bodies/links.js";
 import type { Specialization } from "./occurrences.js";
 import type { borrow } from "../platform/core.js";
@@ -14,10 +15,10 @@ import type { Occurrences } from "./occurrences.js";
 import { Renumbering } from "./renumber.js";
 import { statements } from "./statements.js";
 
-export function sealStructure(ids: Occurrences, rows: mut<BodyRows>): void {
+export function sealStructure(ids: Occurrences, rows: mut<BodyRows>, fallback: ConstantId | null): void {
     const root = ids.statement(ids.source.root);
-    const blocks = statements(ids, rows);
-    const values = expressions(ids, rows);
+    let values = expressions(ids, rows);
+    const blocks = statements(ids, rows, values, fallback);
     const bindings = locals(ids, rows);
     const marks = scopes(ids);
     rows.seal(root, move(blocks), move(values), move(bindings), move(marks));

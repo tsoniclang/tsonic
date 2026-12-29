@@ -6,8 +6,8 @@ import { IdList } from "../../src/base/identity/list.js";
 import { type Body, BodyRows } from "../../src/core/bodies/body.js";
 import { Builder } from "../../src/core/bodies/builder.js";
 import { Call as InvokeProof, type Target } from "../../src/core/operations/call.js";
-import { Call, Construct, type ExpressionKind, Initializer, Read } from "../../src/core/bodies/expressions.js";
-import { Child, type OpenScalar, type Pause } from "../../src/core/bodies/links.js";
+import { Call, Construct, Fill, type ExpressionKind, Initializer, Read } from "../../src/core/bodies/expressions.js";
+import { Child, type OpenScalar, OpenQuotation, type Pause } from "../../src/core/bodies/links.js";
 import { type StatementKind, Branch, Evaluate, Sequence } from "../../src/core/bodies/statements.js";
 import {
     BindingRef,
@@ -43,6 +43,7 @@ import { Uses } from "../../src/instances/uses.js";
 import { type borrow, is, move, type mut, type uint32 } from "../../src/platform/core.js";
 import { type List, appendRow, createList, rowAt, rowCount } from "../../src/platform/list.js";
 import type { Node } from "../../src/syntax/nodes/node.js";
+import type { Quotation } from "../../src/types/formation/quotations.js";
 import { Types } from "../../src/types/formation/formation.js";
 import { ownedPassing, type TypeId, type TypeRow } from "../../src/types/rows/type-rows.js";
 
@@ -115,7 +116,7 @@ function projected(body: Body): boolean {
     const owner = tree.owner.serial;
     const branch: borrow<StatementKind<Child, Pause, Point>> = rowAt(tree.statements, 1).kind;
     const read = rowAt(tree.expressions, 0);
-    const op: borrow<ExpressionKind<Child, Target, Pause> | OpenScalar> = read.kind;
+    const op: borrow<ExpressionKind<Child, Target, Pause> | OpenScalar | OpenQuotation> = read.kind;
     const link = tree.link(new Id<OperationRow>(0));
     if (!is<Branch<Child>>(branch) || !is<Read>(op)) {
         return false;
@@ -402,5 +403,57 @@ export function generated(): boolean {
         copied(code.body, 0) &&
         copied(applied, 11) &&
         copied(closed, 11)
+    );
+}
+
+export function forms(): boolean {
+    let stamps = new BodyStamps();
+    let builder = new Builder(stamps.next());
+    const scope = builder.scopeRef(builder.root);
+    const root = builder.statement(at(0));
+    const enter = builder.point(new Enter());
+    let children = createList<StatementRef>();
+    for (let i: uint32 = 0; i < 2; i += 1) {
+        const statement = builder.statement(at(i));
+        const value = builder.expression(at(i), new Id<TypeRow>(1));
+        const take = builder.point(new Observe());
+        if (i === 0) {
+            builder.endExpression(value, new OpenQuotation(new Id<Quotation>(2)));
+        } else {
+            builder.endExpression(value, new Fill());
+        }
+        builder.endStatement(statement, new Evaluate<Child>(new Child(value, ownedPassing, take, null)));
+        appendRow(children, statement);
+    }
+    const done = builder.point(new Complete());
+    builder.endStatement(root, new Sequence(scope, move(children), enter, done));
+    const code = new Code(move(builder).finish(new Block(0, 0), null), new Ways());
+    let map = new Relocation();
+    map.types.insert(1, 0, 3);
+    map.quotes = new Id<Quotation>(7);
+    const types = new Types();
+    const shapes = new NoFields();
+    const fields = new SharedFields(types, shapes);
+    let ways = new Ways();
+    const applied = substitute(fields, code, map, ways, stamps);
+    const kept = allOf(applied);
+    const uses = new Uses(applied, kept);
+    const closed = tidy(applied, kept, uses, stamps);
+    const tree = closed.structure();
+    const first: borrow<ExpressionKind<Child, Target, Pause> | OpenScalar | OpenQuotation> = rowAt(
+        tree.expressions,
+        0,
+    ).kind;
+    const second: borrow<ExpressionKind<Child, Target, Pause> | OpenScalar | OpenQuotation> = rowAt(
+        tree.expressions,
+        1,
+    ).kind;
+    return (
+        rowCount(tree.expressions) === 2 &&
+        rowCount(tree.links) === 0 &&
+        is<OpenQuotation>(first) &&
+        first.quotation.position === 9 &&
+        is<Fill>(second) &&
+        rowAt(tree.expressions, 1).type.position === 3
     );
 }

@@ -33,7 +33,7 @@ import {
     Start,
     Wait,
 } from "../core/bodies/expressions.js";
-import { type Child, ExpressionRow, OpenScalar, type Pause } from "../core/bodies/links.js";
+import { type Child, ExpressionRow, OpenScalar, OpenQuotation, type Pause } from "../core/bodies/links.js";
 import { BindingRef, ExpressionRef } from "../core/bodies/structure.js";
 import { Join } from "../core/operations/build.js";
 import { Call as Invocation, type Target } from "../core/operations/call.js";
@@ -261,8 +261,8 @@ function expression(
     ids: Occurrences,
     rows: BodyRows,
     id: ExpressionRef,
-): ExpressionKind<Child, Target, Pause> | OpenScalar {
-    const op: borrow<ExpressionKind<Child, Target, Pause> | OpenScalar> = rowAt(
+): ExpressionKind<Child, Target, Pause> | OpenScalar | OpenQuotation {
+    const op: borrow<ExpressionKind<Child, Target, Pause> | OpenScalar | OpenQuotation> = rowAt(
         ids.source.expressions,
         id.position,
     ).kind;
@@ -296,6 +296,9 @@ function expression(
             is<Specialization>(change) && delivery !== null ? change.map.delivery(delivery) : delivery,
         );
     }
+    if (is<OpenQuotation>(op)) {
+        return new OpenQuotation(is<Specialization>(change) ? change.map.quotation(op.quotation) : op.quotation);
+    }
     if (is<OpenScalar>(op)) {
         return calculation(ids, rows, id, op);
     }
@@ -317,8 +320,8 @@ function expression(
     if (is<Construct<Child>>(op)) {
         return construction(ids, op);
     }
-    if (is<Fill<Child>>(op)) {
-        return new Fill<Child>(ids.child(op.count), ids.child(op.value));
+    if (is<Fill>(op)) {
+        return new Fill();
     }
     if (is<Interpolate<Child>>(op)) {
         return new Interpolate<Child>(uses(ids, op.parts));

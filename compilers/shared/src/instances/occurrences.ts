@@ -1,4 +1,4 @@
-import type { OpenScalar } from "../core/bodies/links.js";
+import type { OpenScalar, OpenQuotation } from "../core/bodies/links.js";
 import type { ExpressionKind } from "../core/bodies/expressions.js";
 import { Id } from "../base/identity/id.js";
 import { PairIndex } from "../base/identity/pair-index.js";
@@ -249,7 +249,19 @@ class Plan {
                 continue;
             }
             const phase: Phase = rowAt(site.phases, i);
-            this.reservePhase(slot, phase, change, destination, index === destination || is<ExpressionRef>(id));
+            if (
+                this.reservePhase(slot, phase, change, destination) ||
+                (index !== destination && is<StatementRef>(id))
+            ) {
+                continue;
+            }
+            if (this.counts.at(slot) === 0 || is<Test>(phase)) {
+                const folded =
+                    is<Test>(phase) && is<Renumbering>(change) && change.retained().choice(new Point(id, i)) !== null;
+                let planned = editRow(this.layout, destination);
+                planned.append(folded ? new Complete() : phase, null);
+                this.numbered.replace(slot, rowCount(planned.values));
+            }
         }
     }
 
@@ -259,8 +271,7 @@ class Plan {
         phase: Phase,
         change: Specialization | Renumbering,
         destination: uint32,
-        keepSite: boolean,
-    ): void {
+    ): boolean {
         const count = this.counts.at(slot);
         let ordinal: uint32 = 0;
         let wrote = false;
@@ -289,15 +300,7 @@ class Plan {
                 ordinal = 0;
             }
         }
-        if (!wrote && keepSite) {
-            let planned = editRow(this.layout, destination);
-            // A constant can have a take with no proof. A surviving effect at
-            // a folded decision still completes, but never tests a second time.
-            if (count === 0 || is<Test>(phase)) {
-                planned.append(count === 0 ? phase : new Complete(), null);
-                this.numbered.replace(slot, rowCount(planned.values));
-            }
-        }
+        return wrote;
     }
 }
 
@@ -381,7 +384,7 @@ export class Occurrences {
             } else if (is<Convert>(phase) && operation !== null && is<Write>(rows.operations.at(operation).operation)) {
                 appendRow<Phase>(phases, new ProofOnly());
             } else if (is<Handoff>(phase) && is<ExpressionRef>(id) && is<Specialization>(this.change)) {
-                const op: borrow<ExpressionKind<Child, Target, Pause> | OpenScalar> = rowAt(
+                const op: borrow<ExpressionKind<Child, Target, Pause> | OpenScalar | OpenQuotation> = rowAt(
                     this.source.expressions,
                     id.position,
                 ).kind;

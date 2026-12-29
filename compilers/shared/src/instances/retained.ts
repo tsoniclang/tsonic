@@ -1,12 +1,12 @@
 import { expressionInputs, statementInputs } from "../core/bodies/children.js";
 import type { Protocol, StatementKind } from "../core/bodies/statements.js";
 import type { ExpressionKind } from "../core/bodies/expressions.js";
-import type { borrow } from "../platform/core.js";
+import { type borrow, type owned, move } from "../platform/core.js";
 import type { Target } from "../core/operations/call.js";
 import { Id } from "../base/identity/id.js";
 import { PairIndex } from "../base/identity/pair-index.js";
-import { type Uint32Vector, zeros } from "../base/identity/uint32-vector.js";
-import { type Child, type Pause, type OpenScalar, type Structure } from "../core/bodies/links.js";
+import { Uint32Vector, zeros } from "../base/identity/uint32-vector.js";
+import { type Child, type Pause, type OpenScalar, type OpenQuotation, type Structure } from "../core/bodies/links.js";
 import {
     BindingRef,
     BodyStamp,
@@ -106,6 +106,28 @@ function resolve(marks: Uint32Vector, index: uint32): uint32 {
     return at;
 }
 
+export class Labels {
+    readonly keys: List<Child>;
+    readonly guard: Child | null;
+    readonly body: StatementRef | null;
+
+    constructor(keys: owned<List<Child>>, guard: Child | null, body: StatementRef | null) {
+        this.keys = move(keys);
+        this.guard = guard;
+        this.body = body;
+    }
+}
+
+export class Cases {
+    readonly arms: List<Labels>;
+    readonly miss: StatementRef | null;
+
+    constructor(arms: owned<List<Labels>>, miss: StatementRef | null) {
+        this.arms = move(arms);
+        this.miss = miss;
+    }
+}
+
 export class Retained {
     private readonly owner: BodyStamp;
     // Zero is absent, one is kept, larger entries forward to position + 2.
@@ -114,6 +136,10 @@ export class Retained {
     private bindings: Uint32Vector;
     private scopes: Uint32Vector;
     private decisions: PairIndex;
+    private answers: Uint32Vector;
+    private switches: List<Cases>;
+    private positions: PairIndex;
+    private fallback: boolean;
     private quiet: Uint32Vector;
     private intact: boolean;
 
@@ -124,6 +150,10 @@ export class Retained {
         this.bindings = zeros(rowCount(source.bindings));
         this.scopes = zeros(rowCount(source.scopes));
         this.decisions = new PairIndex();
+        this.answers = new Uint32Vector(0xffff_ffff);
+        this.switches = createList<Cases>();
+        this.positions = new PairIndex();
+        this.fallback = false;
         this.quiet = zeros(rowCount(source.statements));
         this.intact = true;
         let values = zeros(rowCount(source.expressions));
@@ -164,8 +194,11 @@ export class Retained {
                 checked(this.owner, node, values.count());
                 mark(values, node.position, state);
                 const answer = kept.chosen(id);
-                if (answer !== null && this.decisions.insert(node.position, point.phase, answer ? 1 : 0) !== null) {
-                    throw new Error("Two choices at one evaluation point");
+                if (answer !== null) {
+                    if (this.decisions.insert(node.position, point.phase, this.answers.count()) !== null) {
+                        throw new Error("Two choices at one evaluation point");
+                    }
+                    this.answers.append(answer ? 1 : 0);
                 }
             } else {
                 checked(this.owner, node, blocks.count());
@@ -222,7 +255,7 @@ export class Retained {
         waiting: mut<List<Occurrence>>,
     ): void {
         const row = rowAt(source.expressions, id.position);
-        const op: borrow<ExpressionKind<Child, Target, Pause> | OpenScalar> = row.kind;
+        const op: borrow<ExpressionKind<Child, Target, Pause> | OpenScalar | OpenQuotation> = row.kind;
         if (is<Conditional<Child> | ShortCircuit<Child> | Coalesce<Child>>(op)) {
             const test = is<Conditional<Child>>(op) ? op.test : is<ShortCircuit<Child>>(op) ? op.left : op.left;
             const answer = this.answer(test);
@@ -270,41 +303,87 @@ export class Retained {
         }
     }
 
-    private choose(this: mut<Retained>, op: Choose<Child>, values: Uint32Vector, waiting: mut<List<Occurrence>>): void {
+    private predicate(this: mut<Retained>, child: Child, answer: boolean | null, waiting: mut<List<Occurrence>>): void {
+        this.use(child, waiting);
+        if (answer === null) {
+            return;
+        }
+        if (!answer) {
+            this.fallback = true;
+        } else {
+            // Its effects, earlier alternatives or a guard require this test at its original position.
+            const test = child.decision;
+            const index = test === null ? null : this.decisions.lookup(child.expression.position, test.phase);
+            if (index === null) {
+                throw new Error("Missing decision on a retained label");
+            }
+            this.answers.replace(index, 2);
+        }
+    }
+
+    private choose(
+        this: mut<Retained>,
+        id: StatementRef,
+        op: Choose<Child>,
+        values: Uint32Vector,
+        waiting: mut<List<Occurrence>>,
+    ): void {
         this.use(op.subject, waiting);
+        let arms = createList<Labels>();
+        let miss = op.miss;
         for (let i: uint32 = 0; i < rowCount(op.arms); i += 1) {
             const arm = rowAt(op.arms, i);
+            let keys = createList<Child>();
             let certain = rowCount(arm.keys) === 0;
             let possible = certain;
             for (let j: uint32 = 0; !certain && j < rowCount(arm.keys); j += 1) {
                 const key: Child = rowAt(arm.keys, j);
                 const answer = this.answer(key);
-                if (answer === null || values.at(key.expression.position) === 3) {
-                    this.use(key, waiting);
+                if (answer === null || values.at(key.expression.position) === 3 || (answer && arm.guard !== null)) {
+                    this.predicate(key, answer, waiting);
+                    appendRow(keys, key);
                 }
                 certain = answer ?? false;
                 possible = possible || (answer ?? true);
             }
-            if (!possible) {
-                continue;
-            }
-            const guard = arm.guard;
+            const guard = possible ? arm.guard : null;
+            const accepted = guard === null ? true : this.answer(guard);
+            let checked: Child | null = null;
             if (guard !== null) {
-                const answer = this.answer(guard);
-                if (answer === null || values.at(guard.expression.position) === 3) {
-                    this.use(guard, waiting);
+                if (accepted === null || values.at(guard.expression.position) === 3) {
+                    this.predicate(guard, accepted, waiting);
+                    checked = guard;
+                } else if (!accepted && rowCount(keys) !== 0) {
+                    // A pure guard may still be needed to keep short circuit between earlier keys.
+                    this.fallback = true;
+                    checked = guard;
                 }
-                if (!(answer ?? true)) {
-                    continue;
-                }
-                certain = certain && (answer ?? false);
             }
-            this.queue(arm.body, waiting);
-            if (certain) {
-                return;
+            const body = possible && (accepted ?? true) ? arm.body : null;
+            if (body !== null || checked !== null || rowCount(keys) !== 0) {
+                appendRow(arms, new Labels(move(keys), checked, body));
+                this.queue(body, waiting);
+            }
+            if (certain && (accepted ?? false)) {
+                miss = body;
+                break;
             }
         }
-        this.queue(op.miss, waiting);
+        this.queue(miss, waiting);
+        this.positions.insert(id.position, 0, rowCount(this.switches));
+        appendRow(this.switches, new Cases(move(arms), miss));
+    }
+
+    cases(id: StatementRef): borrow<Cases, this> {
+        const index = this.positions.lookup(checked(this.owner, id, this.statements.count()), 0);
+        if (index === null) {
+            throw new Error("Unvisited switch");
+        }
+        return rowAt(this.switches, index);
+    }
+
+    needsFalse(): boolean {
+        return this.fallback;
     }
 
     private visit(
@@ -357,7 +436,7 @@ export class Retained {
                 }
             }
         } else if (is<Choose<Child>>(op)) {
-            this.choose(op, values, waiting);
+            this.choose(id, op, values, waiting);
         } else if (is<Loop<Child>>(op)) {
             this.queue(op.initial, waiting);
             this.queue(op.body, waiting);
@@ -409,7 +488,11 @@ export class Retained {
         }
         checked(this.owner, node, this.expressions.count());
         const result = this.decisions.lookup(node.position, test.phase);
-        return result === null ? null : result !== 0;
+        if (result === null) {
+            return null;
+        }
+        const answer = this.answers.at(result);
+        return answer === 2 ? null : answer !== 0;
     }
 
     handler(id: StatementRef): boolean {

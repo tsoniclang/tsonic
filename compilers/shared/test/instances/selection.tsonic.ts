@@ -3,9 +3,11 @@ import { Id } from "../../src/base/identity/id.js";
 import { IdList } from "../../src/base/identity/list.js";
 import type { BodyRows } from "../../src/core/bodies/body.js";
 import { Builder } from "../../src/core/bodies/builder.js";
-import { FunctionValue, Literal } from "../../src/core/bodies/expressions.js";
-import { Child, type Pause } from "../../src/core/bodies/links.js";
+import { type ExpressionKind, FunctionValue, Literal, Prefix, Read } from "../../src/core/bodies/expressions.js";
+import { Child, type Pause, type OpenScalar, type OpenQuotation } from "../../src/core/bodies/links.js";
 import {
+    Arm,
+    Choose as Switch,
     Branch,
     Evaluate,
     Handler,
@@ -13,8 +15,19 @@ import {
     Sequence,
     type StatementKind,
 } from "../../src/core/bodies/statements.js";
-import { BodyStamps, Complete, Enter, Observe, type Point, StatementRef } from "../../src/core/bodies/structure.js";
+import {
+    BodyStamps,
+    Complete,
+    Enter,
+    Observe,
+    Test as TestPoint,
+    type Point,
+    StatementRef,
+} from "../../src/core/bodies/structure.js";
 import { Ways } from "../../src/core/bodies/ways.js";
+import { Copy } from "../../src/core/operations/transfer.js";
+import type { Target } from "../../src/core/operations/call.js";
+import { SlotName } from "../../src/core/storage/slot.js";
 import type { Test } from "../../src/core/operations/compute.js";
 import { Choose, Handler as Catch, Finalizer, Protect } from "../../src/core/operations/control.js";
 import type { OperationRow } from "../../src/core/operations/operation.js";
@@ -264,4 +277,132 @@ export function quiet(cleanup: boolean): boolean {
         op.handler === null &&
         op.finalizer !== null
     );
+}
+
+// The dynamic key must still short circuit the second key. When the second test is a guard
+// the same proof has the opposite successor. Both the failed and default destinations are empty.
+function labels(stamps: mut<BodyStamps>, flag: ConstantId, guard: boolean, effect: boolean): Code {
+    let builder = new Builder(stamps.next());
+    const type = new Id<TypeRow>(0);
+    const input = builder.input(type, ownedPassing, new SlotName("x", at()));
+    const place = builder.place(input);
+    const binding = builder.binding(input);
+    const proof = builder.root;
+    const scope = builder.scopeRef(proof);
+    const root = builder.statement(at());
+    const start = builder.point(new Enter());
+    const statement = builder.statement(at());
+    const value = builder.expression(at(), type);
+    const take = builder.point(new Observe());
+    builder.endExpression(value, new Read(binding));
+    const subject = new Child(value, ownedPassing, take, null);
+    const dynamic = builder.expression(at(), type);
+    const first = builder.decision();
+    builder.endExpression(dynamic, new Read(binding));
+    let keys = createList<Child>();
+    appendRow(keys, new Child(dynamic, ownedPassing, first, first));
+    let later = new IdList<OperationRow>();
+    let ways = new Ways();
+    const test = builder.expression(at(), type);
+    const observed = builder.point(new Observe());
+    if (effect) {
+        const copy = builder.temporary(type, proof);
+        builder.append(later, at(), new Copy(copy, place), observed);
+        ways.add(false, true, 0);
+    }
+    const second = builder.decision();
+    builder.endExpression(test, new Literal(flag));
+    const last = new Child(test, ownedPassing, observed, second);
+    const none = new Block(0, 0);
+    builder.append(later, at(), new Choose(flag, none, none), second);
+    ways.add(false, true, 0);
+    const next = builder.rows.block(later);
+    let operations = new IdList<OperationRow>();
+    builder.append(operations, at(), new Choose(place, guard ? next : none, guard ? none : next), first);
+    ways.add(false, true, 0);
+    if (!guard) {
+        appendRow(keys, last);
+    }
+    const body = empty(builder);
+    const miss = empty(builder);
+    let arms = createList<Arm<Child>>();
+    appendRow(arms, new Arm<Child>(move(keys), guard ? last : null, body));
+    builder.endStatement(statement, new Switch<Child>(subject, move(arms), miss));
+    let children = createList<StatementRef>();
+    appendRow(children, statement);
+    const end = builder.point(new Complete());
+    builder.endStatement(root, new Sequence(scope, move(children), start, end));
+    const block = builder.rows.block(operations);
+    return new Code(move(builder).finish(block, null), move(ways));
+}
+
+export function labelSelection(guard: boolean, effect: boolean, answer: boolean): boolean {
+    let stamps = new BodyStamps();
+    let constants = new Arena<Constant>();
+    const type = new Id<TypeRow>(0);
+    constants.add(new ScalarConstant(type, Scalar.logical(false)));
+    const fallback = constants.add(new ScalarConstant(type, Scalar.logical(false)));
+    const flag = constants.add(new ScalarConstant(type, Scalar.logical(answer)));
+    let bodies = createList<Code>();
+    appendRow(bodies, labels(stamps, flag, guard, effect));
+    const template = new Part(move(bodies), new IdList<ClosureKey>(), new References());
+    let reports = budget();
+    let question = new LiteralOnly();
+    const selection = select(question, template, template.closures, constants, reports);
+    if (selection === null || !selection.changed) {
+        return false;
+    }
+    const range = new Run<Constant, DirectRows>(1, 2);
+    const kept = selection.part(template, template.closures, constants, range, stamps);
+    const tree = kept.body(0).structure();
+    const op: borrow<StatementKind<Child, Pause, Point>> = rowAt(tree.statements, 1).kind;
+    const links: uint32 = effect ? 2 : 1;
+    if (!is<Switch<Child>>(op) || rowCount(op.arms) !== 1 || rowCount(tree.links) !== links) {
+        return false;
+    }
+    const arm = rowAt(op.arms, 0);
+    const miss = op.miss;
+    if (miss === null || (arm.body.position === miss.position) !== (!guard && answer)) {
+        return false;
+    }
+    const target: borrow<StatementKind<Child, Pause, Point>> = rowAt(tree.statements, arm.body.position).kind;
+    if (
+        !is<Sequence>(target) ||
+        rowCount(target.children) !== 0 ||
+        !is<StatementRef>(target.enter.node) ||
+        target.enter.node.owner.serial !== tree.owner.serial
+    ) {
+        return false;
+    }
+    const count: uint32 = !guard && effect ? 2 : 1;
+    if (rowCount(arm.keys) !== count || rowAt(arm.keys, 0).decision === null) {
+        return false;
+    }
+    const check: Child | null = guard ? arm.guard : rowCount(arm.keys) === 2 ? rowAt(arm.keys, 1) : null;
+    if (!effect && (!guard || answer)) {
+        return check === null && kept.references.constants.count() === 0;
+    }
+    if (check === null || check.decision === null) {
+        return false;
+    }
+    const row = rowAt(tree.expressions, check.expression.position);
+    if (!is<TestPoint>(rowAt(row.site.phases, check.decision.phase))) {
+        return false;
+    }
+    const kind: borrow<ExpressionKind<Child, Target, Pause> | OpenScalar | OpenQuotation> = row.kind;
+    if (answer) {
+        return is<Literal>(kind) && kind.constant.position === flag.position;
+    }
+    if (kept.references.constants.at(0).position !== fallback.position) {
+        return false;
+    }
+    if (!effect) {
+        return is<Literal>(kind) && kind.constant.position === fallback.position;
+    }
+    if (!is<Prefix<Child>>(kind) || rowCount(kind.effects) !== 1 || rowAt(kind.effects, 0).decision !== null) {
+        return false;
+    }
+    const leaf = rowAt(tree.expressions, kind.result.expression.position);
+    const literal: borrow<ExpressionKind<Child, Target, Pause> | OpenScalar | OpenQuotation> = leaf.kind;
+    return is<Literal>(literal) && literal.constant.position === fallback.position;
 }
