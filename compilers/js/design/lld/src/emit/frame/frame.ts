@@ -14,7 +14,8 @@ import { type ExpressionId } from "./expression.js";
 import type { Link } from "./link.js";
 import type { Homes } from "./bindings.js";
 import type { StatementRef } from "@core/bodies/structure";
-import type { Context } from "@program/targets/control/events";
+import type { Emission } from "@program/targets/control/bodies";
+
 import type { SourceSite } from "@program/rows/program";
 
 export class FaultSite implements ImplicitlyCopyable {
@@ -36,8 +37,9 @@ export class Frame {
     link: mut<Link>;
     /** [lld] Stable native locations for this body only. */
     readonly homes: Homes;
-    /** [lld] Initial waiting and closing state of a fresh routine. */
-    readonly initial: Context;
+
+    /** [lld] The selected body's emission record. Only writing the corresponding operation can discharge its obligations. */
+    emission: Emission;
     /** [lld] Active lexical finalizer during emission, restored after each nested finalizer. */
     active: StatementRef | null;
     /** [lld] Lexically enclosing native source catch bodies while writing protected children, from outermost to innermost. */
@@ -68,7 +70,7 @@ export class Frame {
     executor: Id<Binding> | null;
 
     /** [lld] Enter an empty native block with the prepared homes and a stack of snapshots for nested cleanup entries. */
-    constructor(link: mut<Link>, homes: owned<Homes>, limits: owned<Uint32Vector>) {
+    constructor(link: mut<Link>, homes: owned<Homes>, limits: owned<Uint32Vector>, emission: owned<Emission>) {
         design();
     }
 

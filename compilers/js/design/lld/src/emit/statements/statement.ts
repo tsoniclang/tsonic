@@ -1,7 +1,7 @@
 import type { Shape } from "../../layout/model/shape.js";
 import type { IdList } from "@base/identity/list";
 import type { Expression } from "../../tree/expression.js";
-import type { Stored } from "../values/address.js";
+import type { Stored } from "../frame/address.js";
 import type { Block } from "../../tree/block.js";
 import type { ExpressionId } from "../frame/expression.js";
 import { design } from "../../../design.js";

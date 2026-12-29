@@ -1,4 +1,4 @@
-import type { Stored } from "../values/address.js";
+import type { Stored } from "./address.js";
 import type { List } from "@platform/list";
 import { design } from "../../../design.js";
 import { Id } from "@base/identity/id";

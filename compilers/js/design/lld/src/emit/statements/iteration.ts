@@ -5,7 +5,7 @@ import type { Frame } from "../frame/frame.js";
 import type { Source } from "../frame/source.js";
 import type { Traversal } from "@core/bodies/statements";
 import type { ItemDelivery, Suspension, Use } from "@program/targets/control/events";
-import type { Stored } from "../values/address.js";
+import type { Stored } from "../frame/address.js";
 
 /** [lld] Emit the selected iteration protocol with one source binding and no loop-body analysis. */
 /** [lld] The selected traversal with its named request and exact access at delivery. */

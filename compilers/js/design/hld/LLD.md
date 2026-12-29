@@ -45,7 +45,7 @@ For each request `writeBody` starts with the inherited depth and maps the new si
 
 Keep dependencies acyclic, including type imports. The recursive statement family lives in emit/statements/statement, including request and loopBody. Individual advance, delivery, exhaustion and close operations stay in iteration. The recursive cleanup family lives in emit/cleanup/entries, including the signal and general-plan dispatchers. groups reads signal rows and emits membership predicates. general checks installation equivalence. Statement dispatch calls expression dispatch in one direction.
 
-Native Address and Stored are data in emit/values/address, below Link, Frame and the functions that select a place. Frame owns Homes from emit/frame/bindings. The declare and storeSlot operations that consume a frame live one level above it in emit/frame/declarations. Each of these dependencies is explicit even when used only in a signature.
+Native Address and Stored are data in emit/frame/address, below Link, Frame and the functions that select a place. Frame owns Homes from emit/frame/bindings. The declare and storeSlot operations that consume a frame live one level above it in emit/frame/declarations. Each of these dependencies is explicit even when used only in a signature.
 
 `emit/body.writeBody` takes a mutable Link and a read-only Source. At module entry use number and domain once to select the body. Pass its projected cleanup into the same Source. This keeps entry and region reads independent of mutations to the native frame. Use its stamp for all local references. A position in a different family or body never denotes this binding or site.
 
@@ -129,7 +129,20 @@ A full unmodified range of a dense array with identity element copies can use ar
 
 A function returning a keyed loan takes the output key array as `key_out`. Its own calls share the separate local `keys` array. Keep these roles distinct when forwarding a result inside a function with a keyed result of its own. Apply normal name allocation to both.
 
+### Representation helpers
+
+The native frame owns Address and Stored. Both are data required by links, captures and declarations before value operations. The values/copy module chooses identity, copying and the reference to a requested copier. The adapters/helper module emits those requested functions. Statements use the copy operation directly. The expressions/result module owns temporary declarations, branch assignments, protected operations and delivery. Use the same operation for a call and a producer request.
+
 ## Control and cleanup
+
+### Checking emitted outcomes
+
+Create one emission record with `body.emission()` at entry to writeBody. Move it into Frame. Check it once after writing the root and the initial close, before accepting either native or guarded code. Preserve an earlier target diagnostic if the body could not be written. The check applies separately to methods, closures, generators and ordinary routines.
+
+Use the shared Signal constants and Signal.outcome(row). Signal.replacing() selects the separate replacement entry. For an event with multiple rows outside a finalizer use the checked context of the root sequence entry. Never synthesize a Context. The signal dispatcher records the selected row index or actual native group at the operation that consumes a signal. Use writtenSignal for explicit work, nativeSignal for a native transition, impossibleSignal only for Impossible. A null alternative has no obligation. Never discharge an outcome while inspecting, grouping or planning. The node writer accounts for native fallthrough only after emitting the corresponding syntax. A path with remaining work must reach its own operation. The branch, exit, close, failure and replacement handlers remain independent. A direct store or operation records the replacement when it is installed natively. A protected clear records replacement at the installation block even when there is no direct failed signal. A native exception handles failure alone. Never use a successful read of one signal to account for another.
+
+Use the shared omission test on the clearing call, and execute its source in the JavaScript case gate to check the actual release order. The omitted replacement must leave an outstanding obligation even after reading all signals. An initial scope opening has no acquisition point. Only a later acquisition compares the supplied point with the ordered start.
+
 
 Allocate guard storage at fresh routine entry, visible on unopened and running paths. Set Region.initial here only if Region.enter is null. Otherwise initialize at exactly the supplied Sequence.enter before any entry work, including each fresh iteration. A resume preserves the current values.
 
@@ -215,7 +228,7 @@ Use `guardSequence(open, end)` for synchronous sequences and `guardInputs(inputs
 
 A statement start obtains its task before entering the admission handler. On a rejected admission the runtime retires the observer and throws the resulting failure. Catch only that call and notify Driver.report with the error and the task discriminator. Link the selected reporter like the selected frame. A callable background start instead transfers the stop right and propagates refusal to its caller (HLD 05).
 
-At a call that retains an owned task pass the selected frame its payload release action, including the executor when required. A fresh bare task call that can outlive this operand gets the nonconsuming rejection observer immediately. An immediate await, forwarded return or background handoff accepts the value directly. A direct call to an async body without `retainsTask` already yields a promise. Unknown task representations may need `takeTask` before await. Preserve the single native await turn.
+At a call that retains an owned task pass the selected frame its payload release action, including the executor when required. A fresh bare task call that can outlive this operand gets the nonconsuming rejection observer immediately. An immediate await, forwarded return or background handoff accepts the value directly. Read Demand and SelectedKernels through the selected interface, and siteOf through refusal. Determine interior storage from Types.carrier and the closed carrier kind. Read the selected callee form in the invocation domain. A direct call to a Task body without `retainsTask` already yields a promise. Unknown task representations may need `takeTask` before await. Preserve the single native await turn.
 
 ## Module boundaries
 

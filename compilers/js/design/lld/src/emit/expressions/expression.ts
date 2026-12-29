@@ -25,9 +25,9 @@ import type {
 } from "@core/bodies/expressions";
 import type { Point, ExpressionRef } from "@core/bodies/structure";
 import type { uint32, mut } from "@platform/core";
-import type { Event, Suspension, Use } from "@program/targets/control/events";
+import type { Suspension, Use } from "@program/targets/control/events";
 import type { Forward, Invocation, Submissions } from "@program/targets/control/bodies";
-import type { Stored } from "../values/address.js";
+import type { Stored } from "../frame/address.js";
 import type { Frame } from "../frame/frame.js";
 import type { Source } from "../frame/source.js";
 
@@ -180,22 +180,6 @@ export function writeStart(frame: mut<Frame>, source: Source, id: ExpressionRef,
 
 /** [lld] Evaluate the task once. A direct unretained async invocation already returns its native promise. Otherwise detach an admitted task when present. Use the ready, pending and resumed paths with their exact turn, close and error requirements. */
 export function writeWait(frame: mut<Frame>, source: Source, id: ExpressionRef, node: Wait<Use, Suspension>): Stored {
-    design();
-}
-
-/** [lld] Check delivery and complete only the successful outcome. A call is protected at invocation and completed once its result is in the selected home. A wait completes before resumption. Hold any outstanding native expression before explicit work. */
-function delivery(frame: mut<Frame>, source: Source, event: Event, value: Stored): Stored {
-    design();
-}
-
-/** [lld] Finish the open operation. Apply replacement at this point even without direct failure. Supply the prepared invocation to EndRange, whose own failed-end route governs removed contents. Protect an ordinary operation with its direct failure. Its caller handles success at the selected observation or delivery. */
-export function protectedOperation(
-    frame: mut<Frame>,
-    source: Source,
-    event: Event,
-    value: Stored,
-    effect: boolean,
-): Stored {
     design();
 }
 

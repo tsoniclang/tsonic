@@ -1,0 +1,30 @@
+import { design } from "../../../design.js";
+import type { mut } from "@platform/core";
+import type { IdList } from "@base/identity/list";
+import type { Statement } from "../../tree/statement.js";
+import type { Stored } from "../frame/address.js";
+import type { Frame } from "../frame/frame.js";
+import type { Source } from "../frame/source.js";
+import type { Event } from "@program/targets/control/events";
+/** [lld] Allocate a result for two native branches or a protected evaluation. Pair a returned base with its key. */
+export function temporary(frame: mut<Frame>, keyed: boolean): Stored {
+    design();
+}
+/** [lld] Save the delivered result, including its key, in this branch before leaving it. */
+export function assign(frame: mut<Frame>, items: mut<IdList<Statement>>, result: Stored, value: Stored): void {
+    design();
+}
+/** [lld] Check delivery and complete only the successful outcome. A call is protected at invocation and completed once its result is in the selected home. A wait completes before resumption. Hold any outstanding native expression before explicit work. */
+export function delivery(frame: mut<Frame>, source: Source, event: Event, value: Stored): Stored {
+    design();
+}
+/** [lld] Finish the open operation. Apply replacement at this point even without direct failure. Supply the prepared invocation to EndRange, whose own failed-end route governs removed contents. Protect an ordinary operation with its direct failure. Its caller handles success at the selected observation or delivery. */
+export function protectedOperation(
+    frame: mut<Frame>,
+    source: Source,
+    event: Event,
+    value: Stored,
+    effect: boolean,
+): Stored {
+    design();
+}

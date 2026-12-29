@@ -8,7 +8,7 @@ import type { Tree } from "../../tree/tree.js";
 import type { ExpressionId } from "../frame/expression.js";
 import type { Frame } from "../frame/frame.js";
 import type { Source } from "../frame/source.js";
-import { Address, Stored } from "./address.js";
+import { Address, Stored } from "../frame/address.js";
 
 /** [lld] Observe the value and its optional key once, in order, before a later effect can change either. Used for delayed installations and expression operands. */
 export function held(frame: mut<Frame>, value: Stored): Stored {

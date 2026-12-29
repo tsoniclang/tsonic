@@ -1,5 +1,5 @@
 import type { Frame } from "./frame.js";
-import type { Stored } from "../values/address.js";
+import type { Stored } from "./address.js";
 import { design } from "../../../design.js";
 import type { BindingRef } from "@core/bodies/structure";
 import type { mut } from "@platform/core";

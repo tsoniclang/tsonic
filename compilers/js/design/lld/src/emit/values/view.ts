@@ -5,7 +5,7 @@ import type { mut } from "@platform/core";
 import type { Tree } from "../../tree/tree.js";
 import type { ExpressionId } from "../frame/expression.js";
 import type { Frame } from "../frame/frame.js";
-import { Stored } from "./address.js";
+import { Stored } from "../frame/address.js";
 import type { Source } from "../frame/source.js";
 
 export function viewed(tree: mut<Tree>, view: ExpressionId): ExpressionId {

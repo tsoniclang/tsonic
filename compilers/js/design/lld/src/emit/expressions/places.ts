@@ -5,7 +5,7 @@ import type { BindingRef } from "@core/bodies/structure";
 import type { Use } from "@program/targets/control/events";
 import type { Frame } from "../frame/frame.js";
 import type { Source } from "../frame/source.js";
-import type { Address, Stored } from "../values/address.js";
+import type { Address, Stored } from "../frame/address.js";
 
 /** [lld] Represent the location and rights already selected for an operand. A native address holds an evaluated base and key. */
 /** [lld] Take the projected field or computed coordinates directly. Use placeAddress only for a location already represented by a home. Retain unstable coordinates before the next operand. */

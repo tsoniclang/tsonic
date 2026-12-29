@@ -1,6 +1,6 @@
 import { design } from "../../../design.js";
 import type { ImplicitlyCopyable } from "@platform/core";
-import type { ExpressionId } from "../frame/expression.js";
+import type { ExpressionId } from "./expression.js";
 
 /** [lld] Store a native expression with the key or member that selects a location. */
 /** [lld] Native representations of selected addresses and values. This unit never traverses a projection expression. */
