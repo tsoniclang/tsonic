@@ -55,13 +55,13 @@ export function armOf(frame: mut<Frame>, source: Source, receiver: uint32, arm: 
     const owner = frame.routine.expressionTypes[receiver];
     const type = armType(source.layout.shapes, arm);
     frame.type = type;
-    if (owner.keyword === "global::Tsonic.Runtime.UnionLoan") {
-        if (absence(source.program, arm)) {
-            if (!is<Reference>(frame.routine.expressions[receiver])) {
-                discard(frame, receiver);
-            }
-            return frame.add(new Syntax(["default(byte)"], []));
+    if (absence(source.program, arm)) {
+        if (!is<Reference>(frame.routine.expressions[receiver])) {
+            discard(frame, receiver);
         }
+        return frame.add(new Syntax(["default(byte)"], []));
+    }
+    if (owner.keyword === "global::Tsonic.Runtime.UnionLoan") {
         const spelling = type.indirect ? "global::Tsonic.Runtime.Owner" : type.keyword;
         const method = type.scalar ? "Read" : "As";
         return frame.add(new Syntax(["", `.${method}<${spelling}>()`], [receiver]));

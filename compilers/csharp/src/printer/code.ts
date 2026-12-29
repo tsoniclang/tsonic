@@ -274,11 +274,13 @@ export function expression(symbols: Symbols, row: Routine, value: Expression, si
         return `${symbols.support("Fault")}.At(${site}, ${symbols.support("Messages")}.Bounds)`;
     }
     if (is<TaskStart>(value)) {
-        const job = childCode(symbols, row, value.task);
+        const text = childCode(symbols, row, value.task);
+        const job = is<Await>(row.expressions[value.task]) ? "(" + text + ")" : text;
         return `${job}.Background(${symbols.admission()})`;
     }
     if (is<AsyncReader>(value)) {
-        const cursor = childCode(symbols, row, value.cursor);
+        const text = childCode(symbols, row, value.cursor);
+        const cursor = is<Await>(row.expressions[value.cursor]) ? "(" + text + ")" : text;
         const caller = row.flow.isEmpty() ? "this" : row.flow;
         return `${cursor}.ReadAsync(${caller})`;
     }
@@ -548,8 +550,8 @@ function binaryExpression(symbols: Symbols, row: Routine, value: Binary): string
         }
         return `(${symbols.support("Text")}.Compare(${first}, ${other}) ${value.operator} 0)`;
     }
-    if (value.operator === "same" || value.operator === "different") {
-        const prefix = value.operator === "same" ? "" : "!";
+    if (value.pointerIdentity) {
+        const prefix = value.operator === "==" ? "" : "!";
         return `${prefix}${first}.Same(${operand(symbols, row, value.right)})`;
     }
     const inner = `(${first} ${value.operator} ${operand(symbols, row, value.right)})`;

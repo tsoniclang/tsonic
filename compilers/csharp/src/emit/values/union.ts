@@ -72,6 +72,7 @@ export function deliverValue(frame: mut<Frame>, source: Source, from: TypeId, to
                 discard(frame, value);
             }
         }
+        frame.variants.push(to);
         let aggregate = new Aggregate(type);
         aggregate.armIndex = armTag(source.program, from);
         aggregate.items.push(new Child(value));
@@ -176,7 +177,15 @@ function deliverArms(frame: mut<Frame>, source: Source, selected: TypeId, target
     const outer = frame.type;
     const type = armType(source.layout.shapes, target);
     frame.type = type;
-    let arms = new Widening(new Child(value), type);
+    frame.variants.push(target);
+    let input = value;
+    if (frame.routine.expressionTypes[value].keyword === "global::Tsonic.Runtime.UnionLoan") {
+        frame.variants.push(selected);
+        frame.type = armType(source.layout.shapes, selected);
+        input = frame.add(new Syntax([frame.type.keyword + ".Read(", ")"], [value]));
+        frame.type = type;
+    }
+    let arms = new Widening(new Child(input), type);
     for (let i: uint32 = 0; i < source.program.types.memberCount(selected); i += 1) {
         arms.tags.push(armTag(source.program, source.program.types.member(selected, i)));
     }

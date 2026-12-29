@@ -1,3 +1,5 @@
+import { internal } from "../../selection/diagnostic.js";
+import type { TypeId } from "@types/rows/type-rows";
 import type { Layout } from "../../layout/layout.js";
 import { Requirements } from "../../layout/requirements.js";
 import { Id } from "@base/identity/id";
@@ -16,6 +18,7 @@ import type { Refusal, Program, SourceSite } from "@program/rows/program";
 import type { Expression } from "../../tree/expression.js";
 
 export class Frame {
+    variants: TypeId[];
     requests: Requirements;
     site: SourceSite;
     readonly homes: Homes;
@@ -62,6 +65,7 @@ export class Frame {
         this.context = new Context(createList<Waiting>(), createList<Point>());
         this.type = new Type("void");
         this.line = new Line("", 1, 1, true);
+        this.variants = [];
         this.loops = [];
         this.loopBlocks = [];
         this.guards = new Map<string, uint32>();
@@ -102,16 +106,22 @@ export class Frame {
         return result;
     }
 
-    finish(this: owned<Frame>, layout: mut<Layout>): Routine | Refusal {
+    finish(this: owned<Frame>, layout: mut<Layout>, program: Program): Routine | Refusal {
         const issue = this.issue;
         if (issue !== null) {
             return issue;
         }
-        const { routine, requests } = move(this);
+        const site = this.site;
+        const { routine, requests, variants } = move(this);
         for (const policy of routine.endPolicies) {
             layout.policies.insert(policy);
         }
         layout.requests = move(requests);
+        for (const type of variants) {
+            if (layout.select(program, type) === null) {
+                return internal("union conversion type", site);
+            }
+        }
         return move(routine);
     }
 }

@@ -138,7 +138,7 @@ export function writeBody(
         }
     }
     frame.routine.execution = move(form);
-    return move(frame).finish(layout);
+    return move(frame).finish(layout, program);
 }
 
 function initializeInputs(frame: mut<Frame>, signature: Signature): void {

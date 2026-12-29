@@ -563,11 +563,11 @@ export function writeTraversal(
         !liveSpan &&
         !element.storage.addressRequired &&
         !element.mode.mutable() &&
-        ((is<Elements>(protocol) && protocol.index === null) || is<Scalars>(protocol) || is<Producer>(protocol));
+        ((is<Elements>(protocol) && protocol.index === null) || is<Producer>(protocol));
     const expression: borrow<Expression> = frame.routine.expressions[sourceValue];
     const collection =
         !each && is<Elements>(protocol) && !is<Reference>(expression) ? frame.keep(sourceValue) : sourceValue;
-    const scope = !each && !is<Elements | Cursor<Use>>(protocol) ? frame.routine.child() : null;
+    const scope = !each && !is<Elements | Scalars | Cursor<Use>>(protocol) ? frame.routine.child() : null;
     if (scope !== null) {
         frame.routine.enter(scope);
     }
@@ -577,7 +577,20 @@ export function writeTraversal(
     }
     frame.loops.push(id.position);
     frame.loopBlocks.push(body);
-    if (each) {
+    if (is<Scalars>(protocol)) {
+        const text = frame.keep(collection);
+        const offset = frame.temporary(new Type("uint"), "offset");
+        const zero = frame.add(new Syntax(["0U"], []));
+        frame.emit(new NativeDeclare(offset, zero, false));
+        const index = frame.add(new Reference(offset));
+        const current = frame.add(new Reference(item));
+        const next = frame.add(new Syntax(["", ".TryNextScalar(ref ", ", out var ", ")"], [text, index, current]));
+        frame.routine.enter(body);
+        completeAt(frame, source, node.deliver.point);
+        writeStatement(frame, source, node.body);
+        frame.routine.leave();
+        frame.emit(new While(next, body, false));
+    } else if (each) {
         frame.routine.enter(body);
         completeAt(frame, source, node.deliver.point);
         writeStatement(frame, source, node.body);
@@ -695,7 +708,11 @@ export function writeReturnValue(frame: mut<Frame>, source: Source, id: Statemen
     const byRef = !frame.routine.result.refReturn.isEmpty();
     const access = byRef ? (mode.read() ? "in " : "ref ") : "";
     const result = leaving(frame, source, id, index, access);
-    frame.emit(new Return(result, byRef));
+    if (is<SequenceBody | AsyncSequence>(source.body.form)) {
+        frame.emit(new Yield(null));
+    } else {
+        frame.emit(new Return(result, byRef));
+    }
 }
 
 export function writeThrowValue(frame: mut<Frame>, source: Source, id: StatementRef, node: ThrowValue<Use>): void {
