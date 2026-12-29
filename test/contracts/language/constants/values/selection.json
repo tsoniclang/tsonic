@@ -1,0 +1,17 @@
+{
+  "autoImport": ["lang:all"],
+  "rules": [
+    {
+      "rule": "The selected text survives split and join and the two constants survive a wait.",
+      "cases": [
+        {
+          "name": "text",
+          "turn": true,
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 5350517 }]
+        }
+      ]
+    }
+  ]
+}

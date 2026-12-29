@@ -15,9 +15,10 @@ function handles(name) {
     ]) copied[`Owner<${type}>`] = `new Owner<${type}>(${value})`;
     return {
         source: `import { ${name} as Owner } from "common:${name.toLowerCase()}";
+type MakerView<T> = Owner<Maker<T>>;
 type Held = Owner<Bad>;
 function holdValue(log: Logs): Held { return new Owner<Bad>(new Bad(log)); }`,
-        copied, keep: "mk.clone()", invoke: "mk.value.f()",
+        copied, keep: "mk.clone()", invoke: "mk.value.f(log)",
     };
 }
 
