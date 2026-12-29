@@ -31,7 +31,7 @@ export function initialClose(reading: Reading, frame: mut<Frame>, initial: Suspe
     design();
 }
 
-/** [lld] Transfer the selected task into Head.inner. Register waits once. If turnRequired, suspend once regardless of readiness. Otherwise suspend only while pending. Resume at the supplied delivery. */
+/** [lld] Transfer the selected task into Head.inner. Register waits once. If turnRequired, Task.attach suspends once regardless of readiness. When the pending event has changes or a departure, bind the signal before those effects and return it afterwards. Otherwise suspend only while pending. Resume at the supplied delivery. */
 export function awaitTask(reading: Reading, frame: mut<Frame>, wait: Suspension, task: ExpressionId): ExpressionId {
     design();
 }
@@ -47,7 +47,7 @@ export function offer(
     design();
 }
 
-/** [lld] Complete the active native task or traversal step once. A terminal departure owns its return. Share the return after any conditional registration that has the same continuation on both edges. */
+/** [lld] Complete the active native task or traversal step once. A terminal departure owns its return. Pass an owned result to Base.completed. Void completion and close return the empty terminal signal. Share the return after any conditional registration that has the same continuation on both edges. */
 export function finishStep(frame: mut<Frame>, item: ExpressionId | null): void {
     design();
 }

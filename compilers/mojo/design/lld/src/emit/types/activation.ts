@@ -16,7 +16,7 @@ import type { Run } from "../../tree/run.js";
 import type { Parameter } from "../../tree/type.js";
 import type { Frame } from "../frame/frame.js";
 
-/** [lld] Declare the closed frame with origin parameters from the selected signature and homes. Emit the same requested fields in declaration and initialization. Implicit executor inputs arrive with step and carry no stored frame origin. Attach the already emitted step and entry wrapper. Give suspended plain inputs directly to the native memberwise initializer. Fill guarded inputs before their first consumer. Finish a step only on a reachable root fallthrough or selected terminal transfer. Start tasks eagerly and defer the first producer step. */
+/** [lld] Declare the closed frame with origin parameters from the selected signature and homes. Emit the same requested fields in declaration and initialization. Implicit executor inputs arrive with step and carry no stored frame origin. Attach the already emitted step and entry wrapper. Give suspended plain inputs directly to the native memberwise initializer. Fill guarded inputs before their first consumer. Finish a step only on a reachable root fallthrough or selected terminal transfer. For a fully initialized task use start_task. Guarded input fills that require the stable address precede an explicit first run. Defer the first producer step. */
 export function activation(
     link: mut<Link>,
     body: SelectedBody,
