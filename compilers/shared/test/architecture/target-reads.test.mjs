@@ -110,7 +110,26 @@ test("a writer can read the selected job target and cannot change it", () => {
         }
     `;
     check(reader);
+    check(reader.replace("index.target", "index.call"));
     assert.throws(() => check(reader.replace("index.target", "index.choose")), /DemandIndex.choose/);
+});
+
+test("the writer reads selected invocations and job sources through their public owners", () => {
+    const reader = `
+        import type { Supplier } from "@program/targets/suppliers";
+        import type { Reached } from "@program/targets/callers";
+        import type { CallbackExecutor } from "@source/facts";
+        import { cloneOf, validMachineShape, validWord } from "@core/operations/machine";
+        function read(job: Supplier, uses: Reached, mode: CallbackExecutor, type, id) {
+            return [job.source, job.value, job.operation, job.body, job.position,
+                uses.any(), uses.body(0), uses.release(type), uses.value(type), uses.requirement(id), mode.fresh];
+        }
+    `;
+    check(reader);
+    assert.throws(() => check(reader.replace("job.source", "job.source = id")), /write to Supplier.source/);
+    assert.throws(() => check(reader.replace("uses.value(type)", "uses.marks")), /unlisted member Reached.marks/);
+    assert.throws(() => check(reader.replace("mode.fresh", "mode.fresh = false")), /write to CallbackExecutor.fresh/);
+    assert.throws(() => check(reader.replace("targets/suppliers", "targets/selection/jobs")), /selection\/jobs/);
 });
 
 test("the writer reads provider bounds, exact suppliers and closed placement without constructing compiler facts", () => {
@@ -666,4 +685,16 @@ test("a writer can read the owning action and role but cannot ask a different ca
     ]) {
         assert.throws(() => check(reader.replace(field, wrong)), diagnosis);
     }
+});
+
+test("the static compiler build inputs stay outside writers and commands", () => {
+    const read = (name, code) => checkTargetReads(new Map([[name, code]]));
+    const valid = 'import { compilerEntries, state, loadCompiler } from "@tsonic/host/build";';
+    read("build/command.mjs", valid);
+    for (const file of ["command/reader.mjs", "src/emit.ts", "build/emit.ts"]) {
+        assert.throws(() => read(file, valid), /unlisted/);
+    }
+    assert.throws(() => read("build/a.mjs", valid.replace("state,", "compileClient,")), /unlisted/);
+    assert.throws(() => read("build/a.mjs", valid.replace("import", "export")), /unlisted/);
+    assert.throws(() => read("build/a.mjs", 'import("@tsonic/host/build");'), /named imports required/);
 });

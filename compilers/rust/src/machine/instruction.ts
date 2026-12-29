@@ -1,3 +1,4 @@
+import { carrierBlock, carrierUnsafeCell, type Carrier } from "@types/rows/carrier";
 import {
     Atomic,
     cloneOf,
@@ -8,7 +9,7 @@ import {
 } from "@core/operations/machine";
 import { is, type ImplicitlyCopyable, type mut, type uint32 } from "@platform/core";
 import type { Kind } from "@types/domains/domains";
-import { Block, type Carrier, UnsafeCell } from "@types/rows/carrier";
+
 import { atomicName } from "../layout/shape.js";
 import type { Expression } from "../tree/expression.js";
 import type { RoutineName } from "../tree/routine.js";
@@ -24,10 +25,10 @@ export function representation(
     element: Type,
     address: boolean,
 ): Type | null {
-    if (is<Block>(row.kind)) {
+    if (carrierBlock.same(row.kind)) {
         return new Type("tsonic_runtime::machine::Block", tree.types.add(element), null, null);
     }
-    if (is<UnsafeCell>(row.kind)) {
+    if (carrierUnsafeCell.same(row.kind)) {
         return new Type("std::cell::UnsafeCell", tree.types.add(element), null, null);
     }
     return wordType(tree, kind, address ? element : null);

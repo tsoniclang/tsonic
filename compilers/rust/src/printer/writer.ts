@@ -7,19 +7,15 @@ export class Writer {
     depth: uint32;
     surface: boolean;
     direct: boolean;
-    report: boolean;
     access: boolean;
     private grouped: boolean;
-    driver: boolean;
 
     constructor() {
         this.pieces = createText();
         this.surface = false;
         this.direct = false;
-        this.report = false;
         this.access = false;
         this.grouped = false;
-        this.driver = false;
         this.depth = 0;
     }
 
@@ -30,9 +26,7 @@ export class Writer {
         part.depth = this.depth;
         part.surface = this.surface;
         part.direct = this.direct;
-        part.report = this.report;
         part.access = this.access;
-        part.driver = this.driver;
         return move(part);
     }
 

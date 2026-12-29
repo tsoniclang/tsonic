@@ -76,7 +76,8 @@ function sourceFile({ specifier: name, source, folder: from }, inputs) {
         return missing("Expected a JavaScript file at " + source + ".");
     }
     try {
-        for (const path of [source, declaration]) {
+        const typed = statSync(declaration, { throwIfNoEntry: false }) !== undefined;
+        for (const path of typed ? [source, declaration] : [source]) {
             if (!statSync(path, { throwIfNoEntry: false })?.isFile()) {
                 return missing("Missing file " + path + ".");
             }
@@ -94,7 +95,7 @@ function sourceFile({ specifier: name, source, folder: from }, inputs) {
             native: name,
             source,
             from,
-            types: realpathSync(declaration),
+            types: typed ? realpathSync(declaration) : null,
             runtime,
             format: formatOf(runtime, inputs),
         };

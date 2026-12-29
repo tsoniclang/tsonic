@@ -19,6 +19,7 @@ export const intrinsicTrunc = new Intrinsic("Math", "trunc");
 export const intrinsicF16round = new Intrinsic("Math", "f16round");
 export const intrinsicFround = new Intrinsic("Math", "fround");
 export const intrinsicNumber = new Intrinsic("Number", null);
+export const intrinsicFromCodePoint = new Intrinsic("String", "fromCodePoint");
 export const intrinsicBigInt = new Intrinsic("BigInt", null);
 export const intrinsicAsIntN = new Intrinsic("BigInt", "asIntN");
 export const intrinsicAsUintN = new Intrinsic("BigInt", "asUintN");
@@ -49,6 +50,7 @@ export function intrinsicRoot(name: string): boolean {
         name === "Promise" ||
         name === "Math" ||
         name === "Number" ||
+        name === "String" ||
         name === "BigInt" ||
         name === "Array" ||
         name === "Int8Array" ||

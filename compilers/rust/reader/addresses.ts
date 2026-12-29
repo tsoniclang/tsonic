@@ -61,7 +61,7 @@ export function plainField(doc: Document, homes: Homes, type: uint32): boolean {
         }
     }
     if (kind === "array") {
-        return uint32.parse(j.field(row, "len")) !== null && plainField(doc, homes, j.get(row, "type"));
+        return parseUint32(j.field(row, "len")) !== null && plainField(doc, homes, j.get(row, "type"));
     }
     return addressable(doc, homes, type);
 }
@@ -74,7 +74,7 @@ export function addressable(doc: Document, homes: Homes, type: uint32): boolean 
     const j: borrow<Json> = doc.json;
     const row = j.first(type);
     if (j.key(row) === "primitive") {
-        return platformInteger(j.text(row)) || !scalar(j.text(row)).isEmpty;
+        return platformInteger(j.text(row)) || !scalar(j.text(row)).isEmpty();
     }
     if (j.key(row) !== "resolved_path") {
         return false;
@@ -85,8 +85,8 @@ export function addressable(doc: Document, homes: Homes, type: uint32): boolean 
     }
     const id = j.field(row, "id");
     const alias = doc.primitive(id, homes.aliases);
-    if (!alias.isEmpty) {
-        return platformInteger(alias) || !scalar(alias).isEmpty;
+    if (!alias.isEmpty()) {
+        return platformInteger(alias) || !scalar(alias).isEmpty();
     }
     const inner = doc.inner(doc.item(id));
     return (

@@ -3,8 +3,8 @@ import { bodyExecutor, executorReference } from "../../machine/driver.js";
 import { internal } from "../../selection/diagnostic.js";
 import { optionalLoan } from "./conversion.js";
 import { kindInterface, kindSlice, kindUnion } from "@types/domains/domains";
-import type { TypeId } from "@types/rows/type-rows";
-import { readPassing } from "@types/rows/type-rows";
+import { type TypeId, readPassing } from "@types/rows/type-rows";
+
 import { absence } from "../../layout/union.js";
 import { IdList } from "@base/identity/list";
 import { zeros } from "@base/identity/uint32-vector";
@@ -99,7 +99,7 @@ export function entryPoint(tree: mut<Tree>, forms: Forms, entry: Entry, alias: s
     const waits = instance.form.waits && !instance.form.yields;
     const selection: borrow<Selection> = forms.layout.selection;
     const body = selection.bodies.instance(entry.instance);
-    const starts = selection.driver.executor === null && (waits || forms.layout.needsLoop(entry.instance.position));
+    const starts = selection.driver.executor === null && waits;
     const site = siteOf(forms.program, entry.origin);
     if (loan && (instance.form.waits || instance.form.yields)) {
         return internal("the owned suspension result", site);

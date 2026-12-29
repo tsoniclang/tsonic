@@ -1,17 +1,3 @@
-import {
-    type RuntimeRole,
-    roleTaskSuspend,
-    roleTaskUncaught,
-    roleFailureHost,
-    roleFailureClaim,
-    roleMemoryList,
-    roleMemoryArray,
-    roleSimdPack,
-    roleSimdLanes,
-    roleSimdLoad,
-    roleSimdStore,
-    roleSimdGather,
-} from "@source/facts";
 import type { ImplicitlyCopyable } from "@platform/core";
 
 // A file of the runtime, and the ones that it imports. Those can need another one, which the file can import too.
@@ -58,43 +44,15 @@ export function needsOf(name: string): string | null {
     return name === libraryFile.name ? libraryFile.needs : null;
 }
 
-const host = new RuntimeFunction(faultFile, "raiseFailure");
-const claim = new RuntimeFunction(faultFile, "claimFailure");
-const suspend = new RuntimeFunction(suspensionFile, "suspend");
-const uncaught = new RuntimeFunction(libraryFile, "uncaught");
+export const runtimeHost = new RuntimeFunction(faultFile, "raiseFailure");
+export const runtimeClaim = new RuntimeFunction(faultFile, "claimFailure");
+export const runtimeSuspend = new RuntimeFunction(suspensionFile, "suspend");
+export const runtimeUncaught = new RuntimeFunction(libraryFile, "uncaught");
 
-const copyLanes = new RuntimeFunction(arrayFile, "copyLanes");
-const storeLanes = new RuntimeFunction(arrayFile, "storeLanes");
+export const runtimeCopyLanes = new RuntimeFunction(arrayFile, "copyLanes");
+export const runtimeStoreLanes = new RuntimeFunction(arrayFile, "storeLanes");
 export const runtimeLoadLanes = new RuntimeFunction(arrayFile, "loadLanes");
 export const runtimeGatherLanes = new RuntimeFunction(arrayFile, "gatherLanes");
-
-// These operations allocate storage of the closed result shape.
-export function allocatesResult(key: RuntimeRole): boolean {
-    return roleMemoryList.same(key) || roleMemoryArray.same(key) || roleSimdLoad.same(key) || roleSimdGather.same(key);
-}
-
-// The command and the emitter both use the checked operation key.
-export function provided(key: RuntimeRole): RuntimeFunction | null {
-    if (roleSimdPack.same(key) || roleSimdLanes.same(key)) {
-        return copyLanes;
-    }
-    if (roleSimdStore.same(key)) {
-        return storeLanes;
-    }
-    if (roleFailureHost.same(key)) {
-        return host;
-    }
-    if (roleFailureClaim.same(key)) {
-        return claim;
-    }
-    if (roleTaskSuspend.same(key)) {
-        return suspend;
-    }
-    if (roleTaskUncaught.same(key)) {
-        return uncaught;
-    }
-    return null;
-}
 
 export const runtimeFailure = new RuntimeFunction(faultFile, "Failure");
 export const runtimeDivisor = new RuntimeFunction(faultFile, "divisor");

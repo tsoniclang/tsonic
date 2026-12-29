@@ -69,6 +69,20 @@ needed. Process entries live until exit. Process storage requires one
 isolate for the program. Never substitute isolate state for shared state
 between workers.
 
+A launch starts work synchronously on the selected executor. Its close
+requests retirement. Keep the slots through the last turn. Each executor
+owns a monotonically increasing ticket space, pending roots and waits.
+Use Node microtasks for the initial poll, wake and subscribed delivery.
+Coalesce wakes and defer stop during a poll. Track a foreign producer only
+until the next poll. A wake port gives access to notification alone.
+Retire a ticket before its end or detach. Registration failure retires
+without detach. Keep the first signal and release every accepted callback
+once. Main and an independent frame hold a live claim. A background frame
+alone has none. Recheck live questions on idle and close unreferenced waits.
+Observe a failing main after retirement. Timers use Node's one-shot timers
+with the declared reference. Test stale and repeated notifications,
+reentrant stop, synchronous delivery, failed admission and slot retirement.
+
 Claim a vacant key before running its factory. Reject recursive entry.
 Release of the unpublished reservation removes its claim for retry.
 Publication keeps the allocation identity. Link thread and executor
@@ -90,7 +104,8 @@ unapproved until both reviewers have read and recorded it.
 The target binds the headers in this package to the same-named JavaScript
 files. An allocation keeps a header and a payload. Aliases retain the
 same identity. Take clears the payload once. Release then returns the
-header once. Neither operation invokes user code. KeyIndex stores only
+header once. Follow the [common ownership contract](../../../common/design/LLD.md#public-value-ownership-and-service-libraries).
+Neither operation invokes user code. KeyIndex stores only
 the association between the checked key and the numeric slot. The
 common ordered table owns iteration and cleanup. A sequentially
 consistent operation on a shared word supplies each requested fence.

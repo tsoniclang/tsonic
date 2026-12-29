@@ -6,7 +6,13 @@ Read `program.types.carrier(id)` for carrier types and the Storage, Interior and
 The fixture interns its types in the same shared table and uses the same
 query. Neither a class name nor a method name
 selects an instruction. A Call owns its ordered arguments, result and
-failure edge. Read its MachineTarget once. Check the shared shape and
+failure edge. Resolve each call through the selected demand index using the body number, operation id and original call.
+Read the operands of the original call in order through the body pool. Only a selected MachineTarget denotes
+an instruction. Collection methods, text walks and literal factories follow ordinary bodies and constants.
+Keep the family parameter on each run so the wrong storage pool is a compile error.
+Compare data-free method and carrier tags by identity. Narrow Resize before reading its clone, ReplaceValue
+before reading its view and CompareExchange before reading its failure order. Init has no order.
+Use the runtime role identity until an output boundary needs its key. Check the shared shape and
 word predicates before writing. Reject an absent required row.
 
 ## 1. Representation and operations
@@ -32,6 +38,12 @@ Equal starts in one allocation and zero lengths need no access.
 UnsafeCell lies inline. Enclose, Open and Exclusive use new, into_inner
 and get_mut. Access and Inspect borrow the content for change and reading respectively. Only these raw calls rely on the caller's
 exclusion proof. No dynamic borrow state is added.
+
+For Inspect apply the same read representation as for ordinary
+arguments. When the result slot holds a scalar, load it from the
+checked address exactly once before leaving the operation. Keep a
+pointer for a loan with a backing place. Never load through Access
+instead of passing its mutable address.
 
 Word lies inline as the standard atomic matching the closed integer,
 boolean or address. Init constructs it. Load, Store, Exchange, strong

@@ -43,7 +43,8 @@ function same(left: Answer, right: Answer): boolean {
 
 export function unknownBody(): boolean {
     const program = ticketProgram();
-    return project(program, new BodyList(program), 1, createList<Retained>()).work(new Id<Action>(0));
+    const bodies = new BodyList(program);
+    return project(program, bodies, bodies.count, createList<Retained>()).work(new Id<Action>(0));
 }
 
 export function ticketControl(mode: string): boolean {

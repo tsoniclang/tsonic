@@ -133,7 +133,7 @@ allow("core/operations/transfer", `Move Copy Borrow Write Pin Unpin Transfer`);
 allow("core/operations/compute", `Arithmetic Unary Compare Not Convert Bound Test Compute`);
 allow(
     "core/operations/machine",
-    `MachineTarget MachineOp ReplaceValue
+    `MachineTarget MachineOp ReplaceValue cloneOf validMachineShape validWord
     Storage StorageMethod storageAllocate storageCapacity storagePut storageRead storageEdit storageTake storageEnd storageTransfer storageSlide storageFree
     Interior InteriorMethod interiorEnclose interiorOpen interiorExclusive interiorAccess interiorInspect
     Atomic AtomicKind successOrder Init Load Store Exchange CompareExchange FetchAdd
@@ -224,7 +224,7 @@ allow(
     `RuntimeRole roleGpuAt rolePointer roleSimdPacked roleGpuLaunch roleTargetLinux roleTaskSuspend roleTaskUncaught roleFailureHost roleFailureClaim roleMemoryList roleMemoryArray rolePointerAddress rolePointerCopyPrefix rolePointerCast rolePointerRead rolePointerWrite rolePointerOffset roleSimdPack roleSimdLanes roleSimdLoad roleSimdStore roleSimdGather
     Write writesNothing writesContents writesWhole Subject subjectWhole subjectReceiver subjectInput subjectType
     subjectResult Fails Ends Reenters Keeps Escapes Accepts Writes CallTime calledNever calledDuring calledLater calledRepeated
-    calledForeign calledOverlapping Requires AnyThread ProgramThread InputThread ThreadFact Category
+    calledForeign calledOverlapping CallbackExecutor Requires AnyThread ProgramThread InputThread ThreadFact Category
     categoryValue categoryOwner categoryHandle Identity Equality Crossing Released Takes ClassFact AllowedText AllowedNumber AllowedTruth
     AllowedValue DeviceFact AttributePlace attrFunction attrClass attrRecord attrMethod attrField attrConstructor attrParameter MarkerFact Fact`,
 );
@@ -314,7 +314,8 @@ const constructible = words(
 // This gives no additional imports from the modules behind a selection.
 const fieldTypes = new Map([
     ["source/facts.BoundedInput", words("same")],
-    ["source/facts.CallbackExecutor", words("fresh")],
+    ["program/targets/selection/invocations.Reached", words("any body release value requirement")],
+    ["program/targets/selection/jobs.Supplier", words("source value operation body position")],
     ["program/rows/demand.UseSite", words("origin home source body operation")],
     ["program/targets/selection/demand.SelectedKernels", words("hosts launches devices")],
     [
@@ -334,7 +335,9 @@ const fields = new Map([
             `first next edge reads changes containsLoan functions interfaces finish visible hookThrows throws group owned named exposure`,
         ),
     ],
-    ["DemandIndex", words("body entry external constant delivery release target")],
+    ["CallbackExecutor", words("fresh")],
+    ["SourceType", words("instance module exported")],
+    ["DemandIndex", words("body entry external constant delivery release target call")],
     ["ThreadPromise", words("count parameter capability")],
     [
         "Program",
@@ -458,6 +461,11 @@ function commandPath(file) {
 }
 
 function moduleName(checker, specifier) {
+    // The installed build entry resolves outside src. Keep its boundary when
+    // the checkout dependency is installed as well as when it is absent.
+    if (specifier.text === "@tsonic/host/build") {
+        return "tsonic/host/build";
+    }
     const declaration = checker.getSymbolAtLocation(specifier)?.valueDeclaration;
     if (declaration) {
         const file = canonical(declaration.getSourceFile().fileName);
@@ -540,6 +548,12 @@ function nativeSource(node, specifier, root) {
     return extname(file) === suffix && !isAbsolute(rel) && rel !== ".." && !rel.startsWith(".." + sep);
 }
 
+// Only static imports in Node build scripts can read the build interface.
+// No such names are part of a target's program or command inputs.
+const buildHelpers = words(
+    "build compilerEntries formats importPlatform loadCompiler portable state targetInputs targetSources verify",
+);
+
 function checkImport(node, checker, fail, file, root) {
     const specifier = specifierOf(node);
     if (!specifier) {
@@ -565,6 +579,15 @@ function checkImport(node, checker, fail, file, root) {
     }
     for (const name of names) {
         if (modules.get(path)?.has(name)) {
+            continue;
+        }
+        if (
+            ts.isImportDeclaration(node) &&
+            file.startsWith("build/") &&
+            file.endsWith(".mjs") &&
+            specifier.text === "@tsonic/host/build" &&
+            buildHelpers.has(name)
+        ) {
             continue;
         }
         if (ts.isImportDeclaration(node) && file.startsWith("command/")) {

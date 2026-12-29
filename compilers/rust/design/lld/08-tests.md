@@ -2,6 +2,30 @@
 
 Test after the whole change.
 
+Build a synchronous application with a private `twice(n: int32)` and an exported main. Compile and run
+the generated Rust. Checking `twice(21) !== 42` must give silent success. With only the comparison
+changed to 41 the process must fail and report the uncaught error containing `answer`.
+Use the compiler API and a real native executable for each case. An omitted main must fail the second case.
+
+Exercise the shared applications through `tests/programs/applications/run.mjs`.
+The Rust test places the binding facts before the unchanged console declaration.
+The test function in `print.rs` writes one line to locked stdout. A write
+failure makes the test process exit unsuccessfully. No exception escapes
+into a cleanup hook. The fixture supplies the function shape and Rust link
+through the compiler API.
+No spelling in the writer selects this operation. Compile the resulting crate
+and compare exit status, stdout and stderr to the shared expectations.
+
+For the shared applications, follow the requests of the source collector
+into the common and Rust platform packages. Use the package contracts
+unchanged. Describe each requested Rust file with the same owner,
+receiver, argument count and result conversions as its actual exports.
+Supply only traits implemented by that type. In particular, exercise
+`weak` and `deep` with the allocation from the Rust platform crate.
+Stage its Cargo manifest and native sources with the same runtime path
+as the application. Check all outputs including the order of the final
+releases at the full depth chosen by the common test.
+
 The default command covers native runtime tests, debug shared calls and
 manual storage and simultaneous slice projections under both Miri models. Run additional modes
 separately. Record the input revision, counts, ignored cases and failures

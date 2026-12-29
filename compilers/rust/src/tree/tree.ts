@@ -1,17 +1,26 @@
 import { Uint32Vector } from "@base/identity/uint32-vector";
 import { Usage } from "./usage.js";
 import { PairIndex } from "@base/identity/pair-index";
-import type { StoredField, Supplier, ThreadBound, Driver, DriverCall } from "./item.js";
-import type { Fault } from "./report.js";
+import type { StoredField, Supplier, ThreadBound, PublicName, Item, TraitMethod, Variant } from "./item.js";
+
 import type { Mark } from "./attribute.js";
 import { Id } from "@base/identity/id";
 import { IdList } from "@base/identity/list";
 import { Error, is, type mut, type uint32 } from "@platform/core";
 import { Binding, type LocalName } from "./binding.js";
 import { Block } from "./block.js";
-import { Address, Variable, Load, VerifiedAccess } from "./expression.js";
-import type { Expression, Mapping, Initializer, Projection, VariantPath } from "./expression.js";
-import type { PublicName, Item, TraitMethod, Variant } from "./item.js";
+import {
+    Address,
+    Variable,
+    Load,
+    VerifiedAccess,
+    type Expression,
+    type Mapping,
+    type Initializer,
+    type Projection,
+    type VariantPath,
+} from "./expression.js";
+
 import { Rows } from "./rows.js";
 import { Run } from "./run.js";
 import {
@@ -50,12 +59,7 @@ import type { Parameter, Type } from "./type.js";
 
 // One output module. Its items are printed in the order in which they were added.
 export class Tree {
-    fault: Fault | null;
-    idle: DriverCall | null;
-    driver: Driver | null;
-    application: boolean;
     unicodeModule: boolean;
-    endpoints: boolean;
     usage: Usage;
     activeArm: Id<Expression> | null;
     joint: PairIndex;
@@ -70,7 +74,6 @@ export class Tree {
     initializers: Rows<Initializer>;
     types: Rows<Type>;
     typeIndex: PairIndex;
-    ownerSlots: PairIndex;
     parameters: Rows<Parameter>;
     private statements: Rows<Statement>;
     items: Rows<Item>;
@@ -528,12 +531,7 @@ export class Tree {
     }
 
     constructor() {
-        this.fault = null;
-        this.idle = null;
-        this.driver = null;
-        this.application = false;
         this.unicodeModule = false;
-        this.endpoints = false;
         this.usage = new Usage();
         this.activeArm = null;
         this.joint = new PairIndex();
@@ -571,7 +569,6 @@ export class Tree {
         this.expressions = new Rows<Expression>();
         this.types = new Rows<Type>();
         this.typeIndex = new PairIndex();
-        this.ownerSlots = new PairIndex();
         this.parameters = new Rows<Parameter>();
         this.statements = new Rows<Statement>();
         this.items = new Rows<Item>();

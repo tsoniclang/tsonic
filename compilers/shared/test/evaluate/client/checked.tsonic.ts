@@ -133,7 +133,9 @@ class Answers implements Evidence {
         return null;
     }
     mayFail(external: ExternalId): boolean {
-        return true;
+        return (
+            external.position >= this.rows.externals.count() || this.rows.externals.at(external).rules.effects.mayFail
+        );
     }
     executionMayFail(external: ExternalId): boolean {
         return false;

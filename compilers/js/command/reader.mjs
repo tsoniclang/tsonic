@@ -25,25 +25,52 @@ export function runtime() {
 // One object per defining binding. Aliases and re-exports refer to the same object.
 function declaration(ts, node) {
     const methods = [];
+    const members = new Map();
     if (node && ts.isClassLike(node)) {
         for (const member of node.members) {
-            if (!member.modifiers?.some(mark => mark.kind === ts.SyntaxKind.StaticKeyword)) {
+            if (ts.isConstructorDeclaration(member)) {
+                members.set("constructor", {
+                    name: "constructor",
+                    form: "constructor",
+                    arity: member.parameters.length,
+                });
                 continue;
             }
+            const isStatic = member.modifiers?.some(mark => mark.kind === ts.SyntaxKind.StaticKeyword);
             const init = member.initializer;
-            if (
-                !ts.isMethodDeclaration(member) &&
-                !(init && (ts.isArrowFunction(init) || ts.isFunctionExpression(init)))
-            ) {
+            const fn = ts.isMethodDeclaration(member)
+                ? member
+                : init && (ts.isArrowFunction(init) || ts.isFunctionExpression(init))
+                  ? init
+                  : null;
+            const field = member.name;
+            if (!field) {
                 continue;
             }
-            const name = member.name;
-            if (ts.isIdentifier(name) || ts.isStringLiteral(name)) {
-                methods.push(name.text);
-            } else if (ts.isComputedPropertyName(name) && ts.isStringLiteral(name.expression)) {
-                methods.push(name.expression.text);
+            const name =
+                ts.isIdentifier(field) || ts.isStringLiteral(field)
+                    ? field.text
+                    : ts.isComputedPropertyName(field) && ts.isStringLiteral(field.expression)
+                      ? field.expression.text
+                      : null;
+            if (name === null) {
+                continue;
+            }
+            const form = isStatic ? "static" : "method";
+            members.set(form + ":" + name, fn && { name, form, arity: fn.parameters.length });
+            if (isStatic && fn) {
+                methods.push(name);
             }
         }
+        const base = node.heritageClauses?.[0]?.types[0]?.expression;
+        if (!base && !members.has("constructor")) {
+            members.set("constructor", { name: "constructor", form: "constructor", arity: 0 });
+        }
+        return { methods, form: "class", arity: 0, members, base: base && ts.isIdentifier(base) ? base.text : null };
+    }
+    if (node && (ts.isFunctionDeclaration(node) || ts.isFunctionExpression(node) || ts.isArrowFunction(node))) {
+        // Count written slots, including defaults and rest, without executing the module.
+        return { methods, form: "function", arity: node.parameters.length };
     }
     return { methods };
 }
@@ -115,6 +142,22 @@ function statements(ts, file) {
             }
         } else {
             definitions(ts, row, module);
+        }
+    }
+    // Inherit a local base's callable slots, including its forwarded constructor.
+    for (const binding of new Set([...module.locals.values(), ...module.direct.values()])) {
+        const seen = new Set([binding]);
+        for (
+            let base = module.locals.get(binding.base);
+            base?.members && !seen.has(base);
+            base = module.locals.get(base.base)
+        ) {
+            seen.add(base);
+            for (const [key, member] of base.members) {
+                if (!binding.members.has(key)) {
+                    binding.members.set(key, member);
+                }
+            }
         }
     }
     return module;
@@ -318,6 +361,79 @@ export function named(folder, paths) {
     );
 }
 
+// A local JavaScript implementation supplies a shape even when it has adjacent types.
+// All modules of one package share the same snapshot, including files reached by re-exports.
+function addShapes(folder, modules, uses, inputs) {
+    const { contentOf, digest } = load("../reader/homes.mjs");
+    const packages = new Map();
+    for (const [runtime, group] of Map.groupBy(uses, row => row.library.runtime)) {
+        const libraries = group.map(row => row.library);
+        const { source, from, native, types } = libraries[0];
+        const files = new Set();
+        const root = sourceModule(runtime, files);
+        const names = new Set(group.flatMap(row => row.names));
+        let home = modules.find(row => row.libraries.includes(libraries[0]));
+        if (!home) {
+            const module = relative(from, runtime).replaceAll("\\", "/");
+            home = {
+                instance: "js-native-" + digest(relative(folder, from).replaceAll("\\", "/"), module),
+                module,
+                native,
+                libraries,
+                origin: { folder: from, files: [], sources: [] },
+                links: [],
+                items: [],
+                refers: [],
+                passes: [],
+                omitted: [],
+                facts: [],
+            };
+            modules.push(home);
+        }
+        const { instance, module, origin, links } = home;
+        home.bindings ??= [];
+        for (const name of names) {
+            const value = resolveExport(root, name);
+            if (!value?.form) {
+                continue;
+            }
+            const access = { source, types, files: new Set([runtime]), module: native, how: "named", name };
+            function add(owner, name, { form, arity }) {
+                const id = digest("binding", instance, module, owner, name, form);
+                home.bindings.push({ id, owner, name, form, arity });
+                if (form !== "class") {
+                    links.push({ id, name, kind: "native", form, access });
+                }
+            }
+            add(null, name, value);
+            for (const member of value.members?.values() ?? []) {
+                if (member) {
+                    add(name, member.name, member);
+                }
+            }
+        }
+        if (!packages.has(instance)) {
+            packages.set(instance, { origin, sources: new Set(origin.sources) });
+        }
+        const { sources } = packages.get(instance);
+        for (const file of files) {
+            inputs.add(file);
+            sources.add(relative(origin.folder, file));
+        }
+    }
+    for (const state of packages.values()) {
+        state.origin.sources = [...state.sources].sort();
+        state.content = contentOf(state.origin);
+    }
+    for (const row of modules) {
+        const state = packages.get(row.instance);
+        if (state) {
+            row.origin = state.origin;
+            row.content = state.content;
+        }
+    }
+}
+
 // The installed command and its first build use one description and one resolution of emitted imports.
 export function readLibraries(folder, requests, members, inputs) {
     const { findAll } = load("../reader/find.mjs");
@@ -325,10 +441,17 @@ export function readLibraries(folder, requests, members, inputs) {
     const uses = requests
         .map(({ names }, position) => ({ library: found[position], names }))
         .filter(row => row.library.found);
+    const typed = uses.filter(row => row.library.types !== null);
     const modules =
-        uses.length === 0
+        typed.length === 0
             ? []
-            : supported(load("../reader/describe.mjs").describe(folder, uses, members, inputs), support);
+            : supported(load("../reader/describe.mjs").describe(folder, typed, members, inputs), support);
+    addShapes(
+        folder,
+        modules,
+        uses.filter(row => row.library.source != null),
+        inputs,
+    );
     // Reject a requested, unsupported export at the import itself. A bad
     // sibling in the same package cannot hide a usable name.
     const answers = found.map((library, index) => {
@@ -336,7 +459,12 @@ export function readLibraries(folder, requests, members, inputs) {
             return library;
         }
         const home = modules.find(row => row.libraries.includes(library));
-        const absent = home.omitted.find(item => item.owner === null && requests[index].names.includes(item.name));
+        const absent = home.omitted.find(
+            item =>
+                item.owner === null &&
+                requests[index].names.includes(item.name) &&
+                !home.bindings?.some(binding => binding.owner === null && binding.name === item.name),
+        );
         return absent ? { found: false, reason: absent.reason } : library;
     });
     return { modules, found: answers };
@@ -374,7 +502,7 @@ export function libraryLinks(folder, requests, sites, modules, inputs = new Set(
             if (
                 files.size !== 1 ||
                 !files.has(realpathSync(source)) ||
-                realpathSync(source.slice(0, -3) + ".d.ts") !== types
+                (types !== null && realpathSync(source.slice(0, -3) + ".d.ts") !== types)
             ) {
                 return false;
             }

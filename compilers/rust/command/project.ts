@@ -6,18 +6,18 @@ import { roots } from "../reader/tool";
 // Cargo resolves the target path from the directory of the manifest.
 export function projectIssue(folder: string, output: string, start: boolean): string | null {
     const fields = roots(folder);
-    if (!fields[0].isEmpty) {
+    if (!fields[0].isEmpty()) {
         return "Cannot inspect Cargo.toml. " + fields[0];
     }
     const file = start ? "main.rs" : "lib.rs";
     const path = cleaned(relative(folder, output) + "/" + file);
     const line = "path = " + quoted(path).split("\u007f").join("\\u007f");
     if (start) {
-        if (fields[1].isEmpty) {
+        if (fields[1].isEmpty()) {
             return 'Set name = "app" in [package] of Cargo.toml.';
         }
         let found = false;
-        for (let i: uint32 = 3; i < fields.count; i += 1) {
+        for (let i: uint32 = 3; i < fields.len(); i += 1) {
             if (cleaned(fields[i]) === path) {
                 found = true;
             }

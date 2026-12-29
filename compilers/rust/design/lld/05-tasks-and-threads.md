@@ -291,6 +291,17 @@ Use Pin::as_mut(&mut future) at the initial poll as at resume.
 This borrows the pinned future alone. The installed suspension
 check locates that poll before admission to the executor.
 
+One [root](../../../shared/design/hld/writers.md#pending-frames)
+owns the selected frame registration. It holds the typed Rust future,
+the close path and the current result on its owner. Only the wake right
+can travel to a notifying thread. Poll each child through its parent's
+Context. A read of an already available child needs no admission.
+A pending leaf records readiness before it invokes wake. A poll returns
+true on completion, false on a local wait or null on a foreign wait.
+Report this anew on every poll. Register launched main and background
+without an independent claim. Register work escaping to an independent
+caller with a claim. Retire before ending and offer unread failure once.
+
 In an installed application, begin a stored task at Call as in §3.
 In printer/frame.ts pin the future once and poll immediately through
 ready waits. The caller still holds every loan needed by the prefix.
