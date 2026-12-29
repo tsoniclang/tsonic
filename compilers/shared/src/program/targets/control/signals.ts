@@ -1,15 +1,20 @@
+import { Id } from "../../../base/identity/id.js";
 import { zeros, type Uint32Vector } from "../../../base/identity/uint32-vector.js";
 import { Edge, wayCompleted, wayFailed } from "../../../core/bodies/edge.js";
 import { Empty, Possible, type StartId } from "../../../core/bodies/release.js";
-import { Sequence } from "../../../core/bodies/statements.js";
+import type { Child, Pause } from "../../../core/bodies/links.js";
+import { Loop, Sequence, Traversal } from "../../../core/bodies/statements.js";
 import { ExpressionRef, type Point, ProofOnly } from "../../../core/bodies/structure.js";
 import type { Verified } from "../../../core/bodies/verified.js";
 import { Call } from "../../../core/operations/call.js";
 import { Bound } from "../../../core/operations/compute.js";
-import { Leave } from "../../../core/operations/control.js";
+import { Leave, Loop as Repeat, Scope } from "../../../core/operations/control.js";
+import type { OperationRow } from "../../../core/operations/operation.js";
+import type { ScopeId } from "../../../core/storage/marks.js";
 import { Write } from "../../../core/operations/transfer.js";
 import { is, move, type uint32 } from "../../../platform/core.js";
 import { rowAt, rowCount } from "../../../platform/list.js";
+import type { Outline } from "../../rows/outline.js";
 import type { Actions } from "./exits.js";
 
 function proofOnly(code: Verified, point: Point): boolean {
@@ -28,6 +33,40 @@ export function carriesWork(code: Verified, actions: Actions, id: StartId): bool
     }
     const head = code.route(answer.route).first;
     return head !== null && actions.suffix(head);
+}
+
+// The final operation inside a round need not belong to the traversal.
+// Its scope owner distinguishes release of an item from leaving the loop.
+function loopExit(code: Verified, outline: Outline, scope: ScopeId): Point | null {
+    const owner = outline.owner(outline.scope(scope));
+    if (owner === 0) {
+        return null;
+    }
+    const id = new Id<OperationRow>(owner - 1);
+    const op = code.body.row(id).operation;
+    const tree = code.body.structure();
+    const node = tree.link(id).point.node;
+    if (!is<Scope>(op) || !op.mark.same(scope) || is<ExpressionRef>(node)) {
+        return null;
+    }
+    const statement = rowAt(tree.statements, node.position);
+    const parent = outline.owner(outline.spot(id).block);
+    if (parent !== 0) {
+        const outer = new Id<OperationRow>(parent - 1);
+        if (is<Repeat>(code.body.row(outer).operation)) {
+            const loop = tree.link(outer).point.node;
+            if (!is<ExpressionRef>(loop) && loop.position === node.position) {
+                return is<Traversal<Child, Pause, Point>>(statement.kind) ? statement.kind.onContinue : null;
+            }
+        }
+    }
+    if (is<Loop<Child>>(statement.kind)) {
+        return statement.kind.onBreak;
+    }
+    if (is<Traversal<Child, Pause, Point>>(statement.kind)) {
+        return statement.kind.onBreak;
+    }
+    return null;
 }
 
 // An operation can finish a statement and exit a surrounding scope at
@@ -50,7 +89,7 @@ export class SignalOwners {
         this.sequences = move(sequences);
     }
 
-    point(code: Verified, actions: Actions, id: StartId, linked: Point): Point | null {
+    point(code: Verified, actions: Actions, id: StartId, linked: Point, outline: Outline): Point | null {
         const site = code.start(id).site;
         const tree = code.body.structure();
         if (is<Empty>(site) || (is<Edge>(site) && site.way.same(wayCompleted))) {
@@ -59,6 +98,12 @@ export class SignalOwners {
                 const exit = code.exit(code.at(run, i));
                 const number = this.sequences.at(exit.scope.position);
                 if (number === 0) {
+                    if (proofOnly(code, linked) && carriesWork(code, actions, id)) {
+                        const loop = loopExit(code, outline, exit.scope);
+                        if (loop !== null) {
+                            return loop;
+                        }
+                    }
                     continue;
                 }
                 if (number > rowCount(tree.statements)) {

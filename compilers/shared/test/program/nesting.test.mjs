@@ -368,6 +368,7 @@ export function sum(xs: int32[]): int32 {
     const update = body.named("update")[0].value;
     assert.equal(destination(body, update.place, "total").addressRequired, false);
     assert.deepEqual(update.place.place.path, []);
+    assert.equal(update.saved, null);
     const traversal = body.named("traversal")[0].value;
     assert.equal(traversal.deliver.sourceUnchanged, true);
     assert.equal(destination(body, traversal.source, "xs").addressRequired, false);
@@ -455,4 +456,81 @@ test("a final declaration leaves its fallible owner end on the enclosing sequenc
     for (const phase of declaration.events) {
         assert.notDeepEqual(phase.outcomes?.value.completed?.value.transfer.entry, exit.entry);
     }
+});
+
+test("a compound update carries its old numeric value through right-side suspension", () => {
+    const body = compile(
+        `
+        async function change(): Task<int32> { return 2; }
+        export async function run(): Task<int32> {
+            let x = 3;
+            x += await change();
+            return x;
+        }`,
+        (client, project) => {
+            addExecutor(client, project);
+            addFrame(client, project);
+        },
+    )();
+    const update = body.named("update")[0].value;
+    const wait = body.expression(update.right);
+    assert.equal(wait.name, "wait");
+    assert.ok(body.event(update.old).reachable);
+    assert.ok(update.saved);
+    assert.notDeepEqual(update.saved, update.place.place.root.value);
+    assert.equal(api.bindingAt(body.sample, update.saved).name, null);
+    assert.ok(wait.value.waiting.cases.length > 0);
+    for (const path of wait.value.waiting.cases) {
+        assert.ok(path.live.some(value => value.position === update.saved.position));
+    }
+    assert.deepEqual(update.right.handoff, update.compute);
+});
+
+function completedCleanup(body, point) {
+    const path = body.event(point).outcomes.value.completed.value.transfer;
+    const entry = api.cleanupOf(body.sample, true).entries[path.entry.position];
+    assert.ok(path.crossed.some(scope => scope.position === entry.scope.position));
+    assert.ok(entry.start.value.index !== undefined || entry.start.value.plan !== undefined);
+    return entry.scope;
+}
+
+test("leaving a traversal ends the source and completing a nested body ends the current item", () => {
+    const body = compile(`
+        class Item {
+            n: int32;
+            constructor() { this.n = 1; }
+            @drop release(this: mut<Item>): void {}
+        }
+        function* produce(): Sequence<Item> { yield new Item(); }
+        export function run(): int32 {
+            let total = 0;
+            for (const item of produce()) {
+                if (item.n === 2) { break; }
+                total += item.n;
+            }
+            return total;
+        }
+    `)();
+    const row = body.named("traversal")[0].value;
+    const source = completedCleanup(body, row.onBreak);
+    const item = completedCleanup(body, row.onContinue);
+    assert.notDeepEqual(source, item);
+});
+
+test("the completion of a for loop leaves the scope of its acquired initializer", () => {
+    const body = compile(`
+        class Item {
+            n: int32;
+            constructor() { this.n = 1; }
+            @drop release(this: mut<Item>): void {}
+        }
+        export function run(limit: int32): int32 {
+            let result = 0;
+            for (let box = new Item(); result < limit; box.n = 9) {
+                result += box.n;
+            }
+            return result;
+        }
+    `)();
+    completedCleanup(body, body.named("loop")[0].value.onBreak);
 });

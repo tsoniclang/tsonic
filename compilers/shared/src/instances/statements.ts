@@ -32,6 +32,7 @@ import {
     ThrowValue,
     Traversal,
     Update,
+    UpdatePoints,
 } from "../core/bodies/statements.js";
 import { Literal, Prefix } from "../core/bodies/expressions.js";
 import type { ConstantId } from "../core/storage/constant.js";
@@ -190,9 +191,12 @@ function statement(ids: Occurrences, id: StatementRef, extra: mut<Additions>): S
             ids.point(value.old),
             ids.child(value.right),
             value.operation,
-            ids.point(value.compute),
-            ids.point(value.replace),
-            ids.point(value.install),
+            new UpdatePoints(
+                ids.point(value.compute),
+                ids.point(value.replace),
+                ids.point(value.install),
+                binding(ids, value.saved),
+            ),
         );
     }
     if (is<Split<Child>>(value)) {

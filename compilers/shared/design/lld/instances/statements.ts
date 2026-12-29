@@ -68,7 +68,7 @@ class Additions {
  * polarity when dynamic. A determined write needs no second decision. A determined skip evaluates the
  * destination only, without retaining any demand of the right side, replacement or installation.
  * Keep the selector and bounds,
- * old read, right use, computation and activation in order for Update or the bound place and Store equivalent.
+ * old read with its relocated copy binding, right use, computation and activation in order for Update or the bound place and Store equivalent.
  * Rebind return and throw payloads, CloseBody, and the transfer and three pause points of each offer.
  * Map exact break and continue targets, including forward references. Never re-resolve a label.
  */

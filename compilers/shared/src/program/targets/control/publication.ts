@@ -64,6 +64,7 @@ import {
     ThrowValue,
     Traversal,
     Update,
+    UpdatePoints,
 } from "../../../core/bodies/statements.js";
 import { BindingRef, ExpressionRef, Point, ScopeRef, StatementRef } from "../../../core/bodies/structure.js";
 import {
@@ -291,9 +292,12 @@ function statement(exits: Departures, op: SourceStatement): ClosedStatement {
             view.point(op.old),
             view.use(op.right),
             op.operation,
-            view.point(op.compute),
-            view.point(op.replace),
-            view.point(op.install),
+            new UpdatePoints(
+                view.point(op.compute),
+                view.point(op.replace),
+                view.point(op.install),
+                view.updateSave(op.old, op.compute, op.saved),
+            ),
         );
     }
     if (is<Split<Child>>(op)) {

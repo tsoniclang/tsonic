@@ -692,10 +692,27 @@ export class Observations {
         if (maker === null) {
             return null;
         }
+        return this.requiresSave(maker, site, slot) ? this.binding(slot) : null;
+    }
+
+    updateSave(old: Point, compute: Point, saved: BindingRef | null): BindingRef | null {
+        if (saved === null) {
+            throw new Error("Missing verified update snapshot");
+        }
+        const slot = rowAt(this.code.body.structure().bindings, saved.position).slot;
+        if (this.points.count(compute) === 0) {
+            return rowAt(this.states, slot.position).suspended ? this.binding(slot) : null;
+        }
+        const from = this.points.operation(old, 0);
+        const to = this.points.operation(compute, 0);
+        return this.requiresSave(from, to, slot) ? this.binding(slot) : null;
+    }
+
+    private requiresSave(maker: OperationId, site: OperationId, slot: SlotId): boolean {
         const from = this.outline.spot(maker);
         const to = this.outline.spot(site);
         if (from.block !== to.block || to.position <= from.position || rowAt(this.states, slot.position).suspended) {
-            return this.binding(slot);
+            return true;
         }
         for (let i = from.position + 1; i < to.position; i += 1) {
             const next = this.outline.operation(this.code.body, new Spot(from.block, i));
@@ -704,10 +721,10 @@ export class Observations {
             }
             const op = this.code.body.row(next).operation;
             if (this.code.fails(next) || !this.code.completes(next) || !is<Copy | Borrow>(op)) {
-                return this.binding(slot);
+                return true;
             }
         }
-        return null;
+        return false;
     }
 
     private activation(child: Child, use: ProofUse): Activation {
