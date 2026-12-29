@@ -420,6 +420,18 @@ handle can lend hidden storage from a copied receiver. With only
 Rust Copy evidence, omit the direct method that would lend it and
 retain its binding shape for the authored contract.
 
+Translate the receiver of a primitive method to the first argument
+of a static call. Use that same name for every origin in its result.
+For a scalar alias, follow the selected target's rustdoc definition
+through its defining standard crate. A private spelling of the same
+name supplies no evidence.
+
+A bare `impl Sized` argument of an authored binding accepts the
+caller's already sized representation directly. It does not determine
+a type for an ordinary import. A `Copy` bound requires both the source
+capability and the selected Rust implementation. For a callback,
+require the independent `Send` and lifetime evidence of its call form.
+
 Use the original signature for the shape. Count the formal inputs without
 the receiver. Publish a struct as a class of arity zero before its members.
 Use the same constructor decision as for its direct declaration. Preserve

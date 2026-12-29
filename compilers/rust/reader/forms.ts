@@ -791,6 +791,11 @@ export class Forms {
         if (side !== "input" && side !== "element") {
             return missing("input bound used as " + side);
         }
+        if (side === "input" && this.homes.nativeFile && full === "core::marker::Sized") {
+            let sized = direct("impl Sized", true);
+            sized.bindingOnly = "an unconstrained sized input needs an authored type";
+            return move(sized);
+        }
         if (kind === "Fn" || kind === "FnMut" || kind === "FnOnce") {
             return this.callback(path, kind);
         }

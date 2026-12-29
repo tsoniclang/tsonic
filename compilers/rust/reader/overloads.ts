@@ -100,7 +100,7 @@ function inputs(item: mut<Item>, forms: Forms, list: uint32, result: mut<Form>):
     let providers: string[] = [];
     let position: uint32 = 0;
     for (const pair of j.children(list)) {
-        const name = forms.scalarOwner && j.text(j.first(pair)) === "self" ? "arg0" : nameOf(j, pair, position);
+        const name = nameOf(j, pair, position, forms.scalarOwner);
         const receiver = name === "this";
         if (!seen.insert(name)) {
             item.reason = "duplicate input name " + name;
@@ -117,6 +117,9 @@ function inputs(item: mut<Item>, forms: Forms, list: uint32, result: mut<Form>):
         }
         if (receiver) {
             item.link.receiver = true;
+        }
+        if (!input.bindingOnly.isEmpty()) {
+            item.bindingOnly = input.bindingOnly;
         }
         item.requiresForm(input);
         const text = inputText(input);
@@ -331,6 +334,10 @@ export function overload(item: mut<Item>, forms: Forms, row: uint32, tail: strin
     for (let i: uint32 = 0; i < forms.bounds.names.len(); i += 1) {
         item.link.parameters.push(forms.bounds.names[i]);
         item.facts.push(new Fact("type", i, "takes", "any", ""));
+    }
+    if (!item.bindingOnly.isEmpty()) {
+        item.reason = item.bindingOnly;
+        return;
     }
     item.operation(item.link.immediate !== "none");
     if (!result.itemFailure.isEmpty()) {
