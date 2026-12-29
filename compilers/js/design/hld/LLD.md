@@ -125,6 +125,8 @@ Start a departure or replacement with Cleanup.first(key). This includes residual
 
 At a non-null Read.acquire or Projection.acquire, finish that acquisition before the parent observes it. If the completed path performs work, preserve the acquired result through the transfer. Acquisition and the later Use.observe are distinct events. A move with a clearing change on its acquisition must leave the guard clear on both normal and exceptional exits.
 
+At a plain Coalesce, evaluate the left operand and its presence decision once. A non-null Coalesce.acquire names the present payload’s acquisition. On the present path retain the tested value across explicit acquisition work and complete that point before delivery. When the decision always selects the present path, do the same work directly. The fallback path evaluates its own operand and never runs the present acquisition. Keep native ?? when the acquisition is silent and the fallback needs no statements. Nested operations each use their own point and any supplied operand save.
+
 At a type test the selected matching set can be empty after specialization. Evaluate the subject once and yield false in that case.
 
 A saved operand of a conditional expression can have a guarded end after that expression joins. Declare the native variable and optional key just outside the outermost lazy expression arm, within the same enclosing statement evaluation. Assign only at the selected save inside the arm. Use enterArm and leaveArm for the conditional arms, a shortcut’s right operand and a conditional store’s incoming value. Only compiler saves cross this boundary. Keep user declarations, calls, conversions and guard changes in their original blocks. The selected cleanup continues to own the test for occupancy.

@@ -125,7 +125,7 @@ export function writeShortCircuit(
     design();
 }
 
-/** [lld] Observe the left once and perform its decision. The two values already have the selected representation. A widening present arm is a Conditional with the selected Cast. Use ?? when the remaining fallback is one expression. */
+/** [lld] Observe the left once and perform its decision. The two values already have the selected representation. A widening present arm is a Conditional with the selected Cast. Complete Coalesce.acquire once on the present arm after the decision. Use ?? when acquisition is silent and the remaining fallback is one expression. */
 export function writeCoalesce(
     frame: mut<Frame>,
     source: Source,
@@ -225,6 +225,16 @@ export function decision(
     test: Use | Point,
     result: Stored,
     presence: boolean,
+): Stored {
+    design();
+}
+
+/** [lld] Evaluate the left operand once, preserving its value for the selected path. For a coalescing operation with explicit acquisition work place that work on the present branch. On the other branch run the fallback and assign the result. */
+function shortcut(
+    frame: mut<Frame>,
+    source: Source,
+    node: ShortCircuit<Use> | Coalesce<Use>,
+    passLocation: boolean,
 ): Stored {
     design();
 }
