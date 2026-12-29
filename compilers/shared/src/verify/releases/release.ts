@@ -21,7 +21,7 @@ import { Misuse } from "../places/journal.js";
 import { type ListId, type ListRow, noReleases } from "../places/lists.js";
 import type { Holdings, Records } from "../places/records.js";
 import { givenBy } from "../state/returns.js";
-import { empty, present, type State, type StateId, incomplete, unsure, whole } from "../state/state.js";
+import { present, type State, incomplete, unsure, whole } from "../state/state.js";
 import { dutyOf, type Subject, type SubjectId } from "../state/subjects.js";
 
 // The way out of a scope for which the releases are asked.
@@ -146,9 +146,9 @@ class Fields {
         this.states = new IdList<State>();
     }
 
-    some(state: StateId): boolean {
+    hasVacancy(): boolean {
         for (let position: uint32 = 0; position < this.states.count(); position += 1) {
-            if (this.states.at(position).same(state)) {
+            if (!present(this.states.at(position))) {
                 return true;
             }
         }
@@ -245,14 +245,14 @@ function unfinishedObject(records: mut<Records>, held: Holdings, object: Subject
             abandoned(records, field, call);
         }
     }
-    if (duty.same(dutyFinish) && !fields.some(empty())) {
+    if (duty.same(dutyFinish) && !fields.hasVacancy()) {
         abandoned(records, object, call);
     }
     if (complete && duty.same(dutyRelease)) {
         return records.lists.owner(object, false);
     }
     const partial = parts(records, held, fields, call);
-    if (partial === null || !duty.same(dutyRelease) || fields.some(empty())) {
+    if (partial === null || !duty.same(dutyRelease) || fields.hasVacancy()) {
         return partial;
     }
     // From the last field that can be missing to the first one.

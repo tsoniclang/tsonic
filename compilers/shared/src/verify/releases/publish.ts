@@ -87,7 +87,7 @@ import type { Reports } from "../../diagnostics/reports.js";
 import type { Holdings, Records } from "../places/records.js";
 import type { UseEvidence, UseRights } from "../places/chains.js";
 import { dutyNothing, dutyPlain, dutyRelease } from "../state/evidence.js";
-import { present, unsure } from "../state/state.js";
+import { present, priorWrite, unsure } from "../state/state.js";
 import { failedEnd, type Points } from "../state/recording.js";
 import { FieldSubject, type Subject, type SubjectId } from "../state/subjects.js";
 import { returnOf } from "../state/returns.js";
@@ -420,6 +420,11 @@ export class Publication {
             throw new Error("Write to constant");
         }
         const old = this.work.replacement(this.records.points, t.point);
+        // A single write can have several settled starts in a finalizer.
+        // OR their history without changing any start's current occupancy.
+        if (priorWrite(old.before)) {
+            this.facts.priorWrites.insert(site.write.position, 0, 1);
+        }
         const list = old.releases;
         const answer = this.occupancy(old, root);
         this.facts.replaced.exchange(start, answer);

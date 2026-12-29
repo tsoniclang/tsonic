@@ -31,8 +31,10 @@ import {
     type WaitingId,
 } from "../../../core/bodies/release.js";
 import {
+    Destructure,
     Loop,
     Offer,
+    PatternCheck,
     Protected,
     ReturnValue,
     ThrowValue,
@@ -43,8 +45,10 @@ import {
     Update,
 } from "../../../core/bodies/statements.js";
 import {
+    Acquire,
     ExpressionRef,
     type Occurrence,
+    type Phase,
     Point,
     Request,
     ScopeRef,
@@ -99,6 +103,7 @@ import {
     Departure,
     EntryKey,
     Event,
+    EventProof,
     EventSite,
     FinalizeAt,
     Finish,
@@ -160,6 +165,29 @@ function replacementOf(kind: NodeKind): Point | null {
         return kind.replace;
     }
     return is<Update<Child>>(kind) ? kind.replace : null;
+}
+
+// Only writes at the destination installation count. Earlier operations
+// within this statement can install staging slots of their own.
+function priorWrite(view: Observations, at: Point, phase: Phase): boolean {
+    const node = at.node;
+    if (!is<StatementRef>(node)) {
+        return false;
+    }
+    if (is<Acquire>(phase)) {
+        const row = rowAt(view.code.body.structure().statements, node.position);
+        if (!is<Destructure<Child> | PatternCheck<Child>>(row.kind)) {
+            return false;
+        }
+    } else if (replacementAt(view.code, at) === null) {
+        return false;
+    }
+    for (let i: uint32 = 0; i < view.points.count(at); i += 1) {
+        if (view.code.priorWrite(view.points.operation(at, i))) {
+            return true;
+        }
+    }
+    return false;
 }
 
 function lexical(view: Observations, id: ScopeId): ScopeRef {
@@ -889,7 +917,9 @@ export class Departures {
             const resumes =
                 reachable &&
                 resumesWaiting(view.code, this.outline.landings, this.actions, at, this.outline.starts.at(at));
-            const source = new EventSite(view.point(at), rowAt(here.phases, i), origin, reachable, resumes);
+            const phase = rowAt(here.phases, i);
+            const proof = new EventProof(reachable, resumes, reachable && priorWrite(view, at, phase));
+            const source = new EventSite(view.point(at), phase, origin, proof);
             appendRow(rows, new Event(source, checkAt(view, at), this.cases(at, origin, phases), this.growth.at(at)));
         }
         return move(rows);
