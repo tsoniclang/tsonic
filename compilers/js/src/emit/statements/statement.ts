@@ -43,6 +43,7 @@ import { Assign, Choice, Spread, Element, type Expression, YieldValue } from "..
 import { TruthLiteral } from "../../tree/literal.js";
 import { operatorLess, operatorNot } from "../../tree/operator.js";
 import {
+    DoWhile,
     ArrayPattern,
     Break,
     Case,
@@ -60,7 +61,7 @@ import {
 } from "../../tree/statement.js";
 import { applyChanges, initialize } from "../cleanup/ends.js";
 import { complete, onExit, quiet } from "../cleanup/entries.js";
-import { bounds, transferUse, writeUse } from "../expressions/expression.js";
+import { bounds, decision, transferUse, writeUse } from "../expressions/expression.js";
 import { selectPlace } from "../expressions/places.js";
 import { binding, declare } from "../frame/bindings.js";
 import { eventAt, outcomesAt } from "../frame/events.js";
@@ -82,7 +83,7 @@ import { arithmetic } from "../values/number.js";
 import { type Address, content, fieldRow, Stored } from "../values/place.js";
 import { countOf, Whole } from "../values/slice.js";
 import { present } from "../values/union.js";
-import { jump, label, usedLabel } from "./exits.js";
+import { jump, usedLabel } from "./exits.js";
 import { request } from "./iteration.js";
 import { replace } from "./stores.js";
 
@@ -227,10 +228,11 @@ export function writeStore(frame: mut<Frame>, source: Source, id: StatementRef, 
         return;
     }
     const old = content(frame.link.tree, destination);
-    const test = condition.presence ? present(frame.link.tree, old) : old;
-    const branch = condition.when ? test : unary(frame.link.tree, operatorNot, test);
+    const before = quiet(frame, source, condition.old) ? old : frame.keep(old, "old");
     complete(frame, source, condition.old);
-    complete(frame, source, condition.decision);
+    const saved = decision(frame, source, condition.decision, new Stored(before, null), condition.presence);
+    const test = condition.presence ? present(frame.link.tree, saved.value) : saved.value;
+    const branch = condition.when ? test : unary(frame.link.tree, operatorNot, test);
     frame.enter();
     const value = writeUse(frame, source, node.value);
     replace(frame, source, node, destination, value);
@@ -281,7 +283,8 @@ export function writeSplit(frame: mut<Frame>, source: Source, id: StatementRef, 
 }
 
 export function writeBranch(frame: mut<Frame>, source: Source, id: StatementRef, node: Branch<Use>): void {
-    const test = writeUse(frame, source, node.test);
+    const given = writeUse(frame, source, node.test);
+    const test = decision(frame, source, node.test.decision, given, false);
     const yes = block(frame, source, node.yes);
     const other = node.no;
     const no = other === null ? null : block(frame, source, other);
@@ -327,28 +330,27 @@ export function writeLoop(frame: mut<Frame>, source: Source, id: StatementRef, n
     }
     const step = node.step;
     const test: borrow<Use | null> = node.test;
-    const again = step !== null || node.testAfterBody ? label(frame, id, true) : null;
+    let condition: ExpressionId | null = null;
     frame.enter();
     if (test !== null && !node.testAfterBody) {
-        stopUnless(frame, source, test);
+        condition = loopTest(frame, source, test);
     }
-    if (again !== null) {
-        const body = block(frame, source, node.body);
-        frame.statement(new Group(again, body));
-    } else {
-        writeStatement(frame, source, node.body);
-    }
+    loopBody(frame, source, id, node.body);
     complete(frame, source, node.onContinue);
     if (step !== null) {
         writeStatement(frame, source, step);
     }
     if (test !== null && node.testAfterBody) {
-        stopUnless(frame, source, test);
+        condition = loopTest(frame, source, test);
     }
     const items = frame.leave();
     const code = frame.link.tree.block(items);
-    const loop = usedLabel(frame, id);
-    frame.statement(new Repeat(loop, null, null, code, null));
+    const loop = usedLabel(frame, id, false);
+    if (node.testAfterBody && condition !== null) {
+        frame.statement(new DoWhile(loop, code, condition));
+    } else {
+        frame.statement(new Repeat(loop, condition, null, code, null));
+    }
     complete(frame, source, node.onBreak);
 }
 
@@ -422,12 +424,12 @@ export function writeThrowValue(frame: mut<Frame>, source: Source, id: Statement
 
 export function writeBreakLoop(frame: mut<Frame>, source: Source, id: StatementRef, node: BreakLoop): void {
     leave(frame, source, id);
-    jump(frame, node.loop, false);
+    jump(frame, source, node.loop, false);
 }
 
 export function writeContinueLoop(frame: mut<Frame>, source: Source, id: StatementRef, node: ContinueLoop): void {
     leave(frame, source, id);
-    jump(frame, node.loop, true);
+    jump(frame, source, node.loop, true);
 }
 
 export function writeCloseBody(frame: mut<Frame>, source: Source, id: StatementRef, node: CloseBody): void {
@@ -591,14 +593,39 @@ function selectedAddress(frame: mut<Frame>, source: Source, use: Use): Address {
     return selectPlace(frame, source, place);
 }
 
-function stopUnless(frame: mut<Frame>, source: Source, condition: Use): void {
-    const test = writeUse(frame, source, condition);
-    const done = unary(frame.link.tree, operatorNot, test.value);
+function loopTest(frame: mut<Frame>, source: Source, test: Use): ExpressionId | null {
+    frame.enter();
+    const raw = writeUse(frame, source, test);
+    const value = decision(frame, source, test.decision, raw, false);
+    const prefix = frame.leave();
+    if (prefix.count() === 0) {
+        return value.value;
+    }
+    for (let i: uint32 = 0; i < prefix.count(); i += 1) {
+        frame.include(prefix.at(i));
+    }
+    const done = unary(frame.link.tree, operatorNot, value.value);
     frame.enter();
     frame.statement(new Break(null));
     const items = frame.leave();
     const body = frame.link.tree.block(items);
     frame.statement(new If(done, body, null));
+    return null;
+}
+
+export function loopBody(frame: mut<Frame>, source: Source, id: StatementRef, body: StatementRef): void {
+    frame.enter();
+    writeStatement(frame, source, body);
+    const items = frame.leave();
+    const step = usedLabel(frame, id, true);
+    if (step !== null) {
+        const code = frame.link.tree.block(items);
+        frame.statement(new Group(step, code));
+        return;
+    }
+    for (let i: uint32 = 0; i < items.count(); i += 1) {
+        frame.include(items.at(i));
+    }
 }
 
 function simple(node: Choose<Use>): boolean {
@@ -625,7 +652,9 @@ function guarded(frame: mut<Frame>, source: Source, node: Choose<Use>): void {
         const flag = reference(frame.link.tree, matched);
         for (let j: uint32 = 0; j < rowCount(arm.keys); j += 1) {
             frame.enter();
-            const key = writeUse(frame, source, rowAt(arm.keys, j));
+            const use = rowAt(arm.keys, j);
+            const raw = writeUse(frame, source, use);
+            const key = decision(frame, source, use.decision, raw, false);
             const set = frame.link.tree.addExpression(new Assign(flag, key.value));
             frame.effect(set);
             const items = frame.leave();
@@ -635,7 +664,8 @@ function guarded(frame: mut<Frame>, source: Source, node: Choose<Use>): void {
         }
         frame.enter();
         const guard: borrow<Use | null> = arm.guard;
-        const test = guard === null ? null : writeUse(frame, source, guard);
+        const raw = guard === null ? null : writeUse(frame, source, guard);
+        const test = guard === null || raw === null ? null : decision(frame, source, guard.decision, raw, false);
         frame.enter();
         writeStatement(frame, source, arm.body);
         frame.statement(new Break(done));

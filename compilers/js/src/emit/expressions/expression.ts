@@ -274,7 +274,8 @@ export function writePrefix(frame: mut<Frame>, source: Source, id: ExpressionRef
 }
 
 export function writeConditional(frame: mut<Frame>, source: Source, id: ExpressionRef, node: Conditional<Use>): Stored {
-    const test = writeUse(frame, source, node.test);
+    const given = writeUse(frame, source, node.test);
+    const test = decision(frame, source, node.test.decision, given, false);
     frame.enter();
     const yes = writeUse(frame, source, node.yes);
     let first = frame.leave();
@@ -640,7 +641,8 @@ function assign(frame: mut<Frame>, items: mut<IdList<Statement>>, result: Stored
 }
 
 function shortcut(frame: mut<Frame>, source: Source, left: Use, right: Use, decisive: boolean | null): Stored {
-    const initial = writeUse(frame, source, left);
+    const given = writeUse(frame, source, left);
+    const initial = decision(frame, source, left.decision, given, decisive === null);
     frame.enter();
     const alternative = writeUse(frame, source, right);
     let items = frame.leave();
@@ -741,4 +743,42 @@ function literalList(frame: mut<Frame>, source: Source, node: Construct<Use>): S
         }
     }
     return new Stored(list(frame.link.tree, items), null);
+}
+
+export function decision(
+    frame: mut<Frame>,
+    source: Source,
+    point: Point | null,
+    result: Stored,
+    presence: boolean,
+): Stored {
+    if (point === null) {
+        return result;
+    }
+    const event = eventAt(source.body, point);
+    if (!event.reachable) {
+        return result;
+    }
+    const exits = outcomesAt(event, frame.context, source.cleanup);
+    const yes = !silent(source.cleanup, exits.yes, frame.limits);
+    const no = !silent(source.cleanup, exits.no, frame.limits);
+    if (!yes && !no && rowCount(event.changes) === 0 && silent(source.cleanup, exits.completed, frame.limits)) {
+        return result;
+    }
+    const saved = held(frame, result);
+    applyChanges(frame, event.changes);
+    onExit(frame, source, exits.completed);
+    if (yes || no) {
+        const test = presence ? present(frame.link.tree, saved.value) : saved.value;
+        frame.enter();
+        onExit(frame, source, exits.yes);
+        const first = frame.leave();
+        frame.enter();
+        onExit(frame, source, exits.no);
+        const second = frame.leave();
+        const take = frame.link.tree.block(first);
+        const skip = no ? frame.link.tree.block(second) : null;
+        frame.statement(new If(test, take, skip));
+    }
+    return saved;
 }

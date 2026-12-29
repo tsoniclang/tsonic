@@ -22,7 +22,7 @@ import { Stored } from "../values/place.js";
 import { countOf } from "../values/slice.js";
 import { usedLabel } from "./exits.js";
 import { declare } from "../frame/bindings.js";
-import { writeStatement } from "./statement.js";
+import { loopBody } from "./statement.js";
 
 export type Walk = Traversal<Use, Suspension, ItemDelivery>;
 
@@ -101,11 +101,11 @@ export function request(frame: mut<Frame>, source: Source, loop: Walk, collectio
         }
         deliver(frame, source, loop, new Stored(value, null));
     }
-    writeStatement(frame, source, loop.body);
+    loopBody(frame, source, target, loop.body);
     complete(frame, source, loop.onContinue);
     const body = frame.leave();
     const block = frame.link.tree.block(body);
-    const name = usedLabel(frame, target);
+    const name = usedLabel(frame, target, false);
     if (iterator !== null) {
         frame.statement(new ForOf(name, iterator, sequence, block, loop.waiting !== null));
     } else {
