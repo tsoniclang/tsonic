@@ -1,0 +1,33 @@
+import { design } from "../../design.js";
+import { type Facts, type Outcome } from "../../core/bodies/verified.js";
+import { Slot } from "../../core/storage/slot.js";
+import { type mut, type owned } from "../../platform/core.js";
+import { type List } from "../../platform/list.js";
+import type { Fallible } from "../obligations/fallible.js";
+import { NewPlace } from "../places/journal.js";
+import type { Reports } from "../../diagnostics/reports.js";
+import type { Holdings, Records } from "../places/records.js";
+import type { UseEvidence } from "../places/chains.js";
+import { WorkAt } from "./sections.js";
+import type { Survivors } from "./suspension.js";
+export function planPublication(records: mut<Records>, held: mut<Holdings>, reports: mut<Reports>): WorkAt | null {
+    design();
+}
+export class Publication {
+    homes: List<Slot>;
+    constructor(
+        records: Records,
+        work: owned<WorkAt>,
+        facts: mut<Facts>,
+        fallible: mut<Fallible>,
+        rights: mut<UseEvidence>,
+    ) {
+        design();
+    }
+    run(this: mut<Publication>, survivors: Survivors, outcomes: List<Outcome>): boolean {
+        design();
+    }
+    finish(this: owned<Publication>): List<NewPlace> {
+        design();
+    }
+}

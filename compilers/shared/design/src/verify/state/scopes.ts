@@ -1,0 +1,39 @@
+import { design } from "../../design.js";
+import { Id } from "../../base/identity/id.js";
+import type { Body } from "../../core/bodies/body.js";
+import { type ScopeId } from "../../core/storage/marks.js";
+import type { OperationRow } from "../../core/operations/operation.js";
+import { Origin } from "../../core/storage/origin.js";
+import { type SlotId } from "../../core/storage/slot.js";
+import { type uint32 } from "../../platform/core.js";
+import type { SubjectId, Subjects } from "./subjects.js";
+export class Scopes {
+    builds: boolean;
+    constructor(body: Body, subjects: Subjects, consuming: boolean) {
+        design();
+    }
+    count(scope: ScopeId): uint32 {
+        design();
+    }
+    at(scope: ScopeId, rank: uint32): SubjectId {
+        design();
+    }
+    ownerCount(scope: ScopeId): uint32 {
+        design();
+    }
+    owner(scope: ScopeId, rank: uint32): SubjectId {
+        design();
+    }
+    rank(slot: SlotId): uint32 {
+        design();
+    }
+    end(scope: ScopeId): Id<OperationRow> | null {
+        design();
+    }
+    closing(body: Body, scope: ScopeId): Origin {
+        design();
+    }
+    filler(slot: SlotId): Id<OperationRow> | null {
+        design();
+    }
+}

@@ -1,0 +1,75 @@
+import { design } from "../../design.js";
+import { SequenceRole } from "../tokens/declaration-roles.js";
+import type { ImplicitlyCopyable } from "../../platform/core.js";
+import type { Child, Siblings } from "./children.js";
+export class TypeApplication implements ImplicitlyCopyable {
+    readonly head: Child;
+    readonly inputs: Siblings;
+    constructor(head: Child, inputs: Siblings) {
+        design();
+    }
+}
+export class ArrayType implements ImplicitlyCopyable {
+    readonly element: Child;
+    readonly extents: Siblings;
+    readonly construction: boolean;
+    constructor(element: Child, extents: Siblings, construction: boolean) {
+        design();
+    }
+}
+export class FunctionType implements ImplicitlyCopyable {
+    readonly parameters: Siblings;
+    readonly result: Child;
+    constructor(parameters: Siblings, result: Child) {
+        design();
+    }
+}
+export class QualifiedType implements ImplicitlyCopyable {
+    readonly base: Child;
+    constructor(base: Child) {
+        design();
+    }
+}
+export class UnionType implements ImplicitlyCopyable {
+    readonly members: Siblings;
+    constructor(members: Siblings) {
+        design();
+    }
+}
+export class GroupedType implements ImplicitlyCopyable {
+    readonly inner: Child;
+    constructor(inner: Child) {
+        design();
+    }
+}
+export class TypeSequence implements ImplicitlyCopyable {
+    readonly role: SequenceRole;
+    readonly elements: Siblings;
+    constructor(role: SequenceRole, elements: Siblings) {
+        design();
+    }
+}
+export class TypeParameter implements ImplicitlyCopyable {
+    readonly name: Child;
+    readonly bounds: Siblings;
+    readonly defaultType: Child | null;
+    constructor(name: Child, bounds: Siblings, defaultType: Child | null) {
+        design();
+    }
+}
+export class NegativeArgument implements ImplicitlyCopyable {
+    readonly magnitude: Child;
+    constructor(magnitude: Child) {
+        design();
+    }
+}
+export type TypeSyntax =
+    | TypeApplication
+    | ArrayType
+    | FunctionType
+    | QualifiedType
+    | UnionType
+    | GroupedType
+    | TypeSequence
+    | TypeParameter
+    | NegativeArgument;

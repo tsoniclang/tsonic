@@ -1,0 +1,51 @@
+import { design } from "../../design.js";
+import type { Id } from "../../base/identity/id.js";
+import type { TypeId, TypeRange } from "../../types/rows/type-rows.js";
+import { type ImplicitlyCopyable } from "../../platform/core.js";
+import type { DeclarationId } from "../../names/declarations/declaration.js";
+import type { NodeId } from "../../syntax/nodes/node.js";
+export class InstanceKey implements ImplicitlyCopyable {
+    readonly owner: TypeId | null;
+    readonly actuals: TypeRange;
+    readonly quotes: NodeId | null;
+    constructor(declaration: DeclarationId | null, owner: TypeId | null, actuals: TypeRange, quotes: NodeId | null) {
+        design();
+    }
+    made(): boolean {
+        design();
+    }
+    declaration(): DeclarationId {
+        design();
+    }
+}
+export class ClosureKey implements ImplicitlyCopyable {
+    readonly definition: NodeId;
+    constructor(definition: NodeId) {
+        design();
+    }
+}
+export class DeliveryKey implements ImplicitlyCopyable {
+    readonly concrete: TypeId;
+    readonly seen: TypeId;
+    constructor(concrete: TypeId, seen: TypeId) {
+        design();
+    }
+}
+export class ExternalKey implements ImplicitlyCopyable {
+    readonly application: InstanceKey;
+    constructor(application: InstanceKey) {
+        design();
+    }
+}
+export class ModuleConstantKey implements ImplicitlyCopyable {
+    readonly declaration: DeclarationId;
+    constructor(declaration: DeclarationId) {
+        design();
+    }
+}
+export type InstanceId = Id<InstanceKey>;
+export type ClosureId = Id<ClosureKey>;
+export type BodyId = InstanceId | ClosureId;
+export type DeliveryId = Id<DeliveryKey>;
+export type ExternalId = Id<ExternalKey>;
+export type ModuleConstantId = Id<ModuleConstantKey>;

@@ -1,0 +1,22 @@
+import { design } from "../../design.js";
+import type { Reports } from "../../diagnostics/reports.js";
+import type { Bindings } from "../../names/resolution/scopes.js";
+import { type mut } from "../../platform/core.js";
+import type { HeaderTasks } from "../../signatures/headers/headers.js";
+import type { Bodies } from "../search/bodies.js";
+import type { Constants } from "../evaluation/constants.js";
+import { type Made } from "../rows/made.js";
+export class Rounds {
+    constructor(
+        bindings: mut<Bindings>,
+        tasks: mut<HeaderTasks>,
+        bodies: mut<Bodies>,
+        constants: mut<Constants>,
+        made: mut<Made>,
+    ) {
+        design();
+    }
+    run(this: mut<Rounds>, reader: string, reports: mut<Reports>): boolean {
+        design();
+    }
+}

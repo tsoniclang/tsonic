@@ -1,0 +1,25 @@
+import { design } from "../../design.js";
+import { PairIndex } from "../../base/identity/pair-index.js";
+import type { Reports } from "../../diagnostics/reports.js";
+import { type DeclarationId } from "../../names/declarations/declaration.js";
+import type { Bindings } from "../../names/resolution/scopes.js";
+import { type mut } from "../../platform/core.js";
+import type { NodeId } from "../../syntax/nodes/node.js";
+import { AttributeSubject } from "../rows/attributes.js";
+export function subjectOf(bindings: Bindings, id: DeclarationId): AttributeSubject | null {
+    design();
+}
+export function phrase(first: string, middle: string, last: string): string {
+    design();
+}
+export function namedSubject(
+    bindings: Bindings,
+    subject: AttributeSubject,
+    site: NodeId,
+    reports: mut<Reports>,
+): AttributeSubject | null {
+    design();
+}
+export function subjectLinks(bindings: Bindings): PairIndex {
+    design();
+}

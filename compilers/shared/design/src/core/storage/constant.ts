@@ -1,0 +1,83 @@
+import { design } from "../../design.js";
+import type { Id } from "../../base/identity/id.js";
+import type { TypeId } from "../../types/rows/type-rows.js";
+import { type ImplicitlyCopyable, type uint32 } from "../../platform/core.js";
+import type { OpenNumber } from "../../types/builtins/open-numbers.js";
+import type { Scalar } from "../../types/domains/value.js";
+import type { ExternalId, InstanceId } from "./key.js";
+import type { Run } from "./run.js";
+export class TypeKeyConstant implements ImplicitlyCopyable {
+    readonly type: TypeId;
+    readonly subject: TypeId;
+    constructor(type: TypeId, subject: TypeId) {
+        design();
+    }
+}
+export class StaticConstant implements ImplicitlyCopyable {
+    readonly type: TypeId;
+    readonly term: TypeId;
+    constructor(type: TypeId, term: TypeId) {
+        design();
+    }
+}
+export class ScalarConstant implements ImplicitlyCopyable {
+    readonly type: TypeId;
+    readonly value: Scalar;
+    constructor(type: TypeId, value: Scalar) {
+        design();
+    }
+}
+export class TextConstant implements ImplicitlyCopyable {
+    readonly value: string;
+    constructor(value: string) {
+        design();
+    }
+}
+export class AbsentConstant implements ImplicitlyCopyable {
+    readonly type: TypeId;
+    constructor(type: TypeId) {
+        design();
+    }
+}
+export class AggregateConstant implements ImplicitlyCopyable {
+    readonly type: TypeId;
+    readonly components: Run<Constant>;
+    constructor(type: TypeId, components: Run<Constant>) {
+        design();
+    }
+}
+export class ChangedElement implements ImplicitlyCopyable {
+    readonly position: uint32;
+    readonly value: ConstantId;
+    constructor(position: uint32, value: ConstantId) {
+        design();
+    }
+}
+export class FilledConstant implements ImplicitlyCopyable {
+    readonly type: TypeId;
+    readonly changes: Run<ChangedElement>;
+    constructor(type: TypeId, changes: Run<ChangedElement>) {
+        design();
+    }
+}
+export class CallableConstant implements ImplicitlyCopyable {
+    readonly type: TypeId;
+    readonly target: InstanceId | ExternalId;
+    constructor(type: TypeId, target: InstanceId | ExternalId) {
+        design();
+    }
+}
+export type Constant =
+    | TypeKeyConstant
+    | StaticConstant
+    | OpenNumber
+    | ScalarConstant
+    | TextConstant
+    | AbsentConstant
+    | AggregateConstant
+    | FilledConstant
+    | CallableConstant;
+export type ConstantId = Id<Constant>;
+export function storedType(row: Constant): TypeId | null {
+    design();
+}

@@ -1,0 +1,79 @@
+import { design } from "../../design.js";
+import { MachineTarget } from "./machine.js";
+import { type ElementUse } from "../../types/builtins/operations.js";
+import type { TypeRange, TypeId } from "../../types/rows/type-rows.js";
+import { type ImplicitlyCopyable, type uint32 } from "../../platform/core.js";
+import type { DeclarationId } from "../../names/declarations/declaration.js";
+import type { NodeId } from "../../syntax/nodes/node.js";
+import type { BodyId, ExternalId, InstanceId } from "../storage/key.js";
+import type { Taken } from "../storage/place.js";
+import type { Run } from "../storage/run.js";
+import type { SlotId } from "../storage/slot.js";
+export class SlotTarget implements ImplicitlyCopyable {
+    readonly position: uint32;
+    constructor(position: uint32) {
+        design();
+    }
+}
+export class ValueTarget implements ImplicitlyCopyable {
+    readonly callee: Taken;
+    readonly known: BodyId | ExternalId | EvaluationTarget | null;
+    readonly exclusive: boolean;
+    constructor(callee: Taken, known: BodyId | ExternalId | EvaluationTarget | null, exclusive: boolean) {
+        design();
+    }
+}
+export class CopyTarget implements ImplicitlyCopyable {
+    readonly type: TypeId;
+    constructor(type: TypeId) {
+        design();
+    }
+}
+export class RequirementTarget implements ImplicitlyCopyable {
+    readonly owner: TypeId;
+    readonly requirement: DeclarationId;
+    readonly actuals: TypeRange;
+    readonly head: NodeId;
+    readonly signature: TypeId;
+    constructor(owner: TypeId, requirement: DeclarationId, actuals: TypeRange, head: NodeId, signature: TypeId) {
+        design();
+    }
+}
+export class EvaluationTarget implements ImplicitlyCopyable {
+    readonly fragment: NodeId;
+    readonly made: boolean;
+    constructor(fragment: NodeId, made: boolean) {
+        design();
+    }
+}
+export type OpenTarget = RequirementTarget | EvaluationTarget | CopyTarget;
+export type Target = InstanceId | ExternalId | SlotTarget | ValueTarget | MachineTarget | OpenTarget;
+export function openTarget(target: Target): OpenTarget | null {
+    design();
+}
+export function bodyOfTarget(target: Target): BodyId | null {
+    design();
+}
+export function externalOfTarget(target: Target): ExternalId | null {
+    design();
+}
+export class Call implements ImplicitlyCopyable {
+    readonly result: SlotId | null;
+    readonly target: Target;
+    readonly inputs: Run<Taken>;
+    constructor(result: SlotId | null, target: Target, inputs: Run<Taken>) {
+        design();
+    }
+}
+export class ElementAccess implements ImplicitlyCopyable {
+    readonly type: TypeId;
+    readonly use: ElementUse;
+    readonly clears: boolean;
+    readonly spreads: boolean;
+    constructor(type: TypeId, use: ElementUse, clears: boolean, spreads: boolean) {
+        design();
+    }
+}
+export function elementUse(target: Target): ElementAccess | null {
+    design();
+}

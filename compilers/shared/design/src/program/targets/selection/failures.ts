@@ -1,0 +1,28 @@
+import { design } from "../../../design.js";
+import { Id } from "../../../base/identity/id.js";
+import type { OperationId } from "../../../core/operations/operation.js";
+import type { Requirement } from "../../../core/storage/layout.js";
+import { type uint32 } from "../../../platform/core.js";
+import type { TypeId } from "../../../types/rows/type-rows.js";
+import type { DemandIndex } from "../../rows/demand.js";
+import type { Program } from "../../rows/program.js";
+import type { Outside } from "../../types/outside.js";
+import { type Dispatch } from "./dispatch.js";
+import type { SelectedEnds } from "./ends.js";
+export class Failures {
+    constructor(program: Program, index: DemandIndex, dispatch: Dispatch, outside: Outside, ends: SelectedEnds) {
+        design();
+    }
+    body(number: uint32): boolean {
+        design();
+    }
+    value(type: TypeId): boolean {
+        design();
+    }
+    requirement(id: Id<Requirement>): boolean {
+        design();
+    }
+    operation(program: Program, number: uint32, id: OperationId): boolean {
+        design();
+    }
+}

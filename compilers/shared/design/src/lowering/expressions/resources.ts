@@ -1,0 +1,20 @@
+import { design } from "../../design.js";
+import type { InstanceId } from "../../core/storage/key.js";
+import { MachineTarget } from "../../core/operations/machine.js";
+import { type Taken } from "../../core/storage/place.js";
+import { type SlotId } from "../../core/storage/slot.js";
+import { type mut } from "../../platform/core.js";
+import { type List } from "../../platform/list.js";
+import type { ResourceCall, TypedExpression } from "../../typing/rows/expressions.js";
+import type { Frame } from "../frame/frame.js";
+export function resourceTarget(call: ResourceCall, clone: InstanceId | null): MachineTarget {
+    design();
+}
+export function operate(
+    frame: mut<Frame>,
+    row: TypedExpression,
+    call: ResourceCall,
+    values: mut<List<Taken | null>>,
+): SlotId | null {
+    design();
+}

@@ -1,0 +1,318 @@
+import { design } from "../../design.js";
+import type { HiddenStorage } from "../../source/facts.js";
+import type { Reports } from "../../diagnostics/reports.js";
+import type { DeclarationId } from "../../names/declarations/declaration.js";
+import type { NumericDomain, ThreadCapability, TransferCapability } from "../../names/declarations/standard.js";
+import { type borrow, type mut, type owned, type uint32 } from "../../platform/core.js";
+import type { Span } from "../../source/span.js";
+import type { NodeId } from "../../syntax/nodes/node.js";
+import { TypeBounds } from "./bounds.js";
+import { type Kind } from "../domains/domains.js";
+import { Carrier } from "../rows/carrier.js";
+import { Calculations, type Environment } from "../rows/environments.js";
+import { ScalarSet } from "../builtins/open-numbers.js";
+import { OriginLayouts, type ResultBinding, type ResultBindingId } from "../rows/origins.js";
+import { type FieldNames, type RecordFields } from "../rows/records.js";
+import { type RecordNames, type StepId } from "../domains/steps.js";
+import {
+    ConstructorType,
+    StaticCalculation,
+    TypeRow,
+    Variable,
+    type Input,
+    type ParameterList,
+    type PassingMode,
+    type TypeId,
+    type TypeList,
+    type TypeRange,
+} from "../rows/type-rows.js";
+import { Scalar } from "../domains/value.js";
+import { QuotedArguments } from "./quotations.js";
+export class Types {
+    bounds: TypeBounds;
+    layouts: OriginLayouts;
+    quoted: QuotedArguments;
+    calculations: Calculations;
+    constructor() {
+        design();
+    }
+    count(): uint32 {
+        design();
+    }
+    at(id: TypeId): borrow<TypeRow, this> {
+        design();
+    }
+    kind(id: TypeId): Kind {
+        design();
+    }
+    patterned(type: TypeId): boolean {
+        design();
+    }
+    open(type: TypeId): boolean {
+        design();
+    }
+    scalars(type: TypeId): ScalarSet | null {
+        design();
+    }
+    numbers(type: TypeId): ScalarSet | null {
+        design();
+    }
+    numericDomain(type: TypeId): NumericDomain {
+        design();
+    }
+    openNumbers(type: TypeId): ScalarSet | null {
+        design();
+    }
+    arbitrary(type: TypeId): boolean {
+        design();
+    }
+    declareSelf(this: mut<Types>, contract: DeclarationId): TypeId {
+        design();
+    }
+    selfOwner(id: TypeId): DeclarationId {
+        design();
+    }
+    resultBindingId(id: TypeId): ResultBindingId {
+        design();
+    }
+    resultBinding(id: owned<TypeId>): borrow<ResultBinding> {
+        design();
+    }
+    hasBinding(id: ResultBindingId): boolean {
+        design();
+    }
+    binding(id: owned<ResultBindingId>): borrow<ResultBinding> {
+        design();
+    }
+    ownedBinding(): ResultBindingId {
+        design();
+    }
+    internBinding(this: mut<Types>, binding: owned<ResultBinding>): ResultBindingId {
+        design();
+    }
+    resultType(id: TypeId): TypeId {
+        design();
+    }
+    domain(id: TypeId): uint32 {
+        design();
+    }
+    parameterCount(id: TypeId): uint32 {
+        design();
+    }
+    hasNonReadInput(id: TypeId): boolean {
+        design();
+    }
+    input(id: TypeId, position: uint32): Input {
+        design();
+    }
+    parameterAccess(id: TypeId, position: uint32): PassingMode {
+        design();
+    }
+    parameterType(id: TypeId, position: uint32): TypeId {
+        design();
+    }
+    existingPrimitive(kind: Kind): TypeId {
+        design();
+    }
+    primitive(this: mut<Types>, kind: Kind): TypeId {
+        design();
+    }
+    computation(this: mut<Types>, owner: DeclarationId, site: uint32, domain: TypeId): TypeId {
+        design();
+    }
+    projected(this: mut<Types>, shape: StaticCalculation, receiver: TypeId): TypeId {
+        design();
+    }
+    converted(this: mut<Types>, source: TypeId, parameter: Variable, domain: TypeId): TypeId {
+        design();
+    }
+    computes(): boolean {
+        design();
+    }
+    calculation(owner: DeclarationId, slot: uint32): StaticCalculation | null {
+        design();
+    }
+    staticDomain(term: TypeId): TypeId | null {
+        design();
+    }
+    staticValue(term: TypeId): Scalar {
+        design();
+    }
+    constant(this: mut<Types>, value: Scalar): TypeId {
+        design();
+    }
+    wildcard(this: mut<Types>): TypeId {
+        design();
+    }
+    constructorArity(type: TypeId): uint32 {
+        design();
+    }
+    constructorType(this: mut<Types>, owner: DeclarationId, arity: uint32, template: TypeId): TypeId {
+        design();
+    }
+    constructorInfo(type: TypeId): ConstructorType {
+        design();
+    }
+    application(this: mut<Types>, head: TypeId, argumentsList: TypeList): TypeId {
+        design();
+    }
+    applicationHead(type: TypeId): TypeId {
+        design();
+    }
+    parameter(this: mut<Types>, declaration: DeclarationId, position: uint32): TypeId {
+        design();
+    }
+    parameterAt(declaration: DeclarationId, position: uint32): TypeId | null {
+        design();
+    }
+    asked(this: mut<Types>, declaration: DeclarationId, position: uint32): TypeId {
+        design();
+    }
+    variable(id: TypeId): Variable {
+        design();
+    }
+    internSequence(this: mut<Types>, items: TypeList): uint32 {
+        design();
+    }
+    extendSequence(this: mut<Types>, prefix: uint32, type: TypeId): uint32 {
+        design();
+    }
+    receiverEnvironment(this: mut<Types>, receiver: TypeId): Environment {
+        design();
+    }
+    environment(this: mut<Types>, owner: DeclarationId, argumentsList: TypeList, self: TypeId | null): Environment {
+        design();
+    }
+    bodyEnvironment(this: mut<Types>, owner: DeclarationId, values: TypeList): Environment {
+        design();
+    }
+    answers(this: mut<Types>, owner: DeclarationId, argumentsList: TypeList): Environment {
+        design();
+    }
+    substitutionArgument(environment: Environment, position: uint32): TypeId {
+        design();
+    }
+    hasContracts(): boolean {
+        design();
+    }
+    baseType(type: TypeId): TypeId {
+        design();
+    }
+    callableOnce(type: TypeId): boolean {
+        design();
+    }
+    threadQualified(type: TypeId, capability: ThreadCapability): boolean {
+        design();
+    }
+    qualify(this: mut<Types>, type: TypeId, sends: boolean, shares: boolean, once: boolean): TypeId {
+        design();
+    }
+    callable(this: mut<Types>, parameters: ParameterList, result: TypeId, binding: ResultBindingId): TypeId {
+        design();
+    }
+    library(this: mut<Types>, kind: Kind, actuals: TypeList): TypeId {
+        design();
+    }
+    carrier(type: TypeId): Carrier | null {
+        design();
+    }
+    extent(type: TypeId): TypeId {
+        design();
+    }
+    emptyExtent(term: TypeId): boolean {
+        design();
+    }
+    size(term: TypeId): uint32 | null {
+        design();
+    }
+    projectsStorage(type: TypeId): boolean {
+        design();
+    }
+    nominal(this: mut<Types>, declaration: DeclarationId, actuals: TypeList, kind: Kind): TypeId {
+        design();
+    }
+    specializedStorage(type: TypeId): boolean {
+        design();
+    }
+    nextStorageInstance(this: mut<Types>): TypeId | null {
+        design();
+    }
+    nominalCapability(id: TypeId): TransferCapability | null {
+        design();
+    }
+    hiddenArgument(id: TypeId, slot: uint32): HiddenStorage | null {
+        design();
+    }
+    nominalOwner(id: TypeId): DeclarationId {
+        design();
+    }
+    list(this: mut<Types>, items: TypeList): TypeRange {
+        design();
+    }
+    actuals(id: TypeId): TypeRange {
+        design();
+    }
+    applied(id: TypeId): boolean {
+        design();
+    }
+    argumentCount(id: TypeId): uint32 {
+        design();
+    }
+    argument(id: TypeId | TypeRange, position: uint32): TypeId {
+        design();
+    }
+    record(this: mut<Types>, fields: RecordFields, reports: mut<Reports>, span: Span): TypeId | null {
+        design();
+    }
+    declareRecord(this: mut<Types>, site: NodeId, fields: FieldNames, reports: mut<Reports>, span: Span): boolean {
+        design();
+    }
+    stepNames(step: StepId): RecordNames | null {
+        design();
+    }
+    stepName(step: StepId): string | null {
+        design();
+    }
+    setPosition(names: RecordNames, name: string): uint32 | null {
+        design();
+    }
+    recordOf(this: mut<Types>, names: RecordNames, types: TypeList): TypeId {
+        design();
+    }
+    recordNames(id: TypeId): borrow<RecordNames, this> {
+        design();
+    }
+    fieldAccess(record: TypeId, position: uint32): PassingMode {
+        design();
+    }
+    fieldName(record: TypeId, position: uint32): string {
+        design();
+    }
+    fieldPosition(record: TypeId, name: string): uint32 | null {
+        design();
+    }
+    alternativeCount(id: TypeId): uint32 {
+        design();
+    }
+    alternative(id: TypeId, position: uint32): TypeId {
+        design();
+    }
+    memberCount(id: TypeId): uint32 {
+        design();
+    }
+    member(id: TypeId, position: uint32): TypeId {
+        design();
+    }
+    partCount(id: TypeId): uint32 {
+        design();
+    }
+    part(id: TypeId, position: uint32): TypeId {
+        design();
+    }
+    union(this: mut<Types>, members: TypeList, reports: mut<Reports>, span: Span): TypeId | null {
+        design();
+    }
+    sortedUnion(this: mut<Types>, unique: TypeList): TypeId {
+        design();
+    }
+}

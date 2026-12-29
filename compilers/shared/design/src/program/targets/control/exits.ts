@@ -1,0 +1,27 @@
+import { design } from "../../../design.js";
+import { type ActionId, type RemainingPartsId } from "../../../core/bodies/release.js";
+import type { Verified } from "../../../core/bodies/verified.js";
+import { type PlaceId } from "../../../core/storage/place.js";
+import { type uint32 } from "../../../platform/core.js";
+import { type List } from "../../../platform/list.js";
+import { type TypeId } from "../../../types/rows/type-rows.js";
+import type { Program } from "../../rows/program.js";
+import type { Selection } from "../selection/selection.js";
+export type Retained = TypeId | PlaceId | RemainingPartsId | ActionId;
+export class Actions {
+    constructor(program: Program, code: Verified, kept: List<Retained>, selected: Selection | null) {
+        design();
+    }
+    work(id: ActionId): boolean {
+        design();
+    }
+    fails(id: ActionId): boolean {
+        design();
+    }
+    suffix(id: ActionId): boolean {
+        design();
+    }
+    reads(flag: uint32): boolean {
+        design();
+    }
+}

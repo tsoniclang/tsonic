@@ -1,0 +1,75 @@
+import { design } from "../../design.js";
+import { type mut } from "../../platform/core.js";
+import { WrittenRange, Requests } from "./requests.js";
+import { type TypeList } from "../../types/rows/type-rows.js";
+import type { Bindings } from "../../names/resolution/scopes.js";
+import type { Reports } from "../../diagnostics/reports.js";
+import type { Types } from "../../types/formation/formation.js";
+import { Kinds } from "../inputs/kinds.js";
+import { Substitutions } from "../../types/relations/substitution.js";
+import { Annotations } from "../inputs/type-syntax.js";
+import { type DeclarationId } from "../../names/declarations/declaration.js";
+import { ArrowInputs } from "./computed.js";
+export class Ranges {
+    private annotations: mut<Annotations, annotations>;
+    private substitutions: mut<Substitutions, substitutions>;
+    private kinds: mut<Kinds, kinds>;
+    private items: mut<TypeList, items>;
+    private requests: mut<Requests, requests>;
+    constructor(
+        annotations: mut<Annotations>,
+        substitutions: mut<Substitutions>,
+        kinds: mut<Kinds>,
+        items: mut<TypeList>,
+        requests: mut<Requests>,
+    ) {
+        design();
+    }
+    form(
+        this: mut<Ranges>,
+        bindings: Bindings,
+        types: mut<Types>,
+        written: WrittenRange,
+        reports: mut<Reports>,
+    ): boolean {
+        design();
+    }
+    resolveRange(
+        this: mut<Ranges>,
+        bindings: Bindings,
+        types: mut<Types>,
+        written: WrittenRange,
+        reports: mut<Reports>,
+    ): boolean {
+        design();
+    }
+    arrowTypes(
+        this: mut<Ranges>,
+        bindings: Bindings,
+        id: DeclarationId,
+        types: mut<Types>,
+        arrow: ArrowInputs,
+        reports: mut<Reports>,
+    ): boolean {
+        design();
+    }
+    bodyAnnotations(
+        this: mut<Ranges>,
+        bindings: Bindings,
+        id: DeclarationId,
+        types: mut<Types>,
+        body: WrittenRange,
+        reports: mut<Reports>,
+    ): boolean {
+        design();
+    }
+    written(
+        this: mut<Ranges>,
+        bindings: Bindings,
+        id: DeclarationId,
+        types: mut<Types>,
+        reports: mut<Reports>,
+    ): boolean {
+        design();
+    }
+}

@@ -1,0 +1,176 @@
+import { design } from "../../design.js";
+import { type origins, type borrow, type mut, type owned, type uint32 } from "../../platform/core.js";
+import { Headers } from "../contracts/completed.js";
+import { type Header } from "../types/publication.js";
+import { type DeclarationId } from "../../names/declarations/declaration.js";
+import { type TypeId, type TypeList } from "../../types/rows/type-rows.js";
+import { type TypeStep } from "../../names/resolution/type-order.js";
+import type { Bindings } from "../../names/resolution/scopes.js";
+import { type NodeId } from "../../syntax/nodes/node.js";
+import { type Reports } from "../../diagnostics/reports.js";
+import { type List } from "../../platform/list.js";
+import type { Syntax } from "../../syntax/tree/tree.js";
+import { Types } from "../../types/formation/formation.js";
+import { NeedConstant, type HeaderId, type HeaderState, type PrerequisiteAnswer } from "../inputs/inputs.js";
+import { ReturnSource } from "../types/results.js";
+import { SignatureFormation } from "../types/annotations.js";
+export class HeaderTasks {
+    at(id: DeclarationId): borrow<Header | null, this> {
+        design();
+    }
+    constructor(syntax: Syntax) {
+        design();
+    }
+    editFormation(this: mut<HeaderTasks>): mut<SignatureFormation> {
+        design();
+    }
+    declare(this: mut<HeaderTasks>, bindings: Bindings, order: List<TypeStep>, reports: mut<Reports>): boolean {
+        design();
+    }
+    append(
+        this: mut<HeaderTasks>,
+        bindings: Bindings,
+        id: DeclarationId,
+        closed: TypeList,
+        signature: TypeId,
+        reports: mut<Reports>,
+    ): boolean {
+        design();
+    }
+    extend(this: mut<HeaderTasks>, bindings: Bindings): void {
+        design();
+    }
+    settle(this: mut<HeaderTasks>, bindings: Bindings, reports: mut<Reports>): boolean {
+        design();
+    }
+    completeResult(
+        this: mut<HeaderTasks>,
+        bindings: Bindings,
+        id: DeclarationId,
+        result: TypeId,
+        returns: owned<List<ReturnSource>>,
+        reports: mut<Reports>,
+    ): boolean {
+        design();
+    }
+    refuseBody(this: mut<HeaderTasks>, id: DeclarationId): void {
+        design();
+    }
+    refusedBody(id: DeclarationId): boolean {
+        design();
+    }
+    waitsForResult(id: DeclarationId): boolean {
+        design();
+    }
+    view(this: mut<HeaderTasks>): origins<Headers, this> {
+        design();
+    }
+    number(this: mut<HeaderTasks>, id: DeclarationId, position: uint32): void {
+        design();
+    }
+    term(id: DeclarationId): TypeId | null {
+        design();
+    }
+    learn(this: mut<HeaderTasks>, node: NodeId, term: TypeId): void {
+        design();
+    }
+    refuseAnswer(this: mut<HeaderTasks>, node: NodeId): void {
+        design();
+    }
+    taskCount(): uint32 {
+        design();
+    }
+    consumer(site: NodeId): uint32 | null {
+        design();
+    }
+    input(site: NodeId): NeedConstant | null {
+        design();
+    }
+    argumentCount(): uint32 {
+        design();
+    }
+    argument(position: uint32): NeedConstant {
+        design();
+    }
+    state(key: HeaderId): HeaderState {
+        design();
+    }
+    dependency(id: DeclarationId): HeaderId | null {
+        design();
+    }
+    defaultsOf(id: DeclarationId): HeaderId | null {
+        design();
+    }
+    constantInput(this: mut<HeaderTasks>, bindings: Bindings, need: NeedConstant): TypeId | null {
+        design();
+    }
+    complete(
+        this: mut<HeaderTasks>,
+        bindings: Bindings,
+        key: HeaderId,
+        reply: PrerequisiteAnswer,
+        reports: mut<Reports>,
+    ): HeaderState {
+        design();
+    }
+    member(
+        this: mut<HeaderTasks>,
+        bindings: Bindings,
+        head: NodeId,
+        required: DeclarationId,
+        reports: mut<Reports>,
+    ): boolean | DeclarationId {
+        design();
+    }
+    membersReady(this: mut<HeaderTasks>, bindings: Bindings, reports: mut<Reports>): boolean {
+        design();
+    }
+    validate(this: mut<HeaderTasks>, bindings: Bindings, reports: mut<Reports>): boolean {
+        design();
+    }
+    finishDomains(this: mut<HeaderTasks>, bindings: Bindings, reports: mut<Reports>): boolean {
+        design();
+    }
+    finishStorage(this: mut<HeaderTasks>, bindings: Bindings, reports: mut<Reports>): boolean {
+        design();
+    }
+    publish(this: mut<HeaderTasks>, reports: Reports): origins<Headers, this> {
+        design();
+    }
+    count(): uint32 {
+        design();
+    }
+    types(): borrow<Types> {
+        design();
+    }
+    editTypes(this: mut<HeaderTasks>): mut<Types> {
+        design();
+    }
+    intoTypes(this: owned<HeaderTasks>): Types {
+        design();
+    }
+    resolved(syntax: Syntax, id: DeclarationId): boolean {
+        design();
+    }
+    implementation(head: NodeId, requirement: DeclarationId): DeclarationId | null {
+        design();
+    }
+    declaredType(syntax: Syntax, id: DeclarationId): TypeId {
+        design();
+    }
+    inferConstant(this: mut<HeaderTasks>, syntax: Syntax, id: DeclarationId, type: TypeId): void {
+        design();
+    }
+    inferParts(this: mut<HeaderTasks>, bindings: Bindings, whole: DeclarationId, record: TypeId): void {
+        design();
+    }
+    callableType(syntax: Syntax, id: DeclarationId): TypeId {
+        design();
+    }
+    resultType(syntax: Syntax, id: DeclarationId): TypeId {
+        design();
+    }
+}
+export function resolveHeaders(bindings: Bindings, reports: mut<Reports>): HeaderTasks | null {
+    design();
+}

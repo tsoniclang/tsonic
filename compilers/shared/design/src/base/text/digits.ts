@@ -1,0 +1,16 @@
+import { design } from "../../design.js";
+import type { SourceText } from "../../platform/text.js";
+import type { mut, uint32 } from "../../platform/core.js";
+import { type TextPieces } from "../../platform/unicode.js";
+export function digit(scalar: uint32 | null): uint32 | null {
+    design();
+}
+export function base(prefix: uint32 | null): uint32 {
+    design();
+}
+export function appendNumber(output: mut<TextPieces>, value: uint32): void {
+    design();
+}
+export function numberEnd(source: SourceText, begin: uint32, real: boolean): uint32 | null {
+    design();
+}

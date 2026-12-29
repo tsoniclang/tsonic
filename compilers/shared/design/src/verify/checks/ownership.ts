@@ -1,0 +1,128 @@
+import { design } from "../../design.js";
+import { Id } from "../../base/identity/id.js";
+import { type Edge } from "../../core/bodies/edge.js";
+import type { Fillers } from "../../core/bodies/fillers.js";
+import { type ScopeId } from "../../core/storage/marks.js";
+import type { OperationId } from "../../core/operations/operation.js";
+import { type SlotId } from "../../core/storage/slot.js";
+import type { Reports } from "../../diagnostics/reports.js";
+import type { Merge } from "../../flow/paths.js";
+import { type borrow, type mut, type origins, type uint32 } from "../../platform/core.js";
+import type { Span } from "../../source/span.js";
+import type { Conditions } from "../places/conditions.js";
+import type { Course } from "../effects/course.js";
+import type { Fallible } from "../obligations/fallible.js";
+import { Escapes } from "../effects/escapes.js";
+import type { Recording } from "../state/recording.js";
+import { type Holdings, Records } from "../places/records.js";
+import type { Rule } from "../effects/rule.js";
+import { type State } from "../state/state.js";
+import { type Subject, type SubjectId } from "../state/subjects.js";
+import type { Departing } from "../effects/waiting.js";
+export class Ownership implements Rule<Subject, State>, Merge<Subject, State> {
+    records: origins<Records, course>;
+    fallible: mut<Fallible, fallible>;
+    escapes: origins<Escapes, course>;
+    readonly conditions: borrow<Conditions, conditions>;
+    constructor(
+        course: Course,
+        fallible: mut<Fallible>,
+        conditions: Conditions,
+        fillers: Fillers,
+        request: Span | null,
+    ) {
+        design();
+    }
+    begin(this: mut<Ownership>, held: mut<Holdings>): void {
+        design();
+    }
+    skips(operation: OperationId): boolean {
+        design();
+    }
+    take(this: mut<Ownership>, held: mut<Holdings>, operation: OperationId, reports: mut<Reports>): boolean {
+        design();
+    }
+    give(this: mut<Ownership>, held: mut<Holdings>, operation: OperationId, reports: mut<Reports>): boolean {
+        design();
+    }
+    leave(this: mut<Ownership>, held: Holdings, scope: ScopeId, edge: Edge, reports: mut<Reports>): boolean {
+        design();
+    }
+    spills(scope: ScopeId | null, operation: OperationId): boolean {
+        design();
+    }
+    record(this: mut<Ownership>, recording: Recording): void {
+        design();
+    }
+    arrive(
+        this: mut<Ownership>,
+        held: mut<Holdings>,
+        protect: OperationId,
+        waiting: Departing,
+        reports: mut<Reports>,
+    ): boolean {
+        design();
+    }
+    resume(
+        this: mut<Ownership>,
+        held: mut<Holdings>,
+        protect: OperationId,
+        waiting: Departing,
+        reports: mut<Reports>,
+    ): boolean {
+        design();
+    }
+    abandon(
+        this: mut<Ownership>,
+        held: mut<Holdings>,
+        scope: ScopeId,
+        edge: Edge,
+        slot: SlotId,
+        reports: mut<Reports>,
+    ): boolean {
+        design();
+    }
+    lose(
+        this: mut<Ownership>,
+        held: mut<Holdings>,
+        scope: ScopeId,
+        edge: Edge,
+        slot: SlotId,
+        reports: mut<Reports>,
+    ): boolean {
+        design();
+    }
+    end(key: SubjectId): OperationId | null {
+        design();
+    }
+    quit(
+        this: mut<Ownership>,
+        held: mut<Holdings>,
+        scope: ScopeId,
+        operation: OperationId,
+        reports: mut<Reports>,
+    ): boolean {
+        design();
+    }
+    forget(
+        this: mut<Ownership>,
+        held: mut<Holdings>,
+        scope: ScopeId,
+        operation: OperationId,
+        reports: mut<Reports>,
+    ): boolean {
+        design();
+    }
+    enter(this: mut<Ownership>, held: mut<Holdings>, choice: OperationId, taken: boolean): void {
+        design();
+    }
+    mark(): uint32 {
+        design();
+    }
+    rewind(this: mut<Ownership>, mark: uint32): void {
+        design();
+    }
+    merge(this: mut<Ownership>, key: SubjectId, left: Id<State> | null, right: Id<State> | null): Id<State> | null {
+        design();
+    }
+}

@@ -1,0 +1,40 @@
+import { design } from "../../design.js";
+import type { Span } from "../../source/span.js";
+import type { Bindings } from "../../names/resolution/scopes.js";
+import { type TypedExpression } from "../../typing/rows/expressions.js";
+import { type InstanceId, InstanceKey } from "../../core/storage/key.js";
+import { Origin } from "../../core/storage/origin.js";
+import type { Reports } from "../../diagnostics/reports.js";
+import { type mut, type uint32 } from "../../platform/core.js";
+import type { Headers } from "../../signatures/contracts/completed.js";
+import { type NodeId } from "../../syntax/nodes/node.js";
+import { type TypeId } from "../../types/rows/type-rows.js";
+export class Clones {
+    constructor() {
+        design();
+    }
+    has(type: TypeId): boolean {
+        design();
+    }
+    record(this: mut<Clones>, type: TypeId, target: InstanceId | null, node: NodeId): void {
+        design();
+    }
+    at(type: TypeId): InstanceId | null {
+        design();
+    }
+    origin(position: uint32): Origin {
+        design();
+    }
+}
+export function requestedCopy(headers: Headers, row: TypedExpression): TypeId | null {
+    design();
+}
+export function copyKey(
+    bindings: Bindings,
+    headers: Headers,
+    type: TypeId,
+    site: Span,
+    reports: mut<Reports>,
+): InstanceKey | null {
+    design();
+}

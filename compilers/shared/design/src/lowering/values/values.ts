@@ -1,0 +1,26 @@
+import { design } from "../../design.js";
+import { type ConstantId } from "../../core/storage/constant.js";
+import { Origin } from "../../core/storage/origin.js";
+import type { Operand, Taken } from "../../core/storage/place.js";
+import { type SlotId } from "../../core/storage/slot.js";
+import { type mut } from "../../platform/core.js";
+import type { NodeId } from "../../syntax/nodes/node.js";
+import { OpenNumber } from "../../types/builtins/open-numbers.js";
+import { type PassingMode, type TypeId } from "../../types/rows/type-rows.js";
+import type { Scalar } from "../../types/domains/value.js";
+import type { Frame } from "../frame/frame.js";
+export function constant(frame: mut<Frame>, type: TypeId, value: Scalar | OpenNumber | string): ConstantId {
+    design();
+}
+export function resultOfExpression(frame: mut<Frame>, type: TypeId, mode: PassingMode): SlotId | null {
+    design();
+}
+export function operand(frame: mut<Frame>, value: Taken): Operand {
+    design();
+}
+export function install(frame: mut<Frame>, origin: Origin, slot: SlotId | null, value: Taken | null): void {
+    design();
+}
+export function stored(frame: mut<Frame>, node: NodeId, type: TypeId, value: ConstantId, mode: PassingMode): SlotId {
+    design();
+}

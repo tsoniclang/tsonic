@@ -1,0 +1,383 @@
+import { design } from "../../design.js";
+import { ScalarCalls } from "./scalar-calls.js";
+import { PairIndex } from "../../base/identity/pair-index.js";
+import type { Bindings } from "../../names/resolution/scopes.js";
+import { sendable, type ThreadCapability } from "../../names/declarations/standard.js";
+import { type List } from "../../platform/list.js";
+import type { NumericBits } from "../../platform/bits.js";
+import type { Reports } from "../../diagnostics/reports.js";
+import { IdList } from "../../base/identity/list.js";
+import type { Declaration, DeclarationId } from "../../names/declarations/declaration.js";
+import { type borrow, type mut, type owned, type uint32 } from "../../platform/core.js";
+import type { Span } from "../../source/span.js";
+import type { ExternalRules, OperationRule, RulesId } from "../../source/external.js";
+import type { NodeId } from "../../syntax/nodes/node.js";
+import type { Syntax } from "../../syntax/tree/tree.js";
+import type { Environment } from "../../types/rows/environments.js";
+import type { Types } from "../../types/formation/formation.js";
+import type { ResultMode } from "../../types/rows/origins.js";
+import { type SubstitutionMark, type ValuePosition } from "../../types/relations/requirements.js";
+import {
+    Input,
+    type ParameterList,
+    type PassingMode,
+    type TypeId,
+    type TypeList,
+    type Variable,
+} from "../../types/rows/type-rows.js";
+import { AstTypes } from "../types/ast-types.js";
+import { CallableHeader, type Header, type Declarations, type Place } from "../types/publication.js";
+import { type Contract, Contracts, type Offered } from "./contracts.js";
+import { Conformance } from "./interfaces.js";
+import type { SignatureFormation } from "../types/annotations.js";
+import { type ReturnSource } from "../types/results.js";
+import { Storage } from "../types/storage.js";
+import { type Filled, permitsThreads, type ThreadInput } from "./applications.js";
+import type { Application } from "../inputs/kinds.js";
+import { ThreadClaim, type ThreadNeeds } from "../types/threads.js";
+export class Members {
+    deviceBodies: PairIndex;
+    scalarCalls: ScalarCalls;
+    contracts: Contracts;
+    conformance: Conformance;
+    storage: Storage;
+    asts: AstTypes;
+    constructor() {
+        design();
+    }
+}
+export class Headers {
+    private table: mut<Types, types>;
+    private formation: mut<SignatureFormation, formation>;
+    private declarations: mut<Declarations, rows>;
+    private members: mut<Members, members>;
+    claims: mut<List<ThreadClaim>, claims>;
+    constructor(
+        types: mut<Types>,
+        rows: mut<Declarations>,
+        formation: mut<SignatureFormation>,
+        members: mut<Members>,
+        claims: mut<List<ThreadClaim>>,
+    ) {
+        design();
+    }
+    substitutionMark(this: mut<Headers>): SubstitutionMark {
+        design();
+    }
+    keepSubstitutions(this: mut<Headers>, mark: SubstitutionMark): void {
+        design();
+    }
+    rewindSubstitutions(this: mut<Headers>, mark: SubstitutionMark): void {
+        design();
+    }
+    module(id: DeclarationId): uint32 | null {
+        design();
+    }
+    bindDevice(this: mut<Headers>, method: DeclarationId, body: DeclarationId): void {
+        design();
+    }
+    deviceBody(method: DeclarationId): DeclarationId | null {
+        design();
+    }
+    answer(this: mut<Headers>, id: DeclarationId, term: TypeId): void {
+        design();
+    }
+    term(id: DeclarationId): TypeId | null {
+        design();
+    }
+    scalar(position: uint32): NumericBits | null {
+        design();
+    }
+    calculated(site: uint32, owner: TypeId | null, domain: uint32): TypeId | null {
+        design();
+    }
+    supply(this: mut<Headers>, site: uint32, owner: TypeId | null, domain: uint32, term: TypeId): void {
+        design();
+    }
+    learn(this: mut<Headers>, node: NodeId, term: TypeId): void {
+        design();
+    }
+    learned(node: NodeId): TypeId | null {
+        design();
+    }
+    refuseAnswer(this: mut<Headers>, node: NodeId): void {
+        design();
+    }
+    unanswered(node: NodeId): boolean {
+        design();
+    }
+    hasAnnotationWork(): boolean {
+        design();
+    }
+    annotationMark(): uint32 {
+        design();
+    }
+    rewindAnnotations(this: mut<Headers>, mark: uint32): void {
+        design();
+    }
+    inputs(root: NodeId): uint32 {
+        design();
+    }
+    input(root: NodeId, position: uint32): NodeId {
+        design();
+    }
+    resolve(this: mut<Headers>, bindings: Bindings, root: NodeId, terms: TypeList, reports: mut<Reports>): boolean {
+        design();
+    }
+    valueRequirement(declaration: DeclarationId, position: uint32): ValuePosition | null {
+        design();
+    }
+    requirePattern(this: mut<Headers>, type: TypeId, site: Span, reports: mut<Reports>): boolean {
+        design();
+    }
+    implementationDomains(this: mut<Headers>, syntax: Syntax, reports: mut<Reports>): boolean {
+        design();
+    }
+    finishRequirements(this: mut<Headers>, reports: mut<Reports>): boolean {
+        design();
+    }
+    bind(
+        this: mut<Headers>,
+        declaration: DeclarationId,
+        argumentsList: TypeList,
+        reports: mut<Reports>,
+        site: Span,
+    ): Environment | null {
+        design();
+    }
+    complete(
+        this: mut<Headers>,
+        declaration: DeclarationId,
+        actuals: mut<TypeList>,
+        reports: mut<Reports>,
+        site: Span,
+    ): boolean {
+        design();
+    }
+    actuals(this: mut<Headers>, syntax: Syntax, application: Application, reports: mut<Reports>): TypeList | null {
+        design();
+    }
+    constructorNamed(this: mut<Headers>, bindings: Bindings, written: NodeId): TypeId | null {
+        design();
+    }
+    answers(
+        this: mut<Headers>,
+        declaration: DeclarationId,
+        argumentsList: TypeList,
+        reports: mut<Reports>,
+        site: Span,
+    ): Environment | null {
+        design();
+    }
+    receiver(this: mut<Headers>, type: TypeId, reports: mut<Reports>, site: Span): Environment | null {
+        design();
+    }
+    project(
+        this: mut<Headers>,
+        environment: Environment,
+        type: TypeId,
+        reports: mut<Reports>,
+        site: Span,
+    ): TypeId | null {
+        design();
+    }
+    scalarCalls(): borrow<ScalarCalls> {
+        design();
+    }
+    editScalarCalls(this: mut<Headers>): mut<ScalarCalls> {
+        design();
+    }
+    types(): borrow<Types> {
+        design();
+    }
+    editTypes(this: mut<Headers>): mut<Types> {
+        design();
+    }
+    at(id: DeclarationId): Header | null {
+        design();
+    }
+    contained(this: mut<Headers>, bindings: Bindings, reports: mut<Reports>): boolean {
+        design();
+    }
+    typeAt(node: NodeId): TypeId | null {
+        design();
+    }
+    leadsToAst(this: mut<Headers>, bindings: Bindings, type: TypeId): boolean {
+        design();
+    }
+    loanAccess(node: NodeId): ResultMode {
+        design();
+    }
+    parameterAccess(syntax: Syntax, parameter: NodeId): PassingMode {
+        design();
+    }
+    resultContract(
+        this: mut<Headers>,
+        header: CallableHeader,
+        constructed: TypeId | null,
+        site: Span,
+        reports: mut<Reports>,
+    ): CallableHeader | null {
+        design();
+    }
+    arrow(
+        this: mut<Headers>,
+        bindings: Bindings,
+        node: NodeId,
+        parameters: ParameterList,
+        result: TypeId,
+        reports: mut<Reports>,
+    ): TypeId | null {
+        design();
+    }
+    inferredArrow(
+        this: mut<Headers>,
+        bindings: Bindings,
+        node: NodeId,
+        parameters: ParameterList,
+        result: TypeId,
+        reports: mut<Reports>,
+    ): TypeId | null {
+        design();
+    }
+    sendable(syntax: Syntax, type: TypeId, reports: mut<Reports>, site: Span): boolean {
+        design();
+    }
+    requireThread(this: mut<Headers>, syntax: Syntax, claim: ThreadClaim, reports: mut<Reports>): boolean {
+        design();
+    }
+    permitsThreads(
+        this: mut<Headers>,
+        syntax: Syntax,
+        parameter: Variable,
+        input: ThreadInput,
+        reports: mut<Reports>,
+    ): boolean {
+        design();
+    }
+    threadNeeds(
+        syntax: Syntax,
+        type: TypeId,
+        capability: ThreadCapability,
+        reports: mut<Reports>,
+        site: Span,
+    ): ThreadNeeds {
+        design();
+    }
+    claimMark(): uint32 {
+        design();
+    }
+    rewindClaims(this: mut<Headers>, mark: uint32): void {
+        design();
+    }
+    claimed(syntax: Syntax, claim: ThreadClaim, reports: mut<Reports>): IdList<Declaration> {
+        design();
+    }
+    dropHook(id: DeclarationId): DeclarationId | null {
+        design();
+    }
+    requiresFinish(id: DeclarationId): boolean {
+        design();
+    }
+    claimant(type: TypeId): TypeId {
+        design();
+    }
+    claimCount(type: TypeId): uint32 {
+        design();
+    }
+    claim(type: TypeId, slot: uint32): Contract {
+        design();
+    }
+    bound(head: NodeId): Contract {
+        design();
+    }
+    missing(this: mut<Headers>, filled: Filled, site: Span, reports: mut<Reports>): NodeId | null {
+        design();
+    }
+    witness(
+        this: mut<Headers>,
+        actual: TypeId,
+        owner: DeclarationId,
+        inputs: TypeList,
+        site: Span,
+        reports: mut<Reports>,
+    ): NodeId | null {
+        design();
+    }
+    shows(this: mut<Headers>, type: TypeId, seen: TypeId, site: Span, reports: mut<Reports>): NodeId | null {
+        design();
+    }
+    offered(this: mut<Headers>, type: TypeId, owner: DeclarationId, site: Span, reports: mut<Reports>): Offered {
+        design();
+    }
+    implementation(head: NodeId, required: DeclarationId): DeclarationId | null {
+        design();
+    }
+    requirement(head: NodeId, required: DeclarationId): TypeId | null {
+        design();
+    }
+    receiverAccess(id: DeclarationId): PassingMode | null {
+        design();
+    }
+    openResult(id: DeclarationId): boolean {
+        design();
+    }
+    returnCount(id: DeclarationId): uint32 {
+        design();
+    }
+    returnAt(id: DeclarationId, position: uint32): ReturnSource {
+        design();
+    }
+    parameter(id: DeclarationId, position: uint32): Input {
+        design();
+    }
+    bodyResult(id: DeclarationId): TypeId | null {
+        design();
+    }
+    hasBody(bindings: Bindings, id: DeclarationId): boolean {
+        design();
+    }
+    runs(bindings: Bindings, id: DeclarationId): boolean {
+        design();
+    }
+    contract(this: mut<Headers>, rules: owned<ExternalRules>): RulesId {
+        design();
+    }
+    rules(id: owned<RulesId>): borrow<ExternalRules> {
+        design();
+    }
+    completeRules(this: mut<Headers>, id: RulesId, effects: OperationRule): void {
+        design();
+    }
+    split(this: mut<Headers>, id: RulesId, places: owned<List<Place>>): void {
+        design();
+    }
+    placeCount(id: RulesId): uint32 {
+        design();
+    }
+    place(id: RulesId, index: uint32): Place {
+        design();
+    }
+    applied(rules: RulesId, owner: uint32, actuals: uint32): RulesId | null {
+        design();
+    }
+    apply(this: mut<Headers>, rules: RulesId, owner: uint32, actuals: uint32, closed: owned<ExternalRules>): RulesId {
+        design();
+    }
+    resolveComponent(
+        this: mut<Headers>,
+        bindings: Bindings,
+        type: TypeId,
+        field: DeclarationId,
+        site: Span,
+        reports: mut<Reports>,
+    ): TypeId | null {
+        design();
+    }
+    received(this: mut<Headers>, type: TypeId, written: TypeId, site: Span, reports: mut<Reports>): TypeId | null {
+        design();
+    }
+    component(type: TypeId, field: DeclarationId): TypeId | null {
+        design();
+    }
+}

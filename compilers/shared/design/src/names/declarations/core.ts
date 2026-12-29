@@ -1,0 +1,205 @@
+import { design } from "../../design.js";
+import { Id } from "../../base/identity/id.js";
+import { type ImplicitlyCopyable, type uint32 } from "../../platform/core.js";
+import {
+    Primitive,
+    NumericDomain,
+    Library,
+    ThreadCapability,
+    TransferCapability,
+    PlainCapability,
+} from "./standard.js";
+class Operation implements ImplicitlyCopyable {
+    readonly name: string;
+    constructor(name: string) {
+        this.name = name;
+    }
+    same(other: Operation): boolean {
+        design();
+    }
+}
+class CoreMarker implements ImplicitlyCopyable {
+    readonly name: string;
+    readonly index: uint32;
+    constructor(name: string, index: uint32) {
+        this.name = name;
+        this.index = index;
+    }
+    same(other: CoreMarker): boolean {
+        design();
+    }
+}
+export type { CoreMarker };
+export const attrInline = new CoreMarker("inline", 0);
+export const attrAlign = new CoreMarker("align", 1);
+export const attrCname = new CoreMarker("cname", 2);
+export const attrDeprecated = new CoreMarker("deprecated", 3);
+export const attrNative = new CoreMarker("native", 4);
+export const attrPacked = new CoreMarker("packed", 5);
+class Qualifier implements ImplicitlyCopyable {
+    readonly name: string;
+    constructor(name: string) {
+        this.name = name;
+    }
+    same(other: Qualifier): boolean {
+        design();
+    }
+}
+class Decoration implements ImplicitlyCopyable {
+    readonly name: string;
+    constructor(name: string) {
+        this.name = name;
+    }
+    same(other: Decoration): boolean {
+        design();
+    }
+}
+type Meaning =
+    | Primitive
+    | NumericDomain
+    | Library
+    | TransferCapability
+    | PlainCapability
+    | ThreadCapability
+    | Operation
+    | Qualifier
+    | Decoration
+    | CoreMarker;
+export type CoreId = Id<CoreDeclaration>;
+export class CoreDeclaration implements ImplicitlyCopyable {
+    readonly id: CoreId;
+    readonly name: string;
+    readonly meaning: Meaning;
+    readonly home: string;
+    constructor(id: CoreId, name: string, meaning: Meaning, home: string) {
+        design();
+    }
+    isCharacter(): boolean {
+        design();
+    }
+    isScalar(): boolean {
+        design();
+    }
+    isLibrary(): boolean {
+        design();
+    }
+    isPlain(): boolean {
+        design();
+    }
+    isCapability(): boolean {
+        design();
+    }
+    arity(): uint32 {
+        design();
+    }
+    denotes(library: Library): boolean {
+        design();
+    }
+    transferRequirement(): TransferCapability | null {
+        design();
+    }
+    threadRequirement(): ThreadCapability | null {
+        design();
+    }
+    isDirective(): boolean {
+        design();
+    }
+    marker(): CoreMarker | null {
+        design();
+    }
+    isComptimeOperation(): boolean {
+        design();
+    }
+    isCodeOperation(): boolean {
+        design();
+    }
+    isOperatorTable(): boolean {
+        design();
+    }
+    isPatternOperation(): boolean {
+        design();
+    }
+    isShapeOperation(): boolean {
+        design();
+    }
+    isUnsafeOperation(): boolean {
+        design();
+    }
+    isMoveOperation(): boolean {
+        design();
+    }
+    isCloneOperation(): boolean {
+        design();
+    }
+    isReplaceOperation(): boolean {
+        design();
+    }
+    primitive(): Primitive | null {
+        design();
+    }
+    isMutableAccess(): boolean {
+        design();
+    }
+    isOriginContract(): boolean {
+        design();
+    }
+    isBorrowAccess(): boolean {
+        design();
+    }
+    isOwnedAccess(): boolean {
+        design();
+    }
+    isQuotedAccess(): boolean {
+        design();
+    }
+    isConstructorBound(): boolean {
+        design();
+    }
+    isUnsafeClaim(): boolean {
+        design();
+    }
+    isTypeIdentity(): boolean {
+        design();
+    }
+    isNonNull(): boolean {
+        design();
+    }
+    isMustNotSuspend(): boolean {
+        design();
+    }
+    isThreadBound(): boolean {
+        design();
+    }
+    isOnce(): boolean {
+        design();
+    }
+    isReferenceDecorator(): boolean {
+        design();
+    }
+    isDropDecorator(): boolean {
+        design();
+    }
+    isFinishDecorator(): boolean {
+        design();
+    }
+}
+export function typeRole(binding: CoreDeclaration | null): CoreDeclaration | null {
+    design();
+}
+export function valueRole(binding: CoreDeclaration | null): CoreDeclaration | null {
+    design();
+}
+export class CoreCatalog {
+    constructor() {
+        design();
+    }
+    count(): uint32 {
+        design();
+    }
+    at(position: uint32): CoreDeclaration {
+        design();
+    }
+    lookup(name: string): CoreDeclaration | null {
+        design();
+    }
+}

@@ -1,0 +1,23 @@
+import { design } from "../design.js";
+import { IdList } from "../base/identity/list.js";
+import type { Problems } from "../diagnostics/admission.js";
+import { InputIssue } from "../diagnostics/input.js";
+import type { Reports } from "../diagnostics/reports.js";
+import { type mut } from "../platform/core.js";
+import type { Catalog } from "../source/catalog.js";
+import { Items } from "../source/items.js";
+import { ModuleKey } from "../source/project.js";
+import type { Syntax } from "../syntax/tree/tree.js";
+import type { ProjectInput } from "./input-data.js";
+export function admitDescriptions(
+    input: ProjectInput,
+    catalog: mut<Catalog>,
+    described: mut<IdList<ModuleKey>>,
+    problems: mut<Problems>,
+    reports: mut<Reports>,
+): Items {
+    design();
+}
+export function placeItems(input: ProjectInput, syntax: mut<Syntax>): InputIssue | null {
+    design();
+}

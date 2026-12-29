@@ -1,0 +1,64 @@
+import { design } from "../../design.js";
+import { IdList } from "../../base/identity/list.js";
+import type { Body } from "../../core/bodies/body.js";
+import type { ScopeId } from "../../core/storage/marks.js";
+import type { OperationId } from "../../core/operations/operation.js";
+import { type SlotId } from "../../core/storage/slot.js";
+import { FunctionEnds } from "../../core/bodies/verified.js";
+import { type mut, type owned, type uint32 } from "../../platform/core.js";
+import type { TypeId, TypeRow } from "../../types/rows/type-rows.js";
+import { EndReasons } from "../effects/escapes.js";
+import type { Course } from "../effects/course.js";
+import type { Evidence } from "../state/evidence.js";
+import { type ListId } from "../places/lists.js";
+import type { Records } from "../places/records.js";
+import type { Suppliers } from "../effects/suppliers.js";
+export function owning(body: Body): IdList<TypeRow> {
+    design();
+}
+export function changing(body: Body, evidence: Evidence): IdList<TypeRow> {
+    design();
+}
+export function uncertain(course: Course, types: IdList<TypeRow>): boolean {
+    design();
+}
+export class Fallible {
+    reasons: EndReasons;
+    any: boolean;
+    constructor(course: Course, suppliers: Suppliers) {
+        design();
+    }
+    type(this: mut<Fallible>, type: TypeId): boolean {
+        design();
+    }
+    slot(this: mut<Fallible>, slot: SlotId): boolean {
+        design();
+    }
+    takeEnds(this: owned<Fallible>): FunctionEnds {
+        design();
+    }
+    list(this: mut<Fallible>, records: Records, list: ListId): uint32 {
+        design();
+    }
+    atPoint(scope: ScopeId | null, operation: OperationId, point: uint32 | null): boolean {
+        design();
+    }
+    note(
+        this: mut<Fallible>,
+        scope: ScopeId | null,
+        operation: OperationId,
+        point: uint32 | null,
+        reason: uint32,
+    ): void {
+        design();
+    }
+    departure(this: mut<Fallible>, scope: ScopeId, operation: OperationId): void {
+        design();
+    }
+    first(scope: ScopeId): uint32 {
+        design();
+    }
+    at(scope: ScopeId | null, operation: OperationId): boolean {
+        design();
+    }
+}

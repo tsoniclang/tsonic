@@ -1,0 +1,30 @@
+import { design } from "../../design.js";
+import type { Block } from "../../core/storage/block.js";
+import type { PlaceId, Taken } from "../../core/storage/place.js";
+import { type mut } from "../../platform/core.js";
+import { type List } from "../../platform/list.js";
+import { type PassingMode, type TypeId } from "../../types/rows/type-rows.js";
+import type { TypedRows } from "../../typing/rows/body.js";
+import { type ExpressionId, type TypedExpression } from "../../typing/rows/expressions.js";
+import type { Fork } from "../values/conditions.js";
+import type { Frame } from "../frame/frame.js";
+export function retained(
+    rows: TypedRows,
+    subject: ExpressionId,
+    yes: ExpressionId,
+    access: PassingMode,
+): PassingMode | null {
+    design();
+}
+export function presentArm(
+    frame: mut<Frame>,
+    rows: TypedRows,
+    row: TypedExpression,
+    fork: Fork,
+    values: mut<List<Taken | null>>,
+): Block | null {
+    design();
+}
+export function takePresent(frame: mut<Frame>, row: TypedExpression, place: PlaceId, stored: TypeId): Taken | null {
+    design();
+}

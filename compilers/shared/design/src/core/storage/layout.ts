@@ -1,0 +1,142 @@
+import { design } from "../../design.js";
+import { type Kind } from "../../types/domains/domains.js";
+import { type TypeId, type PassingMode } from "../../types/rows/type-rows.js";
+import type { InstanceId } from "./key.js";
+import type { DeviceClass } from "../../source/external.js";
+import type { Category } from "../../source/facts.js";
+import type { Origin } from "./origin.js";
+import type { CallSignature } from "./signature.js";
+import type { Run } from "./run.js";
+import { type ImplicitlyCopyable, type uint32 } from "../../platform/core.js";
+export function hidden(kind: Kind): boolean {
+    design();
+}
+export function resource(kind: Kind): boolean {
+    design();
+}
+export function laidOut(kind: Kind): boolean {
+    design();
+}
+export class FieldDeclaration implements ImplicitlyCopyable {
+    readonly origin: Origin;
+    readonly frozen: boolean;
+    readonly restricted: boolean;
+    constructor(origin: Origin, frozen: boolean, restricted: boolean) {
+        design();
+    }
+}
+export class Field implements ImplicitlyCopyable {
+    readonly origin: Origin | null;
+    readonly name: string;
+    readonly type: TypeId;
+    readonly content: PassingMode;
+    readonly frozen: boolean;
+    readonly restricted: boolean;
+    constructor(declaration: FieldDeclaration | null, name: string, type: TypeId, content: PassingMode) {
+        design();
+    }
+}
+export class PlatformClass implements ImplicitlyCopyable {
+    readonly category: Category;
+    readonly device: DeviceClass | null;
+    readonly runtime: string | null;
+    constructor(category: Category, device: DeviceClass | null, runtime: string | null) {
+        design();
+    }
+}
+export class ClassForm implements ImplicitlyCopyable {
+    readonly reference: boolean;
+    readonly category: Category | null;
+    readonly compares: boolean;
+    readonly external: string | null;
+    readonly device: boolean;
+    readonly encoded: boolean;
+    readonly deviceFeature: string | null;
+    readonly runtime: string | null;
+    constructor(reference: boolean, platform: PlatformClass | null, compares: boolean, external: string | null) {
+        design();
+    }
+}
+export class ClassLayout implements ImplicitlyCopyable {
+    requiresFinish: boolean;
+    readonly origin: Origin;
+    readonly type: TypeId;
+    readonly name: string;
+    readonly form: ClassForm;
+    readonly fields: Run<Field>;
+    constructor(origin: Origin, type: TypeId, name: string, form: ClassForm, fields: Run<Field>) {
+        design();
+    }
+}
+export class RecordLayout implements ImplicitlyCopyable {
+    readonly type: TypeId;
+    readonly fields: Run<Field>;
+    constructor(type: TypeId, fields: Run<Field>) {
+        design();
+    }
+}
+export class InterfaceLayout implements ImplicitlyCopyable {
+    readonly origin: Origin;
+    readonly type: TypeId;
+    readonly name: string;
+    readonly external: string | null;
+    readonly requirements: Run<Requirement>;
+    constructor(origin: Origin, type: TypeId, name: string, external: string | null, requirements: Run<Requirement>) {
+        design();
+    }
+}
+export class Requirement implements ImplicitlyCopyable {
+    readonly external: string | null;
+    readonly signature: CallSignature;
+    constructor(external: string | null, signature: CallSignature) {
+        design();
+    }
+}
+export class FieldPart implements ImplicitlyCopyable {
+    readonly position: uint32;
+    readonly type: TypeId;
+    constructor(position: uint32, type: TypeId) {
+        design();
+    }
+}
+export class ArmPart implements ImplicitlyCopyable {
+    readonly type: TypeId;
+    constructor(type: TypeId) {
+        design();
+    }
+}
+export class ElementsPart implements ImplicitlyCopyable {
+    readonly type: TypeId;
+    constructor(type: TypeId) {
+        design();
+    }
+}
+export class PayloadPart implements ImplicitlyCopyable {
+    readonly type: TypeId;
+    constructor(type: TypeId) {
+        design();
+    }
+}
+export type CleanupPart = FieldPart | ArmPart | ElementsPart | PayloadPart;
+export function partType(part: CleanupPart): TypeId {
+    design();
+}
+export class NoEnd implements ImplicitlyCopyable {
+    constructor() {
+        design();
+    }
+}
+export class Storage implements ImplicitlyCopyable {
+    constructor() {
+        design();
+    }
+}
+export type EndKind = NoEnd | Storage | Cleanup;
+export class Cleanup implements ImplicitlyCopyable {
+    readonly type: TypeId;
+    readonly hook: InstanceId | null;
+    readonly parts: Run<CleanupPart>;
+    constructor(type: TypeId, hook: InstanceId | null, parts: Run<CleanupPart>) {
+        design();
+    }
+}

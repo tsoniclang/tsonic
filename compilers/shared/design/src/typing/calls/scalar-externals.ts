@@ -1,0 +1,9 @@
+import { design } from "../../design.js";
+import { type mut } from "../../platform/core.js";
+import { type List } from "../../platform/list.js";
+import type { Headers } from "../../signatures/contracts/completed.js";
+import { type RulesId } from "../../source/external.js";
+import type { DeclaredCall } from "./calls.js";
+export function combined(headers: mut<Headers>, winners: List<DeclaredCall>, first: RulesId): RulesId | null {
+    design();
+}

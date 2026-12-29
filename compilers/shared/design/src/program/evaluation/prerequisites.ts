@@ -1,0 +1,74 @@
+import { design } from "../../design.js";
+import { IdList } from "../../base/identity/list.js";
+import type { Reports } from "../../diagnostics/reports.js";
+import type { Declaration } from "../../names/declarations/declaration.js";
+import type { Bindings } from "../../names/resolution/scopes.js";
+import { type mut, type uint32 } from "../../platform/core.js";
+import { type List } from "../../platform/list.js";
+import type { Headers } from "../../signatures/contracts/completed.js";
+import type { HeaderTasks } from "../../signatures/headers/headers.js";
+import type { Bodies } from "../search/bodies.js";
+import type { Initializers } from "../templates/initializers.js";
+import type { Intact } from "../rows/intact.js";
+import type { Evaluations } from "./outcomes.js";
+import { Reached } from "./private.js";
+import type { Waiting } from "../search/waiting.js";
+export class Order {
+    constructor(evaluations: mut<Evaluations>, bodies: mut<Bodies>, inputs: mut<Initializers>) {
+        design();
+    }
+    texts(
+        this: mut<Order>,
+        bindings: Bindings,
+        tasks: mut<HeaderTasks>,
+        waiting: List<Waiting>,
+        reports: mut<Reports>,
+    ): Reached | null {
+        design();
+    }
+    sizes(this: mut<Order>, bindings: Bindings, tasks: mut<HeaderTasks>, reports: mut<Reports>): boolean {
+        design();
+    }
+    headers(this: mut<Order>, bindings: Bindings, tasks: mut<HeaderTasks>, reports: mut<Reports>): boolean {
+        design();
+    }
+    further(
+        this: mut<Order>,
+        bindings: Bindings,
+        tasks: mut<HeaderTasks>,
+        first: uint32,
+        reports: mut<Reports>,
+    ): boolean {
+        design();
+    }
+    types(
+        this: mut<Order>,
+        bindings: Bindings,
+        tasks: mut<HeaderTasks>,
+        intact: Intact | null,
+        reports: mut<Reports>,
+    ): boolean {
+        design();
+    }
+    initializers(this: mut<Order>, bindings: Bindings, tasks: mut<HeaderTasks>, reports: mut<Reports>): boolean {
+        design();
+    }
+    followedHelpers(): IdList<Declaration> {
+        design();
+    }
+    select(this: mut<Order>, bindings: Bindings, headers: Headers): void {
+        design();
+    }
+    functions(this: mut<Order>, bindings: Bindings, tasks: mut<HeaderTasks>, reports: mut<Reports>): boolean {
+        design();
+    }
+    follow(
+        this: mut<Order>,
+        bindings: Bindings,
+        tasks: mut<HeaderTasks>,
+        roots: IdList<Declaration>,
+        reports: mut<Reports>,
+    ): boolean {
+        design();
+    }
+}
