@@ -311,7 +311,7 @@ export function writeUpdate(frame: mut<Frame>, source: Source, id: StatementRef,
         frame.include(right.at(i));
     }
     const point = eventAt(source.body, node.compute);
-    const site = point.check === null ? null : new FaultSite("Update", point.site);
+    const site = point.check === null ? null : new FaultSite(node.operation.operator.label, point.site);
     const value = arithmetic(frame, node.operation, old, input.value, site);
     const computed = quiet(frame, source, node.compute) ? value : frame.keep(value, "next");
     complete(frame, source, node.compute);

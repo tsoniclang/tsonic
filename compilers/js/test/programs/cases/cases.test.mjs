@@ -18,12 +18,18 @@ async function agrees(current, cases) {
 
 const { checkForms } = await load("evidence/check.mjs");
 const taskLosses = new Map([
-    ["failure/releases/failed-releases:failed-task-in-synchronous-drop", [["main", "run"], ["pending"], 354, 370]],
-    ["failure/releases/failed-releases:task-in-drop", [["main"], ["pending"], 247, 232]],
-    ["failure/releases/failed-releases:producer-task-in-drop", [["f", "run"], ["start"], 114, 105]],
-    ["failure/releases/failed-releases:producer-pending-in-drop", [["f", "run"], ["start"], 162, 153]],
-    ["concurrency/waiting/sequences:closing-task-sequence-can-fail-1", [["f"], ["pau", "main"], 153, 163]],
-    ["ownership/control/departures:l17", [["run"], ["observe"], 131, null]],
+    [
+        "failure/releases/failed-releases:failed-task-in-synchronous-drop",
+        [["main", "run"], ["pending"], [361, 387], [377, 386]],
+    ],
+    ["failure/releases/failed-releases:task-in-drop", [["main"], ["pending"], [247, 248], [232, 241]]],
+    ["failure/releases/failed-releases:producer-task-in-drop", [["f", "run"], ["start"], [114, 115], [105, 112]]],
+    ["failure/releases/failed-releases:producer-pending-in-drop", [["f", "run"], ["start"], [162, 163], [153, 160]]],
+    [
+        "concurrency/waiting/sequences:closing-task-sequence-can-fail-1",
+        [["f"], ["pau", "main"], [153, 169], [163, 168]],
+    ],
+    ["ownership/control/departures:l17", [["run"], ["observe"], [131, 143], null]],
 ]);
 
 // Each target refusal below checks the entry, diagnostic and sites instead of invoking missing output.
@@ -47,7 +53,7 @@ test("JavaScript refuses the described marker at its alias and names the library
     assert.equal(project, null);
     assert.equal(diagnostic.code, "JS_ATTR");
     assert.equal(diagnostic.message, "JavaScript does not support attribute mapping.Table");
-    assert.deepEqual({ ...diagnostic.site }, { instance: "app", source: "entry", start: 88 });
+    assert.deepEqual({ ...diagnostic.site }, { instance: "app", source: "entry", start: 88, end: 124 });
 });
 
 test("a case with a text added gives the same results", () => {
@@ -113,17 +119,31 @@ test("only selected declarations supply markers, even when two aliases share a l
     }
 });
 
-for (const [name, [lost, others, start, related]] of taskLosses) {
+function loss({ project, diagnostic }, primary, related) {
+    const site = ([start, end]) => ({ instance: "app", source: "entry", start, end });
+    assert.equal(project, null);
+    assert.equal(diagnostic.code, "JS_ASYNC01");
+    assert.deepEqual({ ...diagnostic.site }, site(primary));
+    assert.deepEqual(diagnostic.related && { ...diagnostic.related }, related === null ? null : site(related));
+    return null;
+}
+
+// Opening the library below inserts "export " before pending, shifting both spans by seven.
+test("the original failed task in a synchronous drop reports both original sites", async () => {
+    const [{ content }] = await readCases(["failure/releases/failed-releases:failed-task-in-synchronous-drop"]);
+    const { assembly } = api.checkSource(build(api, projectOf(content)));
+    assert.ok(assembly);
+    const entries = api.programEntries(assembly.program);
+    assert.deepEqual(
+        entries.map(entry => entry.name),
+        ["run"],
+    );
+    loss(output(assembly, [0]), [354, 380], [370, 379]);
+});
+
+for (const [name, [lost, others, primary, related]] of taskLosses) {
     test("opening " + name + " exposes the lost task only through " + lost.join(", "), async () => {
         const cases = await readCases([name]);
-        const site = start => ({ instance: "app", source: "entry", start });
-        function loss({ project, diagnostic }) {
-            assert.equal(project, null);
-            assert.equal(diagnostic.code, "JS_ASYNC01");
-            assert.deepEqual({ ...diagnostic.site }, site(start));
-            assert.deepEqual(diagnostic.related && { ...diagnostic.related }, related === null ? null : site(related));
-            return null;
-        }
         const { emitted, wrong } = await everyOutput(api, cases, {
             emit(program, positions) {
                 const entries = api.programEntries(program.program);
@@ -139,7 +159,7 @@ for (const [name, [lost, others, start, related]] of taskLosses) {
                 for (const i of positions) {
                     const single = output(program, [i]);
                     if (lost.includes(entries[i].name)) {
-                        loss(single);
+                        loss(single, primary, related);
                     } else {
                         assert.equal(single.diagnostic, null);
                         assert.ok(single.project.files.length > 0);
@@ -151,7 +171,7 @@ for (const [name, [lost, others, start, related]] of taskLosses) {
                 return output(program, positions);
             },
             single: () => false,
-            check: loss,
+            check: result => loss(result, primary, related),
         });
         assert.deepEqual(wrong, []);
         assert.equal(emitted, 1);

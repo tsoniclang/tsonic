@@ -332,7 +332,7 @@ export function writeScalar(frame: mut<Frame>, source: Source, id: ExpressionRef
                 const a = outside ? frame.keep(args.at(0), null) : args.at(0);
                 const b = outside ? frame.keep(args.at(1), null) : args.at(1);
                 frame.enter();
-                const site = new FaultSite("Arithmetic", check.site);
+                const site = new FaultSite(operation.operation.operator.label, check.site);
                 const raw = arithmetic(frame, operation.operation, a, b, site);
                 value = protectedOperation(frame, source, check, new Stored(raw, null), false).value;
             }
@@ -826,7 +826,10 @@ function shortcut(
     const acquire = is<Coalesce<Use>>(node) ? node.acquire : null;
     const work = acquire !== null && !quiet(frame, source, acquire);
     const known = knownDecision(frame, source, left.decision);
-    if (!source.body.expression(right.expression).reachable || known === (decisive === null ? true : decisive)) {
+    if (
+        !source.body.expression(right.expression).reachable ||
+        (known !== null && known === (decisive === null ? true : decisive))
+    ) {
         if (acquire === null || !work) {
             return initial;
         }
