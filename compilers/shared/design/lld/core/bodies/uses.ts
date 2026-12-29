@@ -56,6 +56,11 @@ export class PointUses {
      * False on a foreign owner, bad family, missing point, repeated or gapped
      * ordinal, incompatible operand, or conflicting child assignment. Check
      * bounds against proof and structure sizes before indexing or allocating.
+     * Require Read.acquire and Projection.acquire to match the unique
+     * acquisition of that occurrence, with its owner, family and phase.
+     * Only an acquisition of the access itself counts. For an element
+     * exclude the length probe before the bound check. Reject a missing,
+     * foreign, duplicate or unbacked acquisition before selecting any use.
      * When a statement saves a predicate across its evaluation scope,
      * require its take to name the exact installation that supplies the
      * decision. A direct predicate transfers at the decision itself.

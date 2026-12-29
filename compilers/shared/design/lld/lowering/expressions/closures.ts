@@ -82,6 +82,8 @@ export class Closed implements ImplicitlyCopyable {
  * A captured path names the whole checked projection. A known selector
  * uses the very same constant as its storage step. The capture handoff
  * shares the closure build point after the final successful capture.
+ * Finish the path after its borrow, copy or move so the occurrence
+ * names the acquisition of this capture before the closure handoff.
  * When a capture selects a clone routine its input is the read of the
  * captured path. The call, not the path, supplies the owned capture.
  */
