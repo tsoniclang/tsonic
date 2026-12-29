@@ -92,6 +92,15 @@ export class SelectedKernels {
         design();
     }
 
+    /** [lld]
+     * Reserve the layouts for the callable captures of a newly selected device.
+     * Expand their nested fields in capture order without adding executable demand.
+     * The caller asks for the layout of every newly included field type.
+     */
+    includeEnvironments(this: mut<SelectedKernels>, context: Context, index: uint32): void {
+        design();
+    }
+
     /** [lld] Internal lookup by fixed function, independent of device number. Null for an absent layout. */
     layoutNumber(fixed: uint32): uint32 | null {
         design();
