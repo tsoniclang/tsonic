@@ -1386,25 +1386,19 @@ occupant. The common executor owns the only ready queue and all
 admission, liveness and retirement decisions.
 
 A call builds a concrete frame in an `OwnedPointer`, moves the
-inputs into its fields and steps immediately. This is the fixed
-place for a coroutine admitted separately by the common executor,
-including one whose caller could otherwise supply space. No
+inputs into its fields and steps immediately. Use this fixed place for an independently admitted root. A nested child can use typed parent storage. No
 caller address survives in the admission record. Apply the same
 placement decision when deriving origins, declaring the maker and
 passing its arguments. Sequence request storage is unchanged.
 
 A frame owns at most one awaited handle. Move it into the frame
 before testing readiness. Save the checked continuation on absence.
-Admit a pending child with enter and both claim flags false. Remember
-its ticket in its returned handle. When a frame parks, associate
-its awaited result number with that frame's ticket. A resumed
-frame rechecks readiness. A delivery publishes its value or failure
-before removing the single waiter and posting through the checked
-port. A delivery without a waiter needs no post. The entry keeps its
-main claim. No child inherits the entry's waiting position.
+A nested child uses its owner’s root registration. The active
+leaf wakes that root after publishing the answer. Poll children
+and return through pending parents iteratively. A root saves its
+stop and wake rights once. The package already holds the main claim.
 
-A handle identifies the result, the kind of cancellation and the
-ticket. Store an owned success value in the table for its exact
+Store an owned success value in the table for its exact
 result type. Use presence in the answer table for completion as in
 §34.6. Take the awaited handle, answer and value once. Deliver a
 failure at the original await. Release an unread successful value

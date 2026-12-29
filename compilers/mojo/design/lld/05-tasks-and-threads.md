@@ -8,6 +8,10 @@ Each async body or generator has a frame. An outstanding task can be closed even
 
 For `const t=start(); return` close the pending owner at its checked end. For `start()` as a background transfer, hand off the owner at Background. The two have distinct actions.
 
+Apply the [root frame contract](../../../shared/design/hld/writers.md#pending-frames) once per independently driven task or sequence. A root passed through Background keeps its single registration. Keep a nested await in the parent’s typed child storage. Pass the root wake to the active leaf. Publish the waiting state before enabling it. Invalidate a retired leaf before the next one can signal.
+
+Use the selected frame body and its checked result fields. Poll on the owner and return true at completion, false on an owner wait and null on a foreign wait. Recheck on every poll. Only the Send wake crosses a thread. The package owns liveness, polling order and retirement. End closes pending children or releases the unread answer exactly once, on the owner.
+
 ## 1. Files
 
 The shared verifier supplies `reached` separately from `completes`. Only reached suspensions are numbered. An unreached operation adds no frame storage, loop registration or background work. A reached call without a return still runs.
