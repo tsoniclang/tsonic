@@ -180,6 +180,8 @@ release JavaScript compiler in a fresh temporary directory.
 Read the manifest's `exports`, require Direct results and pass Direct inputs
 unchanged. For each Location pass the argument array and its original index.
 For `supplySerialSource(program, options, ...)` that index is 1.
+For `supplySourceClass(options, ...)` it is 0. The Ticket client supplies
+its synthetic executor class and owns the reference through the last end.
 One SDK assembly can contain up to
 320 clients and 24 runtime profiles. Each profile has a distinct namespace.
 Clients share a runtime only for identical runtime file sets and message
