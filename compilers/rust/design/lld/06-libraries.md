@@ -421,6 +421,13 @@ the qualified path of its implementation. A trait name used in a path
 must itself be public. A private type behind a public alias can use the
 alias. Keep the id of the aliased item when looking up the type.
 
+Publish a supported Rust trait as an interface head followed by one
+member per requirement in declaration order. Keep the Rust identity
+of each method and its dependencies. The requirement describes a
+signature. Only the concrete operation carries the native call facts.
+Omit the whole trait if one requirement lacks a form. A partial
+interface would erase an obligation.
+
 An input with a scalar type and default access has no retention fact.
 State retention on owned inputs. An owned generic input can transfer a
 loan inside its value to the result. State the escape to the result

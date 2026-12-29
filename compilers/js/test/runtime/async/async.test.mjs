@@ -1,8 +1,7 @@
 import assert from "node:assert/strict";
-import { spawnSync } from "node:child_process";
 import { test } from "node:test";
 import { asyncItems, guardInputs, itemsOf } from "../../../dist/runtime/iterable.mjs";
-import { abandon, errorFrom, observed, returnIterator } from "../../../dist/runtime/library.mjs";
+import { abandon, background, errorFrom, observed, returnIterator } from "../../../dist/runtime/library.mjs";
 
 test("observation preserves the original promise and its early failure", async () => {
     const cause = new Error("early");
@@ -261,39 +260,39 @@ test("the delivering await snapshots a foreign message after observation", async
     }
 });
 
-test("background task and result-end failures escape the caller once on the owning thread", () => {
-    const library = new URL("../../../dist/runtime/library.mjs", import.meta.url);
-    for (const listen of [true, false]) {
-        for (const fail of [true, false]) {
-            const program = `
-            import { background, uncaught } from "${library}";
-            function admit(poll, end) {
-                return { stop() {}, wake() { if (poll()) end(); } };
-            }
-            if (${listen}) process.on("uncaughtException", (e, origin) => console.log(origin, e.message));
-            process.on("unhandledRejection", () => console.log("rejection"));
-            try {
-                const task = ${fail} ? Promise.reject(new Error("task")) : Promise.resolve(7);
-                background(task, n => { console.log("end", n); throw new Error("release"); }, admit, {}, uncaught);
-            } catch { console.log("caller"); }
-            console.log("main");
-        `;
-            const run = spawnSync(
-                process.execPath,
-                ["--max-old-space-size=128", "--input-type=module", "-e", program],
-                { timeout: 5000, encoding: "utf8" },
-            );
-            const message = fail ? "task" : "release";
-            assert.equal(run.status, listen ? 0 : 1, run.stderr);
-            assert.equal(
-                run.stdout,
-                "main\n" + (fail ? "" : "end 7\n") + (listen ? "uncaughtException " + message + "\n" : ""),
-            );
-            if (listen) {
-                assert.equal(run.stderr, "");
-            } else {
-                assert.ok(run.stderr.split("\n").includes("Error: " + message), run.stderr);
-            }
+test("a rejected task or failed result end throws its original error to the frame once", async () => {
+    for (const fail of [true, false]) {
+        const failure = new Error(fail ? "task" : "release");
+        const task = fail ? Promise.reject(failure) : Promise.resolve(7);
+        let poll,
+            end,
+            wakes = 0,
+            releases = 0;
+        function admit(resume, close) {
+            poll = resume;
+            end = close;
+            return {
+                stop() {},
+                wake() {
+                    wakes++;
+                },
+            };
         }
+        background(
+            task,
+            value => {
+                assert.equal(value, 7);
+                releases++;
+                throw failure;
+            },
+            admit,
+            {},
+        );
+        await Promise.resolve();
+        assert.equal(wakes, 1);
+        assert.throws(poll, error => error === failure);
+        end();
+        end();
+        assert.equal(releases, fail ? 0 : 1);
     }
 });
