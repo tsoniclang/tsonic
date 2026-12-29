@@ -14,7 +14,7 @@ export function request(
     design();
 }
 
-/** [lld] Declare the item with the selected access, source stability and support. Only an explicit index creates a source index binding. */
+/** [lld] Declare the item with the selected access, source stability and support. A suspended list element loan uses Loan.Index over the actual block and current saved position. Capture neither an advancing loop counter nor a transient CLR byref. Only an explicit index creates a source index binding. */
 export function deliver(
     frame: mut<Frame>,
     source: Source,
@@ -36,5 +36,21 @@ export function close(
     loop: Traversal<Use, Suspension, ItemDelivery>,
     value: uint32,
 ): void {
+    design();
+}
+
+/** [lld] Bind a retained loan under the original name. Its ordinary place reads use the descriptor's Value. This is an alias, so never allocate a new cell for the referent. */
+export function retainLocal(frame: mut<Frame>, home: uint32, descriptor: uint32): void {
+    design();
+}
+
+/** [lld] Return the native element or a retained indexed descriptor for a suspended byref. Capture the selected storage and position once, before the first suspension. */
+export function traversalElement(
+    frame: mut<Frame>,
+    source: Source,
+    loop: Traversal<Use, Suspension, ItemDelivery>,
+    collection: uint32,
+    index: uint32,
+): uint32 {
     design();
 }

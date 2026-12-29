@@ -76,7 +76,7 @@ function capturedName(body: SelectedBody, row: Routine, use: Use): string | null
     design();
 }
 
-/** [lld] True for a formal whose checked loan outlives this activation and requires a managed location. Use identically on its declaration and direct call. */
+/** [lld] A selected escaping or stored loan (Storage.escapes or Storage.storedLoan) requires managed transport. Preserve the original home of address-required scalars. Value and view inputs and read descriptors keep their own established transport. Use identically on its declaration and direct call. */
 export function storedInput(input: Binding, type: Type): boolean {
     design();
 }

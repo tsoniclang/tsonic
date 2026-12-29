@@ -12,6 +12,7 @@ export function extent(symbols: Symbols, slot: uint32): string {
 }
 
 /** [lld] Print one C# statement or compound header. Children belong to control. */
+/** [lld] A backing on a byref local names an evaluated loan descriptor. Only a backed owner creates a new Cell. */
 export function statement(symbols: Symbols, row: Routine, value: Statement): string {
     design();
 }

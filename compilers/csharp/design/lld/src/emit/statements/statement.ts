@@ -37,12 +37,12 @@ export function writeSequence(frame: mut<Frame>, source: Source, id: StatementRe
     design();
 }
 
-/** [lld] Emit the effect and discharge the discarded result. When a never-valued call returns void to the CLR, close the unreachable continuation with finishNever. */
+/** [lld] Emit the effect and discharge the discarded result. If observation cannot reach handoff, even inside a larger expression, close the unreachable continuation with finishNever. */
 export function writeEvaluate(frame: mut<Frame>, source: Source, id: StatementRef, node: Evaluate<Use>): void {
     design();
 }
 
-/** [lld] Write LocalFunction for a reserved lexical closure after observing its captures in order. Otherwise initialize the native binding. Apply successful acquisition once in either case. */
+/** [lld] Write LocalFunction for a reserved lexical closure after observing its captures in order. Otherwise initialize the native binding. When a byref local crosses suspension, use writeStoredLoan to evaluate the loan once and retainLocal for its stable home. A CLR ref cannot survive await or yield. Apply successful acquisition once in either case. */
 export function writeDeclare(frame: mut<Frame>, source: Source, id: StatementRef, node: Declare<Use>): void {
     design();
 }
@@ -102,7 +102,7 @@ export function writeProtected(frame: mut<Frame>, source: Source, id: StatementR
     design();
 }
 
-/** [lld] Evaluate once. Carry a result through cleanup, keeping its support and displacement work until arrival. If an operand aborts before the return handoff, stop at finishNever instead of emitting an empty return. */
+/** [lld] Evaluate once. Carry a result through cleanup, keeping its support and displacement work until arrival. If an operand aborts before the return handoff or leaves only a void CLR effect where a result is required, stop at finishNever instead of emitting an empty return. */
 export function writeReturnValue(frame: mut<Frame>, source: Source, id: StatementRef, node: ReturnValue<Use>): void {
     design();
 }
