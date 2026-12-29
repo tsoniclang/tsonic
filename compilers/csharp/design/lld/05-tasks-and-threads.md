@@ -137,11 +137,19 @@ Part 9 §5 proves support and exclusion. Never grant a crossing here.
 
 ## 5. Continuations of a thread
 
-Pass the selected caller executor through waits and cleanup. Keep the
-owner and its registration with the pending frame. Publish the waiting
-state before enabling a completion. Recheck a racing signal in the same
-transition. Give each registration a distinct identity or generation.
-Ignore a late signal without touching a later operation.
+Pass the selected caller executor through waits and cleanup. Call the
+selected [frame](../../../shared/design/hld/writers.md#pending-frames)
+once per independent root. Launch holds the main claim. Background has
+no independent claim. A task or asynchronous sequence delivered to a
+library caller has its own root. Keep child awaiters and continuations
+on that root. Publish the waiting state before enabling a notification.
+
+A leaf publishes its result before signalling the root. Only the Send
+wake right may cross threads. On the owner, poll the ready chain
+iteratively. Return true at completion, false on a local wait and null
+on a foreign producer. Recompute this on each poll. Invalidate the
+leaf before close, discard late results and let the package retire
+the root before its single end. Stop during poll takes effect on return.
 
 A CLR notification from another thread can only indicate readiness.
 Delivery resumes on the owning executor. A chain of ready results must
