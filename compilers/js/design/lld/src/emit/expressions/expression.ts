@@ -199,7 +199,7 @@ function callInput(frame: mut<Frame>, source: Source, invocation: Invocation, us
     design();
 }
 
-/** [lld] Deliver a value to the closed target type. Adapt an arm to a tagged union at that operand, retaining a single evaluation and the selected location ABI. */
-export function writeAs(frame: mut<Frame>, source: Source, use: Use, target: TypeId, passLocation: boolean): Stored {
+/** [lld] Deliver the already observed operand to the closed target type after its use or transfer convention. Adapt an arm to a tagged union at that operand, retaining a single evaluation and the selected location ABI. */
+export function writeAs(frame: mut<Frame>, source: Source, use: Use, target: TypeId, value: Stored): Stored {
     design();
 }
