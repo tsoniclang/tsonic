@@ -20,21 +20,6 @@ reader/packages/pointers/src/index.rs	read	pub unsafe fn read(self) -> T { unsaf
 reader/packages/pointers/src/index.rs	view	pub unsafe fn view<'a, T>(first: Pointer<T>, count: u32) -> &'a [T] {
 reader/packages/pointers/src/index.rs	view	unsafe { std::slice::from_raw_parts(first.0, count as usize) }
 reader/packages/pointers/src/index.rs	write	pub unsafe fn write(self, value: T) { unsafe { self.0.write(value) } }
-runtime/storage/machine.rs	access	pub unsafe fn access<T>(cell: &UnsafeCell<T>) -> *mut T { cell.get() }
-runtime/storage/machine.rs	edit	pub unsafe fn edit<T>(block: &mut [MaybeUninit<T>], index: u32) -> &mut T {
-runtime/storage/machine.rs	edit	unsafe { block[index as usize].assume_init_mut() }
-runtime/storage/machine.rs	inspect	pub unsafe fn inspect<T>(cell: &UnsafeCell<T>) -> *const T { cell.get().cast_const() }
-runtime/storage/machine.rs	read	pub unsafe fn read<T>(block: &[MaybeUninit<T>], index: u32) -> &T {
-runtime/storage/machine.rs	read	unsafe { block[index as usize].assume_init_ref() }
-runtime/storage/machine.rs	slide	pub unsafe fn slide<T>(block: &mut [MaybeUninit<T>], j: u32, i: u32, count: u32) {
-runtime/storage/machine.rs	slide	unsafe { ptr::copy(base.add(i), base.add(j), count) }
-runtime/storage/machine.rs	take	pub unsafe fn take<T>(block: &mut [MaybeUninit<T>], index: u32) -> T {
-runtime/storage/machine.rs	take	unsafe { slot.assume_init() }
-runtime/storage/machine.rs	transfer	pub unsafe fn transfer<T>(
-runtime/storage/machine.rs	transfer	unsafe { ptr::copy_nonoverlapping(from.as_ptr().add(i), to.as_mut_ptr().add(j), count) }
-src/printer/machine.ts	MachinePrinter	out.text("unsafe { ");
-src/printer/machine.ts	MachinePrinter	out.text("unsafe { ");
-src/printer/machine.ts	MachinePrinter	out.text("unsafe { ");
 test/command/command.test.mjs	render	#[doc(hidden)] #[unsafe(export_name="occupied")] fn private() {}
 test/command/command.test.mjs	render	#[unsafe(no_mangle)] pub extern "C" fn exposed() {}
 test/command/manifest.test.mjs	inspectionProject	const source = "/// # Safety\n/// Call on the main thread.\npub unsafe fn restricted() {}";

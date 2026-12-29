@@ -104,8 +104,10 @@ export function joinParts(
     let parts = new IdList<Initializer>();
     for (let i: uint32 = 0; i < fields.count; i += 1) {
         const slot = new Id<Binding>(first.position + i);
-        const value = removeValue(tree, tree.read(slot));
-        parts.append(tree.initializers.add(initializer(tree, forms, type, i, value)));
+        const input = tree.read(slot);
+        const value = removeValue(tree, input);
+        const field = initializer(tree, forms, type, i, value);
+        parts.append(tree.initializers.add(field));
     }
     const result = new ObjectValue(
         forms.layout.structs.path(type),
@@ -132,7 +134,8 @@ export function separatePart(tree: mut<Tree>, forms: Forms, type: TypeId, value:
     for (let i: uint32 = 0; i < fields.count; i += 1) {
         const slot = new Id<Binding>(first.position + i);
         const name = fieldPath(forms.program, forms.layout.fields, type, i);
-        parts.append(tree.initializers.add(new Initializer(name, tree.read(slot))));
+        const input = tree.read(slot);
+        parts.append(tree.initializers.add(new Initializer(name, input)));
     }
     return tree.expressions.add(new Separated(part, tree.initializers.run(parts)));
 }

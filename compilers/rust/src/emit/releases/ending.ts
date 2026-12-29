@@ -667,7 +667,8 @@ export class Ending {
         let args = new IdList<Expression>();
         args.append(held.address);
         args.append(held.value);
-        return tree.expressions.add(new Builtin("core::mem::replace", tree.expressions.run(args), false));
+        const inputs = tree.expressions.run(args);
+        return tree.expressions.add(new Builtin("core::mem::replace", inputs, false));
     }
 
     private owner(tree: mut<Tree>, release: Release): Id<Expression> {
@@ -700,7 +701,11 @@ export class Ending {
                 ? joinParts(tree, forms, name, type, true)
                 : separatePart(tree, forms, type, value);
         }
-        return path.steps.count === 0 ? removeValue(tree, tree.read(name)) : value;
+        if (path.steps.count !== 0) {
+            return value;
+        }
+        const source = tree.read(name);
+        return removeValue(tree, source);
     }
 
     private endType(id: ActionId): TypeId {

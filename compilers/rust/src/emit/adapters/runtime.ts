@@ -1,6 +1,5 @@
 import {
     type RuntimeRole,
-    rolePointerAddress,
     rolePointerCopyPrefix,
     rolePointerOffset,
     rolePointerRead,
@@ -33,7 +32,6 @@ import { contentType, type Forms, valueType } from "../types/typing.js";
 
 export function addresses(role: RuntimeRole | null): boolean {
     return (
-        rolePointerAddress.same(role) ||
         rolePointerCopyPrefix.same(role) ||
         rolePointerOffset.same(role) ||
         rolePointerRead.same(role) ||

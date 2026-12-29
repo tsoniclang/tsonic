@@ -26,3 +26,19 @@ src/printer/runtime.ts	transfer	out.text("unsafe { ");
 src/printer/runtime.ts	address	out.text("unsafe { ");
 test/command/command.test.mjs	main	"pub fn compare(a: *mut i8, b: *const i8) -> bool { !a.is_null() && b.is_null() }",
 test/command/command.test.mjs	main	writeFileSync(file, "pub fn compare(a: *mut i16, b: *const i8) -> bool { !a.is_null() && b.is_null() }");
+| Rust | Block Read, Edit, Take, Transfer, Slide and cell Access, Inspect only | Only an explicit Tsonic `unsafe(...)` for that exact operation. Never synthesize it. Only the invocation in its library module and the exact primitive in `runtime/storage/machine.rs` under Rust part 10 §5. Check bounds before access, both ranges before a move. Raw author proves live set, disjointness or overlap, exclusivity and loan duration. Take leaves a hole first. Keep dereferences inside that one file. No raw pointer escapes. Use `#![forbid(unsafe_code)]` on every module without an approved operation. Jeswin 28 Dec standing decision for deliberate unsafe, Claude B-2429 and Ada 29 Dec. |
+runtime/storage/machine.rs	read	pub unsafe fn read<T>(block: &[MaybeUninit<T>], index: u32) -> &T {
+runtime/storage/machine.rs	read	unsafe { block[index as usize].assume_init_ref() }
+runtime/storage/machine.rs	edit	pub unsafe fn edit<T>(block: &mut [MaybeUninit<T>], index: u32) -> &mut T {
+runtime/storage/machine.rs	edit	unsafe { block[index as usize].assume_init_mut() }
+runtime/storage/machine.rs	take	pub unsafe fn take<T>(block: &mut [MaybeUninit<T>], index: u32) -> T {
+runtime/storage/machine.rs	take	unsafe { slot.assume_init() }
+runtime/storage/machine.rs	transfer	pub unsafe fn transfer<T>(
+runtime/storage/machine.rs	transfer	unsafe { ptr::copy_nonoverlapping(from.as_ptr().add(i), to.as_mut_ptr().add(j), count) }
+runtime/storage/machine.rs	slide	pub unsafe fn slide<T>(block: &mut [MaybeUninit<T>], j: u32, i: u32, count: u32) {
+runtime/storage/machine.rs	slide	unsafe { ptr::copy(base.add(i), base.add(j), count) }
+runtime/storage/machine.rs	access	pub unsafe fn access<T>(cell: &UnsafeCell<T>) -> &mut T {
+runtime/storage/machine.rs	access	unsafe { &mut *cell.get() }
+runtime/storage/machine.rs	inspect	pub unsafe fn inspect<T>(cell: &UnsafeCell<T>) -> &T {
+runtime/storage/machine.rs	inspect	unsafe { &*cell.get() }
+src/printer/machine.ts	MachinePrinter	out.text("unsafe { ");

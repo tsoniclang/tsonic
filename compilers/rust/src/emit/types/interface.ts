@@ -182,11 +182,13 @@ function deliver(
             methods.append(tree.methods.add(entry));
         }
         const run = tree.methods.run(methods);
+        const targetGroup = plan.group(row.concrete);
+        const group = plan.group(id);
         let end = new TraitEnd(
             !slice && plan.has(row.concrete),
             plan.throws(row.concrete),
             walk,
-            walk && plan.group(row.concrete) === plan.group(id),
+            walk && targetGroup !== null && group !== null && targetGroup === group,
             declaration.end.executor,
         );
         end.group = declaration.end.group;

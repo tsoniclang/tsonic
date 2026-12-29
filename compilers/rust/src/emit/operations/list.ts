@@ -95,5 +95,6 @@ export function sliceBase(tree: mut<Tree>, program: Program, source: Slot, varia
     let inputs = new IdList<Expression>();
     inputs.append(address);
     const name = source.content.mutable() ? "tsonic_runtime::slice::empty_mut" : "tsonic_runtime::slice::empty";
-    return tree.expressions.add(new Builtin(name, tree.expressions.run(inputs), false));
+    const argumentsRun = tree.expressions.run(inputs);
+    return tree.expressions.add(new Builtin(name, argumentsRun, false));
 }

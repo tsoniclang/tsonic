@@ -1,3 +1,4 @@
+import { Forms } from "../types/typing.js";
 import { removeValue } from "../slots/space.js";
 import { fieldWidth } from "../values/number.js";
 import { readPassing, type TypeId } from "@types/rows/type-rows";
@@ -152,7 +153,8 @@ function moved(tree: mut<Tree>, frame: Frame, code: Verified, row: Move, source:
     if (is<Payload>(selected) || is<Extract>(selected)) {
         let owner = is<Extract>(selected) ? selected.value : selected.owner;
         if (is<Id<Slot>>(root) && tree.bindings.at(frame.name(root)).manual) {
-            owner = removeValue(tree, tree.read(frame.name(root)));
+            const input = tree.read(frame.name(root));
+            owner = removeValue(tree, input);
         }
         if (is<Extract>(selected)) {
             return new Assign(
@@ -179,8 +181,10 @@ function moved(tree: mut<Tree>, frame: Frame, code: Verified, row: Move, source:
                 : joinParts(tree, forms, name, type, true);
             return new Assign(result, read);
         }
-        const read = code.body.place(row.place).steps.count === 0 ? removeValue(tree, tree.read(name)) : variable;
-        return new Assign(result, read);
+        if (code.body.place(row.place).steps.count === 0) {
+            const ownedSlot = tree.read(name);
+            return new Assign(result, removeValue(tree, ownedSlot));
+        }
     }
     return new Assign(result, variable);
 }

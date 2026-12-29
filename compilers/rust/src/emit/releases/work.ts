@@ -9,7 +9,8 @@ export function job(tree: mut<Tree>, group: Queue, type: Type, action: string): 
     const inner = type.inner;
     if (action === "visit" && inner !== null) {
         const element = tree.types.at(inner);
-        if (type.extent === 0) {
+        const extent = type.extent;
+        if (extent !== null && extent === 0) {
             return tree.queues.add(new Work(group, type, "native", null));
         }
         if (type.name === "Vec" || type.extent !== null) {

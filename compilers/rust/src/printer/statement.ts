@@ -68,18 +68,12 @@ import { parameter } from "./types.js";
 import { expression, printExpression } from "./code.js";
 import { binding, bindingAttributes, keyPattern } from "./names.js";
 import type { Writer } from "./writer.js";
-function single(out: mut<Writer>, tree: Tree, row: Statement): void {
-    let part = out.statement();
-    statement(part, tree, row);
-    out.appendStatement(part, is<Hold | ErrorValue | Declare | Finalized | ReadNext>(row));
-}
-
 export function block(out: mut<Writer>, tree: Tree, body: Block): void {
     out.text("{");
     out.depth += 1;
     for (let i: uint32 = 0; i < body.count; i += 1) {
         out.line();
-        single(out, tree, tree.statement(body, i));
+        statement(out, tree, tree.statement(body, i));
     }
     out.depth -= 1;
     out.line();
@@ -195,7 +189,7 @@ export function statement(out: mut<Writer>, tree: Tree, row: Statement): void {
 
 export function sequence(out: mut<Writer>, tree: Tree, rows: Block): void {
     for (let i: uint32 = 0; i < rows.count; i += 1) {
-        single(out, tree, tree.statement(rows, i));
+        statement(out, tree, tree.statement(rows, i));
         out.line();
     }
 }

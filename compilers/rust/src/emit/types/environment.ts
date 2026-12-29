@@ -65,8 +65,9 @@ export function environment(tree: mut<Tree>, forms: Forms, id: ClosureId): boole
         const executor = forms.layout.releaseExecutor(slot.type) !== null;
         if (group !== null) {
             const plan: borrow<Releasing> = forms.layout.releasing;
+            const child = plan.group(slot.type);
             const action =
-                plan.group(slot.type) === group
+                child !== null && child === group
                     ? "visit"
                     : plan.throws(slot.type)
                       ? "attempt"

@@ -1,3 +1,6 @@
+import type { Layout } from "../../layout/layout.js";
+import type { Environments } from "../../layout/environment.js";
+import type { Closure } from "@core/bodies/function";
 import { Arity } from "../../tree/type.js";
 import { ClosureCase, FunctionValue } from "../../tree/expression.js";
 import { environmentName } from "../../layout/environment.js";
@@ -81,8 +84,8 @@ export function arrow(tree: mut<Tree>, forms: Forms, id: TypeId): boolean {
 // The callable carries the checked environment directly, with one
 // indirection for retained storage. The variant fixes its invocation.
 function environments(tree: mut<Tree>, forms: Forms, type: TypeId): void {
-    const layout = forms.layout;
-    const records = layout.environments;
+    const layout: borrow<Layout> = forms.layout;
+    const records: borrow<Environments> = layout.environments;
     const names: borrow<PairIndex> = records.variants;
     for (let i: uint32 = 0; i < names.count(); i += 1) {
         if (names.leftAt(i) !== type.position) {
@@ -93,7 +96,7 @@ function environments(tree: mut<Tree>, forms: Forms, type: TypeId): void {
         if (!records.stored(body) || records.independent(type, body)) {
             continue;
         }
-        const closure = forms.program.closure(id);
+        const closure: borrow<Closure> = forms.program.closure(id);
         const action = invocationEffect(forms, closure, body);
         const arity = new Arity(
             closure.signature.inputs.count,

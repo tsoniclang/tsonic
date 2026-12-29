@@ -1,3 +1,4 @@
+import { roleAcknowledged } from "@core/storage/origin";
 import type { Layout } from "../../layout/layout.js";
 import type { Selection } from "@program/targets/selection/selection";
 import { bodyExecutor } from "../../layout/driver.js";
@@ -116,7 +117,7 @@ export function machineCall(
         return null;
     }
     const value = lower(program, ending, target, id, tree.expressions.run(inputs));
-    if (value === null) {
+    if (value === null || (value.premise !== null && !ending.code.body.row(id).origin.role.same(roleAcknowledged))) {
         return null;
     }
     const result = tree.expressions.add(value);

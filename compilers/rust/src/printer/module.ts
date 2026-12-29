@@ -255,8 +255,30 @@ function start(out: mut<Writer>, item: Start): void {
     out.text("}");
 }
 
+export function requiresBoundary(tree: Tree): boolean {
+    if (tree.childBoundary) {
+        return true;
+    }
+    for (let i: uint32 = 0; i < tree.items.count(); i += 1) {
+        const item = tree.items.row(i);
+        if (is<Routine>(item) && item.effects.acknowledged) {
+            return true;
+        }
+    }
+    for (let i: uint32 = 0; i < tree.attributes.count(); i += 1) {
+        if (tree.attributes.row(i).name === "cname") {
+            return true;
+        }
+    }
+    return false;
+}
+
 export function printModule(tree: Tree, publicTypes: Tree | null): string {
     let out = new Writer();
+    if (!requiresBoundary(tree)) {
+        out.text("#![forbid(unsafe_code)]");
+        out.line();
+    }
     if (publicTypes !== null) {
         prelude(out, tree, publicTypes);
     }
@@ -306,7 +328,7 @@ export function printModule(tree: Tree, publicTypes: Tree | null): string {
 }
 
 // Only the crate root has native adapters. Keep those private, while
-// preserving the original visibility of a routine containing an index.
+// preserving the visibility of a routine with an acknowledged operation.
 function boundary(out: mut<Writer>, tree: Tree, row: Routine, native: boolean): void {
     out.text(native ? "mod ts0_native_" : "mod ts0_index_");
     out.text(row.item.worker);

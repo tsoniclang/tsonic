@@ -8,7 +8,7 @@ import { neverFails, type Verified } from "@core/bodies/verified";
 import { internal } from "../selection/diagnostic.js";
 import type { Instance } from "@core/bodies/function";
 import { project } from "@program/targets/control/releases";
-import { Element, Field, Optional } from "../tree/expression.js";
+import { Element, Field, Instruction, Optional } from "../tree/expression.js";
 import { Outline } from "@program/rows/outline";
 import type { Body } from "@core/bodies/body";
 import { Id } from "@base/identity/id";
@@ -329,7 +329,7 @@ function writeBody(
 function usesAcknowledgement(tree: Tree, first: uint32): boolean {
     for (let i: uint32 = first; i < tree.expressions.count(); i += 1) {
         const row = tree.expressions.row(i);
-        if (is<Element>(row) && row.premise !== null) {
+        if ((is<Element>(row) && row.premise !== null) || (is<Instruction>(row) && row.premise !== null)) {
             return true;
         }
     }

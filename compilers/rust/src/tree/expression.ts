@@ -1,4 +1,4 @@
-import type { MachineElement, Growth } from "./instruction.js";
+import { machinePremise, type MachineElement, type Growth } from "./instruction.js";
 import type { MachineOp } from "@core/operations/machine";
 import type { Arity, ArrowForm, Parameter, Type } from "./type.js";
 import type { RoutineName } from "./routine.js";
@@ -10,6 +10,7 @@ import type { Run } from "./run.js";
 import type { Id } from "@base/identity/id";
 export class Instruction implements ImplicitlyCopyable {
     readonly operation: MachineOp;
+    readonly premise: string | null;
     readonly inputs: Run<Expression>;
     readonly element: MachineElement;
     readonly place: string;
@@ -22,6 +23,7 @@ export class Instruction implements ImplicitlyCopyable {
         place: string,
         growth: Growth | null,
     ) {
+        this.premise = machinePremise(operation);
         this.operation = operation;
         this.inputs = inputs;
         this.element = element;

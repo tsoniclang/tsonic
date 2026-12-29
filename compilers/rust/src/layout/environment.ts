@@ -17,7 +17,7 @@ import { is, type mut, type borrow, type uint32 } from "@platform/core";
 import { concat, decimal } from "../platform/format.js";
 
 export function environmentName(id: ClosureId): string {
-    return concat("Captures_", decimal(id.position));
+    return concat("Captures", decimal(id.position));
 }
 
 // One variant per checked environment. Reachability and representation
@@ -39,7 +39,7 @@ export function functionStorage(program: Program, selected: Selection, type: Typ
 }
 
 export class Environments {
-    readonly variants: PairIndex;
+    variants: PairIndex;
     private inline: Uint32Vector;
     private mutable: Uint32Vector;
     private borrowed: Uint32Vector;

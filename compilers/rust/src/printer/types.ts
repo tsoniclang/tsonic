@@ -2,7 +2,7 @@ import { queueName } from "./release/header.js";
 import { endCall, endTail, releaseHeader, header } from "./release/header.js";
 import { binding, bindingAttributes, typeSpelling } from "./names.js";
 import { concat, decimal } from "../platform/format.js";
-import { type ClosureCase, type FunctionValue, TaskStart } from "../tree/expression.js";
+import { type Captured, type ClosureCase, type FunctionValue, TaskStart } from "../tree/expression.js";
 import type { ArrowForm, Parameter, Type } from "../tree/type.js";
 import type { Arrow } from "../tree/item.js";
 
@@ -154,6 +154,9 @@ function invoke(out: mut<Writer>, count: uint32, start: string, bound: boolean):
 }
 
 function bindingSignature(out: mut<Writer>, tree: Tree, row: Arrow): void {
+    if (row.result.bound) {
+        out.text("for<'a> ");
+    }
     out.text(row.form.consumes ? "FnOnce(E" : "Fn(&E");
     if (row.inputs.count !== 0) {
         out.text(", ");
@@ -199,7 +202,8 @@ function bindingTrait(out: mut<Writer>, tree: Tree, row: Arrow): void {
     const name = concat("Bound_", row.name);
     typeSpelling(out, name);
     out.text(concat("pub trait ", name));
-    const receiver = row.form.consumes ? "(self: Box<Self>" : "(&self";
+    const input = row.form.consumes ? "(self: Box<Self>" : "(&self";
+    const receiver = row.result.bound ? concat("<'a>", input) : input;
     out.text(concat(" { fn call", receiver));
     inputs(out, tree, row, true);
     result(out, tree, row);
@@ -313,7 +317,9 @@ function endArrow(out: mut<Writer>, tree: Tree, row: Arrow): void {
         }
         out.text(concat(" if let Self::", source.variant));
         out.text(row.form.recursive ? "(f) = value { " : "(f) = self { ");
-        if (row.form.recursive && source.form.group === row.form.group) {
+        const sourceGroup = source.form.group;
+        const group = row.form.group;
+        if (group !== null && sourceGroup !== null && sourceGroup === group) {
             out.text("return tsonic_runtime::Step::step(f, steps) }");
             continue;
         }
@@ -390,7 +396,11 @@ function storedArrow(out: mut<Writer>, tree: Tree, row: Arrow): void {
         out.text(", Spent");
     }
     if (stored) {
-        out.text(row.form.consumes ? ", Stored(Box<dyn FnOnce(" : ", Stored(Box<dyn Fn(");
+        out.text(", Stored(Box<dyn ");
+        if (row.result.bound) {
+            out.text("for<'a> ");
+        }
+        out.text(row.form.consumes ? "FnOnce(" : "Fn(");
         signature(out, tree, row);
         out.text(close);
     }
@@ -406,7 +416,11 @@ function storedArrow(out: mut<Writer>, tree: Tree, row: Arrow): void {
     out.text(row.name);
     out.text(row.form.borrowed ? "<'env> { " : " { ");
     if (stored) {
-        out.text(row.form.consumes ? "pub fn new(call: impl FnOnce(" : "pub fn new(call: impl Fn(");
+        out.text("pub fn new(call: impl ");
+        if (row.result.bound) {
+            out.text("for<'a> ");
+        }
+        out.text(row.form.consumes ? "FnOnce(" : "Fn(");
         signature(out, tree, row);
         out.text(bounds);
         out.text(" + 'static) -> Self { Self::Stored(Box::new(call)) }");

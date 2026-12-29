@@ -64,6 +64,7 @@ import type { Parameter, Type } from "./type.js";
 export class Tree {
     driver: DriverCalls | null;
     unicodeModule: boolean;
+    childBoundary: boolean;
     usesAlloc: boolean;
     usage: Usage;
     activeArm: Id<Expression> | null;
@@ -546,6 +547,7 @@ export class Tree {
     constructor() {
         this.driver = null;
         this.unicodeModule = false;
+        this.childBoundary = false;
         this.usesAlloc = false;
         this.usage = new Usage();
         this.activeArm = null;
