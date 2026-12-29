@@ -205,7 +205,7 @@ allow(
     "core/bodies/structure",
     `BodyStamp StatementRef ExpressionRef BindingRef ScopeRef Occurrence Point Enter SelectPlace Observe
     Check Convert Acquire Activate Handoff Invoke Install Test Request Deliver Suspend Resume Close
-    Leave Complete Phase`,
+    Leave Complete Phase samePoint`,
 );
 allow(
     "core/bodies/expressions",
@@ -315,7 +315,7 @@ const fields = new Map([
         "Facts",
         words(`entries demand index contents bodies loans outside dispatch failures ends names kernels attributes driver
         needsProgramThread needsExecutor needsExecutorValue needsExecutorRequirement needsExecutorRelease indirectCaller
-        endWork environmentFree hasDuty`),
+        endWork environmentFree hasDuty providerIssue`),
     ],
     ["Instance", words("origin module name application signature")],
     ["Closure", words("type owner origin signature")],
@@ -372,7 +372,10 @@ function nominalSource(file, version) {
         if (!ts.isClassDeclaration(row)) {
             continue;
         }
-        text += file.text.slice(start, row.members.pos) + "private readonly __identity: never;";
+        // An otherwise unused parameter still distinguishes Id<InstanceKey>
+        // from Id<ClosureKey> when a type test excludes one alternative.
+        const parameters = row.typeParameters?.map(item => item.name.text).join(", ") ?? "";
+        text += file.text.slice(start, row.members.pos) + `private readonly __identity: [${parameters}];`;
         start = row.members.pos;
     }
     return start ? ts.createSourceFile(file.fileName, text + file.text.slice(start), version, true) : file;

@@ -504,6 +504,39 @@ test("structurally similar shared variants keep distinct identities across succe
     assert.throws(() => check(reads.replace("return exit.loop;", "return exit.error;")), /BreakTo.error/);
 });
 
+test("narrowing one kind of Id keeps other kinds distinct from the machine target", () => {
+    const read = `
+        import {is} from "@platform/core";
+        import {Id} from "@base/identity/id";
+        import type {ClosureKey, ExternalKey, InstanceKey} from "@core/storage/key";
+        import {type Target, Callable, DispatchSlot} from "@program/targets/control/bodies";
+        function method(target:Target) {
+            if (is<DispatchSlot>(target)) return false;
+            if (is<Callable>(target) || is<Id<ClosureKey>>(target)) return false;
+            if (is<Id<ExternalKey>>(target)) return false;
+            if (is<Id<InstanceKey>>(target)) return target.position === 0;
+            return false;
+        }
+    `;
+    check(read);
+    assert.throws(() => check(read.replace("is<Id<InstanceKey>>(target)", "true")), /MachineTarget.position/);
+});
+
+test("writers compare selected points and locate a provider issue through the existing demand", () => {
+    const read = `
+        import {samePoint, type Point} from "@core/bodies/structure";
+        import type {Program} from "@program/rows/program";
+        import type {Demand, Selection} from "@program/targets/control/select";
+        function issue(s:Selection, program:Program, demand:Demand, a:Point, b:Point) {
+            if (samePoint(a,b)) return s.facts.providerIssue(program,demand,"unavailable");
+            return null;
+        }
+    `;
+    check(read);
+    assert.throws(() => check(read.replaceAll("samePoint", "sameNode")), /unlisted .*sameNode/);
+    assert.throws(() => check(read.replace("s.facts.providerIssue", "s.facts.issue")), /Facts.issue/);
+});
+
 test("the target may report a shared refusal without changing any of its fields", () => {
     const reader = `import type { Refusal } from "@program/targets/refusal";
         function report(reason: Refusal) {
