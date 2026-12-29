@@ -3,6 +3,7 @@
  * Excludes: Deciding what is kept
  */
 
+import type { borrow } from "../platform/core.js";
 import { design } from "../design.js";
 import { IdList } from "../base/identity/list.js";
 import { type Uint32Vector } from "../base/identity/uint32-vector.js";
@@ -14,7 +15,9 @@ import { Retained } from "./retained.js";
 
 export class Uses {
     /** [lld] The same selection feeds storage marking, closure discovery and the subsequent rewrite in tidy. */
-    readonly retained: Retained;
+    retained(): borrow<Retained, this> {
+        design();
+    }
     slots: Uint32Vector;
     steps: Uint32Vector;
     members: Uint32Vector;
