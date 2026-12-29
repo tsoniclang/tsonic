@@ -337,6 +337,7 @@ export class Facts {
     saved: PairIndex;
     receiverCompletions: PairIndex;
     priorWrites: PairIndex;
+    finalizerDifferences: PairIndex;
     live: Arena<LivePlace>;
     frames: Arena<Frame>;
     deliveries: Arena<FrameDelivery>;
@@ -379,6 +380,7 @@ export class Facts {
         this.saved = new PairIndex();
         this.receiverCompletions = new PairIndex();
         this.priorWrites = new PairIndex();
+        this.finalizerDifferences = new PairIndex();
         this.live = new Arena<LivePlace>();
         this.frames = new Arena<Frame>();
         this.deliveries = new Arena<FrameDelivery>();
@@ -599,6 +601,10 @@ export class Verified {
 
     priorWrite(operation: OperationId): boolean {
         return this.facts.priorWrites.lookup(operation.position, 0) !== null;
+    }
+
+    conditionalAtFinalizer(slot: SlotId): boolean {
+        return this.facts.finalizerDifferences.lookup(slot.position, 0) !== null;
     }
 
     replaced(start: StartId): Replacement {

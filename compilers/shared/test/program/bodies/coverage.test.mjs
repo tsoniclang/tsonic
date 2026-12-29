@@ -6,6 +6,7 @@ import { libraries } from "../../../../../tests/programs/comparisons/libraries.m
 import { compare } from "../../cases/comparison/compare.mjs";
 import { rejectChangedStart } from "./access-damage.mjs";
 import { compareCalls } from "./call-order.mjs";
+import { finalizerStorage, protectedOffers, terminalTransfers } from "./finalizer.mjs";
 import { relay } from "./relay.mjs";
 import { compareConditionalEnd, compareScope, rejectHiddenEnd } from "./scope-order.mjs";
 import { compareFlow, compareWaitingReturns } from "./flow-order.mjs";
@@ -18,6 +19,7 @@ import {
     traversalStorage,
     conditionalStorage,
     awaitedAccess,
+    retainedPart,
     callableLinks,
     callablePairs,
     presentConversions,
@@ -127,6 +129,7 @@ test("every admitted root publishes both cleanup projections in each reached dom
     await context.test("a failed old end reaches the same receiver installation", () => receiverReplacement(api));
     await context.test("convert the retained positive coalescing operand once", () => presentConversions(api));
     await context.test("read stable switch subjects directly and preserve projections", () => switchSubjects(api));
+    await context.test("release just the saved element of a retained list", () => retainedPart(api));
     await context.test("decode direct callable suppliers and distinguish interface links", () => callableLinks(api));
     await context.test("list each selected callable widening once in supplier order", () => callablePairs(api));
     await context.test("prove every value use of a local closure is a direct call", () => closureUses(api));
@@ -148,6 +151,9 @@ test("every admitted root publishes both cleanup projections in each reached dom
         traversalStorage(api),
     );
     await context.test("delegate with ordinary item access and separate request and end failures", () => relay(api));
+    await context.test("keep only evaluation of a terminal transfer operand", () => terminalTransfers(api));
+    await context.test("mark reached offers in each protected child", () => protectedOffers(api));
+    await context.test("compare whole-owner presence across finalizer entries", () => finalizerStorage(api));
     await context.test("report conditional occupancy even without a replacement", () => conditionalStorage(api));
     await context.test("initialize owned input homes once before suspension", () => entryHomes(api));
     await context.test("await takes fresh tasks with both owned and scalar results", () => awaitedAccess(api));

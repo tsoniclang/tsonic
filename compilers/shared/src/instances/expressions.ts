@@ -34,7 +34,7 @@ import {
     Start,
     Wait,
 } from "../core/bodies/expressions.js";
-import { type Child, ExpressionRow, OpenScalar, OpenQuotation, type Pause } from "../core/bodies/links.js";
+import { Child, ExpressionRow, OpenScalar, OpenQuotation, type Pause } from "../core/bodies/links.js";
 import { BindingRef, ExpressionRef } from "../core/bodies/structure.js";
 import { Join } from "../core/operations/build.js";
 import { Call as Invocation, type Target } from "../core/operations/call.js";
@@ -301,7 +301,10 @@ function expression(
             const type = change.map.type(part.type);
             const parent = change.map.type(rowAt(ids.source.expressions, op.base.expression.position).type);
             if (type.same(parent) || change.fields.types.kind(type).same(kindUnion)) {
-                return new Cast<Child>(ids.child(op.base), null, null);
+                const base = op.base;
+                const acquire = op.acquire;
+                const use = acquire === null ? base : new Child(base.expression, base.mode, acquire, base.decision);
+                return new Cast<Child>(ids.child(use), null, null);
             }
         }
         return projection(ids, op);

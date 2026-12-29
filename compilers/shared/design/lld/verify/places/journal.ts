@@ -127,7 +127,17 @@ export class ReceiverInstall implements ImplicitlyCopyable {
     }
 }
 
-export type Entry = Misuse | Departure | Replacement | Fill | Drain | Pause | ReceiverInstall;
+/** [lld] One entry to the written finalizer. Loop rewinds remove provisional entries with the rest of the journal. */
+export class FinalizerEntry implements ImplicitlyCopyable {
+    readonly protect: OperationId;
+    readonly log: uint32;
+
+    constructor(protect: OperationId, log: uint32) {
+        design();
+    }
+}
+
+export type Entry = Misuse | Departure | Replacement | Fill | Drain | Pause | ReceiverInstall | FinalizerEntry;
 
 export class Journal {
     constructor() {

@@ -31,15 +31,17 @@ export function own(frame: mut<Frame>, locals: Locals): void {
 /** [lld]
  * Keep the task child and its suspend, resume and close points. Immediate
  * delivery and resumed delivery continue after the same evaluated prefix.
+ * An operand that never delivers a task ends before the wait is formed.
  */
 export function wait(frame: mut<Frame>, row: TypedExpression, task: Taken | null, waiting: Pause): SlotId | null {
     design();
 }
 
 /** [lld]
- * Attach the offered child to its transfer and pause. The producer retains
+ * Require a delivered operand before recording the Yield at its pause.
+ * The caller attaches the child to its transfer. The producer retains
  * the offer until acceptance, including on failed delivery and close.
  */
-export function give(frame: mut<Frame>, rows: TypedRows, node: NodeId, action: Yielding, given: Taken | null): Pause {
+export function give(frame: mut<Frame>, rows: TypedRows, node: NodeId, action: Yielding, given: Taken): Pause {
     design();
 }

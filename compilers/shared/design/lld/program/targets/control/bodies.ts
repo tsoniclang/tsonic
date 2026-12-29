@@ -22,7 +22,7 @@ import type { BodyId, ExternalId } from "../../../core/storage/key.js";
 import type { CallSignature } from "../../../core/storage/signature.js";
 import type { MachineTarget } from "../../../core/operations/machine.js";
 import type { SourceSite } from "../../rows/program.js";
-import type { Event, ItemDelivery, Location, Support, Suspension, Use } from "./events.js";
+import type { Event, ItemDelivery, Location, Outcome, Outcomes, Support, Suspension, Use } from "./events.js";
 import type { DeviceSupplier } from "../selection/demand.js";
 import type { StorageNeeds } from "../selection/storage.js";
 import type { Cleanup, NativeGroup } from "./cleanup.js";
@@ -448,6 +448,14 @@ export class Storage {
      * requirement along the entire forwarding path. A closed contents-only
      * use establishes no whole replacement.
      *
+     * Preserve a mutable input's location at selected entries and indirect
+     * suppliers, and at native and indirect calls, even without replacement.
+     * Include the whole actual and forwarding inputs. A contents-only slice
+     * passes its view. JavaScript uses the original base and key for such a
+     * location. C#, Rust and Mojo can supply it directly with ref, &mut and
+     * mut respectively. This requirement alone never demands a heap box,
+     * a stored pointer or an additional field.
+     *
      * Also require the original location for a scalar whose loan is
      * stored in a keyed field, including the whole actual lent through
      * a temporary or a forwarding input. A copy of the scalar cannot
@@ -485,7 +493,10 @@ export class Storage {
     readonly captured: boolean;
     /** [lld] A write to the same occupant can follow capture, including on another loop visit. */
     readonly changedAfterCapture: boolean;
-    /** [lld] Occupancy differs between incoming paths and cannot be assumed unconditional. */
+    /** [lld]
+     * Occupancy differs between incoming paths and cannot be assumed unconditional.
+     * This includes different whole-owner presence across contexts entering one written finalizer.
+     */
     readonly conditional: boolean;
     /** [lld] A partially initialized or partially moved owner must retain its individual live parts. */
     readonly partial: boolean;
@@ -731,6 +742,21 @@ class Signal implements ImplicitlyCopyable {
         this.bit = bit;
         this.name = name;
     }
+
+    /** [lld]
+     * Borrow the matching completed, failed, left, yes, no, exhausted
+     * or closed answer, including Impossible. An absent answer gives
+     * null. Reject the replacement signal since its entry key is not
+     * an Outcome. Reading never records handling.
+     */
+    outcome(row: Outcomes): borrow<Outcome | null, row> {
+        design();
+    }
+
+    /** [lld] Only the replacement signal selects row.replacement, an entry key. */
+    replacing(): boolean {
+        design();
+    }
 }
 
 export type { Signal };
@@ -758,10 +784,11 @@ export const impossibleSignal = new Disposition(24);
 
 /** [lld]
  * One writer's handling of one selected body. Index statement and
- * expression phases, then their exact contextual rows, in published
- * order. Derive the required eight bits per row from non-null answers
- * in the selection, independently of any visit by the writer. Retain
- * the recorded dispositions separately. No mutation of the body,
+ * expression phases in published order. Only events with Event.reachable
+ * contribute rows. Derive the required eight bits per contextual row
+ * from its non-null answers, including Impossible, independently of
+ * any visit by the writer. Retain the recorded dispositions separately.
+ * No mutation of the body,
  * cleanup projection or generated program.
  */
 export class Emission {
@@ -773,9 +800,10 @@ export class Emission {
      * Record just this signal at the operation that emits its work,
      * delegates its effect to native control, or checks impossibility.
      * Accept a single checked index or exactly the indices of this
-     * event's native group. Reject a foreign owner, point, invalid
-     * row, absent signal or wrong disposition for Impossible. Several
-     * emitted paths can handle the same signal. No other signal is
+     * event's native group. Reject an unreachable event, a foreign
+     * owner or point, an invalid row, an absent signal or a wrong
+     * disposition for Impossible. Several emitted paths can handle
+     * the same signal. No other signal is
      * covered by this operation, including at the same point.
      */
     handle(this: mut<Emission>, event: Event, row: uint32 | NativeGroup, signal: Signal, how: Disposition): void {

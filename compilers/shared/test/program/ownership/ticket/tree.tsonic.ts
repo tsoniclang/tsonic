@@ -18,6 +18,8 @@ import {
     Evaluate,
     Loop,
     Protected,
+    ProtectedOffers,
+    ProtectedParts,
     ReturnValue,
     Sequence,
 } from "../../../../src/core/bodies/statements.js";
@@ -172,7 +174,8 @@ export class TicketTree {
         let phases = createList<Phase>();
         appendRow<Phase>(phases, new Enter());
         appendRow<Phase>(phases, new Complete());
-        const kind = new Protected(body, null, last, false, new Point(id, 1));
+        const parts = new ProtectedParts(body, null, last);
+        const kind = new Protected(parts, false, new ProtectedOffers(false, false, false), new Point(id, 1));
         appendRow(this.statements, new StatementRow(new Site(origin, move(phases)), kind, null));
         return id;
     }

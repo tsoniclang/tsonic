@@ -584,6 +584,9 @@ class Statements {
             }
             return (
                 !kind.leavesFinalizer &&
+                !kind.offers.body &&
+                !kind.offers.handler &&
+                !kind.offers.finalizer &&
                 this.child(id, kind.body, 0) &&
                 (last === null || this.child(id, last, 2)) &&
                 phase(tree, kind.after) !== null

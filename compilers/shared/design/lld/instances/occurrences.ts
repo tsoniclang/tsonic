@@ -91,7 +91,10 @@ export class Occurrences {
     /**
      * [lld] Translate the child and its actual take, which may belong to a different node. Preserve the
      * committed passing mode unless the chosen operation changes that use. For a widened read the parent
-     * takes the converted result. A borrow must keep its access and backing through the conversion.
+     * takes the converted result. The original Acquire still names the first
+     * operation of a split read, including a cast taking its base. Only the
+     * converted value follows the new Convert point. A borrow keeps its
+     * access and backing through the conversion.
      * Translate Child.decision separately from take. Clear it on a folded edge. A surviving test stays
      * on its evaluating child, even when both successor blocks are empty.
      * If folding removes the truth slot and its Install, the retained evaluation hands off at the
