@@ -187,7 +187,7 @@ export class CallbackSupplier implements ImplicitlyCopyable {
 }
 
 /** [lld] Effects checked at the call site in this domain. */
-export class CallEffects implements ImplicitlyCopyable {
+export class CallEffects {
     /** [lld] Supply `Invocation.fails` at construction. */
     readonly fails: boolean;
     /** [lld] Supply `Invocation.requiresExecutor` at construction. */
@@ -196,7 +196,15 @@ export class CallEffects implements ImplicitlyCopyable {
     readonly acknowledged: boolean;
     /** [lld] Supply `Invocation.retainsTask` at construction. */
     readonly retainsTask: boolean;
-    constructor(fails: boolean, requiresExecutor: boolean, acknowledged: boolean, retainsTask: boolean) {
+    /** [lld] Transfer the per-formal effects to Invocation without copying the selected sets. */
+    suppliers: List<List<CallbackSupplier> | null>;
+    constructor(
+        fails: boolean,
+        requiresExecutor: boolean,
+        acknowledged: boolean,
+        retainsTask: boolean,
+        suppliers: owned<List<List<CallbackSupplier> | null>>,
+    ) {
         design();
     }
 }
@@ -227,12 +235,11 @@ export class Invocation {
     readonly suppliers: List<List<CallbackSupplier> | null>;
 
     constructor(
-        effects: CallEffects,
+        effects: owned<CallEffects>,
         target: owned<Target>,
         domain: Domain,
         signature: CallSignature | TypeId,
         device: uint32 | null,
-        suppliers: owned<List<List<CallbackSupplier> | null>>,
     ) {
         design();
     }
@@ -386,11 +393,18 @@ export class SelectedRows {
     readonly statements: List<Statement>;
     /** [lld] Keep one expression per evaluation including repeated projections of the same value. */
     readonly expressions: List<Expression>;
+    /** [lld] Transfer the binding table into SelectedBody.bindings. */
+    bindings: List<Binding>;
     /** [lld] Keep one unfiltered cleanup with stable entries for every departure in these rows. */
     readonly cleanup: CleanupPlan;
 
     /** [lld] Take the completed rows without retaining proof tables, builders or selection state. */
-    constructor(statements: owned<List<Statement>>, expressions: owned<List<Expression>>, cleanup: owned<CleanupPlan>) {
+    constructor(
+        statements: owned<List<Statement>>,
+        expressions: owned<List<Expression>>,
+        bindings: owned<List<Binding>>,
+        cleanup: owned<CleanupPlan>,
+    ) {
         design();
     }
 }
@@ -405,7 +419,9 @@ export class BodyIdentity implements ImplicitlyCopyable {
     readonly domain: Domain;
     /** [lld] Number in the selected execution domain. */
     readonly number: uint32;
-    constructor(owner: BodyStamp, id: BodyId, domain: Domain, number: uint32) {
+    /** [lld] Root in this same stamped identity. */
+    readonly root: StatementRef;
+    constructor(owner: BodyStamp, id: BodyId, domain: Domain, number: uint32, root: StatementRef) {
         design();
     }
 }
@@ -428,8 +444,6 @@ export class TaskLoss implements ImplicitlyCopyable {
 export class Execution {
     /** [lld] Supply `SelectedBody.form` at construction. */
     readonly form: Form;
-    /** [lld] Supply `SelectedBody.root` at construction. */
-    readonly root: StatementRef;
     /** [lld] Supply `SelectedBody.canSuspend` at construction. */
     readonly canSuspend: boolean;
     /** [lld] Supply `SelectedBody.initial` at construction. */
@@ -440,7 +454,6 @@ export class Execution {
     readonly taskLoss: TaskLoss | null;
     constructor(
         form: Form,
-        root: StatementRef,
         canSuspend: boolean,
         initial: owned<Suspension | null>,
         cost: uint32,
@@ -493,7 +506,6 @@ export class SelectedBody {
         execution: owned<Execution>,
         definition: owned<Definition>,
         signature: owned<Signature>,
-        bindings: owned<List<Binding>>,
         rows: owned<SelectedRows>,
     ) {
         design();
