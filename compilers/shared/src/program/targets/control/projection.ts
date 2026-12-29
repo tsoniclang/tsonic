@@ -342,15 +342,22 @@ function reduced(plan: General, suffix: Suffixes, ref: GeneralRef, guards: Guard
 }
 
 // Only an unconditional end of the acquired whole binding protects a region.
-function site(action: Action, guard: Guard | null, acquisitions: List<Enter | Point | null>): EndSite {
-    const work: borrow<Work> = action.work;
-    if (guard === null && is<EndValue>(work) && rowCount(work.value.path) === 0) {
+function wholeBinding(work: Work): BindingRef | null {
+    if (is<ReleaseStorage>(work)) {
+        return work.binding;
+    }
+    if (is<EndValue>(work) && rowCount(work.value.path) === 0) {
         const root = work.value.root;
         if (is<BindingRef>(root)) {
-            return new EndSite(action.site, rowAt(acquisitions, root.position));
+            return root;
         }
     }
-    return new EndSite(action.site, null);
+    return null;
+}
+
+function site(action: Action, guard: Guard | null, acquisitions: List<Enter | Point | null>): EndSite {
+    const binding = guard === null ? wholeBinding(action.work) : null;
+    return new EndSite(action.site, binding === null ? null : rowAt(acquisitions, binding.position));
 }
 
 function ordered(sequence: Order, plan: General, guards: Guards, acquisitions: List<Enter | Point | null>): Ordered {

@@ -287,6 +287,51 @@ test("replacing a whole owner preserves its first acquisition, moving it away br
     }
 });
 
+test("a retained storage duty keeps its acquisition across occupied replacements only", () => {
+    const select = compile(`
+        function consume(values: owned<int32[]>): void {}
+        export function change(n: int32): int32 {
+            let values: int32[] = [];
+            values = [n];
+            values = [n + 1];
+            return values[0];
+        }
+        export function input(values: owned<int32[]>, n: int32): int32 {
+            values = [n];
+            return values[0];
+        }
+        export function refill(n: int32): int32 {
+            let values: int32[] = [];
+            consume(move(values));
+            values = [n];
+            return values[0];
+        }
+    `);
+    for (const name of ["change", "input", "refill"]) {
+        const body = select(name);
+        const scope = body.named("sequence")[0].value.scope;
+        const plan = api.cleanupOf(body.sample, true);
+        const region = plan.regions[scope.position];
+        assert.equal(api.variantRegion(region.form), "Ordered");
+        const ends = region.form.value.ends;
+        assert.equal(ends.length, 1);
+        const [end] = ends;
+        assert.equal(api.variantWork(end.work), "ReleaseStorage");
+        assert.equal(api.bindingAt(body.sample, end.work.value.binding).name, "values");
+        assert.equal(end.condition, null);
+        assert.equal(end.fails, false);
+        if (name === "input") {
+            assert.equal(api.variantAcquisition(end.activeFrom), "Enter");
+        } else if (name === "change") {
+            assert.equal(api.variantAcquisition(end.activeFrom), "Point");
+            assert.deepEqual(end.activeFrom.value, body.named("declare")[0].value.complete);
+        } else {
+            assert.equal(end.activeFrom, null);
+        }
+        assert.equal(api.cleanupOf(body.sample, false).regions[scope.position], null);
+    }
+});
+
 test("traversal exhaustion ends the cursor before the source on one departure", () => {
     const body = compile(`
         import { operators } from "lang:arithmetic";
