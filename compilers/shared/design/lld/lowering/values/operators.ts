@@ -5,7 +5,7 @@
 
 import { design } from "../../design.js";
 import type { Taken } from "../../core/storage/place.js";
-import type { Viewed } from "../places/transfers.js";
+import type { Viewed } from "./values.js";
 import { type mut } from "../../platform/core.js";
 import { type TypedExpression } from "../../typing/rows/expressions.js";
 import type { Frame } from "../frame/frame.js";
