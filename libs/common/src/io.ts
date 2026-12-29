@@ -2,7 +2,7 @@ import { type Endpoint, read as readPort, write as writePort } from "platform:io
 import { hostFailure } from "./host-failure";
 import { BrokenPipe, WouldBlock } from "./failure";
 
-export { type File, type Endpoint, type Lease, adopt, acquire, file, descriptor, standard, close } from "platform:io";
+export { type Endpoint, type Lease, acquire, descriptor, standard, close } from "platform:io";
 
 export function wouldBlock(error: Error): boolean {
     const detail = hostFailure(error);
