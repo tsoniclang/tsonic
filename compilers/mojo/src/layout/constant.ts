@@ -53,6 +53,7 @@ export class Bits {
     // By constant: its number among those that the loop keeps, or zero. Equal constants have one.
     private numbers: Uint32Vector;
     private last: uint32;
+    private leaves: Uint32Vector;
 
     constructor(program: Program, selection: Selection, places: Graph, boxes: Boxes) {
         this.others = zeros(program.types.count());
@@ -74,6 +75,7 @@ export class Bits {
         places.spread(this.tags);
         this.numbers = zeros(program.values());
         this.last = 0;
+        this.leaves = zeros(0);
         for (let position: uint32 = 0; position < program.values(); position += 1) {
             const id = new Id<Constant>(position);
             const home = this.home(program, id);
@@ -97,17 +99,21 @@ export class Bits {
             this.last += 1;
             this.numbers.replace(value.position, this.last);
         }
-        if (texts) {
+        if (texts || this.last !== 0) {
             this.escaping(program, selection.bodies, selection.loans);
         }
     }
 
-    // A module text that can be returned, stored in another object or lent to outside code needs a place beyond this call.
+    // A stored loan can escape through a return, a field or outside code.
+    confined(node: uint32): boolean {
+        return this.leaves.count() === 0 || this.leaves.at(node) === 0;
+    }
+
     private escaping(this: mut<Bits>, program: Program, bodies: BodyList, loans: LoanFlow): void {
-        let leaves = zeros(loans.nodes.count());
-        leaves.replace(loans.nodes.outside, 1);
+        this.leaves = zeros(loans.nodes.count());
+        this.leaves.replace(loans.nodes.outside, 1);
         for (let body: uint32 = 0; body < bodies.count; body += 1) {
-            leaves.replace(loans.nodes.slots.result(program, bodies, body), 1);
+            this.leaves.replace(loans.nodes.slots.result(program, bodies, body), 1);
         }
         for (let i: uint32 = 0; i < program.types.count(); i += 1) {
             const fields = program.fieldsOf(new Id<TypeRow>(i));
@@ -115,17 +121,17 @@ export class Bits {
                 continue;
             }
             for (let field: uint32 = 0; field < fields.count; field += 1) {
-                leaves.replace(loans.nodes.field(program.at(fields, field)), 1);
+                this.leaves.replace(loans.nodes.field(program.at(fields, field)), 1);
             }
         }
-        loans.towardsOrigins(leaves, zeros(loans.edgeCount()));
+        loans.towardsOrigins(this.leaves, zeros(loans.edgeCount()));
         for (let position: uint32 = 0; position < program.constants(); position += 1) {
             const id = new Id<ModuleConstantKey>(position);
             const value = program.constant(id).value;
             if (!is<TextConstant>(program.value(value)) || this.numbers.at(value.position) !== 0) {
                 continue;
             }
-            if (leaves.at(loans.nodes.constant(id)) === 0) {
+            if (this.leaves.at(loans.nodes.constant(id)) === 0) {
                 continue;
             }
             this.last += 1;

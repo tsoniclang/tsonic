@@ -220,11 +220,17 @@ export function textPlace(frame: mut<Frame>, id: ConstantId, type: TypeId, value
         throw new Error("A text loan requires a String");
     }
     const form = valueType(frame.link, type);
-    return frame.textPlace(id, form, value);
+    return frame.constantPlace(id, form, value);
 }
 
 // A constant as a place. The caller takes its address only for a loan that is stored as a pointer.
-export function constantLoan(frame: mut<Frame>, program: Program, id: ConstantId, type: TypeId): ExpressionId {
+export function constantLoan(
+    frame: mut<Frame>,
+    program: Program,
+    id: ConstantId,
+    type: TypeId,
+    confined: boolean,
+): ExpressionId {
     if (loanForm(program, type, false).whole) {
         return constantOperand(frame.link, program, id);
     }
@@ -236,6 +242,11 @@ export function constantLoan(frame: mut<Frame>, program: Program, id: ConstantId
     }
     const home = frame.link.layout.bits.home(program, id);
     if (home.same(homeKept)) {
+        if (confined) {
+            const form = valueType(frame.link, type);
+            const value = constantValue(frame.link, program, id);
+            return frame.constantPlace(id, form, value);
+        }
         const known = frame.link.knownValue(id);
         const maker = known === null ? frame.link.value(id) : known;
         if (known === null) {

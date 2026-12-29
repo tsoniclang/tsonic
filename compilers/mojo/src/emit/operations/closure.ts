@@ -284,7 +284,8 @@ export function valueCall(
         const given = source.code.body.taken(source.code.body.at(operation.inputs, position));
         const input = source.program.types.parameterType(type, position);
         const access = source.program.types.parameterAccess(type, position);
-        inputs.append(passed(frame, source, given, input, access));
+        const confined = source.program.types.resultBinding(type).count() === 0;
+        inputs.append(passed(frame, source, given, input, access, confined));
     }
     if (split) {
         return splitCall(frame, source, variables, id, operation, method, inputs, type);

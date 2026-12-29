@@ -93,11 +93,13 @@ function direct(frame: mut<Frame>, source: Source, operation: Call, id: Id<Insta
     for (let hidden: uint32 = 0; hidden < inputs.count(); hidden += 1) {
         changes.append(0);
     }
-    const rows = source.program.instance(id).signature.inputs;
+    const signature = source.program.instance(id).signature;
+    const confined = source.program.types.binding(signature.origins).count() === 0;
+    const rows = signature.inputs;
     for (let position: uint32 = 0; position < operation.inputs.count; position += 1) {
         const value = source.code.body.taken(source.code.body.at(operation.inputs, position));
         const row = source.program.input(source.program.at(rows, position));
-        const given = passed(frame, source, value, row.type, row.content);
+        const given = passed(frame, source, value, row.type, row.content, confined);
         if (form !== null && form.projects(position)) {
             const part = frame.link.tree.expressions.at(given);
             if (!is<Subscript>(part)) {

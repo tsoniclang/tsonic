@@ -270,7 +270,7 @@ function resultOf(link: Link, type: TypeId): GivenResult {
     return kind.same(kindNever) ? givesNever : kind.same(kindVoid) ? givesNothing : givesValue;
 }
 
-// def call(self, …) raises Failure -> R
+// The selected suppliers determine whether this call can raise.
 function calling(link: mut<Link>, type: TypeId): Method {
     const access = link.program.types.resultBinding(type).access;
     const given = link.program.types.resultType(type);
@@ -332,7 +332,8 @@ function calling(link: mut<Link>, type: TypeId): Method {
     } else if (rowCount(rows) === 0) {
         dispatch.nothing();
     }
-    return dispatch.finish("call", conventionRead, result, true);
+    const fails = dispatch.link.layout.selected.failures.value(type);
+    return dispatch.finish("call", conventionRead, result, fails);
 }
 
 // The object of an interface value as the receiver of a function.
@@ -398,7 +399,9 @@ function requiring(link: mut<Link>, type: TypeId, position: uint32, signature: C
         const consume = dispatch.link.program.input(first).content.owned();
         dispatch.incoming(type, memberName(position), consume, gives);
     }
-    return dispatch.finish(memberName(position), conventionRead, result, true);
+    const requirement = dispatch.link.program.requirementAt(type, position);
+    const fails = dispatch.link.layout.selected.failures.requirement(requirement);
+    return dispatch.finish(memberName(position), conventionRead, result, fails);
 }
 
 // The end of an environment or of an object in its block, or null if there is no block.

@@ -216,7 +216,7 @@ function constantSpot(frame: mut<Frame>, source: Source, root: ModuleConstantId)
     if (frame.link.gpu.device !== null) {
         const value = source.program.types.kind(row.type).same(kindString)
             ? constantValue(frame.link, source.program, row.value)
-            : constantLoan(frame, source.program, row.value, row.type);
+            : constantLoan(frame, source.program, row.value, row.type, false);
         return new Spot(value, row.type, ownedPassing);
     }
     const home = frame.link.layout.bits.home(source.program, row.value);

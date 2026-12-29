@@ -217,8 +217,8 @@ export class Frame {
     private statements: IdList<Statement>;
     private regions: List<ProtectedRegion>;
     private declarations: IdList<Statement>;
-    // A text can be lent in several branches. Its String has one place in the enclosing body.
-    private texts: PairIndex;
+    // Several branches can lend the same constant. Share one typed place per activation.
+    private constants: PairIndex;
     private first: IdList<Statement>;
     private cells: IdList<Statement>;
     // Where the statements and the open expressions of each open block begin.
@@ -255,7 +255,7 @@ export class Frame {
         this.statements = new IdList<Statement>();
         this.regions = createList<ProtectedRegion>();
         this.declarations = new IdList<Statement>();
-        this.texts = new PairIndex();
+        this.constants = new PairIndex();
         this.first = new IdList<Statement>();
         this.cells = new IdList<Statement>();
         this.starts = new Uint32Vector(0xffff_ffff);
@@ -530,13 +530,13 @@ export class Frame {
     }
 
     // A loan can outlive the branch that chose it and the step that computed it.
-    textPlace(this: mut<Frame>, id: ConstantId, type: Id<Type>, value: ExpressionId): ExpressionId {
-        const known = this.texts.lookup(id.position, 0);
+    constantPlace(this: mut<Frame>, id: ConstantId, type: Id<Type>, value: ExpressionId): ExpressionId {
+        const known = this.constants.lookup(id.position, 0);
         if (known !== null) {
             return new Id<Expression>(known);
         }
-        const place = this.enclosing("text", type, value);
-        this.texts.insert(id.position, 0, place.position);
+        const place = this.enclosing("constant", type, value);
+        this.constants.insert(id.position, 0, place.position);
         return place;
     }
 

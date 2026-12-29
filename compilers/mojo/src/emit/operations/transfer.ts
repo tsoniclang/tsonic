@@ -114,7 +114,7 @@ function write(frame: mut<Frame>, source: Source, variables: Variables, operatio
             return;
         }
         const row = source.slot(root);
-        const value = forStorage(frame, source, operation.value, row.type, row.content);
+        const value = forStorage(frame, source, operation.value, row.type, row.content, root);
         // A capture is a slot behind a pointer. After the move there is no value for assignment to end.
         if (
             row.content.owned() &&
@@ -129,7 +129,7 @@ function write(frame: mut<Frame>, source: Source, variables: Variables, operatio
         return give(frame, source, variables, root, new Result(value, late));
     }
     const target = placeSpot(frame, source, operation.place);
-    const value = forStorage(frame, source, operation.value, target.type, target.content);
+    const value = forStorage(frame, source, operation.value, target.type, target.content, null);
     if (target.packed !== null) {
         return put(frame, target, value);
     }

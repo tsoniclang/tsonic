@@ -94,7 +94,7 @@ function nobody(frame: mut<Frame>, source: Source, id: OperationId, operation: C
             continue;
         }
         const row = source.slot(given);
-        const value = passed(frame, source, given, row.type, row.content);
+        const value = passed(frame, source, given, row.type, row.content, true);
         const gone = row.content.owned() && !plainType(source.program, row.type);
         const form = inputForm(frame.link, row.type, row.content).type;
         const call = applied(frame.link, gone ? runtimeForget : runtimeHanded, form, value);
@@ -128,7 +128,8 @@ export function viewCall(
     for (let position: uint32 = 1; position < operation.inputs.count; position += 1) {
         const given = source.code.body.taken(source.code.body.at(operation.inputs, position));
         const row = source.program.input(source.program.at(signature.inputs, position));
-        inputs.append(passed(frame, source, given, row.type, row.content));
+        const confined = source.program.types.binding(signature.origins).count() === 0;
+        inputs.append(passed(frame, source, given, row.type, row.content, confined));
     }
     const method = member(frame.link.tree, value, memberName(target.position));
     const result = invoke(frame.link.tree, method, inputs);

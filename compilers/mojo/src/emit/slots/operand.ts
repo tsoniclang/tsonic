@@ -88,12 +88,16 @@ export function forStorage(
     value: Taken,
     type: TypeId,
     content: PassingMode,
+    destination: SlotId | null,
 ): ExpressionId {
     if (content.owned()) {
         return taken(frame, source, value);
     }
     if (is<Id<Constant>>(value)) {
-        return constantLoan(frame, source.program, value, type);
+        const confined =
+            destination !== null &&
+            source.layout.bits.confined(source.layout.selected.loans.nodes.slot(source.body, destination));
+        return constantLoan(frame, source.program, value, type, confined);
     }
     if (!heldAs(frame.link, type, content).same(heldValue)) {
         requireLoanType(frame.link, source.slot(value).type, type);
@@ -109,7 +113,7 @@ export function stored(
     type: TypeId,
     content: PassingMode,
 ): ExpressionId {
-    const given = forStorage(frame, source, value, type, content);
+    const given = forStorage(frame, source, value, type, content, null);
     const held = heldAs(frame.link, type, content);
     return holding(frame.link, given, held);
 }
@@ -121,11 +125,12 @@ export function passed(
     value: Taken,
     type: TypeId,
     content: PassingMode,
+    confined: boolean,
 ): ExpressionId {
     if (is<Id<Constant>>(value)) {
         return content.owned()
             ? constantOperand(frame.link, source.program, value)
-            : constantLoan(frame, source.program, value, type);
+            : constantLoan(frame, source.program, value, type, confined);
     }
     const given = content.owned() ? whole(frame, source, value) : slotValue(frame, source, value);
     if (heldAs(frame.link, type, content).same(heldValue)) {
