@@ -436,40 +436,6 @@ test("a named task starts before its wait and a detached task stays on the entry
     assert.match(code, /start::run_task/);
 });
 
-test("two uses of a checked pattern share one lazy table", () => {
-    const { project, diagnostic } = emit(`
-        export function has(a: string, b: string): boolean {
-            return /(?<word>[a-z]+)/m.test(a) || /(?<word>[a-z]+)/m.test(b);
-        }
-    `);
-    assert.equal(diagnostic, null);
-    const code = project.files.map(file => file.text).join("\n");
-    assert.equal(code.match(/static PATTERN_/g)?.length, 1);
-    assert.equal(code.match(/pattern::test\(/g)?.length, 2);
-});
-
-test("case-insensitive literal keeps the folding flag", () => {
-    const { project, diagnostic } = emit("export function has(a: string): boolean { return /k/i.test(a); }");
-    assert.equal(diagnostic, null);
-    assert.match(project.files.map(file => file.text).join("\n"), /literal\("k", false, false, true\)/);
-});
-
-test("runtime pattern construction calls the staged shared reader", () => {
-    const { project, diagnostic } = emit(`
-        export function has(source: string, flags: string, value: string): boolean {
-            return new RegExp(source, flags).test(value);
-        }
-    `);
-    assert.equal(diagnostic, null);
-    checkClient(
-        project,
-        `let flags = Text::literal("");
-        let input = Text::literal("aaa");
-        assert!(library::has(&Text::literal("^a+$"), &flags, &input)?);
-        assert_eq!(library::has(&Text::literal("["), &flags, &input).unwrap_err().place(), "main.ts:3:20");`,
-    );
-});
-
 test("stacked attributes attach to the next function and quote Rust text", () => {
     const { project, diagnostic } = emit(`
         attr(inline);

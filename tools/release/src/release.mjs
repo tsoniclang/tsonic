@@ -3,7 +3,6 @@ import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { execFileSync } from "node:child_process";
 import { chmodSync, copyFileSync, mkdirSync, readdirSync, readFileSync, writeFileSync, existsSync } from "node:fs";
-import { createRequire } from "node:module";
 import { dirname, join, relative, resolve } from "node:path";
 import { hosts, machine, suffix, targets } from "../../../cli/launcher/src/program.mjs";
 
@@ -127,11 +126,7 @@ export function runtimeSources(key, source, input) {
         names.push("inspection/Fields.cs");
     }
     for (const file of names) {
-        let expected = readFileSync(join(file === "inspection/Fields.cs" ? join(source, "reader") : project, file));
-        if (rust && file === "lib.rs") {
-            const { stagedRoot } = createRequire(import.meta.url)(resolve(source, "build/pattern-reader.mjs"));
-            expected = Buffer.from(stagedRoot(expected.toString("utf8")));
-        }
+        const expected = readFileSync(join(file === "inspection/Fields.cs" ? join(source, "reader") : project, file));
         assert.ok(expected.equals(readFileSync(join(input, file))), file);
     }
     if (rust) {
@@ -139,7 +134,6 @@ export function runtimeSources(key, source, input) {
         const section = cargo.split(/^\[package\]\s*$/m)[1]?.split(/^\[/m)[0];
         assert.match(section, /^name\s*=\s*"tsonic_runtime"\s*$/m);
         assert.equal(section.match(/^version\s*=\s*"([^"]+)"/m)?.[1], manifest(source).version);
-        names.push("pattern_reader.rs");
         assert.deepEqual(files(input).sort(), [...names].sort(), "Rust runtime files");
     } else {
         const list = "reader/files.txt";

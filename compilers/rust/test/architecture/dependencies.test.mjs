@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { cpSync, existsSync, mkdtempSync, readFileSync, readdirSync, realpathSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join, resolve } from "node:path";
+import { join, relative, resolve } from "node:path";
 import test from "node:test";
 import { commandSources, nativeSources, placed } from "../../build/command-package.mjs";
 import { nativeCommand } from "../../build/native-command.mjs";
@@ -19,15 +19,27 @@ const tools = new Map([
     ["@tsonic/node-js", "../../libs/modules/node/js"],
 ]);
 
-test("the runtime inventory covers every handwritten and generated module", () => {
+test("the runtime inventory covers every handwritten module", () => {
     const doc = text("design/lld/01-output.md").split("| Runtime file |")[1].split("\n\n")[0];
     const files = [...doc.matchAll(/^\| `([^`]+\.rs)` \| \S.+ \|$/gm)].map(match => match[1]).sort();
     const sources = folder =>
         readdirSync(folder, { recursive: true })
             .filter(file => file.endsWith(".rs"))
             .sort();
-    assert.deepEqual(files, [...sources("runtime"), "pattern_reader.rs"].sort());
-    assert.deepEqual(sources(runtime), files);
+    assert.deepEqual(files, sources("runtime"));
+});
+
+test("the staged runtime matches the crate byte for byte without a generated parser", () => {
+    const sources = folder =>
+        readdirSync(folder, { recursive: true, withFileTypes: true })
+            .filter(entry => entry.isFile())
+            .map(entry => relative(folder, join(entry.parentPath, entry.name)))
+            .sort();
+    const paths = sources("runtime").filter(path => path === "Cargo.toml" || path.endsWith(".rs"));
+    assert.deepEqual(sources(runtime), paths);
+    for (const path of paths) {
+        assert.deepEqual(readFileSync(join(runtime, path)), readFileSync(join("runtime", path)), path);
+    }
 });
 
 function denied(packages, local) {
