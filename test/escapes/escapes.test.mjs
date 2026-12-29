@@ -68,10 +68,11 @@ test("the ordinary release sample covers every legal pair of place, transfer and
 test("a place whose value was given away is not used before it has another one", () => { assert.equal(check(givenAway(8), alone), 1204); });
 test("nothing is taken from a place that does not own it", () => { assert.equal(check(noOwner(), alone), 208); });
 test("a value of an open type keeps a loan as a class in its place does", () => { assert.equal(compare(openTypes(), alone), 1800); });
-test("the first function of a slot counts, and not only the one that is stored later", () => { assert.deepEqual(cover(functionSlots(), withLibrary), [1645, 1227]); });
-test("a slot of an open type, or around a function, counts by its type", () => { assert.equal(check(functionHolders(), withLibrary), 2324); });
+test("the first function of a slot counts, and not only the one that is stored later", () => { assert.deepEqual(cover(functionSlots(), withLibrary), [1645, 1067]); });
+test("a function in a holder keeps its construction effects and its release duty", () => { assert.equal(check(functionHolders(), withLibrary), 2324); });
 test("a task started as a statement cannot fail the scope that starts it", () => {
     const source = `
+        import { finish } from "lang:classes";
         class Ticket { @finish end(this: owned<Ticket>): void { } }
         async function start(): Task<void> { throw new Error("later"); }
         export function run(): void {
@@ -136,7 +137,7 @@ test("a body can have several results that nobody gets", () => {
     assert.deepEqual(refused, []);
 });
 test("the members of a union have the order of the design in every text, or have none in every text", () => {
-    const { count, accepted } = repeat(described(400, 3), alone);
+    const { count, accepted } = repeat(described(400, 3), source => ({ source, graph: true, library: true }));
     assert.ok(count > 300 && accepted > 150 && count - accepted > 40, `${accepted} of ${count}`);
 });
 test("a T of numeric types has an operation exactly if every type of its bound has it", () => {
@@ -150,7 +151,7 @@ test("a T of numeric types has an operation exactly if every type of its bound h
         if (String(found) !== String(wanted)) wrong.push(`${name}: ${found}, the rules say ${wanted}`);
     }
     assert.deepEqual(wrong.slice(0, 20), [], `${wrong.length} of ${position}`);
-    assert.equal(position, 66 * 806); // Each unordered pair of the twelve types with every operation.
+    assert.equal(position, 66 * 787); // Each unordered pair of the twelve types with every operation.
 });
 test("a random function with a bound of numeric types is accepted", () => {
     for (let seed = 1; seed <= 60; seed += 1) {

@@ -8,8 +8,8 @@ import { parameters as inputRange } from "../../names/bindings/inputs.js";
 import { type TypeId, type TypeRow, mutablePassing, ownedPassing, readPassing, type PassingMode,
     ParameterList, type TypeList } from "../../types/rows/type-rows.js";
 import { Id } from "../../base/identity/id.js";
-import { issueAST05, issueBOUND01, issueKIND01, issueSUSPEND01 } from "../../diagnostics/codes.js";
-import { kindAbsence, kindArray, kindAsyncSequence, kindBoolean, kindCallable, kindInterface, kindList, kindNever, kindSequence, kindString, kindTask, kindUInt32, kindVoid } from "../../types/domains/domains.js";
+import { issueAST05, issueBOUND01, issueKIND01, issueSIG08, issueSUSPEND01 } from "../../diagnostics/codes.js";
+import { kindAbsence, kindArray, kindAsyncSequence, kindBoolean, kindCallable, kindInterface, kindList, kindNever, kindSequence, kindSlice, kindString, kindTask, kindUInt32, kindVoid } from "../../types/domains/domains.js";
 import { conventionRoot, LoanPositions, CallableOrigins, resultBinding } from "./origins.js";
 import type { Bindings } from "../../names/resolution/scopes.js";
 import type { CoreDeclaration } from "../../names/declarations/core.js";
@@ -300,7 +300,12 @@ export class TypeReader {
         for (let position: uint32 = 0; position < names.count; position += 1) {
             const field = syntax.child(syntax.child(node, types.layouts.sites.written(node, position)), 1);
             const type = annotations.get(field);
-            if (type === null || !this.requirements.value(types, type, inputPosition, reports, syntax.span(field))) return null;
+            if (type === null) return null;
+            if (annotations.loans.access(field).mutable() || types.kind(type).same(kindSlice)) {
+                reports.report(Finding.plain(issueSIG08, syntax.span(field), null));
+                return null;
+            }
+            if (!this.requirements.value(types, type, inputPosition, reports, syntax.span(field))) return null;
             this.items.append(type);
         }
         return types.recordOf(names, this.items);

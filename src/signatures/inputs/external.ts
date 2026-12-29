@@ -314,7 +314,7 @@ function agrees(types: Types, input: Input, stated: Stated): boolean {
     if ((stated.keeps ?? false) && !access.owned()) return false;
     const out = returnsInput(types, input.signature, input.position);
     const lent = access.mutable() || (!access.owned() && !input.plain);
-    if (stated.escapes === null ? lent && !out : stated.escapes !== out) return false;
+    if (stated.escapes === null ? lent || out : stated.escapes !== out) return false;
     if (stated.requires !== null && is<AboveMinimum>(stated.requires.premise()) && !input.counts(types)) return false;
     for (let i: uint32 = 0; i < rowCount(stated.values); i += 1) {
         if (!input.has(types, rowAt(stated.values, i))) return false;

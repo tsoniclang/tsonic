@@ -1,7 +1,6 @@
 import { Held } from "../state/activity.js";
 import { Id } from "../../base/identity/id.js";
 import { FieldStep, type Place, type PlaceId, type Step, stepType } from "../../core/storage/place.js";
-import { MachineTarget } from "../../core/operations/machine.js";
 import type { Call } from "../../core/operations/call.js";
 import type { Slot } from "../../core/storage/slot.js";
 import { Borrow, Copy, Move, type Write } from "../../core/operations/transfer.js";
@@ -103,14 +102,15 @@ export function replace(machine: mut<Machine>, source: Source, account: mut<Acco
     if (cell === null || !account.takeSteps(1)) return;
     const place = placeOf(loan.value);
     if (place === null) throw new Error("Expected a loan");
-    const targetType = is<MachineTarget>(call.target) ? call.target.type : code.body.rows.slots.at(resultOf(call)).type;
-    const view = is<MachineTarget>(call.target) ? call.target.view : null;
     const spot = new Spot(place, loan.arm);
     const target = owned(spot);
     const slot = resultOf(call);
-    const old = present(machine, source, spot, view ?? code.body.rows.slots.at(slot).type);
+    // Validation gives the destination and result the same declared type.
+    // The old view limits the obligation, but the whole value keeps its arm.
+    const type = code.body.rows.slots.at(slot).type;
+    const old = present(machine, source, spot, type);
     if (old === null) throw new Error("Expected a value");
-    const next = fitting(source, targetType, machine.memory.read(target.object, target.position), cell);
+    const next = fitting(source, type, machine.memory.read(target.object, target.position), cell);
     put(machine, account, target, next);
     give(machine, slot, old);
 }

@@ -37,7 +37,7 @@ import type { Subject } from "../state/subjects.js";
 import { Suppliers } from "../effects/suppliers.js";
 import type { Support } from "../state/supports.js";
 import { type Mark, Survivors, Suspension, waits } from "../releases/suspension.js";
-import { Reading, relate } from "../obligations/threads.js";
+import { relate } from "../obligations/threads.js";
 
 function sameSpan(left: Span | null, right: Span | null): boolean {
     if (left === null || right === null) return left === null && right === null;
@@ -163,7 +163,7 @@ function analyse(course: Course, handover: mut<Handover>, facts: mut<Facts>, rep
     const survivors = checkSuspensions(course, rule, suppliers, reports);
     if (survivors === null) return null;
     crossed(handover, rule.records);
-    relate(handover.threads, handover.owner, rule.records, outcomes, new Reading(course, suppliers));
+    relate(handover.threads, handover.owner, rule.records, outcomes, course);
     const work = planPublication(rule.records, held, reports);
     if (work === null) return null;
     let publisher = new Publication(rule.records, move(work), facts, rule.fallible, handover.uses);

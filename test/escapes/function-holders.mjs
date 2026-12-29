@@ -1,14 +1,16 @@
-// The same question as in function-slots, one level further: the slot has a type with a type parameter, or it holds a class, a record,
-// a list or an interface value with the function in it. Then the type says what a call and a release can do, and not the values that the
-// body stores. Each program is there with the slot, and with a name for the first and the second value. The program that is right does the
-// same in a place where nothing depends on it: the object stays on its thread, or nothing waits for its end.
+// Compare a slot with separate names. Each function or interface value
+// made here contributes its own thread effects. A caller's value adds none.
+// A failure on release is a separate question about what the slot may hold.
 
 const lines = [
+    'import { drop, finish } from "lang:classes";',
+    'import { Send, Clone } from "lang:capabilities";',
     "import { free, tied } from \"native\";",
     "type F = () => void;",
     "class K { n: int32; constructor() { this.n = 1; } look(): void {} @drop close(this: mut<K>): void { tied(); } }",
     "class Plain { n: int32; constructor() { this.n = 1; } look(): void {} }",
-    "class Copied implements Copyable { g: Shared<F>; constructor(g: owned<Shared<F>>) { this.g = move(g); } }",
+    'import { operators } from "lang:arithmetic";',
+    "class Copied implements Clone { g: F; constructor() { this.g = free; } [operators.clone](this: Copied): Copied { return new Copied(); } }",
     "class Ticket { constructor() {} @finish end(this: owned<Ticket>): void {} }",
     "class Has { g: F; constructor(g: owned<F>) { this.g = move(g); } }",
     "class Box<T> { v: T; constructor(v: owned<T>) { this.v = move(v); } }",
@@ -16,7 +18,7 @@ const lines = [
     "class Quiet implements Shown { constructor() {} go(): void { free(); } }",
     "class Loud implements Shown { constructor() {} go(): void { tied(); } }",
     "class Heavy implements Shown { k: K; constructor() { this.k = new K(); } go(): void { free(); } }",
-    "function send<T extends Sendable>(t: T): void {}",
+    "function send<T extends Send>(t: T): void {}",
 ];
 const kinds = ["nothing", "the call", "the release"];
 const objects = ["new Quiet()", "new Loud()", "new Heavy()"];
@@ -34,7 +36,7 @@ const holders = [
     ["class", "Has", plain, a => `new Has(${a})`, o => `${o}.g();`, [["whole", (o, b) => `${o} = new Has(${b});`], ["field", (o, b) => `${o}.g = ${b};`]]],
     ["record", "{ g: F }", plain, a => `{ g: ${a} }`, o => `${o}.g();`, [["whole", (o, b) => `${o} = { g: ${b} };`], ["field", (o, b) => `${o}.g = ${b};`]]],
     ["list", "F[]", plain, a => `[${a}]`, o => `${o}[0]();`, [["whole", (o, b) => `${o} = [${b}];`], ["element", (o, b) => `${o}[0] = ${b};`],
-        ["cleared and filled", (o, b) => `${o}.clear(); ${o}.add(${b});`]]],
+        ["cleared and filled", (o, b) => `${o}.clear(); ${o}.push(${b});`]]],
     ["generic class", "Box<F>", plain, a => `new Box<F>(${a})`, o => `${o}.v();`, [["whole", (o, b) => `${o} = new Box<F>(${b});`], ["field", (o, b) => `${o}.v = ${b};`]]],
     ["interface", "Shown", shown, a => a, o => `${o}.go();`, [["whole", (o, b) => `${o} = ${b};`]]],
     ["class with an interface", "Box<Shown>", shown, a => `new Box<Shown>(${a})`, o => `${o}.v.go();`,
@@ -49,10 +51,14 @@ const alone = (inputs, code, more, wrong, types = "") => [...lines, ...more,
     `export function go${types}(${inputs}): void { ${wrong ? `const t = new Ticket(); ${code} move(t).end();` : code} }`].join("\n");
 const forms = [["on another thread", "SEND01", inClass], ["before the end", "FINISH02", alone]];
 
-// `build` gives the program, with the class or function around it and whether it is the wrong one.
-function* pair(name, [family, code, around], slot, named, build = (body, wrong) => around(...body, [], wrong)) {
-    for (const [form, body] of [["a slot", slot], ["names", named]])
-        yield { name: [...name, family, form].join(" / "), code, more: true, wrong: build(body, true), right: build(body, false) };
+// A finish obligation observes an unknown release. A thread bound observes
+// the concrete functions made in this body, even if they are never called.
+function* pair(name, tied, [family, code, around], slot, named, build = (body, wrong) => around(...body, [], wrong)) {
+    for (const [form, body] of [["a slot", slot], ["names", named]]) {
+        const first = build(body, true);
+        yield { name: [...name, family, form].join(" / "), right: build(body, false),
+            ...around === inClass && !tied ? { control: first } : { code, more: true, wrong: first } };
+    }
 }
 
 function* closed() {
@@ -64,10 +70,10 @@ function* closed() {
             const last = `${y} ${used("y", two)}`;
             const named = [`x: owned<${type}>`, `${used("x", one)} move(x); ${last}`];
             for (const form of use === "released" ? forms : forms.slice(0, 1)) for (const mode of ["owned", "mut"])
-                yield* pair([`input ${mode}`, ...name], form, [`o: ${mode}<${type}>`, slot], named);
+                yield* pair([`input ${mode}`, ...name], kind !== 0, form, [`o: ${mode}<${type}>`, slot], named);
             for (const [other, first] of kinds.entries()) {
                 const a = make(other, 1);
-                yield* pair([`local with ${first}`, ...name], forms[0], ["", `${a.first} let o: ${type} = ${around(a.value)}; ${slot}`],
+                yield* pair([`local with ${first}`, ...name], other !== 0 || kind !== 0, forms[0], ["", `${a.first} let o: ${type} = ${around(a.value)}; ${slot}`],
                     ["", `{ ${a.first} const x: ${type} = ${around(a.value)}; ${used("x", one)} } ${last}`]);
             }
         }
@@ -77,7 +83,7 @@ function* closed() {
 // Slots with a type parameter: the type, the second value, the call, and the inputs that both need. `T` is the parameter.
 const thrown = "throw new Error(\"a\");";
 const open = [
-    ["function that gives T", "() => T", kind => arrow(kind, 2, "", thrown), g => `out.add(${g}());`, "out: mut<T[]>"],
+    ["function that gives T", "() => T", kind => arrow(kind, 2, "", thrown), g => `out.push(${g}());`, "out: mut<T[]>"],
     ["function that gets T", "(x: T) => void", kind => arrow(kind, 2, "x: T"), g => `${g}(s);`, "s: T"],
 ];
 // The slot itself, or the field of a generic class.
@@ -108,21 +114,27 @@ function* opened() {
             const [x, first] = path === "o" ? ["x", `x: owned<${type}>`] : ["x.v", `x: owned<Box<${type}>>`];
             const named = `${used(x, one)} move(x); ${b.first} const y: ${type} = ${b.value}; ${used("y", two)}`;
             for (const family of use === "released" ? forms : forms.slice(0, 1))
-                yield* pair([form, place, instance, second, use], family, [joined(input(type), more), slot], [joined(first, more), named], generic(family[2], argument));
+                yield* pair([form, place, instance, second, use], kind !== 0, family, [joined(input(type), more), slot], [joined(first, more), named], generic(family[2], argument));
         }
 }
 
-// A slot of the type `T`. Without a bound a value of `T` can have to be finished, so it is not replaced at all, with whatever type.
-// With the bound the instance decides, by its type.
+// The duty of an open T becomes known in the instance. Compare each
+// admissible choice to a concrete owner that requires an explicit end.
 function* values() {
     for (const [place, input, path] of places) {
         const code = `${path} = move(b);`, inputs = joined(input("T"), "b: owned<T>");
-        for (const [instance, argument] of instances) yield { name: ["value of T", place, instance].join(" / "), code: "FINISH02", more: true, right: null,
-            wrong: generic(alone, argument)([inputs, code], false) };
+        const program = type => generic(alone, type)([inputs, code], false);
+        const duties = ["Ticket", "Box<Ticket>", "{ item: Ticket }"];
+        for (const [i, [instance, argument]] of instances.entries()) yield {
+            name: ["value of T", place, instance, duties[i]].join(" / "), code: "FINISH02", more: true,
+            wrong: program(duties[i]), right: program(argument),
+        };
         for (const family of forms) {
-            const program = type => generic(family[2], type)([inputs, code], true).replace("work<T>", "work<T extends Copyable>");
+            const program = type => generic(family[2], type)([inputs, code], true).replace("work<T>", "work<T extends Clone>");
             const name = ["value of T with a bound", place, family[0]].join(" / ");
-            yield { name, code: family[1], more: true, wrong: program("Copied"), right: program("int32") };
+            const copied = program("Copied");
+            yield { name, right: program("int32"), ...family[2] === inClass
+                ? { control: copied } : { code: family[1], more: true, wrong: copied } };
         }
     }
 }

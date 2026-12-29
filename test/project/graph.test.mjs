@@ -45,6 +45,17 @@ test("a re-exported graph keeps class declaration identity and argument position
     check(source, { ambient: true });
 });
 
+test("the AST names wide integers and characters as basic types", () => {
+    check(`import { int128, uint128 } from "lang:numbers";
+        function verify(t: TypeAst, name: string): boolean {
+            if (!is<BasicType>(t) || t.name !== name) throw new Error("basic type");
+            return true;
+        }
+        export function run(): boolean {
+            return comptime(verify(inspect<int128>(), "int128") && verify(inspect<uint128>(), "uint128") && verify(inspect<char>(), "char"));
+        }`);
+});
+
 test("an AST request rejects a missing family or a mutable field", () => {
     const source = "export function read(): void { const a = inspect<int32>(); }";
     check(source, { missing: true });

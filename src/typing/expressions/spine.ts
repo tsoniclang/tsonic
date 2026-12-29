@@ -39,7 +39,7 @@ import { faulty, term } from "../places/findings.js";
 import { refine } from "../places/places.js";
 import { fixedInput, operatorOverloads } from "../inference/overloads.js";
 import { Apply } from "../calls/application.js";
-import { Alternatives, Arms, Contest, Elements, FirstElement, Gathered, Joined, Listed, Method, Otherwise, Pair, Prefix, Ready, FirstInput, Require, Settle, Then, Through, Weave,
+import { Alternatives, Arms, Contest, Elements, FirstElement, Gathered, Joined, Listed, Method, ReceiverChoice, Otherwise, Pair, Prefix, Ready, FirstInput, Require, Settle, Then, Through, Weave,
     Selector, Sources } from "./tasks.js";
 import { SelectField } from "../collections/members.js";
 import { domainFloat64 } from "../../names/declarations/standard.js";
@@ -57,13 +57,11 @@ const rootOfInteger = "An integer has a uint32 as its exponent. For a float writ
 class Spine {
     private calls: Calls;
     private forks: List<Arms>;
-    private failing: boolean;
     private records: RecordSite;
 
     constructor() {
         this.calls = new Calls();
         this.forks = createList<Arms>();
-        this.failing = false;
         this.records = new RecordSite();
     }
 
@@ -382,12 +380,12 @@ class Spine {
             if (!is<DirectCall>(meaning)) continue;
             const site = context.bindings.syntax().span(value.node);
             const mark = context.flow.facts.mark();
-            if (performed(context, rows, meaning, site, reports)) this.failing = true;
+            if (performed(context, rows, meaning, site, reports)) this.calls.stack.failing = true;
             if (meaning.target.header.external !== null) bound(context, rows, new Id<TypedExpression>(i), mark, reports);
         }
         if (fails && context.exits.active) {
             const site = context.bindings.syntax().span(value.node);
-            this.failing = true;
+            this.calls.stack.failing = true;
             fail(context, site, reports);
             if (suspends) go(context, routeClosed, site, reports);
         }
@@ -413,6 +411,7 @@ class Spine {
             else if (is<Contest>(task)) this.records.judge(context, rows, this.calls.stack, task, reports);
             else if (is<Selector | SelectField>(task) && this.calls.project(context, rows, task, reports)) continue;
             else if (is<Selector>(task)) this.select(context, task);
+            else if (is<ReceiverChoice>(task)) this.calls.stack.chosen(context, rows, task, reports);
             else if (is<Method>(task)) this.calls.method(context, rows, task, reports);
             else if (is<Through>(task)) this.calls.through(context, rows, task, reports);
             else if (is<FirstInput>(task)) this.calls.firstInput(context, rows, task, reports);
@@ -446,13 +445,13 @@ class Spine {
                 this.calls.stack.results.append(result);
             }
             if (reports.stopped()) {
-                this.records.stop(context, rows, reports);
+                this.calls.stack.stop(context, rows, reports);
                 return null;
             }
         }
         if (this.calls.stack.results.count() !== 1) throw new Error("Expression did not produce one typed result");
         const result = this.calls.stack.results.pop();
-        if (this.failing) rows.fail(result);
+        if (this.calls.stack.failing) rows.fail(result);
         return result;
     }
 }

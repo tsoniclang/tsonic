@@ -116,10 +116,26 @@ export class Method implements ImplicitlyCopyable {
     readonly callee: NodeId;
     readonly name: NodeId;
 
-    constructor(invocation: Invocation, callee: NodeId, name: NodeId) {
+    readonly preview: NodeId | null;
+
+    constructor(invocation: Invocation, callee: NodeId, name: NodeId, preview: NodeId | null) {
+        this.preview = preview;
         this.invocation = invocation;
         this.callee = callee;
         this.name = name;
+    }
+}
+
+// Overloads may have different receiver modes. Keep only the mode of the winner.
+export class ReceiverChoice implements ImplicitlyCopyable {
+    readonly method: Method;
+    readonly receiver: NodeId;
+    readonly extension: boolean;
+
+    constructor(method: Method, receiver: NodeId, extension: boolean) {
+        this.method = method;
+        this.receiver = receiver;
+        this.extension = extension;
     }
 }
 
@@ -304,4 +320,4 @@ export class Gathered implements ImplicitlyCopyable {
     }
 }
 
-export type Task = Ready | Contest | Sources | Gathered | Selector | FirstElement | Elements | Settle | Require | Subscript | Then | Otherwise | FirstInput | Method | Through | Request | LiteralInput | SelectField | Prefix | Pair | Joined | Weave | Alternatives | Apply;
+export type Task = Ready | Contest | Sources | Gathered | Selector | FirstElement | Elements | Settle | Require | Subscript | Then | Otherwise | FirstInput | ReceiverChoice | Method | Through | Request | LiteralInput | SelectField | Prefix | Pair | Joined | Weave | Alternatives | Apply;

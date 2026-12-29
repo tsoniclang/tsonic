@@ -188,8 +188,10 @@ test("each compiler host receives the shared bodies and its own text units", asy
             const root = name === "format.ts" ? "backend/src" : "frontend";
             const source = readFileSync(join("src", path), "utf8");
             expected.set(root + "/platform/" + name, source);
-            for (const specifier of dependencies(path, source).keys()) {
-                assert.ok(["./units.js", "./bits.js", "./ieee.js", "./bitcast.js", "@platform/bits", "@platform/ieee"].includes(specifier), path);
+            const imports = dependencies(path, source);
+            assert.equal(imports.has("common:text"), name === "strings.ts" || name === "units.ts", path);
+            for (const specifier of imports.keys()) {
+                assert.ok(["common:text", "./units.js", "./bits.js", "./ieee.js", "./bitcast.js", "@platform/bits", "@platform/ieee"].includes(specifier), path);
             }
         }
         assert.deepEqual(files, expected);

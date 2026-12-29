@@ -13,7 +13,7 @@ import { appendRow, createList, type List, popRow, rowAt, rowCount } from "../..
 import type { Span } from "../../source/span.js";
 import { Calculation } from "../../types/domains/arithmetic.js";
 import { type Kind, kindAbsence, kindArray, kindBoolean, kindChar, kindFloat16, kindBFloat16, kindFloat32, kindFloat64, kindInt16,
-    kindInt32, kindInt64, kindInt8, kindList, kindNominal, kindRecord, kindStaticValue, kindString, kindUInt16, kindUInt32, kindUInt64,
+    kindInt32, kindInt64, kindInt128, kindInt8, kindList, kindNominal, kindRecord, kindStaticValue, kindString, kindUInt16, kindUInt32, kindUInt64, kindUInt128,
     kindUInt8, kindUnion, numeric } from "../../types/domains/domains.js";
 import type { Types } from "../../types/formation/formation.js";
 import { orderOf, relationLess } from "../../types/domains/operators.js";
@@ -32,13 +32,15 @@ function basicRank(kind: Kind): uint32 | null {
     if (kind.same(kindUInt32)) return 6;
     if (kind.same(kindInt64)) return 7;
     if (kind.same(kindUInt64)) return 8;
-    if (kind.same(kindFloat16)) return 9;
-    if (kind.same(kindBFloat16)) return 10;
-    if (kind.same(kindFloat32)) return 11;
-    if (kind.same(kindFloat64)) return 12;
-    if (kind.same(kindChar)) return 13;
-    if (kind.same(kindString)) return 14;
-    return kind.same(kindAbsence) ? 15 : null;
+    if (kind.same(kindInt128)) return 9;
+    if (kind.same(kindUInt128)) return 10;
+    if (kind.same(kindFloat16)) return 11;
+    if (kind.same(kindBFloat16)) return 12;
+    if (kind.same(kindFloat32)) return 13;
+    if (kind.same(kindFloat64)) return 14;
+    if (kind.same(kindChar)) return 15;
+    if (kind.same(kindString)) return 16;
+    return kind.same(kindAbsence) ? 17 : null;
 }
 
 export function basic(kind: Kind): boolean { return basicRank(kind) !== null; }

@@ -1,9 +1,18 @@
+import { Probe } from "../context/attempt.js";
+import { Request } from "../choices/operands.js";
+import { Overloads } from "../inference/overloads.js";
+import { PartialCall } from "../inputs/callee.js";
+import { ResourceUse } from "../resources/resources.js";
+import { CallableHeader } from "../../signatures/types/publication.js";
+import { spelling } from "../../names/declarations/declaration.js";
+import { ungroup } from "../../names/modules/resolution.js";
+import { Index, Member } from "../../syntax/nodes/expression.js";
 import { IdList } from "../../base/identity/list.js";
 import { move, type mut, type uint32, type ImplicitlyCopyable, is } from "../../platform/core.js";
 import { appendRow, createList, type List, popRow, rowCount } from "../../platform/list.js";
 import type { NodeId } from "../../syntax/nodes/node.js";
-import { type TypedExpression, type ExpressionId, Faulty } from "../rows/expressions.js";
-import { type Task, FirstElement, Listed, Ready } from "./tasks.js";
+import { type TypedExpression, type ExpressionId, DirectCall, Faulty } from "../rows/expressions.js";
+import { type Task, Method, ReceiverChoice, FirstElement, Listed, Ready } from "./tasks.js";
 import { Peers } from "../values/peers.js";
 import { issueCALL06, issueSIG01 } from "../../diagnostics/codes.js";
 import { Finding } from "../../diagnostics/finding.js";
@@ -12,7 +21,7 @@ import { Kind, kindVoid } from "../../types/domains/domains.js";
 import type { TypeId } from "../../types/rows/type-rows.js";
 import type { TypedRows } from "../rows/body.js";
 import { Collection, measured, placed, wanted, lentElement } from "../collections/arrays.js";
-import { Invocation } from "../calls/calls.js";
+import { DeclaredCall, Invocation, OpenCall, type Selection } from "../calls/calls.js";
 import type { Context } from "../context/context.js";
 import { faulty } from "../places/findings.js";
 import { Apply } from "../calls/application.js";
@@ -32,9 +41,65 @@ class Known implements ImplicitlyCopyable {
     }
 }
 
+// A trial of a record and a trial of a receiver can contain one another.
+class Preview {
+    readonly trial: Probe;
+    readonly failing: boolean;
+
+    constructor(context: mut<Context>, rows: TypedRows, failing: boolean, reports: mut<Reports>) {
+        this.trial = new Probe(context, rows, reports);
+        this.failing = failing;
+    }
+}
+
+// Look through fields, never through a call or into a key.
+function projected(context: Context, base: NodeId): boolean {
+    const syntax = context.bindings.syntax();
+    let node = base;
+    while (true) {
+        const data = syntax.production(node);
+        if (!is<Member>(data)) return is<Index>(data);
+        if (spelling(syntax, data.name.of(node)) === "value") return true;
+        node = ungroup(syntax, data.receiver.of(node));
+    }
+}
+
+function changes(context: Context, header: CallableHeader, extension: boolean): boolean {
+    if (extension) {
+        const types = context.headers.types();
+        return types.parameterCount(header.signature) !== 0 && types.parameterAccess(header.signature, 0).mutable();
+    }
+    const access = header.receiver;
+    return access !== null && access.mutable();
+}
+
+// Null only for a family that needs the actual arguments to settle the mode.
+function mode(context: Context, rows: TypedRows, call: Invocation, target: Selection | null): boolean | null {
+    const extension = call.base !== null;
+    if (is<ResourceUse>(target)) return target.changesReceiver();
+    if (is<DeclaredCall>(target)) return changes(context, target.target.header, extension);
+    if (is<PartialCall>(target)) return changes(context, target.pattern.header, extension);
+    if (is<OpenCall>(target)) {
+        const header = context.headers.at(target.declaration);
+        return is<CallableHeader>(header) && changes(context, header, extension);
+    }
+    if (!is<Overloads>(target)) return false;
+    let reads = false;
+    let writes = false;
+    for (let i: uint32 = 0; i < target.count(); i += 1) {
+        const header = context.headers.at(target.choice(context.bindings, rows, i).declaration);
+        if (is<CallableHeader>(header) && changes(context, header, extension)) writes = true;
+        else reads = true;
+        if (reads && writes) return null;
+    }
+    return writes;
+}
+
 // What waits while one expression is being checked. A task puts the tasks for its operands on top and takes their results.
 export class Stack {
     private pending: List<Task>;
+    private probes: List<Preview>;
+    failing: boolean;
     results: IdList<TypedExpression>;
     peers: Peers;
     // The receiver of the member that is being read.
@@ -42,6 +107,8 @@ export class Stack {
 
     constructor() {
         this.pending = createList<Task>();
+        this.probes = createList<Preview>();
+        this.failing = false;
         this.results = new IdList<TypedExpression>();
         this.peers = new Peers();
         this.base = null;
@@ -50,6 +117,58 @@ export class Stack {
     push(this: mut<Stack>, task: Task): void { appendRow(this.pending, task); }
     empty(): boolean { return rowCount(this.pending) === 0; }
     next(this: mut<Stack>): Task { return popRow(this.pending); }
+
+    probe(this: mut<Stack>, context: mut<Context>, rows: TypedRows, reports: mut<Reports>): void {
+        appendRow(this.probes, new Preview(context, rows, this.failing, reports));
+    }
+
+    discard(this: mut<Stack>, context: mut<Context>, rows: mut<TypedRows>, reports: mut<Reports>): boolean {
+        const preview = popRow(this.probes);
+        this.failing = preview.failing;
+        return preview.trial.discard(context, rows, reports);
+    }
+
+    stop(this: mut<Stack>, context: mut<Context>, rows: mut<TypedRows>, reports: mut<Reports>): void {
+        while (rowCount(this.probes) !== 0) this.discard(context, rows, reports);
+    }
+
+    method(this: mut<Stack>, context: mut<Context>, rows: TypedRows, method: Method, receiver: NodeId,
+        reports: mut<Reports>): void {
+        const root = ungroup(context.bindings.syntax(), receiver);
+        this.base = root;
+        const preview = projected(context, root);
+        if (preview) this.probe(context, rows, reports);
+        this.push(preview ? new Method(method.invocation, method.callee, method.name, receiver) : method);
+        this.push(new Request(receiver, null, false));
+    }
+
+    // Select by the type of the read form. Only the selected place enters the body.
+    replay(this: mut<Stack>, context: mut<Context>, rows: mut<TypedRows>, method: Method,
+        apply: Apply | null, reports: mut<Reports>): boolean {
+        const receiver = method.preview;
+        if (receiver === null) return false;
+        const writing = apply === null ? false : mode(context, rows, apply.invocation, apply.target);
+        this.discard(context, rows, reports);
+        const actual = new Method(method.invocation, method.callee, method.name, null);
+        if (writing === null) {
+            // The exclusive form lets overload resolution consider writable candidates.
+            this.probe(context, rows, reports);
+            this.push(new ReceiverChoice(actual, receiver, apply !== null && apply.invocation.base !== null));
+        }
+        this.base = ungroup(context.bindings.syntax(), receiver);
+        this.push(actual);
+        this.push((writing ?? true) ? Request.destination(receiver) : new Request(receiver, null, false));
+        return true;
+    }
+
+    chosen(this: mut<Stack>, context: mut<Context>, rows: mut<TypedRows>, task: ReceiverChoice, reports: mut<Reports>): void {
+        const result = rows.expressions.at(this.results.pop()).meaning;
+        const exclusive = is<DirectCall>(result) && changes(context, result.target.header, task.extension);
+        this.discard(context, rows, reports);
+        this.base = ungroup(context.bindings.syntax(), task.receiver);
+        this.push(task.method);
+        this.push(exclusive ? Request.destination(task.receiver) : new Request(task.receiver, null, false));
+    }
 
     // The last results, in their order.
     last(this: mut<Stack>, count: uint32): IdList<TypedExpression> {

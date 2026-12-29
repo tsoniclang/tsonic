@@ -22,14 +22,14 @@
           "refused": [
             {
               "code": "ACCESS01",
-              "at": "g.value",
+              "at": "g",
               "start": 455,
-              "end": 462,
+              "end": 456,
               "related": [
                 {
-                  "at": "this: mut<C>",
-                  "start": 107,
-                  "end": 119
+                  "at": "this: mut<G>",
+                  "start": 340,
+                  "end": 352
                 }
               ]
             }
@@ -54,14 +54,14 @@
           "refused": [
             {
               "code": "ACCESS01",
-              "at": "r[0]",
+              "at": "r",
               "start": 469,
-              "end": 473,
+              "end": 470,
               "related": [
                 {
-                  "at": "this: mut<C>",
-                  "start": 107,
-                  "end": 119
+                  "at": "this: mut<R>",
+                  "start": 348,
+                  "end": 360
                 }
               ]
             }
@@ -86,9 +86,16 @@
           "refused": [
             {
               "code": "ACCESS01",
-              "at": "g.value",
+              "at": "g",
               "start": 471,
-              "end": 478
+              "end": 472,
+              "related": [
+                {
+                  "at": "this: mut<G>",
+                  "start": 340,
+                  "end": 352
+                }
+              ]
             }
           ]
         },
@@ -111,14 +118,14 @@
           "refused": [
             {
               "code": "ACCESS01",
-              "at": "b.g.value",
+              "at": "b.g",
               "start": 513,
-              "end": 522,
+              "end": 516,
               "related": [
                 {
-                  "at": "this: mut<C>",
-                  "start": 107,
-                  "end": 119
+                  "at": "this: mut<G>",
+                  "start": 340,
+                  "end": 352
                 }
               ]
             }

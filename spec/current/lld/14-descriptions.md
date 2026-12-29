@@ -770,8 +770,8 @@ Checked with a small library in each language and the platform's own tool: `Syst
 | --- | --- | --- |
 | can fail at entry, execution, close | `fails`, `failslater`, `failsclose` | yes at entry and for each applicable later effect |
 | can end | `ends`; has to agree with the result `never` | as the result says |
-| condition | `requires` on the whole, receiver or input. Only a signed integer input permits `minimum`. | EXTERNAL02 for the whole. No extra condition on an input or receiver. |
-| thread | `thread` | EXTERNAL02 |
+| condition | `requires` on the whole, receiver or input. Only a signed integer input permits `minimum`. | Authored: an unchecked safety premise at each use ([section 4](#4-facts)). From a reader: each use is LINK10. No extra condition on an input or receiver. |
+| thread | `thread` | Authored: EXTERNAL01. From a reader: each use is LINK10. |
 | what happens to an input after success and after an error | `writes`; only for a `mut` input | the [default in section 4](#4-facts), with `none` on the error exit if it cannot fail |
 | whether an input is kept | `keeps`; only for an `owned` input | yes |
 | where a loan goes | `escapes`: `"no"`, or `"result"` if the result has the input as its origin | EXTERNAL02 for an input that is a loan and no plain value |

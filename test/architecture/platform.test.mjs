@@ -81,8 +81,94 @@ test("the seed includes the format declaration in path order and maps each front
     await assert.rejects(targetSources(root, assert.fail, assert.fail), /Duplicate format declaration/);
 });
 
+// A position in this fixture counts scalars. Each unit conversion walks the same text independently.
+const textModule = `
+    export class Position implements Copy {
+        readonly text: string;
+        readonly index: uint32;
+        constructor(text: string, index: uint32) { this.text = text; this.index = index; }
+
+        code(this: Position): uint32 | null {
+            let i: uint32 = 0;
+            for (const c of this.text) {
+                if (i === this.index) return c.code;
+                i += 1;
+            }
+            return null;
+        }
+
+        after(this: Position, part: string): Position | null {
+            const last = new Position(this.text, this.index + part.end().index);
+            return this.text.slice(this, last) === part ? last : null;
+        }
+    }
+
+    export function end(this: string): Position {
+        let count: uint32 = 0;
+        for (const c of this) count += 1;
+        return new Position(this, count);
+    }
+
+    export function slice(this: string, from: Position, to: Position): string {
+        let result = "";
+        let i: uint32 = 0;
+        for (const c of this) {
+            if (i === to.index) break;
+            if (i >= from.index) result += \`\${c}\`;
+            i += 1;
+        }
+        return result;
+    }
+
+    function seek(text: string, part: string, start: uint32, last: boolean): Position | null {
+        let match: Position | null = null;
+        const count = text.end().index;
+        for (let i = start; i < count; i += 1) {
+            const at = new Position(text, i);
+            if (at.after(part) === null) continue;
+            if (!last) return at;
+            match = at;
+        }
+        return match;
+    }
+    export function find(this: string, part: string, from: Position): Position | null { return seek(this, part, from.index, false); }
+    export function findLast(this: string, part: string): Position | null { return seek(this, part, 0, true); }
+
+    function width(code: uint32, bytes: boolean): uint32 {
+        if (!bytes) return code < 65536 ? 1 : 2;
+        return code < 128 ? 1 : code < 2048 ? 2 : code < 65536 ? 3 : 4;
+    }
+
+    function locate(text: string, offset: uint32, bytes: boolean): Position | null {
+        let units: uint32 = 0;
+        let i: uint32 = 0;
+        for (const c of text) {
+            if (units === offset) return new Position(text, i);
+            units += width(c.code, bytes);
+            i += 1;
+        }
+        return units === offset ? new Position(text, i) : null;
+    }
+
+    function measure(text: string, at: Position, bytes: boolean): uint32 {
+        let units: uint32 = 0;
+        let i: uint32 = 0;
+        for (const c of text) {
+            if (i === at.index) break;
+            units += width(c.code, bytes);
+            i += 1;
+        }
+        return units;
+    }
+    export function at8(this: string, n: uint32): Position | null { return locate(this, n, true); }
+    export function at16(this: string, n: uint32): Position | null { return locate(this, n, false); }
+    export function offset8(this: string, p: Position): uint32 { return measure(this, p, true); }
+    export function offset16(this: string, p: Position): uint32 { return measure(this, p, false); }
+`;
+
 // The host primitives recognize just two bit patterns. Any wrong precision, word or order fails the constant request.
 async function checkHost(files) {
+    files.set("fixture/text.ts", textModule);
     files.set("frontend/platform/bits.ts", await readFile("src/platform/bits.ts", "utf8"));
     files.set("frontend/platform/core.ts", "export type { Copy as ImplicitlyCopyable, uint32 };");
     files.set("frontend/platform/bitcast.ts", `
@@ -97,12 +183,14 @@ async function checkHost(files) {
     for (const [path, source] of files) {
         api.addModule(project, "test", path, Buffer.from(source.replaceAll('"@platform/', '"../../../frontend/platform/')));
     }
+    api.mapModule(project, "test", "common:text", "test", "fixture/text.ts");
     api.beginAutoImports(project, "test", "tsonic.json", 0, 10);
     api.useAmbient(project, "test", "lang:all", "tsonic.json", 0, 10);
     api.addRoot(project, "test", "test.ts");
     const checked = api.checkSource(project);
     assert.deepEqual([...checked.diagnostics].map(row => [row.code, row.site.module, row.site.line, row.site.column]), []);
-    assert.ok(checked.program, JSON.stringify([checked.issue, checked.limit]));
+    assert.deepEqual([checked.issue, checked.limit], [null, null]);
+    assert.ok(checked.program);
 }
 
 test("the ordinary host sources execute for each indexing convention", async () => {

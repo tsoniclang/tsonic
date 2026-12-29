@@ -1,14 +1,14 @@
 {
   "rules": [
     {
-      "rule": "an authored native declaration states its thread and caller obligations",
+      "rule": "an unknown thread prevents an authored declaration and an omitted condition requires an acknowledgement at the call",
       "cases": [
         {
           "name": "no-thread",
           "library": true,
           "refused": [
             {
-              "code": "EXTERNAL02",
+              "code": "EXTERNAL01",
               "at": "export declare function size(path: strin…",
               "start": 101,
               "end": 151
@@ -20,10 +20,18 @@
           "library": true,
           "refused": [
             {
-              "code": "EXTERNAL02",
-              "at": "export declare function size(path: strin…",
-              "start": 95,
-              "end": 145
+              "code": "UNSAFE01",
+              "at": "size(\"x\")",
+              "start": 184,
+              "end": 193,
+              "reason": "This has to hold: Check the native preconditions",
+              "related": [
+                {
+                  "at": "size",
+                  "start": 119,
+                  "end": 123
+                }
+              ]
             }
           ]
         }

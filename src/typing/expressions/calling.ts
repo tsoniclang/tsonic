@@ -200,9 +200,7 @@ export class Calls {
             const selected = family === null ? null : invocation.chosen(context, family, null, null, reports);
             this.arguments(context, rows, invocation, selected, reports);
         } else {
-            this.stack.base = root;
-            this.stack.push(new Method(invocation, site, name));
-            this.stack.push(new Request(receiver, null, false));
+            this.stack.method(context, rows, new Method(invocation, site, name, null), receiver, reports);
         }
     }
 
@@ -431,10 +429,16 @@ export class Calls {
         return solving.finish(context, rows, made, reports);
     }
 
+    private selected(this: mut<Calls>, context: mut<Context>, rows: mut<TypedRows>, task: Method,
+        target: Selection | null, reports: mut<Reports>): void {
+        const apply = target === null ? null : new Apply(task.invocation, target);
+        if (!this.stack.replay(context, rows, task, apply, reports)) this.arguments(context, rows, task.invocation, target, reports);
+    }
+
     private operate(this: mut<Calls>, context: mut<Context>, rows: mut<TypedRows>, task: Method, target: ResourceMember,
         reports: mut<Reports>): void {
         const selected = task.invocation.member(context, rows, task.callee, target, reports);
-        this.arguments(context, rows, task.invocation, selected, reports);
+        this.selected(context, rows, task, selected, reports);
     }
 
     private duplicate(this: mut<Calls>, context: mut<Context>, rows: mut<TypedRows>, task: Method,
@@ -450,6 +454,7 @@ export class Calls {
         }
         const call = task.invocation;
         const copy = new Explicit(call.node, task.name, value.node, false);
+        if (this.stack.replay(context, rows, task, null, reports)) return true;
         const ok = call.primitiveArity(context.bindings.syntax(), task.name, 0, 0, reports);
         if (call.acknowledged()) reports.report(refused(context.bindings.syntax(), call.call, context.bindings.syntax().span(task.name)));
         const result = ok ? copy.select(context, rows, receiver, reports) : null;
@@ -475,12 +480,12 @@ export class Calls {
         if (bound !== null) {
             const choices = new Overloads(bound, null, null, null, new LeftOut(null, null));
             if (bound.count() > 1) {
-                this.arguments(context, rows, task.invocation, choices, reports);
+                this.selected(context, rows, task, choices, reports);
                 return;
             }
             const only = choices.choice(context.bindings, rows, 0);
             const call = task.invocation.declared(context, only.declaration, only.receiver, null, reports);
-            this.arguments(context, rows, task.invocation, call, reports);
+            this.selected(context, rows, task, call, reports);
             return;
         }
         const common = faulted || inside ? null
@@ -493,7 +498,8 @@ export class Calls {
         if (extension !== null) {
             const call = task.invocation.withBase(context.bindings.syntax(), task.callee, receiver);
             const selected = call.chosen(context, extension, null, null, reports);
-            this.arguments(context, rows, call, selected, reports);
+            const apply = selected === null ? null : new Apply(call, selected);
+            if (!this.stack.replay(context, rows, task, apply, reports)) this.arguments(context, rows, call, selected, reports);
             return;
         }
         if (!faulted && !inside && this.duplicate(context, rows, task, supplied, reports)) return;
@@ -506,12 +512,13 @@ export class Calls {
         }
         if (family === null) doubt(context, rows);
         const target = family === null ? null : task.invocation.chosen(context, family, supplied, null, reports);
-        this.arguments(context, rows, task.invocation, target, reports);
+        this.selected(context, rows, task, target, reports);
     }
 
     // Calls the function that is in this field.
     private stored(this: mut<Calls>, context: mut<Context>, rows: mut<TypedRows>, task: Method, field: ExpressionId,
         reports: mut<Reports>): void {
+        if (this.stack.replay(context, rows, task, null, reports)) return;
         const refined = refine(context, rows, field, reports);
         this.stack.results.append(noteFunction(context, rows, refined));
         this.through(context, rows, new Through(task.invocation, task.callee), reports);

@@ -1,3 +1,5 @@
+import { guard, items } from "../support/owners.mjs";
+
 // Programs that put a value into an object, by every way that leads into it. If the value has a loan of a local, the program is wrong,
 // because the object is there after the local. With a value that has no loan the same program is right.
 
@@ -5,7 +7,7 @@
 const held = [
     { id: "function", lines: ["type X = () => int32;"], lent: "() => n.value", free: "() => 1" },
     { id: "interface", lines: ["interface X { run(): int32; }", "class One implements X { run(): int32 { return 1; } }",
-        "class By implements X { n: borrow<Shared<int32>>; constructor(n: Shared<int32>) { this.n = n; } run(): int32 { return this.n.value; } }"],
+        "class By implements X { n: borrow<NumberBox>; constructor(n: NumberBox) { this.n = n; } run(): int32 { return this.n.value; } }"],
     lent: "new By(n)", free: "new One()" },
     { id: "record", lines: ["type X = { f: () => int32 };"], lent: "{ f: () => n.value }", free: "{ f: () => 1 }" },
     { id: "union", lines: ["type X = (() => int32) | string;"], lent: "() => n.value", free: "\"a\"" },
@@ -14,9 +16,9 @@ const held = [
 // What stores the value in a place with an `In`.
 const stores = [
     ["field", (place, value) => `${place}.f = ${value};`],
-    ["list", (place, value) => `${place}.l.add(${value});`],
+    ["list", (place, value) => `${place}.l.push(${value});`],
     ["element", (place, value) => `${place}.l[0] = ${value};`],
-    ["map", (place, value) => `${place}.m.set(1, ${value});`],
+    ["container", (place, value) => `${place}.m.set(1, ${value});`],
 ];
 
 const lender = "class Lender { h: mut<H>; constructor(h: mut<H>) { this.h = h; } at(this: mut<Lender>): mut<In> { return this.h.i; } }";
@@ -49,7 +51,7 @@ const ways = [
     ["function-for-a-member", (o, store) => `{ let e: mut<In | null> = maybe(${o}); if (e !== null) { ${store("e")} } }`, "function maybe(h: mut<H>): mut<In | null> { return h.o; }"],
     ["element", (o, store) => store(`${o}.all[0]`)],
     ["function-for-an-element", (o, store) => store(`one(${o})`), "function one(h: mut<H>): mut<In> { return h.all[0]; }"],
-    ["value-of-a-map", (o, store) => store(`${o}.by[1]`)],
+    ["value-of-a-container", (o, store) => store(`${o}.by.values[1]`)],
     ["slice", (o, store) => `{ let s: mut<Slice<In>> = ${o}.all; ${store("s[0]")} }`],
     ["function-for-a-slice", (o, store) => store(`some(${o})[0]`), "function some(h: mut<H>): mut<Slice<In>> { return h.all; }"],
     ["split", (o, store) => `{ let [a, b]: mut<Slice<In>> = ${o}.all.split(1); ${store("a[0]")} }`],
@@ -61,32 +63,38 @@ const ways = [
         `function put(h: mut<H>, x: owned<X>): void { putat(h, move(x)); } function putat(h: mut<H>, x: owned<X>): void { ${store("h.i", "move(x)")} }`],
 ];
 
-const fields = "n: int32; i: In; o: In | null; u: In | Other; all: In[]; by: Map<int32, In>;";
-const filled = "this.n = 1; this.i = new In(); this.o = new In(); this.u = new In(); this.all = [new In()]; this.by = new Map<int32, In>();";
+const fields = "n: int32; i: In; o: In | null; u: In | Other; all: In[]; by: Items<In>;";
+const filled = "this.n = 1; this.i = new In(); this.o = new In(); this.u = new In(); this.all = [new In()]; this.by = new Items<In>();";
 const holder = mark => `${mark}class H implements Lend { ${fields} constructor() { ${filled} } at(this: mut<H>): mut<In> { return this.i; } }`;
 // What has the object, and how the function gets and keeps it.
 const owners = [
     { id: "result", mark: "", inputs: "", result: "H", first: "let h = new H();", object: "h", last: "return move(h);" },
     { id: "optional-result", mark: "", inputs: "", result: "H | null", first: "let h: H | null = new H(); if (h === null) return null;", object: "h", last: "return move(h);" },
-    { id: "list-of-the-caller", mark: "", inputs: "to: mut<H[]>, ", result: "void", first: "let h = new H();", object: "h", last: "to.add(move(h));" },
+    { id: "list-of-the-caller", mark: "", inputs: "to: mut<H[]>, ", result: "void", first: "let h = new H();", object: "h", last: "to.push(move(h));" },
     { id: "object-of-the-caller", mark: "", inputs: "h: mut<H>, ", result: "void", first: "", object: "h", last: "" },
     { id: "object-with-identity", mark: "@reference ", inputs: "", result: "H", first: "let h = new H();", object: "h", last: "return move(h);" },
     { id: "maybe-an-object-with-identity", mark: "@reference ", inputs: "h: mut<H | null>, ", result: "void", first: "if (h === null) return;", object: "h", last: "" },
     { id: "object-with-identity-of-the-caller", mark: "@reference ", inputs: "h: mut<H>, ", result: "void", first: "", object: "h", last: "" },
-    { id: "mutex", mark: "", inputs: "m: Shared<Mutex<H>>, ", result: "void", first: "using g = m.value.lock();", object: "g.value", last: "" },
+    { id: "scoped-guard", mark: "", inputs: "m: mut<H>, ", result: "void", first: "let g = new Guard<H>(m);", object: "g.value", last: "" },
 ];
 
 function program(value, make, [, fill], [, go, ...needs], owner) {
     const store = (place, what = make) => fill(place, what);
     const starts = { function: "() => 0", interface: "new One()", record: "{ f: () => 0 }", union: "\"\"" }[value.id];
     return [
+        'import { reference, drop } from "lang:classes";',
+        'import { MustNotSuspend } from "lang:capabilities";',
+        'import { Slice } from "lang:collections";',
+        'import { has } from "lang:comptime";',
+        "class NumberBox { value: int32; constructor(value: int32) { this.value = value; } }",
+        items, guard,
         ...value.lines,
-        `class In { f: X; l: X[]; m: Map<int32, X>; constructor() { this.f = ${starts}; this.l = [${starts}]; this.m = new Map<int32, X>(); } }`,
+        `class In { f: X; l: X[]; m: Items<X>; constructor() { this.f = ${starts}; this.l = [${starts}]; this.m = new Items<X>(); } }`,
         "class Other { z: int32; constructor() { this.z = 1; } }",
         "interface Lend { at(this: mut<this>): mut<In>; }",
         holder(owner.mark),
         ...needs.filter(row => row !== null).map(row => typeof row === "string" ? row : row(store)),
-        `export function run(${owner.inputs}first: boolean): ${owner.result} { ${owner.first} const n = new Shared<int32>(1); ${go(owner.object, store, make)} ${owner.last} }`,
+        `export function run(${owner.inputs}first: boolean): ${owner.result} { ${owner.first} const n = new NumberBox(1); ${go(owner.object, store, make)} ${owner.last} }`,
     ].join("\n");
 }
 

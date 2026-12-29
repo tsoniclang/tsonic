@@ -7,7 +7,7 @@ import { type borrow, Error, is, move, type mut, type uint32 } from "../../platf
 import { appendRow, createList, type List, rowAt, rowCount } from "../../platform/list.js";
 import { unitLength } from "../../platform/strings.js";
 import { type Construction, type DescribedClass, DescribedField, type DescribedInput, type DescribedUnion } from "../../types/rows/described.js";
-import { type Kind, kindAbsence, kindArray, kindBoolean, kindList, kindNominal, kindRecord, kindString, kindUnion, numeric } from "../../types/domains/domains.js";
+import { type Kind, kindAbsence, kindArray, kindBoolean, kindChar, kindList, kindNominal, kindRecord, kindString, kindUnion, numeric } from "../../types/domains/domains.js";
 import { OpenNumber } from "../../types/builtins/open-numbers.js";
 import { Named, type Quotation, type Quotations, ReadField, ReadInput, type Term, type TermId, termType, Written } from "../../types/formation/quotations.js";
 import type { TypeId, TypeRow } from "../../types/rows/type-rows.js";
@@ -213,6 +213,7 @@ function classNode(machine: mut<Machine>, source: Source, account: mut<Account>,
 function basicName(kind: Kind): string {
     const domain = numeric(kind);
     if (domain !== null) return domain.name();
+    if (kind.same(kindChar)) return "char";
     if (kind.same(kindString)) return "string";
     if (kind.same(kindBoolean)) return "boolean";
     if (kind.same(kindAbsence)) return "null";

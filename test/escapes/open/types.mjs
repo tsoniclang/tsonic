@@ -1,14 +1,16 @@
+import { items } from "../../support/owners.mjs";
+
 // Programs that put a loan of a local into a place inside of a value whose type is open, and use the value later. The same program
 // with a class in place of the type parameter says what is right. A third form adds an instance with this class.
 
 // The type of what is stored, a value with a loan of `n`, one without a loan, and the way to read the number. A definition may drop
 // a value of an open type only if it can be copied. The last three cannot, so they are only put into an object of the caller.
 const values = [
-    { id: "view", copied: true, lines: ["class View implements Copyable { n: borrow<Shared<int32>>; constructor(n: Shared<int32>) { this.n = n; } }", "type X = View | null;",
+    { id: "view", copied: true, lines: ["class View implements Clone { n: borrow<NumberBox>; constructor(n: NumberBox) { this.n = n; } }", "type X = View | null;",
         "function read(x: X): int32 { return x === null ? 0 : x.n.value; }"], lent: "new View(n)", free: "null", read: x => `read(${x})` },
     { id: "function", copied: false, lines: ["type X = () => int32;"], lent: "() => n.value", free: "() => 1", read: x => `${x}()` },
     { id: "interface", copied: false, lines: ["interface X { run(): int32; }", "class One implements X { run(): int32 { return 1; } }",
-        "class By implements X { n: borrow<Shared<int32>>; constructor(n: Shared<int32>) { this.n = n; } run(): int32 { return this.n.value; } }"],
+        "class By implements X { n: borrow<NumberBox>; constructor(n: NumberBox) { this.n = n; } run(): int32 { return this.n.value; } }"],
     lent: "new By(n)", free: "new One()", read: x => `${x}.run()` },
     { id: "record", copied: false, lines: ["type X = { f: () => int32 };"], lent: "{ f: () => n.value }", free: "{ f: () => 1 }", read: x => `${x}.f()` },
 ];
@@ -23,7 +25,7 @@ const shapes = [
     { id: "class-with-identity", of: x => `Own<${x}>`, at: o => `${o}.t`, stays: true },
     { id: "list", of: x => `${x}[]`, at: o => `${o}[0]` },
     { id: "list-in-a-class", of: x => `Box<${x}[]>`, at: o => `${o}.t[0]` },
-    { id: "map", of: x => `Map<int32, ${x}>`, at: o => `${o}[1]` },
+    { id: "items", of: x => `Items<${x}>`, at: o => `${o}.values[1]` },
     { id: "union", of: x => `${x} | null` },
     { id: "two-parameters", of: x => `Two<int32, ${x}>`, at: o => `${o}.b` },
 ];
@@ -49,12 +51,12 @@ const lenders = [
 
 const stores = [
     { id: "field", write: (p, x) => `${p}.f = ${x};`, read: (p, read) => read(`${p}.f`) },
-    { id: "list", copied: false, write: (p, x) => `${p}.l.add(${x});`, read: (p, read) => read(`${p}.l[0]`) },
+    { id: "list", copied: false, write: (p, x) => `${p}.l.push(${x});`, read: (p, read) => read(`${p}.l[0]`) },
     { id: "whole", copied: true, write: (p, x) => `{ let v: mut<V> = ${p}; v = new V(${x}); }`, read: (p, read) => read(`${p}.f`) },
     { id: "loan", write: (p, x) => `{ let v: mut<V> = ${p}; v.f = ${x}; }`, read: (p, read) => read(`${p}.f`) },
 ];
 
-const count = "const n = new Shared<int32>(1);";
+const count = "const n = new NumberBox(1);";
 // What happens to the value. `o` is the place, `p` the place that is lent, `w` the type.
 const uses = [
     { id: "object-of-the-caller", first: w => `o: mut<${w}>`, result: "void", body: (store, read) => `${count} ${store("o")}` },
@@ -80,7 +82,7 @@ function program(form, { value, shape, lender, store, use }, make) {
     const open = form !== "class", x = open ? "T" : "A", w = shape.of;
     const input = lender.input(x, w), place = o => lender.call(o, x, shape);
     const body = use.body(o => store.write(place(o), make), o => store.read(place(o), value.read), w(x));
-    const bounds = [...lender.bound ? ["Lend"] : [], ...value.copied ? ["Copyable"] : []];
+    const bounds = [...lender.bound ? ["Lend"] : [], ...value.copied ? ["Clone"] : []];
     const parameter = open ? `<T${bounds.length > 0 ? ` extends ${bounds.join(" & ")}` : ""}>` : "";
     const run = `export function run${parameter}(${[use.first(w(x)), input].filter(row => row !== "").join(", ")}): ${use.result} { ${body} }`;
     const handed = [use.first("").startsWith("o") ? "o" : "move(i)", ...input === "" ? [] : [input.includes("owned") ? "move(g)" : "g"]].join(", ");
@@ -88,11 +90,15 @@ function program(form, { value, shape, lender, store, use }, make) {
     const lines = [...lender.needs ? [lender.needs(w)] : [], run, ...form === "instance" ? [instance] : []];
     const start = value.free, text = lines.join("\n") + w("A");
     return [
+        'import { reference } from "lang:classes";',
+        'import { Clone } from "lang:capabilities";',
+        "class NumberBox { value: int32; constructor(value: int32) { this.value = value; } }",
+        ...text.includes("Items<") ? [items] : [],
         ...value.lines,
-        value.copied ? "class V implements Copyable { f: X; constructor(f: owned<X>) { this.f = move(f); } }"
+        value.copied ? "class V implements Clone { f: X; constructor(f: owned<X>) { this.f = move(f); } }"
             : `class V { f: X; l: X[]; constructor() { this.f = ${start}; this.l = [${start}]; } }`,
         "interface Lend { at(this: mut<this>): mut<V>; }",
-        value.copied ? "class A implements Lend, Copyable { v: V; constructor(f: owned<X>) { this.v = new V(move(f)); } at(this: mut<A>): mut<V> { return this.v; } }"
+        value.copied ? "class A implements Lend, Clone { v: V; constructor(f: owned<X>) { this.v = new V(move(f)); } at(this: mut<A>): mut<V> { return this.v; } }"
             : "class A implements Lend { v: V; constructor() { this.v = new V(); } at(this: mut<A>): mut<V> { return this.v; } }",
         ...named(generic, text), ...named(others, text), ...lines,
     ].join("\n").replaceAll("FREE", start);

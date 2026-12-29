@@ -58,3 +58,17 @@ test("a known obligation is still checked in an unused template", () => {
         export function run(): void {}
     `), [["FINISH02", "}", "const tx = new Tx();"]]);
 });
+
+test("an async sequence has a finish obligation only on an open item request", () => {
+    const sequence = 'import { AsyncSequence } from "lang:sequences";\n';
+    assert.deepEqual(inspect(sequence + `
+        export function leave(items: owned<AsyncSequence<Tx>>): void {}
+        export function pass(items: owned<AsyncSequence<Tx>>): AsyncSequence<Tx> { return move(items); }
+        async function pause(): Task<void> {}
+        export async function wait(items: owned<AsyncSequence<Tx>>): Task<void> { await pause(); }
+    `), []);
+    const loop = "for await (const item of move(items)) move(item).close();";
+    assert.deepEqual(inspect(sequence + `
+        export async function take(items: owned<AsyncSequence<Tx>>): Task<void> { ${loop} }
+    `), [["FINISH02", loop, "Tx"]]);
+});

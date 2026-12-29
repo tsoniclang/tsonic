@@ -243,11 +243,13 @@ export class ResourceUse implements ImplicitlyCopyable {
         return inputAt(this.work, position).passing(this.work.operation.inputs.at(slot));
     }
 
+    changesReceiver(): boolean { return this.receiver !== null && this.work.operation.inputs.at(0).mutable(); }
+
     // An operation that changes its receiver needs it for itself.
     private admits(context: mut<Context>, rows: mut<TypedRows>, node: NodeId, reports: mut<Reports>): boolean {
         const id = this.receiver;
         const mode = this.work.operation.inputs.at(0);
-        if (id === null || !mode.mutable()) return true;
+        if (id === null || !this.changesReceiver()) return true;
         const value: TypedExpression = rows.expressions.at(id);
         if (!Grant.argument(mode, value.type, null).accepts(context, rows, value, reports)) return false;
         const site = context.bindings.syntax().span(node);
