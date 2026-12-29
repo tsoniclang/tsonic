@@ -8,6 +8,7 @@ import type { ImplicitlyCopyable, origins, owned, uint32 } from "../../platform/
 import type { List } from "../../platform/list.js";
 import type { NumericOperation } from "../../types/domains/operators.js";
 import type { PassingMode } from "../../types/rows/type-rows.js";
+import type { ConstantId } from "../storage/constant.js";
 import type { BindingRef, Point, ScopeRef, StatementRef } from "./structure.js";
 
 /** [lld] A block retains both boundaries even with no child. */
@@ -231,12 +232,26 @@ export class Branch<U> {
 export class Arm<U> {
     /** [lld] Boolean tests against the retained subject, empty for a final default. */
     readonly keys: List<U>;
+    /** [lld]
+     * For a nonempty arm whose every key is a plain, effect-free equality of
+     * the retained subject with a constant, give the constant ids in key order.
+     * Otherwise null, including for the default. Keep keys in both cases.
+     * Relocate the ids with the closed keys. A guard remains a separate test.
+     * A writer can use labels only when its switch preserves the equality,
+     * ordering and guard semantics. It never infers labels from predicates.
+     */
+    readonly constants: List<ConstantId> | null;
     /** [lld] Additional test after a matching key if present. */
     readonly guard: origins<U | null, guard>;
     /** [lld] Shared destination of the matching labels. */
     readonly body: StatementRef;
 
-    constructor(keys: owned<List<U>>, guard: owned<U | null>, body: StatementRef) {
+    constructor(
+        keys: owned<List<U>>,
+        guard: owned<U | null>,
+        body: StatementRef,
+        constants: owned<List<ConstantId> | null>,
+    ) {
         design();
     }
 }
