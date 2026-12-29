@@ -6,92 +6,124 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import test from "node:test";
 
-const roles = `import { attr, native } from "lang:attributes";
-attr(native({runtime:"timer.start", thread:"program", requires:"nothing", reenters:false,
-    fails:true, failslater:true, failsclose:true}));
-export declare function delay(ms: uint32, referenced: boolean): Task<void>;
-attr(native({runtime:"task.suspend", thread:"program", requires:"nothing", reenters:true,
-    fails:true, failslater:true, failsclose:true}), {
-    register:native({keeps:false,calls:["during"],accepts:"native"}),
-    detach:native({keeps:true,calls:["later"],accepts:"native"}),
-    referenced:native({keeps:true,calls:["later","repeated"],accepts:"native"})
-});
-export declare function suspend(register: owned<(resume: owned<(error: owned<Error | null>) => void>) => void>,
-    detach: owned<() => void>, referenced: owned<() => boolean>): Task<void>;
-attr(native({runtime:"task.background", thread:"program", requires:"nothing", reenters:false, fails:true}),
-    {task:native({keeps:true})});
-export declare function background(task: owned<Task<void>>): () => void;
-attr(native({runtime:"task.uncaught", thread:"program", requires:"nothing", reenters:true, fails:false}),
-    {error:native({keeps:true})});
-export declare function uncaught(error: owned<Error>): void;
-`;
-
-const registry = `
-import { Environment } from "System";
-import { File } from "System.IO";
-export class Registry implements Copy {}
-export function registry(): Registry { return new Registry(); }
-export function dispatch(error: owned<Error>, task: boolean): void {
-    const mode = Environment.GetEnvironmentVariable("OFFER_MODE") ?? "";
-    File.AppendAllText("trace", (task ? "task/" : "ordinary/") + error.message + "/");
-    File.WriteAllText("handler", \`\${Environment.CurrentManagedThreadId()}\`);
-    if (mode === "throw") throw new Error("replacement");
-    if (mode === "refuse" || mode === "live" || mode === "stop") throw move(error);
-}`;
-
 const program = `
-import { registry } from "support:events";
-import { delay, suspend, background, uncaught } from "./roles";
+import { eventOwner } from "common:events/program";
+import { start as delay } from "common:executor/timer";
+import { uncaught } from "common:executor/loop";
+import { suspend, background } from "common:tasks/subscription";
 import { Environment } from "System";
 import { File } from "System.IO";
+import { Rc } from "common:rc";
+import { Cell } from "common:cell";
 
+function trace(text: string): void { File.AppendAllText("trace", text + "/"); }
+function mode(): string { return Environment.GetEnvironmentVariable("OFFER_MODE") ?? ""; }
+
+function notify(kind: string, message: string): void {
+    trace(kind);
+    trace(message);
+    File.WriteAllText("handler", \`\${Environment.CurrentManagedThreadId()}\`);
+    if (mode() === "throw") { throw new Error("replacement"); }
+}
+function ordinary(message: string, name: string, code: string | null, detail: string | null): void {
+    notify("ordinary", message);
+}
+function task(message: string, name: string, code: string | null, detail: string | null): void {
+    notify("task", message);
+}
 async function failed(): Task<void> { throw new Error("original"); }
 async function sibling(): Task<void> {
     await delay(1, true);
-    File.AppendAllText("trace", "saved/");
+    trace("saved");
+}
+async function short(): Task<void> {
+    await delay(1, false);
+    trace("short");
+}
+async function watch(pending: owned<Task<void>>): Task<void> {
+    await move(pending);
+    trace("resumed");
 }
 function question(): boolean {
-    uncaught(new Error("original"));
-    if (Environment.ExitCode() !== 1) throw new Error("late status");
-    File.AppendAllText("trace", "question/");
-    return true;
+    trace("question");
+    if (mode() === "live") { uncaught(new Error("original")); }
+    return false;
 }
-function detach(): void {
-    if (Environment.ExitCode() !== 1) throw new Error("late exit");
-    File.AppendAllText("trace", "detach/");
+function detach(): void { trace("detach"); }
+function never(resume: owned<(error: owned<Error | null>) => void>): void {}
+function immediate(resume: owned<(error: owned<Error | null>) => void>): void {
+    resume(null);
+    resume(new Error("duplicate"));
+    trace("registered");
+}
+function staged(resume: owned<(error: owned<Error | null>) => void>): void {
+    resume(null);
+    throw new Error("registration");
+}
+async function reentrant(): Task<void> {
+    const state = new Rc<Cell<(() => void) | null>>(new Cell<(() => void) | null>(null));
+    const token = state.clone();
+    const pending = suspend(immediate, move((): void => {
+        trace("detach");
+        const cancel = token.value.replace(null);
+        if (cancel !== null) { cancel(); }
+    }));
+    const stop = background(watch(move(pending)));
+    state.value.set(move(stop));
+    await sibling();
 }
 export async function main(): Task<void> {
-    registry();
+    const owner = eventOwner();
     File.WriteAllText("owner", \`\${Environment.CurrentManagedThreadId()}\`);
-    const mode = Environment.GetEnvironmentVariable("OFFER_MODE") ?? "";
-    if (mode === "live") {
-        background(suspend((resume: owned<(error: owned<Error | null>) => void>): void => {}, detach, question));
+    File.WriteAllText("trace", "");
+    const action = mode();
+    if (action !== "refuse" && action !== "stop" && action !== "live") {
+        owner.failureListener(false, ordinary);
+        owner.failureListener(true, task);
+    }
+    if (action === "live" || action === "unreferenced") {
+        background(suspend(never, detach, question));
         return;
     }
-    if (mode === "main") {
+    if (action === "kept") {
+        background(short());
+        await delay(10, true);
+        trace("done");
+        return;
+    }
+    if (action === "staged") {
+        try { await suspend(staged, detach); }
+        catch (error) { trace(error.message); }
+        await sibling();
+        return;
+    }
+    if (action === "reentrant") {
+        await reentrant();
+        return;
+    }
+    if (action === "twice") {
+        await suspend(immediate, detach);
+        trace("resume");
+        return;
+    }
+    if (action === "main") {
         background(sibling());
         throw new Error("original");
     }
-    if (mode === "task" || mode === "join" || mode === "stop") {
+    if (action === "task" || action === "join" || action === "stop") {
         background(failed());
-        if (mode === "task") background(sibling());
-        else await sibling();
-    } else uncaught(new Error("original"));
-    File.AppendAllText("trace", "after/");
+        if (action === "task") { background(sibling()); }
+        else { await sibling(); }
+    } else { uncaught(new Error("original")); }
+    trace("after");
 }`;
 
 function project(main) {
     const cwd = mkdtempSync(join(tmpdir(), "failure offer "));
     application(cwd);
     mkdirSync(join(cwd, "src"));
-    writeFileSync(
-        join(cwd, "package.json"),
-        JSON.stringify({ private: true, dependencies: { "runtime-support": "1.0.0" } }),
-    );
     writeFileSync(join(cwd, "tsonic.json"), '{"main":"src/main.ts","targets":["csharp"]}');
     writeFileSync(join(cwd, "src/main.ts"), main);
-    writeFileSync(join(cwd, "src/roles.ts"), roles);
-    writeFileSync(join(cwd, "node_modules/runtime-support/src/events.ts"), registry);
     execFileSync("dotnet", ["restore", "Example.csproj", "--disable-build-servers"], { cwd, timeout: 60000 });
     const tool = resolve(process.env.TSONIC_CSHARP_COMMAND);
     const build = spawnSync(process.execPath, [tool, "build"], { cwd, timeout: 60000, encoding: "utf8" });
@@ -118,7 +150,11 @@ function check(folder, mode, trace, failure = "") {
     const read = name => readFileSync(join(cwd, name), "utf8");
     assert.equal(result.status, failure ? 1 : 0, mode + " " + (result.error ?? result.stderr));
     assert.equal(read("trace"), trace, mode);
-    assert.equal(read("handler"), read("owner"), mode);
+    if (trace.includes("ordinary/") || trace.includes("task/")) {
+        assert.equal(read("handler"), read("owner"), mode);
+    } else {
+        assert.equal(existsSync(join(cwd, "handler")), false, mode);
+    }
     if (!failure) {
         assert.equal(result.stderr, "");
     } else {
@@ -126,18 +162,23 @@ function check(folder, mode, trace, failure = "") {
     }
 }
 
-test("selected offer follows the registry independently of the broker and is called once per failure", () => {
+test("the common registry offers failures once on the owner and retires subscriptions", () => {
     const cwd = project(program);
-    assert.ok(existsSync(join(cwd, "out/csharp/generated/Dispatch.cs")));
+    assert.ok(!existsSync(join(cwd, "out/csharp/generated/Dispatch.cs")));
     assert.ok(!existsSync(join(cwd, "out/csharp/generated/Broker.cs")));
     check(cwd, "accept", "ordinary/original/after/");
-    check(cwd, "refuse", "ordinary/original/after/", "original");
+    check(cwd, "refuse", "after/", "original");
     check(cwd, "throw", "ordinary/original/after/", "replacement");
-    check(cwd, "main", "ordinary/original/saved/");
+    check(cwd, "main", "", "original");
     check(cwd, "task", "after/task/original/saved/");
     check(cwd, "join", "task/original/saved/after/");
-    check(cwd, "stop", "task/original/", "original");
-    check(cwd, "live", "ordinary/original/question/detach/", "original");
+    check(cwd, "stop", "", "original");
+    check(cwd, "live", "question/detach/", "original");
+    check(cwd, "unreferenced", "question/detach/");
+    check(cwd, "kept", "short/done/");
+    check(cwd, "staged", "registration/saved/");
+    check(cwd, "twice", "registered/detach/resume/");
+    check(cwd, "reentrant", "registered/detach/saved/");
 });
 
 test("selected offer is absent for a program without registry demand", () => {
