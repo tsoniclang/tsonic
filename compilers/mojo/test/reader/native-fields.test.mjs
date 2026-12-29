@@ -313,15 +313,15 @@ test("a proven empty manual arm behind a mutable input can receive an owner", ()
     const at = placed("empty manual arm", "test/command/hello", [], "src/main.ts", () =>
         [
             "class Box {",
-            "    flag: Shared<Atomic<boolean>>;",
-            "    constructor(flag: Shared<Atomic<boolean>>) { this.flag = copy(flag); }",
+            "    flag: Arc<Atomic<boolean>>;",
+            "    constructor(flag: Arc<Atomic<boolean>>) { this.flag = flag.clone(); }",
             "    @drop end(this: mut<Box>): void { this.flag.value.store(true); }",
             "}",
-            "function give(x: mut<Box | null>, flag: Shared<Atomic<boolean>>): void {",
+            "function give(x: mut<Box | null>, flag: Arc<Atomic<boolean>>): void {",
             "    if (x === null) x = new Box(flag);",
             "}",
             "export function main(): void {",
-            "    const flag = new Shared<Atomic<boolean>>(new Atomic<boolean>(false));",
+            "    const flag = new Arc<Atomic<boolean>>(new Atomic<boolean>(false));",
             "    { let x: Box | null = null; give(x, flag); }",
             '    if (!flag.value.load()) throw new Error("lost owner");',
             "}",
@@ -349,7 +349,8 @@ test("a closed generic choice initializes its result on the only possible edge",
 
 test("generated copy methods, scalar constants and names of input arms survive the self build", () => {
     const at = placed("native names and reads", "test/command/hello", [], "src/main.ts", () =>
-        `
+        `import { Copy } from "lang:capabilities";
+
 const afterOperation: uint32 = 1;
 class Original implements Copy {
     copy: uint32;
@@ -384,7 +385,8 @@ test("a weak observer lets the last shared owner end both native handles", () =>
         "test/command/hello",
         [],
         "src/main.ts",
-        () => `import { Token } from "./token";
+        () => `import { Arc } from "common:arc";
+import { Token } from "./token";
 class Port {
     readonly handle: Token;
     constructor(handle: owned<Token>) { this.handle = move(handle); }
@@ -398,8 +400,8 @@ class Channel {
     }
 }
 export function main(): void {
-    const owner = new Shared<Channel>(new Channel());
-    const peer = owner.weak();
+    const owner = new Arc<Channel>(new Channel());
+    const peer = owner.downgrade();
 }
 `,
     );

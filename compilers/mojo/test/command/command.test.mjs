@@ -526,7 +526,7 @@ test("a native generic class accepts an argument with its own documented trait",
 export function main(): void {
     const key = new Key(7);
     let box = new Box<Key>();
-    box.push(copy(key));
+    box.push(key.clone());
     if (box.read() !== key) throw new Error("handle changed");
 }
 `,
@@ -598,7 +598,7 @@ for (const [what, definition, type, value] of [
     ["task", "async function tick(): Task<int32> { return 1; }", "Task<int32>", "holder.push(tick());"],
     [
         "owned capture",
-        "function saved(): () => int32 { const x = new Shared<int32>(2); return move((): int32 => x.value); }",
+        "function saved(): () => int32 { const x = new Arc<int32>(2); return move((): int32 => x.value); }",
         "() => int32",
         "const callback = saved(); callback();",
     ],

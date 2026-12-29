@@ -60,19 +60,22 @@ function dequeProgram(text) {
 for (const [name, source] of [
     [
         "a retained hook after pop",
-        `class Item {
+        `import { Arc } from "common:arc";
+import { Atomic } from "common:atomic";
+import { drop } from "lang:classes";
+class Item {
     id: int32;
-    trace: Shared<Atomic<int32>>;
-    constructor(id: int32, trace: owned<Shared<Atomic<int32>>>) { this.id = id; this.trace = move(trace); }
+    trace: Arc<Atomic<int32>>;
+    constructor(id: int32, trace: owned<Arc<Atomic<int32>>>) { this.id = id; this.trace = move(trace); }
     @drop end(this: mut<Item>): void { this.trace.value.store(10 * this.trace.value.load() + this.id); }
 }
 export function run(): int32 {
-    const trace = new Shared<Atomic<int32>>(new Atomic<int32>(0));
+    const trace = new Arc<Atomic<int32>>(new Atomic<int32>(0));
     {
         let d = new Deque<Item>();
-        d.push(new Item(1, copy(trace)));
-        d.push(new Item(2, copy(trace)));
-        d.push(new Item(3, copy(trace)));
+        d.push(new Item(1, trace.clone()));
+        d.push(new Item(2, trace.clone()));
+        d.push(new Item(3, trace.clone()));
         { const item = d.pop(); }
     }
     return trace.value.load();
@@ -80,7 +83,8 @@ export function run(): int32 {
     ],
     [
         "a sequence whose owned input can fail on close",
-        `function* keep(task: owned<Task<void>>): Sequence<int32> {
+        `import { Sequence } from "lang:sequences";
+function* keep(task: owned<Task<void>>): Sequence<int32> {
     try { yield 1; } finally { throw new Error("closed"); }
 }
 export function run(task: owned<Task<void>>): void {
@@ -140,12 +144,14 @@ test("a retained field end consumes the previous entry before installing its rep
     const cases = [
         {
             name: "replace storage with a counted field",
-            source: `class Entry {
+            source: `import { Arc } from "common:arc";
+import { Atomic } from "common:atomic";
+class Entry {
     items: string[];
-    flag: Shared<Atomic<boolean>>;
+    flag: Arc<Atomic<boolean>>;
     constructor(text: string) {
         this.items = [text];
-        this.flag = new Shared<Atomic<boolean>>(new Atomic<boolean>(false));
+        this.flag = new Arc<Atomic<boolean>>(new Atomic<boolean>(false));
     }
 }
 class Holder {
@@ -327,7 +333,9 @@ test("loans of cells keep one address in fields and indirect calls", () => {
     write(
         folder,
         "main.ts",
-        `class Counter {
+        `import { Atomic } from "common:atomic";
+import { Mutex } from "common:mutex";
+class Counter {
     n: Atomic<int32>;
     constructor() { this.n = new Atomic<int32>(4); }
 }
@@ -343,9 +351,9 @@ function call(f: (a: Counter, b: Counter) => int32, v: View, b: Counter): int32 
     return f(v.value, b);
 }
 function pair(a: Mutex<int32>, b: Mutex<int32>): void {
-    using first = a.lock();
+    let first = a.lock();
     first.value += 1;
-    using second = b.lock();
+    let second = b.lock();
     second.value += 2;
 }
 export function main(): void {
@@ -354,7 +362,7 @@ export function main(): void {
     if (add(c, c) !== 5 || call(add, v, c) !== 6 || c.n.load() !== 6) throw new Error("cell");
     const m = new Mutex<int32>(3);
     try { pair(m, m); } catch {
-        using after = m.lock();
+        let after = m.lock();
         if (after.value === 4) return;
     }
     throw new Error("gate");
@@ -400,7 +408,8 @@ test("only the loop that calls an outer function input needs requests", async ()
     const cases = [
         {
             name: "function input before and inside a visit",
-            source: `function* items(n: owned<int32>): Sequence<int32> { yield n; }
+            source: `import { Sequence } from "lang:sequences";
+function* items(n: owned<int32>): Sequence<int32> { yield n; }
 function fold(make: () => int32): int32 {
     let sum: int32 = 0;
     for (const item of items(make())) sum += item;
@@ -426,17 +435,21 @@ test("a passed sequence dispatches once and transfers each owned item through a 
     const cases = [
         {
             name: "selected producer with a delivered owner",
-            source: `class Item {
+            source: `import { Arc } from "common:arc";
+import { Atomic } from "common:atomic";
+import { Sequence } from "lang:sequences";
+import { drop } from "lang:classes";
+class Item {
     n: int32;
-    ends: Shared<Atomic<int32>>;
-    constructor(n: int32, ends: owned<Shared<Atomic<int32>>>) { this.n = n; this.ends = move(ends); }
+    ends: Arc<Atomic<int32>>;
+    constructor(n: int32, ends: owned<Arc<Atomic<int32>>>) { this.n = n; this.ends = move(ends); }
     @drop end(this: mut<Item>): void { this.ends.value.store(this.ends.value.load() + 1); }
 }
-function* first(ends: owned<Shared<Atomic<int32>>>): Sequence<Item> {
-    yield new Item(1, copy(ends));
+function* first(ends: owned<Arc<Atomic<int32>>>): Sequence<Item> {
+    yield new Item(1, ends.clone());
     yield new Item(2, move(ends));
 }
-function* second(ends: owned<Shared<Atomic<int32>>>): Sequence<Item> {
+function* second(ends: owned<Arc<Atomic<int32>>>): Sequence<Item> {
     try { yield new Item(3, move(ends)); } finally { throw new Error("closed"); }
 }
 function* relay(xs: owned<Sequence<Item>>): Sequence<Item> { yield* move(xs); }
@@ -451,8 +464,8 @@ function read(xs: owned<Sequence<Item>>, stop: boolean): int32 {
     return sum;
 }
 export function run(other: boolean, stop: boolean): int32 {
-    const ends = new Shared<Atomic<int32>>(new Atomic<int32>(0));
-    const xs = other ? second(copy(ends)) : first(copy(ends));
+    const ends = new Arc<Atomic<int32>>(new Atomic<int32>(0));
+    const xs = other ? second(ends.clone()) : first(ends.clone());
     const value = read(relay(move(xs)), stop);
     return value * 10 + ends.value.load();
 }`,
@@ -472,16 +485,19 @@ test("a recursive relay keeps the same consumer and closes every entered level",
     const cases = [
         {
             name: "recursive yield star",
-            source: `function* down(from: owned<int32>, ends: owned<Shared<Atomic<int32>>>): Sequence<int32> {
+            source: `import { Arc } from "common:arc";
+import { Atomic } from "common:atomic";
+import { Sequence } from "lang:sequences";
+function* down(from: owned<int32>, ends: owned<Arc<Atomic<int32>>>): Sequence<int32> {
     try {
-        if (from > 1) yield* down(from - 1, copy(ends));
+        if (from > 1) yield* down(from - 1, ends.clone());
         yield from;
     } finally { ends.value.store(ends.value.load() + 1); }
 }
 export function run(stop: int32): int32 {
-    const ends = new Shared<Atomic<int32>>(new Atomic<int32>(0));
+    const ends = new Arc<Atomic<int32>>(new Atomic<int32>(0));
     let sum: int32 = 0;
-    for (const item of down(1000, copy(ends))) {
+    for (const item of down(1000, ends.clone())) {
         sum += item;
         if (item === stop) break;
     }
@@ -501,7 +517,8 @@ test("a consumer separates a failed visit from close and resumes the checked exi
     const cases = [
         {
             name: "producer end before a pending return or throw",
-            source: `function* items(fail: owned<boolean>): Sequence<int32> {
+            source: `import { Sequence } from "lang:sequences";
+function* items(fail: owned<boolean>): Sequence<int32> {
     try { yield 1; yield 2; } finally { if (fail) throw new Error("end"); }
 }
 export function run(fail: boolean, mode: int32): int32 {
@@ -534,7 +551,8 @@ test("a consuming entry forwards the stop bit and follows Yield.closed through f
     write(
         folder,
         "main.ts",
-        `function* down(from: owned<int32>): Sequence<int32> {
+        `import { Sequence } from "lang:sequences";
+function* down(from: owned<int32>): Sequence<int32> {
     try {
         if (from === 0) return;
         yield from;

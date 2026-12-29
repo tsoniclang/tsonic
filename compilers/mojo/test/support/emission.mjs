@@ -73,7 +73,7 @@ export function signatureOutcome(source) {
 // The projects of an accepted case. A target refuses two functions with one name in one output, so the second one has an output of
 // its own.
 export function projectsOf(content) {
-    const source = targetFiles(projectOf(content));
+    const source = targetFiles(projectOf({ ambient: { app: ["lang:all"] }, ...content }));
     const result = checkWithDriver(build(api, source)),
         { program } = result;
     if (program === null) {

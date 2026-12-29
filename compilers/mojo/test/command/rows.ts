@@ -1,3 +1,4 @@
+import { drop } from "lang:classes";
 import { log } from "./edge";
 import { appendRow, createList, exchangeRow, replaceRow, rowAt, rowCount } from "./rows";
 

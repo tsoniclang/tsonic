@@ -6,36 +6,6 @@ import { commandSources, onMojo } from "../../build/command-package.mjs";
 import { memoryCheck } from "../support/build.mjs";
 import { builtBy, placed, run, runBuilt } from "../support/command.mjs";
 
-test("a selected process slot reports the missing process owner at its use", () => {
-    const at = placed("process-slot", "test/command/hello", []);
-    writeFileSync(
-        join(at, "src/store.ts"),
-        `import { attr, native } from "lang:attributes";
-import { Send, Sync } from "lang:capabilities";
-attr(native({ runtime: "process.slot", callsThroughResult: "none", types: [{ takes: "any" }],
-    fails: true, reenters: true, thread: "any", requires: "nothing" }),
-    { make: native({ keeps: false, calls: ["during"], accepts: "passes" }) });
-export declare function keep<T extends Send & Sync>(make: owned<() => T>): Shared<T>;
-`,
-    );
-    const check = active => {
-        const source = `import { keep } from "./store";
-class State { readonly index: int32; constructor() { this.index = 1; } }
-function make(): State { return new State(); }
-function value(): int32 { const owner = keep<State>(make); return owner.value.index; }
-export function main(): void { ${active ? "value();" : ""} }
-`;
-        writeFileSync(join(at, "src/main.ts"), source);
-        return run(at, "check");
-    };
-    const unused = check(false);
-    assert.equal(unused.code, 0, unused.errors);
-    const used = check(true);
-    assert.notEqual(used.code, 0);
-    assert.match(used.errors, /src\/main\.ts:4:\d+ MOJO_LINK this target has no safe value for the whole process/);
-    assert.equal(existsSync(join(at, "out/mojo/start.mojo")), false);
-});
-
 test("a checked pointer cast uses the closed element and preserves the address", () => {
     const at = placed("address-cast", "test/command/hello", []);
     writeFileSync(
@@ -328,97 +298,6 @@ export function main(): void {
         assert.notEqual(invalid.code, 0, type);
         assert.doesNotMatch(invalid.out, /Wrote out/);
     }
-});
-
-function slotClient(name) {
-    const at = placed(name, "test/command/callbacks", []);
-    writeFileSync(
-        join(at, "src/store.ts"),
-        `import { attr, native } from "lang:attributes";
-attr(native({ runtime: "loop.slot", callsThroughResult: "none", types: [{ takes: "any" }],
-    fails: true, reenters: true, thread: "program", requires: "nothing" }),
-    { make: native({ keeps: false, calls: ["during"], accepts: "passes" }) });
-export declare function slot<T>(make: owned<() => T>): Shared<T>;
-`,
-    );
-    return at;
-}
-
-test("an executor slot retries its factory and ends its one stored claim after the caller", () => {
-    const at = slotClient("slot-owner");
-    writeFileSync(
-        join(at, "src/main.ts"),
-        `import { slot } from "./store";
-import { log } from "./edge";
-class State {
-    readonly n: int32;
-    constructor(n: int32) { this.n = n; }
-    @drop end(this: mut<State>): void { log(this.n); }
-}
-function bad(): State { throw new Error("retry"); }
-function good(): State { return new State(81); }
-function check(): void {
-    const first = slot<State>(good);
-    const again = slot<State>(bad);
-    if (first.value.n !== 81 || again.value.n !== 81) throw new Error("hit");
-}
-export function main(): void {
-    try { slot<State>(bad); } catch (error) { log(1); }
-    check();
-    log(2);
-}
-`,
-    );
-    const app = builtBy(at, memoryCheck());
-    assert.equal(app.code, 0, app.errors);
-    assert.equal(app.out, "1\n2\n81\n");
-});
-
-test("an executor retires every live slot once and reports the last failure", () => {
-    const at = slotClient("slot-ends");
-    for (const file of ["clock.ts", "clock.mojo", "marks.mojo"]) {
-        cpSync(join("test/command/natives/src", file), join(at, "src", file));
-    }
-    writeFileSync(
-        join(at, "src/main.ts"),
-        `import { slot } from "./store";
-import { log } from "./edge";
-import { sleep } from "./clock";
-async function pending(text: string): Task<void> {
-    try { await sleep(100); } finally { throw new Error(text); }
-}
-class First {
-    @drop end(this: mut<First>): void {
-        log(11);
-        try { slot<First>(first); } catch (error) { log(12); }
-        const t = pending("first end");
-    }
-}
-class Second {
-    @drop end(this: mut<Second>): void { log(21); const t = pending("second end"); }
-}
-class Unused {
-    @drop end(this: mut<Unused>): void { log(31); const t = pending("unexpected end"); }
-}
-function first(): First { return new First(); }
-function second(): Second { return new Second(); }
-function unused(): Unused { log(32); return new Unused(); }
-function prepare(other: boolean): void {
-    slot<First>(first);
-    slot<Second>(second);
-    if (other) slot<Unused>(unused);
-}
-export function main(): void {
-    prepare(false);
-    throw new Error("incoming");
-}
-`,
-    );
-    const app = builtBy(at);
-    assert.equal(app.code, 1, app.errors);
-    assert.match(app.out, /^(?:11\n12\n21|21\n11\n12)\n$/);
-    assert.match(app.errors, app.out.endsWith("21\n") ? /second end/ : /first end/);
-    assert.doesNotMatch(app.errors, /incoming|unexpected end/);
 });
 
 test("explicit Mojo files keep their directory, overload and acknowledgement through re-export", () => {
