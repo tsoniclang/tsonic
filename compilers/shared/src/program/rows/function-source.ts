@@ -16,7 +16,7 @@ export function argument(rows: BodyRows, call: Call, position: uint32): Taken {
     return rows.taken.at(rows.pool.at(call.inputs, position));
 }
 
-// A function input or capture, a closure build or a named function. A field of a run-time object is not fixed.
+// A slot known to the caller, a function input or capture, a closure build or a named function.
 export type FunctionSource = SlotId | OperationId | InstanceId;
 
 export function functionSource(
@@ -24,8 +24,9 @@ export function functionSource(
     rows: BodyRows,
     fillers: Fillers,
     value: Taken,
+    known: ((slot: SlotId) => boolean) | null,
 ): FunctionSource | null {
-    const source = functionOrigin(rows, fillers, value);
+    const source = functionOrigin(rows, fillers, value, known);
     if (source === null) {
         return null;
     }
