@@ -1,18 +1,21 @@
+import { emitClient } from "../support/boundary/frame.mjs";
+import { collect } from "../programs/applications/packages.mjs";
 import { runClient } from "../support/build.mjs";
 import assert from "node:assert/strict";
 import { sourceProject } from "../support/adapter.mjs";
 import * as api from "@tsonic/rust";
 
-export function emit(text, application = false, testBuild = false) {
-    const source = sourceProject(application, text);
+export function emit(text, application = false, testBuild = false, imports = []) {
+    const source = sourceProject(application, text, imports);
+    const options = api.createOptions();
+    collect(source, options);
     const checked = api.checkSource(source);
     assert.ok(checked.program, JSON.stringify(checked.diagnostics));
-    const options = api.createOptions();
     options.test = testBuild;
     if (!application) {
         api.programEntries(checked.program).forEach((_, index) => api.selectEntry(options, index));
     }
-    return api.emitRust(checked.program, options);
+    return emitClient(checked.program, options);
 }
 
 export function checkClient(project, body) {
@@ -28,4 +31,8 @@ fn main() {
     }).unwrap();
 }`,
     );
+}
+
+export function emitText(text, application = false, testBuild = false) {
+    return emit(text, application, testBuild, ["common:text"]);
 }

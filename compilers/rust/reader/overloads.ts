@@ -9,16 +9,13 @@ function sendOnce(input: Form): boolean {
 
 function effects(item: mut<Item>, input: Form, position: uint32, subject: string, escapes: boolean): void {
     const conversion = input.conversion;
-    if (conversion === "job" || conversion === "fresh" || input.lock === "Guard") {
+    if (conversion === "job" || conversion === "fresh") {
         if (subject !== "input" || position !== 0 || escapes) {
             item.reason = "a bounded input must be the first parameter and cannot escape in the result";
         } else if (conversion === "job" && (!item.link.receiver || item.link.conversions[0] !== "&")) {
             item.reason = "a bounded job needs a shared receiver";
         } else if (conversion === "fresh" && item.link.immediate === "none") {
             item.reason = "a fresh call needs a failure result";
-        } else if (input.lock === "Guard") {
-            item.facts.push(new Fact(subject, position, "guard", "exclusive", ""));
-            item.facts.push(new Fact(subject, position, "escapes", "no", ""));
         } else {
             item.facts.push(new Fact(subject, position, "region", conversion === "job" ? "receiver" : "fresh", ""));
         }
@@ -262,7 +259,7 @@ function promoted(item: mut<Item>, address: boolean): string {
 
 function boundedResult(item: mut<Item>, result: Form): boolean {
     for (const fact of item.facts) {
-        if (fact.name !== "region" && fact.name !== "guard") {
+        if (fact.name !== "region") {
             continue;
         }
         const count: uint32 = item.link.receiver ? 2 : 1;

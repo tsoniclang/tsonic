@@ -120,7 +120,7 @@ export function entryPoint(tree: mut<Tree>, forms: Forms, entry: Entry, alias: s
     }
     let linked = zeros(signature.inputs.count);
     const contract = callerLoan(forms.program, forms.layout, signature, instance.form.waits || instance.form.yields);
-    let wrap = contract || starts || mode !== "value" || release !== 0;
+    let wrap = contract || waits || mode !== "value" || release !== 0;
     if ((loan || optional) && origins.count() === 0) {
         return internal("the public result origin", site);
     }
@@ -168,7 +168,8 @@ export function entryPoint(tree: mut<Tree>, forms: Forms, entry: Entry, alias: s
         }
         inputs.append(tree.types.add(exposed));
     }
-    if (bodyExecutor(selection, body)) {
+    const caller = bodyExecutor(selection, body);
+    if (caller) {
         const executor = executorReference(tree, forms.layout);
         if (executor === null) {
             return internal("public executor type", site);
@@ -185,6 +186,7 @@ export function entryPoint(tree: mut<Tree>, forms: Forms, entry: Entry, alias: s
         signature.content.mutable(),
         !instance.form.yields && !waits && selection.failures.body(body),
         gate,
+        caller,
     );
     return new Export(item.scope(), item.name, alias, run, boundary);
 }

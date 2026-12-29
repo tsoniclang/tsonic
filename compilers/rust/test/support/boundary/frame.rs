@@ -1,0 +1,126 @@
+use std::cell::RefCell;
+use std::collections::BTreeMap;
+use std::future::poll_fn;
+use std::pin::pin;
+use std::rc::Rc;
+use std::sync::{Mutex, atomic::{AtomicI32, Ordering}};
+use std::task::{Poll, Waker};
+use tsonic_runtime::Failure;
+
+#[derive(Clone, Default)]
+pub struct Executor;
+
+impl Executor {
+    pub fn enter(&self, job: impl FnOnce(&Self) -> Result<(), Failure>) -> Result<(), Failure> {
+        job(self)
+    }
+}
+
+struct Frame {
+    poll: Box<dyn Fn() -> Result<i32, Failure>>,
+    end: Box<dyn Fn() -> Result<(), Failure>>,
+}
+
+thread_local! {
+    static FRAMES: RefCell<BTreeMap<i32, Rc<Frame>>> = const { RefCell::new(BTreeMap::new()) };
+}
+
+// Only the ticket and the client's waker can cross threads. A live ticket
+// without a waker is ready. Never hold either registry across a callback.
+static SIGNALS: Mutex<BTreeMap<i32, Option<Waker>>> = Mutex::new(BTreeMap::new());
+static NEXT: AtomicI32 = AtomicI32::new(1);
+
+pub fn register(
+    poll: impl Fn() -> Result<i32, Failure> + 'static,
+    end: impl Fn() -> Result<(), Failure> + 'static,
+    _independent: bool,
+) -> Result<i32, Failure> {
+    let ticket = NEXT.fetch_add(1, Ordering::Relaxed);
+    assert!(ticket > 0);
+    let frame = Rc::new(Frame { poll: Box::new(poll), end: Box::new(end) });
+    FRAMES.with_borrow_mut(|items| items.insert(ticket, frame));
+    SIGNALS.lock().unwrap().insert(ticket, None);
+    Ok(ticket)
+}
+
+pub fn wake(ticket: i32) {
+    let owner = SIGNALS.lock().unwrap().get_mut(&ticket).and_then(Option::take);
+    if let Some(waker) = owner {
+        waker.wake();
+    }
+}
+
+pub fn stop(ticket: i32, _: &Executor) -> Result<(), Failure> { retire_ticket(ticket) }
+
+fn retire_ticket(ticket: i32) -> Result<(), Failure> {
+    if let Some(frame) = FRAMES.with_borrow_mut(|items| items.remove(&ticket)) {
+        SIGNALS.lock().unwrap().remove(&ticket);
+        (frame.end)()?;
+    }
+    Ok(())
+}
+
+fn resume(owner: &Waker) -> Result<(), Failure> {
+    let tickets = FRAMES.with_borrow(|items| items.keys().copied().collect::<Vec<_>>());
+    for ticket in tickets {
+        let ready = {
+            let mut signals = SIGNALS.lock().unwrap();
+            let Some(signal) = signals.get_mut(&ticket) else { continue };
+            signal.replace(owner.clone()).is_none()
+        };
+        if !ready {
+            continue;
+        }
+        let frame = FRAMES.with_borrow(|items| items[&ticket].clone());
+        match (frame.poll)() {
+            Ok(1) => retire_ticket(ticket)?,
+            Ok(0) => {} // local wait
+            Ok(-1) => {} // a foreign wake can arrive before this poll returns
+            Ok(other) => panic!("invalid poll status {other}"),
+            Err(error) => {
+                retire_ticket(ticket)?;
+                return Err(error);
+            }
+        }
+    }
+    Ok(())
+}
+
+fn retire(mut error: Failure) -> Failure {
+    while let Some(ticket) = FRAMES.with_borrow(|items| items.keys().next().copied()) {
+        if let Err(last) = retire_ticket(ticket) {
+            error = last;
+        }
+    }
+    error
+}
+
+pub async fn drive<T>(entry: impl Future<Output = Result<T, Failure>>) -> Result<T, Failure> {
+    let mut entry = pin!(entry);
+    let mut result = None;
+    poll_fn(|cx| {
+        if result.is_none() {
+            match entry.as_mut().poll(cx) {
+                Poll::Ready(Ok(value)) => result = Some(value),
+                Poll::Ready(Err(error)) => return Poll::Ready(Err(retire(error))),
+                Poll::Pending => {}
+            }
+        }
+        if let Err(error) = resume(cx.waker()) {
+            return Poll::Ready(Err(retire(error)));
+        }
+        FRAMES.with_borrow(|items| {
+            if items.is_empty() {
+                if let Some(value) = result.take() {
+                    return Poll::Ready(Ok(value));
+                }
+            } else {
+                let signals = SIGNALS.lock().unwrap();
+                if items.keys().any(|id| signals[id].is_none()) {
+                    cx.waker().wake_by_ref();
+                }
+            }
+            Poll::Pending
+        })
+    }).await
+}

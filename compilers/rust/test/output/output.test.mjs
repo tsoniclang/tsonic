@@ -1,3 +1,4 @@
+import { emitText } from "./source.mjs";
 import { readFileSync } from "node:fs";
 import assert from "node:assert/strict";
 import test from "node:test";
@@ -312,7 +313,7 @@ test("one split supplies two slice variables", () => {
 });
 
 test("positions are retained and text slicing passes the source location", () => {
-    const { project, diagnostic } = emit(`
+    const { project, diagnostic } = emitText(`
         export function tail(value: string): string {
             const found = value.find("😀");
             if (found === null) return "";
@@ -570,7 +571,7 @@ test("a recursive optional field uses stable arm storage and iterative release",
 });
 
 test("position equality checks that both texts are equal", () => {
-    const { project, diagnostic } = emit(`
+    const { project, diagnostic } = emitText(`
         export function atStart(a: string, b: string): boolean { return a.start === b.start; }
     `);
     assert.equal(diagnostic, null);

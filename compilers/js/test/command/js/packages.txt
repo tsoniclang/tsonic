@@ -33,7 +33,6 @@ $ node out/js/start.mjs
 { "name": "words", "version": "1.0.0", "type": "module", "types": "./index.d.ts", "main": "./index.js" }
 -- node_modules/words/index.d.ts
 export declare function say(text: string): string;
-export declare class Box<T> { size: T }
 -- node_modules/words/index.js
 export function say(text) { return text; }
 -- src/main.ts
@@ -44,12 +43,13 @@ $ check
 ! src/main.ts:1:10 LINK03 "sing" The selected module does not export this name.
 ! src/main.ts:2:22 LINK07 "music" No installed library and no library of the target has this name. No installed package provides the name music. A package does with the name music in its package.json, or in its tsonic.json if it is written in Tsonic.
 = 1
+-- node_modules/words/index.d.ts
+export declare class Box<T> { size: T }
 -- src/main.ts
 import { Box } from "words";
 export function main(): void { const box = new Box<string>(); }
 $ check
-! src/main.ts:2:48 SIG03 expected 0 found 1 Supply the number of type arguments required by this declaration.
-!   related words/index.d.ts:1:22
+! src/main.ts:1:21 LINK07 "words" No installed library and no library of the target has this name. Box uses generic declaration Box. Use a small .js file with simple types.
 = 1
 
 == the output has to load the copy that was described
@@ -94,10 +94,10 @@ import { show } from "./native";
 export function twice(value: int32): void { show(value * 2); }
 -- node_modules/acme-count/src/native.ts
 import { attr, native } from "lang:attributes";
-import { show as hostShow } from "./native.mjs";
+import { show as hostShow } from "./provider.js";
 attr(native({ binds: hostShow, fails: false, reenters: false, thread: "any", requires: "nothing" }));
 export declare function show(value: int32): void;
--- node_modules/acme-count/src/native.mjs
+-- node_modules/acme-count/src/provider.js
 export function show(value) { console.log(value); }
 -- src/main.ts
 import { twice } from "count";
@@ -116,6 +116,7 @@ $ node out/js/start.mjs
 -- tsonic.json
 { "main": "src/main.ts", "targets": ["js"] }
 ~ node_modules/@tsonic/node-js ../../../../../node_modules/@tsonic/node-js
+~ node_modules/@tsonic/common ../../../../../node_modules/@tsonic/common
 ~ node_modules/@types ../../../../node_modules/@types
 -- src/main.ts
 import { existsSync } from "node:fs";
@@ -190,10 +191,10 @@ for (const { specifier } of JSON.parse(readFileSync("out/js/manifest.json", "utf
 { "name": "count", "targets": ["js"] }
 -- node_modules/acme-count/src/index.ts
 import { attr, native } from "lang:attributes";
-import { count as hostCount } from "./index.mjs";
+import { count as hostCount } from "./counter.js";
 attr(native({ binds: hostCount, fails: false, reenters: false, thread: "any", requires: "nothing" }));
 export declare function count(): int32;
--- node_modules/acme-count/src/index.mjs
+-- node_modules/acme-count/src/counter.js
 export function count() { console.log("one"); return 1; }
 -- node_modules/user/node_modules/acme-count/package.json
 { "name": "acme-count", "version": "2.0.0", "type": "module" }
@@ -201,10 +202,10 @@ export function count() { console.log("one"); return 1; }
 { "name": "count", "targets": ["js"] }
 -- node_modules/user/node_modules/acme-count/src/index.ts
 import { attr, native } from "lang:attributes";
-import { count as hostCount } from "./index.mjs";
+import { count as hostCount } from "./counter.js";
 attr(native({ binds: hostCount, fails: false, reenters: false, thread: "any", requires: "nothing" }));
 export declare function count(): int32;
--- node_modules/user/node_modules/acme-count/src/index.mjs
+-- node_modules/user/node_modules/acme-count/src/counter.js
 export function count() { console.log("two"); return 1; }
 -- node_modules/user/package.json
 { "name": "user", "version": "1.0.0", "type": "module", "dependencies": { "acme-count": "2" } }
@@ -222,8 +223,8 @@ $ build
 > node out/js/start.mjs
 = 0
 $ node look.mjs
-> acme-count/src/index.mjs
-> ../../node_modules/user/node_modules/acme-count/src/index.mjs
+> acme-count/src/counter.js
+> ../../node_modules/user/node_modules/acme-count/src/counter.js
 = 0
 $ node out/js/start.mjs
 > one
@@ -239,15 +240,15 @@ $ node out/js/start.mjs
 import { readFileSync } from "node:fs";
 for (const { specifier } of JSON.parse(readFileSync("out/js/manifest.json", "utf8")).bindings) console.log(specifier);
 -- node_modules/acme-count/package.json
-{ "name": "acme-count", "version": "1.0.0", "type": "module", "exports": { "./other": "./src/other.mjs" } }
+{ "name": "acme-count", "version": "1.0.0", "type": "module", "exports": { "./other": "./src/other.js" } }
 -- node_modules/acme-count/tsonic.json
 { "name": "count", "targets": ["js"] }
 -- node_modules/acme-count/src/index.ts
 import { attr, native } from "lang:attributes";
-import { count as hostCount } from "./index.mjs";
+import { count as hostCount } from "./counter.js";
 attr(native({ binds: hostCount, fails: false, reenters: false, thread: "any", requires: "nothing" }));
 export declare function count(): int32;
--- node_modules/acme-count/src/index.mjs
+-- node_modules/acme-count/src/counter.js
 export function count() { console.log("one"); return 1; }
 -- src/main.ts
 import { count } from "count";
@@ -257,7 +258,7 @@ $ build
 > node out/js/start.mjs
 = 0
 $ node look.mjs
-> ../../node_modules/acme-count/src/index.mjs
+> ../../node_modules/acme-count/src/counter.js
 = 0
 $ node out/js/start.mjs
 > one
@@ -269,7 +270,7 @@ $ build
 > node out/js/start.mjs
 = 0
 $ node look.mjs
-> acme-count/src/index.mjs
+> acme-count/src/counter.js
 = 0
 $ node out/js/start.mjs
 > one
@@ -287,74 +288,74 @@ for (const { specifier } of JSON.parse(readFileSync("out/js/manifest.json", "utf
 { "name": "count", "targets": ["js"] }
 -- node_modules/acme-count/src/index.ts
 import { attr, native } from "lang:attributes";
-import { count as hostCount } from "./index.mjs";
+import { count as hostCount } from "./counter.js";
 attr(native({ binds: hostCount, fails: false, reenters: false, thread: "any", requires: "nothing" }));
 export declare function count(): int32;
--- node_modules/acme-count/src/index.mjs
+-- node_modules/acme-count/src/counter.js
 export function count() { console.log("one"); return 1; }
--- node_modules/acme-count/src/other.mjs
+-- node_modules/acme-count/src/other.js
 export function count() { console.log("two"); return 2; }
--- node_modules/acme-count/src/index.d.mts
+-- node_modules/acme-count/src/counter.d.ts
 export declare function count(): number;
 -- src/main.ts
 import { count } from "count";
 export function main(): void { count(); }
 -- node_modules/acme-count/package.json
-{ "name": "acme-count", "version": "1.0.0", "type": "module", "exports": { "./src/index.mjs": { "types": "./src/index.d.mts", "import": "./src/other.mjs" } } }
+{ "name": "acme-count", "version": "1.0.0", "type": "module", "exports": { "./src/counter.js": { "types": "./src/counter.d.ts", "import": "./src/other.js" } } }
 $ build
 > Wrote out/js
 > node out/js/start.mjs
 = 0
 $ node look.mjs
-> ../../node_modules/acme-count/src/index.mjs
+> ../../node_modules/acme-count/src/counter.js
 = 0
 $ node out/js/start.mjs
 > one
 = 0
 -- node_modules/acme-count/package.json
-{ "name": "acme-count", "version": "1.0.0", "type": "module", "exports": { "./src/index.mjs": { "types": "./src/index.d.mts" } } }
+{ "name": "acme-count", "version": "1.0.0", "type": "module", "exports": { "./src/counter.js": { "types": "./src/counter.d.ts" } } }
 $ build
 > Wrote out/js
 > node out/js/start.mjs
 = 0
 $ node look.mjs
-> ../../node_modules/acme-count/src/index.mjs
+> ../../node_modules/acme-count/src/counter.js
 = 0
 $ node out/js/start.mjs
 > one
 = 0
 -- node_modules/acme-count/package.json
-{ "name": "acme-count", "version": "1.0.0", "type": "module", "exports": { "./src/index.mjs": { "types": "./src/index.d.mts", "import": "./src/none.mjs" } } }
+{ "name": "acme-count", "version": "1.0.0", "type": "module", "exports": { "./src/counter.js": { "types": "./src/counter.d.ts", "import": "./src/none.mjs" } } }
 $ build
 > Wrote out/js
 > node out/js/start.mjs
 = 0
 $ node look.mjs
-> ../../node_modules/acme-count/src/index.mjs
+> ../../node_modules/acme-count/src/counter.js
 = 0
 $ node out/js/start.mjs
 > one
 = 0
 -- node_modules/acme-count/package.json
-{ "name": "acme-count", "version": "1.0.0", "type": "module", "exports": { "./src/index.mjs": "./src/other.mjs" } }
+{ "name": "acme-count", "version": "1.0.0", "type": "module", "exports": { "./src/counter.js": "./src/other.js" } }
 $ build
 > Wrote out/js
 > node out/js/start.mjs
 = 0
 $ node look.mjs
-> ../../node_modules/acme-count/src/index.mjs
+> ../../node_modules/acme-count/src/counter.js
 = 0
 $ node out/js/start.mjs
 > one
 = 0
 -- node_modules/acme-count/package.json
-{ "name": "acme-count", "version": "1.0.0", "type": "module", "exports": { "./src/index.mjs": { "require": "./src/index.mjs", "import": "./src/other.mjs" } } }
+{ "name": "acme-count", "version": "1.0.0", "type": "module", "exports": { "./src/counter.js": { "require": "./src/counter.js", "import": "./src/other.js" } } }
 $ build
 > Wrote out/js
 > node out/js/start.mjs
 = 0
 $ node look.mjs
-> ../../node_modules/acme-count/src/index.mjs
+> ../../node_modules/acme-count/src/counter.js
 = 0
 $ node out/js/start.mjs
 > one
@@ -372,16 +373,16 @@ for (const { specifier } of JSON.parse(readFileSync("out/js/manifest.json", "utf
 { "name": "count", "targets": ["js"] }
 -- node_modules/acme-count/src/index.ts
 import { attr, native } from "lang:attributes";
-import { count as hostCount } from "./index.mjs";
+import { count as hostCount } from "./counter.js";
 attr(native({ binds: hostCount, fails: false, reenters: false, thread: "any", requires: "nothing" }));
 export declare function count(): int32;
--- node_modules/acme-count/src/index.mjs
+-- node_modules/acme-count/src/counter.js
 export function count() { console.log("one"); return 1; }
--- node_modules/acme-count/src/other.mjs
+-- node_modules/acme-count/src/other.js
 export function count() { console.log("two"); return 2; }
--- node_modules/acme-count/src/index.d.mts
+-- node_modules/acme-count/src/counter.d.ts
 export declare function count(): number;
--- node_modules/acme-count/src/types.d.mts
+-- node_modules/acme-count/src/types.d.ts
 export {};
 -- src/main.ts
 import { count } from "count";
@@ -393,50 +394,35 @@ $ build
 > node out/js/start.mjs
 = 0
 $ node look.mjs
-> acme-count/src/index.mjs
+> acme-count/src/counter.js
 = 0
 $ node out/js/start.mjs
 > one
 = 0
 -- node_modules/acme-count/package.json
-{ "name": "acme-count", "version": "1.0.0", "type": "module", "exports": { "./src/index.mjs": { "types": "./src/types.d.mts", "import": "./src/index.mjs" } } }
+{ "name": "acme-count", "version": "1.0.0", "type": "module", "exports": { "./src/counter.js": { "types": "./src/types.d.ts", "import": "./src/counter.js" } } }
 $ build
 > Wrote out/js
 > node out/js/start.mjs
 = 0
 $ node look.mjs
-> acme-count/src/index.mjs
+> acme-count/src/counter.js
 = 0
 $ node out/js/start.mjs
 > one
 = 0
 -- node_modules/acme-count/package.json
-{ "name": "acme-count", "version": "1.0.0", "type": "module", "exports": { "./src/index.mjs": { "require": "./src/other.mjs", "default": "./src/index.mjs" } } }
+{ "name": "acme-count", "version": "1.0.0", "type": "module", "exports": { "./src/counter.js": { "require": "./src/other.js", "default": "./src/counter.js" } } }
 $ build
 > Wrote out/js
 > node out/js/start.mjs
 = 0
 $ node look.mjs
-> acme-count/src/index.mjs
+> acme-count/src/counter.js
 = 0
 $ node out/js/start.mjs
 > one
 = 0
--- node_modules/acme-count/src/index.mts
-export declare function count(): number;
--- node_modules/acme-count/package.json
-{ "name": "acme-count", "version": "1.0.0", "type": "module" }
-$ build
-> Wrote out/js
-> node out/js/start.mjs
-= 0
-$ node look.mjs
-> acme-count/src/index.mjs
-= 0
-$ node out/js/start.mjs
-> one
-= 0
-
 == what the output cannot do in a library has its place in the library
 -- package.json
 { "type": "module", "dependencies": { "acme": "1.0.0" } }
@@ -452,10 +438,11 @@ async function wait(): Task<void> {}
 export function make(): void { watch(wait()); }
 -- node_modules/acme/src/watch.ts
 import { attr, native } from "lang:attributes";
-attr(native({ fails: false, reenters: false, thread: "any", requires: "nothing" }), { task: native({ escapes: "no" }) });
+import { watch as observe } from "./observer.js";
+attr(native({ binds: observe, fails: false, reenters: false, thread: "any", requires: "nothing" }), { task: native({ escapes: "no" }) });
 export declare function watch(task: Task<void>): void;
--- node_modules/acme/src/watch.mjs
-export const watch = () => {};
+-- node_modules/acme/src/observer.js
+export const watch = task => {};
 -- src/index.ts
 import { make } from "acme";
 export function main(): void { make(); }

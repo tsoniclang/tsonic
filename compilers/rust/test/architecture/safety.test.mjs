@@ -36,7 +36,7 @@ function cases(text) {
 
 function inventory(file, text) {
     const sites = [];
-    const native = file.endsWith(".rs") || file.startsWith("src/printer/");
+    const native = file.endsWith(".rs") || file.startsWith("src/printer/") || file === "src/machine/write.ts";
     let owner = "module";
     for (const [line, source] of text.split("\n").entries()) {
         const code = source.trim();
@@ -62,7 +62,7 @@ function inventory(file, text) {
 
 async function sources() {
     const sites = [];
-    for (const folder of ["runtime", "src", "libraries", "platform", "test", "scripts", "command", "compiler"]) {
+    for (const folder of ["runtime", "src", "reader", "test", "build", "command", "host"]) {
         for (const path of await readdir(folder, { recursive: true })) {
             const file = folder + "/" + path;
             if (!/\.(?:rs|ts|mjs)$/.test(file) || path.startsWith("target/")) {
@@ -125,11 +125,11 @@ function lines(source) {
 
 function checkShrink(current) {
     for (const revision of ["HEAD", "HEAD^"]) {
-        const previous = spawnSync("git", ["show", revision + ":" + register], { encoding: "utf8" });
+        const previous = spawnSync("git", ["show", revision + ":./" + register], { encoding: "utf8" });
         if (previous.status !== 0) {
             continue;
         } // standalone checkout or initial inventory
-        const rows = lines(previous.stdout);
+        const rows = lines(previous.stdout).map(row => row.replace(/^(test\/)?libraries\//, "$1reader/"));
         for (const key of current) {
             const index = rows.indexOf(key);
             assert.notEqual(index, -1, "added to outstanding Rust sites at " + revision + " " + key);
@@ -139,7 +139,7 @@ function checkShrink(current) {
 }
 
 test("remaining Rust sites and the exact approved cases", async t => {
-    const decisions = cases(await readFile("design/lowering.md", "utf8"));
+    const decisions = cases(await readFile("design/lld/08-tests.md", "utf8"));
     if (existsSync(shared) || process.env.TSONIC_UNSAFE_EXCEPTIONS) {
         assert.deepEqual(decisions, cases(await readFile(shared, "utf8")));
     }

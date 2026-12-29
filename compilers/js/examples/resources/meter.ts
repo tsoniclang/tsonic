@@ -25,3 +25,5 @@ export function retain(source: Arc<Atomic<int32>>): Arc<Atomic<int32>> {
 }
 
 export function close(source: owned<Arc<Atomic<int32>>>): void {}
+
+export function closeWeak(source: owned<Weak<Atomic<int32>>>): void {}

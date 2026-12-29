@@ -1,3 +1,4 @@
+import { emitText } from "./source.mjs";
 import assert from "node:assert/strict";
 import test from "node:test";
 import * as api from "@tsonic/rust";
@@ -373,14 +374,14 @@ export function run(): Task<int32> { return apply(new Job()); }`);
 });
 
 test("a view can be inspected and consumed without returning the underlying loan", () => {
-    const { project, diagnostic } = emit(`
+    const { project, diagnostic } = emitText(`
 class View {
     text: borrow<string>;
     constructor(text: string) { this.text = text; }
 }
 export function make(text: string): origins<View, text> { return new View(text); }
-export function inspect(v: View): boolean { return v.text.isEmpty; }
-export function consume(v: owned<View>): boolean { return v.text.isEmpty; }`);
+export function inspect(v: View): boolean { return v.text.isEmpty(); }
+export function consume(v: owned<View>): boolean { return v.text.isEmpty(); }`);
     assert.equal(diagnostic, null);
     const root = project.files.find(file => file.path === "lib.rs").text;
     assert.match(root, /a0: &\s*tsonic_runtime::Borrowed<'_, /);
@@ -439,9 +440,9 @@ export function run(i: uint32): string { return words[i] ?? "empty"; }`);
 });
 
 test("a public multi-arm read union keeps the lifetime of the active address", () => {
-    const { project, diagnostic } = emit(`
+    const { project, diagnostic } = emitText(`
 export function inspect(value: string | int32): boolean {
-    if (is<string>(value)) return value.isEmpty;
+    if (is<string>(value)) return value.isEmpty();
     return value === 0;
 }`);
     assert.equal(diagnostic, null);
@@ -451,12 +452,12 @@ export function inspect(value: string | int32): boolean {
 });
 
 test("an owned array of views retains the provider when consumed", () => {
-    const { project, diagnostic } = emit(`
+    const { project, diagnostic } = emitText(`
 class View {
     text: borrow<string>;
     constructor(text: string) { this.text = text; }
 }
-export function inspect(values: owned<View[2]>): boolean { return values[0].text.isEmpty; }`);
+export function inspect(values: owned<View[2]>): boolean { return values[0].text.isEmpty(); }`);
     assert.equal(diagnostic, null);
     const root = project.files.find(file => file.path === "lib.rs").text;
     assert.match(root, /a0: tsonic_runtime::Borrowed<'_, \[crate::tsonic_types::View; 2\]>/);

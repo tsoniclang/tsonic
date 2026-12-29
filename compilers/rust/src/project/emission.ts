@@ -239,7 +239,7 @@ function describe(tree: Tree, program: Program, layout: Layout, entry: Entry, it
     const fails =
         boundary === null
             ? layout.selection.failures.body(layout.selection.bodies.instance(entry.instance))
-            : boundary.fails || boundary.gate.site !== null;
+            : boundary.fails || boundary.gate.waits;
     const waits = boundary !== null && boundary.gate.waits;
     let row = new RustExport(entry.name, program.module(entry.root).name, item.alias, fails, waits);
     row.task = !waits && program.types.kind(instance.signature.result).same(kindTask);
