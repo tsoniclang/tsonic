@@ -326,6 +326,11 @@ A Box of one static dyn FnOnce returning Result<(), Failure> owns
 a single local invocation. Resolve the canonical trait and failure
 type, the empty argument list and the object lifetime. A borrowed
 object, another bound or another result needs separate evidence.
+Share one predicate in reader/lifetimes between Loans and Forms.
+Check the defining paths of Box, FnOnce, Result and the runtime Failure.
+Require exactly one trait with no added binder, zero inputs and unit as
+the success value. At this owned Box only, the null object lifetime
+has the Rust static default. Also accept explicit static.
 Require a checked owned consuming input, no foreign or overlapping
 use and no inherited executor at the invocation or the end.
 
