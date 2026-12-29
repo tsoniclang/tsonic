@@ -829,3 +829,45 @@ single evaluation of the argument. Ordinary reads use `Value` on the
 descriptor at a selected `Deref`. A field destination ending at the
 field itself receives the descriptor. A destination through the loan
 writes the referent. Do not copy an aggregate to retain a reference.
+
+### Ordered activation, offers and close
+
+For a region whose ordered ends all have an unconditional
+`activeFrom` at `Enter` or after a statement, open each certified
+interval there. Group adjacent ends with the same activation. Close
+those blocks from inner to outer. Each finally emits only the range
+it protects in the supplied order. A move that can skip the action
+requires the individual entry, as do missing or conditional intervals.
+No ordering of point positions is involved.
+
+For a producer with unopened work, attach the supplied close block
+at initial entry before body work and outside protection of the
+started body. The iterator's `Interrupted` flag selects that branch.
+It executes the unopened ends once and exits with `yield break`.
+A started CLR iterator disposes inside the active native finalizers.
+In particular an inner source finally precedes the local end and
+then the end of the owned input. Preserve an unstarted plain iterator's
+lazy entry without a wrapper when it has no such work.
+
+### Split, staged parts and expression prefixes
+
+`Split.begin` with a possible failure tests the saved unsigned cut
+against the saved source extent, including the end. Use the checked
+fault site and projected failed path before installing either output.
+An explicit bounds policy still decides whether a check is needed.
+The two windows use the same operands after success. A destructure
+with a saved count may stage absent parts. Do not read outside the
+source. Use default storage on the absent arm. The named pattern check
+or default still executes at its original sequence position.
+
+Emit the completion's prefix in its own block. Only nonempty work
+requires an extra hold. A later interpolation prefix cannot precede
+an earlier effectful operand. Save earlier values before appending
+a competing prefix, keeping a single native expression otherwise.
+
+At a fallible direct call, use `CallSignature.content` and the native
+result convention to keep a location when a nonempty catch is needed.
+Initialize a local ref to storage in the consuming scope and rebind
+it by `ref` to the one successful invocation. The handler rethrows.
+No failing path observes the temporary and no copy replaces a returned
+mutable location. A call without residual work stays a direct expression.

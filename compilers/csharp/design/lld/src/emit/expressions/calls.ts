@@ -22,6 +22,6 @@ export function invoke(
 }
 
 /** [lld] Apply the invoke event's own failure entry. Only a nonempty unprotected cleanup needs a local catch and bare rethrow. Evaluate the result inside that protection, after handoff. */
-function protectedCall(frame: mut<Frame>, source: Source, event: Event, call: uint32): uint32 {
+function protectedCall(frame: mut<Frame>, source: Source, event: Event, call: uint32, reference: string): uint32 {
     design();
 }

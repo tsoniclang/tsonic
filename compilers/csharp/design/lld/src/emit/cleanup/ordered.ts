@@ -9,12 +9,12 @@ export function writeOrdered(frame: mut<Frame>, source: Source, entry: Entry, re
     design();
 }
 
-/** [lld] Emit the selected suffix under the current lexical finalizer. */
-export function suffix(frame: mut<Frame>, source: Source, region: Ordered, first: uint32): void {
+/** [lld] Emit the selected range [first, limit) under the current lexical finalizer. */
+export function suffix(frame: mut<Frame>, source: Source, region: Ordered, first: uint32, limit: uint32): void {
     design();
 }
 
-/** [lld] The certified interval begins on entry or after this completed statement. Otherwise retain the exact suffix on each departure. */
-export function protectedStart(region: Ordered): Enter | StatementRef | null {
+/** [lld] One certified interval per ordered end, indexed in end order. Return an empty list for dynamic work. */
+export function protectedStarts(region: Ordered): (Enter | StatementRef)[] {
     design();
 }
