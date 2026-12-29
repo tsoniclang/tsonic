@@ -17,8 +17,9 @@ import type { Frame } from "../frame/frame.js";
  * the old observation, right child, checked or wrapping compute, replacement
  * and install. For open arithmetic, text extension and an operator call bind
  * the selected location once and store the OpenScalar, Interpolate or Call
- * through it. A conditional store branches on the retained place and evaluates
- * the value only in the writing arm. Never advance exclusive activation or
+ * through it. A StoreCondition observes the one selected destination.
+ * Its decision owns Choose. Only the writing arm evaluates the value,
+ * replaces the old occupant and installs the new one. Never advance exclusive activation or
  * repeat a selector, its check or the old read.
  */
 export function assign(
