@@ -25,12 +25,30 @@ export function clockText(m: Moment): string {
 }
 
 function utc(time: int64, http: boolean): string {
-    if (!inRange(time)) throw new Error("ERR_OUT_OF_RANGE: Date is outside the supported range");
+    if (!inRange(time)) {
+        throw new Error("ERR_OUT_OF_RANGE: Date is outside the supported range");
+    }
     const m = momentOf(time);
-    if (http && (m.year < 0 || m.year > 9999)) throw new Error("ERR_OUT_OF_RANGE: HTTP year needs four digits");
-    return dayName(m) + ", " + padded(m.day, 2) + " " + monthName(m.month) + " " + yearText(m.year) +
-        " " + clockText(m) + " GMT";
+    if (http && (m.year < 0 || m.year > 9999)) {
+        throw new Error("ERR_OUT_OF_RANGE: HTTP year needs four digits");
+    }
+    return (
+        dayName(m) +
+        ", " +
+        padded(m.day, 2) +
+        " " +
+        monthName(m.month) +
+        " " +
+        yearText(m.year) +
+        " " +
+        clockText(m) +
+        " GMT"
+    );
 }
 
-export function httpDate(time: int64): string { return utc(time, true); }
-export function utcText(time: int64): string { return utc(time, false); }
+export function httpDate(time: int64): string {
+    return utc(time, true);
+}
+export function utcText(time: int64): string {
+    return utc(time, false);
+}

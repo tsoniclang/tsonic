@@ -50,7 +50,9 @@ class Entries {
     }
 
     expire(this: mut<Entries>, time: int64, retired: mut<Entry[]>): void {
-        if (this.lifetime === 0) return;
+        if (this.lifetime === 0) {
+            return;
+        }
         while (this.items.len() !== 0 && time - this.items[0].since >= this.lifetime) {
             retired.push(this.items.remove(0));
         }
@@ -60,28 +62,40 @@ class Entries {
         let index: uint32 = 0;
         while (index < this.items.len()) {
             const at = this.newest ? this.items.len() - 1 - index : index;
-            if (this.items[at].key === key) return this.items.remove(at);
+            if (this.items[at].key === key) {
+                return this.items.remove(at);
+            }
             index += 1;
         }
         return null;
     }
 
     admit(this: mut<Entries>, key: string, retired: mut<Entry[]>): boolean {
-        if (this.per === 0 || this.total === 0) return false;
+        if (this.per === 0 || this.total === 0) {
+            return false;
+        }
         let index = this.items.len();
         let count: uint32 = 0;
         while (index > 0) {
             index -= 1;
-            if (this.items[index].key !== key) continue;
+            if (this.items[index].key !== key) {
+                continue;
+            }
             count += 1;
             if (count === this.per) {
-                if (!this.evict) return false;
+                if (!this.evict) {
+                    return false;
+                }
                 retired.push(this.items.remove(index));
                 break;
             }
         }
-        if (this.items.len() < this.total) return true;
-        if (!this.evict) return false;
+        if (this.items.len() < this.total) {
+            return true;
+        }
+        if (!this.evict) {
+            return false;
+        }
         retired.push(this.items.remove(0));
         return true;
     }
@@ -91,7 +105,9 @@ type Owner = Rc<Mutex<Entries>>;
 
 function next(owner: Weak<Mutex<Entries>>): uint32 | null {
     const live = owner.upgrade();
-    if (live === null) return null;
+    if (live === null) {
+        return null;
+    }
     const time = now(false);
     let retired: Entry[] = [];
     let guard = live.value.lock();
@@ -107,7 +123,9 @@ function next(owner: Weak<Mutex<Entries>>): uint32 | null {
 function discard(owner: Owner, failed: boolean): void {
     let retired: Entry[] = [];
     let guard = owner.value.lock();
-    if (failed) guard.value.armed = false;
+    if (failed) {
+        guard.value.armed = false;
+    }
     retired = replace(guard.value.items, []);
 }
 
@@ -115,12 +133,16 @@ async function expire(owner: owned<Weak<Mutex<Entries>>>): Task<void> {
     try {
         while (true) {
             const delay = next(owner);
-            if (delay === null) return;
+            if (delay === null) {
+                return;
+            }
             await start(delay, false);
         }
     } catch (error) {
         const live = owner.upgrade();
-        if (live !== null) discard(live, true);
+        if (live !== null) {
+            discard(live, true);
+        }
         throw move(error);
     }
 }
@@ -149,37 +171,57 @@ export class Pool implements Clone {
             const time = now(false);
             let guard = this.owner.value.lock();
             guard.value.expire(time, retired);
-            if (!guard.value.admit(key, retired)) return;
+            if (!guard.value.admit(key, retired)) {
+                return;
+            }
             guard.value.items.push(new Entry(key, time, socket));
             stored = true;
             arm = guard.value.lifetime !== 0 && !guard.value.armed;
-            if (arm) guard.value.armed = true;
+            if (arm) {
+                guard.value.armed = true;
+            }
         } finally {
-            if (!stored) closeSocket(socket);
+            if (!stored) {
+                closeSocket(socket);
+            }
         }
-        if (arm) expire(this.owner.downgrade());
+        if (arm) {
+            expire(this.owner.downgrade());
+        }
     }
 
-    clear(): void { discard(this.owner, false); }
+    clear(): void {
+        discard(this.owner, false);
+    }
 
     reserve(active: uint32): void {
         let retired: Entry[] = [];
         let guard = this.owner.value.lock();
         const limit = guard.value.total;
         const free: uint32 = active >= limit ? 0 : limit - active;
-        while (guard.value.items.len() > free) retired.push(guard.value.items.remove(0));
+        while (guard.value.items.len() > free) {
+            retired.push(guard.value.items.remove(0));
+        }
     }
 }
 
-export function makeRoom(pool: Pool, active: uint32): void { pool.reserve(active); }
-export function clearIdle(pool: Pool): void { pool.clear(); }
+export function makeRoom(pool: Pool, active: uint32): void {
+    pool.reserve(active);
+}
+export function clearIdle(pool: Pool): void {
+    pool.clear();
+}
 
 export function checkout(pool: Pool, key: string): Connection | null {
     while (true) {
         let entry = pool.take(key);
-        if (entry === null) return null;
+        if (entry === null) {
+            return null;
+        }
         const socket = entry.socket;
-        if (socket === null || !socketIdle(socket)) continue;
+        if (socket === null || !socketIdle(socket)) {
+            continue;
+        }
         const connection = Connection.restore(socket);
         entry.socket = null;
         return move(connection);
@@ -188,12 +230,16 @@ export function checkout(pool: Pool, key: string): Connection | null {
 
 export function store(pool: Pool, key: string, connection: Connection): void {
     const socket = connection.detach();
-    if (socket !== null) pool.save(key, socket);
+    if (socket !== null) {
+        pool.save(key, socket);
+    }
 }
 
 class Fetch {
     readonly pool: Pool;
-    constructor() { this.pool = new Pool(8, 64, 4000, true, true); }
+    constructor() {
+        this.pool = new Pool(8, 64, 4000, true, true);
+    }
 }
 
 export function fetchPool(): Pool {

@@ -7,15 +7,19 @@ const create = [...span, "uint32", "uint32", ...span];
 const io = "bridge/io";
 export const endpointEntries = [
     ["fs", "open", create],
-    ["fs", "statFile", [...span, ...span]], ["fs", "syncFile", [...span, ...span]],
+    ["fs", "statFile", [...span, ...span]],
+    ["fs", "syncFile", [...span, ...span]],
     ["fs", "truncateOpen", [...span, "int64", ...span]],
     ["bridge/mode", "pathMode", [...span, "uint32", ...span]],
     ["bridge/mode", "endpointMode", [...span, "uint32", ...span]],
-    [io, "standard", ["int32", ...span]], [io, "close", [...span, ...span]],
-    [io, "acquire", [...span, ...span]], [io, "release", [...span, ...span]],
+    [io, "standard", ["int32", ...span]],
+    [io, "close", [...span, ...span]],
+    [io, "acquire", [...span, ...span]],
+    [io, "release", [...span, ...span]],
     [io, "descriptor", [...span, ...span]],
-    [io, "read", [...span, ...span, ...span, ...span]], [io, "write", [...span, ...span, ...span, ...span]],
-    [io, "waitReady", [...span, ...span, "int32", ...span]]
+    [io, "read", [...span, ...span, ...span, ...span]],
+    [io, "write", [...span, ...span, ...span, ...span]],
+    [io, "waitReady", [...span, ...span, "int32", ...span]],
 ];
 
 function text(path) {
@@ -95,7 +99,8 @@ function bytes(calls, port, claim) {
     assert.equal(calls.read(port, 16n, result, 6n, position, 12n, reply, 24n), 0);
     assert.equal(reply.readUInt32LE(4), 5);
     assert.deepEqual([...result], [...data, 88]);
-    const ports = Buffer.alloc(40), writing = Buffer.alloc(10);
+    const ports = Buffer.alloc(40),
+        writing = Buffer.alloc(10);
     ports.writeBigUInt64LE(2n);
     port.copy(ports, 8);
     port.copy(ports, 24);
@@ -109,7 +114,8 @@ function bytes(calls, port, claim) {
 }
 
 function files(calls, port, path) {
-    const reply = Buffer.alloc(24), stat = Buffer.alloc(64);
+    const reply = Buffer.alloc(24),
+        stat = Buffer.alloc(64);
     assert.equal(calls.endpointMode(port, 16n, 0o600, reply, 24n), 0);
     assert.equal(statSync(path).mode & 0o777, 0o600);
     assert.equal(calls.pathMode(...text(path), 0o640, reply, 24n), 0);
@@ -122,8 +128,9 @@ function files(calls, port, path) {
 }
 
 export function checkEndpoints(host, names, claim, path) {
-    const calls = Object.fromEntries(endpointEntries.map(([module, name]) =>
-        [name, host.functions[names.entry([...module.split("/"), name])]]));
+    const calls = Object.fromEntries(
+        endpointEntries.map(([module, name]) => [name, host.functions[names.entry([...module.split("/"), name])]]),
+    );
     const port = token(fresh(calls.open, claim, path));
     const reply = Buffer.alloc(24);
     try {

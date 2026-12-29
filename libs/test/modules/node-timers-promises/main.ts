@@ -9,8 +9,18 @@ export async function main(): Task<void> {
 
 function observe<T>(value: T): void {}
 
-function checkTimerOptionsFields(subject: TimerOptions): void { observe(subject.ref); }
-function checkTimerOptionsConstruction(): void { new TimerOptions(); }
-function checkSetImmediate(): void { setImmediate(); }
-function checkSetInterval(milliseconds: uint32): void { setInterval(milliseconds); }
-function checkSetTimeout(milliseconds: uint32): void { setTimeout(milliseconds); }
+function checkTimerOptionsFields(subject: TimerOptions): void {
+    observe(subject.ref);
+}
+function checkTimerOptionsConstruction(): void {
+    new TimerOptions();
+}
+function checkSetImmediate(): void {
+    setImmediate();
+}
+function checkSetInterval(milliseconds: uint32): void {
+    setInterval(milliseconds);
+}
+function checkSetTimeout(milliseconds: uint32): void {
+    setTimeout(milliseconds);
+}

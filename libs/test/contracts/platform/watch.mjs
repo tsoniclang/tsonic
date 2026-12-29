@@ -12,7 +12,7 @@ export const watchEntries = [
     ["bridge/transfer", "adoptParent", ["int32", "int32", ...span]],
     ["system/context", "adoptParent", ["int32", "int32", ...span]],
     ["bridge/watch", "watchNext", [...span, ...span]],
-    ["bridge/watch", "retireWatch", [...span, ...span]]
+    ["bridge/watch", "retireWatch", [...span, ...span]],
 ];
 
 function pending(poll, state, claim) {
@@ -51,12 +51,15 @@ function watch(entry, claim, path, descriptor) {
     const retire = entry("bridge/watch", "retireWatch");
     mkdirSync(path);
     const open = entry("bridge/watch", "watchOpen");
-    const bytes = Buffer.from(path), name = Buffer.from("folder");
-    const result = Buffer.alloc(24, 91), reply = Buffer.alloc(24);
+    const bytes = Buffer.from(path),
+        name = Buffer.from("folder");
+    const result = Buffer.alloc(24, 91),
+        reply = Buffer.alloc(24);
     const args = [bytes, BigInt(bytes.length), name, BigInt(name.length), 0, result];
     assert.equal(open(...args, 23n), 3);
     assert.equal(open(...args, 24n), 0);
-    const state = result.subarray(0, 16), readiness = Buffer.alloc(24);
+    const state = result.subarray(0, 16),
+        readiness = Buffer.alloc(24);
     try {
         const module = descriptor ? "bridge/transfer" : "bridge/watch";
         assert.equal(entry(module, "watchPort")(state, 16n, readiness, 24n), 0);
@@ -67,8 +70,11 @@ function watch(entry, claim, path, descriptor) {
             }
             change(poll, state, claim, path);
         } finally {
-            if (descriptor) closeSync(readiness.readInt32LE());
-            else assert.equal(entry("bridge/io", "close")(readiness, 16n, reply, 24n), 0);
+            if (descriptor) {
+                closeSync(readiness.readInt32LE());
+            } else {
+                assert.equal(entry("bridge/io", "close")(readiness, 16n, reply, 24n), 0);
+            }
         }
     } finally {
         assert.equal(retire(state, 16n, reply, 24n), 0);
@@ -85,7 +91,8 @@ export function checkWatch(host, names, claim, base) {
     watch(entry, claim, base + "-watch-number", true);
     const pair = Buffer.alloc(24);
     assert.equal(entry("bridge/rights", "channelPair")(pair, 24n), 0);
-    const left = pair.readInt32LE(), right = pair.readInt32LE(4);
+    const left = pair.readInt32LE(),
+        right = pair.readInt32LE(4);
     try {
         for (const module of ["system/context", "bridge/transfer"]) {
             const reply = Buffer.alloc(24, 11);
@@ -95,6 +102,10 @@ export function checkWatch(host, names, claim, base) {
             assert(fstatSync(left).isSocket());
         }
     } finally {
-        try { closeSync(left); } finally { closeSync(right); }
+        try {
+            closeSync(left);
+        } finally {
+            closeSync(right);
+        }
     }
 }

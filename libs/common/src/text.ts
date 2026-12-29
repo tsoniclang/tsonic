@@ -10,8 +10,16 @@ export { toBytes, fromBytes } from "./text/utf8";
 export { contains, startsWith, endsWith, find, findLast } from "./text/search";
 export { toUppercase, toLowercase } from "./text/letters";
 export {
-    parseInt8, parseInt16, parseInt32, parseInt64, parseInt128,
-    parseUint8, parseUint16, parseUint32, parseUint64, parseUint128
+    parseInt8,
+    parseInt16,
+    parseInt32,
+    parseInt64,
+    parseInt128,
+    parseUint8,
+    parseUint16,
+    parseUint32,
+    parseUint64,
+    parseUint128,
 } from "./numbers/integer";
 export { parseFloat16, parseBfloat16, parseFloat32, parseFloat64 } from "./numbers/parse";
 
@@ -23,10 +31,16 @@ export function split(this: string, pattern: RegExp): string[] {
     let pieces: string[] = [];
     let first = start(this);
     const last = end(this);
-    if (this === "" && pattern.test(this)) return move(pieces);
+    if (this === "" && pattern.test(this)) {
+        return move(pieces);
+    }
     for (const hit of pattern.findAll(this)) {
-        if (hit.start().compare(last) === 0) break;
-        if (hit.end().compare(first) === 0) continue;
+        if (hit.start().compare(last) === 0) {
+            break;
+        }
+        if (hit.end().compare(first) === 0) {
+            continue;
+        }
         pieces.push(slice(this, first, hit.start()));
         first = hit.end();
     }
@@ -42,11 +56,15 @@ function rewrite(text: string, pattern: RegExp, by: Replacement, all: boolean): 
     for (const hit of pattern.findAll(text)) {
         parts.push(slice(text, first, hit.start()));
         switch (by) {
-            case is<string>: parts.push(by);
-            default: parts.push(by(hit));
+            case is<string>:
+                parts.push(by);
+            default:
+                parts.push(by(hit));
         }
         first = hit.end();
-        if (!all) break;
+        if (!all) {
+            break;
+        }
     }
     parts.push(slice(text, first));
     return join(parts, "");

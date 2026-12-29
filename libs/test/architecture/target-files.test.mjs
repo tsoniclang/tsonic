@@ -20,8 +20,15 @@ function approval(path) {
 test("Only configured targets inside the multi-target package's sources require approval", () => {
     using folder = mkdtempDisposableSync(join(tmpdir(), "tsonic-target-"));
     const root = folder.path;
-    const files = ["src/dir/item.js.ts", "src/dir/item.ts", "src/item.csharp.ts",
-        "src/node_modules/x/item.js.ts", "src/.cache/item.rust.ts", "test/item.js.ts", "src/item.js.mjs"];
+    const files = [
+        "src/dir/item.js.ts",
+        "src/dir/item.ts",
+        "src/item.csharp.ts",
+        "src/node_modules/x/item.js.ts",
+        "src/.cache/item.rust.ts",
+        "test/item.js.ts",
+        "src/item.js.mjs",
+    ];
     library(root, { targets: ["js"] }, files);
     checkTargetFiles(root, []);
     library(root, { targets: ["js", "rust"] }, files);
@@ -38,16 +45,31 @@ test("Only configured targets inside the multi-target package's sources require 
 
 test("Object targets and a custom pattern select a nonempty path relative to source", () => {
     using folder = mkdtempDisposableSync(join(tmpdir(), "tsonic-target-"));
-    library(folder.path, {
-        source: "./code", targets: { rust: {}, mojo: {} }, files: "./{target}//{path}.impl",
-    }, ["src/rust/a.impl.ts", "code/rust/nested/a.impl.ts", "code/mojo/.impl.ts",
-        "code/js/a.impl.ts", "code/a.mojo.ts", "code/rust/aXimpl.ts"]);
+    library(
+        folder.path,
+        {
+            source: "./code",
+            targets: { rust: {}, mojo: {} },
+            files: "./{target}//{path}.impl",
+        },
+        [
+            "src/rust/a.impl.ts",
+            "code/rust/nested/a.impl.ts",
+            "code/mojo/.impl.ts",
+            "code/js/a.impl.ts",
+            "code/a.mojo.ts",
+            "code/rust/aXimpl.ts",
+        ],
+    );
     checkTargetFiles(folder.path, [approval("sample/code/rust/nested/a.impl.ts")]);
 });
 
 test("A package with sources at its root excludes the selected output folder", () => {
     using folder = mkdtempDisposableSync(join(tmpdir(), "tsonic-target-"));
-    library(folder.path, { source: "./", targets: { js: { output: "gen" }, rust: {} } },
-        ["gen/a.js.ts", "out/rust/b.rust.ts", "generated/a.js.ts"]);
+    library(folder.path, { source: "./", targets: { js: { output: "gen" }, rust: {} } }, [
+        "gen/a.js.ts",
+        "out/rust/b.rust.ts",
+        "generated/a.js.ts",
+    ]);
     checkTargetFiles(folder.path, [approval("sample/generated/a.js.ts")]);
 });

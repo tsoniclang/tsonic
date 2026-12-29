@@ -2,29 +2,49 @@ import { tags } from "./tags.mjs";
 import assert from "node:assert/strict";
 
 const span = ["buffer", "uint64"];
-const bool = "uint8", bits = "uint32", signed = "int32";
+const bool = "uint8",
+    bits = "uint32",
+    signed = "int32";
 const source = {
     "network/address": { scopeIndex: span },
     "bridge/address": { resolveHost: [...span, "uint16", signed, bool, signed], resolveService: span },
     "network/socket": {
-        open: [signed, bool], listen: [...span, signed], accept: span, finishConnect: span,
-        halfClose: span, bufferSize: [...span, bool]
+        open: [signed, bool],
+        listen: [...span, signed],
+        accept: span,
+        finishConnect: span,
+        halfClose: span,
+        bufferSize: [...span, bool],
     },
     "bridge/socket": {
-        bind: [...span, ...span], connect: [...span, ...span], datagramPeer: [...span, ...span],
-        name: [...span, bool], receive: [...span, ...span], send: [...span, ...span, ...span]
+        bind: [...span, ...span],
+        connect: [...span, ...span],
+        datagramPeer: [...span, ...span],
+        name: [...span, bool],
+        receive: [...span, ...span],
+        send: [...span, ...span, ...span],
     },
     "bridge/options": {
-        reuse: [...span, bool], ipv6Only: span, resetOnClose: span, noDelay: [...span, bool],
-        keepAlive: [...span, bool, bits], bufferSize: [...span, bool, bits], timeToLive: [...span, bool, bits],
-        broadcast: [...span, bool], multicastLoopback: [...span, bool], membership: [...span, ...span, ...span, bool]
-    }
+        reuse: [...span, bool],
+        ipv6Only: span,
+        resetOnClose: span,
+        noDelay: [...span, bool],
+        keepAlive: [...span, bool, bits],
+        bufferSize: [...span, bool, bits],
+        timeToLive: [...span, bool, bits],
+        broadcast: [...span, bool],
+        multicastLoopback: [...span, bool],
+        membership: [...span, ...span, ...span, bool],
+    },
 };
 
 export const networkEntries = Object.entries(source).flatMap(([module, rows]) =>
-    Object.entries(rows).map(([name, inputs]) => [module, name, [...inputs, ...span]]));
+    Object.entries(rows).map(([name, inputs]) => [module, name, [...inputs, ...span]]),
+);
 
-function range(buffer) { return [buffer, BigInt(buffer.length)]; }
+function range(buffer) {
+    return [buffer, BigInt(buffer.length)];
+}
 
 function address(port = 0, family = 4) {
     const name = Buffer.from("127.0.0.1");
@@ -59,13 +79,16 @@ function resolution(call) {
     assert(count > 0);
     const item = address(12345);
     assert.equal(list.length, 8 + count * item.length);
-    for (let i = 8; i < list.length; i += item.length) assert.deepEqual(list.subarray(i, i + item.length), item);
+    for (let i = 8; i < list.length; i += item.length) {
+        assert.deepEqual(list.subarray(i, i + item.length), item);
+    }
     const reverse = call("resolveService", range(item), 1);
     assert.equal(text(text(reverse)).length, 0);
 }
 
 function stream(call, open) {
-    const server = open(4, 0), client = open(4, 0);
+    const server = open(4, 0),
+        client = open(4, 0);
     call("reuse", [...range(server), 0]);
     call("bind", [...range(server), ...range(address())]);
     call("listen", [...range(server), 2]);
@@ -97,7 +120,8 @@ function stream(call, open) {
 }
 
 function ready(call, port) {
-    const ports = Buffer.alloc(24), flags = Buffer.alloc(9);
+    const ports = Buffer.alloc(24),
+        flags = Buffer.alloc(9);
     ports.writeBigUInt64LE(1n);
     port.copy(ports, 8);
     flags.writeBigUInt64LE(1n);
@@ -107,7 +131,8 @@ function ready(call, port) {
 }
 
 function datagrams(call, open) {
-    const server = open(4, 1), client = open(4, 1);
+    const server = open(4, 1),
+        client = open(4, 1);
     call("bind", [...range(server), ...range(address())]);
     call("bind", [...range(client), ...range(address())]);
     const local = call("name", [...range(server), 0], 1);
@@ -126,7 +151,9 @@ function datagrams(call, open) {
     const buffer = Buffer.alloc(5, 42);
     assert.deepEqual(call("receive", [...range(server), ...range(buffer)], 1), Buffer.from([response.none, 0, 0, 0]));
     for (const destination of [some, none]) {
-        if (destination === none) call("datagramPeer", [...range(client), ...range(some)]);
+        if (destination === none) {
+            call("datagramPeer", [...range(client), ...range(some)]);
+        }
         const sent = call("send", [...range(client), ...range(data), ...range(destination)]);
         assert.equal(sent[0], 1);
         ready(call, server);
@@ -172,9 +199,14 @@ export function checkNetwork(host, names, claim) {
     } finally {
         const failures = [];
         for (const port of ports.reverse()) {
-            try { call("close", range(port)); }
-            catch (error) { failures.push(error); }
+            try {
+                call("close", range(port));
+            } catch (error) {
+                failures.push(error);
+            }
         }
-        if (failures.length) throw new AggregateError(failures);
+        if (failures.length) {
+            throw new AggregateError(failures);
+        }
     }
 }

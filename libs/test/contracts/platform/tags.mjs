@@ -2,7 +2,9 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
 const path = process.env.TSONIC_TEST_GRAPH;
-if (!path) throw Error("Set TSONIC_TEST_GRAPH to the checked producer host-graph.json");
+if (!path) {
+    throw Error("Set TSONIC_TEST_GRAPH to the checked producer host-graph.json");
+}
 const graph = JSON.parse(readFileSync(path, "utf8"));
 const shapes = new Map(graph.shapes.map(row => [row.id, row]));
 
@@ -15,7 +17,9 @@ function alternatives(shape) {
 }
 
 function entry(module, name) {
-    const rows = graph.operations.filter(row => row.instance === "project" && row.module === module + ".ts" && row.name === name);
+    const rows = graph.operations.filter(
+        row => row.instance === "project" && row.module === module + ".ts" && row.name === name,
+    );
     assert.equal(rows.length, 1, module + "." + name);
     return rows[0];
 }
@@ -33,8 +37,12 @@ export function tags(module, name, input = null, field = null) {
     const part = input === null ? row.result : row.inputs[input];
     let shape = shapes.get(part.type);
     for (const key of field === null ? [] : [field].flat()) {
-        if (shape.family === "union") shape = shapes.get(shape.parts[alternatives(shape).some].type);
-        if (shape.family === "list") shape = shapes.get(shape.parts[0].type);
+        if (shape.family === "union") {
+            shape = shapes.get(shape.parts[alternatives(shape).some].type);
+        }
+        if (shape.family === "list") {
+            shape = shapes.get(shape.parts[0].type);
+        }
         shape = shapes.get(shape.parts.find(row => row.name === key).type);
     }
     return alternatives(shape);

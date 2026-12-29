@@ -7,14 +7,18 @@ export type { WatchRecord } from "./source";
 export class WatchState {
     readonly source: Watch;
 
-    constructor(source: owned<Watch>) { this.source = move(source); }
+    constructor(source: owned<Watch>) {
+        this.source = move(source);
+    }
 }
 
 export function watchOpen(path: string, name: string, recursive: boolean): WatchState {
     return new WatchState(register(path, name, recursive));
 }
 
-export function watchPort(state: WatchState): Endpoint { return state.source.port; }
+export function watchPort(state: WatchState): Endpoint {
+    return state.source.port;
+}
 
 export function watchDescriptor(state: WatchState): int32 {
     return duplicateDescriptor(state.source.port);

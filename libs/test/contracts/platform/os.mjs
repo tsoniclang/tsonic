@@ -8,10 +8,15 @@ const span = ["buffer", "uint64"];
 const query = "bridge/queries";
 export const osEntries = [
     ["os", "processors", span],
-    ["os", "accountDetails", ["uint32", ...span]], ["os", "networkSnapshot", span],
-    ["os", "kernelSnapshot", span], ["os", "priority", ["int32", ...span, ...span]],
-    ["os", "vmPages", span], ["os", "nativeCpus", span],
-    [query, "capacity", span], [query, "bootTime", span], [query, "load", span]
+    ["os", "accountDetails", ["uint32", ...span]],
+    ["os", "networkSnapshot", span],
+    ["os", "kernelSnapshot", span],
+    ["os", "priority", ["int32", ...span, ...span]],
+    ["os", "vmPages", span],
+    ["os", "nativeCpus", span],
+    [query, "capacity", span],
+    [query, "bootTime", span],
+    [query, "load", span],
 ];
 
 function account(call) {
@@ -21,7 +26,9 @@ function account(call) {
     assert.equal(data.word(), BigInt(user.gid));
     assert.equal(data.text(), user.homedir);
     assert.equal(data.tag(), user.shell === null ? shell.none : shell.some);
-    if (user.shell !== null) assert.equal(data.text(), user.shell);
+    if (user.shell !== null) {
+        assert.equal(data.text(), user.shell);
+    }
     assert.equal(data.word(), BigInt(user.uid));
     assert.equal(data.text(), user.username);
     data.finish();
@@ -32,7 +39,9 @@ function interfaces(call) {
     const host = networkInterfaces();
     const remaining = new Set();
     for (const [name, rows] of Object.entries(host)) {
-        for (const row of rows) remaining.add(name + "/" + row.address.split("%")[0]);
+        for (const row of rows) {
+            remaining.add(name + "/" + row.address.split("%")[0]);
+        }
     }
     const names = Array.from({ length: Number(data.word()) }, () => data.text());
     assert.equal(new Set(names).size, names.length);
@@ -40,21 +49,32 @@ function interfaces(call) {
     const scope = tags("os", "networkSnapshot", null, ["rows", "scope"]);
     assert(count > 0);
     for (let i = 0; i < count; i++) {
-        const address = data.text(), family = data.tag(), internal = data.byte();
-        const mac = data.text(), mask = data.text(), owner = names[data.tag()];
-        const present = data.tag(), index = data.tag();
+        const address = data.text(),
+            family = data.tag(),
+            internal = data.byte();
+        const mac = data.text(),
+            mask = data.text(),
+            owner = names[data.tag()];
+        const present = data.tag(),
+            index = data.tag();
         assert(owner);
         assert.equal(isIP(address), family);
         assert.equal(isIP(mask), family);
         assert.equal(present, family === 6 ? scope.some : scope.none);
-        if (family === 4) assert.equal(index, 0);
+        if (family === 4) {
+            assert.equal(index, 0);
+        }
         // getifaddrs also returns interfaces which Node omits when the link is down.
         const row = host[owner]?.find(item => item.address.split("%")[0] === address);
-        if (!row) continue;
+        if (!row) {
+            continue;
+        }
         remaining.delete(owner + "/" + address);
         assert.equal(row.family, "IPv" + family);
         assert.equal(mask, row.netmask);
-        if (mac) assert.equal(mac, row.mac);
+        if (mac) {
+            assert.equal(mac, row.mac);
+        }
         assert.equal(internal, Number(row.internal));
         assert.equal(index, row.scopeid ?? 0);
     }
@@ -63,11 +83,18 @@ function interfaces(call) {
 }
 
 function darwin(call) {
-    for (const [name, field] of [["capacity", "bytes"], ["bootTime", "epochMicros"], ["load", "fifteen"]]) {
+    for (const [name, field] of [
+        ["capacity", "bytes"],
+        ["bootTime", "epochMicros"],
+        ["load", "fifteen"],
+    ]) {
         const data = call(name, [], 0, 36);
         assert.equal(data.readUInt32LE(), recordTag(query, name, field));
-        if (name === "load") assert.equal(data.readBigInt64LE(28), 4294967296n);
-        else assert(data.readBigInt64LE(4) > 0n);
+        if (name === "load") {
+            assert.equal(data.readBigInt64LE(28), 4294967296n);
+        } else {
+            assert(data.readBigInt64LE(4) > 0n);
+        }
     }
     assert(call("vmPages", [], 0, 32).readBigInt64LE(24) > 0n);
     const cpus = read(call("nativeCpus", [], 1));
@@ -76,7 +103,9 @@ function darwin(call) {
     for (let i = 0; i < count; i++) {
         assert(cpus.text().length > 0);
         cpus.tag();
-        for (let j = 0; j < 5; j++) assert(cpus.real() >= 0);
+        for (let j = 0; j < 5; j++) {
+            assert(cpus.real() >= 0);
+        }
     }
     cpus.finish();
 }
@@ -101,8 +130,16 @@ export function checkOS(host, names, claim) {
     assert.equal(call("priority", [0, value, 8n]).readInt32LE(), getPriority());
     account(call);
     interfaces(call);
-    if (process.platform === "darwin") return darwin(call);
-    for (const [name, size] of [["capacity", 36], ["bootTime", 36], ["load", 36], ["vmPages", 32], ["nativeCpus", 24]]) {
+    if (process.platform === "darwin") {
+        return darwin(call);
+    }
+    for (const [name, size] of [
+        ["capacity", 36],
+        ["bootTime", 36],
+        ["load", 36],
+        ["vmPages", 32],
+        ["nativeCpus", 24],
+    ]) {
         assert.match(call(name, [], 2, size).toString(), /Darwin (system|VM|CPU) query required/);
     }
 }

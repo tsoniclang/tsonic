@@ -12,31 +12,53 @@ export const userinfoSet: int32 = 5;
 export const formSet: int32 = 6;
 
 function inQuery(c: uint32): boolean {
-    return c === 0x20 || c === 0x22 || c === 0x23 || c === 0x3C || c === 0x3E;
+    return c === 0x20 || c === 0x22 || c === 0x23 || c === 0x3c || c === 0x3e;
 }
 
 function inPath(c: uint32): boolean {
-    return inQuery(c) || c === 0x3F || c === 0x5E || c === 0x60 || c === 0x7B || c === 0x7D;
+    return inQuery(c) || c === 0x3f || c === 0x5e || c === 0x60 || c === 0x7b || c === 0x7d;
 }
 
 function inUserinfo(c: uint32): boolean {
-    return inPath(c) || c === 0x2F || c === 0x3A || c === 0x3B || c === 0x3D || c === 0x40
-        || (c >= 0x5B && c <= 0x5D) || c === 0x7C;
+    return (
+        inPath(c) ||
+        c === 0x2f ||
+        c === 0x3a ||
+        c === 0x3b ||
+        c === 0x3d ||
+        c === 0x40 ||
+        (c >= 0x5b && c <= 0x5d) ||
+        c === 0x7c
+    );
 }
 
 // The form set keeps only letters, digits and * - . _
 function inForm(c: uint32): boolean {
-    return inUserinfo(c) || (c >= 0x24 && c <= 0x29) || c === 0x2B || c === 0x2C || c === 0x7E || c === 0x21;
+    return inUserinfo(c) || (c >= 0x24 && c <= 0x29) || c === 0x2b || c === 0x2c || c === 0x7e || c === 0x21;
 }
 
 function isEncoded(c: uint32, set: int32): boolean {
-    if (c < 0x20 || c > 0x7E) return true;
-    if (set === controlSet) return false;
-    if (set === fragmentSet) return c === 0x20 || c === 0x22 || c === 0x3C || c === 0x3E || c === 0x60;
-    if (set === querySet) return inQuery(c);
-    if (set === specialQuerySet) return inQuery(c) || c === 0x27;
-    if (set === pathSet) return inPath(c);
-    if (set === userinfoSet) return inUserinfo(c);
+    if (c < 0x20 || c > 0x7e) {
+        return true;
+    }
+    if (set === controlSet) {
+        return false;
+    }
+    if (set === fragmentSet) {
+        return c === 0x20 || c === 0x22 || c === 0x3c || c === 0x3e || c === 0x60;
+    }
+    if (set === querySet) {
+        return inQuery(c);
+    }
+    if (set === specialQuerySet) {
+        return inQuery(c) || c === 0x27;
+    }
+    if (set === pathSet) {
+        return inPath(c);
+    }
+    if (set === userinfoSet) {
+        return inUserinfo(c);
+    }
     return inForm(c);
 }
 
@@ -48,18 +70,24 @@ export function addEncoded(out: mut<uint8[]>, c: uint32, set: int32): void {
     }
     let bytes: uint8[] = [];
     addUtf8(bytes, c);
-    for (const b of bytes) addEscape(out, b);
+    for (const b of bytes) {
+        addEscape(out, b);
+    }
 }
 
 export function textOfBytes(bytes: Slice<uint8>): string {
     const text = fromBytes(bytes);
-    if (text === null) throw new Error("ERR_INVALID_URL: Invalid URL");
+    if (text === null) {
+        throw new Error("ERR_INVALID_URL: Invalid URL");
+    }
     return text;
 }
 
 export function encodeText(text: string, set: int32): string {
     let out: uint8[] = [];
-    for (const c of text) addEncoded(out, c.code, set);
+    for (const c of text) {
+        addEncoded(out, c.code, set);
+    }
     return textOfBytes(out);
 }
 

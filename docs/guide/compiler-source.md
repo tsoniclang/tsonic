@@ -1,8 +1,8 @@
 # How the compiler uses Tsonic
 
-[Documentation](../README.md) / [Rebuilding](rebuild.md) / [Design](../../spec/current/HLD.md)
+[Documentation](../README.md) / [Rebuilding](rebuild.md) / [Design](../../compilers/shared/design/HLD.md)
 
-The compiler is a Tsonic program. The released compiler, version 0.2.0, checks and compiles it, so its source follows the ownership and type rules of that version. This page shows which features of the language the source uses, and for what. Section 2 of the [high-level design](../../spec/current/HLD.md) lists the folders, and the [low-level design](../../spec/current/lld/README.md) lists the files.
+The compiler is a Tsonic program. The released compiler, version 0.2.0, checks and compiles it, so its source follows the ownership and type rules of that version. This page shows which features of the language the source uses, and for what. Section 2 of the [high-level design](../../compilers/shared/design/HLD.md) lists the folders, and the [low-level design](../../compilers/shared/design/lld/README.md) lists the files.
 
 ## Stages
 
@@ -16,13 +16,13 @@ The compiler is a Tsonic program. The released compiler, version 0.2.0, checks a
 | Verify | `flow`, `verify` | the ownership rules hold, and each release has its place |
 | Close | `instances`, `evaluate`, `program` | functions with their type arguments, and constants |
 
-`project` takes the input and runs the stages. `public` gives the result to a caller in JavaScript. A backend asks the shared compiler for a [selection](../../spec/current/lld/24-native-targets.md#2-selection) from the checked program.
+`project` takes the input and runs the stages. `public` gives the result to a caller in JavaScript. A backend asks the shared compiler for a [selection](../../compilers/shared/design/lld/24-native-targets.md#2-selection) from the checked program.
 
 A file imports only from its own folder and from the folders before it in the list of the design. `test/architecture` checks this. The rules are in `rules.ts` there, and a backend checks its own folders with them.
 
 ## An id knows its table
 
-All rows are in tables, and a row refers to another one by its position. The type of the row is part of the type of the id. Here is [`Id`](../../src/base/identity/id.ts) as used by the compiler. The compiler calls its internal type for automatic copying `ImplicitlyCopyable`. In a Tsonic program, import `Copy` from `lang:capabilities`.
+All rows are in tables, and a row refers to another one by its position. The type of the row is part of the type of the id. Here is [`Id`](../../compilers/shared/src/base/identity/id.ts) as used by the compiler. The compiler calls its internal type for automatic copying `ImplicitlyCopyable`. In a Tsonic program, import `Copy` from `lang:capabilities`.
 
 ```ts
 import type { ImplicitlyCopyable, uint32 } from "../../platform/core.js";
@@ -39,7 +39,7 @@ export class Id<Row> implements ImplicitlyCopyable {
 
 `Id<Slot>` and `Id<Place>` hold the same number and are different types, so the position of a slot cannot be used in the table of places. The type argument has no field and costs nothing in the output.
 
-[`Arena`](../../src/base/identity/arena.ts) gives a new id to each row that it stores. [`Table`](../../src/base/identity/table.ts) holds further facts about rows of an arena. Its `at` lends the value. Its `exchange` installs a new value and returns the old one.
+[`Arena`](../../compilers/shared/src/base/identity/arena.ts) gives a new id to each row that it stores. [`Table`](../../compilers/shared/src/base/identity/table.ts) holds further facts about rows of an arena. Its `at` lends the value. Its `exchange` installs a new value and returns the old one.
 
 ```ts
 export class Table<Key, Value> {
@@ -70,13 +70,13 @@ export class Table<Key, Value> {
 
 ## A union for each kind of row
 
-The [operations of a body](../../src/core/operations/operation.ts) form a union of classes in six groups.
+The [operations of a body](../../compilers/shared/src/core/operations/operation.ts) form a union of classes in six groups.
 
 ```ts
 export type Operation = Transfer | Compute | Build | Parts | Call | Control;
 ```
 
-`is<T>` selects a class. The [body walk](../../src/core/bodies/walk.ts) handles each control operation that affects the walk and passes the rest to `ordinary`.
+`is<T>` selects a class. The [body walk](../../compilers/shared/src/core/bodies/walk.ts) handles each control operation that affects the walk and passes the rest to `ordinary`.
 
 ```ts
 export function control(operation: Operation): Scope | Choose | Loop | Protect | Leave | Advance | Sequential {
@@ -92,11 +92,11 @@ export function control(operation: Operation): Scope | Choose | Loop | Protect |
 
 The parameter of `ordinary` excludes all six cases. For example, omitting the `Advance` check would leave a possible end block unhandled. The call to `ordinary` would fail to type check.
 
-A set of names without data is a class with a label and one constant for each name, for example `localSlot`, `temporarySlot` and `resultSlot` in [`SlotUse`](../../src/core/storage/slot.ts). `same` compares the labels.
+A set of names without data is a class with a label and one constant for each name, for example `localSlot`, `temporarySlot` and `resultSlot` in [`SlotUse`](../../compilers/shared/src/core/storage/slot.ts). `same` compares the labels.
 
 ## Absence is a value
 
-A function that may find nothing returns a type with `null`, and the caller has to test it. [`Facts.get`](../../src/flow/facts.ts) can return a fact at position zero. The comparison in `sameFact` treats two missing facts as equal and compares positions only when both facts are present.
+A function that may find nothing returns a type with `null`, and the caller has to test it. [`Facts.get`](../../compilers/shared/src/flow/facts.ts) can return a fact at position zero. The comparison in `sameFact` treats two missing facts as equal and compares positions only when both facts are present.
 
 ```ts
 export function sameFact<V>(left: Id<V> | null, right: Id<V> | null): boolean {
@@ -107,22 +107,22 @@ export function sameFact<V>(left: Id<V> | null, right: Id<V> | null): boolean {
 
 ## One walk, several rules
 
-Typing and verification ask what holds at a point of a body. [`Facts<K, V>`](../../src/flow/facts.ts) stores this for keys of any type. It writes each change to a log. To check the second arm of a branch it goes back to the state before the first one with `undo(mark)`, and it does not copy the state.
+Typing and verification ask what holds at a point of a body. [`Facts<K, V>`](../../compilers/shared/src/flow/facts.ts) stores this for keys of any type. It writes each change to a log. To check the second arm of a branch it goes back to the state before the first one with `undo(mark)`, and it does not copy the state.
 
-[`Forward<K, V>`](../../src/verify/checks/forward.ts) walks over a body in the order in which it runs, with its branches, loops, handlers and finalizers. What an operation does to the facts is decided by an implementation of the interface [`Rule<K, V>`](../../src/verify/effects/rule.ts):
+[`Forward<K, V>`](../../compilers/shared/src/verify/checks/forward.ts) walks over a body in the order in which it runs, with its branches, loops, handlers and finalizers. What an operation does to the facts is decided by an implementation of the interface [`Rule<K, V>`](../../compilers/shared/src/verify/effects/rule.ts):
 
 | Rule | Facts |
 | --- | --- |
-| [`Ownership`](../../src/verify/checks/ownership.ts) | which places hold a value, and what each exit has to release |
-| [`Loans`](../../src/verify/checks/loans.ts) | which loans each slot holds, and which of them are broken |
-| [`Suspension`](../../src/verify/releases/suspension.ts) | which values live across an `await` or a `yield` |
-| [`Calls`](../../src/verify/checks/scan.ts) | which failures can leave the function |
+| [`Ownership`](../../compilers/shared/src/verify/checks/ownership.ts) | which places hold a value, and what each exit has to release |
+| [`Loans`](../../compilers/shared/src/verify/checks/loans.ts) | which loans each slot holds, and which of them are broken |
+| [`Suspension`](../../compilers/shared/src/verify/releases/suspension.ts) | which values live across an `await` or a `yield` |
+| [`Calls`](../../compilers/shared/src/verify/checks/scan.ts) | which failures can leave the function |
 
 A rule does not look for the next operation, and the walk does not know what a rule means.
 
 ## Ownership of a result
 
-[`Table.append`](../../src/base/identity/table.ts) borrows the table for change with `mut`. It takes the new value with `owned` and passes it to the list with `move`.
+[`Table.append`](../../compilers/shared/src/base/identity/table.ts) borrows the table for change with `mut`. It takes the new value with `owned` and passes it to the list with `move`.
 
 See the [table implementation](#an-id-knows-its-table) above. After `appendRow` takes the value, `append` can no longer read it.
 
@@ -136,12 +136,12 @@ The input sets limits for the size of the source, the work of the analysis and t
 
 ## Work that belongs to the host
 
-Text, bytes, exact arithmetic and growing lists come from modules whose names begin with `platform/`. The [platform catalog](../../src/platform/catalog.ts) declares the external operations and states which can fail, what they change and what they keep. The checks of the callers rely on these facts. [`bootstrap/declarations.mjs`](../../bootstrap/declarations.mjs) reads the catalog and [`bootstrap/node.mjs`](../../bootstrap/node.mjs) supplies the implementations for Node.
+Text, bytes, exact arithmetic and growing lists come from modules whose names begin with `platform/`. The [platform catalog](../../compilers/shared/src/platform/catalog.ts) declares the external operations and states which can fail, what they change and what they keep. The checks of the callers rely on these facts. [`bootstrap/declarations.mjs`](../../compilers/shared/bootstrap/declarations.mjs) reads the catalog and [`bootstrap/node.mjs`](../../compilers/shared/bootstrap/node.mjs) supplies the implementations for Node.
 
 ## The interface
 
-[`index.ts`](../../src/index.ts) exports functions that a caller in JavaScript uses to describe a project, check it and read the result. The result has one of four forms: a program, findings, a mistake in the input, or a limit that was reached. The [frontend API](frontend.md) describes them.
+[`index.ts`](../../compilers/shared/src/index.ts) exports functions that a caller in JavaScript uses to describe a project, check it and read the result. The result has one of four forms: a program, findings, a mistake in the input, or a limit that was reached. The [frontend API](frontend.md) describes them.
 
 ## A new file
 
-A file is added to the design first, in the table of its part. Then it gets an entry in [`bootstrap/sources.mjs`](../../bootstrap/sources.mjs), which is the input of the build, and in the [inventory of the tests](../../test/architecture/inventory.ts). `node scripts/build.mjs` compiles the source, and `npm test` runs all tests. The [rebuild guide](rebuild.md) describes the starting compiler.
+A file is added to the design first, in the table of its part. Then it gets an entry in [`bootstrap/sources.mjs`](../../compilers/shared/bootstrap/sources.mjs), which is the input of the build, and in the [inventory of the tests](../../compilers/shared/test/architecture/inventory.ts). `node scripts/build.mjs` compiles the source, and `npm test` runs all tests. The [rebuild guide](rebuild.md) describes the starting compiler.

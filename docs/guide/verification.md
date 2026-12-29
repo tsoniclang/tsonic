@@ -1,8 +1,8 @@
 # Checking the compiler
 
-[Documentation](../README.md) / [Rebuilding](rebuild.md) / [Required observations](../../spec/current/TESTING.md)
+[Documentation](../README.md) / [Rebuilding](rebuild.md) / [Required observations](../../tests/TESTING.md)
 
-This page lists the checks and what each of them can show. The [design of the cases](../../spec/current/lld/12-cases.md) describes the files.
+This page lists the checks and what each of them can show. The [design of the cases](../../compilers/shared/design/lld/12-cases.md) describes the files.
 
 ## Checks of this repository
 
@@ -28,14 +28,14 @@ node test/cases/run.mjs current
 
 ## Checks with a backend
 
-The tests of [`tsonic-js`](https://github.com/tsoniclang/tsonic-js) take the same corpus, emit every accepted case that has calls, and run the calls in Node. They also run programs with workers, locks, tasks and external functions.
+The tests of [`tsonic-js`](https://github.com/tsoniclang/tsonic/tree/main/compilers/js) take the same corpus, emit every accepted case that has calls, and run the calls in Node. They also run programs with workers, locks, tasks and external functions.
 
 The project runner checks each case against its own expectations. For an executable project it also runs the clients and checks their answers.
 
 ```sh
-node test/comparisons/run.mjs check CURRENT
-node test/comparisons/run.mjs time CURRENT
-node test/comparisons/run.mjs scale CURRENT
+node tests/programs/comparisons/run.mjs check CURRENT
+node tests/programs/comparisons/run.mjs time CURRENT
+node tests/programs/comparisons/run.mjs scale CURRENT
 ```
 
 `CURRENT` names the built JavaScript backend. The projects are the corpus, 1,000 generated closure programs, the example under `docs/examples` and the compilers themselves. The JavaScript target checks its own recorded programs. The handbook has a separate runner.
@@ -45,15 +45,15 @@ node test/comparisons/run.mjs scale CURRENT
 Select one or more of these groups by name. Running the command without names leaves them out, as does `npm test`.
 
 ```sh
-node test/comparisons/run.mjs check CURRENT variants budgets
-node test/comparisons/run.mjs check CURRENT interactions libraries
-node test/comparisons/run.mjs check CURRENT libraries/ms
+node tests/programs/comparisons/run.mjs check CURRENT variants budgets
+node tests/programs/comparisons/run.mjs check CURRENT interactions libraries
+node tests/programs/comparisons/run.mjs check CURRENT libraries/ms
 ```
 
 - `variants` adds Unicode text and a CRLF before the source or changes the order of the modules. Each diagnostic must still point to the same text. The client calls the emitted functions with the original arguments.
 - `budgets` allows one byte less than each changed source needs and checks the exact refused request.
 - `interactions` compares equivalent callback types, compile-time and ordinary calls, ways of handling absence and generic re-exports. It also checks restoring a moved field across a branch.
-- `libraries` runs [nine bounded adaptations](../../test/comparisons/libraries/README.md). The results of the original packages were recorded once. Checking the examples and the larger domains works offline.
+- `libraries` runs [nine bounded adaptations](../../tests/programs/comparisons/libraries/README.md). The results of the original packages were recorded once. Checking the examples and the larger domains works offline.
 
 A missing client result or a difference from the written expectation fails the check.
 

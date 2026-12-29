@@ -18,10 +18,14 @@ class Status {
 
 class ExitState {
     readonly status: Mutex<Status>;
-    constructor() { this.status = new Mutex<Status>(new Status()); }
+    constructor() {
+        this.status = new Mutex<Status>(new Status());
+    }
 }
 
-function create(): ExitState { return new ExitState(); }
+function create(): ExitState {
+    return new ExitState();
+}
 
 export function programStatus(): int32 | null {
     const state = slot<ExitState>(executor, create);
@@ -35,13 +39,17 @@ export function setProgramStatus(code: int32 | null): void {
     guard.value.code = code;
 }
 
-function warning(text: string): void { writeStandard(2, text); }
+function warning(text: string): void {
+    writeStandard(2, text);
+}
 
 export function notifyEnding(owner: Owner, before: boolean, code: int32): int32 {
     if (!before) {
         const state = slot<ExitState>(executor, create);
         let guard = state.value.status.lock();
-        if (guard.value.ending) return guard.value.code ?? code;
+        if (guard.value.ending) {
+            return guard.value.code ?? code;
+        }
         guard.value.ending = true;
     }
     owner.ending(before, programStatus() ?? code, pid(), warning, releaseSignal);

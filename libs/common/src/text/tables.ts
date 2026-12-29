@@ -20,9 +20,13 @@ export function includes(ranges: Slice<uint32>, offset: uint32, c: uint32): bool
     let end = start + 2 * ranges[offset];
     while (start < end) {
         const mid = start + 2 * ((end - start) / 4);
-        if (c < ranges[mid]) end = mid;
-        else if (c > ranges[mid + 1]) start = mid + 2;
-        else return true;
+        if (c < ranges[mid]) {
+            end = mid;
+        } else if (c > ranges[mid + 1]) {
+            start = mid + 2;
+        } else {
+            return true;
+        }
     }
     return false;
 }

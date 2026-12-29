@@ -7,8 +7,12 @@ import { insertCode, copyCode, insertBase, copyBase, insertWidth, copyWidth } fr
 function command(insert: uint32, length: uint32): uint32 {
     let ic: uint32 = 0;
     let cc: uint32 = 0;
-    while (ic < 23 && insert >= insertBase(ic + 1)) ic += 1;
-    while (cc < 23 && length >= copyBase(cc + 1)) cc += 1;
+    while (ic < 23 && insert >= insertBase(ic + 1)) {
+        ic += 1;
+    }
+    while (cc < 23 && length >= copyBase(cc + 1)) {
+        cc += 1;
+    }
     // Only the first 128 symbols use implicit distance zero.
     for (let base: uint32 = 128; base < 704; base += 64) {
         if (insertCode(base) === (ic & 24) && copyCode(base) === (cc & 24)) {
@@ -21,19 +25,30 @@ function command(insert: uint32, length: uint32): uint32 {
 function offset(distance: uint32): uint32 {
     const value = distance + 3;
     let bits: uint32 = 1;
-    while (power(bits + 2) <= value) bits += 1;
+    while (power(bits + 2) <= value) {
+        bits += 1;
+    }
     return 16 + (bits - 1) * 2 + ((value >> bits) & 1);
 }
 
-function emit(out: mut<Writer>, raw: Slice<uint8>, literals: Alphabet, commands: Alphabet,
-              at: uint32, until: uint32, length: uint32): void {
+function emit(
+    out: mut<Writer>,
+    raw: Slice<uint8>,
+    literals: Alphabet,
+    commands: Alphabet,
+    at: uint32,
+    until: uint32,
+    length: uint32,
+): void {
     const symbol = command(until - at, length);
     const ic = insertCode(symbol);
     const cc = copyCode(symbol);
     commands.write(out, symbol);
     out.put(until - at - insertBase(ic), insertWidth(ic));
     out.put(length - copyBase(cc), copyWidth(cc));
-    for (let i = at; i < until; i += 1) literals.write(out, uint32(raw[i]));
+    for (let i = at; i < until; i += 1) {
+        literals.write(out, uint32(raw[i]));
+    }
 }
 
 export function encode(out: mut<Writer>, raw: Slice<uint8>, quality: uint32, mode: int32): void {
@@ -51,12 +66,16 @@ export function encode(out: mut<Writer>, raw: Slice<uint8>, quality: uint32, mod
     for (const next of matches) {
         pairs[command(next.at - at, next.length)] += 1;
         offsets[offset(next.distance)] += 1;
-        for (let i = at; i < next.at; i += 1) bytes[uint32(raw[i])] += 1;
+        for (let i = at; i < next.at; i += 1) {
+            bytes[uint32(raw[i])] += 1;
+        }
         at = next.at + next.length;
     }
     if (at < raw.len()) {
         pairs[command(raw.len() - at, 2)] += 1;
-        for (let i = at; i < raw.len(); i += 1) bytes[uint32(raw[i])] += 1;
+        for (let i = at; i < raw.len(); i += 1) {
+            bytes[uint32(raw[i])] += 1;
+        }
     }
     const literals = new Alphabet(bytes);
     const commands = new Alphabet(pairs);
@@ -77,5 +96,7 @@ export function encode(out: mut<Writer>, raw: Slice<uint8>, quality: uint32, mod
         out.put((next.distance + 3) & (power(bits) - 1), bits);
         at = next.at + next.length;
     }
-    if (at < raw.len()) emit(out, raw, literals, commands, at, raw.len(), 2);
+    if (at < raw.len()) {
+        emit(out, raw, literals, commands, at, raw.len(), 2);
+    }
 }

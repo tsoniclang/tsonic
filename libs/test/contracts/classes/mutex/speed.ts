@@ -13,5 +13,7 @@ export function sample(n: uint32): uint32 {
 
 export function main(): void {
     const observed = sample(32);
-    if (observed !== 528) throw new Error("Unexpected result");
+    if (observed !== 528) {
+        throw new Error("Unexpected result");
+    }
 }

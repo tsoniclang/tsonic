@@ -2,7 +2,7 @@ import type { Endpoint } from "platform:io";
 import {
     fileMask as hostFileMask,
     signalSource as hostSignalSource,
-    releaseSignal as hostReleaseSignal
+    releaseSignal as hostReleaseSignal,
 } from "platform:process";
 
 export function fileMask(mask: uint32 | null): uint32 {

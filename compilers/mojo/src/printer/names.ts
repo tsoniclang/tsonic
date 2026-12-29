@@ -1,0 +1,166 @@
+import type { Id } from "@base/identity/id";
+import { IdList } from "@base/identity/list";
+import { TextIndex } from "@base/text/text-index";
+import { Uint32Vector, zeros } from "@base/identity/uint32-vector";
+import { Error, type mut, type uint32 } from "@platform/core";
+import { concat, decimal } from "../platform/format.js";
+import type { Binding } from "../tree/binding.js";
+import { intrinsicName } from "../tree/intrinsic.js";
+import { plain } from "./words.js";
+import type { Rows } from "../tree/rows.js";
+
+// Names of the bindings in the open scopes. A name is free again when its scope closes.
+export class Names {
+    private words: TextIndex;
+    // By word: is the name taken, and the next number to add to it.
+    private taken: Uint32Vector;
+    private next: Uint32Vector;
+    // By binding: its word plus one, or zero outside its scope.
+    private given: Uint32Vector;
+    private open: IdList<Binding>;
+    private bases: Uint32Vector;
+    private numbers: Uint32Vector;
+    // The names of Mojo that a binding of the module hides, and what the module calls them instead.
+    private hidden: Uint32Vector;
+    private aliases: Uint32Vector;
+    private used: Uint32Vector;
+
+    constructor(bindings: Rows<Binding>) {
+        this.words = new TextIndex(0xffff_ffff);
+        this.taken = new Uint32Vector(0xffff_ffff);
+        this.next = new Uint32Vector(0xffff_ffff);
+        this.given = zeros(bindings.count());
+        this.open = new IdList<Binding>();
+        this.bases = new Uint32Vector(0xffff_ffff);
+        this.numbers = new Uint32Vector(0xffff_ffff);
+        this.hidden = new Uint32Vector(0xffff_ffff);
+        this.aliases = new Uint32Vector(0xffff_ffff);
+        this.used = new Uint32Vector(0xffff_ffff);
+    }
+
+    // The names of Mojo that a binding of the module can hide get another one. The definitions of the module have theirs already.
+    reserve(this: mut<Names>, bindings: Rows<Binding>): void {
+        for (let position: uint32 = 0; position < bindings.count(); position += 1) {
+            this.hide(bindings.row(position).wanted);
+        }
+    }
+
+    private hide(this: mut<Names>, wanted: string | null): void {
+        if (wanted === null || !intrinsicName(wanted)) {
+            return;
+        }
+        const word = this.word(wanted);
+        if (this.place(word) !== null) {
+            return;
+        }
+        const alias = this.free(wanted, word);
+        this.taken.replace(alias, 1);
+        this.hidden.append(word);
+        this.aliases.append(alias);
+        this.used.append(0);
+    }
+
+    private place(word: uint32): uint32 | null {
+        for (let position: uint32 = 0; position < this.hidden.count(); position += 1) {
+            if (this.hidden.at(position) === word) {
+                return position;
+            }
+        }
+        return null;
+    }
+
+    // How the module writes a name of Mojo.
+    intrinsic(this: mut<Names>, name: string): string {
+        if (this.hidden.count() === 0) {
+            return name;
+        }
+        const word = this.words.lookup(name);
+        const place = word === null ? null : this.place(word);
+        if (place === null) {
+            return name;
+        }
+        this.used.replace(place, 1);
+        return this.words.key(this.aliases.at(place));
+    }
+
+    hiddenCount(): uint32 {
+        return this.hidden.count();
+    }
+    hiddenName(position: uint32): string {
+        return this.words.key(this.hidden.at(position));
+    }
+    // The other name, or null if the module never uses it.
+    hiddenAlias(position: uint32): string | null {
+        return this.used.at(position) === 0 ? null : this.words.key(this.aliases.at(position));
+    }
+
+    enter(): uint32 {
+        return this.open.count();
+    }
+
+    // In a function of a struct `self` is the object, also behind the marks that make a word a name.
+    receiver(this: mut<Names>, taken: boolean): void {
+        const word = this.word("self");
+        this.taken.replace(word, taken ? 1 : 0);
+    }
+
+    leave(this: mut<Names>, mark: uint32): void {
+        while (this.open.count() > mark) {
+            const binding = this.open.pop();
+            this.taken.replace(this.given.at(binding.position) - 1, 0);
+            this.given.replace(binding.position, 0);
+            this.next.replace(this.bases.pop(), this.numbers.pop());
+        }
+    }
+
+    private word(this: mut<Names>, text: string): uint32 {
+        const word = this.words.intern(text);
+        if (word === null) {
+            throw new Error("Too many names in one module");
+        }
+        if (word === this.taken.count()) {
+            this.taken.append(0);
+            this.next.append(1);
+        }
+        return word;
+    }
+
+    // The first free name with a number.
+    private free(this: mut<Names>, plain: string, base: uint32): uint32 {
+        const stem = concat(plain, "_");
+        let number = this.next.at(base);
+        let word = this.word(concat(stem, decimal(number)));
+        while (this.taken.at(word) !== 0) {
+            number += 1;
+            word = this.word(concat(stem, decimal(number)));
+        }
+        this.next.replace(base, number + 1);
+        return word;
+    }
+
+    give(this: mut<Names>, id: Id<Binding>, bindings: Rows<Binding>): void {
+        const binding = bindings.at(id);
+        const wanted = binding.wanted;
+        const temporary = wanted === null || (binding.capture && !plain(wanted));
+        const stem = wanted === null || temporary ? "t" : wanted;
+        const base = this.word(stem);
+        this.bases.append(base);
+        this.numbers.append(this.next.at(base));
+        const word = temporary || this.taken.at(base) !== 0 ? this.free(stem, base) : base;
+        this.taken.replace(word, 1);
+        this.given.replace(id.position, word + 1);
+        this.open.append(id);
+    }
+
+    declared(id: Id<Binding>): boolean {
+        return this.given.at(id.position) !== 0;
+    }
+
+    of(id: Id<Binding>): string {
+        const word = this.given.at(id.position);
+        if (word === 0) {
+            throw new Error("Binding used outside its scope");
+        }
+        return this.words.key(word - 1);
+    }
+}

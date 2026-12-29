@@ -35,7 +35,13 @@ class State {
     ready: uint8[] | null;
     failure: string | null;
 
-    constructor(descriptor: int32 | null, file: boolean, request: FileRequest | null, autoClose: boolean, eof: boolean) {
+    constructor(
+        descriptor: int32 | null,
+        file: boolean,
+        request: FileRequest | null,
+        autoClose: boolean,
+        eof: boolean,
+    ) {
         this.descriptor = descriptor;
         this.file = file;
         this.autoClose = autoClose;
@@ -55,24 +61,32 @@ class State {
 
     check(): void {
         const failure = this.failure;
-        if (failure !== null) throw new Error(failure);
+        if (failure !== null) {
+            throw new Error(failure);
+        }
     }
 
     size(): uint32 {
         const left = this.remaining;
-        if (left !== null && left < uint64(this.count)) return uint32(left);
+        if (left !== null && left < uint64(this.count)) {
+            return uint32(left);
+        }
         return this.count;
     }
 
     advance(this: mut<State>, count: uint32): void {
         const position = this.position;
-        if (position === null) return;
+        if (position === null) {
+            return;
+        }
         const maximum: int64 = 0x7fffffffffffffff;
         this.position = position > maximum - int64(count) ? maximum : position + int64(count);
     }
 
     fail(this: mut<State>, error: string): void {
-        if (this.failure === null) this.failure = error;
+        if (this.failure === null) {
+            this.failure = error;
+        }
         this.reading = false;
         this.writing = false;
         this.opening = false;
@@ -83,22 +97,34 @@ class State {
 export class Source implements Clone {
     private readonly state: Rc<Mutex<State>>;
 
-    constructor(descriptor: int32 | null, file: boolean, request: FileRequest | null, autoClose: boolean, eof: boolean) {
+    constructor(
+        descriptor: int32 | null,
+        file: boolean,
+        request: FileRequest | null,
+        autoClose: boolean,
+        eof: boolean,
+    ) {
         this.state = new Rc<Mutex<State>>(new Mutex<State>(new State(descriptor, file, request, autoClose, eof)));
     }
 
     fileRange(start: int64 | null, end: int64 | null, count: uint32): void {
         const first = start ?? int64(0);
-        if (first < 0 || (end !== null && end < 0)) throw new Error("Invalid stream position");
+        if (first < 0 || (end !== null && end < 0)) {
+            throw new Error("Invalid stream position");
+        }
         let guard = this.state.value.lock();
         if (guard.value.opening || guard.value.reading || guard.value.writing || guard.value.ready !== null) {
             throw new Error("Cannot change a pending stream range");
         }
         guard.value.position = start;
         guard.value.count = count === 0 ? 1 : count;
-        if (end === null) guard.value.remaining = null;
-        else if (end < first) guard.value.remaining = uint64(0);
-        else guard.value.remaining = uint64(end - first) + 1;
+        if (end === null) {
+            guard.value.remaining = null;
+        } else if (end < first) {
+            guard.value.remaining = uint64(0);
+        } else {
+            guard.value.remaining = uint64(end - first) + 1;
+        }
     }
 
     adopt(owns: boolean): Port {
@@ -158,16 +184,22 @@ export class Port implements Clone {
     startOpen(): FileRequest | null {
         let guard = this.state.value.lock();
         guard.value.check();
-        if (this.local.value.closed.load() || guard.value.closed || guard.value.opening) return null;
+        if (this.local.value.closed.load() || guard.value.closed || guard.value.opening) {
+            return null;
+        }
         const request = guard.value.request;
-        if (request !== null) guard.value.opening = true;
+        if (request !== null) {
+            guard.value.opening = true;
+        }
         return request;
     }
 
     // A rejected result stays with the supplying job for release.
     opened(): boolean {
         let guard = this.state.value.lock();
-        if (guard.value.closed || !guard.value.opening) return false;
+        if (guard.value.closed || !guard.value.opening) {
+            return false;
+        }
         guard.value.opening = false;
         guard.value.request = null;
         return true;
@@ -175,7 +207,9 @@ export class Port implements Clone {
 
     failedFile(error: string): boolean {
         let guard = this.state.value.lock();
-        if (guard.value.closed || guard.value.failure !== null) return false;
+        if (guard.value.closed || guard.value.failure !== null) {
+            return false;
+        }
         guard.value.fail(error);
         return guard.value.autoClose && this.owns;
     }
@@ -194,16 +228,30 @@ export class Port implements Clone {
     readReady(): boolean {
         let guard = this.state.value.lock();
         guard.value.check();
-        if (this.local.value.closed.load() || guard.value.closed || guard.value.eof) return true;
-        if (this.local.value.paused.load()) return false;
+        if (this.local.value.closed.load() || guard.value.closed || guard.value.eof) {
+            return true;
+        }
+        if (this.local.value.paused.load()) {
+            return false;
+        }
         return guard.value.ready !== null || (!guard.value.reading && guard.value.request === null);
     }
 
     startRead(ahead: boolean): boolean {
         let guard = this.state.value.lock();
-        if (this.local.value.closed.load() || (ahead && this.local.value.paused.load())) return false;
-        if (guard.value.request !== null || guard.value.closed || guard.value.eof || guard.value.failure !== null ||
-            guard.value.reading || guard.value.ready !== null) return false;
+        if (this.local.value.closed.load() || (ahead && this.local.value.paused.load())) {
+            return false;
+        }
+        if (
+            guard.value.request !== null ||
+            guard.value.closed ||
+            guard.value.eof ||
+            guard.value.failure !== null ||
+            guard.value.reading ||
+            guard.value.ready !== null
+        ) {
+            return false;
+        }
         guard.value.reading = true;
         return true;
     }
@@ -211,22 +259,31 @@ export class Port implements Clone {
     readRange(): Range {
         let guard = this.state.value.lock();
         guard.value.check();
-        if (!guard.value.reading || guard.value.closed) throw new Error("No pending read");
+        if (!guard.value.reading || guard.value.closed) {
+            throw new Error("No pending read");
+        }
         return new Range(guard.value.position, guard.value.size());
     }
 
     // Return true when the platform should retire an owned file or pipe.
     deliver(data: owned<uint8[]>, error: string | null): boolean {
         let guard = this.state.value.lock();
-        if (guard.value.closed || !guard.value.reading) return false;
+        if (guard.value.closed || !guard.value.reading) {
+            return false;
+        }
         guard.value.reading = false;
-        if (error !== null) guard.value.fail(error);
-        else if (data.len() > guard.value.size()) guard.value.fail("Invalid stream read count");
-        else if (data.len() === 0) guard.value.eof = true;
-        else {
+        if (error !== null) {
+            guard.value.fail(error);
+        } else if (data.len() > guard.value.size()) {
+            guard.value.fail("Invalid stream read count");
+        } else if (data.len() === 0) {
+            guard.value.eof = true;
+        } else {
             guard.value.advance(data.len());
             const left = guard.value.remaining;
-            if (left !== null) guard.value.remaining = left - uint64(data.len());
+            if (left !== null) {
+                guard.value.remaining = left - uint64(data.len());
+            }
             guard.value.ready = move(data);
             return false;
         }
@@ -236,15 +293,23 @@ export class Port implements Clone {
     takeBytes(): uint8[] | null {
         let guard = this.state.value.lock();
         guard.value.check();
-        if (this.local.value.closed.load() || this.local.value.paused.load() || guard.value.closed) return null;
+        if (this.local.value.closed.load() || this.local.value.paused.load() || guard.value.closed) {
+            return null;
+        }
         return replace(guard.value.ready, null);
     }
 
     private writable(state: State): void {
         state.check();
-        if (this.local.value.closed.load() || state.closed) throw new Error("ERR_STREAM_DESTROYED: stream closed");
-        if (state.finished) throw new Error("ERR_STREAM_WRITE_AFTER_END: write after end");
-        if (state.request !== null) throw new Error("File is opening");
+        if (this.local.value.closed.load() || state.closed) {
+            throw new Error("ERR_STREAM_DESTROYED: stream closed");
+        }
+        if (state.finished) {
+            throw new Error("ERR_STREAM_WRITE_AFTER_END: write after end");
+        }
+        if (state.request !== null) {
+            throw new Error("File is opening");
+        }
     }
 
     checkWrite(): void {
@@ -255,15 +320,21 @@ export class Port implements Clone {
     beginWrite(): int64 | null {
         let guard = this.state.value.lock();
         this.writable(guard.value);
-        if (guard.value.writing) throw new Error("Write already pending");
+        if (guard.value.writing) {
+            throw new Error("Write already pending");
+        }
         guard.value.writing = true;
         return guard.value.position;
     }
 
     wroteFile(count: uint32): void {
         let guard = this.state.value.lock();
-        if (guard.value.closed) return;
-        if (!guard.value.writing) throw new Error("No pending write");
+        if (guard.value.closed) {
+            return;
+        }
+        if (!guard.value.writing) {
+            throw new Error("No pending write");
+        }
         guard.value.writing = false;
         guard.value.advance(count);
     }
@@ -271,20 +342,30 @@ export class Port implements Clone {
     // Call after flushing. A true result requests closePort on the same adoption.
     endWriting(): boolean {
         let guard = this.state.value.lock();
-        if (guard.value.finished) return false;
+        if (guard.value.finished) {
+            return false;
+        }
         this.writable(guard.value);
-        if (guard.value.writing) throw new Error("Write still pending");
+        if (guard.value.writing) {
+            throw new Error("Write still pending");
+        }
         guard.value.finished = true;
         return guard.value.autoClose;
     }
 
     // Always detach this adoption's wait. Only a true result releases the shared handle.
     closePort(): boolean {
-        if (this.local.value.closed.load()) return false;
+        if (this.local.value.closed.load()) {
+            return false;
+        }
         this.local.value.closed.store(true);
-        if (!this.owns) return false;
+        if (!this.owns) {
+            return false;
+        }
         let guard = this.state.value.lock();
-        if (guard.value.closed) return false;
+        if (guard.value.closed) {
+            return false;
+        }
         if (guard.value.request !== null || guard.value.reading || guard.value.writing) {
             guard.value.fail("ERR_STREAM_PREMATURE_CLOSE: Premature close");
         }

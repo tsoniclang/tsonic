@@ -38,7 +38,9 @@ export class ConsoleState implements Clone {
 
     leave(): void {
         let guard = this.labels.value.lock();
-        if (guard.value.depth > 0) guard.value.depth -= 1;
+        if (guard.value.depth > 0) {
+            guard.value.depth -= 1;
+        }
     }
 
     count(label: string): string {
@@ -53,14 +55,18 @@ export class ConsoleState implements Clone {
 
     reset(label: string): boolean {
         let guard = this.labels.value.lock();
-        if (guard.value.counts.get(label) === null) return false;
+        if (guard.value.counts.get(label) === null) {
+            return false;
+        }
         guard.value.counts.set(label, int64(0));
         return true;
     }
 
     start(label: string, now: int64): boolean {
         let guard = this.labels.value.lock();
-        if (guard.value.starts.get(label) !== null) return false;
+        if (guard.value.starts.get(label) !== null) {
+            return false;
+        }
         guard.value.starts.set(label, now);
         return true;
     }
@@ -70,9 +76,13 @@ export class ConsoleState implements Clone {
         {
             let guard = this.labels.value.lock();
             const start = guard.value.starts.get(label);
-            if (start === null) return null;
+            if (start === null) {
+                return null;
+            }
             elapsed = now - start;
-            if (finish) guard.value.starts.remove(label);
+            if (finish) {
+                guard.value.starts.remove(label);
+            }
         }
         return label + ": " + duration(elapsed, rounded);
     }

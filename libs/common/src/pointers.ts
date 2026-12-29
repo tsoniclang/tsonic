@@ -10,10 +10,18 @@ export { readVolatile, writeVolatile } from "platform:volatile";
 const lastAddress: uint64 = 0xffff_ffff_ffff_ffff;
 
 function requireAddress(address: uint64): void {
-    if (address === 0) throw new Error("A mapped address cannot be zero");
+    if (address === 0) {
+        throw new Error("A mapped address cannot be zero");
+    }
 }
 
-attr(native({ requires: { text: "Supply a mapped address aligned for T and permitted for the intended access. Keep the mapping live and stationary through every use of the pointer and its derivatives." } }));
+attr(
+    native({
+        requires: {
+            text: "Supply a mapped address aligned for T and permitted for the intended access. Keep the mapping live and stationary through every use of the pointer and its derivatives.",
+        },
+    }),
+);
 export function pointerAt<T extends Plain>(address: uint64): Pointer<T> {
     requireAddress(address);
     const bytes = unsafe(() => mappedAddress(address));
@@ -21,7 +29,11 @@ export function pointerAt<T extends Plain>(address: uint64): Pointer<T> {
 }
 
 attr({
-    constructor: native({ requires: { text: "Supply the virtual address and byte length of a mapped range. Permit address recovery and keep the entire range mapped and stationary through every use of the region and its pointers." } })
+    constructor: native({
+        requires: {
+            text: "Supply the virtual address and byte length of a mapped range. Permit address recovery and keep the entire range mapped and stationary through every use of the region and its pointers.",
+        },
+    }),
 });
 export class MappedRegion implements ThreadBound {
     private readonly address: uint64;
@@ -40,17 +52,35 @@ export class MappedRegion implements ThreadBound {
         if (offset > this.byteLength || byteSize<T>() > this.byteLength - offset) {
             throw new Error("Access outside the mapped region");
         }
-        if (offset > lastAddress - this.address) throw new Error("Mapped address overflow");
+        if (offset > lastAddress - this.address) {
+            throw new Error("Mapped address overflow");
+        }
         const start = this.address + offset;
-        if (start % byteAlignment<T>() !== 0) throw new Error("Misaligned mapped address");
+        if (start % byteAlignment<T>() !== 0) {
+            throw new Error("Misaligned mapped address");
+        }
         return unsafe(() => pointerAt<T>(start));
     }
 }
 
-attr(native({ runtime: "pointer.address", types: [{ takes: "any" }], fails: false, reenters: false, thread: "any", requires: { text: "Keep the source live and stationary through the last raw access and respect the bounds and access rights of the slice." } }), { source: native({ escapes: "no", writes: ["none", "none"] }) });
+attr(
+    native({
+        runtime: "pointer.address",
+        types: [{ takes: "any" }],
+        fails: false,
+        reenters: false,
+        thread: "any",
+        requires: {
+            text: "Keep the source live and stationary through the last raw access and respect the bounds and access rights of the slice.",
+        },
+    }),
+    { source: native({ escapes: "no", writes: ["none", "none"] }) },
+);
 export declare function address<T extends Plain>(source: mut<Slice<T>>): Pointer<T>;
 attr({
-    release: native({ requires: { text: "Return the first address and count from this allocator once, with no future access." } })
+    release: native({
+        requires: { text: "Return the first address and count from this allocator once, with no future access." },
+    }),
 });
 export interface Allocator<T extends Plain> {
     allocate(count: uint32): Pointer<T>;
@@ -58,7 +88,9 @@ export interface Allocator<T extends Plain> {
 }
 
 attr({
-    release: native({ requires: { text: "Return the first address and count from this allocator once, with no future access." } })
+    release: native({
+        requires: { text: "Return the first address and count from this allocator once, with no future access." },
+    }),
 });
 export class Heap<T extends Plain> implements Allocator<T> {
     allocate(count: uint32): Pointer<T> {
@@ -71,7 +103,11 @@ export class Heap<T extends Plain> implements Allocator<T> {
 }
 
 attr({
-    constructor: native({ requires: { text: "The allocator supplies exclusive, stable, aligned blocks or throws without invalidating earlier allocations. Release of a valid block succeeds." } })
+    constructor: native({
+        requires: {
+            text: "The allocator supplies exclusive, stable, aligned blocks or throws without invalidating earlier allocations. Release of a valid block succeeds.",
+        },
+    }),
 });
 export class AllocatedList<T extends Plain, A extends Allocator<T>> {
     private allocator: borrow<A, allocator>;
@@ -91,23 +127,32 @@ export class AllocatedList<T extends Plain, A extends Allocator<T>> {
     }
 
     reserve(this: mut<AllocatedList<T, A>>, additional: uint32): void {
-        if (additional > 4294967295 - this.length) throw new Error("The list is too large");
+        if (additional > 4294967295 - this.length) {
+            throw new Error("The list is too large");
+        }
         const count = this.length + additional;
-        if (count <= this.capacity) return;
+        if (count <= this.capacity) {
+            return;
+        }
         const next = this.allocator.allocate(count);
         const old = this.first;
         const size = this.capacity;
-        if (this.length !== 0) unsafe(() => copyPrefix<T>(next, old, this.length));
+        if (this.length !== 0) {
+            unsafe(() => copyPrefix<T>(next, old, this.length));
+        }
         this.first = next;
         this.capacity = count;
-        if (size !== 0) unsafe(() => this.allocator.release(old, size));
+        if (size !== 0) {
+            unsafe(() => this.allocator.release(old, size));
+        }
     }
 
     push(this: mut<AllocatedList<T, A>>, value: T): void {
         if (this.length === this.capacity) {
-            if (this.length === 4294967295) throw new Error("The list is too large");
-            const next: uint32 = this.capacity === 0 ? 1
-                : this.capacity > 2147483647 ? 4294967295 : this.capacity * 2;
+            if (this.length === 4294967295) {
+                throw new Error("The list is too large");
+            }
+            const next: uint32 = this.capacity === 0 ? 1 : this.capacity > 2147483647 ? 4294967295 : this.capacity * 2;
             this.reserve(next - this.length);
         }
         const slot = unsafe(() => this.first.offset(int64(this.length)));
@@ -120,12 +165,16 @@ export class AllocatedList<T extends Plain, A extends Allocator<T>> {
     }
 
     slice(this: mut<AllocatedList<T, A>>, start: uint32): mut<Slice<T>, this> {
-        if (start > this.length) throw new Error("Slice start exceeds list length");
+        if (start > this.length) {
+            throw new Error("Slice start exceeds list length");
+        }
         return unsafe(() => edit<T>(this.first, this.length)).slice(start);
     }
 
     pop(this: mut<AllocatedList<T, A>>): T | null {
-        if (this.length === 0) return null;
+        if (this.length === 0) {
+            return null;
+        }
         this.length -= 1;
         const last = unsafe(() => this.first.offset(int64(this.length)));
         return unsafe(() => last.read());
@@ -137,12 +186,18 @@ export class AllocatedList<T extends Plain, A extends Allocator<T>> {
 
     @drop
     close(this: mut<AllocatedList<T, A>>): void {
-        if (this.capacity !== 0) unsafe(() => this.allocator.release(this.first, this.capacity));
+        if (this.capacity !== 0) {
+            unsafe(() => this.allocator.release(this.first, this.capacity));
+        }
     }
 }
 
 attr({
-    constructor: native({ requires: { text: "The allocator supplies exclusive, stable, aligned blocks or throws without invalidating earlier allocations. Release of a valid block succeeds." } })
+    constructor: native({
+        requires: {
+            text: "The allocator supplies exclusive, stable, aligned blocks or throws without invalidating earlier allocations. Release of a valid block succeeds.",
+        },
+    }),
 });
 export class AllocatedBox<T extends Plain, A extends Allocator<T>> {
     private allocator: borrow<A, allocator>;

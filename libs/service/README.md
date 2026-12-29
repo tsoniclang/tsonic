@@ -6,12 +6,11 @@ ordinary libraries.
 
 ## Common run
 
-Prepare the Rust checkout with its matching shared compiler, JavaScript
-bootstrap and built runtime. Use the library checkout for the same run.
-With the locked Cargo dependencies cached, run
+Prepare `compilers/rust` with its shared compiler, JavaScript bootstrap
+and built runtime. With the locked Cargo dependencies cached, run from `libs/`
 
 ```sh
-node service/build.mjs ../tsonic-rust ../service-run
+node service/build/build.mjs ../compilers/rust ../service-run
 ```
 
 The destination must be new. The script builds the current system only.

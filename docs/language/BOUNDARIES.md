@@ -1,0 +1,165 @@
+# External declarations and unsafe operations
+
+A binding is a typed agreement, not a proof that another program is
+correct. The frontend validates the calling program. The provider connects
+an exact declaration to an implementation. A backend must still
+meet its own calling convention, lifetime and cost requirements.
+
+## Input
+
+A function without a body is known by an **id**. Its declaration says what its
+type is. **Statements** about the id say how it behaves. The author of a
+native file writes them beside the file, for the functions of this file
+only. For a library, the target makes them from the data of the platform,
+together with the text of the declarations. A bare declaration, a name, a
+comment or a type assertion states nothing. Two overloads are two ids.
+
+Declaration, careful values and statements become one contract for each
+operation:
+
+| Field | Requirement |
+| --- | --- |
+| Identity | The id, for one declaration of one installed copy. For a file, the exact text for which the statements were written |
+| Signature | Type/static parameters and bounds, receiver, each parameter in order, ownership/access mode, result type and origin expressions |
+| Effects | Normal result, possible errors, writes, transfer point, retention and escape, reentry/callback sites, thread affinity, completion and suspension where applicable |
+| Trusted conditions | Safe for its full domain or explicitly unsafe with named preconditions on the appropriate inputs, result and exits |
+| Allowed values | For an input that takes only certain texts, numbers or truth values: the list. The argument is a constant of it (EXTERNAL03) |
+| Device | A kernel input, permission to call a function on a device, required features, access to memory, synchronization and group-uniform results. See [Functions on a device](GPU.md). |
+| Provider selection | A separately supplied target implementation identity, supported concrete instances, exact native representation and calling requirements. This part is **not** a source type. |
+
+**What is not stated.** A fact without a statement has the most careful value:
+the operation can fail, an owned input is kept, a `mut` input is replaced. Where
+no value is careful enough, the declaration is refused (EXTERNAL02): this is so
+for the condition, the thread and the place of a loan.
+
+**What is left out.** A target names each part of a library that has no form
+here, with the reason. Its use is LINK10. This includes a call that could mean an
+overload that was left out, also if another one fits, because the choice would
+otherwise depend on what the target can express.
+
+Compile the contract against its actual signature. For example, a mutable
+return sourced solely from a read parameter, retaining a scoped callback
+indefinitely, or ownership accepted only on a successful return contradicts
+the language. Reject such contracts. List independent facts per exit;
+a foreign failure must not leave an exposed `mut` place empty. A raw API that
+does so requires a binding implementation which supplies the stronger
+semantics, not a false annotation. Reject a provider with no such path.
+Do not generate ceremonial adapters around already compatible declarations.
+
+A [whole-operation condition](../../compilers/shared/design/lld/14-descriptions.md) can apply to a
+Tsonic function, method or constructor with a body, or to an interface
+method. Only `requires.text` is permitted there. The compiler checks the
+body normally. The call must meet the condition of the declaration it
+selects, including a method selected through a generic bound. A supplier
+can omit the condition. It cannot add one to an unconditional requirement.
+
+## Local acknowledgement
+
+```ts
+import { abs } from "./native.ts";
+
+function magnitude(value: int32): int32 | null {
+    if (value === -2147483648) return null;
+    return unsafe(() => abs(value));
+}
+```
+
+The example contract is one external function of a signed 32-bit argument
+and result. Its C implementation cannot produce a positive 32-bit magnitude
+of the minimum. The guard actually checks this. The acknowledgement does
+not insert the guard. A different binding over a different width would
+require a different contract.
+
+`unsafe` takes exactly one literal synchronous parameterless expression
+arrow whose body is the selected unsafe operation. No callback variable,
+statement block, asynchronous arrow, generator, delayed action or file-wide
+mode. Bind the intrinsic by identity, select the operation normally, and
+give permission to **that operation alone**. Evaluate its receiver and
+arguments once in ordinary order. They do not inherit permission. No
+runtime closure, permission object, extra call or dynamic scope. The
+acknowledgement itself does not test the stated precondition.
+
+- An acknowledgement on a [group barrier](GPU.md#waiting-for-the-group) asserts that every thread of that group reaches that barrier. It applies only to the named operation.
+- An acknowledgement on [one index or assignment to an index](../../compilers/shared/design/lld/target-access/28-access.md) asserts the range of that access alone. A test build checks it.
+- A plain call of an unsafe operation is rejected even when the particular
+  value looks harmless. A local function named `unsafe` is just a function.
+  An unsafe overload does not contaminate other overloads.
+- The intrinsic cannot weaken a type, loan, exclusivity, lifetime, access,
+  extent, transfer, effect or completion rule. Reject known contradictions
+  such as a statically invalid required range. It cannot authorize foreign
+  work in a compile-time evaluation.
+- Distinguish conditions expressible by the checker from residual external
+  assumptions. Enforce the former. For a residual condition the local
+  acknowledgement is an explicit **trust boundary**. The wrapper author
+  is responsible for its truth. A safe wrapper must establish it by typed
+  construction, validation on every relevant path, or an actual external
+  invariant. A false acknowledgement is an unsound implementation of that
+  wrapper; the compiler cannot verify arbitrary native claims.
+- An operation without evidence that it is safe is an unsafe operation. Its
+  condition names the operation, the library and version, and what the author
+  vouches for, including what the library keeps. It covers later calls that the
+  author writes on the returned objects, but no missing fact. A step without a
+  place in the source to acknowledge it, such as an automatic release, a
+  conversion or a step of a loop, cannot have a condition.
+- An API requiring a precondition of its **caller** must expose it in its
+  contract. It cannot be stored in an unrestricted function type. Core
+  source code uses the permission locally inside an audited safe wrapper or
+  calls a contracted external operation directly with acknowledgement. No
+  user-defined blanket trust attribute. Unsafe calls, contracts and sites
+  are discoverable in checked source for review, not runtime metadata.
+
+### Why one address check is not enough
+
+Suppose `readWord` requires a readable, aligned, live four-byte region
+until return. Testing alignment alone still permits a dangling address.
+A safe call needs a live backing owner, sufficient initialized storage,
+the right access and a stable address for the call. If the callee keeps
+the address, a call-duration loan cannot suffice. Transfer ownership or
+use a typed owner of the outstanding operation whose lifetime and completion
+retain the permission. There is no rule that makes a bare number an address,
+a guard immortal or a callback safe to retain.
+
+### Provider-side obligations
+
+**Loading is not a call.** Importing a native file must not perform observable
+application work, including through its dependencies, native loader hooks
+or type initialization. Loading code and preparing private, unobservable
+implementation data are permitted. Opening a connection, registering an
+application callback, starting application threads, writing a file or
+printing a message is not. Expose meaningful initialization as an explicit
+operation with the ordinary effect and failure contract. Do not defer it to
+first use, insert a startup call or intercept the loader.
+
+What an installed library of the platform, such as an npm package, does while
+it is loaded is outside the promises of the language, because no package states
+it. It is loaded before `main`, and an import of types alone does not load it. It
+cannot reach the program then, and an error while loading ends the program
+before `main`. ([Part 14, section 12](../../compilers/shared/design/lld/14-descriptions.md#12-loading-errors-and-measurements))
+
+The author of a native file must guarantee this for the selected implementation, version,
+dependencies and execution profile. Require corresponding conformance
+evidence, including an import-only run in a fresh process. A silent run alone
+cannot establish absence of all external effects. A missing guarantee or
+observed violation prevents admission of that binding; it does not invalidate
+the source language program. Neither the checker nor the target analyzes or
+executes arbitrary provider code to infer trust during compilation.
+
+- Confirm platform widths, signedness, layout, alignment, calling convention,
+  symbol, parameter passing, result, error translation, exceptional unwinding
+  and pointer stability at the actual boundary. Never assume a platform
+  `int` is a Tsonic `int32`. An unavailable target provider gives a target
+  diagnostic with the exact use, not a synthetic result.
+- Source promises do not establish that native handles are cheap to copy,
+  that aliases cannot exist, or that a wrapper can be erased. Require
+  compiler-understood native guarantees for those decisions. No package
+  whitelist, trait-name optimization or compensating reflection.
+- Arrays and lists are language forms. A mutex, control block or index
+  wrapper is an ordinary package class. The [catalog](LANGUAGE.md#names-of-the-language)
+  is exhaustive. No compiler or target identifies a class by spelling.
+- A JS target requires a real supported module with exactly compatible
+  observations or a verified binding. A C symbol does not imply a Node
+  extension. No runtime discovery, native library downloader, marshalling
+  framework, generated unsafe pointer casts or automatic platform fallback.
+
+See the [study](../architecture/portability-study.md) for local probes of boundaries and the
+[required observations](../../tests/TESTING.md) for the adverse cases.

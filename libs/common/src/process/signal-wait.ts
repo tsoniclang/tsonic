@@ -8,10 +8,14 @@ export async function nextSignal(source: owned<Rc<Signal>>): Task<boolean> {
     while (source.value.live.load()) {
         try {
             const bytes = read(source.value.port, data, null);
-            if (bytes !== null) return bytes !== 0 && source.value.live.load();
+            if (bytes !== null) {
+                return bytes !== 0 && source.value.live.load();
+            }
             await ready(source.value.port, false);
         } catch (error) {
-            if (!source.value.live.load()) return false;
+            if (!source.value.live.load()) {
+                return false;
+            }
             throw move(error);
         }
     }

@@ -59,7 +59,7 @@ export class AnyNaptrRecord {
         regexp: string,
         replacement: string,
         order: uint32,
-        preference: uint32
+        preference: uint32,
     ) {
         this.type = "NAPTR";
         this.flags = flags;
@@ -108,7 +108,7 @@ export class AnySoaRecord {
         refresh: uint32,
         retry: uint32,
         expire: uint32,
-        minttl: uint32
+        minttl: uint32,
     ) {
         this.type = "SOA";
         this.nsname = nsname;
@@ -181,4 +181,16 @@ export class AnyTlsaRecord {
     }
 }
 
-export type AnyRecord = AnyTlsaRecord | AnyARecord | AnyAaaaRecord | AnyCaaRecord | AnyCnameRecord | AnyMxRecord | AnyNaptrRecord | AnyNsRecord | AnyPtrRecord | AnySoaRecord | AnySrvRecord | AnyTxtRecord;
+export type AnyRecord =
+    | AnyTlsaRecord
+    | AnyARecord
+    | AnyAaaaRecord
+    | AnyCaaRecord
+    | AnyCnameRecord
+    | AnyMxRecord
+    | AnyNaptrRecord
+    | AnyNsRecord
+    | AnyPtrRecord
+    | AnySoaRecord
+    | AnySrvRecord
+    | AnyTxtRecord;

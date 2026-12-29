@@ -5,8 +5,8 @@ import { dlopen } from "node:ffi";
 import { Worker, isMainThread, workerData } from "node:worker_threads";
 import { closeSync, fstatSync, mkdirSync, openSync, readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
-import { symbols, verify } from "../../../host/scripts/archive.mjs";
-import { configuration } from "../../../host/scripts/configuration.mjs";
+import { symbols, verify } from "../../../../tools/bridge/scripts/archive.mjs";
+import { configuration } from "../../../../tools/bridge/scripts/configuration.mjs";
 import { descriptorEntries, checkDescriptors } from "./descriptors.mjs";
 import { fileEntries, directoryEntry, checkFiles, transferEntry, checkOpen } from "./files.mjs";
 import { endpointEntries, checkEndpoints } from "./endpoints.mjs";
@@ -18,7 +18,7 @@ import { checkWatch, watchEntries } from "./watch.mjs";
 import { checkOS, osEntries } from "./os.mjs";
 import { childEntries, checkChildren } from "./children.mjs";
 import { checkNetwork, networkEntries } from "./loopback.mjs";
-import { settings } from "../../../host/examples/outside/build.mjs";
+import { settings } from "../../../../tools/bridge/examples/outside/build.mjs";
 
 const mac = process.platform === "darwin";
 const system = mac ? "macos" : process.platform;
@@ -34,8 +34,12 @@ function library(directory, producer) {
     const shared = archive.slice(0, -2) + extension;
     const pkg = json(new URL(producer, import.meta.url));
     const scope = configuration({
-        ...settings([system]), identity: pkg.name, version: pkg.version, instance: "project",
-        consumerPackage: json(join(directory, "package.json")).name, provider: project.name
+        ...settings([system]),
+        identity: pkg.name,
+        version: pkg.version,
+        instance: "project",
+        consumerPackage: json(join(directory, "package.json")).name,
+        provider: project.name,
     });
     const expected = symbols(archive, false, mac).sort();
     verify(shared, expected, true, mac);
@@ -47,8 +51,17 @@ function link(first, second, fresh) {
     const output = resolve(fresh, "together" + extension);
     const args = mac
         ? ["-dynamiclib", "-Wl,-all_load", first.archive, second.archive]
-        : ["-shared", "-Wl,-z,defs", "-Wl,--whole-archive", first.archive, second.archive,
-            "-Wl,--no-whole-archive", "-lm", "-ldl", "-lpthread"];
+        : [
+              "-shared",
+              "-Wl,-z,defs",
+              "-Wl,--whole-archive",
+              first.archive,
+              second.archive,
+              "-Wl,--no-whole-archive",
+              "-lm",
+              "-ldl",
+              "-lpthread",
+          ];
     execFileSync("cc", [...args, "-o", output], { timeout: 45000 });
     const combined = [...first.expected, ...second.expected].sort();
     assert.equal(new Set(combined).size, combined.length);
@@ -57,17 +70,22 @@ function link(first, second, fresh) {
 }
 
 function open(file, names, entries, guarded = false) {
-    const operations = entries.map(([module, name, args]) => [names.entry([...module.split("/"), name]), call(...args)]);
+    const operations = entries.map(([module, name, args]) => [
+        names.entry([...module.split("/"), name]),
+        call(...args),
+    ]);
     return dlopen(file, {
         ...Object.fromEntries(operations),
         [names.take]: call("uint64", "uint64", ...span),
         [names.release]: call("uint64", "uint64"),
-        ...(guarded ? { [names.finish]: call("uint64", "uint64") } : {})
+        ...(guarded ? { [names.finish]: call("uint64", "uint64") } : {}),
     });
 }
 
 function claim(handle, names, ticket) {
-    const slot = ticket.readBigUInt64LE(), turn = ticket.readBigUInt64LE(8), size = ticket.readBigUInt64LE(16);
+    const slot = ticket.readBigUInt64LE(),
+        turn = ticket.readBigUInt64LE(8),
+        size = ticket.readBigUInt64LE(16);
     assert(size > 0n && size <= 1024n * 1024n);
     const output = Buffer.alloc(Number(size));
     const take = handle.functions[names.take];
@@ -81,13 +99,16 @@ function onWorker() {
     const { location, path } = workerData;
     const { names } = library(location, "../../../service/producer/package.json");
     using host = open(workerData.file, names, [
-        ...descriptorEntries, ["process", "identityNumber", ["uint8", "uint8", ...span]]
+        ...descriptorEntries,
+        ["process", "identityNumber", ["uint8", "uint8", ...span]],
     ]);
     const identity = host.functions[names.entry(["process", "identityNumber"])];
     const reply = Buffer.alloc(24);
     for (const [user, effective, value] of [
-        [1, 0, process.getuid()], [1, 1, process.geteuid()],
-        [0, 0, process.getgid()], [0, 1, process.getegid()]
+        [1, 0, process.getuid()],
+        [1, 1, process.geteuid()],
+        [0, 0, process.getgid()],
+        [0, 1, process.getegid()],
     ]) {
         assert.equal(identity(user, effective, reply, 24n), 0);
         assert.equal(reply.readUInt32LE(), value);
@@ -97,7 +118,7 @@ function onWorker() {
 
 async function anotherThread(file, path) {
     const worker = new Worker(new URL(import.meta.url), {
-        workerData: { file, path, location: process.argv[2] }
+        workerData: { file, path, location: process.argv[2] },
     });
     const code = await new Promise((resolve, reject) => {
         worker.once("error", reject);
@@ -127,8 +148,16 @@ function fileFields(stat) {
         const host = fstatSync(fd, { bigint: true });
         const values = Array.from({ length: 8 }, (_, i) => output.readBigInt64LE(i * 8));
         const scale = 1000000000n;
-        assert.deepEqual(values, [host.mode, host.size, host.mtimeNs / scale, host.mtimeNs % scale,
-            host.dev, host.ino, host.atimeNs / scale, host.atimeNs % scale]);
+        assert.deepEqual(values, [
+            host.mode,
+            host.size,
+            host.mtimeNs / scale,
+            host.mtimeNs % scale,
+            host.dev,
+            host.ino,
+            host.atimeNs / scale,
+            host.atimeNs % scale,
+        ]);
     } finally {
         closeSync(fd);
     }
@@ -151,7 +180,9 @@ function terminal(read) {
         closeSync(fd);
     }
     const dimensions = process.env.TSONIC_TEST_TERMINAL;
-    if (dimensions === undefined) return;
+    if (dimensions === undefined) {
+        return;
+    }
     assert.equal(process.stdin.isTTY, true);
     assert.match(dimensions, /^\d+x\d+$/);
     const [columns, rows] = dimensions.split("x").map(Number);
@@ -169,19 +200,27 @@ function terminal(read) {
 }
 
 function together(platform, outside, linked, path) {
-    const first = platform.names, second = outside.names;
-    using host = open(linked ?? platform.shared, first, [
-        ["clock", "now", ["uint8", ...span]], ["descriptor", "statFile", ["int32", ...span]], ...descriptorEntries,
-        ...(withFiles ? fileEntries : []),
-        ...(withEndpoints ? endpointEntries : []),
-        ...(withNetwork ? [...networkEntries, ...channelEntries] : []),
-        ...(withWatch ? watchEntries : []),
-        ...(withOS ? osEntries : []),
-        ...(withChildren ? childEntries : []),
-        ...(withProcess ? [transferEntry] : []),
-        ...(withDirectory ? [directoryEntry] : []),
-        ...(withTerminal ? [["process/native", "terminal", ["int32", ...span]]] : [])
-    ], withNetwork);
+    const first = platform.names,
+        second = outside.names;
+    using host = open(
+        linked ?? platform.shared,
+        first,
+        [
+            ["clock", "now", ["uint8", ...span]],
+            ["descriptor", "statFile", ["int32", ...span]],
+            ...descriptorEntries,
+            ...(withFiles ? fileEntries : []),
+            ...(withEndpoints ? endpointEntries : []),
+            ...(withNetwork ? [...networkEntries, ...channelEntries] : []),
+            ...(withWatch ? watchEntries : []),
+            ...(withOS ? osEntries : []),
+            ...(withChildren ? childEntries : []),
+            ...(withProcess ? [transferEntry] : []),
+            ...(withDirectory ? [directoryEntry] : []),
+            ...(withTerminal ? [["process/native", "terminal", ["int32", ...span]]] : []),
+        ],
+        withNetwork,
+    );
     using client = open(linked ?? outside.shared, second, [["items", "requireName", [...span, ...span]]]);
     const stat = host.functions[first.entry(["descriptor", "statFile"])];
     const requireName = client.functions[second.entry(["items", "requireName"])];
@@ -189,7 +228,8 @@ function together(platform, outside, linked, path) {
     fileFields(stat);
     checkDescriptors(host, first, ticket => claim(host, first, ticket), path);
     for (const order of [true, false]) {
-        const failure = Buffer.alloc(64), text = Buffer.alloc(24);
+        const failure = Buffer.alloc(64),
+            text = Buffer.alloc(24);
         const input = Buffer.from("a\0猫");
         assert.equal(stat(-1, failure, 64n), 2);
         assert.equal(requireName(input, BigInt(input.length), text, 24n), 1);
@@ -199,15 +239,27 @@ function together(platform, outside, linked, path) {
             assert.equal(bytes.readBigUInt64LE(), BigInt(input.length));
             assert.deepEqual(bytes.subarray(8), input);
         };
-        for (const read of order ? [readError, readText] : [readText, readError]) read();
+        for (const read of order ? [readError, readText] : [readText, readError]) {
+            read();
+        }
     }
     if (withProcess) {
-        checkOpen(host.functions[first.entry(["bridge", "transfer", "open"])], ticket => claim(host, first, ticket), path + "-transfer");
+        checkOpen(
+            host.functions[first.entry(["bridge", "transfer", "open"])],
+            ticket => claim(host, first, ticket),
+            path + "-transfer",
+        );
         checkProcess(linked ?? platform.shared, first);
     }
-    if (withEndpoints) checkEndpoints(host, first, ticket => claim(host, first, ticket), path + "-endpoint");
-    if (withOS) checkOS(host, first, ticket => claim(host, first, ticket));
-    if (withChildren) checkChildren(host, first, ticket => claim(host, first, ticket));
+    if (withEndpoints) {
+        checkEndpoints(host, first, ticket => claim(host, first, ticket), path + "-endpoint");
+    }
+    if (withOS) {
+        checkOS(host, first, ticket => claim(host, first, ticket));
+    }
+    if (withChildren) {
+        checkChildren(host, first, ticket => claim(host, first, ticket));
+    }
     if (withWatch) {
         checkWatch(host, first, ticket => claim(host, first, ticket), path);
     }
@@ -215,10 +267,18 @@ function together(platform, outside, linked, path) {
         checkNetwork(host, first, ticket => claim(host, first, ticket));
         checkChannels(host, first, ticket => claim(host, first, ticket));
     }
-    if (withTerminal) terminal(host.functions[first.entry(["process", "native", "terminal"])]);
-    if (withMode) checkTerminalState(linked ?? platform.shared, first);
-    if (withState) checkProcessState(linked ?? platform.shared, first);
-    if (withFiles) checkFiles(host, first, ticket => claim(host, first, ticket), path + "-files", withDirectory);
+    if (withTerminal) {
+        terminal(host.functions[first.entry(["process", "native", "terminal"])]);
+    }
+    if (withMode) {
+        checkTerminalState(linked ?? platform.shared, first);
+    }
+    if (withState) {
+        checkProcessState(linked ?? platform.shared, first);
+    }
+    if (withFiles) {
+        checkFiles(host, first, ticket => claim(host, first, ticket), path + "-files", withDirectory);
+    }
 }
 
 const flags = process.argv.slice(5);
@@ -234,7 +294,14 @@ const withChildren = flags.includes("--with-children");
 const withNetwork = flags.includes("--with-network") || withWatch || withChildren;
 const withOS = flags.includes("--with-os");
 const withEndpoints = flags.includes("--with-endpoints") || withNetwork;
-const options = ["--with-files", "--with-directory", "--with-terminal", "--with-process", "--with-endpoints", "--with-network"];
+const options = [
+    "--with-files",
+    "--with-directory",
+    "--with-terminal",
+    "--with-process",
+    "--with-endpoints",
+    "--with-network",
+];
 options.push("--with-watch", "--with-os", "--with-children", "--with-mode", "--with-worker", "--with-state");
 if (!isMainThread) {
     onWorker();
@@ -244,22 +311,35 @@ if (!isMainThread) {
 
 async function run() {
     if (process.argv.length < 5 || flags.some(name => !options.includes(name))) {
-        throw Error("Usage: node together.mjs SERVICE OUTSIDE NEW_DIRECTORY " + options.map(flag => "[" + flag + "]").join(" "));
+        throw Error(
+            "Usage: node together.mjs SERVICE OUTSIDE NEW_DIRECTORY " + options.map(flag => "[" + flag + "]").join(" "),
+        );
     }
     const platform = library(process.argv[2], "../../../service/producer/package.json");
-    if (withOS) assert(!platform.expected.includes(platform.names.entry(["os", "targetArchitecture"])));
-    if (withEndpoints) checkReaders(process.argv[2], withNetwork);
-    const outside = library(process.argv[3], "../../../host/examples/outside/package.json");
+    if (withOS) {
+        assert(!platform.expected.includes(platform.names.entry(["os", "targetArchitecture"])));
+    }
+    if (withEndpoints) {
+        checkReaders(process.argv[2], withNetwork);
+    }
+    const outside = library(process.argv[3], "../../../../tools/bridge/examples/outside/package.json");
     const linked = link(platform, outside, process.argv[4]);
     const problems = [];
-    for (const [file, label] of [[linked, "static"], [null, "dynamic"]]) {
+    for (const [file, label] of [
+        [linked, "static"],
+        [null, "dynamic"],
+    ]) {
         try {
             together(platform, outside, file, join(process.argv[4], label + "-file"));
-            if (withWorker) await anotherThread(file ?? platform.shared, join(process.argv[4], label + "-worker"));
+            if (withWorker) {
+                await anotherThread(file ?? platform.shared, join(process.argv[4], label + "-worker"));
+            }
         } catch (error) {
             problems.push(new Error(label + " failed", { cause: error }));
         }
     }
-    if (problems.length) throw new AggregateError(problems, "Platform contracts failed");
+    if (problems.length) {
+        throw new AggregateError(problems, "Platform contracts failed");
+    }
     console.log("Both archives and both companions passed on", system, process.arch);
 }

@@ -18,7 +18,9 @@ export function reserved(name: string): boolean {
 
 function declared(key: string, minimum: int32): int32 | null {
     const text = variable(key);
-    if (text === null || text.startsWith("+") || text.startsWith("-")) return null;
+    if (text === null || text.startsWith("+") || text.startsWith("-")) {
+        return null;
+    }
     const number = parseInt32(text);
     return number !== null && number >= minimum ? number : null;
 }
@@ -36,9 +38,13 @@ class Greeting {
 function receive(): Greeting {
     const parent = declared(parentKey, 1);
     const fd = declared(channelKey, 3);
-    if (parent === null || fd === null || parent !== processNumber(true)) return new Greeting(0, null);
+    if (parent === null || fd === null || parent !== processNumber(true)) {
+        return new Greeting(0, null);
+    }
     const channel = adoptParent(parent, fd);
-    if (channel === null) return new Greeting(0, null);
+    if (channel === null) {
+        return new Greeting(0, null);
+    }
     try {
         change(parentKey, null);
         change(channelKey, null);

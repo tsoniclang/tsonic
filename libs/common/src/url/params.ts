@@ -19,7 +19,9 @@ export class Parameters {
 
     private edited(): void {
         const flag: borrow<Rc<Atomic<boolean>> | null> = this.changed;
-        if (flag !== null) flag.value.store(true);
+        if (flag !== null) {
+            flag.value.store(true);
+        }
     }
 
     append(this: mut<Parameters>, name: string, value: string): void {
@@ -33,19 +35,29 @@ export class Parameters {
     }
 
     get(name: string): string | null {
-        for (const entry of this.list) if (entry.name === name) return entry.value;
+        for (const entry of this.list) {
+            if (entry.name === name) {
+                return entry.value;
+            }
+        }
         return null;
     }
 
     getAll(name: string): string[] {
         let values: string[] = [];
-        for (const entry of this.list) if (entry.name === name) values.push(entry.value);
+        for (const entry of this.list) {
+            if (entry.name === name) {
+                values.push(entry.value);
+            }
+        }
         return move(values);
     }
 
     has(name: string, value: string | null): boolean {
         for (const entry of this.list) {
-            if (entry.name === name && (value === null || entry.value === value)) return true;
+            if (entry.name === name && (value === null || entry.value === value)) {
+                return true;
+            }
         }
         return false;
     }
@@ -60,19 +72,27 @@ export class Parameters {
         this.edited();
     }
 
-    size(): uint32 { return this.list.len(); }
+    size(): uint32 {
+        return this.list.len();
+    }
 
     keys(): string[] {
         let keys: string[] = [];
-        for (const entry of this.list) keys.push(entry.name);
+        for (const entry of this.list) {
+            keys.push(entry.name);
+        }
         return move(keys);
     }
 
     values(): string[] {
         let values: string[] = [];
-        for (const entry of this.list) values.push(entry.value);
+        for (const entry of this.list) {
+            values.push(entry.value);
+        }
         return move(values);
     }
 
-    toString(): string { return writeForm(this.list); }
+    toString(): string {
+        return writeForm(this.list);
+    }
 }

@@ -5,9 +5,15 @@ import { Rows, Placement } from "./rows";
 export { hash } from "./hash";
 export type { Key, Integers } from "./hash";
 
-function mixed(key: string, salt: uint64): uint32 { return keyed(key, salt); }
-function mixed(key: boolean, salt: uint64): uint32 { return hash(key); }
-function mixed<I extends Integers>(key: I, salt: uint64): uint32 { return hash(key); }
+function mixed(key: string, salt: uint64): uint32 {
+    return keyed(key, salt);
+}
+function mixed(key: boolean, salt: uint64): uint32 {
+    return hash(key);
+}
+function mixed<I extends Integers>(key: I, salt: uint64): uint32 {
+    return hash(key);
+}
 
 export class KeyIndex<K extends Key> {
     private readonly salt: uint64;
@@ -20,15 +26,23 @@ export class KeyIndex<K extends Key> {
         this.size = 0;
     }
 
-    len(): uint32 { return this.size; }
+    len(): uint32 {
+        return this.size;
+    }
 
-    hashOf(key: K): uint32 { return mixed(key, this.salt); }
+    hashOf(key: K): uint32 {
+        return mixed(key, this.salt);
+    }
 
     find<V>(key: K, h: uint32, rows: Rows<K, V>): uint32 | null {
-        if (this.size === 0) return null;
+        if (this.size === 0) {
+            return null;
+        }
         let link = this.heads[h & (this.heads.len() - 1)];
         while (link !== 0) {
-            if (rows.hash(link) === h && rows.row(link).key === key) return link;
+            if (rows.hash(link) === h && rows.row(link).key === key) {
+                return link;
+            }
             link = rows.chain(link);
         }
         return null;
@@ -37,9 +51,13 @@ export class KeyIndex<K extends Key> {
     reserve<V>(this: mut<KeyIndex<K>>, needed: uint32, rows: mut<Rows<K, V>>): void {
         // The largest power of two has at most two entries per head on
         // average even at the maximum possible uint32 element count.
-        if (needed <= this.heads.len() || this.heads.len() === 2147483648) return;
+        if (needed <= this.heads.len() || this.heads.len() === 2147483648) {
+            return;
+        }
         let n: uint32 = 8;
-        while (n < needed && n < 2147483648) n *= 2;
+        while (n < needed && n < 2147483648) {
+            n *= 2;
+        }
         let heads: uint32[] = [];
         heads.resize(n, 0);
         let link = rows.first();
@@ -62,15 +80,20 @@ export class KeyIndex<K extends Key> {
     }
 
     remove<V>(this: mut<KeyIndex<K>>, key: K, h: uint32, rows: mut<Rows<K, V>>): uint32 | null {
-        if (this.size === 0) return null;
+        if (this.size === 0) {
+            return null;
+        }
         const at = h & (this.heads.len() - 1);
         let previous: uint32 = 0;
         let link = this.heads[at];
         while (link !== 0) {
             const next = rows.chain(link);
             if (rows.hash(link) === h && rows.row(link).key === key) {
-                if (previous === 0) this.heads[at] = next;
-                else rows.connect(previous, next);
+                if (previous === 0) {
+                    this.heads[at] = next;
+                } else {
+                    rows.connect(previous, next);
+                }
                 this.size -= 1;
                 return link;
             }

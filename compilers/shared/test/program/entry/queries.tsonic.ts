@@ -1,0 +1,696 @@
+import { Id } from "../../../src/base/identity/id.js";
+import { type Uint32Vector, zeros } from "../../../src/base/identity/uint32-vector.js";
+import type { Body } from "../../../src/core/bodies/body.js";
+import { terminalForm } from "../../../src/core/bodies/function.js";
+import { ClosingBody, Raising } from "../../../src/core/bodies/ways.js";
+import type { ClassLayout, InterfaceLayout } from "../../../src/core/storage/layout.js";
+import { ExternalKey, InstanceKey } from "../../../src/core/storage/key.js";
+import { type Frame, type Route, type Action, RunEnd } from "../../../src/core/bodies/release.js";
+import { FieldStep, type Place } from "../../../src/core/storage/place.js";
+import type { OperationRow } from "../../../src/core/operations/operation.js";
+import type { Slot } from "../../../src/core/storage/slot.js";
+import { ClosureBuild } from "../../../src/core/operations/build.js";
+import { Fillers } from "../../../src/core/bodies/fillers.js";
+import { Call } from "../../../src/core/operations/call.js";
+import { Advance, Loop, Produce, Yield } from "../../../src/core/operations/control.js";
+import { Copy } from "../../../src/core/operations/transfer.js";
+import { allOf } from "../../../src/instances/kept.js";
+import { tidy } from "../../../src/instances/tidy.js";
+import { Uses } from "../../../src/instances/uses.js";
+import { kindSequence, kindVoid } from "../../../src/types/domains/domains.js";
+import { languageModule } from "../../../src/names/declarations/language.js";
+import { type borrow, Error, is, move, type uint32 } from "../../../src/platform/core.js";
+import { appendRow, createList, type List, rowAt, rowCount } from "../../../src/platform/list.js";
+import { BodyList, SlotSpace } from "../../../src/program/rows/body-list.js";
+import type { Entry } from "../../../src/program/rows/boundary.js";
+import { written } from "../../../src/program/rows/order.js";
+import { Outline } from "../../../src/program/rows/outline.js";
+import type { Program } from "../../../src/program/rows/program.js";
+import {
+    ById,
+    ByName,
+    type Choice,
+    select,
+    Selection,
+    SelectionIssue,
+} from "../../../src/program/targets/selection/selection.js";
+import { project, type Retained } from "../../../src/program/targets/control/releases.js";
+import { Releasing } from "../../../src/program/targets/releasing.js";
+import { Callers } from "../../../src/program/targets/callers.js";
+import { frameBody, Frames, makerOf } from "../../../src/program/targets/control/frames.js";
+import { TypeNames } from "../../../src/program/types/public-names.js";
+import { TypeContents } from "../../../src/program/types/type-contents.js";
+import { textOfInstance, textOfType } from "../../../src/program/types/type-text.js";
+import type { ModuleKey } from "../../../src/source/project.js";
+import type { TypeRow } from "../../../src/types/rows/type-rows.js";
+import { checked } from "../../evaluate/client/checked.tsonic.js";
+
+export function instanceCount(program: Program): uint32 {
+    return program.rows.instances.count();
+}
+export function instanceText(program: Program, position: uint32): string {
+    return textOfInstance(program, new Id<InstanceKey>(position));
+}
+
+export function typeCount(program: Program): uint32 {
+    return program.types.count();
+}
+export function typeOpen(program: Program, position: uint32): boolean {
+    return program.types.open(new Id<TypeRow>(position));
+}
+export function typeText(program: Program, position: uint32): string {
+    return textOfType(program, new Id<TypeRow>(position));
+}
+
+export function copies(program: Program, position: uint32): boolean {
+    return program.copies(new Id<TypeRow>(position));
+}
+
+// The types of all slots.
+export function slotTypes(program: Program): List<uint32> {
+    let result = createList<uint32>();
+    const bodies = new BodyList(program);
+    for (let number: uint32 = 0; number < bodies.count; number += 1) {
+        const body: borrow<Body> = bodies.code(program, number).body;
+        for (let position: uint32 = 0; position < body.rows.slots.count(); position += 1) {
+            const type = body.rows.slots.at(new Id<Slot>(position)).type;
+            if (!program.types.kind(type).same(kindVoid)) {
+                appendRow(result, type.position);
+            }
+        }
+    }
+    return move(result);
+}
+
+// The rows of each kind that no operation of a block uses: operations, slots, members, taken values, captures, elements,
+// scopes and loops. Verification names further places for its releases, so places are left out.
+export function idleRows(program: Program): List<uint32> {
+    let result = createList<uint32>();
+    const bodies = new BodyList(program);
+    for (let number: uint32 = 0; number < bodies.count; number += 1) {
+        const code = bodies.code(program, number);
+        const body: borrow<Body> = code.body;
+        const all = allOf(body);
+        let uses = new Uses(body, all);
+        // The verifier can add error storage that only a published route names.
+        for (let i: uint32 = 0; i < code.routeCount(); i += 1) {
+            const reason = code.route(new Id<Route>(i)).reason;
+            if (is<Raising>(reason)) {
+                uses.slots.replace(reason.error.position, 1);
+            } else if (is<ClosingBody>(reason)) {
+                const error = reason.error;
+                if (error !== null) {
+                    uses.slots.replace(error.position, 1);
+                }
+            }
+        }
+        // A constant has no operand slot. Its yield offer has a home of its
+        // own until delivery or close. A slot operand must reuse that slot.
+        for (let i: uint32 = 0; i < code.frameRowCount(); i += 1) {
+            const frame = code.frameRow(new Id<Frame>(i));
+            const op = body.row(frame.point).operation;
+            const home = frame.ready;
+            if (!is<Yield>(op)) {
+                if (home !== null) {
+                    throw new Error("Offer outside yield");
+                }
+                continue;
+            }
+            const value = op.value;
+            if (home === null || (is<Id<Slot>>(value) && !home.same(value))) {
+                throw new Error("Wrong yield home");
+            }
+            uses.slots.replace(home.position, 1);
+        }
+        appendRow(result, body.rows.operations.count() - all.count);
+        appendRow(result, zerosIn(uses.slots));
+        appendRow(result, zerosIn(uses.members));
+        appendRow(result, zerosIn(uses.taken));
+        appendRow(result, zerosIn(uses.captures));
+        appendRow(result, zerosIn(uses.elements));
+        appendRow(result, zerosIn(uses.scopes));
+        appendRow(result, zerosIn(uses.loops));
+    }
+    return move(result);
+}
+
+// The rules of the verifier hold again for every body: nothing is used before it has a value, and every way gives a result.
+// The evidence of these tests knows the closed types and no loans. It throws if a rule is broken or a row is missing.
+export function verifyAgain(program: Program): uint32 {
+    const bodies = new BodyList(program);
+    for (let number: uint32 = 0; number < bodies.count; number += 1) {
+        const body: borrow<Body> = bodies.code(program, number).body;
+        const all = allOf(body);
+        checked(tidy(body, all, new Uses(body, all)), program.rows, program.types);
+    }
+    return bodies.count;
+}
+
+function zerosIn(marks: Uint32Vector): uint32 {
+    let count: uint32 = 0;
+    for (let position: uint32 = 0; position < marks.count(); position += 1) {
+        if (marks.at(position) === 0) {
+            count += 1;
+        }
+    }
+    return count;
+}
+
+export function classCount(program: Program): uint32 {
+    return program.rows.classes.count();
+}
+export function className(program: Program, position: uint32): string {
+    return program.rows.classes.at(new Id<ClassLayout>(position)).name;
+}
+export function classId(program: Program, position: uint32): string | null {
+    return program.rows.classes.at(new Id<ClassLayout>(position)).form.external;
+}
+export function interfaceCount(program: Program): uint32 {
+    return program.rows.interfaces.count();
+}
+export function interfaceName(program: Program, position: uint32): string {
+    return program.rows.interfaces.at(new Id<InterfaceLayout>(position)).name;
+}
+
+export function contents(program: Program): TypeContents {
+    return new TypeContents(program);
+}
+export function reads(rows: TypeContents, type: uint32): boolean {
+    return rows.reads(new Id<TypeRow>(type));
+}
+export function changes(rows: TypeContents, type: uint32): boolean {
+    return rows.changes(new Id<TypeRow>(type));
+}
+export function functions(rows: TypeContents, type: uint32): boolean {
+    return rows.functions(new Id<TypeRow>(type));
+}
+export function interfaces(rows: TypeContents, type: uint32): boolean {
+    return rows.interfaces(new Id<TypeRow>(type));
+}
+export function group(rows: TypeContents, type: uint32): uint32 | null {
+    return rows.group(new Id<TypeRow>(type));
+}
+
+export function line(program: Program, module: uint32, offset: uint32): uint32 {
+    return program.position(new Id<ModuleKey>(module), offset).line;
+}
+export function column(program: Program, module: uint32, offset: uint32): uint32 {
+    return program.position(new Id<ModuleKey>(module), offset).column;
+}
+
+// The text of each place of an operation in the source of the language.
+export function languagePlaces(program: Program): List<string> {
+    let result = createList<string>();
+    const source = languageModule(0);
+    const bodies = new BodyList(program);
+    for (let number: uint32 = 0; number < bodies.count; number += 1) {
+        const body: borrow<Body> = bodies.code(program, number).body;
+        for (let position: uint32 = 0; position < body.rows.operations.count(); position += 1) {
+            const site = program.site(body.rows.operations.at(new Id<OperationRow>(position)).origin);
+            if (!program.rows.modules.at(site.module).language()) {
+                continue;
+            }
+            const part = source.text().slice(site.start, site.end);
+            if (part === null) {
+                throw new Error("Not a place in the source of the language");
+            }
+            appendRow(result, part);
+        }
+    }
+    return move(result);
+}
+
+function selected(program: Program, choices: List<Choice>): Selection {
+    let selection = select(program, choices);
+    if (is<SelectionIssue>(selection)) {
+        throw new Error("Expected valid entries");
+    }
+    return move(selection);
+}
+
+export function reachOf(program: Program, entry: uint32): Selection {
+    let choices = createList<Choice>();
+    appendRow<Choice>(choices, new ById(new Id<Entry>(entry)));
+    return selected(program, choices);
+}
+
+export function selectedOrigin(program: Program, index: uint32): uint32 {
+    const main = program.main;
+    const selection = main === null ? reachOf(program, index) : selected(program, createList<Choice>());
+    const entry = rowAt(selection.entries, 0);
+    const site = program.site(entry.origin);
+    if (!entry.root.same(site.module)) {
+        throw new Error("The export belongs to the selecting root");
+    }
+    if (!rowAt(selection.demand, 0).origin.node.same(entry.origin.node)) {
+        throw new Error("Wrong first use");
+    }
+    if (main !== null && !program.instance(main).origin.node.same(entry.origin.node)) {
+        throw new Error("Wrong main");
+    }
+    return site.start;
+}
+
+export function reachBoth(program: Program, first: uint32, second: uint32): Selection {
+    let choices = createList<Choice>();
+    appendRow<Choice>(choices, new ById(new Id<Entry>(first)));
+    appendRow<Choice>(choices, new ById(new Id<Entry>(second)));
+    return selected(program, choices);
+}
+
+export function resultDuty(program: Program, selection: Selection, entry: uint32): boolean {
+    return selection.hasDuty(program.instance(rowAt(selection.entries, entry).instance).signature.result);
+}
+
+export function demandsEnd(selection: Selection, type: uint32): boolean {
+    for (let i: uint32 = 0; i < rowCount(selection.demand); i += 1) {
+        const row = rowAt(selection.demand, i);
+        const subject = row.subject;
+        if (row.reason === "End" && is<Id<TypeRow>>(subject) && subject.position === type) {
+            return true;
+        }
+    }
+    return false;
+}
+
+export function reachedExternals(selection: Selection): uint32 {
+    let count: uint32 = 0;
+    for (let i: uint32 = 0; i < rowCount(selection.demand); i += 1) {
+        if (rowAt(selection.demand, i).reason === "External") {
+            count += 1;
+        }
+    }
+    return count;
+}
+
+// The first argument of the named owner is released at the end of the body.
+export function selectedEnd(program: Program, selection: Selection, instance: uint32, retain: boolean): List<boolean> {
+    const id = new Id<InstanceKey>(instance);
+    const type = program.input(program.at(program.instance(id).signature.inputs, 0)).type;
+    const code = selection.bodies.code(program, instance);
+    let own = zeros(program.types.count());
+    let kept = createList<Retained>();
+    if (retain) {
+        own.replace(type.position, 1);
+        appendRow<Retained>(kept, type);
+    }
+    const releasing = new Releasing(program, selection, own);
+    const conservative = project(program, selection.bodies, instance, kept);
+    const selected = project(program, selection, instance, kept);
+    let result = createList<boolean>();
+    appendRow(result, selection.environmentFree(type));
+    appendRow(result, releasing.has(type));
+    appendRow(result, releasing.throws(type));
+    for (let i: uint32 = 0; i < code.actionCount(); i += 1) {
+        const action = new Id<Action>(i);
+        const work = code.action(action).work;
+        if (!is<RunEnd>(work) || !code.release(work.step).type.same(type)) {
+            continue;
+        }
+        appendRow(result, conservative.work(action));
+        appendRow(result, selected.work(action));
+        appendRow(result, selected.fails(action));
+        return move(result);
+    }
+    throw new Error("Missing owner end");
+}
+
+export function arrowAccess(program: Program, instance: uint32): string {
+    const code = new BodyList(program).code(program, instance);
+    for (let id = code.nextReached(0); id !== null; id = code.nextReached(id.position + 1)) {
+        const op = code.body.row(id).operation;
+        if (is<ClosureBuild>(op)) {
+            return op.exclusive ? "exclusive" : "read";
+        }
+    }
+    return "none";
+}
+
+export function suppliedEnvironment(program: Program, instance: uint32): string {
+    const code = new BodyList(program).code(program, instance);
+    for (let i: uint32 = 0; i < code.actionCount(); i += 1) {
+        const work = code.action(new Id<Action>(i)).work;
+        if (!is<RunEnd>(work)) {
+            continue;
+        }
+        const supplier = code.end(code.facts.releases.at(work.step).place);
+        if (supplier !== null) {
+            return supplier.closure === null ? "empty" : "captured";
+        }
+    }
+    return "unknown";
+}
+
+export function localRelease(program: Program, instance: uint32): boolean {
+    const code = new BodyList(program).code(program, instance);
+    for (let i: uint32 = 0; i < code.actionCount(); i += 1) {
+        const work = code.action(new Id<Action>(i)).work;
+        if (is<RunEnd>(work) && !code.facts.releases.at(work.step).plain) {
+            return true;
+        }
+    }
+    return false;
+}
+export function reaches(selection: Selection, instance: uint32): boolean {
+    return selection.index.body(selection.bodies.instance(new Id<InstanceKey>(instance)));
+}
+
+export function linked(selection: Selection, instance: uint32): boolean {
+    for (let i: uint32 = 0; i < rowCount(selection.demand); i += 1) {
+        const row = rowAt(selection.demand, i);
+        const subject = row.subject;
+        if (row.reason === "Link" && is<Id<InstanceKey>>(subject) && subject.position === instance) {
+            return true;
+        }
+    }
+    return false;
+}
+
+export function reachedBodies(selection: Selection): uint32 {
+    let count: uint32 = 0;
+    for (let i: uint32 = 0; i < selection.bodies.count; i += 1) {
+        if (selection.index.body(i)) {
+            count += 1;
+        }
+    }
+    return count;
+}
+
+export function selectedFailure(program: Program, selection: Selection, number: uint32, query: string): boolean {
+    const code = selection.bodies.code(program, number);
+    if (query === "original") {
+        return code.facts.fails;
+    }
+    if (query === "entry") {
+        return selection.failures.body(number);
+    }
+    for (let id = code.nextReached(0); id !== null; id = code.nextReached(id.position + 1)) {
+        const op = code.body.row(id).operation;
+        if (is<Call>(op) && selection.failures.operation(program, number, id)) {
+            return true;
+        }
+    }
+    return false;
+}
+
+// Whether an operation of this instance can fail.
+export function failing(program: Program, instance: uint32): boolean {
+    const code = new BodyList(program).code(program, instance);
+    for (let position: uint32 = 0; position < code.facts.operations.count(); position += 1) {
+        if (code.fails(new Id<OperationRow>(position))) {
+            return true;
+        }
+    }
+    return false;
+}
+
+export function terminal(program: Program, body: uint32): boolean {
+    return new BodyList(program).form(program, body).same(terminalForm);
+}
+
+export function waits(program: Program, body: uint32): boolean {
+    return new BodyList(program).form(program, body).waits;
+}
+export function yields(program: Program, body: uint32): boolean {
+    return new BodyList(program).form(program, body).yields;
+}
+export function bodyCount(program: Program): uint32 {
+    return new BodyList(program).count;
+}
+
+// Whether the order, the tree of blocks and the operations of each body agree.
+export function consistent(program: Program): boolean {
+    const bodies = new BodyList(program);
+    const slots = new SlotSpace(program, bodies);
+    let before: uint32 = 0;
+    for (let number: uint32 = 0; number < bodies.count; number += 1) {
+        const body: borrow<Body> = bodies.code(program, number).body;
+        if (!agree(body)) {
+            return false;
+        }
+        const last = slots.result(program, bodies, number);
+        if (!copied(program, body)) {
+            return false;
+        }
+        if (last < before || last >= slots.count) {
+            return false;
+        }
+        before = last + 1;
+    }
+    return before === slots.count;
+}
+
+// Only what has a copy is copied.
+function copied(program: Program, body: Body): boolean {
+    for (let position: uint32 = 0; position < body.rows.operations.count(); position += 1) {
+        const operation = body.rows.operations.at(new Id<OperationRow>(position)).operation;
+        if (is<Copy>(operation) && !program.copies(body.rows.slots.at(operation.result).type)) {
+            return false;
+        }
+    }
+    return true;
+}
+
+function agree(body: Body): boolean {
+    const order = written(body, body.root);
+    const outline = new Outline(body);
+    let block: uint32 = 0;
+    for (let position: uint32 = 0; position < order.count(); position += 1) {
+        const id = order.at(position);
+        const spot = outline.spot(id);
+        if (!outline.operation(body, spot).same(id) || !outline.within(0, id)) {
+            return false;
+        }
+        if (spot.block > block) {
+            block = spot.block;
+        }
+        if (spot.block === 0) {
+            continue;
+        }
+        const owner = new Id<OperationRow>(outline.owner(spot.block) - 1);
+        // An operation comes before those in its blocks.
+        if (!outline.contains(owner, id) || outline.spot(owner).block >= spot.block) {
+            return false;
+        }
+        if (position === 0) {
+            return false;
+        }
+    }
+    return block < outline.count();
+}
+
+// Read the actual identities, including the places formed by constructors and ordinary reads.
+export function fieldIdentities(program: Program, owner: uint32): List<uint32> {
+    let result = createList<uint32>();
+    const type = new Id<TypeRow>(owner);
+    const fields = program.rows.fieldsOf(type);
+    if (fields === null) {
+        throw new Error("Missing fields");
+    }
+    appendRow(result, program.rows.fields.at(program.rows.pool.at(fields, 0)).type.position);
+    const bodies = new BodyList(program);
+    for (let i: uint32 = 0; i < bodies.count; i += 1) {
+        const body: borrow<Body> = bodies.code(program, i).body;
+        for (let j: uint32 = 0; j < body.rows.places.count(); j += 1) {
+            const place = body.rows.places.at(new Id<Place>(j));
+            const root = place.root;
+            if (place.steps.count === 0 || !is<Id<Slot>>(root) || !body.rows.slots.at(root).type.same(type)) {
+                continue;
+            }
+            const step = body.rows.steps.at(body.rows.pool.at(place.steps, place.steps.count - 1));
+            if (is<FieldStep>(step) && step.position === 0) {
+                appendRow(result, place.type.position);
+            }
+        }
+    }
+    return move(result);
+}
+
+export function fieldFlags(program: Program, owner: uint32, position: uint32): string {
+    const fields = program.rows.fieldsOf(new Id<TypeRow>(owner));
+    if (fields === null) {
+        throw new Error("Missing fields");
+    }
+    const field = program.rows.fields.at(program.rows.pool.at(fields, position));
+    return field.restricted ? (field.frozen ? "private readonly" : "private") : field.frozen ? "readonly" : "public";
+}
+
+// Observe the same root selection a native emitter makes, without reconstructing alias syntax.
+export function namedEntry(program: Program, module: string, name: string): string {
+    for (let i: uint32 = 0; i < program.modules(); i += 1) {
+        const root = new Id<ModuleKey>(i);
+        if (program.module(root).name !== module) {
+            continue;
+        }
+        let choices = createList<Choice>();
+        appendRow<Choice>(choices, new ByName(root, name));
+        const answer = select(program, choices);
+        return is<SelectionIssue>(answer) ? answer.reason : "Entry";
+    }
+    throw new Error("Expected module in the program");
+}
+
+// No signature in this example mentions the union or its records.
+export function aliasLayout(program: Program): List<boolean> {
+    let result = createList<boolean>();
+    const type = program.alias(0).type;
+    appendRow(result, program.copies(type));
+    for (let i: uint32 = 0; i < program.types.alternativeCount(type); i += 1) {
+        appendRow(result, program.copies(program.types.alternative(type, i)));
+    }
+    return move(result);
+}
+
+export function publicResults(program: Program): List<string> {
+    let entries = createList<Entry>();
+    for (let i: uint32 = 0; i < program.rows.entries.count(); i += 1) {
+        appendRow(entries, program.rows.entries.at(new Id<Entry>(i)));
+    }
+    const names = new TypeNames(program, entries);
+    let result = createList<string>();
+    for (let i: uint32 = 0; i < program.rows.entries.count(); i += 1) {
+        const entry = program.rows.entries.at(new Id<Entry>(i));
+        const type = program.rows.instances.at(entry.instance).signature.result;
+        const alias = names.alias(type);
+        appendRow(result, entry.name);
+        appendRow(result, alias === null ? "" : alias.name);
+        appendRow(result, names.code(type));
+    }
+    return move(result);
+}
+
+export function aliasCleanup(program: Program): boolean {
+    return program.rows.cleanup(program.alias(0).type) !== null;
+}
+
+// Each row names the building body, the arrow, its instance and its only capture type.
+export function nestedArrows(program: Program): List<uint32> {
+    let result = createList<uint32>();
+    const bodies = new BodyList(program);
+    appendRow(result, program.rows.closures.count());
+    for (let number: uint32 = 0; number < bodies.count; number += 1) {
+        const body: borrow<Body> = bodies.code(program, number).body;
+        for (let position: uint32 = 0; position < body.rows.operations.count(); position += 1) {
+            const operation = body.rows.operations.at(new Id<OperationRow>(position)).operation;
+            if (!is<ClosureBuild>(operation)) {
+                continue;
+            }
+            if (operation.captures.count !== 1) {
+                throw new Error("Expected one capture");
+            }
+            const capture = body.rows.captures.at(body.rows.pool.at(operation.captures, 0));
+            appendRow(result, number);
+            appendRow(result, bodies.closure(operation.body));
+            appendRow(result, program.rows.closures.at(operation.body).owner.position);
+            appendRow(result, body.rows.slots.at(capture.value).type.position);
+        }
+    }
+    return move(result);
+}
+
+// For every reached producer, verify that a proposed loop requests the
+// exact value made at the call, including a transfer through a named local.
+export function entryStarts(program: Program, selection: Selection, entry: uint32): boolean {
+    const callers = new Callers(program, selection);
+    return callers.startsTask().body(selection.bodies.instance(program.entry(entry).instance));
+}
+
+export function traversals(program: Program, running: boolean): List<boolean> {
+    const bodies = new BodyList(program);
+    const frames = new Frames(program, bodies);
+    const body = bodies.instance(program.entry(0).instance);
+    const code = bodies.code(program, body);
+    const fillers = new Fillers(code.body);
+    let found = createList<boolean>();
+    for (let id = code.nextReached(0); id !== null; id = code.nextReached(id.position + 1)) {
+        const op = code.body.row(id).operation;
+        if (!is<Call>(op)) {
+            continue;
+        }
+        const callee = frameBody(program, bodies, op);
+        const external =
+            is<Id<ExternalKey>>(op.target) &&
+            op.result !== null &&
+            program.types.kind(code.body.slot(op.result).type).same(kindSequence);
+        if (!external && (callee === null || !bodies.form(program, callee).yields)) {
+            continue;
+        }
+        if (external && frames.inside(body, id)) {
+            throw new Error("External producer has a program frame");
+        }
+        const loop = frames.traversal(body, id, running);
+        appendRow(found, loop !== null);
+        if (loop === null) {
+            continue;
+        }
+        if (!external && !running && !frames.inside(body, id)) {
+            throw new Error("Producer is not contained");
+        }
+        if (!frames.walk(body, loop, running)) {
+            throw new Error("Suspending traversal");
+        }
+        const request = code.request(loop);
+        if (request === null) {
+            throw new Error("Missing request");
+        }
+        const advance = code.body.row(request).operation;
+        if (!is<Advance>(advance)) {
+            throw new Error("Missing advance");
+        }
+        const maker = makerOf(code.body, fillers, advance.source);
+        if (maker === null || !maker.same(id)) {
+            throw new Error("Different producer");
+        }
+    }
+    return move(found);
+}
+
+export function receivedFunction(program: Program, selection: Selection): boolean {
+    const type = program.instance(rowAt(selection.entries, 0).instance).signature.result;
+    if (!selection.outside.crosses(type)) {
+        throw new Error("Missing outward result");
+    }
+    const given = selection.outside.gives(type);
+    const callers = new Callers(program, selection);
+    const reached = callers.startsTask();
+    if (given !== reached.value(type) || given !== reached.release(type)) {
+        throw new Error("Different received functions");
+    }
+    return given;
+}
+
+// For each consumer in the entry, ask for both emitted forms. A relay must
+// identify the precise Yield for this request, even in a recursive producer.
+export function rounds(program: Program): List<boolean> {
+    const bodies = new BodyList(program);
+    const frames = new Frames(program, bodies);
+    const body = bodies.instance(program.entry(0).instance);
+    const code = bodies.code(program, body);
+    let found = createList<boolean>();
+    for (let id = code.nextReached(0); id !== null; id = code.nextReached(id.position + 1)) {
+        if (!is<Loop>(code.body.row(id).operation)) {
+            continue;
+        }
+        appendRow(found, frames.walk(body, id, false));
+        appendRow(found, frames.walk(body, id, true));
+        const offer = frames.relay(body, id);
+        appendRow(found, offer !== null);
+        if (offer === null) {
+            continue;
+        }
+        const request = code.request(id);
+        if (request === null) {
+            throw new Error("Missing request");
+        }
+        const advance = code.body.row(request).operation;
+        const item = code.body.row(offer).operation;
+        if (!is<Advance>(advance) || !is<Produce>(advance.item) || !is<Yield>(item)) {
+            throw new Error("Missing delivery");
+        }
+        const value = item.value;
+        if (!is<Id<Slot>>(value) || !value.same(advance.item.value)) {
+            throw new Error("Different slot");
+        }
+    }
+    return move(found);
+}

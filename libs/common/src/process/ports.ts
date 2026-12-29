@@ -30,10 +30,16 @@ class State {
     }
 
     receive(this: mut<State>): int32 {
-        if (this.wire === null) return -1;
-        if (this.current !== null) return 0;
+        if (this.wire === null) {
+            return -1;
+        }
+        if (this.current !== null) {
+            return 0;
+        }
         const status = this.wire.receive();
-        if (status !== 1) return status;
+        if (status !== 1) {
+            return status;
+        }
         this.current = new Delivery(this.wire.input);
         this.wire.input = new Envelope();
         return 1;
@@ -50,21 +56,25 @@ export class MessagePortHandle implements Clone {
     }
 }
 
-export type PortPair = { port1: MessagePortHandle, port2: MessagePortHandle };
+export type PortPair = { port1: MessagePortHandle; port2: MessagePortHandle };
 
 export function pair(left: int64, right: int64): PortPair {
     const endpoints = channelPair();
     return {
         port1: new MessagePortHandle(left, new Wire(endpoints[0])),
-        port2: new MessagePortHandle(right, new Wire(endpoints[1]))
+        port2: new MessagePortHandle(right, new Wire(endpoints[1])),
     };
 }
 
-function closed(): never { throw new Error("ERR_CLOSED_MESSAGE_PORT: Message port is closed"); }
+function closed(): never {
+    throw new Error("ERR_CLOSED_MESSAGE_PORT: Message port is closed");
+}
 
 function endpoint(handle: MessagePortHandle): Endpoint {
     let guard = handle.state.value.lock();
-    if (guard.value.wire === null) closed();
+    if (guard.value.wire === null) {
+        closed();
+    }
     return guard.value.wire.port;
 }
 
@@ -72,7 +82,9 @@ export function inherited(plan: mut<NativePlan>, handle: MessagePortHandle): voi
     inheritChannel(plan, endpoint(handle));
 }
 
-export function keyOf(handle: MessagePortHandle): int64 { return handle.key; }
+export function keyOf(handle: MessagePortHandle): int64 {
+    return handle.key;
+}
 
 export function portIsClosed(handle: MessagePortHandle): boolean {
     let guard = handle.state.value.lock();
@@ -86,7 +98,9 @@ export function started(handle: MessagePortHandle): boolean {
 
 export function beginReading(handle: MessagePortHandle): boolean {
     let guard = handle.state.value.lock();
-    if (guard.value.wire === null || guard.value.started) return false;
+    if (guard.value.wire === null || guard.value.started) {
+        return false;
+    }
     guard.value.started = true;
     return true;
 }
@@ -94,9 +108,14 @@ export function beginReading(handle: MessagePortHandle): boolean {
 export function follow(handle: MessagePortHandle, writing: boolean, task: owned<Task<void>>): void {
     const stop = background(move(task));
     let guard = handle.state.value.lock();
-    if (guard.value.wire === null) return;
-    if (writing) guard.value.writer = move(stop);
-    else guard.value.reader = move(stop);
+    if (guard.value.wire === null) {
+        return;
+    }
+    if (writing) {
+        guard.value.writer = move(stop);
+    } else {
+        guard.value.reader = move(stop);
+    }
 }
 
 export function finishPort(handle: MessagePortHandle): void {
@@ -107,7 +126,9 @@ export function finishPort(handle: MessagePortHandle): void {
         guard.value.reader = null;
         guard.value.writer = null;
     }
-    if (retired !== null) close(retired.port);
+    if (retired !== null) {
+        close(retired.port);
+    }
 }
 
 export function receive(handle: MessagePortHandle): int32 {
@@ -131,16 +152,22 @@ export function nextFrame(handle: MessagePortHandle): void {
 
 export function message(handle: MessagePortHandle): string | uint8[] | null {
     let guard = handle.state.value.lock();
-    if (guard.value.current === null) closed();
+    if (guard.value.current === null) {
+        closed();
+    }
     return payloadCopy(guard.value.current.data);
 }
 
 export function readPort(handle: MessagePortHandle, key: int64): MessagePortHandle | null {
     let guard = handle.state.value.lock();
-    if (guard.value.current === null) closed();
+    if (guard.value.current === null) {
+        closed();
+    }
     if (guard.value.current.transfer !== null) {
         const incoming = replace(guard.value.current.transfer, null);
-        if (incoming !== null) guard.value.received = new MessagePortHandle(key, move(incoming));
+        if (incoming !== null) {
+            guard.value.received = new MessagePortHandle(key, move(incoming));
+        }
     }
     return guard.value.received.clone();
 }
@@ -148,7 +175,9 @@ export function readPort(handle: MessagePortHandle, key: int64): MessagePortHand
 export function initial(handle: MessagePortHandle): string | uint8[] | null {
     while (true) {
         const status = receive(handle);
-        if (status < 0) throw new Error("ERR_WORKER_NOT_RUNNING: Worker data is missing");
+        if (status < 0) {
+            throw new Error("ERR_WORKER_NOT_RUNNING: Worker data is missing");
+        }
         if (status === 1) {
             try {
                 let guard = handle.state.value.lock();
@@ -156,7 +185,9 @@ export function initial(handle: MessagePortHandle): string | uint8[] | null {
                     throw new Error("ERR_INVALID_ARG_VALUE: Invalid worker greeting");
                 }
                 return payloadCopy(guard.value.current.data);
-            } finally { nextFrame(handle); }
+            } finally {
+                nextFrame(handle);
+            }
         }
         waitReady([endpoint(handle)], [false], -1);
     }
@@ -164,42 +195,68 @@ export function initial(handle: MessagePortHandle): string | uint8[] | null {
 
 function queue(handle: MessagePortHandle, packet: owned<Envelope>): boolean {
     let guard = handle.state.value.lock();
-    if (guard.value.wire === null) closed();
+    if (guard.value.wire === null) {
+        closed();
+    }
     return guard.value.wire.enqueue(move(packet));
 }
 
 export function post(
-    handle: MessagePortHandle, tag: uint8, bytes: Slice<uint8>, transfer: MessagePortHandle | null
+    handle: MessagePortHandle,
+    tag: uint8,
+    bytes: Slice<uint8>,
+    transfer: MessagePortHandle | null,
 ): boolean {
-    if (transfer === null) return queue(handle, encode(tag, bytes, null));
-    if (transfer.key === handle.key) throw new Error("ERR_INVALID_TRANSFER_OBJECT: Cannot transfer to itself");
+    if (transfer === null) {
+        return queue(handle, encode(tag, bytes, null));
+    }
+    if (transfer.key === handle.key) {
+        throw new Error("ERR_INVALID_TRANSFER_OBJECT: Cannot transfer to itself");
+    }
     let reader: Stop | null = null;
     let writer: Stop | null = null;
     let start = false;
     {
         let guard = transfer.state.value.lock();
-        if (guard.value.wire === null) closed();
+        if (guard.value.wire === null) {
+            closed();
+        }
         const packet = encode(tag, bytes, guard.value.wire);
         start = queue(handle, move(packet));
-        if (guard.value.current === null) reader = replace(guard.value.reader, null);
+        if (guard.value.current === null) {
+            reader = replace(guard.value.reader, null);
+        }
         writer = replace(guard.value.writer, null);
         guard.value.wire = null;
     }
-    try { if (reader !== null) reader(); }
-    finally { if (writer !== null) writer(); }
+    try {
+        if (reader !== null) {
+            reader();
+        }
+    } finally {
+        if (writer !== null) {
+            writer();
+        }
+    }
     return start;
 }
 
 export function resumeWriting(handle: MessagePortHandle): boolean {
     let guard = handle.state.value.lock();
-    if (guard.value.writer !== null || guard.value.wire === null) return false;
+    if (guard.value.writer !== null || guard.value.wire === null) {
+        return false;
+    }
     return guard.value.wire.head < guard.value.wire.output.len();
 }
 
 export function flush(handle: MessagePortHandle): boolean {
     let guard = handle.state.value.lock();
-    if (guard.value.wire === null) return true;
-    if (!guard.value.wire.flush()) return false;
+    if (guard.value.wire === null) {
+        return true;
+    }
+    if (!guard.value.wire.flush()) {
+        return false;
+    }
     guard.value.writer = null;
     return true;
 }

@@ -28,10 +28,14 @@ function block(target: mut<uint8[]>, raw: Slice<uint8>, level: int32, last: bool
     const encoded = compressed(raw, level);
     if (encoded.len() !== 0 && encoded.len() < raw.len()) {
         append(target, (encoded.len() << 3) | 4 | end, 3);
-        for (const byte of encoded) target.push(byte);
+        for (const byte of encoded) {
+            target.push(byte);
+        }
     } else {
         append(target, (raw.len() << 3) | end, 3);
-        for (const byte of raw) target.push(byte);
+        for (const byte of raw) {
+            target.push(byte);
+        }
     }
 }
 
@@ -63,14 +67,18 @@ export class ZstdWriter {
                 result.push(this.pending[this.cursor]);
                 this.cursor += 1;
             }
-            if (this.cursor < this.pending.len()) break;
+            if (this.cursor < this.pending.len()) {
+                break;
+            }
             this.pending.clear();
             this.cursor = 0;
             if (this.ended) {
                 input.drain(true);
                 break;
             }
-            while (this.input.len() < 131072 && input.left() > 0) this.input.push(input.byte());
+            while (this.input.len() < 131072 && input.left() > 0) {
+                this.input.push(input.byte());
+            }
             const last = input.final() && input.left() === 0;
             if (!last && this.input.len() < 131072 && (flush === 0 || this.input.len() === 0)) {
                 input.drain(false);

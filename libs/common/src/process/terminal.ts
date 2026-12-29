@@ -8,10 +8,14 @@ import { standardStream, NativeStream } from "../stream/port";
 import { terminal, terminalState, updateRawMode, type TerminalState } from "platform:process/native";
 import { Utf8State, decodeUtf8, finishUtf8 } from "../text/utf8";
 
-export function isTerminal(fd: int32): boolean { return fd >= 0 && terminal(fd) !== null; }
+export function isTerminal(fd: int32): boolean {
+    return fd >= 0 && terminal(fd) !== null;
+}
 
 export function terminalSize(fd: int32): uint32 | null {
-    if (fd < 0) return null;
+    if (fd < 0) {
+        return null;
+    }
     const data = terminal(fd);
     return data === null ? null : data.size;
 }
@@ -23,8 +27,12 @@ function rawMode(enabled: boolean | null): boolean {
     return updateRawMode(state.value, enabled);
 }
 
-export function stdinIsRaw(): boolean { return rawMode(null); }
-export function setStdinRawMode(enabled: boolean): void { rawMode(enabled); }
+export function stdinIsRaw(): boolean {
+    return rawMode(null);
+}
+export function setStdinRawMode(enabled: boolean): void {
+    rawMode(enabled);
+}
 
 class Decoder {
     state: Utf8State;
@@ -36,7 +44,9 @@ class Decoder {
     }
 
     decode(this: mut<Decoder>, data: Slice<uint8>, final: boolean): string {
-        if (this.ended) return "";
+        if (this.ended) {
+            return "";
+        }
         let out: uint8[] = [];
         if (final) {
             this.ended = true;
@@ -45,7 +55,9 @@ class Decoder {
             decodeUtf8(this.state, data, false, out);
         }
         const text = fromBytes(out);
-        if (text === null) throw new Error("Invalid UTF-8 decoder output");
+        if (text === null) {
+            throw new Error("Invalid UTF-8 decoder output");
+        }
         return text;
     }
 }
@@ -57,13 +69,17 @@ export class ReadStreamHandle implements Clone {
         this.decoder = new Rc<Mutex<Decoder>>(new Mutex<Decoder>(new Decoder()));
     }
 
-    private constructor(decoder: owned<Rc<Mutex<Decoder>>>) { this.decoder = move(decoder); }
+    private constructor(decoder: owned<Rc<Mutex<Decoder>>>) {
+        this.decoder = move(decoder);
+    }
 
     [operators.clone](this: ReadStreamHandle): ReadStreamHandle {
         return new ReadStreamHandle(this.decoder.clone());
     }
 
-    stream(): NativeStream { return standardStream(0); }
+    stream(): NativeStream {
+        return standardStream(0);
+    }
 
     decodeWrite(data: Slice<uint8>): string {
         let guard = this.decoder.value.lock();

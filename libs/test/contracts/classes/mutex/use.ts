@@ -1,7 +1,10 @@
 import { Mutex } from "common:mutex";
 function reenter(lock: Mutex<uint32>): void {
-    try { lock.lock(); }
-    catch { return; }
+    try {
+        lock.lock();
+    } catch {
+        return;
+    }
     throw new Error("Reentered");
 }
 export function main(): void {
@@ -13,5 +16,7 @@ export function main(): void {
         held.value += 1;
     }
     const again = lock.lock();
-    if (again.value !== 2) throw new Error("Early unlock");
+    if (again.value !== 2) {
+        throw new Error("Early unlock");
+    }
 }

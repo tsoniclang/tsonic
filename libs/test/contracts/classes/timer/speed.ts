@@ -11,5 +11,7 @@ export async function sample(n: uint32): Task<uint32> {
 
 export async function main(): Task<void> {
     const observed = await sample(32);
-    if (observed !== 528) throw new Error("Unexpected result");
+    if (observed !== 528) {
+        throw new Error("Unexpected result");
+    }
 }

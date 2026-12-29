@@ -58,9 +58,13 @@ export class Stream {
     }
 
     got(this: mut<Stream>, head: Head): void {
-        if (this.gotHead || head.informational) return;
+        if (this.gotHead || head.informational) {
+            return;
+        }
         this.gotHead = true;
-        if (!head.method.isEmpty()) this.method = head.method;
+        if (!head.method.isEmpty()) {
+            this.method = head.method;
+        }
         if (head.status !== 0 && (this.method === "HEAD" || head.status === 304 || head.status === 204)) {
             this.expected = uint64(0);
         } else if (this.method !== "CONNECT" || head.status < 200 || head.status >= 300) {
@@ -75,43 +79,67 @@ export class Stream {
 
     // Padding consumes window space but never enters the application queue.
     accept(this: mut<Stream>, full: uint32, size: uint32): uint32 {
-        if (this.remoteEnd) return 5;
-        if (!this.gotHead) return 1;
-        if (int64(full) > this.receive && full !== 0) return 3;
+        if (this.remoteEnd) {
+            return 5;
+        }
+        if (!this.gotHead) {
+            return 1;
+        }
+        if (int64(full) > this.receive && full !== 0) {
+            return 3;
+        }
         this.receive -= int64(size);
         this.unconsumed += size;
         this.received += uint64(size);
         const expected = this.expected;
-        if (expected !== null && this.received > expected) return 1;
+        if (expected !== null && this.received > expected) {
+            return 1;
+        }
         return 0;
     }
 
     consume(this: mut<Stream>, size: uint32): void {
-        if (size > this.unconsumed) invalid("Excess stream credit");
+        if (size > this.unconsumed) {
+            invalid("Excess stream credit");
+        }
         this.unconsumed -= size;
         this.receive += int64(size);
     }
 
     increase(this: mut<Stream>, increment: uint32): boolean {
-        if (this.send + int64(increment) > int64(maximum)) return false;
+        if (this.send + int64(increment) > int64(maximum)) {
+            return false;
+        }
         this.send += int64(increment);
         return true;
     }
 
-    writing(): boolean { return this.body !== null; }
+    writing(): boolean {
+        return this.body !== null;
+    }
 
     write(this: mut<Stream>, bytes: owned<uint8[]>, ending: boolean): void {
-        if (this.body !== null) throw new Error("ERR_HTTP2_STREAM_ERROR: A write is already pending");
-        if (!this.sentHead || this.ending || this.localEnd) invalid("Stream is not writable");
+        if (this.body !== null) {
+            throw new Error("ERR_HTTP2_STREAM_ERROR: A write is already pending");
+        }
+        if (!this.sentHead || this.ending || this.localEnd) {
+            invalid("Stream is not writable");
+        }
         this.body = new Body(move(bytes), ending);
     }
 
     pull(this: mut<Stream>, limit: uint32): Frame | null {
-        if (this.body === null) return null;
+        if (this.body === null) {
+            return null;
+        }
         const remaining = this.body.bytes.len() - this.body.at;
-        if (remaining !== 0 && (this.send <= 0 || limit === 0)) return null;
+        if (remaining !== 0 && (this.send <= 0 || limit === 0)) {
+            return null;
+        }
         let n = remaining < limit ? remaining : limit;
-        if (n !== 0 && int64(n) > this.send) n = uint32(this.send);
+        if (n !== 0 && int64(n) > this.send) {
+            n = uint32(this.send);
+        }
         const first = this.body.at;
         const bytes = [...this.body.bytes.slice(first, first + n)];
         this.body.at += n;

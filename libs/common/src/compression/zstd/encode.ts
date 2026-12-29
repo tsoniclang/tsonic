@@ -4,13 +4,19 @@ import { Table, literalTable, matchTable, offsetTable } from "./fse";
 import { literalBase, literalWidth, matchBase, matchWidth } from "./block";
 
 export function append(target: mut<uint8[]>, value: uint32, count: uint32): void {
-    for (let i: uint32 = 0; i < count; i += 1) target.push(uint8((value >> (8 * i)) & 255));
+    for (let i: uint32 = 0; i < count; i += 1) {
+        target.push(uint8((value >> (8 * i)) & 255));
+    }
 }
 
 export function repeated(bytes: Slice<uint8>): boolean {
-    if (bytes.len() < 2) return false;
+    if (bytes.len() < 2) {
+        return false;
+    }
     for (let i: uint32 = 1; i < bytes.len(); i += 1) {
-        if (bytes[i] !== bytes[0]) return false;
+        if (bytes[i] !== bytes[0]) {
+            return false;
+        }
     }
     return true;
 }
@@ -38,34 +44,54 @@ class Stream {
 
     finish(this: mut<Stream>, target: mut<uint8[]>): void {
         this.put(1, 1);
-        if (this.count !== 0) this.data.push(uint8(this.pending));
-        for (const byte of this.data) target.push(byte);
+        if (this.count !== 0) {
+            this.data.push(uint8(this.pending));
+        }
+        for (const byte of this.data) {
+            target.push(byte);
+        }
     }
 }
 
 function prior(table: Table, symbol: uint32, next: uint32, emit: boolean, bits: mut<Stream>): uint32 {
     for (let i: uint32 = 0; i < table.rows.len(); i += 1) {
         const cell = table.rows[i];
-        if (cell.symbol !== symbol || next < cell.base || next - cell.base >= power(cell.width)) continue;
-        if (emit) bits.put(next - cell.base, cell.width);
+        if (cell.symbol !== symbol || next < cell.base || next - cell.base >= power(cell.width)) {
+            continue;
+        }
+        if (emit) {
+            bits.put(next - cell.base, cell.width);
+        }
         return i;
     }
     throw new Error("No encoding for Zstandard sequence");
 }
 
 function literalCode(n: uint32): uint32 {
-    if (n < 16) return n;
-    if (n >= 64) return high(n) + 19;
+    if (n < 16) {
+        return n;
+    }
+    if (n >= 64) {
+        return high(n) + 19;
+    }
     let code: uint32 = 24;
-    while (literalBase(code) > n) code -= 1;
+    while (literalBase(code) > n) {
+        code -= 1;
+    }
     return code;
 }
 
 function matchCode(n: uint32): uint32 {
-    if (n < 35) return n - 3;
-    if (n >= 131) return high(n - 3) + 36;
+    if (n < 35) {
+        return n - 3;
+    }
+    if (n >= 131) {
+        return high(n - 3) + 36;
+    }
     let code: uint32 = 42;
-    while (matchBase(code) > n) code -= 1;
+    while (matchBase(code) > n) {
+        code -= 1;
+    }
     return code;
 }
 
@@ -79,17 +105,29 @@ function body(output: mut<uint8[]>, raw: Slice<uint8>, matches: Slice<Match>): v
         }
         cursor += match.length;
     }
-    for (const byte of raw.slice(cursor)) bytes.push(byte);
+    for (const byte of raw.slice(cursor)) {
+        bytes.push(byte);
+    }
     const count = bytes.len();
     const run = repeated(bytes);
     const kind: uint32 = run ? 1 : 0;
-    if (count < 32) append(output, (count << 3) | kind, 1);
-    else if (count < 4096) append(output, (count << 4) | 4 | kind, 2);
-    else append(output, (count << 4) | 12 | kind, 3);
-    if (run) output.push(bytes[0]);
-    else for (const byte of bytes) output.push(byte);
-    if (matches.len() < 128) output.push(uint8(matches.len()));
-    else if (matches.len() < 0x7f00) {
+    if (count < 32) {
+        append(output, (count << 3) | kind, 1);
+    } else if (count < 4096) {
+        append(output, (count << 4) | 4 | kind, 2);
+    } else {
+        append(output, (count << 4) | 12 | kind, 3);
+    }
+    if (run) {
+        output.push(bytes[0]);
+    } else {
+        for (const byte of bytes) {
+            output.push(byte);
+        }
+    }
+    if (matches.len() < 128) {
+        output.push(uint8(matches.len()));
+    } else if (matches.len() < 0x7f00) {
         output.push(uint8(128 + (matches.len() >> 8)));
         output.push(uint8(matches.len() & 255));
     } else {

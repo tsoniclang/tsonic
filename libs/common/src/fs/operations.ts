@@ -1,4 +1,14 @@
-import { characterCount, contains, end as textEnd, find, fromCode, isEmpty, slice, start as textStart, toBytes } from "../text";
+import {
+    characterCount,
+    contains,
+    end as textEnd,
+    find,
+    fromCode,
+    isEmpty,
+    slice,
+    start as textStart,
+    toBytes,
+} from "../text";
 import { AlreadyExists, NotFound } from "../failure";
 import { hostFailure } from "../host-failure";
 import { decodeBytes } from "../buffer";
@@ -26,22 +36,31 @@ export function writeText(path: string, data: string, append: boolean): void {
 }
 
 export function statOptional(path: string, follow: boolean, required: boolean): int64[8] | null {
-    if (!required && path.isEmpty()) return null;
-    try { return statNumbers(path, follow); }
-    catch (error) {
+    if (!required && path.isEmpty()) {
+        return null;
+    }
+    try {
+        return statNumbers(path, follow);
+    } catch (error) {
         const failure = hostFailure(error);
-        if (!required && failure !== null && is<NotFound>(failure.kind)) return null;
+        if (!required && failure !== null && is<NotFound>(failure.kind)) {
+            return null;
+        }
         throw move(error);
     }
 }
 
 export function pathExists(path: string): boolean {
-    if (path.isEmpty() || path.contains("\x00")) return false;
+    if (path.isEmpty() || path.contains("\x00")) {
+        return false;
+    }
     try {
         statNumbers(path, true);
         return true;
     } catch (error) {
-        if (hostFailure(error) !== null) return false;
+        if (hostFailure(error) !== null) {
+            return false;
+        }
         throw move(error);
     }
 }
@@ -73,9 +92,13 @@ function ensureDirectory(path: string): boolean {
         createDirectory(path, 511);
         return true;
     } catch (error) {
-        if (!collision(error)) throw move(error);
+        if (!collision(error)) {
+            throw move(error);
+        }
         const info = statNumbers(path, true);
-        if ((info[0] & 61440) !== 16384) throw move(error);
+        if ((info[0] & 61440) !== 16384) {
+            throw move(error);
+        }
         return false;
     }
 }
@@ -93,9 +116,13 @@ export function makeFolder(path: string, parents: boolean): string | null {
         const end = slash ?? path.textEnd();
         if (start.compare(end) !== 0) {
             const folder = path.slice(path.textStart(), end);
-            if (ensureDirectory(folder) && first === null) first = folder;
+            if (ensureDirectory(folder) && first === null) {
+                first = folder;
+            }
         }
-        if (slash === null) return first;
+        if (slash === null) {
+            return first;
+        }
         start = slash.next() ?? path.textEnd();
     }
 }
@@ -106,25 +133,33 @@ function suffix(): string {
     while (result.characterCount() < 6) {
         fillRandom(bytes);
         for (const byte of bytes) {
-            if (byte >= 248) continue;
+            if (byte >= 248) {
+                continue;
+            }
             const digit = uint32(byte) % 62;
             const code = digit < 10 ? digit + 48 : digit < 36 ? digit + 55 : digit + 61;
             result += fromCode(code) ?? "";
-            if (result.characterCount() === 6) break;
+            if (result.characterCount() === 6) {
+                break;
+            }
         }
     }
     return result;
 }
 
 export function makeTemporary(prefix: string): string {
-    if (prefix.contains("\x00")) throw new Error("ERR_INVALID_ARG_VALUE: NUL in path");
+    if (prefix.contains("\x00")) {
+        throw new Error("ERR_INVALID_ARG_VALUE: NUL in path");
+    }
     while (true) {
         const path = prefix + suffix();
         try {
             createDirectory(path, 448);
             return path;
         } catch (error) {
-            if (!collision(error)) throw move(error);
+            if (!collision(error)) {
+                throw move(error);
+            }
         }
     }
 }
@@ -142,13 +177,21 @@ export function makeHardLink(path: string, destination: string): void {
 }
 
 export function removeEntry(path: string, force: boolean, recursive: boolean): void {
-    if (force && path.isEmpty()) return;
+    if (force && path.isEmpty()) {
+        return;
+    }
     try {
         const info = statNumbers(path, false);
-        if ((info[0] & 61440) !== 16384) removeFile(path);
-        else if (recursive) removeTree(path);
-        else throw new Error("ERR_FS_EISDIR: Recursive removal is required for a directory");
+        if ((info[0] & 61440) !== 16384) {
+            removeFile(path);
+        } else if (recursive) {
+            removeTree(path);
+        } else {
+            throw new Error("ERR_FS_EISDIR: Recursive removal is required for a directory");
+        }
     } catch (error) {
-        if (!ignoreRemoval(error, force)) throw move(error);
+        if (!ignoreRemoval(error, force)) {
+            throw move(error);
+        }
     }
 }

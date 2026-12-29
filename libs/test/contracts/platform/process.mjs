@@ -7,34 +7,64 @@ import { constants, userInfo } from "node:os";
 import { setTimeout as delay } from "node:timers/promises";
 
 const span = ["buffer", "uint64"];
-const flag = "uint8", number = "uint32", signed = "int32";
+const flag = "uint8",
+    number = "uint32",
+    signed = "int32";
 const definitions = {
-    programArguments: [], executablePath: [], changeDirectory: span, abortProgram: [], finishProgram: [signed],
-    processNumber: [flag], identityNumber: [flag, flag], signalProcess: [signed, signed],
-    setNumber: [flag, flag, number], groupNumbers: [], setSupplementary: span, initializeGroups: [...span, number],
-    addressLimit: [], resourceNumbers: [flag], taskSnapshot: [], accountNumber: [...span, flag],
-    zone: ["int64", flag]
+    programArguments: [],
+    executablePath: [],
+    changeDirectory: span,
+    abortProgram: [],
+    finishProgram: [signed],
+    processNumber: [flag],
+    identityNumber: [flag, flag],
+    signalProcess: [signed, signed],
+    setNumber: [flag, flag, number],
+    groupNumbers: [],
+    setSupplementary: span,
+    initializeGroups: [...span, number],
+    addressLimit: [],
+    resourceNumbers: [flag],
+    taskSnapshot: [],
+    accountNumber: [...span, flag],
+    zone: ["int64", flag],
 };
 
 const state = {
-    fileMask: span, signalSource: [signed], releaseSignal: [signed], transfer: [signed],
-    acquire: span, release: span, descriptor: span, close: span
+    fileMask: span,
+    signalSource: [signed],
+    releaseSignal: [signed],
+    transfer: [signed],
+    acquire: span,
+    release: span,
+    descriptor: span,
+    close: span,
 };
 
 function operation(name) {
-    if (name === "zone") return ["date", name];
-    if (name === "transfer") return ["bridge", "signal", "signalSource"];
-    if (["acquire", "release", "descriptor", "close"].includes(name)) return ["bridge", "io", name];
+    if (name === "zone") {
+        return ["date", name];
+    }
+    if (name === "transfer") {
+        return ["bridge", "signal", "signalSource"];
+    }
+    if (["acquire", "release", "descriptor", "close"].includes(name)) {
+        return ["bridge", "io", name];
+    }
     return ["process", name];
 }
 
 function child(file, names, mode, rows) {
     const entries = Object.fromEntries(Object.keys(rows).map(name => [name, names.entry(operation(name))]));
-    return spawnSync("/bin/sh", ["-c", 'ulimit -c 0 && exec "$@"', "probe",
-        process.execPath, import.meta.filename, file, mode, "ü-猫"], {
-        encoding: "utf8", timeout: 10000,
-        env: { ...process.env, TZ: "UTC", TSONIC_OPERATIONS: JSON.stringify({ ...entries, take: names.take }) }
-    });
+    return spawnSync(
+        "/bin/sh",
+        ["-c", 'ulimit -c 0 && exec "$@"', "probe", process.execPath, import.meta.filename, file, mode, "ü-猫"],
+        {
+            encoding: "utf8",
+            timeout: 10000,
+            env: { ...process.env, TZ: "UTC", TSONIC_OPERATIONS: JSON.stringify({ ...entries, take: names.take }) },
+        },
+    );
 }
 
 export function checkProcess(file, names) {
@@ -50,14 +80,20 @@ export function checkProcessState(file, names) {
     const failures = [];
     for (const mode of ["mask", "signalSource", "transfer"]) {
         const result = child(file, names, mode, state);
-        if (result.status !== 0) failures.push(new Error(mode + " " + (result.stderr || result.error || result.signal)));
+        if (result.status !== 0) {
+            failures.push(new Error(mode + " " + (result.stderr || result.error || result.signal)));
+        }
     }
-    if (failures.length) throw new AggregateError(failures, "Process state checks failed");
+    if (failures.length) {
+        throw new AggregateError(failures, "Process state checks failed");
+    }
 }
 
 function open(file, names) {
-    const calls = Object.entries(names.fileMask ? state : definitions).map(([name, inputs]) =>
-        [names[name], { return: number, arguments: [...inputs, ...span] }]);
+    const calls = Object.entries(names.fileMask ? state : definitions).map(([name, inputs]) => [
+        names[name],
+        { return: number, arguments: [...inputs, ...span] },
+    ]);
     calls.push([names.take, { return: number, arguments: ["uint64", "uint64", ...span] }]);
     return dlopen(file, Object.fromEntries(calls));
 }
@@ -66,13 +102,19 @@ function invoke(host, names) {
     return (key, inputs = [], status = 0, capacity = 24) => {
         const reply = Buffer.alloc(capacity, 77);
         const received = host.functions[names[key]](...inputs, reply, BigInt(capacity));
-        if (received !== 2) assert.equal(received, status, key + " returned status " + received);
-        if (received === 0) return reply;
+        if (received !== 2) {
+            assert.equal(received, status, key + " returned status " + received);
+        }
+        if (received === 0) {
+            return reply;
+        }
         const size = reply.readBigUInt64LE(16);
         assert(size > 0n && size <= 1024n * 1024n);
         const result = Buffer.alloc(Number(size));
         assert.equal(host.functions[names.take](reply.readBigUInt64LE(), reply.readBigUInt64LE(8), result, size), 0);
-        if (received === 2 && status !== 2) assert.fail(key + " " + failure(result).message);
+        if (received === 2 && status !== 2) {
+            assert.fail(key + " " + failure(result).message);
+        }
         return result;
     };
 }
@@ -85,10 +127,24 @@ function text(value) {
 export function read(data) {
     let offset = 0;
     return {
-        word() { const n = data.readBigInt64LE(offset); offset += 8; return n; },
-        tag() { const n = data.readUInt32LE(offset); offset += 4; return n; },
-        byte() { return data.readUInt8(offset++); },
-        real() { const n = data.readDoubleLE(offset); offset += 8; return n; },
+        word() {
+            const n = data.readBigInt64LE(offset);
+            offset += 8;
+            return n;
+        },
+        tag() {
+            const n = data.readUInt32LE(offset);
+            offset += 4;
+            return n;
+        },
+        byte() {
+            return data.readUInt8(offset++);
+        },
+        real() {
+            const n = data.readDoubleLE(offset);
+            offset += 8;
+            return n;
+        },
         text() {
             const n = Number(this.word());
             assert(n >= 0 && offset + n <= data.length);
@@ -96,7 +152,9 @@ export function read(data) {
             offset += n;
             return value;
         },
-        finish() { assert.equal(offset, data.length); }
+        finish() {
+            assert.equal(offset, data.length);
+        },
     };
 }
 
@@ -134,8 +192,9 @@ function identity(call) {
 function resources(call) {
     const limit = call("addressLimit");
     const tag = tags("process", "addressLimit");
-    if (limit.readUInt32LE() === tag.none) assert.deepEqual(limit.subarray(4), Buffer.alloc(20));
-    else {
+    if (limit.readUInt32LE() === tag.none) {
+        assert.deepEqual(limit.subarray(4), Buffer.alloc(20));
+    } else {
         assert.equal(limit.readUInt32LE(), tag.some);
         assert(limit.readBigInt64LE(4) >= 0n);
     }
@@ -162,7 +221,8 @@ function observe(call) {
     resources(call);
     account(call);
     call("changeDirectory", text("/"));
-    const here = statSync("."), root = statSync("/");
+    const here = statSync("."),
+        root = statSync("/");
     assert.deepEqual([here.dev, here.ino], [root.dev, root.ino]);
 }
 
@@ -183,7 +243,9 @@ function checkMask(call) {
     function mask(value) {
         const input = Buffer.alloc(8);
         input.writeUInt32LE(value === null ? tag.none : tag.some);
-        if (value !== null) input.writeUInt32LE(value, 4);
+        if (value !== null) {
+            input.writeUInt32LE(value, 4);
+        }
         return call("fileMask", [input, 8n]).readUInt32LE();
     }
     const before = process.umask(0o027);
@@ -202,16 +264,30 @@ function openSignal(call, kind, signal) {
     const value = call(kind, [signal]);
     if (kind === "transfer") {
         const fd = value.readInt32LE();
-        return { fd, close() { closeSync(fd); } };
+        return {
+            fd,
+            close() {
+                closeSync(fd);
+            },
+        };
     }
     const key = [value.subarray(0, 16), 16n];
     const lease = [call("acquire", key).subarray(0, 16), 16n];
     const fd = call("descriptor", lease).readInt32LE();
-    return { fd, close() { call("release", lease); call("close", key); } };
+    return {
+        fd,
+        close() {
+            call("release", lease);
+            call("close", key);
+        },
+    };
 }
 
 function drained(fd) {
-    assert.throws(() => readSync(fd, Buffer.alloc(1)), error => error.code === "EAGAIN" || error.code === "EWOULDBLOCK");
+    assert.throws(
+        () => readSync(fd, Buffer.alloc(1)),
+        error => error.code === "EAGAIN" || error.code === "EWOULDBLOCK",
+    );
 }
 
 async function checkSignal(call, kind) {
@@ -239,7 +315,9 @@ async function checkSignal(call, kind) {
             drained(again.fd);
             call("releaseSignal", [signal]);
             process.kill(process.pid, "SIGUSR2");
-            for (let i = 0; !delivered && i < 100; i++) await delay(10);
+            for (let i = 0; !delivered && i < 100; i++) {
+                await delay(10);
+            }
             assert.equal(delivered, 1);
             drained(again.fd);
         } finally {
@@ -256,9 +334,15 @@ if (import.meta.main) {
     using host = open(process.argv[2], names);
     const call = invoke(host, names);
     const mode = process.argv[3];
-    if (mode === "finish") call("finishProgram", [47]);
-    else if (mode === "abort") call("abortProgram");
-    else if (mode === "mask") checkMask(call);
-    else if (mode === "signalSource" || mode === "transfer") await checkSignal(call, mode);
-    else observe(call);
+    if (mode === "finish") {
+        call("finishProgram", [47]);
+    } else if (mode === "abort") {
+        call("abortProgram");
+    } else if (mode === "mask") {
+        checkMask(call);
+    } else if (mode === "signalSource" || mode === "transfer") {
+        await checkSignal(call, mode);
+    } else {
+        observe(call);
+    }
 }

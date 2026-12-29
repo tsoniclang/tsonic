@@ -6,12 +6,20 @@ function readers(close: boolean): void {
     const questions = createInterface(Readable.from("answer"), new PassThrough());
     lines.setPrompt("line>");
     questions.setPrompt("ask>");
-    if (lines.getPrompt() !== "line>" || questions.getPrompt() !== "ask>") throw new Error("prompt");
-    if (lines.isClosed() || questions.isClosed()) throw new Error("early close");
-    if (!close) return;
+    if (lines.getPrompt() !== "line>" || questions.getPrompt() !== "ask>") {
+        throw new Error("prompt");
+    }
+    if (lines.isClosed() || questions.isClosed()) {
+        throw new Error("early close");
+    }
+    if (!close) {
+        return;
+    }
     lines.close();
     questions.close();
-    if (!lines.isClosed() || !questions.isClosed()) throw new Error("close");
+    if (!lines.isClosed() || !questions.isClosed()) {
+        throw new Error("close");
+    }
 }
 
 export function main(): void {

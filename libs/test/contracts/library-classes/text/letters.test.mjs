@@ -18,7 +18,10 @@ test("common:text contains the pinned Unicode case mappings and context ranges",
         return digits.match(/.{4}/g).map(word => parseInt(word, 36));
     }
 
-    for (const [name, data] of [["upperData", upper], ["lowerData", lower]]) {
+    for (const [name, data] of [
+        ["upperData", upper],
+        ["lowerData", lower],
+    ]) {
         const expected = [...data].sort(([a], [b]) => a - b).flatMap(([c, result]) => [c, result.length, ...result]);
         assert.deepEqual(words(name), expected);
     }

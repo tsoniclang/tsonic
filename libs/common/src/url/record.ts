@@ -29,14 +29,26 @@ export class UrlRecord {
 }
 
 export function isSpecial(scheme: string): boolean {
-    return scheme === "http" || scheme === "https" || scheme === "ws" || scheme === "wss" || scheme === "ftp"
-        || scheme === "file";
+    return (
+        scheme === "http" ||
+        scheme === "https" ||
+        scheme === "ws" ||
+        scheme === "wss" ||
+        scheme === "ftp" ||
+        scheme === "file"
+    );
 }
 
 export function defaultPort(scheme: string): int32 | null {
-    if (scheme === "http" || scheme === "ws") return 80;
-    if (scheme === "https" || scheme === "wss") return 443;
-    if (scheme === "ftp") return 21;
+    if (scheme === "http" || scheme === "ws") {
+        return 80;
+    }
+    if (scheme === "https" || scheme === "wss") {
+        return 443;
+    }
+    if (scheme === "ftp") {
+        return 21;
+    }
     return null;
 }
 
@@ -46,13 +58,17 @@ export function includesCredentials(url: UrlRecord): boolean {
 
 export function pathText(url: UrlRecord): string {
     const opaque = url.opaque;
-    if (opaque !== null) return opaque;
+    if (opaque !== null) {
+        return opaque;
+    }
     return url.segments.len() === 0 ? "" : textOfBytes(url.segments);
 }
 
 export function hostText(url: UrlRecord): string {
     const host = url.host;
-    if (host === null) return "";
+    if (host === null) {
+        return "";
+    }
     const port = url.port;
     return port === null ? host : `${host}:${port}`;
 }
@@ -69,7 +85,9 @@ export function serializePath(url: UrlRecord, query: string | null, path: string
         out += "//";
         if (includesCredentials(url)) {
             out += url.username;
-            if (url.password !== "") out += ":" + url.password;
+            if (url.password !== "") {
+                out += ":" + url.password;
+            }
             out += "@";
         }
         out += hostText(url);
@@ -77,13 +95,19 @@ export function serializePath(url: UrlRecord, query: string | null, path: string
         out += "/.";
     }
     out += path;
-    if (query !== null) out += "?" + query;
+    if (query !== null) {
+        out += "?" + query;
+    }
     const fragment = url.fragment;
-    if (fragment !== null) out += "#" + fragment;
+    if (fragment !== null) {
+        out += "#" + fragment;
+    }
     return out;
 }
 
 export function originText(url: UrlRecord): string {
-    if (!isSpecial(url.scheme) || url.scheme === "file") return "null";
+    if (!isSpecial(url.scheme) || url.scheme === "file") {
+        return "null";
+    }
     return url.scheme + "://" + hostText(url);
 }

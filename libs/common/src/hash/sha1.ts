@@ -22,10 +22,15 @@ export function sha1(state: mut<uint32[8]>, data: Slice<uint8>): void {
                 words[index] = rotate(word, 1);
             }
             let term: uint32 = 0;
-            if (i < 20) term = ((b & c) | (~b & d)) + 0x5a827999;
-            else if (i < 40) term = (b ^ c ^ d) + 0x6ed9eba1;
-            else if (i < 60) term = ((b & c) | (b & d) | (c & d)) + 0x8f1bbcdc;
-            else term = (b ^ c ^ d) + 0xca62c1d6;
+            if (i < 20) {
+                term = ((b & c) | (~b & d)) + 0x5a827999;
+            } else if (i < 40) {
+                term = (b ^ c ^ d) + 0x6ed9eba1;
+            } else if (i < 60) {
+                term = ((b & c) | (b & d) | (c & d)) + 0x8f1bbcdc;
+            } else {
+                term = (b ^ c ^ d) + 0xca62c1d6;
+            }
             const next = rotate(a, 5) + term + e + words[index];
             e = d;
             d = c;

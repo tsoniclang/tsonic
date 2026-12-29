@@ -13,7 +13,7 @@ export class Span implements Copy {
     }
 }
 
-export type Capture = { span: Span | null, name: string | null };
+export type Capture = { span: Span | null; name: string | null };
 
 export class Enter implements Copy {
     readonly choice: uint32;
@@ -129,7 +129,9 @@ export class Work {
     constructor(at: Position, groups: uint32) {
         this.at = at;
         this.captures = [];
-        for (let i: uint32 = 0; i <= groups; i += 1) this.captures.push({ span: null, name: null });
+        for (let i: uint32 = 0; i <= groups; i += 1) {
+            this.captures.push({ span: null, name: null });
+        }
         this.top = 0;
         this.pending = [];
         this.retries = [];
@@ -137,7 +139,9 @@ export class Work {
     }
 
     put(this: mut<Work>, index: uint32, span: Span | null): void {
-        if (this.retries.len() !== 0) this.changes.push(new Change(index, this.captures[index].span));
+        if (this.retries.len() !== 0) {
+            this.changes.push(new Change(index, this.captures[index].span));
+        }
         this.captures[index].span = span;
     }
 
@@ -147,16 +151,22 @@ export class Work {
     }
 
     pop(this: mut<Work>): Action | null {
-        if (this.top === 0) return null;
+        if (this.top === 0) {
+            return null;
+        }
         const frame = this.pending[this.top - 1];
         this.top = frame.next;
         return frame.action;
     }
 
-    depth(): uint32 { return this.retries.len(); }
+    depth(): uint32 {
+        return this.retries.len();
+    }
 
     commit(this: mut<Work>, depth: uint32): void {
-        while (this.retries.len() > depth) this.retries.pop();
+        while (this.retries.len() > depth) {
+            this.retries.pop();
+        }
     }
 
     save(this: mut<Work>): void {
@@ -172,7 +182,9 @@ export class Work {
 
     retry(this: mut<Work>): boolean {
         const point = this.retries.pop();
-        if (point === null) return false;
+        if (point === null) {
+            return false;
+        }
         this.top = point.link;
         this.at = point.at;
         while (this.changes.len() > point.mark) {

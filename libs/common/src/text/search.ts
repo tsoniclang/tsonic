@@ -12,8 +12,12 @@ export function endsWith(this: string, part: string): boolean {
     while (true) {
         const left = a.previous();
         const right = b.previous();
-        if (right === null) return true;
-        if (left === null || (left.code() ?? 0) !== (right.code() ?? 0)) return false;
+        if (right === null) {
+            return true;
+        }
+        if (left === null || (left.code() ?? 0) !== (right.code() ?? 0)) {
+            return false;
+        }
         a = left;
         b = right;
     }
@@ -38,8 +42,12 @@ class Needle {
         let prefixes: uint32[] = [];
         let length: uint32 = 0;
         for (const code of text) {
-            while (length !== 0 && codes[length] !== code.code) length = prefixes[length - 1];
-            if (codes.len() !== 0 && codes[length] === code.code) length += 1;
+            while (length !== 0 && codes[length] !== code.code) {
+                length = prefixes[length - 1];
+            }
+            if (codes.len() !== 0 && codes[length] === code.code) {
+                length += 1;
+            }
             codes.push(code.code);
             prefixes.push(length);
         }
@@ -55,7 +63,9 @@ class Needle {
         let length: uint32 = 0;
         while (true) {
             const code = at.code();
-            if (code === null) return result;
+            if (code === null) {
+                return result;
+            }
             while (length !== 0 && (length === this.codes.len() || this.codes[length] !== code)) {
                 const keep = this.prefixes[length - 1];
                 while (length > keep) {
@@ -69,9 +79,13 @@ class Needle {
                 continue;
             }
             length += 1;
-            if (length !== this.codes.len()) continue;
+            if (length !== this.codes.len()) {
+                continue;
+            }
             result = new Hit(start, at);
-            if (!last) return result;
+            if (!last) {
+                return result;
+            }
         }
     }
 }
@@ -82,14 +96,18 @@ export function find(this: string, part: string): Position | null {
 
 export function find(this: string, part: string, from: Position): Position | null {
     from.compare(first(this));
-    if (part === "") return from;
+    if (part === "") {
+        return from;
+    }
     const needle = new Needle(part);
     const found = needle.search(from, false);
     return found === null ? null : found.start;
 }
 
 export function findLast(this: string, part: string): Position | null {
-    if (part === "") return end(this);
+    if (part === "") {
+        return end(this);
+    }
     const needle = new Needle(part);
     const found = needle.search(first(this), true);
     return found === null ? null : found.start;
@@ -100,13 +118,17 @@ export function contains(this: string, part: string): boolean {
 }
 
 export function splitText(text: string, separator: string): string[] {
-    if (separator === "") throw new Error("The separator is empty");
+    if (separator === "") {
+        throw new Error("The separator is empty");
+    }
     const needle = new Needle(separator);
     let pieces: string[] = [];
     let start = first(text);
     while (true) {
         const found = needle.search(start, false);
-        if (found === null) break;
+        if (found === null) {
+            break;
+        }
         pieces.push(slice(text, start, found.start));
         start = found.end;
     }

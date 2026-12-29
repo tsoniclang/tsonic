@@ -1,0 +1,410 @@
+import { Atomic, cloneOf, ListAction, MachineTarget, Resize } from "../core/operations/machine.js";
+import type { Arena } from "../base/identity/arena.js";
+import { Id } from "../base/identity/id.js";
+import { IdList } from "../base/identity/list.js";
+import { PairIndex } from "../base/identity/pair-index.js";
+import { Uint32Vector, zeros } from "../base/identity/uint32-vector.js";
+import type { Body, BodyRows } from "../core/bodies/body.js";
+import { ArrayBuild, ArrayFill, Begin, InterfaceBuild, Quoted, Widen } from "../core/operations/build.js";
+import { Call, CopyTarget, EvaluationTarget, openTarget, RequirementTarget } from "../core/operations/call.js";
+import { OpenCompute, Test } from "../core/operations/compute.js";
+import {
+    AbsentConstant,
+    CallableConstant,
+    type Constant,
+    ScalarConstant,
+    TypeKeyConstant,
+    StaticConstant,
+    TextConstant,
+} from "../core/storage/constant.js";
+import {
+    type ClosureKey,
+    type DeliveryKey,
+    type ExternalId,
+    ExternalKey,
+    type InstanceId,
+    InstanceKey,
+} from "../core/storage/key.js";
+import type { OperationRow } from "../core/operations/operation.js";
+import type { Origin } from "../core/storage/origin.js";
+import { type MemberField, type Place, type Step, stepType } from "../core/storage/place.js";
+import type { Run } from "../core/storage/run.js";
+import type { Slot } from "../core/storage/slot.js";
+import { Borrow, Write } from "../core/operations/transfer.js";
+import { Ways } from "../core/bodies/ways.js";
+import type { Reports } from "../diagnostics/reports.js";
+import {
+    type borrow,
+    Error,
+    type ImplicitlyCopyable,
+    is,
+    move,
+    type mut,
+    type owned,
+    type uint32,
+} from "../platform/core.js";
+import { appendRow, createList, exchangeRow, type List, rowAt, rowCount } from "../platform/list.js";
+import { OpenNumber } from "../types/builtins/open-numbers.js";
+import type { TypeId, TypeRow } from "../types/rows/type-rows.js";
+import { active } from "./active.js";
+import type { Kept } from "./kept.js";
+import type { Question } from "./question.js";
+import { tidy } from "./tidy.js";
+import { Uses } from "./uses.js";
+
+// What a body calls, and where. The place is null for a function that is used as a value.
+export class BodyUse implements ImplicitlyCopyable {
+    readonly target: InstanceId;
+    readonly origin: Origin | null;
+
+    constructor(target: InstanceId, origin: Origin | null) {
+        this.target = target;
+        this.origin = origin;
+    }
+}
+
+export class ExternalUse implements ImplicitlyCopyable {
+    readonly target: ExternalId;
+    readonly origin: Origin | null;
+
+    constructor(target: ExternalId, origin: Origin | null) {
+        this.target = target;
+        this.origin = origin;
+    }
+}
+
+export class RequirementUse implements ImplicitlyCopyable {
+    readonly target: RequirementTarget;
+    readonly origin: Origin | null;
+
+    constructor(target: RequirementTarget, origin: Origin | null) {
+        this.target = target;
+        this.origin = origin;
+    }
+}
+
+export class CopyUse implements ImplicitlyCopyable {
+    readonly type: TypeId;
+    readonly list: boolean;
+    readonly origin: Origin;
+
+    constructor(type: TypeId, list: boolean, origin: Origin) {
+        this.type = type;
+        this.list = list;
+        this.origin = origin;
+    }
+}
+
+// What the bodies of a part name outside of themselves, each once. Only these ids need a translation, also in a group whose
+// functions call each other.
+export class References {
+    types: IdList<TypeRow>;
+    // The types that only a question of verify names. The type of the place has a layout with all of their members.
+    asked: IdList<TypeRow>;
+    calls: List<BodyUse>;
+    copies: List<CopyUse>;
+    externals: List<ExternalUse>;
+    deliveries: IdList<DeliveryKey>;
+    evaluations: List<EvaluationTarget>;
+    requirements: List<RequirementUse>;
+    // In the order of the template.
+    constants: IdList<Constant>;
+    private seen: PairIndex;
+
+    constructor() {
+        this.types = new IdList<TypeRow>();
+        this.asked = new IdList<TypeRow>();
+        this.calls = createList<BodyUse>();
+        this.copies = createList<CopyUse>();
+        this.externals = createList<ExternalUse>();
+        this.deliveries = new IdList<DeliveryKey>();
+        this.evaluations = createList<EvaluationTarget>();
+        this.requirements = createList<RequirementUse>();
+        this.constants = new IdList<Constant>();
+        this.seen = new PairIndex();
+    }
+
+    private type(this: mut<References>, id: TypeId): void {
+        if (this.seen.insert(id.position, 0, 0) === null) {
+            this.types.append(id);
+        }
+    }
+
+    private operation(this: mut<References>, rows: BodyRows, row: OperationRow): void {
+        const op = row.operation;
+        if (is<Call>(op)) {
+            const target = op.target;
+            if (is<Id<InstanceKey>>(target)) {
+                appendRow(this.calls, new BodyUse(target, row.origin));
+            } else if (is<Id<ExternalKey>>(target)) {
+                appendRow(this.externals, new ExternalUse(target, row.origin));
+            } else if (is<MachineTarget>(target)) {
+                this.type(target.type);
+                if (target.view !== null) {
+                    this.type(target.view);
+                }
+                const clone = cloneOf(target.operation);
+                if (clone !== null) {
+                    appendRow(this.calls, new BodyUse(clone, row.origin));
+                }
+                const action = target.operation;
+                if (is<ListAction>(action) && is<Resize>(action.action) && clone === null) {
+                    appendRow(this.copies, new CopyUse(target.type, true, row.origin));
+                }
+                if (is<Atomic>(action)) {
+                    if (is<Id<TypeRow>>(action.order)) {
+                        this.type(action.order);
+                    }
+                    if (is<Id<TypeRow>>(action.failure)) {
+                        this.type(action.failure);
+                    }
+                }
+            }
+            const open = openTarget(target);
+            if (is<CopyTarget>(open)) {
+                this.type(open.type);
+                appendRow(this.copies, new CopyUse(open.type, false, row.origin));
+            }
+            if (is<RequirementTarget>(open)) {
+                appendRow(this.requirements, new RequirementUse(open, row.origin));
+            }
+            if (is<EvaluationTarget>(open)) {
+                appendRow(this.evaluations, open);
+            }
+        } else if (is<Test>(op)) {
+            for (let i: uint32 = 0; i < op.arms.count; i += 1) {
+                this.asked.append(rows.pool.at(op.arms, i));
+            }
+            const shape = op.shape;
+            if (shape !== null) {
+                this.asked.append(shape);
+            }
+            this.asked.append(op.view);
+        } else if (is<Borrow>(op)) {
+            this.asked.append(op.view);
+        } else if (is<Write>(op)) {
+            if (op.view !== null) {
+                this.type(op.view);
+            }
+        } else if (is<OpenCompute>(op)) {
+            this.type(op.operation.type);
+        } else if (is<Begin>(op)) {
+            this.type(op.type);
+        } else if (is<ArrayFill>(op)) {
+            this.type(op.type);
+        } else if (is<ArrayBuild>(op)) {
+            this.type(op.type);
+        } else if (is<Quoted>(op)) {
+            this.type(op.type);
+        } else if (is<Widen>(op)) {
+            this.type(op.from);
+            this.type(op.to);
+        } else if (is<InterfaceBuild>(op)) {
+            this.deliveries.append(op.delivery);
+        }
+    }
+
+    collect(this: mut<References>, body: Body): void {
+        const rows: borrow<BodyRows> = body.rows;
+        // A body that never returns has no slot of its result type.
+        const result = body.result;
+        if (result !== null) {
+            this.type(result.type);
+        }
+        for (let i: uint32 = 0; i < rows.slots.count(); i += 1) {
+            this.type(rows.slots.at(new Id<Slot>(i)).type);
+        }
+        for (let i: uint32 = 0; i < rows.steps.count(); i += 1) {
+            this.type(stepType(rows.steps.at(new Id<Step>(i))));
+        }
+        for (let i: uint32 = 0; i < rows.members.count(); i += 1) {
+            this.type(rows.members.at(new Id<MemberField>(i)).member);
+        }
+        for (let i: uint32 = 0; i < rows.places.count(); i += 1) {
+            this.type(rows.places.at(new Id<Place>(i)).type);
+        }
+        for (let i: uint32 = 0; i < rows.operations.count(); i += 1) {
+            this.operation(rows, rows.operations.at(new Id<OperationRow>(i)));
+        }
+    }
+
+    private constant(this: mut<References>, id: Id<Constant>, row: Constant): void {
+        this.constants.append(id);
+        if (is<TypeKeyConstant>(row)) {
+            this.type(row.type);
+            this.type(row.subject);
+        } else if (is<StaticConstant>(row)) {
+            this.type(row.type);
+            this.type(row.term);
+        } else if (is<ScalarConstant>(row)) {
+            this.type(row.type);
+        } else if (is<OpenNumber>(row)) {
+            this.type(row.type);
+        } else if (is<AbsentConstant>(row)) {
+            this.type(row.type);
+        } else if (is<CallableConstant>(row)) {
+            this.type(row.type);
+            const target = row.target;
+            if (is<Id<InstanceKey>>(target)) {
+                appendRow(this.calls, new BodyUse(target, null));
+            } else {
+                appendRow(this.externals, new ExternalUse(target, null));
+            }
+        } else if (!is<TextConstant>(row)) {
+            throw new Error("Aggregate constant requires an evaluation result");
+        }
+    }
+
+    // `marks` has a one for each constant of the range that a body names.
+    named(this: mut<References>, constants: Arena<Constant>, run: Run<Constant>, marks: Uint32Vector): void {
+        for (let i: uint32 = 0; i < run.count; i += 1) {
+            if (marks.at(i) === 0) {
+                continue;
+            }
+            const id = new Id<Constant>(run.first + i);
+            this.constant(id, constants.at(id));
+        }
+    }
+}
+
+// The bodies of a function and of its arrows, and for each body how control can leave its operations.
+export interface Codes {
+    count(): uint32;
+    body(position: uint32): borrow<Body, this>;
+    ways(position: uint32): borrow<Ways, this>;
+}
+
+export class Code {
+    readonly body: Body;
+    readonly ways: Ways;
+
+    constructor(body: owned<Body>, ways: owned<Ways>) {
+        this.body = move(body);
+        this.ways = move(ways);
+    }
+}
+
+// The function and the arrows that it has.
+export class Part implements Codes {
+    private readonly codes: List<Code>;
+    // The arrows by their numbers in the template. The first one belongs to the second body.
+    readonly closures: IdList<ClosureKey>;
+    readonly references: References;
+
+    constructor(codes: owned<List<Code>>, closures: owned<IdList<ClosureKey>>, references: owned<References>) {
+        this.codes = move(codes);
+        this.closures = move(closures);
+        this.references = move(references);
+    }
+
+    count(): uint32 {
+        return rowCount(this.codes);
+    }
+    body(position: uint32): borrow<Body, this> {
+        return rowAt(this.codes, position).body;
+    }
+    ways(position: uint32): borrow<Ways, this> {
+        return rowAt(this.codes, position).ways;
+    }
+}
+
+class Trimmed {
+    readonly kept: Kept;
+    readonly uses: Uses;
+
+    constructor(kept: owned<Kept>, uses: owned<Uses>) {
+        this.kept = move(kept);
+        this.uses = move(uses);
+    }
+}
+
+// What is left of each body, or null for an arrow that nothing builds any more.
+export class Selection {
+    private bodies: List<Trimmed | null>;
+    // Whether something is gone.
+    changed: boolean;
+
+    constructor(bodies: owned<List<Trimmed | null>>, changed: boolean) {
+        this.bodies = move(bodies);
+        this.changed = changed;
+    }
+
+    // Takes what is left of the bodies. `range` has the constants of the template.
+    part<C extends Codes>(
+        codes: C,
+        closures: IdList<ClosureKey>,
+        constants: Arena<Constant>,
+        range: Run<Constant>,
+    ): Part {
+        let left = createList<Code>();
+        let arrows = new IdList<ClosureKey>();
+        let references = new References();
+        let marks = zeros(range.count);
+        for (let i: uint32 = 0; i < codes.count(); i += 1) {
+            const row: borrow<Trimmed | null> = rowAt(this.bodies, i);
+            if (row === null) {
+                continue;
+            }
+            const body = tidy(codes.body(i), row.kept, row.uses);
+            references.collect(body);
+            let ways = new Ways();
+            row.kept.project(codes.ways(i), ways);
+            for (let j: uint32 = 0; j < row.uses.constants.count(); j += 1) {
+                marks.replace(row.uses.constants.at(j).position - range.first, 1);
+            }
+            if (i !== 0) {
+                arrows.append(closures.at(i - 1));
+            }
+            appendRow(left, new Code(move(body), move(ways)));
+        }
+        references.named(constants, range, marks);
+        return new Part(move(left), move(arrows), move(references));
+    }
+}
+
+// Null if the work is refused.
+export function select<Q extends Question, C extends Codes>(
+    question: mut<Q>,
+    codes: C,
+    closures: IdList<ClosureKey>,
+    constants: Arena<Constant>,
+    reports: mut<Reports>,
+): Selection | null {
+    let bodies = createList<Trimmed | null>();
+    let places = new PairIndex();
+    for (let i: uint32 = 0; i < codes.count(); i += 1) {
+        appendRow<Trimmed | null>(bodies, null);
+    }
+    for (let i: uint32 = 0; i < closures.count(); i += 1) {
+        places.insert(closures.at(i).position, 0, i + 1);
+    }
+    let reached = new Uint32Vector(0xffff_ffff);
+    let seen = zeros(codes.count());
+    let changed = false;
+    reached.append(0);
+    for (let next: uint32 = 0; next < reached.count(); next += 1) {
+        const position = reached.at(next);
+        const body = codes.body(position);
+        const kept = active(question, body, codes.ways(position), constants, reports);
+        if (kept === null) {
+            return null;
+        }
+        if (kept.count !== body.rows.operations.count()) {
+            changed = true;
+        }
+        const uses = new Uses(body, kept);
+        for (let i: uint32 = 0; i < uses.closures.count(); i += 1) {
+            const arrow = places.lookup(uses.closures.at(i).position, 0);
+            if (arrow === null) {
+                throw new Error("Arrow outside of its function");
+            }
+            if (seen.at(arrow) !== 0) {
+                continue;
+            }
+            seen.replace(arrow, 1);
+            reached.append(arrow);
+        }
+        exchangeRow<Trimmed | null>(bodies, position, new Trimmed(move(kept), move(uses)));
+    }
+    return new Selection(move(bodies), changed || reached.count() !== codes.count());
+}

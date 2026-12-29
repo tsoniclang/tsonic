@@ -10,7 +10,15 @@ import { open } from "platform:fs";
 import { pooled } from "../threads";
 import { Waiters } from "../streams/wait";
 import { advanceWrite } from "../stream";
-import { FileRequest, Source, Port, Range, fileRequest as fileSource, standard as standardSource, pipe } from "./native";
+import {
+    FileRequest,
+    Source,
+    Port,
+    Range,
+    fileRequest as fileSource,
+    standard as standardSource,
+    pipe,
+} from "./native";
 
 export class NativeStream implements Clone {
     readonly source: Source;
@@ -26,7 +34,9 @@ export class NativeStream implements Clone {
     endpoint(): Endpoint {
         let guard = this.handle.value.lock();
         const handle = guard.value;
-        if (handle === null) throw new Error("ERR_STREAM_DESTROYED: stream closed");
+        if (handle === null) {
+            throw new Error("ERR_STREAM_DESTROYED: stream closed");
+        }
         return handle;
     }
 
@@ -36,7 +46,9 @@ export class NativeStream implements Clone {
             let guard = this.handle.value.lock();
             endpoint = replace(guard.value, null);
         }
-        if (endpoint !== null) close(endpoint);
+        if (endpoint !== null) {
+            close(endpoint);
+        }
     }
 }
 
@@ -66,10 +78,16 @@ async function opening(stream: owned<NativeStream>, port: owned<Port>, request: 
         if (port.opened()) {
             let guard = stream.handle.value.lock();
             guard.value = endpoint;
-        } else close(endpoint);
+        } else {
+            close(endpoint);
+        }
     } catch (error) {
-        if (port.failedFile(error.message)) stream.release();
-    } finally { stream.changed.wake(); }
+        if (port.failedFile(error.message)) {
+            stream.release();
+        }
+    } finally {
+        stream.changed.wake();
+    }
 }
 
 class ReadJob {
@@ -83,11 +101,15 @@ class ReadJob {
 }
 
 function readJob(job: owned<ReadJob>): uint8[] {
-    if (job.range.count === 0) return [];
+    if (job.range.count === 0) {
+        return [];
+    }
     let data: uint8[] = [];
     data.resize(job.range.count, 0);
     const result = read(job.endpoint, data, job.range.position);
-    if (result === null) throw new Error("File read returned no completion");
+    if (result === null) {
+        throw new Error("File read returned no completion");
+    }
     data.resize(result, 0);
     return move(data);
 }
@@ -96,16 +118,24 @@ async function reading(stream: owned<NativeStream>, port: owned<Port>): Task<voi
     try {
         const job = new ReadJob(stream.endpoint(), port.readRange());
         const bytes = await pooled<uint8[]>(() => readJob(move(job)));
-        if (port.deliver(move(bytes), null)) stream.release();
+        if (port.deliver(move(bytes), null)) {
+            stream.release();
+        }
     } catch (error) {
-        if (port.failedFile(error.message)) stream.release();
-    } finally { stream.changed.wake(); }
+        if (port.failedFile(error.message)) {
+            stream.release();
+        }
+    } finally {
+        stream.changed.wake();
+    }
 }
 
 class Jobs {
     pending: Task<void> | null;
 
-    constructor() { this.pending = null; }
+    constructor() {
+        this.pending = null;
+    }
 }
 
 export class NativePort implements Clone {
@@ -118,7 +148,9 @@ export class NativePort implements Clone {
         this.state = stream.source.adopt(owns);
         this.jobs = new Rc<Mutex<Jobs>>(new Mutex<Jobs>(new Jobs()));
         const request = this.state.startOpen();
-        if (request !== null) this.install(opening(stream.clone(), this.state.clone(), request));
+        if (request !== null) {
+            this.install(opening(stream.clone(), this.state.clone(), request));
+        }
     }
 
     private install(task: owned<Task<void> | null>): void {
@@ -138,7 +170,9 @@ export class NativePort implements Clone {
     close(): void {
         const release = this.state.closePort();
         try {
-            if (release) this.stream.release();
+            if (release) {
+                this.stream.release();
+            }
         } finally {
             this.stream.changed.wake();
             this.install(null);
@@ -149,19 +183,27 @@ export class NativePort implements Clone {
 export function hostTake(port: NativePort): uint8[] | null {
     if (port.state.regular()) {
         const bytes = port.state.takeBytes();
-        if (bytes !== null) port.request(true);
+        if (bytes !== null) {
+            port.request(true);
+        }
         return move(bytes);
     }
-    if (!port.state.readReady() || port.state.ended()) return null;
+    if (!port.state.readReady() || port.state.ended()) {
+        return null;
+    }
     let bytes: uint8[] = [];
     bytes.resize(65536, 0);
     const count = read(port.stream.endpoint(), bytes, null);
-    if (count === null) return null;
+    if (count === null) {
+        return null;
+    }
     if (count !== 0) {
         bytes.resize(count, 0);
         return move(bytes);
     }
-    if (port.state.startRead(false) && port.state.deliver([], null)) port.stream.release();
+    if (port.state.startRead(false) && port.state.deliver([], null)) {
+        port.stream.release();
+    }
     port.stream.changed.wake();
     return null;
 }
@@ -176,7 +218,9 @@ export async function hostWait(port: NativePort): Task<void> {
 }
 
 export function hostPause(port: NativePort, paused: boolean): void {
-    if (port.state.pause(paused)) port.stream.changed.wake();
+    if (port.state.pause(paused)) {
+        port.stream.changed.wake();
+    }
 }
 
 class WriteJob {
@@ -195,15 +239,21 @@ function writeJob(job: owned<WriteJob>): void {
     let offset: uint32 = 0;
     while (offset < job.bytes.len()) {
         const at = job.position;
-        if (at !== null && at > int64(0x7fffffffffffffff) - int64(offset)) throw new Error("File position overflow");
+        if (at !== null && at > int64(0x7fffffffffffffff) - int64(offset)) {
+            throw new Error("File position overflow");
+        }
         const n = write(job.endpoint, job.bytes.slice(offset), at === null ? null : at + int64(offset));
-        if (n === null) throw new Error("EPIPE: broken pipe");
+        if (n === null) {
+            throw new Error("EPIPE: broken pipe");
+        }
         offset = advanceWrite(job.bytes.len(), offset, n, true);
     }
 }
 
 async function waitOpen(port: owned<NativePort>): Task<void> {
-    while (port.state.opening() && !port.state.ended()) await port.stream.changed.next();
+    while (port.state.opening() && !port.state.ended()) {
+        await port.stream.changed.next();
+    }
     port.state.checkWrite();
 }
 
@@ -218,9 +268,13 @@ export async function writePort(port: owned<NativePort>, data: owned<uint8[]>): 
             port.state.checkWrite();
             port.state.wroteFile(count);
         } catch (error) {
-            if (port.state.failedFile(error.message)) port.stream.release();
+            if (port.state.failedFile(error.message)) {
+                port.stream.release();
+            }
             throw move(error);
-        } finally { port.stream.changed.wake(); }
+        } finally {
+            port.stream.changed.wake();
+        }
         return false;
     }
     let offset: uint32 = 0;
@@ -228,16 +282,22 @@ export async function writePort(port: owned<NativePort>, data: owned<uint8[]>): 
     while (offset < data.len()) {
         port.state.checkWrite();
         const count = write(endpoint, data.slice(offset), null);
-        if (count === null) throw new Error("EPIPE: broken pipe");
+        if (count === null) {
+            throw new Error("EPIPE: broken pipe");
+        }
         if (count === 0) {
             await ready(endpoint, true);
             waited = true;
-        } else offset = advanceWrite(data.len(), offset, count, false);
+        } else {
+            offset = advanceWrite(data.len(), offset, count, false);
+        }
     }
     return waited;
 }
 
 export async function hostEnd(port: owned<NativePort>): Task<void> {
     await waitOpen(port.clone());
-    if (port.state.endWriting()) port.close();
+    if (port.state.endWriting()) {
+        port.close();
+    }
 }

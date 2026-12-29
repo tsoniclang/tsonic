@@ -5,11 +5,17 @@ export async function main(): Task<void> {
     await sendAsync(c.sender, null);
     const held = sendAsync(c.sender, 8);
     const first = await receiveAsync(c.receiver);
-    if (first === null || first.value !== null) throw new Error("Null payload");
+    if (first === null || first.value !== null) {
+        throw new Error("Null payload");
+    }
     await move(held);
     c.sender.close();
     const second = await receiveAsync(c.receiver);
-    if (second === null || second.value !== 8) throw new Error("Drain");
-    if (await receiveAsync(c.receiver) !== null) throw new Error("Closed");
+    if (second === null || second.value !== 8) {
+        throw new Error("Drain");
+    }
+    if ((await receiveAsync(c.receiver)) !== null) {
+        throw new Error("Closed");
+    }
     c.receiver.close();
 }

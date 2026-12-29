@@ -8,11 +8,11 @@ or macOS 13.5 or later on Apple silicon. The launcher uses Node 26 from 26.13.1.
 
 | Package | JavaScript | Mojo | C# | Rust |
 | --- | --- | --- | --- | --- |
-| [Typed JSON](json/README.md) · `@tsonic/json` | Yes | Yes | Yes | Yes |
-| [Unfilled storage](memory/README.md) · `@tsonic/memory` | Yes | Yes | Yes | Yes |
-| [CPU vectors and masks](simd/README.md) · `@tsonic/simd` | One element at a time | Yes | Yes | Yes |
-| [Raw pointers and allocators](pointers/README.md) · `@tsonic/pointers` | No | Yes | Yes | Yes |
-| [GPU kernels](gpu/README.md) · `@tsonic/gpu` | Checks kernels, reports no devices | Runs on compatible Linux hardware | No | No |
+| [Typed JSON](packages/json/README.md) · `@tsonic/json` | Yes | Yes | Yes | Yes |
+| [Unfilled storage](packages/memory/README.md) · `@tsonic/memory` | Yes | Yes | Yes | Yes |
+| [CPU vectors and masks](packages/simd/README.md) · `@tsonic/simd` | One element at a time | Yes | Yes | Yes |
+| [Raw pointers and allocators](packages/pointers/README.md) · `@tsonic/pointers` | No | Yes | Yes | Yes |
+| [GPU kernels](packages/gpu/README.md) · `@tsonic/gpu` | Checks kernels, reports no devices | Runs on compatible Linux hardware | No | No |
 
 Each README gives the [target-specific setup](https://github.com/tsoniclang/tsonic/blob/main/docs/handbook/reference/targets.md#which-features-can-i-use). For packages
 with native files, reference the installed project from the [C# application](https://github.com/tsoniclang/tsonic/blob/main/docs/handbook/csharp/libraries.md)
@@ -20,10 +20,10 @@ or add the crate as a [Cargo path dependency](https://github.com/tsoniclang/tson
 
 ## Native source review
 
-Run `npm run check:native` with the shared compiler checkout beside this
-repository or set `TSONIC_ROOT` to that checkout. The test in
-`test/architecture/native-files.test.mjs` calls `checkNativeFiles` from
-the compiler's `test/architecture/native-files.mjs` under LLD 12.
+Run `node test/architecture/native-files.test.mjs` from `libs/`.
+The check uses `compilers/shared/test/architecture/native-files.mjs`
+in the same repository. Set `TSONIC_ROOT` to select another shared
+compiler root. The inventory is in `test/architecture/native-files.test.mjs`.
 It holds two literal lists covering the entire repository, including
 tests. Approved rows require the decision of all three core reviewers.
 The list starts empty. Remaining rows freeze unapproved files by path,

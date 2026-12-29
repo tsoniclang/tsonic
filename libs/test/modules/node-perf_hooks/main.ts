@@ -3,11 +3,17 @@ import { EventLoopUtilization, IntervalHistogram, eventLoopUtilization, monitorE
 export function main(): void {
     const first = eventLoopUtilization();
     const delta = eventLoopUtilization(first);
-    if (delta.active < 0.0 || delta.idle < 0.0 || delta.utilization < 0.0 || delta.utilization > 1.0) throw new Error("utilization");
+    if (delta.active < 0.0 || delta.idle < 0.0 || delta.utilization < 0.0 || delta.utilization > 1.0) {
+        throw new Error("utilization");
+    }
     const sample = monitorEventLoopDelay();
-    if (!sample.enable()) throw new Error("enable");
+    if (!sample.enable()) {
+        throw new Error("enable");
+    }
     sample.reset();
-    if (!sample.disable()) throw new Error("disable");
+    if (!sample.disable()) {
+        throw new Error("disable");
+    }
 }
 
 // The checker validates these calls without executing host operations.
@@ -24,17 +30,35 @@ function checkEventLoopUtilizationConstruction(utilization: float64, active: flo
     new EventLoopUtilization(utilization, active, idle);
 }
 
-function checkIntervalHistogramEnable(subject: IntervalHistogram): void { subject.enable(); }
-function checkIntervalHistogramDisable(subject: IntervalHistogram): void { subject.disable(); }
-function checkIntervalHistogramReset(subject: IntervalHistogram): void { subject.reset(); }
-function checkIntervalHistogramMin(subject: IntervalHistogram): void { subject.min(); }
-function checkIntervalHistogramMax(subject: IntervalHistogram): void { subject.max(); }
-function checkIntervalHistogramMean(subject: IntervalHistogram): void { subject.mean(); }
-function checkIntervalHistogramStddev(subject: IntervalHistogram): void { subject.stddev(); }
+function checkIntervalHistogramEnable(subject: IntervalHistogram): void {
+    subject.enable();
+}
+function checkIntervalHistogramDisable(subject: IntervalHistogram): void {
+    subject.disable();
+}
+function checkIntervalHistogramReset(subject: IntervalHistogram): void {
+    subject.reset();
+}
+function checkIntervalHistogramMin(subject: IntervalHistogram): void {
+    subject.min();
+}
+function checkIntervalHistogramMax(subject: IntervalHistogram): void {
+    subject.max();
+}
+function checkIntervalHistogramMean(subject: IntervalHistogram): void {
+    subject.mean();
+}
+function checkIntervalHistogramStddev(subject: IntervalHistogram): void {
+    subject.stddev();
+}
 
 function checkIntervalHistogramPercentile(subject: IntervalHistogram, percentile: float64): void {
     subject.percentile(percentile);
 }
 
-function checkEventLoopUtilization(): void { eventLoopUtilization(); }
-function checkMonitorEventLoopDelay(): void { monitorEventLoopDelay(); }
+function checkEventLoopUtilization(): void {
+    eventLoopUtilization();
+}
+function checkMonitorEventLoopDelay(): void {
+    monitorEventLoopDelay();
+}

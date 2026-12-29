@@ -6,7 +6,7 @@ import { Condvar, type MutexGuard } from "../mutex";
 import { Wake } from "../tasks/completion";
 
 type Job = once<() => void> & Send;
-export type Pending = { notice: Notice, task: Task<void> };
+export type Pending = { notice: Notice; task: Task<void> };
 
 export class Notice implements Clone {
     private readonly signal: Wake;
@@ -19,7 +19,9 @@ export class Notice implements Clone {
         return new Notice(this.signal.clone());
     }
 
-    private constructor() { this.signal = new Wake(); }
+    private constructor() {
+        this.signal = new Wake();
+    }
 
     static open(): Pending {
         const notice = new Notice();
@@ -27,14 +29,18 @@ export class Notice implements Clone {
         return { notice: move(notice), task: move(task) };
     }
 
-    wake(): void { this.signal.wake(); }
+    wake(): void {
+        this.signal.wake();
+    }
 }
 
 // The local executor needs no native wait set. Only the blocking
 // operations reach the unsupported provider. No blocking wait can enroll.
 export class Gate {
     constructor() {}
-    wait<T>(g: mut<MutexGuard<T>>): void { new Condvar().wait(g); }
+    wait<T>(g: mut<MutexGuard<T>>): void {
+        new Condvar().wait(g);
+    }
     notifyOne(): void {}
     notifyAll(): void {}
 }

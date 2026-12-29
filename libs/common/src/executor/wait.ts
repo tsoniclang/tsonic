@@ -12,9 +12,13 @@ import { hostFailure } from "../host-failure";
 
 function interrupted(error: Error): boolean {
     const detail = hostFailure(error);
-    if (detail === null) return false;
+    if (detail === null) {
+        return false;
+    }
     const code = detail.nativeCode;
-    if (is<string>(code)) return code === "EINTR";
+    if (is<string>(code)) {
+        return code === "EINTR";
+    }
     return code !== null && code === 4; // EINTR on Linux and Darwin
 }
 
@@ -23,12 +27,18 @@ function signal(writer: Endpoint): void {
     while (true) {
         try {
             const count = write(writer, byte, null);
-            if (count === null) throw new Error("Wake channel closed");
-            if (count > 1) throw new Error("Invalid wake write");
+            if (count === null) {
+                throw new Error("Wake channel closed");
+            }
+            if (count > 1) {
+                throw new Error("Invalid wake write");
+            }
             // Zero means the nonblocking pair already holds a wake.
             return;
         } catch (error) {
-            if (!interrupted(error)) throw move(error);
+            if (!interrupted(error)) {
+                throw move(error);
+            }
         }
     }
 }
@@ -39,10 +49,16 @@ function drain(reader: Endpoint): void {
     while (true) {
         try {
             const count = read(reader, bytes.slice(0), null);
-            if (count === null) return;
-            if (count === 0) throw new Error("Wake channel closed");
+            if (count === null) {
+                return;
+            }
+            if (count === 0) {
+                throw new Error("Wake channel closed");
+            }
         } catch (error) {
-            if (!interrupted(error)) throw move(error);
+            if (!interrupted(error)) {
+                throw move(error);
+            }
         }
     }
 }
@@ -70,19 +86,33 @@ class Interests {
     }
 
     change(this: mut<Interests>, fd: int32, input: uint64, output: uint64): void {
-        if (fd < 0) throw new Error("Invalid wait descriptor");
-        if (input !== 0 && input === output) throw new Error("Duplicate wait token");
+        if (fd < 0) {
+            throw new Error("Invalid wait descriptor");
+        }
+        if (input !== 0 && input === output) {
+            throw new Error("Duplicate wait token");
+        }
         let kept: uint32 = 1;
         for (let i: uint32 = 1; i < this.fds.len(); i += 1) {
-            if (this.fds[i] === fd) continue;
-            if (this.tokens[i] === input || this.tokens[i] === output) throw new Error("Wait token in use");
+            if (this.fds[i] === fd) {
+                continue;
+            }
+            if (this.tokens[i] === input || this.tokens[i] === output) {
+                throw new Error("Wait token in use");
+            }
             kept += 1;
         }
         let extra: uint32 = 0;
-        if (input !== 0) extra += 1;
-        if (output !== 0) extra += 1;
+        if (input !== 0) {
+            extra += 1;
+        }
+        if (output !== 0) {
+            extra += 1;
+        }
         const limit: uint32 = 4294967295;
-        if (kept > limit - extra) throw new Error("Too many wait interests");
+        if (kept > limit - extra) {
+            throw new Error("Too many wait interests");
+        }
         const size = kept + extra;
         if (size > this.fds.len()) {
             const additional = size - this.fds.len();
@@ -92,13 +122,19 @@ class Interests {
         }
         // Removal and insertion below only move scalars within reserved storage.
         for (let i = this.fds.len(); i > 1; i -= 1) {
-            if (this.fds[i - 1] !== fd) continue;
+            if (this.fds[i - 1] !== fd) {
+                continue;
+            }
             this.fds.remove(i - 1);
             this.writing.remove(i - 1);
             this.tokens.remove(i - 1);
         }
-        if (input !== 0) this.add(fd, false, input);
-        if (output !== 0) this.add(fd, true, output);
+        if (input !== 0) {
+            this.add(fd, false, input);
+        }
+        if (output !== 0) {
+            this.add(fd, true, output);
+        }
     }
 
     discard(this: mut<Interests>): void {
@@ -108,7 +144,9 @@ class Interests {
     }
 
     sleep(this: mut<Interests>, reader: Endpoint, milliseconds: int32): uint64[] {
-        if (milliseconds < -1) throw new Error("Invalid wait timeout");
+        if (milliseconds < -1) {
+            throw new Error("Invalid wait timeout");
+        }
         const lease = acquire(reader);
         this.fds[0] = descriptor(lease);
         const timed = this.armed && milliseconds !== 0;
@@ -118,7 +156,9 @@ class Interests {
         let ready: uint64[] = [];
         ready.reserve(rows.len());
         for (const row of rows) {
-            if (row === 0) drain(reader);
+            if (row === 0) {
+                drain(reader);
+            }
             ready.push(this.tokens[row]);
         }
         return move(ready);
@@ -126,8 +166,11 @@ class Interests {
 }
 
 function release(reader: Endpoint, writer: Endpoint): void {
-    try { closePort(reader); }
-    finally { closePort(writer); }
+    try {
+        closePort(reader);
+    } finally {
+        closePort(writer);
+    }
 }
 
 class State {
@@ -155,8 +198,9 @@ export class WaitSet implements Clone {
 
     constructor() {
         const pair = channelPair();
-        try { this.state = new Arc<State>(new State(pair[0], pair[1])); }
-        catch (error) {
+        try {
+            this.state = new Arc<State>(new State(pair[0], pair[1]));
+        } catch (error) {
             release(pair[0], pair[1]);
             throw move(error);
         }
@@ -164,25 +208,33 @@ export class WaitSet implements Clone {
 
     change(fd: int32, input: uint64, output: uint64): void {
         let guard = this.state.value.table.lock();
-        if (guard.value === null) throw new Error("Wait set closed");
+        if (guard.value === null) {
+            throw new Error("Wait set closed");
+        }
         guard.value.change(fd, input, output);
     }
 
     discard(): void {
         let guard = this.state.value.table.lock();
-        if (guard.value === null) throw new Error("Wait set closed");
+        if (guard.value === null) {
+            throw new Error("Wait set closed");
+        }
         guard.value.discard();
     }
 
     arm(): void {
         let guard = this.state.value.table.lock();
-        if (guard.value === null) throw new Error("Wait set closed");
+        if (guard.value === null) {
+            throw new Error("Wait set closed");
+        }
         guard.value.armed = true;
     }
 
     elapsed(): int64 {
         let guard = this.state.value.table.lock();
-        if (guard.value === null) throw new Error("Wait set closed");
+        if (guard.value === null) {
+            throw new Error("Wait set closed");
+        }
         return guard.value.elapsed;
     }
 
@@ -192,7 +244,9 @@ export class WaitSet implements Clone {
             let guard = this.state.value.table.lock();
             table = replace(guard.value, null);
         }
-        if (table === null) throw new Error("Wait set closed");
+        if (table === null) {
+            throw new Error("Wait set closed");
+        }
         try {
             return table.sleep(this.state.value.reader, milliseconds);
         } finally {
@@ -201,12 +255,16 @@ export class WaitSet implements Clone {
         }
     }
 
-    wake(): void { signal(this.state.value.writer); }
+    wake(): void {
+        signal(this.state.value.writer);
+    }
 
     close(): void {
         {
             let guard = this.state.value.table.lock();
-            if (guard.value === null) return;
+            if (guard.value === null) {
+                return;
+            }
             guard.value = null;
         }
         release(this.state.value.reader, this.state.value.writer);

@@ -1,0 +1,402 @@
+import test from "node:test";
+import { run, tasks } from "./probe.mjs";
+
+test("the 16-bit formats round once including halfway cases", () => {
+    run(
+        ["numbers/SmallFloat.cs"],
+        `using System;
+namespace Tsonic.Runtime;
+internal static class Probe {
+    static int Main() {
+        double mid = 1.00048828125;
+        if (SmallFloat.ToHalf(mid) != (Half)1 || SmallFloat.ToHalf(Math.BitIncrement(mid)) <= (Half)1) return 1;
+        if (SmallFloat.ToBFloat((1UL << 63) + (1UL << 55) + 1).Bits != 0x5f01) return 2;
+        if (SmallFloat.ToBFloat(-0.0).Bits != 0x8000) return 3;
+        for (int bits = 0; bits <= ushort.MaxValue; bits++) {
+            Half h = BitConverter.UInt16BitsToHalf((ushort)bits);
+            if (!Half.IsNaN(h) && BitConverter.HalfToUInt16Bits(SmallFloat.ToHalf((double)h)) != bits) return 4;
+            BFloat b = new((ushort)bits);
+            if (!double.IsNaN(b) && SmallFloat.ToBFloat((double)b).Bits != bits) return 5;
+        }
+        return 0;
+    }
+}`,
+    );
+});
+
+test("division, shifts and power use the selected width", () => {
+    run(
+        ["numbers/Number.cs", "Fault.cs"],
+        `namespace Tsonic.Runtime;
+static class Messages { internal const string ZeroDivisor = "zero", Overflow = "overflow", ShiftRange = "shift"; }
+static class Probe {
+    static int Main() {
+        if (Number.Divide(int.MinValue, -1, false, false, 7) != int.MinValue) return 1;
+        if (Number.Divide(int.MinValue, -1, true, true, 7) != 0) return 2;
+        if (Number.Power((byte)2, 7, true, 7) != 128) return 3;
+        if (Number.Right((sbyte)-1, 4, true, 7) != 15) return 4;
+        try { Number.Left((sbyte)64, 1, true, 7); return 5; } catch (Fault e) when (e.Message == "overflow") {}
+        try { Number.Right(1, 32, true, 7); return 6; } catch (Fault e) when (e.Message == "shift") {}
+        try { Number.Divide(1, 0, false, false, 7); return 7; } catch (Fault e) when (e.Message == "zero" && e.Origin?.Operation == 7) {}
+        return 0;
+    }
+}`,
+    );
+});
+
+test("reserve preserves items and exchange checks both indexes before mutation", () => {
+    run(
+        [
+            "storage/Capacity.cs",
+            "collections/Items.cs",
+            "collections/List.cs",
+            "collections/Fixed.cs",
+            "collections/Slice.cs",
+            "Fault.cs",
+        ],
+        `using System;
+namespace Tsonic.Runtime;
+static class Messages { internal const string Bounds = "index", Order = "order"; }
+readonly struct Counting : Items<int>
+{
+    internal static int Copies;
+    public static bool Releases => false;
+    public static int Copy(int x) { ++Copies; return x; }
+    public static void End(ref int value) {}
+}
+class Probe
+{
+    static void Main()
+    {
+        ListBlock<int, PlainItems<int>> list = default;
+        if (list.HasStorage) throw new Exception();
+        list.End();
+        list.Reserve(2);
+        if (!list.HasStorage || list.Count() != 0) throw new Exception();
+        list.End();
+        if (list.HasStorage || list.Count() != 0) throw new Exception();
+        list.End();
+        list.Reserve(2);
+        list.Add(3);
+        list.Insert(0, 4);
+        list.Reserve(1024);
+        try { list.Exchange(0, 2, 7); throw new Exception(); }
+        catch (Fault e) when (e.Message == Messages.Bounds) {}
+        if (list.Element(0) != 4 || list.Count() != 2) throw new Exception();
+        try { list.Part(7, 6, 7); throw new Exception(); }
+        catch (Fault e) when (e.Message == Messages.Order) {}
+        try { list.Part(7, 7); throw new Exception(); }
+        catch (Fault e) when (e.Message == Messages.Bounds) {}
+        try { list.Part(2, 3, 7); throw new Exception(); }
+        catch (Fault e) when (e.Message == Messages.Bounds) {}
+        if (list.Part(2, 7).Count() != 0) throw new Exception();
+        list.Part(1, 7).Element(0) = 6;
+        if (list.Remove(1, 7) != 6) throw new Exception();
+        list.Resize(10, 8);
+        list.Resize(3, 42);
+        list.Resize(10, 8);
+        for (uint i = 1; i < 10; ++i) if (list.Element(i) != 8) throw new Exception("suffix");
+        var counted = ListBlock<int, Counting>.Filled(2, 1);
+        counted.Resize(5, 4);
+        counted.Resize(1, 0);
+        if (Counting.Copies != 5 || counted.Element(0) != 1) throw new Exception("copy policy");
+        counted.End();
+        var moved = list.Take();
+        list.End();
+        if (list.HasStorage || !moved.HasStorage) throw new Exception();
+        if (moved.Element(9) != 8 || moved.Element(0) != 4) throw new Exception();
+        moved.End();
+    }
+}`,
+    );
+});
+
+test("interpolation uses shortest digits at each input width", () => {
+    run(
+        ["text/Text.cs", "text/Format.cs", "numbers/NumberText.cs", "Fault.cs"],
+        `using System;
+namespace Tsonic.Runtime;
+static class Messages { internal const string Order = "order"; }
+class Probe
+{
+    static void Main()
+    {
+        var text = Text.Concat([Text.Part.Of(1000000000000000.25), Text.Part.Of(false), Text.Part.Of(-0.0),
+            Text.Part.Of(1e-6), Text.Part.Of(1e21), Text.Part.Of(ulong.MaxValue), Text.Part.Brain(0x3dcd),
+            Text.Part.Of(double.Epsilon)]);
+        if (Text.Compare(text, Text.Literal("1000000000000000.2false-00.0000011e+21184467440737095516150.15e-324")) != 0)
+            throw new Exception();
+    }
+}`,
+    );
+});
+
+test("failing value release retains replacement and visits every sibling", () => {
+    run(
+        [
+            "storage/Capacity.cs",
+            "collections/Items.cs",
+            "collections/List.cs",
+            "collections/Fixed.cs",
+            "collections/Slice.cs",
+            "Fault.cs",
+        ],
+        `using System;
+namespace Tsonic.Runtime;
+static class Messages { internal const string Key="key", Bounds="bounds", Order="order"; }
+struct Failing : Items<int> {
+    public static bool Releases => true;
+    internal static int order;
+    public static void End(ref int value) {
+        int id = value; value = 0; order = order * 10 + id;
+        throw new Fault(id.ToString());
+    }
+}
+class Program {
+    static void Main() {
+        ListBlock<int,Failing> list = default;
+        list.Add(1); list.Add(2);
+        list.Reserve(256);
+        if (Failing.order != 0) throw new Exception();
+        try { list.Clear(); throw new Exception(); }
+        catch (Fault e) when (e.Message == "1") {}
+        if (list.Count() != 0 || Failing.order != 21) throw new Exception();
+        list.End();
+    }
+}`,
+    );
+});
+
+test("closing a pending chain bypasses catches and owns a queued native result", () => {
+    run(
+        tasks,
+        `using System;
+using System.Threading.Tasks;
+namespace Tsonic.Runtime;
+static class Probe {
+    static int order;
+    static async Task<int> Inner(Flow self, Task<int> source) {
+        try { return await new Native<int>(self, source, () => throw new Exception(), n => order = n); }
+        catch (Fault) { throw new Exception(); }
+        finally { order = order * 10 + 2; }
+    }
+    static async Task<int> Outer(Flow self, Job<int,PlainItems<int>> job) {
+        try { return await job.Wait(self); }
+        finally { order = order * 10 + 3; }
+    }
+    static void Main() => Loop.Run(() => {
+        var source = new TaskCompletionSource<int>();
+        var inner = new Execution<int,PlainItems<int>>();
+        var outer = new Execution<int,PlainItems<int>>();
+        var job = outer.Attach(Outer(outer, inner.Attach(Inner(inner, source.Task))));
+        source.SetResult(1);
+        job.End();
+        if (order != 123) throw new Exception();
+        job.End();
+        Loop.Current.Events.Post(() => { if (order != 123) throw new Exception(); });
+    });
+}`,
+    );
+});
+
+test("a cursor holds its unopened inputs and disposes only the parked producer", () => {
+    run(
+        [...tasks, "async/Sequence.cs", "async/AsyncSequence.cs"],
+        `using System;
+using System.Collections.Generic;
+using System.Threading.Tasks;
+namespace Tsonic.Runtime;
+static class Probe {
+    static int order;
+    sealed class Direct : Iterator<int> {
+        protected override IEnumerator<int> Produce() {
+            if (Interrupted) { order = 1; yield break; }
+            try { yield return 3; throw new Exception(); }
+            finally { order = order * 10 + 2; }
+        }
+    }
+    sealed class Protected : Producer<int, PlainItems<int>> {
+        internal async Task<Unit> Execute() {
+            await Open();
+            try { await Offer(3); throw new Exception(); }
+            finally { order = order * 10 + 3; }
+        }
+    }
+    static void One(Cursor<int> cursor) {
+        var turn = cursor.Take().Next();
+        if (!turn.More || turn.Item != 3) throw new Exception();
+        var rest = turn.Rest;
+        rest.End();
+        rest.End();
+    }
+    static void Main() => Loop.Run(() => {
+        var unopened = new Direct().Start();
+        unopened.End();
+        One(new Direct().Start());
+        var producer = new Protected();
+        One(producer.Start(producer.Execute()));
+        if (order != 123) throw new Exception();
+    });
+}`,
+    );
+});
+
+test("a worker completes its background result before handing back the join result", () => {
+    run(
+        [...tasks, "sharing/Entry.cs"],
+        `using System;
+using System.Threading.Tasks;
+namespace Tsonic.Runtime;
+static class Probe {
+    readonly struct Mark : ReleaseItem<int> {
+        internal static int ended;
+        public static void End(ref int value) => ended = value;
+    }
+    static void Main() {
+        var caller = Environment.CurrentManagedThreadId;
+        var result = Dedicated<int,PlainItems<int>>.Start(() => {
+            var work = new Execution<int,Mark>();
+            work.Attach(Task.FromResult(9)).Background();
+            return Environment.CurrentManagedThreadId;
+        }, () => {});
+        if (result.Join() == caller || Mark.ended != 9) throw new Exception();
+    }
+}`,
+    );
+});
+
+test("a ValueTask result is delivered on the publisher loop and native messages are normalized", () => {
+    run(
+        [...tasks, "async/Host.cs", "async/Imports.cs", "async/Publication.cs", "text/Text.cs", "text/Boundary.cs"],
+        String.raw`using System;
+using System.Threading.Tasks;
+namespace Tsonic.Runtime;
+static class Probe {
+    static void Main() {
+        Host.Run(async () => {
+            int owner = Environment.CurrentManagedThreadId;
+            var source = new TaskCompletionSource<int>(TaskCreationOptions.RunContinuationsAsynchronously);
+            var job = Job<int,PlainItems<int>>.Import(new ValueTask<int>(source.Task), static x => x, true);
+            var result = job.Publish(x => {
+                if (owner != Environment.CurrentManagedThreadId) throw new Exception("wrong thread");
+                return x + 1;
+            });
+            if (result.IsCompleted) throw new Exception("early");
+            source.SetResult(8);
+            if (await result != 9) throw new Exception("wrong result");
+            var bad = Task.FromException<int>(new ArgumentException("bad\ud800"));
+            var failed = Job<int,PlainItems<int>>.Import(bad, static x => x, true);
+            try { await failed.Publish(static x => x); throw new Exception("no failure"); }
+            catch (Fault e) when (e.Message == "bad\ufffd") {}
+        });
+    }
+}`,
+    );
+});
+
+test("native owner moves once and native arrays are independent copies", () => {
+    run(
+        [
+            "storage/Cell.cs",
+            "storage/Foreign.cs",
+            "storage/Allocation.cs",
+            "storage/TextBlock.cs",
+            "Fault.cs",
+            "text/Text.cs",
+            "text/TextItems.cs",
+            "text/Boundary.cs",
+            "collections/Items.cs",
+            "collections/List.cs",
+            "collections/Fixed.cs",
+            "collections/Slice.cs",
+            "collections/Arrays.cs",
+            "collections/TextArrays.cs",
+        ],
+        String.raw`using System;
+namespace Tsonic.Runtime;
+static class Messages { public const string Bounds = "bounds", Order = "order"; }
+class Probe : IDisposable {
+    int calls;
+    public void Dispose() => ++calls;
+    static void Main() {
+        var owner = new Probe();
+        var a = Foreign.Create(owner);
+        var b = a.Take();
+        a.End();
+        if (b.As<Probe>() != owner || owner.calls != 0) throw new Exception();
+        b.End(); b.End();
+        if (owner.calls != 1 || Foreign.Optional(null).HasValue) throw new Exception();
+        var next = Foreign.Create(new Probe());
+        var received = next.As<Probe>();
+        next.Detach();
+        next.End();
+        if (received.calls != 0) throw new Exception("premature release");
+        received.Dispose();
+        if (received.calls != 1) throw new Exception("callee release");
+        var bytes = new byte[] {7, 1};
+        var list = Arrays.Import(bytes);
+        bytes[0] = 9;
+        if (Arrays.Export(list)[0] != 7) throw new Exception();
+        list.End();
+        try { TextArrays.Import(["ok", "bad\ud800"]); throw new Exception(); }
+        catch (InvalidOperationException) {}
+        var texts = TextArrays.Import(["x", "😀"]);
+        if (TextArrays.Export(texts)[1] != "😀") throw new Exception();
+        texts.End();
+    }
+}`,
+    );
+});
+
+test("aligned reference storage survives a move and releases through the matching API", () => {
+    run(
+        ["storage/Allocation.cs", "storage/Object.cs"],
+        `using System;
+namespace Tsonic.Runtime;
+static unsafe class Probe {
+    static void Main() {
+        foreach (uint alignment in new uint[] {1, 2, 4, 8, 64, 4096}) {
+            var value = Owner.Create<ushort>(alignment);
+            var next = value.Take();
+            value.End();
+            fixed (ushort* ptr = &next.Data<ushort>()) {
+                if ((nuint)ptr % alignment != 0 || *ptr != 0) throw new Exception();
+                *ptr = 7;
+            }
+            if (next.Data<ushort>() != 7) throw new Exception();
+            next.End();
+            next.End();
+        }
+    }
+}`,
+    );
+});
+
+test("a fixed native result validates the extent before importing storage", () => {
+    run(
+        [
+            "storage/Capacity.cs",
+            "collections/Items.cs",
+            "collections/List.cs",
+            "collections/Fixed.cs",
+            "collections/Slice.cs",
+            "collections/Arrays.cs",
+            "Fault.cs",
+        ],
+        `using System;
+namespace Tsonic.Runtime;
+static class Messages { public const string Bounds = "bounds", Order = "order"; }
+internal static class Probe
+{
+    public static void Main()
+    {
+        var item = Arrays.Import(new long[] { 32768, 5, 0, 0 }, 4);
+        if (item.Element(1) != 5) throw new Exception();
+        item.End();
+        try { Arrays.Import(new long[3], 4); }
+        catch (InvalidOperationException) { return; }
+        throw new Exception("unchecked fixed result");
+    }
+}`,
+    );
+});

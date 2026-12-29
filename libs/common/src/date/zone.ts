@@ -5,7 +5,9 @@ import { floorDiv, type Moment } from "./calendar";
 import { padded } from "./iso";
 import { localMoment } from "./local";
 
-export function nativeNow(): int64 { return floorDiv(now(true), 1000000); }
+export function nativeNow(): int64 {
+    return floorDiv(now(true), 1000000);
+}
 
 export function nativeLocalInstant(localMilliseconds: int64): int64 {
     const location = zone(localMilliseconds, true);

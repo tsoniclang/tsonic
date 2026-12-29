@@ -37,8 +37,18 @@ export class NativeEvent implements Clone {
     }
 }
 
-export function eventKind(event: NativeEvent): uint32 { return event.kind; }
-export function eventStream(event: NativeEvent): uint32 { return event.id; }
-export function eventCode(event: NativeEvent): uint32 { return event.code; }
-export function eventBytes(event: NativeEvent): uint8[] { return event.bytes(); }
-export function eventFields(event: NativeEvent): string[] { return event.fields(); }
+export function eventKind(event: NativeEvent): uint32 {
+    return event.kind;
+}
+export function eventStream(event: NativeEvent): uint32 {
+    return event.id;
+}
+export function eventCode(event: NativeEvent): uint32 {
+    return event.code;
+}
+export function eventBytes(event: NativeEvent): uint8[] {
+    return event.bytes();
+}
+export function eventFields(event: NativeEvent): string[] {
+    return event.fields();
+}

@@ -44,7 +44,9 @@ export const SeqCst: SeqCstOrder = SeqCstOrder.value;
 export class Atomic<T extends Copy> {
     private readonly word: Word<T>;
 
-    constructor(v: T) { this.word = init<T>(v); }
+    constructor(v: T) {
+        this.word = init<T>(v);
+    }
 
     load(): origins<T, this> {
         return load<T, 4>(this.word);
@@ -205,7 +207,15 @@ export class Atomic<T extends Copy> {
     }
 }
 
-export function fence(order: Acquire): void { acquireFence(); }
-export function fence(order: Release): void { releaseFence(); }
-export function fence(order: AcqRel): void { acqRelFence(); }
-export function fence(order: SeqCst): void { seqCstFence(); }
+export function fence(order: Acquire): void {
+    acquireFence();
+}
+export function fence(order: Release): void {
+    releaseFence();
+}
+export function fence(order: AcqRel): void {
+    acqRelFence();
+}
+export function fence(order: SeqCst): void {
+    seqCstFence();
+}

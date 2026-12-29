@@ -24,7 +24,9 @@ export class Mutex<T> implements Unsafe<Send, Send<T>>, Unsafe<Sync, Send<T>> {
         this.state = new State<T>(move(value));
     }
 
-    lock(): origins<MutexGuard<T>, this> { return new MutexGuard<T>(this.state); }
+    lock(): origins<MutexGuard<T>, this> {
+        return new MutexGuard<T>(this.state);
+    }
 }
 
 export class MutexGuard<T> implements ThreadBound, MustNotSuspend {
@@ -32,7 +34,9 @@ export class MutexGuard<T> implements ThreadBound, MustNotSuspend {
 
     constructor(state: State<T>) {
         // Failure constructs no guard and cannot release an earlier grant.
-        if (!state.lock.enter()) throw new Error("The lock is already held");
+        if (!state.lock.enter()) {
+            throw new Error("The lock is already held");
+        }
         this.state = state;
     }
 

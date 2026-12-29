@@ -5,14 +5,20 @@ import { Ratio } from "./ratio";
 
 function zeros(count: int32): string {
     let text = "";
-    for (let i: int32 = 0; i < count; i += 1) text += "0";
+    for (let i: int32 = 0; i < count; i += 1) {
+        text += "0";
+    }
     return text;
 }
 
 function point(text: string, before: int32): string {
     let at = text.start();
-    for (let i: int32 = 0; i < before; i += 1) at = at.next() ?? text.end();
-    if (at.compare(text.end()) === 0) return text;
+    for (let i: int32 = 0; i < before; i += 1) {
+        at = at.next() ?? text.end();
+    }
+    if (at.compare(text.end()) === 0) {
+        return text;
+    }
     return text.slice(text.start(), at) + "." + text.slice(at, text.end());
 }
 
@@ -26,12 +32,18 @@ function render(digits: uint64, power: int32): string {
     }
     const text = unsignedText(uint128(n));
     let exponent = scale - 1;
-    for (const code of text) exponent += 1;
+    for (const code of text) {
+        exponent += 1;
+    }
     if (exponent < -6 || exponent >= 21) {
         return point(text, 1) + (exponent < 0 ? "e" : "e+") + signedText(int128(exponent));
     }
-    if (exponent < 0) return "0." + zeros(-exponent - 1) + text;
-    if (scale >= 0) return text + zeros(scale);
+    if (exponent < 0) {
+        return "0." + zeros(-exponent - 1) + text;
+    }
+    if (scale >= 0) {
+        return text + zeros(scale);
+    }
     return point(text, exponent + 1);
 }
 
@@ -70,7 +82,9 @@ function shortest(full: uint64, power: int32, narrow: boolean): string {
         const up = above < 0 || (even && above === 0);
         if (down || up) {
             const side = ratio.value.compare(ratio.unit);
-            if (up && (!down || side > 0 || (side === 0 && (digits & 1) !== 0))) digits += 1;
+            if (up && (!down || side > 0 || (side === 0 && (digits & 1) !== 0))) {
+                digits += 1;
+            }
             return render(digits, exponent);
         }
         ratio.unit.add(ratio.value);
@@ -85,17 +99,29 @@ function format(bits: uint64, width: uint32, bias: int32): string {
     const sign = uint64(2 * bias + 2) << width;
     const prefix = (bits & sign) === 0 ? "" : "-";
     const magnitude = bits & (sign - 1);
-    if (magnitude === 0) return prefix + "0";
+    if (magnitude === 0) {
+        return prefix + "0";
+    }
     const field = int32(magnitude >> width);
     const lead = uint64(1) << width;
     const fraction = magnitude & (lead - 1);
-    if (field === 2 * bias + 1) return fraction === 0 ? prefix + "Infinity" : "NaN";
+    if (field === 2 * bias + 1) {
+        return fraction === 0 ? prefix + "Infinity" : "NaN";
+    }
     const full = field === 0 ? fraction : fraction + lead;
     const power = (field === 0 ? 1 : field) - bias - int32(width);
     return prefix + shortest(full, power, field > 1 && fraction === 0);
 }
 
-export function halfText(bits: uint16): string { return format(uint64(bits), 10, 15); }
-export function bfloatText(bits: uint16): string { return format(uint64(bits), 7, 127); }
-export function singleText(bits: uint32): string { return format(uint64(bits), 23, 127); }
-export function doubleText(bits: uint64): string { return format(bits, 52, 1023); }
+export function halfText(bits: uint16): string {
+    return format(uint64(bits), 10, 15);
+}
+export function bfloatText(bits: uint16): string {
+    return format(uint64(bits), 7, 127);
+}
+export function singleText(bits: uint32): string {
+    return format(uint64(bits), 23, 127);
+}
+export function doubleText(bits: uint64): string {
+    return format(bits, 52, 1023);
+}

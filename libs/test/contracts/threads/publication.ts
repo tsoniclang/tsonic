@@ -22,10 +22,14 @@ function read(payload: Atomic<uint32>, ready: Atomic<uint32>, seen: Atomic<uint3
         } else {
             while (ready.load(Acquire) !== n) {}
         }
-        if (payload.load(Relaxed) !== 7 * n + 11) stale = true;
+        if (payload.load(Relaxed) !== 7 * n + 11) {
+            stale = true;
+        }
         seen.store(n, Release);
     }
-    if (stale) throw new Error("stale payload");
+    if (stale) {
+        throw new Error("stale payload");
+    }
 }
 
 export function main(): void {
@@ -38,5 +42,7 @@ export function main(): void {
         group.spawn(() => read(payload, ready, seen));
     });
     fence(SeqCst);
-    if (seen.load() !== 256 || payload.load() !== 1803) throw new Error("incomplete publication");
+    if (seen.load() !== 256 || payload.load() !== 1803) {
+        throw new Error("incomplete publication");
+    }
 }

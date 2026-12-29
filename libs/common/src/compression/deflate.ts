@@ -5,7 +5,9 @@ import { Writer } from "./writer";
 import type { Coding } from "./options";
 
 function header(writer: mut<Writer>, settings: Coding, dictionary: uint8[] | null): void {
-    if (settings.method === "deflateRaw") return;
+    if (settings.method === "deflateRaw") {
+        return;
+    }
     if (settings.method === "gzip") {
         writer.put(0x8b1f, 16);
         writer.put(8, 16);
@@ -20,8 +22,10 @@ function header(writer: mut<Writer>, settings: Coding, dictionary: uint8[] | nul
     const marker: uint32 = preset ? 32 : 0;
     const flags = (hint << 6) | marker;
     writer.put(method, 8);
-    writer.put(flags + (31 - ((method << 8) | flags) % 31) % 31, 8);
-    if (dictionary !== null && dictionary.len() > 0) writer.word(adler32(dictionary), false);
+    writer.put(flags + ((31 - (((method << 8) | flags) % 31)) % 31), 8);
+    if (dictionary !== null && dictionary.len() > 0) {
+        writer.word(adler32(dictionary), false);
+    }
 }
 
 export class Deflate {
@@ -38,7 +42,9 @@ export class Deflate {
         let writer = new Writer();
         header(writer, settings, dictionary);
         let matcher = new Matcher(settings);
-        if (!gzip && dictionary !== null) matcher.seed(dictionary);
+        if (!gzip && dictionary !== null) {
+            matcher.seed(dictionary);
+        }
         this.writer = move(writer);
         this.matcher = move(matcher);
         this.raw = settings.method === "deflateRaw";
@@ -53,7 +59,9 @@ export class Deflate {
             const size = input.left() > 65535 ? uint32(65535) : input.left();
             this.writer.stored(size, finish && size === input.left());
             this.remaining = size;
-        } else this.writer.put(finish ? 3 : 2, 3);
+        } else {
+            this.writer.put(finish ? 3 : 2, 3);
+        }
         this.state = "data";
     }
 
@@ -76,8 +84,11 @@ export class Deflate {
         }
         const distance = this.matcher.candidate(input);
         const length = this.matcher.length(input, distance);
-        if (length === 0) this.writer.literal(uint32(input.peek()));
-        else this.writer.match(length, distance);
+        if (length === 0) {
+            this.writer.literal(uint32(input.peek()));
+        } else {
+            this.writer.match(length, distance);
+        }
         const used = length === 0 ? uint32(1) : length;
         for (let i: uint32 = 0; i < used; i += 1) {
             const byte = this.matcher.advance(input);
@@ -88,11 +99,17 @@ export class Deflate {
     private flush(this: mut<Deflate>, mode: int32): void {
         if (mode === 4) {
             this.writer.align();
-            if (!this.raw) this.writer.word(this.digest.sum, this.digest.gzip);
-            if (this.digest.gzip) this.writer.word(this.digest.size, true);
+            if (!this.raw) {
+                this.writer.word(this.digest.sum, this.digest.gzip);
+            }
+            if (this.digest.gzip) {
+                this.writer.word(this.digest.size, true);
+            }
         } else if (mode === 2 || mode === 3) {
             this.writer.stored(0, false);
-            if (mode === 3) this.matcher.reset();
+            if (mode === 3) {
+                this.matcher.reset();
+            }
         } else if (mode === 1) {
             this.writer.put(2, 3);
             this.writer.literal(256);
@@ -103,10 +120,13 @@ export class Deflate {
     pull(this: mut<Deflate>, input: mut<Input>, limit: uint32, flush: int32): uint8[] {
         let output: uint8[] = [];
         while (this.writer.drain(output, limit) && output.len() < limit) {
-            if (this.state === "block") this.begin(input, flush === 4);
-            else if (this.state === "data") this.encode(input);
-            else if (this.state === "flush") this.flush(flush);
-            else {
+            if (this.state === "block") {
+                this.begin(input, flush === 4);
+            } else if (this.state === "data") {
+                this.encode(input);
+            } else if (this.state === "flush") {
+                this.flush(flush);
+            } else {
                 this.state = "block";
                 input.drain(input.final() || flush === 4);
                 break;

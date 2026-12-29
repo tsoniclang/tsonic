@@ -22,11 +22,21 @@ export class Input {
         this.data = move(data);
     }
 
-    ready(): boolean { return this.cursor.ready(); }
-    final(): boolean { return this.cursor.final; }
-    left(): uint32 { return this.data.len() - this.cursor.offset; }
-    peek(): uint8 { return this.data[this.cursor.offset]; }
-    at(ahead: uint32): uint8 { return this.data[this.cursor.offset + ahead]; }
+    ready(): boolean {
+        return this.cursor.ready();
+    }
+    final(): boolean {
+        return this.cursor.final;
+    }
+    left(): uint32 {
+        return this.data.len() - this.cursor.offset;
+    }
+    peek(): uint8 {
+        return this.data[this.cursor.offset];
+    }
+    at(ahead: uint32): uint8 {
+        return this.data[this.cursor.offset + ahead];
+    }
 
     byte(this: mut<Input>): uint8 {
         const value = this.peek();
@@ -37,7 +47,9 @@ export class Input {
     // DEFLATE fields need at most sixteen bits. Never prefetch past a field.
     read(this: mut<Input>, count: uint32): uint32 | null {
         while (this.width < count) {
-            if (this.left() === 0) return null;
+            if (this.left() === 0) {
+                return null;
+            }
             const next = this.byte();
             this.bits |= uint32(next) << this.width;
             this.width += 8;

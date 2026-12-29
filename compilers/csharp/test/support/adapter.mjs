@@ -1,0 +1,94 @@
+import { execFileSync } from "node:child_process";
+import { readFileSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { fileURLToPath, pathToFileURL } from "node:url";
+
+import { joined } from "./build.mjs";
+
+const root = new URL("../../", import.meta.url);
+const runtime = process.env.TSONIC_CSHARP_RUNTIME ?? fileURLToPath(new URL("runtime/", root));
+// The host and the target share the same Program implementation.
+export async function engine() {
+    const command = fileURLToPath(new URL("../../build/build.mjs", import.meta.url));
+    const manifest =
+        process.env.TSONIC_CSHARP_API ??
+        execFileSync(process.execPath, [command, "build", "--cases"], { timeout: 420000, encoding: "utf8" })
+            .trim()
+            .split("\n")
+            .at(-1);
+    const api = Object.create(null);
+    for (const { module, name, parameters, result } of JSON.parse(readFileSync(manifest, "utf8")).exports) {
+        if (
+            !/^module[0-9]+\.mjs$/.test(module) ||
+            result !== "Direct" ||
+            parameters.some(kind => kind !== "Direct" && kind !== "Location")
+        ) {
+            throw Error("Unexpected compiler entry convention " + name);
+        }
+        const unit = await import(pathToFileURL(join(dirname(manifest), module)));
+        const fn = unit[name];
+        if (Object.hasOwn(api, name) || typeof fn !== "function") {
+            throw Error("Invalid compiler export " + name);
+        }
+        api[name] = !parameters.includes("Location")
+            ? fn
+            : (...args) => {
+                  const inputs = [];
+                  for (let i = 0; i < parameters.length; ++i) {
+                      if (parameters[i] === "Location") {
+                          inputs.push(args, i);
+                      } else {
+                          inputs.push(args[i]);
+                      }
+                  }
+                  return fn(...inputs);
+              };
+    }
+    return api;
+}
+
+export function adapter(api) {
+    function optionsFor(program, internalOnly) {
+        const options = api.createOptions();
+        options.identity = "case";
+        options.internalOnly = internalOnly;
+        for (const id of api.externalIds(program)) {
+            if (!id.startsWith("boundary#") && id !== "turn#later") {
+                continue;
+            }
+            const name = id.split("#")[1].split("(")[0].split(".").at(-1);
+            api.supplySerialSource(program, options, id, "CaseProvider", name);
+        }
+        return options;
+    }
+    function selected(program, positions, internalOnly = true) {
+        const options = optionsFor(program, internalOnly);
+        for (const position of positions) {
+            api.selectEntry(options, position);
+        }
+        return api.emitCSharp(program, options);
+    }
+    function emit(program, root, names) {
+        const options = optionsFor(program, false);
+        for (const name of names) {
+            api.selectNamed(options, root, name);
+        }
+        const { project, diagnostic } = api.emitCSharp(program, options);
+        return diagnostic === null ? project : { failed: diagnostic.code + " " + diagnostic.message };
+    }
+    return { selected, emit };
+}
+
+export function runAll(rows) {
+    const indexed = rows.map((row, id) => ({ ...row, id }));
+    const failures = [];
+    const results = joined(indexed, (row, result) => {
+        if (result.error) {
+            failures.push(row.name + " " + result.error + " in " + result.cwd);
+        }
+    });
+    if (failures.length) {
+        throw Error(failures.join("\n"));
+    }
+    return indexed.map(row => results.get(row.id).answers);
+}

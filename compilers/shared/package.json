@@ -1,0 +1,30 @@
+{
+  "name": "@tsonic/host",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=26.13.1"
+  },
+  "files": [
+    "dist",
+    "bootstrap",
+    "src",
+    "LICENSE.md"
+  ],
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    },
+    "./build": "./bootstrap/build.mjs"
+  },
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "prepack": "node scripts/check-dist.mjs",
+    "test": "npm run build && node test/owners/build.mjs && tsc --noEmit && node --test --test-concurrency=4 \"test/**/*.test.ts\" \"test/**/*.test.mjs\" \"../../cli/launcher/test/*.test.mjs\" \"../../tests/**/*.test.mjs\""
+  },
+  "devDependencies": {
+    "typescript": "6.0.3"
+  }
+}

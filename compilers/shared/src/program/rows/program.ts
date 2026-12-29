@@ -1,0 +1,538 @@
+import type { Driver, EntryPoints } from "./driver.js";
+import { PackedStorage, type AddressDemand } from "./packed.js";
+import type { PackedPlacement } from "../../core/storage/packed.js";
+import type { ThreadPromise } from "../../types/formation/bounds.js";
+import { Attributes } from "./attributes.js";
+import { Kernels } from "./kernels.js";
+import { Arena } from "../../base/identity/arena.js";
+import { PairIndex } from "../../base/identity/pair-index.js";
+import { Id } from "../../base/identity/id.js";
+import { kindNominal } from "../../types/domains/domains.js";
+import type { TypeId, TypeRange } from "../../types/rows/type-rows.js";
+import { Table } from "../../base/identity/table.js";
+import type { ChangedElement, Constant } from "../../core/storage/constant.js";
+import type { Delivery } from "../../core/storage/delivery.js";
+import type { Closure, Instance } from "../../core/bodies/function.js";
+import {
+    type ClassForm,
+    type ClassLayout,
+    type Cleanup,
+    type CleanupPart,
+    type EndKind,
+    type Field,
+    type InterfaceLayout,
+    laidOut,
+    NoEnd,
+    Storage,
+    type RecordLayout,
+    type Requirement,
+} from "../../core/storage/layout.js";
+import type { Run } from "../../core/storage/run.js";
+import type { Input } from "../../core/storage/signature.js";
+import type {
+    ClosureKey,
+    DeliveryKey,
+    ExternalKey,
+    InstanceId,
+    InstanceKey,
+    ModuleConstantKey,
+} from "../../core/storage/key.js";
+import { Pool } from "../../core/storage/pool.js";
+import type { Origin } from "../../core/storage/origin.js";
+import type { DeclarationId } from "../../names/declarations/declaration.js";
+import { sendable, shareable, type ThreadCapability } from "../../names/declarations/standard.js";
+import { type borrow, Error, move, type mut, type owned, type uint32 } from "../../platform/core.js";
+import { appendRow, createList, type List, rowAt, rowCount } from "../../platform/list.js";
+import type { Lines, Position } from "../../source/position.js";
+import type { ModuleId, ModuleKey } from "../../source/project.js";
+import type { Node } from "../../syntax/nodes/node.js";
+import { Descriptions } from "../../types/rows/described.js";
+import type { Types } from "../../types/formation/formation.js";
+import { explicitCopy, implicitCopy, offersCopy } from "../../types/relations/relations.js";
+import { type Entry, type ExportedAlias, type External, type Module, type ModuleConstant, Site } from "./boundary.js";
+
+// The rows of a program while it is put together. All lists have the order of the sources.
+export class ProgramRows {
+    plainJob: InstanceId | null;
+    freshJob: InstanceId | null;
+    // The 0.2 bootstrap requires a place in the receiver for a missing row.
+    private readonly absent: null;
+    modules: Table<ModuleKey, Module>;
+    instances: Table<InstanceKey, Instance>;
+    closures: Table<ClosureKey, Closure>;
+    deliveries: Table<DeliveryKey, Delivery>;
+    externals: Table<ExternalKey, External>;
+    moduleConstants: Table<ModuleConstantKey, ModuleConstant>;
+    constants: Arena<Constant>;
+    changes: Arena<ChangedElement>;
+    classes: Arena<ClassLayout>;
+    records: Arena<RecordLayout>;
+    interfaces: Arena<InterfaceLayout>;
+    requirements: Arena<Requirement>;
+    cleanups: Arena<Cleanup>;
+    fields: Arena<Field>;
+    parts: Arena<CleanupPart>;
+    inputs: Arena<Input>;
+    entries: Arena<Entry>;
+    aliases: Arena<ExportedAlias>;
+    pool: Pool;
+    descriptions: Descriptions;
+    // What the `ast` parameters of its instances stand for.
+    private roots: PairIndex;
+    private forms: Arena<ClassForm>;
+    private formOf: PairIndex;
+    private classOf: PairIndex;
+    private recordOf: PairIndex;
+    private interfaceOf: PairIndex;
+    private cleanupOf: PairIndex;
+    // Copy permission from the closed layout. 0 is none, 1 explicit only, 2 implicit.
+    private copyOf: PairIndex;
+    // Explicit bounds of published native applications. Only a checked program can use them as proofs.
+    private nativeBounds: PairIndex;
+    // The names of the classes, interfaces and aliases that closed types name.
+    private nameOf: PairIndex;
+    private names: List<string>;
+    private declarations: List<Origin | null>;
+
+    constructor() {
+        this.plainJob = null;
+        this.freshJob = null;
+        this.absent = null;
+        this.modules = new Table<ModuleKey, Module>();
+        this.instances = new Table<InstanceKey, Instance>();
+        this.closures = new Table<ClosureKey, Closure>();
+        this.deliveries = new Table<DeliveryKey, Delivery>();
+        this.externals = new Table<ExternalKey, External>();
+        this.moduleConstants = new Table<ModuleConstantKey, ModuleConstant>();
+        this.constants = new Arena<Constant>();
+        this.changes = new Arena<ChangedElement>();
+        this.classes = new Arena<ClassLayout>();
+        this.records = new Arena<RecordLayout>();
+        this.interfaces = new Arena<InterfaceLayout>();
+        this.requirements = new Arena<Requirement>();
+        this.cleanups = new Arena<Cleanup>();
+        this.fields = new Arena<Field>();
+        this.parts = new Arena<CleanupPart>();
+        this.inputs = new Arena<Input>();
+        this.entries = new Arena<Entry>();
+        this.aliases = new Arena<ExportedAlias>();
+        this.pool = new Pool();
+        this.descriptions = new Descriptions();
+        this.roots = new PairIndex();
+        this.forms = new Arena<ClassForm>();
+        this.formOf = new PairIndex();
+        this.classOf = new PairIndex();
+        this.recordOf = new PairIndex();
+        this.interfaceOf = new PairIndex();
+        this.cleanupOf = new PairIndex();
+        this.copyOf = new PairIndex();
+        this.nativeBounds = new PairIndex();
+        this.nameOf = new PairIndex();
+        this.names = createList<string>();
+        this.declarations = createList<Origin | null>();
+    }
+
+    addLibraryRoot(this: mut<ProgramRows>, id: ModuleId): void {
+        this.roots.insert(id.position, 0, 0);
+    }
+    libraryRoot(id: ModuleId): boolean {
+        return this.roots.lookup(id.position, 0) !== null;
+    }
+
+    classDeclaration(owner: DeclarationId): ClassForm | null {
+        const position = this.formOf.lookup(owner.position, 0);
+        return position === null ? null : this.forms.at(new Id<ClassForm>(position));
+    }
+
+    addForm(this: mut<ProgramRows>, owner: DeclarationId, form: ClassForm): void {
+        this.formOf.insert(owner.position, 0, this.forms.add(form).position);
+    }
+
+    addClass(this: mut<ProgramRows>, layout: ClassLayout): void {
+        this.classOf.insert(layout.type.position, 0, this.classes.add(layout).position);
+    }
+
+    addRecord(this: mut<ProgramRows>, layout: RecordLayout): void {
+        this.recordOf.insert(layout.type.position, 0, this.records.add(layout).position);
+    }
+
+    addInterface(this: mut<ProgramRows>, layout: InterfaceLayout): void {
+        this.interfaceOf.insert(layout.type.position, 0, this.interfaces.add(layout).position);
+    }
+
+    addCleanup(this: mut<ProgramRows>, cleanup: Cleanup): void {
+        this.cleanupOf.insert(cleanup.type.position, 0, this.cleanups.add(cleanup).position);
+    }
+
+    nativeArguments(this: mut<ProgramRows>, types: Types, owner: DeclarationId, actuals: TypeRange): void {
+        for (let slot: uint32 = 0; slot < actuals.count; slot += 1) {
+            const send = types.bounds.declaredThreadBound(owner, slot, sendable);
+            const share = types.bounds.declaredThreadBound(owner, slot, shareable);
+            if (!send && !share) {
+                continue;
+            }
+            const type = types.argument(actuals, slot);
+            if (types.open(type)) {
+                continue;
+            }
+            if (send) {
+                this.nativeBounds.insert(type.position, 1, 0);
+            }
+            if (share) {
+                this.nativeBounds.insert(type.position, 0, 0);
+            }
+        }
+    }
+
+    requested(type: TypeId, capability: ThreadCapability): boolean {
+        return this.nativeBounds.lookup(type.position, capability.send ? 1 : 0) !== null;
+    }
+
+    addEvidence(this: mut<ProgramRows>, type: TypeId, copies: boolean, implicit: boolean): void {
+        if (implicit && !copies) {
+            throw new Error("Inconsistent copy permission");
+        }
+        const permission: uint32 = implicit ? 2 : copies ? 1 : 0;
+        if (this.copyOf.insert(type.position, 0, permission) !== null) {
+            throw new Error("Duplicate layout evidence");
+        }
+    }
+
+    hasEvidence(type: TypeId): boolean {
+        return this.copyOf.lookup(type.position, 0) !== null;
+    }
+
+    private permission(type: TypeId): uint32 {
+        const answer = this.copyOf.lookup(type.position, 0);
+        if (answer === null) {
+            throw new Error("Missing layout evidence");
+        }
+        return answer;
+    }
+
+    layoutCopies(type: TypeId): boolean {
+        return this.permission(type) !== 0;
+    }
+    implicit(type: TypeId): boolean {
+        return this.permission(type) === 2;
+    }
+
+    addName(this: mut<ProgramRows>, declaration: DeclarationId, name: string, origin: Origin | null): void {
+        if (this.nameOf.insert(declaration.position, 0, rowCount(this.names)) !== null) {
+            return;
+        }
+        appendRow(this.names, name);
+        appendRow<Origin | null>(this.declarations, origin);
+    }
+
+    // Null for a declaration used only to compare forms.
+    declarationOrigin(declaration: DeclarationId): Origin | null {
+        const position = this.nameOf.lookup(declaration.position, 0);
+        if (position === null) {
+            throw new Error("A type without a declaration");
+        }
+        return rowAt(this.declarations, position);
+    }
+
+    nameOfDeclaration(declaration: DeclarationId): borrow<string, this> {
+        const position = this.nameOf.lookup(declaration.position, 0);
+        if (position === null) {
+            throw new Error("A type without a name");
+        }
+        return rowAt(this.names, position);
+    }
+
+    classLayout(type: TypeId): borrow<ClassLayout | null, this> {
+        const position = this.classOf.lookup(type.position, 0);
+        if (position === null) {
+            return this.absent;
+        }
+        return this.classes.at(new Id<ClassLayout>(position));
+    }
+
+    className(type: TypeId): string {
+        const layout: borrow<ClassLayout | null> = this.classLayout(type);
+        if (layout === null) {
+            throw new Error("Expected a class");
+        }
+        return layout.name;
+    }
+
+    // The class is `@reference`, so its values are objects with several names.
+    shared(type: TypeId): boolean {
+        const layout: borrow<ClassLayout | null> = this.classLayout(type);
+        return layout !== null && layout.form.reference;
+    }
+
+    recordLayout(type: TypeId): borrow<RecordLayout | null, this> {
+        const position = this.recordOf.lookup(type.position, 0);
+        if (position === null) {
+            return this.absent;
+        }
+        return this.records.at(new Id<RecordLayout>(position));
+    }
+
+    // The fields of a class or a record. Null for other types.
+    fieldsOf(type: TypeId): Run<Field> | null {
+        const layout: borrow<ClassLayout | null> = this.classLayout(type);
+        if (layout !== null) {
+            return layout.fields;
+        }
+        const record: borrow<RecordLayout | null> = this.recordLayout(type);
+        return record === null ? null : record.fields;
+    }
+
+    interfaceLayout(type: TypeId): borrow<InterfaceLayout | null, this> {
+        const position = this.interfaceOf.lookup(type.position, 0);
+        if (position === null) {
+            return this.absent;
+        }
+        return this.interfaces.at(new Id<InterfaceLayout>(position));
+    }
+
+    requirementAt(type: TypeId, position: uint32): Id<Requirement> {
+        const layout: borrow<InterfaceLayout | null> = this.interfaceLayout(type);
+        if (layout === null) {
+            throw new Error("Missing interface layout");
+        }
+        return this.pool.at(layout.requirements, position);
+    }
+
+    // The work plan for evaluation and assembly. The complete end kind is Program.cleanup.
+    cleanup(type: TypeId): borrow<Cleanup | null, this> {
+        const position = this.cleanupOf.lookup(type.position, 0);
+        if (position === null) {
+            return this.absent;
+        }
+        return this.cleanups.at(new Id<Cleanup>(position));
+    }
+}
+
+// Everything that a backend reads. Nothing changes after it was made.
+export class Program {
+    kernels: Kernels;
+    attributes: Attributes;
+    placements: PackedStorage;
+    readonly types: Types;
+    readonly rows: ProgramRows;
+    private readonly sites: Table<Node, Site>;
+    // By module.
+    private readonly lines: List<Lines>;
+    // The function that runs, or null for a library.
+    readonly main: InstanceId | null;
+    readonly driverRoots: Driver;
+
+    constructor(
+        types: owned<Types>,
+        rows: owned<ProgramRows>,
+        sites: owned<Table<Node, Site>>,
+        lines: owned<List<Lines>>,
+        entry: EntryPoints,
+    ) {
+        this.kernels = new Kernels();
+        this.attributes = new Attributes();
+        this.placements = new PackedStorage();
+        this.types = move(types);
+        this.rows = move(rows);
+        this.sites = move(sites);
+        this.lines = move(lines);
+        this.main = entry.main;
+        this.driverRoots = entry.driver;
+    }
+
+    packed(type: TypeId): borrow<PackedPlacement | null, this> {
+        return this.placements.packed(type);
+    }
+    addressCount(body: uint32): uint32 {
+        return this.placements.addressCount(body);
+    }
+    address(body: uint32, index: uint32): AddressDemand {
+        return this.placements.address(body, index);
+    }
+
+    at<T>(run: Run<T>, position: uint32): Id<T> {
+        return this.rows.pool.at(run, position);
+    }
+    entry(position: uint32): Entry {
+        return this.rows.entries.at(new Id<Entry>(position));
+    }
+    alias(position: uint32): ExportedAlias {
+        return this.rows.aliases.at(new Id<ExportedAlias>(position));
+    }
+    instance(id: Id<InstanceKey>): borrow<Instance, this> {
+        return this.rows.instances.at(id);
+    }
+    closure(id: Id<ClosureKey>): borrow<Closure, this> {
+        return this.rows.closures.at(id);
+    }
+    external(id: Id<ExternalKey>): borrow<External, this> {
+        return this.rows.externals.at(id);
+    }
+    delivery(id: Id<DeliveryKey>): Delivery {
+        return this.rows.deliveries.at(id);
+    }
+    libraryRoot(id: ModuleId): boolean {
+        return this.rows.libraryRoot(id);
+    }
+    module(id: Id<ModuleKey>): Module {
+        return this.rows.modules.at(id);
+    }
+    constant(id: Id<ModuleConstantKey>): ModuleConstant {
+        return this.rows.moduleConstants.at(id);
+    }
+    value(id: Id<Constant>): Constant {
+        return this.rows.constants.at(id);
+    }
+    component(id: Id<ChangedElement>): ChangedElement {
+        return this.rows.changes.at(id);
+    }
+    input(id: Id<Input>): Input {
+        return this.rows.inputs.at(id);
+    }
+    field(id: Id<Field>): Field {
+        return this.rows.fields.at(id);
+    }
+    requirement(id: Id<Requirement>): Requirement {
+        return this.rows.requirements.at(id);
+    }
+    part(id: Id<CleanupPart>): CleanupPart {
+        return this.rows.parts.at(id);
+    }
+    entries(): uint32 {
+        return this.rows.entries.count();
+    }
+    aliases(): uint32 {
+        return this.rows.aliases.count();
+    }
+    modules(): uint32 {
+        return this.rows.modules.count();
+    }
+    instances(): uint32 {
+        return this.rows.instances.count();
+    }
+    closures(): uint32 {
+        return this.rows.closures.count();
+    }
+    constants(): uint32 {
+        return this.rows.moduleConstants.count();
+    }
+    values(): uint32 {
+        return this.rows.constants.count();
+    }
+    deliveries(): uint32 {
+        return this.rows.deliveries.count();
+    }
+    externals(): uint32 {
+        return this.rows.externals.count();
+    }
+
+    classForm(type: TypeId): ClassForm | null {
+        if (!this.types.kind(type).same(kindNominal)) {
+            return null;
+        }
+        return this.rows.classDeclaration(this.types.nominalOwner(type));
+    }
+
+    classLayout(type: TypeId): borrow<ClassLayout | null, this> {
+        return this.rows.classLayout(type);
+    }
+    recordLayout(type: TypeId): borrow<RecordLayout | null, this> {
+        return this.rows.recordLayout(type);
+    }
+    interfaceLayout(type: TypeId): borrow<InterfaceLayout | null, this> {
+        return this.rows.interfaceLayout(type);
+    }
+    fieldsOf(type: TypeId): Run<Field> | null {
+        return this.rows.fieldsOf(type);
+    }
+    requirementAt(type: TypeId, position: uint32): Id<Requirement> {
+        return this.rows.requirementAt(type, position);
+    }
+    name(id: DeclarationId): borrow<string, this> {
+        return this.rows.nameOfDeclaration(id);
+    }
+
+    threadBound(type: TypeId): boolean {
+        return (
+            this.types.kind(type).same(kindNominal) && this.types.bounds.threadBoundClass(this.types.nominalOwner(type))
+        );
+    }
+
+    callableOnce(type: TypeId): boolean {
+        return this.types.callableOnce(type);
+    }
+
+    threadQualified(type: TypeId, capability: ThreadCapability): boolean {
+        return this.types.threadQualified(type, capability);
+    }
+
+    threadPromise(type: TypeId, capability: ThreadCapability): borrow<ThreadPromise | null, this> {
+        const owner = this.types.kind(type).same(kindNominal) ? this.types.nominalOwner(type) : null;
+        return this.types.bounds.promise(owner, capability);
+    }
+
+    sendable(type: TypeId): boolean {
+        return this.rows.requested(type, sendable);
+    }
+    shareable(type: TypeId): boolean {
+        return this.rows.requested(type, shareable);
+    }
+
+    // Only an implicit copy can duplicate the representation without calling a body.
+    implicit(type: TypeId): boolean {
+        if (laidOut(this.types.kind(type))) {
+            return this.rows.implicit(type);
+        }
+        return offersCopy(this.types, type, implicitCopy);
+    }
+
+    // Whether an explicit copy is allowed for a value of this closed type.
+    copies(type: TypeId): boolean {
+        if (laidOut(this.types.kind(type))) {
+            return this.rows.layoutCopies(type);
+        }
+        return offersCopy(this.types, type, explicitCopy);
+    }
+
+    // The work plan, if present, is authoritative. A plain owner only returns storage.
+    cleanup(type: TypeId): EndKind {
+        if (!laidOut(this.types.kind(type))) {
+            return new NoEnd();
+        }
+        const implicit = this.rows.implicit(type);
+        const plan: borrow<Cleanup | null> = this.rows.cleanup(type);
+        if (plan !== null) {
+            return plan;
+        }
+        return implicit ? new NoEnd() : new Storage();
+    }
+
+    validOrigin(origin: Origin): boolean {
+        if (origin.node.position >= this.sites.count()) {
+            return false;
+        }
+        const site = this.sites.at(origin.node);
+        if (site.module.position >= this.modules() || site.start > site.end) {
+            return false;
+        }
+        const source = origin.patternSource;
+        if (source === null) {
+            return true;
+        }
+        if (source.position >= this.sites.count()) {
+            return false;
+        }
+        const pattern = this.sites.at(source);
+        return pattern.module.same(site.module) && pattern.start <= pattern.end;
+    }
+
+    site(origin: Origin): Site {
+        const site = this.sites.at(origin.node);
+        return new Site(site.module, origin.start(site.start, site.end), site.end);
+    }
+
+    // The line and the column of an offset that a site has, both from 0. Offsets and columns count units of UTF-16.
+    position(module: ModuleId, offset: uint32): Position {
+        return rowAt(this.lines, module.position).at(offset);
+    }
+}

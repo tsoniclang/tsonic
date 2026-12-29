@@ -2,7 +2,9 @@ import { Mutex, Condvar } from "common:mutex";
 import { scope } from "common:threads";
 class State {
     ready: boolean;
-    constructor() { this.ready = false; }
+    constructor() {
+        this.ready = false;
+    }
 }
 
 export function main(): void {
@@ -15,14 +17,19 @@ export function main(): void {
             writer.value.ready = true;
             changed.notifyOne();
         });
-        while (!g.value.ready) changed.wait(g);
+        while (!g.value.ready) {
+            changed.wait(g);
+        }
     });
 
     const other = new Mutex<State>(new State());
     let wrong = other.lock();
-    try { changed.wait(wrong); }
-    catch (e) {
-        if (e.message !== "The condition belongs to another mutex") throw move(e);
+    try {
+        changed.wait(wrong);
+    } catch (e) {
+        if (e.message !== "The condition belongs to another mutex") {
+            throw move(e);
+        }
         // A mismatched identity fails before unlocking.
         wrong.value.ready = true;
         return;

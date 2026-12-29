@@ -16,7 +16,10 @@ export class Cell<T> implements ThreadBound {
     }
 
     replace(value: owned<T>): origins<T, this> {
-        return swapValue(unsafe(() => access(this.inner)), move(value));
+        return swapValue(
+            unsafe(() => access(this.inner)),
+            move(value),
+        );
     }
 
     set(value: owned<T>): void {

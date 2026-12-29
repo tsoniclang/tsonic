@@ -5,7 +5,9 @@ import { ConsoleState } from "./console/state";
 import { CodecInput } from "./streams/input";
 
 function check(value: boolean, what: string): void {
-    if (!value) throw new Error(what);
+    if (!value) {
+        throw new Error(what);
+    }
 }
 
 function read(): void {
@@ -44,7 +46,11 @@ function retirement(): void {
     target.closePort();
     check(!target.deliver([1], null), "late read");
     let failed = false;
-    try { target.takeBytes(); } catch (error) { failed = error.message.contains("PREMATURE_CLOSE"); }
+    try {
+        target.takeBytes();
+    } catch (error) {
+        failed = error.message.contains("PREMATURE_CLOSE");
+    }
     check(failed && pipe(false).adopt(true).ended(), "premature");
 }
 
@@ -63,7 +69,11 @@ function write(): void {
     sink.wroteFile(1);
     check(!sink.endWriting(), "keep open");
     let failed = false;
-    try { sink.checkWrite(); } catch { failed = true; }
+    try {
+        sink.checkWrite();
+    } catch {
+        failed = true;
+    }
     check(failed && sink.closePort(), "write after end");
 }
 
@@ -92,7 +102,11 @@ function local(): void {
     check(input.ready() && input.final, "flush");
     input.consumed(true);
     let failed = false;
-    try { input.begin(1, false); } catch { failed = true; }
+    try {
+        input.begin(1, false);
+    } catch {
+        failed = true;
+    }
     check(failed, "bytes after end");
 }
 

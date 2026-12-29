@@ -1,6 +1,8 @@
 import { Header, Pair, Aligned, Envelope } from "./headers";
 
-function lengthOf(h: Header): uint32 { return h.length; }
+function lengthOf(h: Header): uint32 {
+    return h.length;
+}
 
 export function main(): void {
     let rows: Header[2] = [new Header(1, 2), new Header(3, 4)];

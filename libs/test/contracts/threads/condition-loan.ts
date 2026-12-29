@@ -6,5 +6,7 @@ export function main(): void {
     let g = state.lock();
     const before = g.value.slice(0);
     changed.wait(g);
-    if (before[0] !== 1) throw new Error("stale loan");
+    if (before[0] !== 1) {
+        throw new Error("stale loan");
+    }
 }

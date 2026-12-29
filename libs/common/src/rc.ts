@@ -21,7 +21,9 @@ class Ticket<T> implements Copy {
     }
 
     releaseWeak(): void {
-        if (!this.state().weak.release()) return;
+        if (!this.state().weak.release()) {
+            return;
+        }
         // Storage is free before the returned header ends in ets.
         const retired = unsafe(() => this.address.release());
     }
@@ -57,13 +59,17 @@ export class Rc<T> implements Clone, ThreadBound {
     }
 
     static upgrade<T>(claim: Ticket<T>): Rc<T> | null {
-        if (!claim.state().strong.upgrade()) return null;
+        if (!claim.state().strong.upgrade()) {
+            return null;
+        }
         return new Rc<T>(claim);
     }
 
     @drop release(this: mut<Rc<T>>): void {
         const state = this.claim.state();
-        if (!state.strong.release()) return;
+        if (!state.strong.release()) {
+            return;
+        }
         // No read loan remains. Keep the implicit weak claim through
         // recursive destruction and relinquish it on either exit.
         try {
@@ -77,14 +83,20 @@ export class Rc<T> implements Clone, ThreadBound {
 export class Weak<T> implements Clone, ThreadBound {
     private readonly claim: Ticket<T>;
 
-    constructor(claim: Ticket<T>) { this.claim = claim; }
+    constructor(claim: Ticket<T>) {
+        this.claim = claim;
+    }
 
     [operators.clone](this: Weak<T>): Weak<T> {
         this.claim.state().weak.retain();
         return new Weak<T>(this.claim);
     }
 
-    upgrade(): Rc<T> | null { return Rc.upgrade<T>(this.claim); }
+    upgrade(): Rc<T> | null {
+        return Rc.upgrade<T>(this.claim);
+    }
 
-    @drop release(this: mut<Weak<T>>): void { this.claim.releaseWeak(); }
+    @drop release(this: mut<Weak<T>>): void {
+        this.claim.releaseWeak();
+    }
 }

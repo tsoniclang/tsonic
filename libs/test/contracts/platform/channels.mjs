@@ -9,7 +9,7 @@ export const channelEntries = [
     ["bridge/rights", "receiveHandles", ["int32", ...span, ...span]],
     ["worker_threads/native", "channelPair", span],
     ["worker_threads/native", "sendHandles", [...span, ...span, ...span, ...span]],
-    ["worker_threads/native", "receiveHandles", [...span, ...span, ...span]]
+    ["worker_threads/native", "receiveHandles", [...span, ...span, ...span]],
 ];
 
 function send(entry, module, port, handles) {
@@ -25,7 +25,9 @@ function send(entry, module, port, handles) {
 }
 
 function transferFile(entry, left, right) {
-    const handles = Buffer.alloc(12), data = Buffer.alloc(4, 11), wire = Buffer.alloc(1024);
+    const handles = Buffer.alloc(12),
+        data = Buffer.alloc(4, 11),
+        wire = Buffer.alloc(1024);
     handles.writeBigUInt64LE(1n);
     const source = openSync(import.meta.filename, "r");
     try {
@@ -52,13 +54,15 @@ function transferFile(entry, left, right) {
 function descriptors(entry) {
     const reply = Buffer.alloc(24);
     assert.equal(entry("bridge/rights", "channelPair")(reply, 24n), 0);
-    const left = reply.readInt32LE(), right = reply.readInt32LE(4);
+    const left = reply.readInt32LE(),
+        right = reply.readInt32LE(4);
     try {
         assert(left >= 0 && right >= 0 && left !== right);
         assert.deepEqual(reply.subarray(8), Buffer.alloc(16));
         const tag = tags("bridge/rights", "receiveHandles");
         const read = entry("bridge/rights", "receiveHandles");
-        const wire = Buffer.alloc(1024), data = Buffer.alloc(5, 9);
+        const wire = Buffer.alloc(1024),
+            data = Buffer.alloc(5, 9);
         assert.equal(read(right, data, 5n, wire, 1024n), 0);
         assert.equal(wire.readUInt32LE(), tag.none);
         assert.deepEqual(wire.subarray(4), Buffer.alloc(1020));
@@ -71,12 +75,17 @@ function descriptors(entry) {
         assert.deepEqual([...data], [7, 11, 9, 9, 9]);
         transferFile(entry, left, right);
     } finally {
-        try { closeSync(left); } finally { closeSync(right); }
+        try {
+            closeSync(left);
+        } finally {
+            closeSync(right);
+        }
     }
 }
 
 function take(functions, names, ticket, expected) {
-    const slot = ticket.readBigUInt64LE(), turn = ticket.readBigUInt64LE(8);
+    const slot = ticket.readBigUInt64LE(),
+        turn = ticket.readBigUInt64LE(8);
     const result = Buffer.alloc(expected.length);
     assert.equal(ticket.readBigUInt64LE(16), BigInt(result.length));
     let live = true;
@@ -87,7 +96,9 @@ function take(functions, names, ticket, expected) {
         live = false;
         assert.equal(functions[names.finish](slot, turn), 3);
     } finally {
-        if (live) assert.equal(functions[names.release](slot, turn), 0);
+        if (live) {
+            assert.equal(functions[names.release](slot, turn), 0);
+        }
     }
 }
 
@@ -106,9 +117,11 @@ function sendFile(entry, port, close) {
 }
 
 function receiveFile(entry, port, calls, claim, commit) {
-    const data = Buffer.alloc(3, 15), reply = Buffer.alloc(24);
+    const data = Buffer.alloc(3, 15),
+        reply = Buffer.alloc(24);
     assert.equal(entry("worker_threads/native", "receiveHandles")(port, 16n, data, 3n, reply, 24n), 1);
-    const slot = reply.readBigUInt64LE(), turn = reply.readBigUInt64LE(8);
+    const slot = reply.readBigUInt64LE(),
+        turn = reply.readBigUInt64LE(8);
     let pending = true;
     try {
         const result = Buffer.alloc(32);
@@ -127,7 +140,9 @@ function receiveFile(entry, port, calls, claim, commit) {
         unavailable();
         assert.equal((commit ? calls.finish : calls.release)(slot, turn), 0);
         pending = false;
-        if (!commit) return unavailable();
+        if (!commit) {
+            return unavailable();
+        }
         try {
             const stat = Buffer.alloc(64);
             assert.equal(entry("fs", "statFile")(key, 16n, stat, 64n), 0);
@@ -136,7 +151,9 @@ function receiveFile(entry, port, calls, claim, commit) {
             calls.close(key);
         }
     } finally {
-        if (pending) assert.equal(calls.release(slot, turn), 0);
+        if (pending) {
+            assert.equal(calls.release(slot, turn), 0);
+        }
     }
 }
 
@@ -147,7 +164,8 @@ export function checkChannels(host, names, claim) {
     const reply = Buffer.alloc(24);
     const close = endpoint => assert.equal(entry("bridge/io", "close")(endpoint, 16n, reply, 24n), 0);
     assert.equal(entry("worker_threads/native", "channelPair")(pair, 32n), 0);
-    const left = pair.subarray(0, 16), right = pair.subarray(16);
+    const left = pair.subarray(0, 16),
+        right = pair.subarray(16);
     try {
         assert.notDeepEqual(left, right);
         const read = entry("worker_threads/native", "receiveHandles");
@@ -166,13 +184,21 @@ export function checkChannels(host, names, claim) {
         expected.writeUInt32LE(2, 4);
         take(host.functions, names, reply, expected);
         assert.deepEqual([...data], [19, 0, 13, 13]);
-        const calls = { close, take: host.functions[names.take], finish: host.functions[names.finish],
-            release: host.functions[names.release] };
+        const calls = {
+            close,
+            take: host.functions[names.take],
+            finish: host.functions[names.finish],
+            release: host.functions[names.release],
+        };
         for (const commit of [true, false]) {
             sendFile(entry, left, close);
             receiveFile(entry, right, calls, claim, commit);
         }
     } finally {
-        try { close(left); } finally { close(right); }
+        try {
+            close(left);
+        } finally {
+            close(right);
+        }
     }
 }

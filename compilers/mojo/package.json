@@ -1,0 +1,29 @@
+{
+  "name": "@tsonic/mojo",
+  "version": "0.3.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=26.13.1"
+  },
+  "files": [
+    "dist",
+    "build",
+    "src"
+  ],
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "scripts": {
+    "build": "node build/build.mjs",
+    "test": "npm run build && node --test --test-concurrency=1 \"test/**/*.test.mjs\""
+  },
+  "devDependencies": {
+    "@tsonic/host": "file:../shared",
+    "@tsonic/javascript": "file:../js",
+    "@tsonic/node-js": "file:../../libs/modules/node/js"
+  }
+}

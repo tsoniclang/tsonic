@@ -33,8 +33,12 @@ function verify(cases: Case[]): uint32 {
 
 export function checkPatterns(cases) {
     for (let i = 0; i < cases.length; i += 4000) {
-        const rows = cases.slice(i, i + 4000).map(([text, valid, place = null, reason = null, random = false]) =>
-            `{pattern:${JSON.stringify(text)},valid:${valid},place:${JSON.stringify(place)},reason:${JSON.stringify(reason)},random:${random}}`);
+        const rows = cases
+            .slice(i, i + 4000)
+            .map(
+                ([text, valid, place = null, reason = null, random = false]) =>
+                    `{pattern:${JSON.stringify(text)},valid:${valid},place:${JSON.stringify(place)},reason:${JSON.stringify(reason)},random:${random}}`,
+            );
         const source = verify + `export const checked = verify([${rows.join(",\n")}]);`;
         check(new Map([["probe.ts", source]]), ["probe.ts"]);
     }

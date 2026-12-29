@@ -30,22 +30,32 @@ class State implements Unsafe<Send> {
 
     update(this: mut<State>, data: Slice<uint8>): void {
         const count = uint64(data.len());
-        if (count > this.limit - this.length) throw new Error("Hash input is too long");
+        if (count > this.limit - this.length) {
+            throw new Error("Hash input is too long");
+        }
         this.hash.AppendData(data);
         this.length += count;
     }
 
-    copy(): State { return new State(this.hash.Clone(), this.limit, this.length); }
+    copy(): State {
+        return new State(this.hash.Clone(), this.limit, this.length);
+    }
 
-    digest(): uint8[] { return this.hash.GetCurrentHash().toList(); }
+    digest(): uint8[] {
+        return this.hash.GetCurrentHash().toList();
+    }
 
     @drop
     dispose(this: mut<State>): void {
-        try { this.hash.Dispose(); }
-        catch (error) {
+        try {
+            this.hash.Dispose();
+        } catch (error) {
             // A worker cannot call the program thread's uncaught handler.
-            try { Console.Error().WriteLine("IncrementalHash.Dispose failed. " + error.message); }
-            catch { return; }
+            try {
+                Console.Error().WriteLine("IncrementalHash.Dispose failed. " + error.message);
+            } catch {
+                return;
+            }
         }
     }
 }

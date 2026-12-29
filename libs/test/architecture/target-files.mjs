@@ -6,7 +6,9 @@ import { join, posix } from "node:path";
 function targetFiles(root, source, settings) {
     const { targets, files: pattern = "{path}.{target}" } = settings;
     const names = Array.isArray(targets) ? targets : Object.keys(targets);
-    if (names.length < 2) return [];
+    if (names.length < 2) {
+        return [];
+    }
     // Match the nonempty module path in command/package/files.ts original().
     const parts = posix.normalize(pattern).replace(/\/$/, "").split("{path}");
     assert.equal(parts.length, 2, "Expected one {path} in the files setting");
@@ -19,8 +21,10 @@ function targetFiles(root, source, settings) {
     });
     const files = sourceFiles(join(root, source));
     return files.filter(file => {
-        const form = forms.find(({ before, after }) => file.startsWith(before) &&
-            file.endsWith(after) && file.length > before.length + after.length);
+        const form = forms.find(
+            ({ before, after }) =>
+                file.startsWith(before) && file.endsWith(after) && file.length > before.length + after.length,
+        );
         return form && (!atRoot || !file.startsWith(form.folder));
     });
 }
@@ -29,8 +33,9 @@ function sourceFiles(source, folder = "") {
     const files = [];
     for (const entry of readdirSync(join(source, folder), { withFileTypes: true })) {
         const path = posix.join(folder, entry.name);
-        if (!entry.isDirectory()) files.push(path);
-        else if (entry.name !== "node_modules" && !entry.name.startsWith(".")) {
+        if (!entry.isDirectory()) {
+            files.push(path);
+        } else if (entry.name !== "node_modules" && !entry.name.startsWith(".")) {
             files.push(...sourceFiles(source, path));
         }
     }
@@ -55,6 +60,12 @@ function checkApprovals(files, approvals) {
 }
 
 export function checkTargetFiles(root, approvals) {
-    const packages = globSync("*/tsonic.json", { cwd: root }).map(path => path.replaceAll("\\", "/"));
-    checkApprovals(packages.flatMap(manifest => packageFiles(root, manifest)), approvals);
+    const packages = globSync(
+        ["*/tsonic.json", "modules/*/*/tsonic.json", "platform/*/tsonic.json", "packages/*/tsonic.json"],
+        { cwd: root },
+    ).map(path => path.replaceAll("\\", "/"));
+    checkApprovals(
+        packages.flatMap(manifest => packageFiles(root, manifest)),
+        approvals,
+    );
 }

@@ -12,13 +12,20 @@ export class Marks {
     }
 
     set(this: mut<Marks>, objectMode: boolean, value: uint32): void {
-        if (objectMode) this.objects = value;
-        else this.bytes = value;
+        if (objectMode) {
+            this.objects = value;
+        } else {
+            this.bytes = value;
+        }
     }
 }
 
 export function advanceWrite(total: uint32, offset: uint32, written: uint32, regular: boolean): uint32 {
-    if (offset > total || written > total - offset) throw new Error("Invalid stream write count");
-    if (regular && written === 0 && offset < total) throw new Error("File write returned zero bytes");
+    if (offset > total || written > total - offset) {
+        throw new Error("Invalid stream write count");
+    }
+    if (regular && written === 0 && offset < total) {
+        throw new Error("File write returned zero bytes");
+    }
     return offset + written;
 }

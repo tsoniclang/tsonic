@@ -8,8 +8,12 @@ export class Queue<T> {
         this.ready = [];
     }
 
-    len(): uint32 { return this.incoming.len() + this.ready.len(); }
-    hasValue(): boolean { return this.incoming.len() !== 0 || this.ready.len() !== 0; }
+    len(): uint32 {
+        return this.incoming.len() + this.ready.len();
+    }
+    hasValue(): boolean {
+        return this.incoming.len() !== 0 || this.ready.len() !== 0;
+    }
 
     push(this: mut<Queue<T>>, value: owned<T>): void {
         this.incoming.push(move(value));
@@ -25,10 +29,14 @@ export class Queue<T> {
     }
 
     drain(this: mut<Queue<T>>): T[] {
-        if (this.ready.len() === 0) return replace(this.incoming, []);
+        if (this.ready.len() === 0) {
+            return replace(this.incoming, []);
+        }
         let result: T[] = [];
         result.reserve(this.len());
-        while (this.hasValue()) result.push(this.take());
+        while (this.hasValue()) {
+            result.push(this.take());
+        }
         return move(result);
     }
 

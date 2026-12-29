@@ -6,8 +6,8 @@
     "type": "module",
     "repository": {
         "type": "git",
-        "url": "git+https://github.com/tsoniclang/libs.git",
-        "directory": "common"
+        "url": "git+https://github.com/tsoniclang/tsonic.git",
+        "directory": "libs/common"
     },
     "files": [
         "src",

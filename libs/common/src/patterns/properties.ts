@@ -10,7 +10,9 @@ function propertyNames(): string[] {
         if (c.code === 32) {
             names.push(name);
             name = "";
-        } else name += `${c}`;
+        } else {
+            name += `${c}`;
+        }
     }
     names.push(name);
     return move(names);
@@ -21,14 +23,18 @@ export const offsets = words(locations);
 
 function location(key: string): uint32 | null {
     for (let i: uint32 = 0; i < properties.len(); i += 1) {
-        if (properties[i] === key) return offsets[i];
+        if (properties[i] === key) {
+            return offsets[i];
+        }
     }
     return null;
 }
 
 export function required(key: string): uint32 {
     const result = location(key);
-    if (result === null) throw new Error("Missing Unicode identifier property");
+    if (result === null) {
+        throw new Error("Missing Unicode identifier property");
+    }
     return result;
 }
 
@@ -36,7 +42,9 @@ export function required(key: string): uint32 {
 const starts = words(starts15);
 const parts = words(parts15);
 
-export function loneProperty(name: string): boolean { return location(name) !== null; }
+export function loneProperty(name: string): boolean {
+    return location(name) !== null;
+}
 
 export function propertyValue(name: string, value: string): boolean {
     return location(name + "=" + value) !== null;
@@ -47,17 +55,21 @@ export function decimal(scalar: uint32 | null): boolean {
 }
 
 function asciiStart(scalar: uint32): boolean {
-    return (scalar >= 0x41 && scalar <= 0x5a)
-        || (scalar >= 0x61 && scalar <= 0x7a)
-        || scalar === 0x5f || scalar === 0x24;
+    return (
+        (scalar >= 0x41 && scalar <= 0x5a) || (scalar >= 0x61 && scalar <= 0x7a) || scalar === 0x5f || scalar === 0x24
+    );
 }
 
 export function identifierStart(scalar: uint32): boolean {
-    if (scalar < 0x80) return asciiStart(scalar);
+    if (scalar < 0x80) {
+        return asciiStart(scalar);
+    }
     return includes(starts, 0, scalar);
 }
 
 export function identifierPart(scalar: uint32): boolean {
-    if (scalar < 0x80) return asciiStart(scalar) || decimal(scalar);
+    if (scalar < 0x80) {
+        return asciiStart(scalar) || decimal(scalar);
+    }
     return includes(parts, 0, scalar);
 }

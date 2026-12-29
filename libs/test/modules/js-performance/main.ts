@@ -1,11 +1,18 @@
 import {
-    PerformanceEntry, PerformanceMarkOptions, PerformanceMeasureOptions, PerformanceObserver,
-    PerformanceObserverEntryList, PerformanceObserverInit, performance
+    PerformanceEntry,
+    PerformanceMarkOptions,
+    PerformanceMeasureOptions,
+    PerformanceObserver,
+    PerformanceObserverEntryList,
+    PerformanceObserverInit,
+    performance,
 } from "js:performance";
 
 export function main(): void {
     const start = performance.now();
-    if (performance.now() < start || performance.timeOrigin() <= 0.0) throw new Error("clock");
+    if (performance.now() < start || performance.timeOrigin() <= 0.0) {
+        throw new Error("clock");
+    }
     performance.mark("start");
     performance.clearMarks("start");
 }
@@ -22,7 +29,12 @@ function checkPerformanceEntryFields(subject: PerformanceEntry): void {
     observe(subject.detail);
 }
 
-function checkPerformanceEntryConstruction(name: string, entryType: string, startTime: float64, duration: float64): void {
+function checkPerformanceEntryConstruction(
+    name: string,
+    entryType: string,
+    startTime: float64,
+    duration: float64,
+): void {
     new PerformanceEntry(name, entryType, startTime, duration);
 }
 
@@ -31,7 +43,9 @@ function checkPerformanceMarkOptionsFields(subject: PerformanceMarkOptions): voi
     observe(subject.detail);
 }
 
-function checkPerformanceMarkOptionsConstruction(): void { new PerformanceMarkOptions(); }
+function checkPerformanceMarkOptionsConstruction(): void {
+    new PerformanceMarkOptions();
+}
 
 function checkPerformanceMeasureOptionsFields(subject: PerformanceMeasureOptions): void {
     observe(subject.startMark);
@@ -42,20 +56,28 @@ function checkPerformanceMeasureOptionsFields(subject: PerformanceMeasureOptions
     observe(subject.detail);
 }
 
-function checkPerformanceMeasureOptionsConstruction(): void { new PerformanceMeasureOptions(); }
+function checkPerformanceMeasureOptionsConstruction(): void {
+    new PerformanceMeasureOptions();
+}
 
 function checkPerformanceObserverConstruction(callback: owned<(list: PerformanceObserverEntryList) => void>): void {
     new PerformanceObserver(move(callback));
 }
 
-function checkPerformanceObserverSupportedEntryTypes(): void { PerformanceObserver.supportedEntryTypes(); }
+function checkPerformanceObserverSupportedEntryTypes(): void {
+    PerformanceObserver.supportedEntryTypes();
+}
 
 function checkPerformanceObserverObserve(subject: mut<PerformanceObserver>, options: PerformanceObserverInit): void {
     subject.observe(options);
 }
 
-function checkPerformanceObserverDisconnect(subject: mut<PerformanceObserver>): void { subject.disconnect(); }
-function checkPerformanceObserverTakeRecords(subject: mut<PerformanceObserver>): void { subject.takeRecords(); }
+function checkPerformanceObserverDisconnect(subject: mut<PerformanceObserver>): void {
+    subject.disconnect();
+}
+function checkPerformanceObserverTakeRecords(subject: mut<PerformanceObserver>): void {
+    subject.takeRecords();
+}
 
 function checkPerformanceObserverEntryListConstruction(entries: owned<PerformanceEntry[]>): void {
     new PerformanceObserverEntryList(move(entries));
@@ -79,13 +101,33 @@ function checkPerformanceObserverInitFields(subject: PerformanceObserverInit): v
     observe(subject.buffered);
 }
 
-function checkPerformanceObserverInitConstruction(): void { new PerformanceObserverInit(); }
-function checkPerformanceNow(): void { performance.now(); }
-function checkPerformanceTimeOrigin(): void { performance.timeOrigin(); }
-function checkPerformanceMark(name: string): void { performance.mark(name); }
-function checkPerformanceMeasure(name: string): void { performance.measure(name); }
-function checkPerformanceClearMarks(): void { performance.clearMarks(); }
-function checkPerformanceClearMeasures(): void { performance.clearMeasures(); }
-function checkPerformanceGetEntries(): void { performance.getEntries(); }
-function checkPerformanceGetEntriesByType(type: string): void { performance.getEntriesByType(type); }
-function checkPerformanceGetEntriesByName(name: string): void { performance.getEntriesByName(name); }
+function checkPerformanceObserverInitConstruction(): void {
+    new PerformanceObserverInit();
+}
+function checkPerformanceNow(): void {
+    performance.now();
+}
+function checkPerformanceTimeOrigin(): void {
+    performance.timeOrigin();
+}
+function checkPerformanceMark(name: string): void {
+    performance.mark(name);
+}
+function checkPerformanceMeasure(name: string): void {
+    performance.measure(name);
+}
+function checkPerformanceClearMarks(): void {
+    performance.clearMarks();
+}
+function checkPerformanceClearMeasures(): void {
+    performance.clearMeasures();
+}
+function checkPerformanceGetEntries(): void {
+    performance.getEntries();
+}
+function checkPerformanceGetEntriesByType(type: string): void {
+    performance.getEntriesByType(type);
+}
+function checkPerformanceGetEntriesByName(name: string): void {
+    performance.getEntriesByName(name);
+}

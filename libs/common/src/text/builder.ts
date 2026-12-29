@@ -5,13 +5,19 @@ import { join } from "./join";
 export class Builder {
     private parts: string[];
 
-    constructor() { this.parts = []; }
+    constructor() {
+        this.parts = [];
+    }
 
     append(this: mut<Builder>, scalar: uint32): void {
         const text = fromCode(scalar);
-        if (text === null) throw new Error("Expected a Unicode scalar");
+        if (text === null) {
+            throw new Error("Expected a Unicode scalar");
+        }
         this.parts.push(text);
     }
 
-    finish(this: owned<Builder>): string { return this.parts.join(""); }
+    finish(this: owned<Builder>): string {
+        return this.parts.join("");
+    }
 }

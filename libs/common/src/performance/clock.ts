@@ -14,7 +14,9 @@ class Origin {
     }
 }
 
-function create(): Origin { return new Origin(); }
+function create(): Origin {
+    return new Origin();
+}
 
 export function nativeNow(): float64 {
     const origin = slot<Origin>(executor, create);
@@ -25,7 +27,7 @@ export function nativeTimeOrigin(): float64 {
     return float64(slot<Origin>(executor, create).value.epoch) / 1000000.0;
 }
 
-export type Usage = { active: float64, idle: float64 };
+export type Usage = { active: float64; idle: float64 };
 
 export function sampleUsage(): Usage {
     const origin = slot<Origin>(executor, create);

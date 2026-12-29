@@ -1,0 +1,56 @@
+import { atomicElement } from "@types/builtins/orders";
+import { Word } from "@types/rows/carrier";
+import { Id } from "@base/identity/id";
+import { Cleanup, FieldPart } from "@core/storage/layout";
+import { is, type uint32 } from "@platform/core";
+import type { Program } from "@program/rows/program";
+import { Refusal, siteOf } from "@program/targets/refusal";
+import { categoryOwner } from "@source/facts";
+import type { TypeRow } from "@types/rows/type-rows";
+import { concat } from "../platform/format.js";
+import type { Layout } from "../layout/layout.js";
+import { codeProvider } from "./diagnostic.js";
+
+// An owner can have a checked end hook. It cannot expose the private
+// storage of a native provider to generated field cleanup.
+export function checkOwners(program: Program, layout: Layout): Refusal | null {
+    for (let position: uint32 = 0; position < program.types.count(); position += 1) {
+        const type = new Id<TypeRow>(position);
+        if (!layout.shapes.closed(type)) {
+            continue;
+        }
+        const carrier = program.types.carrier(type);
+        if (carrier !== null && is<Word>(carrier.kind) && !atomicElement(program.types.kind(carrier.element), false)) {
+            return new Refusal(codeProvider, "JavaScript requires a boolean or integer word", null);
+        }
+        const row = program.classLayout(type);
+        if (row === null) {
+            continue;
+        }
+        const category = row.form.category;
+        if (category === null || !category.same(categoryOwner)) {
+            continue;
+        }
+        let problem: string | null = null;
+        const cleanup = program.cleanup(type);
+        if (is<Cleanup>(cleanup)) {
+            for (let i: uint32 = 0; i < cleanup.parts.count; i += 1) {
+                const part = program.part(program.at(cleanup.parts, i));
+                if (!is<FieldPart>(part) || !layout.releasing.has(part.type)) {
+                    continue;
+                }
+                const field = program.field(program.at(row.fields, part.position));
+                if (field.restricted) {
+                    problem = " holds a value with a release in private native storage";
+                }
+            }
+        }
+        if (program.copies(type)) {
+            problem = " cannot implement Clone because JavaScript does not copy a library object";
+        }
+        if (problem !== null) {
+            return new Refusal(codeProvider, concat(row.name, problem), siteOf(program, row.origin));
+        }
+    }
+    return null;
+}

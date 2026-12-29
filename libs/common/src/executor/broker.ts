@@ -23,13 +23,19 @@ export class Wake implements Clone {
         return new Wake(this.driver);
     }
 
-    constructor(driver: Arc<Mutex<WaitSet | null>>) { this.driver = driver.clone(); }
+    constructor(driver: Arc<Mutex<WaitSet | null>>) {
+        this.driver = driver.clone();
+    }
 
     signal(): void {
         try {
             let gate = this.driver.value.lock();
-            if (gate.value !== null) gate.value.wake();
-        } catch { damaged("Executor wake failed. The owner may be asleep with work pending."); }
+            if (gate.value !== null) {
+                gate.value.wake();
+            }
+        } catch {
+            damaged("Executor wake failed. The owner may be asleep with work pending.");
+        }
     }
 }
 
@@ -70,25 +76,40 @@ class Book {
         this.serial = 0;
     }
 
-    listening(): boolean { return this.armed || this.tickets.len() !== 0 || this.notifications.len() !== 0; }
+    listening(): boolean {
+        return this.armed || this.tickets.len() !== 0 || this.notifications.len() !== 0;
+    }
 
     allocate(this: mut<Book>): uint64 {
-        if (this.ended) throw new Error("Executor ended");
-        if (this.serial === 18446744073709551615) throw new Error("Wait tokens exhausted");
+        if (this.ended) {
+            throw new Error("Executor ended");
+        }
+        if (this.serial === 18446744073709551615) {
+            throw new Error("Wait tokens exhausted");
+        }
         this.serial += 1;
         return this.serial;
     }
 
     add(this: mut<Book>, set: WaitSet, ticket: owned<Ticket>): void {
-        if (this.ended) throw new Error("Executor ended");
-        if (this.tickets.len() === 4294967295) throw new Error("Too many waits");
+        if (this.ended) {
+            throw new Error("Executor ended");
+        }
+        if (this.tickets.len() === 4294967295) {
+            throw new Error("Too many waits");
+        }
         this.tickets.reserve(1);
         let other: uint64 = 0;
         for (const item of this.tickets) {
-            if (item.fd === ticket.fd && item.writing !== ticket.writing) other = item.generation;
+            if (item.fd === ticket.fd && item.writing !== ticket.writing) {
+                other = item.generation;
+            }
         }
-        if (ticket.writing) set.change(ticket.fd, other, ticket.id);
-        else set.change(ticket.fd, ticket.id, other);
+        if (ticket.writing) {
+            set.change(ticket.fd, other, ticket.id);
+        } else {
+            set.change(ticket.fd, ticket.id, other);
+        }
         for (let i: uint32 = 0; i < this.tickets.len(); i += 1) {
             if (this.tickets[i].fd === ticket.fd && this.tickets[i].writing === ticket.writing) {
                 this.tickets[i].generation = ticket.id;
@@ -99,20 +120,35 @@ class Book {
 
     // Mark selected members with zero. Finish every change before taking
     // the first callback, so failure can still retire the entire book.
-    take(this: mut<Book>, set: WaitSet, id: uint64, port: Endpoint | null, tokens: Slice<uint64>,
-        batch: mut<Ticket[]>): void {
-        if (this.tickets.len() === 0) return;
+    take(
+        this: mut<Book>,
+        set: WaitSet,
+        id: uint64,
+        port: Endpoint | null,
+        tokens: Slice<uint64>,
+        batch: mut<Ticket[]>,
+    ): void {
+        if (this.tickets.len() === 0) {
+            return;
+        }
         let reported = new Set<uint64>();
         for (const token of tokens) {
-            if (token !== 0) reported.insert(token);
+            if (token !== 0) {
+                reported.insert(token);
+            }
         }
         let removed = new Set<uint64>();
         let changed = new Set<int32>();
         let count: uint32 = 0;
         for (let i: uint32 = 0; i < this.tickets.len(); i += 1) {
             const generation = this.tickets[i].generation;
-            if (this.tickets[i].id !== id && !reported.contains(generation) &&
-                (port === null || !same(this.tickets[i].port, port))) continue;
+            if (
+                this.tickets[i].id !== id &&
+                !reported.contains(generation) &&
+                (port === null || !same(this.tickets[i].port, port))
+            ) {
+                continue;
+            }
             removed.insert(generation);
             changed.insert(this.tickets[i].fd);
             this.tickets[i].generation = 0;
@@ -123,22 +159,35 @@ class Book {
             let input: uint64 = 0;
             let output: uint64 = 0;
             for (let i: uint32 = 0; i < this.tickets.len(); i += 1) {
-                if (this.tickets[i].fd !== fd) continue;
+                if (this.tickets[i].fd !== fd) {
+                    continue;
+                }
                 const old = this.tickets[i].generation;
-                if (old === 0) continue;
+                if (old === 0) {
+                    continue;
+                }
                 const writing = this.tickets[i].writing;
                 let current = writing ? output : input;
-                if (current === 0) current = removed.contains(old) ? this.allocate() : old;
+                if (current === 0) {
+                    current = removed.contains(old) ? this.allocate() : old;
+                }
                 this.tickets[i].generation = current;
-                if (writing) output = current;
-                else input = current;
+                if (writing) {
+                    output = current;
+                } else {
+                    input = current;
+                }
             }
             set.change(fd, input, output);
         }
         for (let i = this.tickets.len(); i > 0; i -= 1) {
-            if (this.tickets[i - 1].generation === 0) batch.push(this.tickets.remove(i - 1));
+            if (this.tickets[i - 1].generation === 0) {
+                batch.push(this.tickets.remove(i - 1));
+            }
         }
-        if (!this.listening()) this.budget = 0;
+        if (!this.listening()) {
+            this.budget = 0;
+        }
     }
 }
 
@@ -156,7 +205,9 @@ class Broker {
 
     set(): WaitSet {
         let gate = this.driver.value.lock();
-        if (gate.value !== null) return gate.value.clone();
+        if (gate.value !== null) {
+            return gate.value.clone();
+        }
         const set = new WaitSet();
         gate.value = set.clone();
         return move(set);
@@ -169,17 +220,23 @@ class Broker {
             return;
         }
         const old = replace(gate.value, null);
-        if (old !== null) old.close();
+        if (old !== null) {
+            old.close();
+        }
     }
 }
 
-function create(): Broker { return new Broker(); }
+function create(): Broker {
+    return new Broker();
+}
 
 // Only the common executor arms the pair without endpoint interests.
 export function arm(): Wake {
     const owner = slot<Broker>(executor, create);
     let guard = owner.value.book.lock();
-    if (guard.value.ended) throw new Error("Executor ended");
+    if (guard.value.ended) {
+        throw new Error("Executor ended");
+    }
     owner.value.set().arm();
     guard.value.armed = true;
     return new Wake(owner.value.driver);
@@ -196,17 +253,24 @@ export function handle(): Wake {
     return new Wake(owner.value.driver);
 }
 
-export function wake(handle: Wake): void { handle.signal(); }
+export function wake(handle: Wake): void {
+    handle.signal();
+}
 
 // A batch is in reverse insertion order. The first report keeps its
 // host detail. The report has only one owner, so peers get fresh errors.
 function deliver(batch: Ticket[], failure: owned<Error | null>): void {
-    if (batch.len() === 0) return;
+    if (batch.len() === 0) {
+        return;
+    }
     const message = failure === null ? null : failure.message;
     batch[batch.len() - 1].resume(move(failure));
     for (let i = batch.len() - 1; i > 0; i -= 1) {
-        if (message === null) batch[i - 1].resume(null);
-        else batch[i - 1].resume(new Error(message));
+        if (message === null) {
+            batch[i - 1].resume(null);
+        } else {
+            batch[i - 1].resume(new Error(message));
+        }
     }
 }
 
@@ -217,24 +281,38 @@ function retire(broker: Broker, error: owned<Error | null>, ending: boolean): vo
     {
         let guard = broker.book.lock();
         keepPair = guard.value.armed && error !== null;
-        if (ending) guard.value.ended = true;
+        if (ending) {
+            guard.value.ended = true;
+        }
         guard.value.armed = keepPair;
         pending = replace(guard.value.tickets, []);
         notifications = replace(guard.value.notifications, new Map<uint64, Resume>());
         guard.value.budget = 0;
     }
-    if (ending) broker.posts.retire(true);
-    try { broker.retire(keepPair); }
-    catch (secondary) {
+    if (ending) {
+        broker.posts.retire(true);
+    }
+    try {
+        broker.retire(keepPair);
+    } catch (secondary) {
         // Shutdown alone has no earlier registration or driver failure.
-        if (error === null) throw move(secondary);
+        if (error === null) {
+            throw move(secondary);
+        }
     } finally {
         const message = error === null ? "Executor ended" : error.message;
-        for (const entry of notifications) entry.value(new Error(message));
+        for (const entry of notifications) {
+            entry.value(new Error(message));
+        }
         if (pending.len() > 0) {
-            if (error === null) pending[0].resume(new Error(message));
-            else pending[0].resume(move(error));
-            for (let i: uint32 = 1; i < pending.len(); i += 1) pending[i].resume(new Error(message));
+            if (error === null) {
+                pending[0].resume(new Error(message));
+            } else {
+                pending[0].resume(move(error));
+            }
+            for (let i: uint32 = 1; i < pending.len(); i += 1) {
+                pending[i].resume(new Error(message));
+            }
         }
     }
 }
@@ -256,7 +334,9 @@ function register(broker: Broker, ticket: owned<Ticket>): void {
         armed = guard.value.armed;
         guard.value.add(broker.set(), move(ticket));
     } catch (error) {
-        if (!armed) retire(broker, new Error(error.message), false);
+        if (!armed) {
+            retire(broker, new Error(error.message), false);
+        }
         throw move(error);
     }
 }
@@ -264,7 +344,9 @@ function register(broker: Broker, ticket: owned<Ticket>): void {
 function withdraw(broker: Broker, id: uint64, port: Endpoint | null, batch: mut<Ticket[]>): void {
     try {
         let guard = broker.book.lock();
-        if (guard.value.tickets.len() === 0) return;
+        if (guard.value.tickets.len() === 0) {
+            return;
+        }
         const empty: uint64[] = [];
         guard.value.take(broker.set(), id, port, empty.slice(0), batch);
     } catch (error) {
@@ -276,30 +358,38 @@ function withdraw(broker: Broker, id: uint64, port: Endpoint | null, batch: mut<
 function detach(owner: Weak<Broker>, id: uint64, lease: Lease): void {
     const live = owner.upgrade();
     let retired: Ticket[] = [];
-    if (live !== null) withdraw(live.value, id, null, retired);
+    if (live !== null) {
+        withdraw(live.value, id, null, retired);
+    }
 }
 
 // Resume actions stay in the book. Only this port and a non-reused id
 // are copied into the channel. The task owns its detach action.
-export type Posted = { port: Port, ticket: uint64, task: Task<void> };
+export type Posted = { port: Port; ticket: uint64; task: Task<void> };
 
 function removePost(broker: Broker, id: uint64): Resume | null {
     let guard = broker.book.lock();
     const action = guard.value.notifications.remove(id);
-    if (!guard.value.listening()) guard.value.budget = 0;
+    if (!guard.value.listening()) {
+        guard.value.budget = 0;
+    }
     return move(action);
 }
 
 function detachPost(weak: Weak<Broker>, id: uint64): void {
     const owner = weak.upgrade();
-    if (owner !== null) removePost(owner.value, id);
+    if (owner !== null) {
+        removePost(owner.value, id);
+    }
 }
 
 function registerPost(broker: Broker, id: uint64, resume: owned<Resume>): void {
     // Install the wake reader before the notifying thread gets its port.
     broker.set();
     let guard = broker.book.lock();
-    if (guard.value.ended) throw new Error("Executor ended");
+    if (guard.value.ended) {
+        throw new Error("Executor ended");
+    }
     guard.value.notifications.set(id, move(resume));
 }
 
@@ -309,26 +399,36 @@ export function posted(): Posted {
     const port = owner.value.posts.clone();
     const ticket = reserve(owner.value);
     const task = suspend(
-        move((resume: owned<Resume>): void => { registerPost(owner.value, ticket, move(resume)); }),
-        move((): void => { detachPost(weak, ticket); })
+        move((resume: owned<Resume>): void => {
+            registerPost(owner.value, ticket, move(resume));
+        }),
+        move((): void => {
+            detachPost(weak, ticket);
+        }),
     );
     return { port: move(port), ticket, task: move(task) };
 }
 
 function deliverPosts(broker: Broker): uint32 {
     const ids = broker.posts.take();
-    if (ids === null) return 0;
+    if (ids === null) {
+        return 0;
+    }
     let count: uint32 = 0;
     for (const id of ids) {
         const resume = removePost(broker, id);
-        if (resume === null) continue;
+        if (resume === null) {
+            continue;
+        }
         count += 1;
         resume(null);
     }
     return count;
 }
 
-function active(): boolean { return true; }
+function active(): boolean {
+    return true;
+}
 
 export function ready(port: Endpoint, writing: boolean): Task<void> {
     return readyWhile(port, writing, active);
@@ -344,8 +444,10 @@ export function readyWhile(port: Endpoint, writing: boolean, referenced: owned<(
         move((resume: owned<Resume>): void => {
             register(owner.value, new Ticket(id, port, fd, writing, move(resume)));
         }),
-        move((): void => { detach(weak, id, lease); }),
-        move(referenced)
+        move((): void => {
+            detach(weak, id, lease);
+        }),
+        move(referenced),
     );
 }
 
@@ -358,13 +460,17 @@ export function cancel(port: Endpoint): void {
 
 function remaining(timeout: int32, depth: uint32, signals: uint32): uint32 {
     const limit: uint32 = 4294967295;
-    if (timeout === 0 && signals === 0 && depth < 32) return 31;
+    if (timeout === 0 && signals === 0 && depth < 32) {
+        return 31;
+    }
     const turns = depth > limit - signals ? limit : depth + signals;
     return timeout === 0 && turns !== 0 ? turns - 1 : turns;
 }
 
 export function wait(timeout: int32, readyDepth: uint32): boolean {
-    if (timeout < -1) throw new Error("Invalid wait timeout");
+    if (timeout < -1) {
+        throw new Error("Invalid wait timeout");
+    }
     const owner = slot<Broker>(executor, create);
     let batch: Ticket[] = [];
     let armed = false;
@@ -372,7 +478,9 @@ export function wait(timeout: int32, readyDepth: uint32): boolean {
         {
             let guard = owner.value.book.lock();
             armed = guard.value.armed;
-            if (!guard.value.listening()) return false;
+            if (!guard.value.listening()) {
+                return false;
+            }
             if (timeout === 0 && guard.value.budget !== 0) {
                 guard.value.budget -= 1;
                 return false;
