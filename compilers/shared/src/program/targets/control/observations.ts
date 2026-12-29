@@ -33,7 +33,9 @@ import {
 import {
     Choose,
     Cursor,
+    Declare,
     Destructure,
+    Offer,
     Elements,
     Scalars,
     PatternCheck,
@@ -228,13 +230,18 @@ function cleanupHomes(
         if (is<Install>(work)) {
             const place = code.body.place(work.place);
             const root = place.root;
+            const separate = initial.owner(id) === null;
             if (place.steps.count === 0 && is<Id<Slot>>(root)) {
-                marks.replace(root.position, supplied);
+                // A direct initialization runs at its producer. It has no
+                // separate installation to supply a temporary to cleanup.
+                if (separate) {
+                    marks.replace(root.position, supplied);
+                }
             } else {
                 requirePlace(code, marks, points.destination(work.place));
             }
             const value = work.value;
-            if (is<Id<Slot>>(value) && initial.owner(id) === null) {
+            if (is<Id<Slot>>(value) && separate) {
                 if (internalValue(code, points, makers, states, counts, work.write, value)) {
                     computed.replace(work.write.position, 1);
                 } else {
@@ -262,7 +269,9 @@ function cleanupHomes(
     }
     for (let i: uint32 = 0; i < rowCount(tree.statements); i += 1) {
         const op: borrow<StatementKind<Child, Pause, Point>> = rowAt(tree.statements, i).kind;
-        if (is<Destructure<Child>>(op)) {
+        if (is<Declare<Child>>(op)) {
+            provide(code, marks, op.binding);
+        } else if (is<Destructure<Child>>(op)) {
             provide(code, marks, op.count);
             provide(code, marks, op.skipped);
             for (let j: uint32 = 0; j < rowCount(op.parts); j += 1) {
@@ -1250,7 +1259,11 @@ export class Observations {
         if (is<StatementRef>(parent)) {
             const row = rowAt(tree.statements, parent.position);
             traversal =
-                is<Traversal<Child, Pause, Point>>(row.kind) && row.kind.source.expression.position === ref.position;
+                (is<Traversal<Child, Pause, Point>>(row.kind) &&
+                    row.kind.source.expression.position === ref.position) ||
+                (is<Offer<Child, Pause>>(row.kind) &&
+                    row.kind.delegated &&
+                    row.kind.value.expression.position === ref.position);
             retained =
                 traversal ||
                 (is<Choose<Child>>(row.kind) &&
