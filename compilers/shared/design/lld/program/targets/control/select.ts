@@ -16,7 +16,7 @@ export type { Entry } from "../../rows/boundary.js";
 /** [lld] Expose demand origins for located selection diagnostics. */
 export type { Demand, Subject, Source } from "../../rows/demand.js";
 /** [lld] Expose the device entries selected in this run. */
-export type { DeviceCapture, DeviceSupplier, SelectedKernels } from "../selection/demand.js";
+export type { DeviceCapture, DeviceEnvironment, DeviceSupplier, SelectedKernels } from "../selection/demand.js";
 
 /** [lld] One closed selection with a checked body index by number and domain. */
 export class Selection {

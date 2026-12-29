@@ -8,6 +8,7 @@
 import { design } from "../../../design.js";
 import { Jobs } from "./jobs.js";
 import { IdList } from "../../../base/identity/list.js";
+import type { ClosureId } from "../../../core/storage/key.js";
 import type { PassingMode, TypeId } from "../../../types/rows/type-rows.js";
 import { type ImplicitlyCopyable, type mut, type uint32 } from "../../../platform/core.js";
 import { type List } from "../../../platform/list.js";
@@ -33,6 +34,18 @@ export class DeviceCapture implements ImplicitlyCopyable {
     }
 }
 
+/** [lld] Identify the fixed closure independently of whether its invocation was selected. */
+export class DeviceEnvironment {
+    /** [lld] Exact closed declaration. Null for a named function, including an empty layout. */
+    readonly closure: ClosureId | null;
+    /** [lld] Preserve the original capture order even for a function that is never called. */
+    readonly fields: List<DeviceCapture>;
+
+    constructor(closure: ClosureId | null, fields: owned<List<DeviceCapture>>) {
+        design();
+    }
+}
+
 /** [lld] A function held in an environment need not have a selected invocation. */
 export class DeviceSupplier implements ImplicitlyCopyable {
     /** [lld] Index in SelectedKernels.environments, including an empty environment. */
@@ -46,8 +59,8 @@ export class DeviceSupplier implements ImplicitlyCopyable {
 }
 
 export class SelectedKernels {
-    /** [lld] One ordered field list per retained environment, shared across all uses of that environment. */
-    environments: List<List<DeviceCapture>>;
+    /** [lld] One row per retained environment. Never infer closure identity from the signature or fields. */
+    environments: List<DeviceEnvironment>;
     launches: IdList<KernelLaunch>;
     hosts: IdList<KernelInstance>;
     /** [lld] Selected device number to the exact instance with its bindings and method site. */
