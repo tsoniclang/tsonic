@@ -384,6 +384,38 @@ test("a text extension keeps its old read distinct from an ordinary store", () =
     assert.deepEqual(first.value.root.value, saved);
 });
 
+test("lending a new value saves the owned backing at its construction, including an immediate mutable capture", () => {
+    const closure = compile(`
+        function change(k: mut<() => void>): void { k(); }
+        export function run(): int32 {
+            let n = 1;
+            change((): void => { n = 2; });
+            return n;
+        }`)();
+    const input = closure.named("call")[0].value.inputs[0];
+    assert.equal(api.variantExpression(closure.expression(input).row.kind), "FunctionValue");
+    assert.equal(api.variantAccess(input.access), "Lend");
+    assert.deepEqual(input.save, input.place.root.value);
+    assert.deepEqual(input.save, input.wholeBacking.root.value);
+    const capture = closure.expression(input).value.captures[0];
+    assert.equal(capture.save, null);
+    assert.equal(api.bindingAt(closure.sample, capture.place.root.value).name, "n");
+
+    const values = compile(`
+        class Point { x: int32; constructor() { this.x = 1; } }
+        function touch(p: Point): void { const n = p.x; }
+        function make(): Point { return new Point(); }
+        export function run(): void { let p = new Point(); touch(p); touch(new Point()); touch(make()); }`)();
+    const inputs = values.named("call").flatMap(row => row.value.inputs);
+    assert.equal(inputs.length, 3);
+    assert.equal(inputs[0].save, null);
+    for (const use of inputs.slice(1)) {
+        assert.equal(api.variantAccess(use.access), "Lend");
+        assert.deepEqual(use.save, use.wholeBacking.root.value);
+        assert.deepEqual(use.save, use.place.root.value);
+    }
+});
+
 test("a changed source stays observed before the handoff to a later call", () => {
     const body = compile(`
 function change(n: mut<int32>): int32 { n += 1; return n; }
