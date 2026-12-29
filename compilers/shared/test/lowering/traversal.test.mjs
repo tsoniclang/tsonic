@@ -1,0 +1,13 @@
+import assert from "node:assert/strict";
+import { before, test } from "node:test";
+import { compileClient } from "../../bootstrap/client.mjs";
+let client;
+before(async () => {
+    client = await compileClient("test/lowering/traversal.tsonic.ts");
+});
+test("sum keeps an index-free traversal, positive test, ordered update and return", () => {
+    assert.equal(client.example(false), true);
+});
+test("longest keeps both decisions of the short circuit and the conditional store", () => {
+    assert.equal(client.example(true), true);
+});

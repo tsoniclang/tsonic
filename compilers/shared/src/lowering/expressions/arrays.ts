@@ -1,3 +1,4 @@
+import { Check as CheckPhase, Complete as CompletePhase, Invoke as InvokePhase } from "../../core/bodies/structure.js";
 import { Id } from "../../base/identity/id.js";
 import { IdList } from "../../base/identity/list.js";
 import { ArrayBuild, ArrayFill } from "../../core/operations/build.js";
@@ -61,7 +62,11 @@ function countOf(frame: mut<Frame>, node: NodeId, list: PlaceId, type: TypeId): 
     const domain = frame.targets.primitive(kindUInt32);
     const count = frame.temporary(domain);
     const taken = frame.builder.rows.pool.run(inputs);
-    frame.emit(new Origin(node, roleWritten), new Call(count, new MachineTarget(new ListAction(listLen), type), taken));
+    frame.emit(
+        new Origin(node, roleWritten),
+        new Call(count, new MachineTarget(new ListAction(listLen), type), taken),
+        new InvokePhase(),
+    );
     return count;
 }
 
@@ -85,9 +90,9 @@ export function buildArray(
     const result = frame.temporary(row.type);
     const site = new Origin(row.node, roleWritten);
     if (fill) {
-        frame.emit(site, new ArrayFill(result, row.type));
+        frame.emit(site, new ArrayFill(result, row.type), new CompletePhase());
     } else {
-        frame.emit(site, new ArrayBuild(result, row.type, inputs));
+        frame.emit(site, new ArrayBuild(result, row.type, inputs), new CompletePhase());
     }
     return result;
 }
@@ -142,6 +147,7 @@ export class Fill implements ImplicitlyCopyable {
         frame.emit(
             new Origin(part.node, roleWritten),
             new Call(null, new MachineTarget(new ListAction(operation), row.type), taken),
+            new InvokePhase(),
         );
         return target;
     }
@@ -185,7 +191,11 @@ export class Snapshot implements ImplicitlyCopyable {
             const site = generated
                 ? patternOrigin(row.node, rows.expressions.at(part.base).node)
                 : new Origin(row.node, roleWritten);
-            check = frame.emit(site, new Bound(left, right, below, true, rows.acknowledged(this.id))).position;
+            check = frame.emit(
+                site,
+                new Bound(left, right, below, true, rows.acknowledged(this.id)),
+                new CheckPhase(),
+            ).position;
         }
         const step = frame.builder.rows.steps.add(new ElementStep(index, row.type, check));
         frame.remember(this.id, step);

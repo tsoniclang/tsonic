@@ -1,0 +1,290 @@
+import type { OperationRow } from "../../src/core/operations/operation.js";
+import { Arena } from "../../src/base/identity/arena.js";
+import { Id } from "../../src/base/identity/id.js";
+import { IdList } from "../../src/base/identity/list.js";
+import { Compare, ShortCircuit as Either, TypeTest } from "../../src/core/bodies/expressions.js";
+import { type Child, type Pause } from "../../src/core/bodies/links.js";
+import {
+    Branch as If,
+    Declare,
+    Elements,
+    ReturnValue,
+    Sequence,
+    Store as StoreValue,
+    Traversal,
+    Update as Add,
+} from "../../src/core/bodies/statements.js";
+import { BodyStamps, Deliver, ExpressionRef, type Point, Request } from "../../src/core/bodies/structure.js";
+import type { CopyTarget, EvaluationTarget, Target } from "../../src/core/operations/call.js";
+import { Choose } from "../../src/core/operations/control.js";
+import type { Constant, ConstantId } from "../../src/core/storage/constant.js";
+import type { DeliveryId, ExternalId, InstanceId, ModuleConstantId } from "../../src/core/storage/key.js";
+import { Counter } from "../../src/diagnostics/counter.js";
+import { budgetWork } from "../../src/diagnostics/dimensions.js";
+import { Reports } from "../../src/diagnostics/reports.js";
+import type { Targets } from "../../src/lowering/frame/frame.js";
+import { arrowsOf, lower } from "../../src/lowering/statements/lower.js";
+import { domainInt32 } from "../../src/names/declarations/standard.js";
+import { NumericBits } from "../../src/platform/bits.js";
+import { Error, is, move, type uint32 } from "../../src/platform/core.js";
+import { rowAt, rowCount } from "../../src/platform/list.js";
+import { AnalysisLimits, EvaluationLimits, ProjectLimits, SourceLimits } from "../../src/source/limits.js";
+import { ModuleKey } from "../../src/source/project.js";
+import { Span } from "../../src/source/span.js";
+import type { Node, NodeId } from "../../src/syntax/nodes/node.js";
+import { opAdd } from "../../src/syntax/tokens/operators.js";
+import {
+    type Kind,
+    kindAbsence,
+    kindBoolean,
+    kindList,
+    kindInt32,
+    kindString,
+    kindUnion,
+} from "../../src/types/domains/domains.js";
+import {
+    compareText,
+    modeWrapping,
+    NumericOperation,
+    relationEqual,
+    relationGreater,
+} from "../../src/types/domains/operators.js";
+import { Scalar } from "../../src/types/domains/value.js";
+import {
+    type Input,
+    ownedPassing,
+    Partition,
+    type PassingMode,
+    readPassing,
+    type TypeId,
+    type TypeRow,
+} from "../../src/types/rows/type-rows.js";
+import { BodyEnd, BodyResult, TypedBody, TypedRows } from "../../src/typing/rows/body.js";
+import { Comparison, Question, Read, ShortCircuit, Tested } from "../../src/typing/rows/expressions.js";
+import { Local } from "../../src/typing/rows/locals.js";
+import {
+    Branch,
+    Declaration,
+    Iteration,
+    Return,
+    Store,
+    type TypedStatement,
+    Update,
+} from "../../src/typing/rows/statements.js";
+import type { Selected } from "../../src/typing/rows/targets.js";
+
+const integer = new Id<TypeRow>(0);
+const list = new Id<TypeRow>(1);
+const logical = new Id<TypeRow>(2);
+const text = new Id<TypeRow>(3);
+const absent = new Id<TypeRow>(4);
+const optional = new Id<TypeRow>(5);
+class Types implements Targets {
+    required(node: NodeId, made: boolean): Constant | ConstantId | ModuleConstantId | EvaluationTarget {
+        throw new Error("Unexpected required");
+    }
+    copy(type: TypeId): InstanceId | CopyTarget | null {
+        throw new Error("Unexpected copy");
+    }
+    resize(list: TypeId): InstanceId | null {
+        throw new Error("Unexpected resize");
+    }
+    call(target: Selected, quotes: NodeId | null): Target {
+        throw new Error("Unexpected call");
+    }
+    target(target: Selected): InstanceId | ExternalId {
+        throw new Error("Unexpected target");
+    }
+    resultAccess(target: Selected): PassingMode {
+        throw new Error("Unexpected resultAccess");
+    }
+    parameter(target: Selected, position: uint32): TypeId | null {
+        throw new Error("Unexpected parameter");
+    }
+    alternativeCount(type: TypeId): uint32 {
+        return 2;
+    }
+    alternative(type: TypeId, position: uint32): TypeId {
+        return position === 0 ? text : absent;
+    }
+    job(target: Selected, position: uint32): InstanceId | null {
+        throw new Error("Unexpected job");
+    }
+    access(target: Selected, position: uint32): PassingMode {
+        throw new Error("Unexpected access");
+    }
+    primitive(kind: Kind): TypeId {
+        return kind.same(kindBoolean) ? logical : absent;
+    }
+    convertsContract(from: TypeId, to: TypeId): boolean {
+        return false;
+    }
+    callableOnce(type: TypeId): boolean {
+        throw new Error("Unexpected callableOnce");
+    }
+    input(type: TypeId, position: uint32): Input {
+        throw new Error("Unexpected input");
+    }
+    output(type: TypeId): PassingMode {
+        throw new Error("Unexpected output");
+    }
+    size(extent: TypeId): uint32 {
+        throw new Error("Unexpected size");
+    }
+    kind(type: TypeId): Kind {
+        if (type.same(list)) {
+            return kindList;
+        }
+        if (type.same(logical)) {
+            return kindBoolean;
+        }
+        if (type.same(optional)) {
+            return kindUnion;
+        }
+        if (type.same(text)) {
+            return kindString;
+        }
+        if (type.same(absent)) {
+            return kindAbsence;
+        }
+        return kindInt32;
+    }
+    open(type: TypeId): boolean {
+        return false;
+    }
+    delivery(from: TypeId, seen: TypeId): DeliveryId {
+        throw new Error("Unexpected delivery");
+    }
+    receiver(node: NodeId): NodeId | null {
+        return null;
+    }
+    span(node: NodeId): Span {
+        return new Span(new ModuleKey("app", "test", 0), node.position, node.position + 1);
+    }
+}
+
+// The two comparison examples enter here as checked rows. Reuse expression ids
+// deliberately to check that each evaluation gets a different occurrence.
+function sample(names: boolean): TypedBody {
+    let rows = new TypedRows();
+    const site = new Id<Node>(0);
+    const array = rows.locals.input(new Local(site, "xs", list, readPassing, false));
+    const output = names ? optional : integer;
+    const element = names ? text : integer;
+    const result = rows.locals.declare(new Id<Node>(1), new Local(site, "result", output, ownedPassing, true));
+    const item = rows.locals.declare(new Id<Node>(2), new Local(site, "x", element, readPassing, false));
+    const source = rows.expression(site, list, new Read(array));
+    const zero = rows.expression(site, integer, Scalar.number(domainInt32, new NumericBits(0, 0, 0, 0)));
+    const initial = names ? rows.expression(site, absent, Scalar.absent()) : zero;
+    const current = rows.expression(site, output, new Read(result));
+    const value = rows.expression(site, element, new Read(item));
+    let children = new IdList<TypedStatement>();
+    children.append(rows.statement(site, new Declaration(result, initial)));
+    const test = names ? rows.expression(site, text, "bcd") : zero;
+    const comparison = names
+        ? new Comparison(relationEqual, compareText, value, test)
+        : new Comparison(relationGreater, domainInt32, value, test);
+    let predicate = rows.expression(site, logical, comparison);
+    if (names) {
+        const empty = rows.expression(
+            site,
+            logical,
+            new Tested(current, new Partition(absent, text), null, new Question(absent, false, null)),
+        );
+        predicate = rows.expression(site, logical, new ShortCircuit(true, empty, predicate));
+    }
+    const operation = new NumericOperation(opAdd, domainInt32, modeWrapping);
+    const change = names
+        ? rows.statement(site, new Store(current, value, null))
+        : rows.statement(site, new Update(current, operation, value, false));
+    const branch = rows.statement(site, new Branch(predicate, change, null));
+    children.append(rows.statement(site, new Iteration(source, item, list, branch, false)));
+    children.append(rows.statement(site, new Return(current)));
+    const sequence = rows.sequence(children);
+    const root = rows.statement(site, sequence);
+    return new TypedBody(
+        move(rows),
+        root,
+        new BodyResult(output, ownedPassing, false),
+        null,
+        new BodyEnd(false, null, null),
+    );
+}
+
+export function example(names: boolean): boolean {
+    const limits = new ProjectLimits(
+        new SourceLimits(1, 1000, 1000, 10),
+        new AnalysisLimits(128, 100000, 100),
+        new EvaluationLimits(1000, 100, 1000),
+    );
+    let reports = new Reports(limits, new Counter(budgetWork, 100000));
+    let constants = new Arena<Constant>();
+    let stamps = new BodyStamps();
+    const typed = sample(names);
+    const closures = arrowsOf(typed.rows, 0);
+    const group = lower(stamps, typed, closures, new Types(), constants, reports);
+    if (group === null || rowCount(group) !== 1) {
+        return false;
+    }
+    const body = rowAt(group, 0);
+    const tree = body.structure();
+    if (rowCount(tree.links) !== body.rows.operations.count()) {
+        return false;
+    }
+    const root = rowAt(tree.statements, tree.root.position);
+    if (!is<Sequence>(root.kind) || rowCount(root.kind.children) !== 3) {
+        return false;
+    }
+    const start = rowAt(tree.statements, rowAt(root.kind.children, 0).position);
+    const loop = rowAt(tree.statements, rowAt(root.kind.children, 1).position);
+    const result = rowAt(tree.statements, rowAt(root.kind.children, 2).position);
+    if (
+        !is<Declare<Child>>(start.kind) ||
+        !is<ReturnValue<Child>>(result.kind) ||
+        !is<Traversal<Child, Pause, Point>>(loop.kind)
+    ) {
+        return false;
+    }
+    if (
+        !is<Elements>(loop.kind.protocol) ||
+        loop.kind.protocol.index !== null ||
+        !is<Request>(rowAt(loop.site.phases, loop.kind.request.phase)) ||
+        !is<Deliver>(rowAt(loop.site.phases, loop.kind.deliver.phase))
+    ) {
+        return false;
+    }
+    const branch = rowAt(tree.statements, loop.kind.body.position);
+    if (!is<If<Child>>(branch.kind) || branch.kind.no !== null || branch.kind.test.decision === null) {
+        return false;
+    }
+    const change = rowAt(tree.statements, branch.kind.yes.position);
+    const predicate = rowAt(tree.expressions, branch.kind.test.expression.position);
+    let tests: uint32 = 0;
+    for (let i: uint32 = 0; i < rowCount(tree.links); i += 1) {
+        const op = body.rows.operations.at(new Id<OperationRow>(i));
+        if (is<Choose>(op.operation)) {
+            const node = rowAt(tree.links, i).point.node;
+            if (!is<ExpressionRef>(node)) {
+                return false;
+            }
+            tests += 1;
+        }
+    }
+    if (names) {
+        if (!is<Either<Child>>(predicate.kind) || !is<StoreValue<Child>>(change.kind)) {
+            return false;
+        }
+        const left = rowAt(tree.expressions, predicate.kind.left.expression.position);
+        const right = rowAt(tree.expressions, predicate.kind.right.expression.position);
+        return (
+            tests === 2 && predicate.kind.decisive && is<TypeTest<Child>>(left.kind) && is<Compare<Child>>(right.kind)
+        );
+    }
+    return (
+        tests === 1 &&
+        is<Compare<Child>>(predicate.kind) &&
+        is<Add<Child>>(change.kind) &&
+        change.kind.old.phase < change.kind.compute.phase &&
+        change.kind.compute.phase < change.kind.install.phase
+    );
+}

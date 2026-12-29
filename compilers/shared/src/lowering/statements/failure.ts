@@ -1,3 +1,4 @@
+import { Leave as LeavePhase } from "../../core/bodies/structure.js";
 import { Leave, ThrowExit } from "../../core/operations/control.js";
 import { Origin, roleWritten } from "../../core/storage/origin.js";
 import type { SlotId } from "../../core/storage/slot.js";
@@ -17,7 +18,7 @@ export function thrown(frame: mut<Frame>, rows: TypedRows, node: NodeId, action:
         return;
     }
     if (value !== null) {
-        frame.emit(origin, new Leave(new ThrowExit(value)));
+        frame.emit(origin, new Leave(new ThrowExit(value)), new LeavePhase());
     }
     frame.endExpression(origin);
 }
