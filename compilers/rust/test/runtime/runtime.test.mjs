@@ -163,3 +163,32 @@ fn main() {
     assert.ifError(result.error);
     assert.equal(result.status, 0, result.stderr);
 });
+
+test("explicit release returns a failure and abandoned native Drop reports it once and aborts", () => {
+    const text = `
+use tsonic_runtime::{Failure, Owned, Text};
+fn fail(_: ()) -> Result<(), Failure> {
+    Err(Failure::new(Text::literal("release sentinel"), "native.rs"))
+}
+fn main() {
+    let owner = Owned::new((), fail);
+    if std::env::args().nth(1).as_deref() == Some("release") {
+        let error = owner.release().unwrap_err();
+        assert_eq!(error.message().as_str(), "release sentinel");
+    } else {
+        drop(owner);
+    }
+}
+`;
+    const folder = application({ manifest: { start: true }, files: [{ path: "main.rs", text }] });
+    const binary = build(folder, false);
+    const options = { cwd: folder, encoding: "utf8", timeout: 15_000 };
+    const returned = spawnSync(binary, ["release"], options);
+    assert.ifError(returned.error);
+    assert.equal(returned.status, 0, returned.stderr);
+    assert.equal(returned.stderr, "");
+    const abandoned = spawnSync(binary, ["drop"], options);
+    assert.ifError(abandoned.error);
+    assert.equal(abandoned.signal, "SIGABRT", abandoned.stderr);
+    assert.equal(abandoned.stderr.match(/release sentinel/g)?.length, 1, abandoned.stderr);
+});
