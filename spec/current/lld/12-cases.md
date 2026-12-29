@@ -192,6 +192,18 @@ Owned callbacks are released exactly once, also on failure. A target must pass o
 
 Use these operations whenever a test needs the same contract. Check both the value and the observable order, including the lifetime of a capture after the function that supplied it has returned. The interpreter cannot evaluate an external call. Every such example still runs on each target.
 
+### What the shared tests may read
+
+The tests of this repository read no file outside it. A case that needs a
+graph package, a grammar or an owner of values uses a fixture of this
+repository, which is an ordinary package with names of its own. The
+fixtures for generated programs are ordinary classes: an owner of a shared
+value, a guard that ends with its scope and a container of owned items. So
+these programs need no installed library and no target package, and each
+compiler proves the behavior for classes that anybody could write. Tests of
+our own library classes stay with the libraries. An architecture test
+refuses a path of a test that leads out of the repository.
+
 ### Programs, generated sets and commands
 
 Small exported functions, their calls, and refusals belong to the corpus. The shared applications in `test/applications/run.mjs` run without arguments. Each must exit with code 0, write its expected output exactly and leave the error stream empty. The command tests of a target check failures of a complete program. The inputs in `test/applications/<name>` are the source files (the suffix `.tsonic.ts` becomes `.ts` in a package) and `expected.txt`. The printing declaration in `test/applications/console.tsonic.ts` is shared by these programs. The target receives only the sources and arguments. It supplies a native operation for the declared `print(text: string)` that writes the text followed by one newline. Extra observations of a heap or an instrumented build are checked separately by that target. A trace records the order and number of releases. The target can check other properties of the same source, such as mappings and the representation of a value. The common comparison has one answer for every target. It cannot depend on a platform stack, a file name of the output or an order the language leaves open.
