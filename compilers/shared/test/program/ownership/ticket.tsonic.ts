@@ -1,3 +1,6 @@
+import { BodyStamps, Point } from "../../../src/core/bodies/structure.js";
+import { TicketTree, record } from "./ticket/tree.tsonic.js";
+import { proofBody, proofOperation, proofRows } from "../../lowering/proof.tsonic.js";
 import { EntryPoints, noDriver } from "../../../src/program/rows/driver.js";
 import { Id } from "../../../src/base/identity/id.js";
 import { resultOf, returnedTo } from "../../../src/core/bodies/inputs.js";
@@ -303,16 +306,16 @@ export function constructorReceiver(): boolean {
 
 // The two empty lists have identical ranges but distinct destinations.
 export function emptyEntries(): boolean {
-    let rows = new BodyRows();
+    let rows = proofRows();
     rows.scopes.add(new ScopeMark());
     const mark = rows.loops.add(new LoopMark());
     const empty = new Block(0, 0);
     const origin = new Origin(new Id<Node>(0), roleWritten);
     let ops = new IdList<OperationRow>();
-    ops.append(rows.operations.add(new OperationRow(origin, new Loop(mark, empty, empty))));
+    ops.append(proofOperation(rows, new OperationRow(origin, new Loop(mark, empty, empty))));
     const root = rows.block(ops);
     const slots = new Run<Slot, BodyPool>(0, 0);
-    const body = new Body(move(rows), slots, slots, null, root);
+    const body = proofBody(move(rows), slots, slots, null, root);
     let facts = new Facts(releaseFailureOnly);
     facts.blocks = blockOccurrences(body);
     const checked = new Verified(move(body), move(facts));
@@ -330,22 +333,22 @@ export function emptyEntries(): boolean {
 
 // Child order is written preorder, so the empty scope body comes before the empty loop step.
 export function blockOrder(): boolean {
-    let rows = new BodyRows();
+    let rows = proofRows();
     rows.scopes.add(new ScopeMark());
     const inner = rows.scopes.add(new ScopeMark());
     const mark = rows.loops.add(new LoopMark());
     const origin = new Origin(new Id<Node>(0), roleWritten);
     const empty = new Block(0, 0);
     let ops = new IdList<OperationRow>();
-    const scope = rows.operations.add(new OperationRow(origin, new Scope(inner, empty)));
+    const scope = proofOperation(rows, new OperationRow(origin, new Scope(inner, empty)));
     ops.append(scope);
     const round = rows.block(ops);
     ops.clear();
-    const loop = rows.operations.add(new OperationRow(origin, new Loop(mark, round, empty)));
+    const loop = proofOperation(rows, new OperationRow(origin, new Loop(mark, round, empty)));
     ops.append(loop);
     const root = rows.block(ops);
     const slots = new Run<Slot, BodyPool>(0, 0);
-    const body = new Body(move(rows), slots, slots, null, root);
+    const body = proofBody(move(rows), slots, slots, null, root);
     const tree = new Outline(body);
     const blocks = blockOccurrences(body);
     return (
@@ -407,43 +410,67 @@ function part(rows: mut<BodyRows>, first: uint32, second: uint32 | null): Block 
     }
     return rows.block(ids);
 }
-function statement(rows: mut<BodyRows>, operation: Operation): void {
+function statement(rows: mut<BodyRows>, operation: Operation, point: Point): void {
     const origin = originAt(rows.operations.count() + 6);
-    rows.operations.add(new OperationRow(origin, operation));
+    record(rows, new OperationRow(origin, operation), point);
 }
 function invoke(id: uint32, result: Id<Slot> | null): Call {
     return new Call(result, new Id<ExternalKey>(id), new Run<Taken, BodyPool>(0, 0));
 }
-function statements(rows: mut<BodyRows>, change: string): void {
+function statements(rows: mut<BodyRows>, t: TicketTypes, change: string): void {
+    const predicate: uint32 = change === "callee" ? 1 : change === "target" ? 35 : 0;
+    const effect: uint32 = change === "effect" ? 1 : 3;
+    let tree = new TicketTree(rows.owner);
+    const outer = tree.scope(null);
+    const region = tree.scope(outer);
+    tree.scope(region);
+    const iteration = tree.scope(region);
+    tree.scope(iteration);
+    const cleanup = tree.scope(outer);
+    const test = tree.call(originAt(10), new Id<ExternalKey>(predicate), t.test, true);
+    const check = tree.call(originAt(14), new Id<ExternalKey>(1), t.nothing, false);
+    const checked = tree.use(originAt(14), check, false);
+    const task = tree.call(originAt(16), new Id<ExternalKey>(2), t.task, false);
+    const wait = tree.wait(originAt(17), task, t.nothing);
+    const awaited = tree.use(originAt(17), wait, false);
+    const body = tree.sequence(originAt(13), iteration, checked, awaited);
+    const cycle = tree.loop(originAt(8), test, body);
+    const protectedBody = tree.sequence(originAt(7), region, cycle, null);
+    const finish = tree.call(originAt(19), new Id<ExternalKey>(effect), t.nothing, false);
+    const finished = tree.use(originAt(19), finish, false);
+    const last = tree.sequence(originAt(18), cleanup, finished, null);
+    const guardRegion = tree.protect(originAt(6), protectedBody, last);
+    const root = tree.sequence(originAt(6), outer, guardRegion, null);
     const loop = rows.loops.add(new LoopMark());
     const empty = new Block(0, 0);
     const entered = part(rows, 1, null);
     const finalizer = new Finalizer(slot(2), part(rows, 12, null));
-    statement(rows, new Protect(entered, null, finalizer));
+    statement(rows, new Protect(entered, null, finalizer), new Point(guardRegion, 0));
     const around = part(rows, 2, null);
-    statement(rows, new Scope(scope(1), around));
+    statement(rows, new Scope(scope(1), around), new Point(protectedBody, 1));
     const round = part(rows, 3, 7);
-    statement(rows, new Loop(loop, round, empty));
+    statement(rows, new Loop(loop, round, empty), new Point(cycle, 0));
     const guard = part(rows, 4, 5);
-    statement(rows, new Scope(scope(2), guard));
-    statement(rows, invoke(change === "callee" ? 1 : change === "target" ? 35 : 0, slot(3)));
+    statement(rows, new Scope(scope(2), guard), new Point(cycle, 0));
+    statement(rows, invoke(predicate, slot(3)), new Point(test, 1));
     const stop = part(rows, 6, null);
-    statement(rows, new Choose(place(3), empty, stop));
-    statement(rows, new Leave(new BreakExit(loop)));
+    statement(rows, new Choose(place(3), empty, stop), new Point(test, 2));
+    statement(rows, new Leave(new BreakExit(loop)), new Point(cycle, 2));
     const inside = part(rows, 8, 9);
-    statement(rows, new Scope(scope(3), inside));
-    statement(rows, invoke(1, null));
+    statement(rows, new Scope(scope(3), inside), new Point(body, 1));
+    statement(rows, invoke(1, null), new Point(check, 1));
     const request = part(rows, 10, 11);
-    statement(rows, new Scope(scope(4), request));
-    statement(rows, invoke(2, slot(4)));
-    statement(rows, new Await(null, slot(4)));
+    statement(rows, new Scope(scope(4), request), new Point(wait, 0));
+    statement(rows, invoke(2, slot(4)), new Point(task, 1));
+    statement(rows, new Await(null, slot(4)), new Point(wait, 2));
     const record = part(rows, 13, null);
-    statement(rows, new Scope(scope(5), record));
-    statement(rows, invoke(change === "effect" ? 1 : 3, null));
+    statement(rows, new Scope(scope(5), record), new Point(last, 1));
+    statement(rows, invoke(effect, null), new Point(finish, 1));
+    move(tree).seal(rows, root);
 }
 
-function makeBody(t: TicketTypes, change: string): Body {
-    let rows = new BodyRows();
+export function makeBody(stamps: mut<BodyStamps>, t: TicketTypes, change: string): Body {
+    let rows = new BodyRows(stamps.next());
     for (let i: uint32 = 0; i < 6; i += 1) {
         rows.scopes.add(new ScopeMark());
     }
@@ -470,7 +497,7 @@ function makeBody(t: TicketTypes, change: string): Body {
     if (change === "unused") {
         rows.places.add(new Place(slot(63), new Run<Step, BodyPool>(0, 0), t.test));
     }
-    statements(rows, change);
+    statements(rows, t, change);
     const root = part(rows, 0, null);
     const input = rows.pool.single(slot(0));
     if (change === "neighbor") {
@@ -742,7 +769,7 @@ function operationFacts(
     f.prefix.append(new Run<Prefix, VerifiedPool>(0, 0));
 }
 
-function makeFacts(body: Body, t: TicketTypes, change: string): Facts {
+export function makeFacts(body: Body, t: TicketTypes, change: string): Facts {
     let f = new Facts(writtenFailurePossible);
     f.blocks = blockOccurrences(body);
     const x = cleanupAction(f, 4, t.task, "");
@@ -776,23 +803,36 @@ function sourceLine(i: uint32): uint32 {
 // Mutate these independent, unpublished inputs before calling the same body validator.
 export function ticketBody(): Body {
     let types = new Types();
-    return makeBody(new TicketTypes(types), "");
+    let stamps = new BodyStamps();
+    return makeBody(stamps, new TicketTypes(types), "");
 }
 export function ticketFacts(): Facts {
     let types = new Types();
     const t = new TicketTypes(types);
-    return makeFacts(makeBody(t, ""), t, "");
+    let stamps = new BodyStamps();
+    return makeFacts(makeBody(stamps, t, ""), t, "");
 }
 
 // Unpublished. The publication check must run before handing this candidate to a consumer.
 export function ticketCandidate(change: string): Program {
+    let stamps = new BodyStamps();
+    return candidate(stamps, change);
+}
+
+export function ticketCode(stamps: mut<BodyStamps>, t: TicketTypes): Verified {
+    const body = makeBody(stamps, t, "");
+    const facts = makeFacts(body, t, "");
+    return new Verified(move(body), move(facts));
+}
+
+function candidate(stamps: mut<BodyStamps>, change: string): Program {
     let types = new Types();
     const t = new TicketTypes(types);
     let rows = definitions(types, t, null, t.ticket);
-    const body = makeBody(t, change);
+    const body = makeBody(stamps, t, change);
     const facts = makeFacts(body, t, change);
     offer(types, t, rows, new Verified(move(body), move(facts)), change);
-    return ticketSites(move(types), move(rows));
+    return ticketSites(stamps, move(types), move(rows));
 }
 
 export function addRun(types: Types, t: TicketTypes, rows: mut<ProgramRows>, code: owned<Verified>): void {
@@ -822,7 +862,7 @@ function offer(types: Types, t: TicketTypes, rows: mut<ProgramRows>, code: owned
     rows.entries.add(new PublicEntry(root, "run", new Id<InstanceKey>(change === "entry" ? 73 : 0), site));
 }
 
-export function ticketSites(types: owned<Types>, rows: owned<ProgramRows>): Program {
+export function ticketSites(stamps: mut<BodyStamps>, types: owned<Types>, rows: owned<ProgramRows>): Program {
     const module = new Id<ModuleKey>(0);
     let sites = new Table<Node, Site>();
     for (let i: uint32 = 0; i < 22; i += 1) {
@@ -836,16 +876,21 @@ export function ticketSites(types: owned<Types>, rows: owned<ProgramRows>): Prog
     }
     appendRow(lines, move(display));
     appendRow(lines, new Lines());
-    const driver = ticketDriver(types, rows, originAt(1));
+    const driver = ticketDriver(stamps, types, rows, originAt(1));
     return new Program(move(types), move(rows), move(sites), move(lines), new EntryPoints(null, driver));
 }
 
 export function ticketProgram(): Program {
-    const candidate = ticketCandidate("");
-    if (!validateProgram(candidate)) {
+    let stamps = new BodyStamps();
+    return ticketProject(stamps);
+}
+
+export function ticketProject(stamps: mut<BodyStamps>): Program {
+    const program = candidate(stamps, "");
+    if (!validateProgram(program)) {
         throw new Error("Invalid Ticket program");
     }
-    return move(candidate);
+    return move(program);
 }
 
 export function ticketTrace(): boolean {

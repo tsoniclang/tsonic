@@ -1,7 +1,10 @@
+import { BodyStamps } from "../../../src/core/bodies/structure.js";
+import { BodyRows } from "../../../src/core/bodies/body.js";
+import { proofOperation, proofBody } from "../../lowering/proof.tsonic.js";
 import { Id } from "../../../src/base/identity/id.js";
 import { IdList } from "../../../src/base/identity/list.js";
 import { PairIndex } from "../../../src/base/identity/pair-index.js";
-import { Body, BodyRows } from "../../../src/core/bodies/body.js";
+
 import { Edge, wayFailed } from "../../../src/core/bodies/edge.js";
 import {
     Action,
@@ -120,8 +123,8 @@ function replace(f: mut<Facts>, t: TicketTypes, boundary: mut<IdList<Start>>): I
     return route(f, new Replace(at), new Normal(), action, new Completed(at));
 }
 
-function checked(t: TicketTypes, hook: boolean): Verified {
-    let rows = new BodyRows();
+function checked(stamps: mut<BodyStamps>, t: TicketTypes, hook: boolean): Verified {
+    let rows = new BodyRows(stamps.next());
     const root = rows.scopes.add(new ScopeMark());
     const input = rows.slots.add(new Slot(new InputSlot(0), t.ticket, hook ? readPassing : ownedPassing, null, root));
     rows.slots.add(new Slot(localSlot, t.ticket, ownedPassing, null, root));
@@ -131,10 +134,10 @@ function checked(t: TicketTypes, hook: boolean): Verified {
     const n = new Id<Constant>(0);
     const test = new Bound(n, n, below, true, false);
     const write = new Write(place, slot(1), null);
-    const op = rows.operations.add(new OperationRow(origin, hook ? test : write));
+    const op = proofOperation(rows, new OperationRow(origin, hook ? test : write));
     const block = rows.pool.single(op);
     const inputs = rows.pool.single(input);
-    let body = new Body(move(rows), inputs, new Run<Slot, BodyPool>(0, 0), null, new Block(block.first, 1));
+    let body = proofBody(move(rows), inputs, new Run<Slot, BodyPool>(0, 0), null, new Block(block.first, 1));
     body.error = slot(2);
     let f = new Facts(writtenFailurePossible);
     const first = f.blocks.add(body.root);
@@ -165,8 +168,9 @@ export function failedReplacement(): boolean {
     const index = types.primitive(kindUInt32);
     let rows = ticketRows(types, t, new Id<InstanceKey>(1));
     rows.constants.add(new ScalarConstant(index, number(1)));
-    addRun(types, t, rows, checked(t, false));
-    addRun(types, t, rows, checked(t, true));
+    let stamps = new BodyStamps();
+    addRun(types, t, rows, checked(stamps, t, false));
+    addRun(types, t, rows, checked(stamps, t, true));
     const ready = new PairIndex();
     const source = new Evaluation(rows, types, new Id<InstanceKey>(0), false, ready);
     let machine = new Machine();
@@ -226,7 +230,8 @@ export function insertion(): boolean {
     const index = types.primitive(kindUInt32);
     let rows = ticketRows(types, t, null);
     const n = rows.constants.add(new ScalarConstant(index, number(3)));
-    addRun(types, t, rows, checked(t, false));
+    let stamps = new BodyStamps();
+    addRun(types, t, rows, checked(stamps, t, false));
     const ready = new PairIndex();
     const source = new Evaluation(rows, types, new Id<InstanceKey>(0), false, ready);
     let machine = new Machine();
