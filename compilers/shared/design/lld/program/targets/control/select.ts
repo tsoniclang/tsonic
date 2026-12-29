@@ -3,9 +3,11 @@
  * Facts has no dependency on control. No partially built selection escapes.
  */
 import { design } from "../../../design.js";
+import type { ClosureId } from "../../../core/storage/key.js";
+import type { Input } from "../../../core/storage/signature.js";
 import type { borrow, mut, owned, uint32 } from "../../../platform/core.js";
 import type { List } from "../../../platform/list.js";
-import type { Assembly } from "../../rows/program.js";
+import type { Assembly, Program } from "../../rows/program.js";
 import type { Domain, SelectedBody } from "./bodies.js";
 import type { Choice, Facts, SelectionIssue } from "../selection/facts.js";
 
@@ -23,8 +25,28 @@ export class Selection {
     /** [lld] The exact facts borrowed during publication, now owned beside its sealed results. */
     readonly facts: Facts;
 
-    /** [lld] Index each reached pair once. Reject unreached pairs and preserve identity on repeated reads. */
-    constructor(facts: owned<Facts>, bodies: owned<List<SelectedBody>>) {
+    /** [lld]
+     * Index each reached body and domain once. Reject unreached pairs.
+     * Index the logical environment once per reached ClosureId, including
+     * closures constructed as function values and fixed nested suppliers
+     * without an invocation. Use the closed capture slots in their declared
+     * order. Each Input copies the slot type and content. Keep no loan of
+     * program. A layout requires neither a host body nor a device call.
+     */
+    constructor(program: Program, facts: owned<Facts>, bodies: owned<List<SelectedBody>>) {
+        design();
+    }
+
+    /** [lld]
+     * The one capture signature for construction and declaration of this
+     * closure in every domain. Return the same fields on repeated reads,
+     * an empty list for a reached closure without captures, and reject an
+     * unselected id. Never choose an arbitrary launch or invocation.
+     * Binding identities and storage belong to each selected body. Nested
+     * fixed layouts belong to DeviceSupplier and can differ between
+     * instances of this same closure.
+     */
+    environment(id: ClosureId): borrow<List<Input>, this> {
         design();
     }
 

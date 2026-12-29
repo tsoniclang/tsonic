@@ -43,6 +43,7 @@ import { type Child, OpenQuotation, OpenScalar, type Pause } from "../../../core
 import {
     TraversalBounds,
     LoopControl,
+    LoopTest,
     SplitBindings,
     Arm,
     Branch,
@@ -414,10 +415,11 @@ function statement(exits: Departures, op: SourceStatement): ClosedStatement {
         return choose(view, op);
     }
     if (is<Loop<Child>>(op)) {
+        const exhausted = op.exhausted;
         return new Loop<Use>(
             optionalRef(view, op.initial),
             optional(view, op.test),
-            op.testAfterBody,
+            new LoopTest(op.testAfterBody, exhausted === null ? null : view.point(exhausted)),
             new LoopControl(ref(view, op.body), view.point(op.onContinue), view.point(op.onBreak)),
             optionalRef(view, op.step),
         );

@@ -15,6 +15,7 @@ import {
 } from "../../../../src/core/bodies/links.js";
 import {
     LoopControl,
+    LoopTest,
     Evaluate,
     Loop,
     Protected,
@@ -156,13 +157,14 @@ export class TicketTree {
         appendRow<Phase>(phases, new ProofOnly());
         appendRow<Phase>(phases, new Resume());
         appendRow<Phase>(phases, new Leave());
+        appendRow<Phase>(phases, new Leave());
         const decision = new Point(test, 3);
         const input = new Child(test, ownedPassing, decision, decision);
         const kind = new Loop<Child>(
             null,
             input,
-            false,
-            new LoopControl(body, new Point(id, 1), new Point(id, 2)),
+            new LoopTest(false, new Point(id, 2)),
+            new LoopControl(body, new Point(id, 1), new Point(id, 3)),
             null,
         );
         appendRow(this.statements, new StatementRow(new Site(origin, move(phases)), move(kind), null));

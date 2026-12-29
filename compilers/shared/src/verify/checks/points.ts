@@ -60,6 +60,7 @@ import {
     ExpressionRef,
     Handoff,
     Invoke,
+    Leave as LeavePhase,
     type Occurrence,
     type Phase,
     Point,
@@ -563,9 +564,16 @@ class Statements {
             const initial = kind.initial;
             const test = kind.test;
             const step = kind.step;
+            const exit = kind.exhausted;
             return (
                 (initial === null || this.child(id, initial, 0)) &&
-                (test === null || decision(tree, test)) &&
+                (test === null
+                    ? exit === null
+                    : exit !== null &&
+                      decision(tree, test) &&
+                      owns(tree, id, exit) &&
+                      is<LeavePhase>(phase(tree, exit)) &&
+                      exit.phase !== kind.onBreak.phase) &&
                 this.child(id, kind.body, 1) &&
                 (step === null || this.child(id, step, 2)) &&
                 phase(tree, kind.onContinue) !== null &&
