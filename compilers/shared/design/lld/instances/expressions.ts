@@ -6,6 +6,8 @@
  * Follow the direct links to substitution's results. An erased decision leaves its required evaluations
  * in their original order and the selected value once. Never hoist an effect out of an argument, short
  * circuit, loop iteration or suspended expression. A skipped child contributes no use, phase or demand.
+ * Map Read.acquire and Projection.acquire with their retained occurrence.
+ * Keep the operation's exact phase through substitution and compaction.
  */
 
 import type { BodyRows } from "../core/bodies/body.js";
@@ -80,7 +82,8 @@ function invocation(
  * [lld] Keep the receiver and each part in installation order, including every generated clone field.
  * AppendRange keeps its remaining count and whole-list decision in both passes. Relocate the one source
  * and install without adding a range adapter. FieldGroup keeps one evaluation, binding and ordered field uses,
- * even for an empty group. Remap each install and the single completion, never the layout order as a schedule.
+ * even for an empty group. Remap every binding in FieldGroup.parts in unpack order, including those used
+ * only by cleanup. Remap each install and the single completion, never the layout order as a schedule.
  */
 function construction(ids: Occurrences, value: Construct<Child>): Construct<Child> {
     design();
