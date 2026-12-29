@@ -39,7 +39,7 @@ export function writeUse(reading: Reading, frame: mut<Frame>, use: Use): Express
     design();
 }
 
-/** [lld] A false Expression.reachable omits this evaluation and produces no value. It says nothing about a reachable evaluation that cannot return. Read body.expression(id) and dispatch its selected kind, carrying the exact type, site and events. Never visit another operand to predict placement. */
+/** [lld] A false Expression.reachable omits this evaluation and produces no value. It says nothing about a reachable evaluation that cannot return. Read body.expression(id) and dispatch its selected kind, carrying the exact type, site and events. Never visit another operand to predict placement. On a successful read or projection complete its own non-null acquire once, before the enclosing observation or handoff. */
 export function writeExpression(
     reading: Reading,
     frame: mut<Frame>,
@@ -131,7 +131,7 @@ function writeShortCircuit(
     design();
 }
 
-/** [lld] Observe the nullable left once and evaluate fallback only for absence. For an unreachable fallback use the present payload without an alternative block. When the left type is already concrete, return its observed place directly. Take a nullable loan through the original place. Join the loan representation where the result is a loan, as for a conditional. Preserve the carried origins on either result. */
+/** [lld] Observe the nullable left once and evaluate fallback only for absence. For an unreachable fallback use the present payload without an alternative block. When the left type is already concrete, return its observed place directly. Take a nullable loan through the original place. Join the loan representation where the result is a loan, as for a conditional. Preserve the carried origins on either result. For a present optional convert its unwrapped arm to the join type with unionInput before holding the result. Use the same rule for a statically present arm. Convert the fallback at its own handoff. */
 function writeCoalesce(
     reading: Reading,
     frame: mut<Frame>,

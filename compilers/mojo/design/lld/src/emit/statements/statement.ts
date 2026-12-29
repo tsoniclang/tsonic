@@ -3,10 +3,9 @@
  * Excludes: Calling a verifier walker or recovering loops from instruction order.
  */
 
-import type { ReturnSlot, Frame } from "../frame/frame.js";
-import type { Reading } from "../frame/source.js";
-import { design } from "../../../design.js";
+import type { Block } from "../../tree/block.js";
 import type {
+    Handler,
     Sequence,
     Evaluate,
     Declare,
@@ -27,6 +26,10 @@ import type {
     CloseBody,
     Offer,
 } from "@core/bodies/statements";
+import type { ExpressionId } from "../frame/expression.js";
+import type { ReturnSlot, Frame } from "../frame/frame.js";
+import type { Reading } from "../frame/source.js";
+import { design } from "../../../design.js";
 import type { StatementRef } from "@core/bodies/structure";
 import type { mut } from "@platform/core";
 import type { ItemDelivery, Suspension, Use } from "@program/targets/control/events";
@@ -36,7 +39,7 @@ export function writeStatement(reading: Reading, frame: mut<Frame>, id: Statemen
     design();
 }
 
-/** [lld] Enter the exact scope and emit its children in order. Only the root may transfer an uninterrupted ordered suffix to native finalizers. Open those intervals at Enter before the first child or at the supplied completion of a direct child and close them around fallthrough as well as early exits. Follow fallthrough.left when the scope is exited, otherwise its completed edge. A missing edge has no continuation. When Event.resumesWaiting is true the native finally resumes its pending departure. Apply changes and the indicated cleanup once without reissuing the waiting return or raise. Only a normal root exit completes a suspended step implicitly. On a native void or constructor fallthrough run the selected cleanup and let Mojo return implicitly. The out receiver is already the constructed result. */
+/** [lld] Enter the exact scope and emit its children in order. Only the root may transfer an uninterrupted ordered suffix to native finalizers. Open those intervals at Enter before the first child or at the supplied completion of a direct child and close them around fallthrough as well as early exits. Follow fallthrough.left when the scope is exited, otherwise its completed edge. A missing edge has no continuation. When Event.resumesWaiting is true the native finally resumes its pending departure. Apply changes and the indicated cleanup once without reissuing the waiting return or raise. Only a normal root exit completes a suspended step implicitly. On a native void or constructor fallthrough run the selected cleanup and let Mojo return implicitly. The out receiver is already the constructed result. An unchanged native finalizer completion has no extra work. Its explicit suspended counterpart restores its waiting transfer outside the native suite. */
 function writeSequence(reading: Reading, frame: mut<Frame>, id: StatementRef, node: Sequence): void {
     design();
 }
@@ -86,7 +89,7 @@ function writeChoose(reading: Reading, frame: mut<Frame>, id: StatementRef, node
     design();
 }
 
-/** [lld] Place the initializer, test before or after the body, and step at the supplied edges. A continue reaches the specified destination through cleanup. Open one boundary around the native loop itself, after initialization. Finish it before onBreak. The same applies after the source of a traversal is prepared. A resumed do or stepped for is already inside its first native iteration. Set the first flag from the entry test and include frame-resident initialization in the preceding segment. Leave a lexical declaration in the scope of its loop. No initialization, test or increment of a retained counter repeats on resume. */
+/** [lld] Place the initializer, test before or after the body, and step at the supplied edges. A continue reaches the specified destination through cleanup. Open one boundary around the native loop itself, after initialization. Finish it before onBreak. The same applies after the source of a traversal is prepared. A resumed do or stepped for is already inside its first native iteration. Set the first flag from the entry test and include frame-resident initialization in the preceding segment. Leave a lexical declaration in the scope of its loop. No initialization, test or increment of a retained counter repeats on resume. A resumed protected child skips the step and test prefix. A fresh iteration still takes the checked continue path. */
 function writeLoop(reading: Reading, frame: mut<Frame>, id: StatementRef, node: Loop<Use>): void {
     design();
 }
@@ -106,7 +109,7 @@ function returnSlot(reading: Reading, frame: mut<Frame>, id: StatementRef, body:
     design();
 }
 
-/** [lld] Protect the body with its actual reachable handler, including entry on a failed end. Omit unreachable catches and finalizers. With neither suite reachable, emit the body and the after event directly. Limit returnSlot to the protected body itself. Restore the enclosing destination before the finalizer and return the saved scalar only after the native try. Emit one source finalizer for all waiting transfers and preserve a locally caught error. Suspend without running the source finalizer. When a guarded finalizer has a single outcome row and neither normal completion nor a leaving edge, the step has no continuation through that block. Give Mojo unreached() after the protected statement. This spells the impossible native fallthrough from the suspension guard and never supplies a successful result. For a multi-statement suite ending in a scalar return, place a single-pass loop inside try. A selected return assigns its local and exits the loop. Use openLoop and finishLoop so an enclosing labelled jump still goes to its original destination. On success forward the saved result to the enclosing slot if present. A throwing or overriding finalizer bypasses forwarding. A sole return needs no loop. */
+/** [lld] Protect the body with its actual reachable handler, including entry on a failed end. Omit unreachable catches and finalizers. With neither suite reachable, emit the body and the after event directly. Limit returnSlot to the protected body itself. Restore the enclosing destination before the finalizer and return the saved scalar only after the native try. Emit one source finalizer for all waiting transfers and preserve a locally caught error. Suspend without running the source finalizer. When a guarded finalizer has a single outcome row and neither normal completion nor a leaving edge, the step has no continuation through that block. Give Mojo unreached() after the protected statement. This spells the impossible native fallthrough from the suspension guard and never supplies a successful result. For a multi-statement suite ending in a scalar return, place a single-pass loop inside try. A selected return assigns its local and exits the loop. Use openLoop and finishLoop so an enclosing labelled jump still goes to its original destination. On success forward the saved result to the enclosing slot if present. A throwing or overriding finalizer bypasses forwarding. A sole return needs no loop. Use native protection for ordinary execution. For suspended execution let each suite accept its own generated labels. Never run a handler prefix or consume a second delivery on the way to a finalizer. */
 function writeProtected(reading: Reading, frame: mut<Frame>, id: StatementRef, node: Protected): void {
     design();
 }
@@ -138,5 +141,18 @@ function writeCloseBody(reading: Reading, frame: mut<Frame>, id: StatementRef, n
 
 /** [lld] Evaluate and offer once. Keep the owner until acceptance. Use the delegated request when present and the paused close on rejection. */
 function writeOffer(reading: Reading, frame: mut<Frame>, id: StatementRef, node: Offer<Use, Suspension>): void {
+    design();
+}
+
+/** [lld] Render one protected step. Use a native finally when the finalizer cannot pause. A pausing finalizer runs after a one-shot boundary and resumes by its own label without re-entering the protected code. */
+function protectedStep(reading: Reading, frame: mut<Frame>, id: StatementRef, node: Protected): void {
+    design();
+}
+/** [lld] Render the protected code and catch exactly once. If the catch can pause, use a shared handler block reached by a native exception or by its own labels. Retain a named failure in its selected home. */
+function caughtStep(reading: Reading, frame: mut<Frame>, body: StatementRef, choice: Handler | null): Block {
+    design();
+}
+/** [lld] Write the finalizer under each selected entry context. Native labels identify the suspended arm. Restore unchanged waiting transfers only on successful completion. */
+function finalStep(reading: Reading, frame: mut<Frame>, id: StatementRef, selector: ExpressionId): Block {
     design();
 }

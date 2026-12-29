@@ -3,14 +3,14 @@
  * Excludes: Replaying guard changes or pending work on arrival.
  */
 
+import type { Outcome, Departure, Pending, Arrival } from "@program/targets/control/events";
+import type { Point, StatementRef } from "@core/bodies/structure";
+import type { Handler } from "../../tree/statement.js";
 import type { LoopBoundary, Frame } from "../frame/frame.js";
 import type { uint32, mut } from "@platform/core";
-import type { EntryKey, Departure, Pending, Arrival, Outcome } from "@program/targets/control/events";
 import type { Installation } from "../statements/stores.js";
 import type { Reading } from "../frame/source.js";
 import { design } from "../../../design.js";
-import type { Point, StatementRef } from "@core/bodies/structure";
-import type { Handler } from "../../tree/statement.js";
 import type { ExpressionId } from "../frame/expression.js";
 
 /** [lld] Save the pending payload and destination. Pass the full departure to enterCleanup before applying any changes. Keep the enclosing context across a caught failure. */
@@ -24,7 +24,7 @@ export function depart(
     design();
 }
 
-/** [lld] Deliver the surviving transfer to its named continuation, handler, finalizer or Finish. For ReturnResult arriving at FinalizeAt with a pendingReturn destination, assign the surviving scalar there instead of emitting an early native return. An installation already executed cannot recur here. Use the same native forwarding operation after a nested protected suite. */
+/** [lld] Deliver the surviving transfer to its named continuation, handler, finalizer or Finish. For ReturnResult arriving at FinalizeAt with a pendingReturn destination, assign the surviving scalar there instead of emitting an early native return. An installation already executed cannot recur here. Use the same native forwarding operation after a nested protected suite. Give a matching FinalizeAt to preserve before performing the eventual return, raise or loop jump. */
 export function arrive(
     reading: Reading,
     frame: mut<Frame>,
@@ -35,7 +35,7 @@ export function arrive(
     design();
 }
 
-/** [lld] Read Entry.failure directly. PassOn needs no native handler. The enclosing native try owns Handler when no entry changes intervene. EnterCleanup owns the precise first entry. Ordinary completions have no local work along a chain of empty entries or an ordered root already delegated to the native scope or active frame driver. For EnterCleanup start at its selected entry and require the same empty or delegated chain through arrival. Exclude changes, sampling and installation. Return a borrowed result in the holding required by its declared output mode. */
+/** [lld] Delegate PassOn and native handlers directly. For other transfers use Cleanup.first on the selected key. Only arrival or a terminal ordered end already covered by the enclosing native protection needs no local instructions. An explicit finalizer route must receive its context even on an otherwise empty transfer. */
 export function passThrough(reading: Reading, frame: Frame, departure: Departure): boolean {
     design();
 }
@@ -78,11 +78,6 @@ export function callResult(
 
 /** [lld] Emit the supplied bound or fault policy at its event. For a MeasuredLength, use the evaluated base once at length.at. Save its count into length.binding and supply that same length to the host or device. A Proven bound needs no measurement. */
 export function checkAt(reading: Reading, frame: mut<Frame>, point: Point, base: ExpressionId): ExpressionId | null {
-    design();
-}
-
-/** [lld] Follow an Entry.success chain through arrival. NoWork with no installation, changes or samples is transparent even when shared uses a separate empty terminal key. OrderedStart is transparent only for the root whose native protection is already in effect. Use the same criterion on redirected failures and normal residuals. */
-export function directEntries(reading: Reading, frame: Frame, first: EntryKey): boolean {
     design();
 }
 

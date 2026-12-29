@@ -3,6 +3,7 @@
  * Excludes: Determining liveness, invasively modifying the plan or rebuilding entry chains.
  */
 
+import type { Point, BindingRef } from "@core/bodies/structure";
 import type { Installation } from "../statements/stores.js";
 import type { Reading } from "../frame/source.js";
 import { design } from "../../../design.js";
@@ -12,14 +13,13 @@ import type { Departure, EntryKey } from "@program/targets/control/events";
 import type { SelectedBody } from "@program/targets/control/bodies";
 import type { Cleanup, Region } from "@program/targets/control/cleanup";
 import type { List } from "@platform/list";
-import type { BindingRef } from "@core/bodies/structure";
 
 /** [lld] Use body.cleanup(retained) once after choosing storage. Keep distinct replacement plans even in a scope with a null region. */
 export function projectCleanup(body: SelectedBody, retained: List<BindingRef>): Cleanup {
     design();
 }
 
-/** [lld] Allocate each projected flag once per activation. Use initial values at routine entry, including regions with no sequence. A suspended routine keeps the bits in its frame across calls to step. */
+/** [lld] Allocate each projected flag once per activation. Use initial values at routine entry, including regions with no sequence. A suspended routine keeps the bits in its frame across calls to step. Declare local sequence flags without a premature write. A null Region.enter means routine initialization. */
 export function initializeFlags(reading: Reading, frame: mut<Frame>, suspended: boolean): void {
     design();
 }
@@ -39,7 +39,7 @@ export function enterCleanup(
     design();
 }
 
-/** [lld] Push one snapshot per Entry.sample in order before changes. Pop exactly this entry’s snapshots before proceeding to success. Emit one entry join for its named start. Follow NoWork, the selected ordered suffix or a general step, then success or onFailure. */
+/** [lld] Push one snapshot per Entry.sample in order before changes. Pop exactly this entry’s snapshots before proceeding to success. Emit one entry join for its named start. Follow NoWork, the selected ordered suffix or a general step, then success or onFailure. Use Cleanup.first once for an external key. Drive only effective Entry.success keys until arrival. */
 export function entryBlock(
     reading: Reading,
     frame: mut<Frame>,
@@ -49,7 +49,7 @@ export function entryBlock(
     design();
 }
 
-/** [lld] Reset the existing native flags from Region.initial on each fresh sequence entry. A resumed continuation skips this prefix. */
-export function enterScope(frame: mut<Frame>, region: Region | null): void {
+/** [lld] Match Region.enter to Sequence.enter with samePoint. Initialize routine flags once and reset named flags only at their own fresh entry. Return whether a prefix was written. */
+export function enterScope(frame: mut<Frame>, region: Region | null, point: Point): boolean {
     design();
 }

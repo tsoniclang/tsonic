@@ -19,7 +19,7 @@ export function closePaused(reading: Reading, frame: mut<Frame>, wait: Suspensio
     design();
 }
 
-/** [lld] Permit driver-only close if the selected closed route is precisely the outstanding whole child with a propagating failure and any driver-owned root suffix. Require Closing with no payload, samples, changes, installs, local handlers or other work. Otherwise reenter the selected close path in step. */
+/** [lld] Permit driver-only close if the selected closed route is precisely the outstanding whole child with a propagating failure and any driver-owned root suffix. Require Closing with no payload, samples, changes, installs, local handlers or other work. Otherwise reenter the selected close path in step. Read Cleanup.first and effective successors only. */
 export function driverClose(reading: Reading, frame: Frame, wait: Suspension, active: Resumption): boolean {
     design();
 }

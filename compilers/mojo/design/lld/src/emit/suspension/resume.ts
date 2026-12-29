@@ -3,6 +3,7 @@
  * Excludes: Discovering a wait by tracing calls or recursively resuming parents.
  */
 
+import type { Block } from "../../tree/block.js";
 import type { borrow, mut } from "@platform/core";
 import type { Reading } from "../frame/source.js";
 import { design } from "../../../design.js";
@@ -62,7 +63,7 @@ export function atEntry(frame: mut<Frame>): ExpressionId {
     design();
 }
 
-/** [lld] Require the selected resumption for this context. Its outstanding identity tells the wait writer which task home the driver owns. */
+/** [lld] Require the selected resumption for this context. Its outstanding identity tells the wait writer which task home the driver owns. Resolve the context at wait.point. Use the corresponding shared context at resume and close. */
 export function activeCase(frame: Frame, wait: Suspension): borrow<Resumption, wait> {
     design();
 }
@@ -74,5 +75,14 @@ export function eagerAnswer(frame: mut<Frame>, result: ExpressionId | null, fail
 
 /** [lld] Transfer the producer into Head.inner with asks. Use waits and the selected resume state only on a pending request. Reenter for cancellation before taking an answer. Return arrived for the caller to distinguish item, exhaustion and failure. Never read a task result or invent a delivered type for a request. */
 export function awaitItem(reading: Reading, frame: mut<Frame>, wait: Suspension, sequence: ExpressionId): ExpressionId {
+    design();
+}
+
+/** [lld] Test a nonempty interval of native labels allocated while writing one child. An interval never includes zero. */
+export function returning(frame: mut<Frame>, before: uint32, after: uint32): ExpressionId {
+    design();
+}
+/** [lld] Permit entry on normal execution or a label owned by the child. Seal preceding statements before the child and preserve this guard across subsequent suspensions. */
+export function childBlock(frame: mut<Frame>, before: uint32, body: Block): void {
     design();
 }

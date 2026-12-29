@@ -1,9 +1,14 @@
+/** [lld]
+ * Owns: Closed native sum fields and their read views.
+ * Excludes: Selecting source alternatives or rechecking membership tests.
+ */
+
 import { design } from "../../../design.js";
 import type { Id } from "@base/identity/id";
-import { type mut } from "@platform/core";
+import type { mut } from "@platform/core";
 import type { TypeId } from "@types/rows/type-rows";
 import type { Type } from "../../tree/type.js";
-import { type ExpressionId } from "../frame/expression.js";
+import type { ExpressionId } from "../frame/expression.js";
 import type { Link } from "../frame/link.js";
 
 export function fieldChoice(link: Link, type: TypeId): boolean {
@@ -50,5 +55,10 @@ export function insertField(
     arm: TypeId,
     item: ExpressionId,
 ): ExpressionId {
+    design();
+}
+
+/** [lld] Repack a field read into another field read. Preserve the dynamic tag, forward matching typed optional fields by identity in destination order and supply None for additional arms. Never unwrap a possibly inactive field. */
+export function readFields(link: mut<Link>, from: TypeId, to: TypeId, value: ExpressionId): ExpressionId {
     design();
 }

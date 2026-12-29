@@ -3,19 +3,25 @@
  * Excludes: Selecting a continuation from the presence of an exception.
  */
 
+import type { FinalizeAt, Pending } from "@program/targets/control/events";
+import type { Point } from "@core/bodies/structure";
 import type { Reading } from "../frame/source.js";
 import { design } from "../../../design.js";
 import type { mut } from "@platform/core";
 import type { Frame } from "../frame/frame.js";
 import type { ExpressionId } from "../frame/expression.js";
-import type { Pending, Context, Arrival } from "@program/targets/control/events";
 
-/** [lld] Keep the typed value and only a necessary distinguishing tag across a source finalizer. */
-export function preserve(frame: mut<Frame>, pending: Pending, context: Context): void {
+/** [lld] For the matching FinalizeAt, retain the indicated payload in its typed home, set the exact entry selector, and exit the one-shot protection. Return false for native finalizers. */
+export function preserve(
+    reading: Reading,
+    frame: mut<Frame>,
+    arrival: FinalizeAt,
+    pending: Pending,
+    failure: ExpressionId | null,
+): boolean {
     design();
 }
-
-/** [lld] Resume the indicated transfer after normal completion. A replacement follows its separate payload end. */
-export function restore(reading: Reading, frame: mut<Frame>, arrival: Arrival, context: Context): void {
+/** [lld] At normal finalizer completion read the innermost waiting transfer and first resume destination in the shared entry row. An overriding exit never reaches this instruction. */
+export function restore(reading: Reading, frame: mut<Frame>, enter: Point, index: uint32): void {
     design();
 }

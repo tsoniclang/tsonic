@@ -3,9 +3,9 @@
  * Excludes: Shared semantics, matching proof steps or carrying a second executable representation.
  */
 
+import type { Event, Guard } from "@program/targets/control/events";
 import type { StatementRef, ScopeRef, BindingRef, Point } from "@core/bodies/structure";
 import { createList, type List } from "@platform/list";
-import type { Guard } from "@program/targets/control/events";
 import type { Uint32Vector } from "@base/identity/uint32-vector";
 import { design } from "../../../design.js";
 import type { borrow, mut, owned, uint32, ImplicitlyCopyable } from "@platform/core";
@@ -41,7 +41,21 @@ export class Frame {
     readonly storage: List<Home>;
 
     /** [lld] Selected waiting and closing context for this native arm. */
-    context: uint32;
+    context: ActiveRow | null;
+    /** [lld] Current suspended finalizer destination, distinct from the context inside its suite. */
+    route: FinalRoute | null;
+    /** [lld] Use Event.index against the named entry row for a different phase. Keep exact indices local to the published event. */
+    contextAt(this: Frame, event: Event): uint32 {
+        design();
+    }
+    /** [lld] Count native resume labels allocated so far, for routing into a child without inspecting the source a second time. */
+    mark(this: Frame): uint32 {
+        design();
+    }
+    /** [lld] End a region that already tests all its own entry labels. Start the next segment at the following instruction. */
+    seal(this: mut<Frame>): void {
+        design();
+    }
     /** [lld] Begin an empty root block and reserve names for shared cleanup and resume joins. */
     constructor(link: mut<Link>, body: SelectedBody, storage: owned<List<Home>>) {
         design();
@@ -203,6 +217,24 @@ export class ReturnSlot implements ImplicitlyCopyable {
     readonly value: ExpressionId;
     readonly boundary: StatementRef | null;
     constructor(value: ExpressionId, boundary: StatementRef | null) {
+        design();
+    }
+}
+
+/** [lld] A shared event and the exact outcome selected there. */
+export class ActiveRow implements ImplicitlyCopyable {
+    readonly point: Point;
+    readonly index: uint32;
+    constructor(point: Point, index: uint32) {
+        design();
+    }
+}
+/** [lld] Typed landing pad for the protected body of a suspending finalizer. */
+export class FinalRoute implements ImplicitlyCopyable {
+    readonly target: StatementRef;
+    readonly boundary: StatementRef;
+    readonly selector: ExpressionId;
+    constructor(target: StatementRef, boundary: StatementRef, selector: ExpressionId) {
         design();
     }
 }
