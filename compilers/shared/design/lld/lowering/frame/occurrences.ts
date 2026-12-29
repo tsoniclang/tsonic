@@ -53,6 +53,24 @@ export class Occurrences {
     }
 
     /** [lld]
+     * Close the statement at its non-returning operand. Evaluate the sole
+     * child directly or retain earlier operands in a Prefix ending at that
+     * child. Never invent a succeeding assignment, split or handoff.
+     */
+    interrupted(this: mut<Occurrences>, builder: mut<Builder>, origin: Origin, neverType: TypeId): void {
+        design();
+    }
+
+    /** [lld]
+     * Finish an open expression at its last evaluated child. When there
+     * are prior inputs, preserve them in a Prefix, in evaluation order.
+     * None is a successful handoff to the interrupted operation.
+     */
+    stopExpression(this: mut<Occurrences>, builder: mut<Builder>, mode: PassingMode): void {
+        design();
+    }
+
+    /** [lld]
      * Read the decision reserved on the next completed test before consuming it.
      * Preserve that point through both arms. Reject a child without a decision.
      */

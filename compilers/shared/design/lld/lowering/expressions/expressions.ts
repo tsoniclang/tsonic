@@ -2,6 +2,8 @@
  * Owns: Explicit expression stack, ordered inputs and suspended arms
  * Excludes: Statement nesting
  *
+ * A non-returning index ends the path at its reached operands. Keep
+ * the base and the index in order without a fictitious bounds check.
  * Preserve the exact constant of a switch equality when lowering the
  * comparison of its retained subject. Retain the predicate as well.
  * For a coalescing choice with a projected result, save the left operand,

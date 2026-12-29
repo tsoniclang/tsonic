@@ -395,7 +395,7 @@ function construct(view: Observations, value: Construct<Child>): Construct<Use> 
         } else if (is<AppendRange<Child>>(item)) {
             appendRow<ConstructionPart<Use>>(
                 parts,
-                new AppendRange<Use>(view.use(item.source), item.remaining, view.point(item.install)),
+                new AppendRange<Use>(view.use(item.source), item.remaining, view.point(item.install), item.whole),
             );
         } else {
             let fields = createList<Initializer<Use>>();
