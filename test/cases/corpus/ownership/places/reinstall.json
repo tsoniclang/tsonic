@@ -3,6 +3,10 @@
     {
       "rule": "move assignment reinstalls and the next plain assignment replaces",
       "cases": [
+        {
+          "name": "self-move-reinstalls-before-write", "library": true, "boundary": true, "accepted": ["run"],
+          "calls": [{"call": "run", "with": [], "gives": [3, 1, 4, 2], "evaluation": "CONST03"}]
+        },
         { "name": "move-assignment-reinstalls-next-plain", "accepted": true }
       ]
     },

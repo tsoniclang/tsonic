@@ -7,13 +7,18 @@ import {
     numericTerm, typeName,
 } from "../owners/client.mjs";
 
-const dim = "class Dim<N extends comptime<uint32>> implements ImplicitlyCopyable{}";
+const dim = "class Dim<N extends comptime<uint32>> implements Copy{}";
 const chainFor = (value: string) => "type Outer=Inner;type Inner=Dim<size>;const size:" + value + ";" + dim;
 const chain = chainFor("uint32=4");
 const negative = chainFor("int32=-1");
 
+const imports = `
+    import { Copy, Clone } from "lang:capabilities";
+    import { comptime } from "lang:comptime";
+    import { drop } from "lang:classes";`;
+
 function prepare(text = chain) {
-    const state = resolved(text);
+    const state = resolved(text + imports);
     const { bindings, headers, reports } = state;
     assert.equal(reports.errorCount(), 0, text);
     const key = (position: number) => {
@@ -38,7 +43,7 @@ function prepare(text = chain) {
 }
 
 test("only delayed body inputs keep annotation work after publication", () => {
-    const box = "class Box<T extends Copyable> { x: T; }";
+    const box = "class Box<T extends Clone> { x: T; }";
     for (const delayed of [false, true]) {
         const length = delayed ? "n" : "4";
         const uses = "type B = Box<int32>; type D = Dim<4>;";
@@ -189,7 +194,7 @@ test("a delayed binder domain finishes independently of its declaration", () => 
 });
 
 test("failed admission while answering a request cannot produce an empty success", () => {
-    const { bindings, headers, reports } = resolved(negative, 0);
+    const { bindings, headers, reports } = resolved(negative + imports, 0);
     const key = headers.dependency(bindings.declarationAt(1));
     assert.ok(key);
     const pending = headers.state(key).pending();

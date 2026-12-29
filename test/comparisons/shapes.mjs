@@ -3,6 +3,8 @@ import { limits } from "../cases/read.mjs";
 // Programs of any size. Each one grows in one dimension. The first number is the size that takes some milliseconds.
 const rows = (n, text) => Array.from({ length: n }, (_, i) => text(i)).join("\n");
 const point = "class Point { x: int32; y: int32; constructor(x: int32, y: int32) { this.x = x; this.y = y; } }\n";
+const hooks = 'import { drop } from "lang:classes";\n';
+const constants = 'import { comptime } from "lang:comptime";\n';
 const owner = "class Log { n: int32; constructor() { this.n = 0; } }\n"
     + "class Mark { log: mut<Log, log>; constructor(log: mut<Log>) { this.log = log; } @drop end(this: mut<Mark>): void { this.log.n += 1; } }\n";
 const body = (inputs, text) => "export function f(" + inputs + "): int32 {\n" + text + "\nreturn 0;\n}\n";
@@ -26,8 +28,8 @@ export const shapes = new Map(Object.entries({
     loans: [2000, n => point + "function bump(x: mut<int32>, y: int32): void { x += y; }\n" + body("a: int32", "let p = new Point(a, 1);\n" + rows(n, () => "bump(p.x, p.y);"))],
     held: [500, n => point + body("a: int32", rows(n, i => `let p${i} = new Point(a, ${i});\nlet m${i}: mut<int32> = p${i}.x;`) + "\n" + rows(n, i => `m${i} = ${i};`))],
     owners: [800, n => point + "function take(p: owned<Point>): int32 { return p.x; }\n" + body("a: int32", "let s = a;\n" + rows(n, i => `const p${i} = new Point(a, ${i}); s += take(move(p${i}));`))],
-    releases: [400, n => owner + "function work(log: mut<Log>, a: int32): int32 {\n" + rows(n, i => `{ const m = new Mark(log); if (a === ${i}) return ${i}; }`) + "\nreturn 0;\n}\nexport function f(a: int32): int32 { let log = new Log(); return work(log, a) + log.n; }"],
-    open: [60, n => "class Hold { a: int32; constructor(a: int32) { this.a = a; } @drop end(this: mut<Hold>): void { this.a = 0; } }\n" + body("a: int32", rows(n, i => `const h${i} = new Hold(a);\nif (a === ${i}) return h${i}.a;`))],
+    releases: [400, n => hooks + owner + "function work(log: mut<Log>, a: int32): int32 {\n" + rows(n, i => `{ const m = new Mark(log); if (a === ${i}) return ${i}; }`) + "\nreturn 0;\n}\nexport function f(a: int32): int32 { let log = new Log(); return work(log, a) + log.n; }"],
+    open: [60, n => hooks + "class Hold { a: int32; constructor(a: int32) { this.a = a; } @drop end(this: mut<Hold>): void { this.a = 0; } }\n" + body("a: int32", rows(n, i => `const h${i} = new Hold(a);\nif (a === ${i}) return h${i}.a;`))],
     live: [300, n => body("a: int32", rows(n, i => `let v${i} = a + ${i};`) + "\nlet s = a;\n" + rows(n, i => `if (s > ${i}) s += 1;`) + "\n" + rows(n, i => `s += v${i};`))],
     facts: [200, n => "function read(a: int32): int32 | null { return a > 0 ? a : null; }\n" + body("a: int32", "let s = a;\n"
         + rows(n, i => `let v${i} = read(a);\nif (v${i} === null) return ${i};`) + "\n" + rows(n, i => `if (s > ${i}) s += v${i};`))],
@@ -37,8 +39,8 @@ export const shapes = new Map(Object.entries({
     methods: [500, n => "class Big {\nn: int32;\nconstructor() { this.n = 0; }\n" + rows(n, i => `m${i}(this: mut<Big>, a: int32): int32 { this.n += a; return ${i === 0 ? "a" : `this.m${i - 1}(a)`}; }`)
         + `\n}\nexport function f(a: int32): int32 { let b = new Big(); return b.m${n - 1}(a); }`],
     handlers: [500, n => body("a: int32", "let s = a;\n" + rows(n, i => `try { s = ${i} / s; } catch { s = ${i}; } finally { s += 1; }`))],
-    constants: [500, n => "function twice(n: int32): int32 { return n * 2; }\n" + rows(n, i => `const c${i}: int32 = comptime(twice(${i}));`) + "\nexport function f(): int32 { return c0" + rows(n - 1, i => ` + c${i + 1}`) + "; }"],
-    evaluation: [2000, n => `function count(n: int32): int32 { let s = 0; for (let i = 0; i < n; i += 1) s += i % 7; return s; }\nconst c: int32 = comptime(count(${n}));\nexport function f(): int32 { return c; }`],
+    constants: [500, n => constants + "function twice(n: int32): int32 { return n * 2; }\n" + rows(n, i => `const c${i}: int32 = comptime(twice(${i}));`) + "\nexport function f(): int32 { return c0" + rows(n - 1, i => ` + c${i + 1}`) + "; }"],
+    evaluation: [2000, n => constants + `function count(n: int32): int32 { let s = 0; for (let i = 0; i < n; i += 1) s += i % 7; return s; }\nconst c: int32 = comptime(count(${n}));\nexport function f(): int32 { return c; }`],
     elements: [4000, n => `export function f(i: uint32): int32 { const a: int32[${n}] = [` + Array.from({ length: n }, (_, i) => i).join(", ") + "]; return a[i]; }"],
     text: [500000, n => 'export function f(): string { return "' + "text \\n".repeat(n / 5) + '"; }'],
     findings: [1000, n => rows(n, i => `export function f${i}(a: int32): int32 { return a > ${i}; }`)],

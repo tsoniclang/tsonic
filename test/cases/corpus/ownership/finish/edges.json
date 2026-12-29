@@ -129,6 +129,10 @@
       "rule": "a finalizer that leaves gives up the value that a return has taken",
       "cases": [
         {
+          "name": "finalizer-displaces-result", "library": true, "boundary": true, "accepted": ["run"],
+          "calls": [{"call": "run", "with": [true], "gives": [1, 2], "evaluation": "CONST03"}, {"call": "run", "with": [false], "gives": [3, 1], "evaluation": "CONST03"}]
+        },
+        {
           "name": "finalizer-gives-up-result-1", "library": true,
           "refused": [{ "code": "FINISH02", "at": "break;", "start": 218, "end": 224, "related": [{ "at": "return move(c);", "start": 183, "end": 198 }] }]
         },

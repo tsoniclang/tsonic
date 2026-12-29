@@ -17,7 +17,7 @@ test("layout uses only physically stored slots and reports the exact expanding e
     assert.equal(issue?.related[0]?.start, bad.indexOf("Bad<T>"));
     const valid = start + "class Valid<T> {item:Pair<Valid<T>,Wrap<Wrap<T>>>;}";
     assert.equal(resolved(valid).reports.errorCount(), 0);
-    assert.equal(resolved(start + "@reference class Link<T> {item:Wrap<Link<T>>;}").reports.errorCount(), 0);
+    assert.equal(resolved(start + 'import { reference } from "lang:classes"; @reference class Link<T> {item:Wrap<Link<T>>;}').reports.errorCount(), 0);
 });
 
 test("class member and parameter namespaces are bound before any declaration requests a body", () => {
@@ -45,7 +45,8 @@ test("class member and parameter namespaces are bound before any declaration req
 
 test("every storage work cut is sticky and separate from alias or signature admission", () => {
     const text = "class Inner<T>{value:T;} class Outer {x:Inner<boolean | string>;}";
-    const size = resolved(text).syntax.count();
+    // Only the input file is charged, up to the first language module.
+    const size = resolved(text).syntax.file(1).root().position;
     const run = (work: number) => {
         const limits = { modules: 1, bytes: text.length, nodes: size, diagnostics: 0, depth: 20, work };
         const { closure, syntax, reports } = discovered(projectOf(root(), [entry(text)], limits));

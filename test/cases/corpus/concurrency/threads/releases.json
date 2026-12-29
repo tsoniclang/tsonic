@@ -4,6 +4,10 @@
       "rule": "Operations of a list and a map that release elements run the hooks of these",
       "cases": [
         {
+          "name": "list-release-in-method", "library": true, "boundary": true, "accepted": ["run"],
+          "calls": [{"call": "run", "with": [], "gives": [4, 5], "evaluation": "CONST03"}]
+        },
+        {
           "name": "cleared-list", "modules": [{ "instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts" }],
           "maps": [["app", "native", ["sys", "native"]]],
           "libraries": [{ "instance": "sys", "module": "native", "native": "Native", "content": "1", "items": [{ "id": "tied", "name": "tied", "text": "export declare function tied(): void;", "facts": { "fails": false, "thread": "program", "requires": "nothing", "inputs": [] } }] }],

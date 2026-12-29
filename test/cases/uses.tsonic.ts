@@ -3,7 +3,7 @@
 import { Id } from "../../src/base/identity/id.js";
 import type { BodyRows } from "../../src/core/bodies/body.js";
 import { bodyOfTarget, Call, externalOfTarget, SlotTarget } from "../../src/core/operations/call.js";
-import { Arithmetic, Bound, Compare, Convert, Find, Not, Test, Unary } from "../../src/core/operations/compute.js";
+import { Arithmetic, Bound, Compare, Convert, Not, Test, Unary } from "../../src/core/operations/compute.js";
 import { Choose } from "../../src/core/operations/control.js";
 import { ClosureKey, InstanceKey } from "../../src/core/storage/key.js";
 import type { Operation } from "../../src/core/operations/operation.js";
@@ -115,9 +115,6 @@ function visit(uses: mut<List<Use>>, program: Program, rows: BodyRows, op: Opera
     } else if (is<Bound>(op)) {
         operand(uses, program, rows, op.index);
         operand(uses, program, rows, op.length);
-    } else if (is<Find>(op)) {
-        place(uses, program, rows, op.map);
-        operand(uses, program, rows, op.key);
     }
 }
 

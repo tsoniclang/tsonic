@@ -235,7 +235,7 @@ test("an unchanged input supplies its field through widening while an explicit c
     const prefix = "type Field = { text: string }; " +
         "function measure(text: string | null): uint32 { return text === null || text === \"\" ? 0 : 1; } ";
     for (const [type, field, expected] of [["Field", "field.text", true], ["mut<Field>", "field.text", true],
-        ["Field", "copy(field.text)", false]]) {
+        ["Field", "field.text.clone()", false]]) {
         const source = prefix + "export function run(field: " + type + "): uint32 { return measure(" + field + "); }";
         assert.equal(trace(source, (await client).widenedField), expected, source);
     }
@@ -263,7 +263,7 @@ test("reading a sibling preserves an incoming field, while a later change requir
                 return measure(x.source, x.at);
             }`;
             assert.equal(trace(source, observe), true, source);
-            assert.equal(trace(source.replace("x.source,", "copy(x.source),"), observe), false, source);
+            assert.equal(trace(source.replace("x.source,", "x.source.clone(),"), observe), false, source);
         }
     }
     const change = measure + `type View = { source: string, at: uint32 };
@@ -284,7 +284,7 @@ test("an incoming element uses the saved index and requires a stable list throug
             return read(xs[index(j)], shift(j));
         }`;
     assert.equal(trace(source, observe), true);
-    assert.equal(trace(source.replace("xs[index(j)]", "copy(xs[index(j)])"), observe), false);
+    assert.equal(trace(source.replace("xs[index(j)]", "xs[index(j)].clone()"), observe), false);
     const changed = source.replace("xs: string[]", "xs: mut<string[]>").replace("shift(j)", "grow(xs)");
     assert.equal(trace("function grow(xs: mut<string[]>): uint32 { xs.push(\"next\"); return xs.len(); } " + changed, observe), false);
 });
@@ -295,7 +295,7 @@ test("a checked payload supplies a read until the union can change", async () =>
     const types = `class A implements Copy { readonly name: string; constructor(s: string) { this.name = s; } }
         class B implements Copy { readonly tag: int32; constructor(n: int32) { this.tag = n; } }
         function equal(a: A, b: A): boolean { return a.name === b.name; } `;
-    for (const [arg, expected] of [["x", true], ["copy(x)", false]]) {
+    for (const [arg, expected] of [["x", true], ["x.clone()", false]]) {
         const source = types + `export function run(a: A, x: A | B): boolean {
             if (is<A>(x)) return equal(a, ` + arg + `);
             return false;
@@ -323,7 +323,7 @@ test("borrowing the receiver for a second argument leaves a read of its field in
         export function run(x: Reader): uint32 { return unit(x.source, x.index()); }`;
     const observe = program => readsOriginalArgument(program, 0);
     assert.equal(trace(source, observe), true);
-    assert.equal(trace(source.replace("x.source,", "copy(x.source),"), observe), false);
+    assert.equal(trace(source.replace("x.source,", "x.source.clone(),"), observe), false);
     assert.equal(trace(source.replace("x: Reader", "x: mut<Reader>").replace("x.index()", "x.reset()"), observe), false);
 });
 

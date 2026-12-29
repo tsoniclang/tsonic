@@ -1,3 +1,7 @@
+import { Rc } from "common:rc";
+import { Map } from "common:collections";
+import { byteCount, compare, find, join, slice } from "common:text";
+
 interface Change { next(n: int32): int32; }
 
 class Mix implements Change {
@@ -37,7 +41,7 @@ export function captures(count: int32, seed: int32): int32 {
 export function joined(count: int32, name: string): uint32 {
     let parts: string[] = [];
     for (let i: int32 = 0; i < count; i += 1) parts.push(name);
-    return parts.join(", ").byteCount;
+    return parts.join(", ").byteCount();
 }
 
 export function cuts(count: uint32, name: string): uint32 {
@@ -47,7 +51,7 @@ export function cuts(count: uint32, name: string): uint32 {
         const line: borrow<string> = lines[i & 3];
         const start = line.find("{");
         const end = line.find("}");
-        if (start !== null && end !== null) bytes += line.slice(start, end).byteCount;
+        if (start !== null && end !== null) bytes += line.slice(start, end).byteCount();
     }
     return bytes;
 }
@@ -57,7 +61,7 @@ export function largeCut(count: int32, text: string): uint32 {
     for (let i: int32 = 0; i < count; i += 1) {
         const start = text.find("{");
         const end = text.find("}");
-        if (start !== null && end !== null) bytes += text.slice(start, end).byteCount;
+        if (start !== null && end !== null) bytes += text.slice(start, end).byteCount();
     }
     return bytes;
 }
@@ -71,7 +75,7 @@ export function compared(count: uint32, name: string): int32 {
 
 export function spelling(count: int32): uint32 {
     let bytes: uint32 = 0;
-    for (let i: int32 = 0; i < count; i += 1) bytes += `${i}`.byteCount;
+    for (let i: int32 = 0; i < count; i += 1) bytes += `${i}`.byteCount();
     return bytes;
 }
 
@@ -136,22 +140,22 @@ export function caught(count: int32): int32 {
     let sum: int32 = 0;
     for (let i: int32 = 0; i < count; i += 1) {
         try { sum += checked(i); }
-        catch (error) { sum += int32(error.message.byteCount); }
+        catch (error) { sum += int32(error.message.byteCount()); }
     }
     return sum;
 }
 
-function read(item: owned<Shared<int32>>): int32 { return item.value; }
+function read(item: owned<Rc<int32>>): int32 { return item.value; }
 
 export function owners(count: int32, seed: int32): int32 {
-    const items = [new Shared<int32>(seed), new Shared<int32>(seed + 2)];
+    const items = [new Rc<int32>(seed), new Rc<int32>(seed + 2)];
     let sum: int32 = 0;
     for (let i: int32 = 0; i < count; i += 1) sum += read(items[uint32((sum >> 3) & 1)].clone());
     return sum;
 }
 
 export function labelledBreak(count: int32, seed: int32): int32 {
-    const items = [new Shared<int32>(seed), new Shared<int32>(seed + 2)];
+    const items = [new Rc<int32>(seed), new Rc<int32>(seed + 2)];
     let sum: int32 = 0;
     for (let i: int32 = 0; i < count; i += 1) {
         const stop = (i + seed) & 15;

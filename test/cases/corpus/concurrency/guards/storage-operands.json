@@ -4,6 +4,10 @@
       "rule": "operands and members of the library types",
       "cases": [
         {
+          "name": "projected-call-operands", "library": true, "accepted": ["run"],
+          "calls": [{"call": "run", "with": [4], "gives": 11}]
+        },
+        {
           "name": "operands-members-library-types-1",
           "refused": [{ "code": "SUSPEND02", "at": "await missing", "start": 29, "end": 42, "related": [{ "at": "function f(): int32 { return await missi…", "start": 0, "end": 45 }] }, { "code": "BIND04", "at": "missing", "start": 35, "end": 42, "related": [] }]
         },

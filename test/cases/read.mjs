@@ -49,6 +49,10 @@ function* ambientOf({ instance, module, names, text }) {
     }
 }
 
+export function readerModules() {
+    return graphFiles.map(([module, text]) => moduleOf({ instance: "reader", module, text }));
+}
+
 // The complete input of a case.
 export function projectOf(content, read) {
     const modules = content.source === undefined ? content.modules.flatMap(rowsOf).map(row => moduleOf(row, read))
@@ -63,11 +67,11 @@ export declare function later(): Task<void>;`,
     const maps = content.maps?.slice() ?? [];
     if (content.graph !== undefined) {
         if (content.graph !== true) complain(content.name, "graph needs true");
-        for (const [module, text] of graphFiles) {
-            if (modules.some(row => row.instance === "reader" && row.module === module)) {
-                complain(content.name, "duplicate graph module reader/" + module);
+        for (const file of readerModules()) {
+            if (modules.some(row => row.instance === file.instance && row.module === file.module)) {
+                complain(content.name, "duplicate graph module reader/" + file.module);
             }
-            modules.push(moduleOf({ instance: "reader", module, text }));
+            modules.push(file);
         }
         maps.push(["app", "foreign", ["reader", "expose.ts"]]);
     }

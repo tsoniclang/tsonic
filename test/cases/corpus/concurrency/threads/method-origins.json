@@ -29,6 +29,10 @@
       "rule": "of several reasons with equally many calls between, the first one in the source",
       "cases": [
         {
+          "name": "two-method-arguments", "library": true, "boundary": true, "accepted": ["run"],
+          "calls": [{"call": "run", "with": [], "gives": [3, 2, 1], "evaluation": "CONST03"}]
+        },
+        {
           "name": "first-reason-in-the-source",
           "modules": [{"instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts"}],
           "refused": [{"code": "SEND01", "at": "x", "start": 357, "end": 358, "related": [{"at": "tied()", "start": 241, "end": 247}]}]

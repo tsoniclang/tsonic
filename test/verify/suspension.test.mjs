@@ -86,7 +86,7 @@ test("the end of one value between two suspensions leaves the others alive", () 
 
 test("an owner that has lost a part cannot reach a suspension", () => {
     const body = { slots: [input(holder), temporary(resource), temporary(task)], operations: [move(1, [0, 0]), call([1]), call([], 2), wait(2)] };
-    assert.deepEqual(check(body), ["MOVE02 3 t180", "MOVE02 4 t180"]);
+    assert.deepEqual(check(body), [`MOVE02 3 t${holder * 20}`, `MOVE02 4 t${holder * 20}`]);
 });
 
 test("a use after two suspensions gives both, and a join has those of both arms", () => {

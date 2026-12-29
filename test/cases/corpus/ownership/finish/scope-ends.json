@@ -80,6 +80,10 @@
       "rule": "what the loan of a later release needs has ended",
       "cases": [
         {
+          "name": "later-drop-reads-backing", "library": true, "boundary": true, "accepted": ["run"],
+          "calls": [{"call": "run", "with": [], "gives": [8, 7], "evaluation": "CONST03"}]
+        },
+        {
           "name": "needs-something-ended-1", "library": true,
           "refused": [{ "code": "LOAN02", "at": "}", "start": 384, "end": 385, "related": [{ "at": "let r = new R(d);", "start": 330, "end": 347 }] }]
         },
@@ -97,12 +101,20 @@
     {
       "rule": "a return in between ends nothing for the code after it",
       "cases": [
+        {
+          "name": "return-before-later-loan", "library": true, "boundary": true, "accepted": ["run"],
+          "calls": [{"call": "run", "with": [true], "gives": [5], "evaluation": "CONST03"}, {"call": "run", "with": [false], "gives": [1, 6, 5], "evaluation": "CONST03"}]
+        },
         { "name": "return-in-between-1", "library": true, "accepted": true }
       ]
     },
     {
       "rule": "fields that came in two orders are released on each path in reverse",
       "cases": [
+        {
+          "name": "abort-in-both-construction-orders", "library": true, "boundary": true, "accepted": ["run"],
+          "calls": [{"call": "run", "with": [true, true], "gives": [2, 1, 4], "evaluation": "CONST03"}, {"call": "run", "with": [false, true], "gives": [1, 2, 4], "evaluation": "CONST03"}, {"call": "run", "with": [true, false], "gives": [3, 2, 1], "evaluation": "CONST03"}, {"call": "run", "with": [false, false], "gives": [3, 2, 1], "evaluation": "CONST03"}]
+        },
         { "name": "fields-in-two-orders-1", "library": true, "accepted": true }
       ]
     }

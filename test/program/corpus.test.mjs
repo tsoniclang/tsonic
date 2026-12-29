@@ -52,6 +52,7 @@ test("client uses distinguish direct declarations and calls made inside their li
         "    area(): int32 { return 1; }",
         "}",
         "export function first<T>(a: T, b: T): void {}",
+        'import { drop } from "lang:classes";',
     ];
     const main = [
         'import { get as alias, Box, initial } from "./public";',

@@ -1,3 +1,4 @@
+import { addSchema, graphImports } from "../project/graph-schema.mjs";
 import assert from "node:assert/strict";
 import { before, test } from "node:test";
 import { compileClient } from "./build.mjs";
@@ -8,10 +9,11 @@ before(async () => { api = await compileClient("test/program/ownership/loans.tso
 // The modules and the roots in the order in which they stand here.
 function check(modules, roots, depth = 128, work = 100000000) {
     const project = api.createProject(false);
+    addSchema(api, project);
     api.limitSource(project, 20, 1000000, 100000, 100);
     api.limitAnalysis(project, depth, work, 1000);
     api.limitEvaluation(project, 1000000, 128, 1000000);
-    for (const [name, source] of modules) api.addModule(project, "app", name + ".ts", Buffer.from(source));
+    for (const [name, source] of modules) api.addModule(project, "app", name + ".ts", Buffer.from(source + graphImports));
     for (const root of roots) api.addRoot(project, "app", root + ".ts");
     return api.checkSource(project);
 }

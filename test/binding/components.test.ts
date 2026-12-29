@@ -31,9 +31,15 @@ test("all three-unit dependency graphs group exactly the mutually reachable modu
                 order.set(file, group);
             }
         }
-        assert.equal(order.size, keys.length);
+        assert.equal(order.size, keys.length + 1);
+        const defaults = keys.length;
+        assert.equal(syntax.file(defaults).parsed.unit().key().module, "lang:defaults");
+        assert.equal(order.get(defaults), 0);
         for (const [from, source] of order) {
+            if (from === defaults) continue;
+            assert.ok(source > 0);
             for (const [to, target] of order) {
+                if (to === defaults) continue;
                 assert.equal(source === target, reaches(from, to) && reaches(to, from), "cycle " + mask);
                 if (edge(from, to)) assert.ok(target <= source, "order " + mask);
             }

@@ -364,12 +364,12 @@ class Timeline { readonly history: History[]; constructor() { this.history = [ne
 function create(): Timeline { return new Timeline(); }
 export function use(): void { const owner = keep<Timeline>(create); }`;
     const facts = { ...whole, thread: "program", fails: true, reenters: true, types: [{ takes: "any" }],
-        inputs: [{ calls: ["during"], accepts: "passes", keeps: false }] };
+        inputs: [{ calls: ["during"], accepts: "passes", keeps: false, escapes: "result" }] };
     const named = row => [{ name: "keep", id: "hold", facts: row }];
     const quiet = { ...facts, callsThroughResult: "none" };
     compile(entry, { native, named: named(facts), refused: ["LINK10"] });
     compile(entry, { native, named: named(quiet) });
-    compile(entry, { native, named: named({ ...quiet, inputs: [{}] }), refused: ["LINK10"] });
+    compile(entry, { native, named: named({ ...quiet, inputs: [{ escapes: "result" }] }), refused: ["LINK10"] });
     compile(entry, { native, named: named({ ...quiet, runtime: "loop.slot" }), refused: ["ATTR03"] });
     compile(entry, { native, named: named({ ...quiet, callsThroughResult: "later" }), refused: ["ATTR03"] });
 });
@@ -383,7 +383,7 @@ class State${processWide ? "" : " implements ThreadBound"} { readonly index: int
 function make(): State { return new State(); }
 export function run(): int32 { const owner = keep<State>(make); return owner.index; }`;
     const facts = { ...whole, fails: true, reenters: true, types: [{ takes: "any" }],
-        callsThroughResult: "none", inputs: [{ calls: ["during"], accepts: "passes", keeps: false }] };
+        callsThroughResult: "none", inputs: [{ calls: ["during"], accepts: "passes", keeps: false, escapes: "result" }] };
     const named = changes => [{ name: "keep", id: runtime, facts: { ...facts, ...changes } }];
     const program = compile(entry, { native, named: named({}) });
     assert.equal(api.runtimeRole(program, 0), null);

@@ -3,6 +3,10 @@
     {
       "rule": "An async function has its own copy of an input whose declared type is copied implicitly, and can use it after an `await`.",
       "cases": [
+        {
+          "name": "independent-inputs", "library": true, "turn": true, "accepted": ["run"],
+          "calls": [{"call": "run", "with": [], "gives": 12, "evaluation": "CONST03"}]
+        },
         { "name": "in-a-loop", "library": true, "accepted": ["f"] },
         { "name": "method", "library": true, "accepted": [] },
         { "name": "arrow", "library": true, "accepted": ["f"] },

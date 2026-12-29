@@ -11,6 +11,7 @@ test("addition publishes a checked body from source", () => {
 
 test("the producer publishes a loop with an error, suspension and finalizer", () => {
     assert.equal(source(`
+import { drop } from "lang:classes";
 class Ticket {
     n: int32;
     constructor() { this.n = 1; }

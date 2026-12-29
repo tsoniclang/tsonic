@@ -24,6 +24,21 @@ function check(text, { ambient = false, broken = false, missing = false } = {}) 
     assert.equal(result.program !== null, !broken && !missing, details);
 }
 
+test("an unused import or re-export of ast needs no graph", () => {
+    for (const word of ["import", "export"]) {
+        const project = api.createProject(false);
+        api.limitSource(project, 32, 1000000, 100000, 100);
+        api.limitAnalysis(project, 128, 10000000, 1000);
+        api.limitEvaluation(project, 1000000, 128, 8000000);
+        api.addModule(project, "app", "entry.ts", Buffer.from(
+            `${word} { ast as inspect } from "lang:ast"; export function run(): void {}`));
+        api.addRoot(project, "app", "entry.ts");
+        const { program, diagnostics } = api.checkSource(project);
+        assert.deepEqual(diagnostics.map(row => row.code), []);
+        assert.ok(program);
+    }
+});
+
 test("a re-exported graph keeps class declaration identity and argument positions", () => {
     const source = `class Slot<T> {}
         class Other<T> {}

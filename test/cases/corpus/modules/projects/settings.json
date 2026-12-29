@@ -60,6 +60,10 @@
       "rule": "the list is checked in the settings",
       "cases": [
         {
+          "name": "automatic-import-from-settings", "library": true, "ambient": {"app": ["lang:defaults", "lang:comptime"]}, "accepted": ["run"],
+          "calls": [{"call": "run", "with": [4], "gives": 5}]
+        },
+        {
           "name": "missing-module", "library": true,
           "modules": [{ "instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts" }], "maps": [],
           "ambient": { "app": ["g"] },

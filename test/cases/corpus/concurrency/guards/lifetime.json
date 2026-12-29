@@ -3,6 +3,10 @@
     {
       "rule": "what a test says about a payload",
       "cases": [
+        {
+          "name": "tested-payload", "library": true, "accepted": ["run"],
+          "calls": [{"call": "run", "with": [true], "gives": 71}, {"call": "run", "with": [false], "gives": 0}]
+        },
         { "name": "what-test-says-about-payload-2", "accepted": true },
         { "name": "what-test-says-about-payload-3", "accepted": true },
         { "name": "what-test-says-about-payload-4", "accepted": true }

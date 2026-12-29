@@ -3,6 +3,10 @@
     "rule": "a value of a type parameter says what the body can do with it",
     "cases": [
       {
+        "name": "generic-discard", "library": true, "boundary": true, "accepted": ["run"],
+        "calls": [{"call": "run", "with": [], "gives": [7, 8], "evaluation": "CONST03"}]
+      },
+      {
         "name": "dropped", "library": true,
         "accepted": []
       },

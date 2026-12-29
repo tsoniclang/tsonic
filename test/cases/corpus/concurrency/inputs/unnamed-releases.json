@@ -3,6 +3,10 @@
     "rule": "What a thread releases without a name counts too",
     "cases": [
       {
+        "name": "unnamed-aggregate-failure", "library": true, "boundary": true, "accepted": ["run"],
+        "calls": [{"call": "run", "with": [], "gives": [1, 2], "evaluation": "CONST03"}]
+      },
+      {
             "name": "field-of-a-constructor-that-fails",
             "library": true,
             "accepted": true

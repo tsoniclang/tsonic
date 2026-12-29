@@ -2,6 +2,10 @@
   "rules": [{
     "rule": "A call as a statement gives its task to the thread, including a call inside a choice",
     "cases": [
+      {
+        "name": "statement-in-either-arm", "library": true, "boundary": true, "accepted": ["run"],
+        "calls": [{"call": "run", "with": [true], "gives": [1, 3], "evaluation": "CONST03"}, {"call": "run", "with": [false], "gives": [2, 3], "evaluation": "CONST03"}]
+      },
       { "name": "forward-return", "accepted": true },
       { "name": "forward-storage", "accepted": true },
       { "name": "forward-argument", "accepted": true },

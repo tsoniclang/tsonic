@@ -50,25 +50,34 @@ test("modules, findings and wanted names have the order of their characters on e
     }
 });
 
-test("an offset is charged only when its encoding needs a scan", () => {
-    const source = (count, condition) => "function ok(s: string): boolean { for (let i: int32 = 0; i < 12; i += 1) { if (" + condition
-        + ") return false; } return true; } export const answer: boolean = ok(\"" + "é".repeat(count) + "\");";
-    const steps = 1000;
-    const run = (api, count, condition) => {
-        const project = projectOf({ source: source(count, condition), library: true });
-        const { program, limit } = api.checkSource(build(api, { ...project, limits: { ...project.limits, evaluationSteps: steps } }));
-        return program === null ? limit?.dimension : "accepted";
-    };
-    for (const far of ["s.at16(4095) === null", "s.offset16(s.end) !== 4096", "s.at16(4294967295) !== null"]) {
-        assert.equal(run(host, 4096, far), "accepted", far);
-        assert.equal(run(other, 4096, far), "evaluationSteps", far);
+test("joining text charges a step for each full 64 native units", () => {
+    function cost(api, value) {
+        const source = `function join(s: string): string { return "x" + s; }
+            export const answer = join(${JSON.stringify(value)});`;
+        const input = projectOf({ source, library: true });
+        function fits(evaluationSteps) {
+            const limits = { ...input.limits, evaluationSteps };
+            const result = api.checkSource(build(api, { ...input, limits }));
+            assert.deepEqual(result.diagnostics.map(row => row.code), []);
+            if (result.program !== null) return true;
+            assert.equal(result.limit?.dimension, "evaluationSteps");
+            return false;
+        }
+        let low = 0, high = 1024;
+        assert.ok(fits(high));
+        while (low + 1 < high) {
+            const mid = (low + high) >>> 1;
+            if (fits(mid)) high = mid;
+            else low = mid;
+        }
+        return high;
     }
-    for (const far of ["s.at8(8191) !== null", "s.offset8(s.end) !== 8192", "s.at8(4294967295) !== null"]) {
-        assert.equal(run(host, 4096, far), "evaluationSteps", far);
-        assert.equal(run(other, 4096, far), "accepted", far);
-    }
-    for (const near of ["s.at16(0) === null", "s.offset16(s.start) !== 0", "s.at8(0) === null", "s.offset8(s.start) !== 0"]) {
-        for (const api of [host, other]) assert.equal(run(api, 4096, near), "accepted", near);
+    for (const [api, width] of [[host, 1], [other, 2]]) {
+        const base = cost(api, "a");
+        for (const n of [31, 32, 63, 64, 65, 128]) {
+            assert.equal(cost(api, "a".repeat(n)) - base, Math.floor(n / 64));
+            assert.equal(cost(api, "é".repeat(n)) - base, Math.floor(n * width / 64));
+        }
     }
 });
 

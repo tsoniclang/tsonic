@@ -3,6 +3,10 @@
     "rule": "one library uses interfaces, hooks, static arguments, callbacks and mappings together",
     "cases": [
       {
+        "name": "call-through-a-sequence", "library": true, "boundary": true, "accepted": ["run"],
+        "calls": [{"call": "run", "with": [], "gives": [7, 9, 8], "evaluation": "CONST03"}]
+      },
+      {
         "name": "public-client-reads-all-six",
         "modules": [{ "instance": "reader", "module": "main.ts" }, { "instance": "reader", "module": "math.ts" }],
         "roots": [["reader", "main.ts"]], "accepted": true

@@ -3,6 +3,10 @@
     {
       "rule": "it is held and copied",
       "cases": [
+        {
+          "name": "ordinary-class-held-and-copied", "library": true, "accepted": ["run"],
+          "calls": [{"call": "run", "with": [3], "gives": 7}]
+        },
         { "name": "a-class-of-the-program-with-this-name", "library": true, "accepted": ["f"] }
       ]
     }

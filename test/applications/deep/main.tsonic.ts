@@ -1,4 +1,7 @@
 // Values inside each other, 300,000 deep. A release by recursion would need more than the native stack has.
+import { Rc } from "common:rc";
+import { Map } from "common:collections";
+import { drop, reference } from "lang:classes";
 import { print } from "./console.js";
 
 const depth: int32 = 300_000;
@@ -23,7 +26,7 @@ interface Sized { size(): int32; }
 class Zero implements Sized { n: int32; constructor() { this.n = 0; } size(): int32 { return this.n; } @drop end(this: mut<Zero>): void { print("end of zero"); } }
 class Wrapped implements Sized { inner: Sized; constructor(inner: owned<Sized>) { this.inner = move(inner); } size(): int32 { return 1; } }
 
-class Owned { n: int32; next: Shared<Owned> | null; constructor(n: int32, next: owned<Shared<Owned> | null>) { this.n = n; this.next = move(next); }
+class Owned { n: int32; next: Rc<Owned> | null; constructor(n: int32, next: owned<Rc<Owned> | null>) { this.n = n; this.next = move(next); }
     @drop end(this: mut<Owned>): void { if (this.n % 150_000 === 0) print(`end of owner ${this.n}`); } }
 
 function wrap(inner: owned<() => int32>): () => int32 {
@@ -70,8 +73,8 @@ function hidden(): void {
 }
 
 function owners(): void {
-    let owner = new Shared<Owned>(new Owned(0, null));
-    for (let i: int32 = 1; i < depth; i += 1) owner = new Shared<Owned>(new Owned(i, move(owner)));
+    let owner = new Rc<Owned>(new Owned(0, null));
+    for (let i: int32 = 1; i < depth; i += 1) owner = new Rc<Owned>(new Owned(i, move(owner)));
     const other = owner.clone();
     print("two owners");
 }

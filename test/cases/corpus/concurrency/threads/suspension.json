@@ -61,6 +61,10 @@
     {
       "rule": "the start of a sequence",
       "cases": [
+        {
+          "name": "lazy-sequence-start", "library": true, "boundary": true, "accepted": ["run"],
+          "calls": [{"call": "run", "with": [], "gives": [1, 2, 3], "evaluation": "CONST03"}]
+        },
         {"name": "sequence-start-1", "library": true, "accepted": ["f"]}
       ]
     }

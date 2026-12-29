@@ -16,6 +16,10 @@
     {
       "rule": "the end of an arrow releases what it owns and not what is lent to it",
       "cases": [
+        {
+          "name": "end-closure-before-backing", "library": true, "boundary": true, "accepted": ["run"],
+          "calls": [{"call": "run", "with": [], "gives": [3, 2, 1], "evaluation": "CONST03"}]
+        },
         { "name": "arrow-with-a-lent-value", "library": true, "accepted": ["run"] },
         {
           "name": "arrow-that-owns-the-value", "library": true,
@@ -26,6 +30,10 @@
     {
       "rule": "the caller has put a function into an input before the body stores another one",
       "cases": [
+        {
+          "name": "replace-function-input", "library": true, "boundary": true, "accepted": ["run"],
+          "calls": [{"call": "run", "with": [], "gives": [2, 8, 7], "evaluation": "CONST03"}]
+        },
         {
           "name": "input-that-is-replaced", "library": true,
           "refused": [{ "code": "FINISH02", "at": "swap(move(g))", "start": 210, "end": 223, "related": [{ "at": "const t = new Ticket();", "start": 186, "end": 209 }] }]

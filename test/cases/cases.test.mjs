@@ -208,7 +208,7 @@ test("every call gives its answer in the interpreter or its exact refusal at the
     t.diagnostic(`${evaluated} calls evaluated, ${refused} refused at compile time`);
 });
 
-test("the shared checker publishes closed union views and reports both uses of a suspended guard", async () => {
+test("the shared checker publishes closed union views and reports each wait with a live guard once", async () => {
     const { prepare } = await import("./generated/run.mjs");
     const { unionPrograms } = await import("./generated/unions.mjs");
     const { combinations } = await import("./generated/combinations.mjs");
@@ -223,10 +223,10 @@ test("the shared checker publishes closed union views and reports both uses of a
         const errors = outcome.refused;
         assert.deepEqual(errors?.map(row => row.code), refused, name);
         assert.deepEqual(errors.map(row => source.slice(row.start, row.end)),
-            [turn ? "await later()" : "yield 8;", "held.value"], name);
+            [turn ? "await later()" : "yield 8;"], name);
         for (const error of errors) {
             const [declaration] = error.related;
-            assert.equal(source.slice(declaration.start, declaration.end), "using held = gate.lock();", name);
+            assert.equal(source.slice(declaration.start, declaration.end), "let held = new Guard<int32>(gate);", name);
         }
     }
 });

@@ -3,6 +3,10 @@
     "rule": "Somebody has to finish what a call can store in a place that was empty before, whatever a later input says about it.",
     "cases": [
       {
+        "name": "finish-installed-item", "library": true, "boundary": true, "accepted": ["run"],
+        "calls": [{"call": "run", "with": [], "gives": [1, 7], "evaluation": "CONST03"}]
+      },
+      {
         "name": "local-ctrl", "library": true,
         "refused": [{ "code": "FINISH02", "at": "}", "start": 240, "end": 241, "related": [{ "at": "let x:Tx|null=null;", "start": 212, "end": 231 }] }]
       },

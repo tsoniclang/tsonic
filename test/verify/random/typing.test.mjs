@@ -4,10 +4,14 @@ import { compileClient } from "../../../bootstrap/client.mjs";
 
 const client = compileClient("test/verify/random/typing.tsonic.ts");
 
+const imports = `
+import { Clone } from "lang:capabilities";
+import { reference, drop, finish } from "lang:classes";`;
+
 async function check(source, expected, site = "") {
     const start = site ? source.lastIndexOf(site) : 0;
     assert.ok(start >= 0);
-    const result = (await client).diagnosis(Buffer.from(source), start, start + site.length);
+    const result = (await client).diagnosis(Buffer.from(source + imports), start, start + site.length);
     assert.equal(result, expected, source);
 }
 
@@ -57,10 +61,10 @@ test("a mutable call on a sibling preserves the narrowing", async () => {
 });
 
 test("the forbidden claim and the explicit copy point at different tokens", async () => {
-    const run = "export function f(x: File): File { return copy(x); }";
-    await check("@reference class File implements Copyable {} " + run, "CAP02", "Copyable");
+    const run = "export function f(x: File): File { return x.clone(); }";
+    await check("@reference class File implements Clone {} " + run, "CAP02", "Clone");
     await check("@reference class File {} " + run, "CAP04", "x");
-    await check("class File implements Copyable {} " + run, "ok");
+    await check("class File implements Clone {} " + run, "ok");
 });
 
 test("the only fallthrough can be a catch reached while releasing a local", async () => {
@@ -137,7 +141,7 @@ test("published layouts cover signature-only types, deliveries and nested ends",
         api.limitSource(project, 10, 10000, 10000, 100);
         api.limitAnalysis(project, 512, 500000000, 100000);
         api.limitEvaluation(project, 10000000, 256, 33554432);
-        api.addModule(project, "app", "entry", Buffer.from(text));
+        api.addModule(project, "app", "entry", Buffer.from(text + imports));
         api.nameModule(project, "entry.ts", "entry.ts", "entry.ts");
         api.addRoot(project, "app", "entry");
         const result = api.checkSource(project);

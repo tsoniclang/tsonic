@@ -28,6 +28,10 @@
     {
       "rule": "after a test only the arms count that are left",
       "cases": [
+        {
+          "name": "finish-surviving-arm", "library": true, "boundary": true, "accepted": ["run"],
+          "calls": [{"call": "run", "with": [true], "gives": [1], "evaluation": "CONST03"}, {"call": "run", "with": [false], "gives": [2], "evaluation": "CONST03"}]
+        },
         { "name": "one-test-after-another", "library": true, "accepted": true },
         {
           "name": "an-arm-that-nobody-asked-for", "library": true,
@@ -40,6 +44,10 @@
     {
       "rule": "a release runs only what the arms do that nobody has to finish",
       "cases": [
+        {
+          "name": "finish-or-drop", "library": true, "boundary": true, "accepted": ["run"],
+          "calls": [{"call": "run", "with": [true], "gives": [1, 3], "evaluation": "CONST03"}, {"call": "run", "with": [false], "gives": [2, 3], "evaluation": "CONST03"}]
+        },
         {
           "name": "a-release-that-fails", "library": true,
           "refused": [{ "code": "FINISH02", "at": "x = new Bad()", "start": 459, "end": 472, "related": [{ "at": "const t = new Ty();", "start": 404, "end": 423 }] }]

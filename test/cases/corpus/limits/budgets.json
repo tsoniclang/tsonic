@@ -51,6 +51,11 @@
       "noRuntime": "The minimum sufficient allowance for each dimension is observable only by repeating the check.",
       "cases": [
         {
+          "name": "accepted-program",
+          "cuts": ["modules", "bytes", "nodes", "depth", "work", "instances", "evaluationSteps", "evaluationFrames", "evaluationBytes"],
+          "accepted": true
+        },
+        {
           "name": "refused-program", "cuts": ["diagnostics"],
           "refused": [{ "code": "BODY02", "at": "false", "start": 28, "end": 33, "related": [{ "at": "int32", "start": 15, "end": 20 }] }, { "code": "BODY02", "at": "1", "start": 67, "end": 68, "related": [{ "at": "boolean", "start": 52, "end": 59 }] }]
         }

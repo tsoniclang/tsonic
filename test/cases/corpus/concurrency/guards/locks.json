@@ -4,6 +4,10 @@
       "rule": "the operations of shared storage",
       "cases": [
         {
+          "name": "read-and-write-one-cell", "library": true, "accepted": ["run"],
+          "calls": [{"call": "run", "with": [6], "gives": 7}]
+        },
+        {
           "name": "operations-shared-storage-4",
           "refused": [{ "code": "SUSPEND02", "at": "(x)", "start": 55, "end": 58, "related": [{ "at": "async", "start": 0, "end": 5 }] }]
         },
@@ -89,6 +93,10 @@
     {
       "rule": "where a lock may be taken",
       "cases": [
+        {
+          "name": "guard-ended-before-wait", "library": true, "turn": true, "boundary": true, "accepted": ["run"],
+          "calls": [{"call": "run", "with": [], "gives": [1, 2, 3], "evaluation": "CONST03"}]
+        },
         { "name": "where-lock-may-taken-6", "accepted": true },
           { "name": "where-lock-may-taken-8", "accepted": true },
           {

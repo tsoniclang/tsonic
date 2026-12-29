@@ -9,7 +9,9 @@ function observed(text, inspect = api.closeEffects) {
     api.limitSource(project, 10, 10000, 10000, 100);
     api.limitAnalysis(project, 512, 500000000, 100000);
     api.limitEvaluation(project, 10000000, 256, 33554432);
-    api.addModule(project, "app", "entry", Buffer.from(text));
+    api.addModule(project, "app", "entry", Buffer.from(text + `
+        import { drop, finish } from "lang:classes";
+        import { Sequence, AsyncSequence } from "lang:sequences";`));
     api.nameModule(project, "entry.ts", "entry.ts", "entry.ts");
     api.addRoot(project, "app", "entry");
     const result = api.checkSource(project);

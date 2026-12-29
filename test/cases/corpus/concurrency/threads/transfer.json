@@ -3,6 +3,10 @@
     {
       "rule": "each type argument is a use of its own",
       "cases": [
+        {
+          "name": "two-transferable-arguments", "library": true, "accepted": ["run"],
+          "calls": [{"call": "run", "with": [7], "gives": 7}]
+        },
         {"name": "each-type-argument-use-own-1", "accepted": true},
         {
           "name": "each-type-argument-use-own-1-program-thread",

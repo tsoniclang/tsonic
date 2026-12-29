@@ -3,6 +3,10 @@
     {
       "rule": "The release of the elements",
       "cases": [
+        {
+          "name": "end-replaced-and-popped-elements", "library": true, "boundary": true, "accepted": ["run"],
+          "calls": [{"call": "run", "with": [], "gives": [1, 3, 4, 2], "evaluation": "CONST03"}]
+        },
         { "name": "elements-with-a-cleanup", "library": true, "accepted": ["run"] },
         { "name": "resize-needs-a-copy", "library": true, "refused": [{ "code": "CAP04", "at": "all", "start": 122, "end": 125 }] },
         {

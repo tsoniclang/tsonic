@@ -12,7 +12,7 @@ function compile(text) {
     api.limitSource(project, 10, 100000, 10000, 100);
     api.limitAnalysis(project, 128, 1000000, 1000);
     api.limitEvaluation(project, 10000, 64, 500000);
-    api.addModule(project, "app", "entry.ts", Buffer.from(text));
+    api.addModule(project, "app", "entry.ts", Buffer.from(text + '\nimport { attr, deprecated } from "lang:attributes";'));
     api.addRoot(project, "app", "entry.ts");
     const result = api.checkSource(project);
     assert.deepEqual([...result.diagnostics].map(row => [row.code, row.site.start]), []);
@@ -116,6 +116,7 @@ export function run(x: Holder): int32 { return x.read(); }`);
 
 function described(markers, constructors) {
     const source = `import { Tag as Mark } from "labels";
+import { attr } from "lang:attributes";
 attr(${markers});
 class Person { constructor() {} }
 export function run(): int32 { return 0; }`;

@@ -1,8 +1,14 @@
 import { isDeepStrictEqual } from "node:util";
 import { posix } from "node:path";
+import { readerModules } from "./read.mjs";
 
 // A module with a text that writes a type and uses a bound. Its code comes after the checks of the whole project.
-const moduleText = text => `class Held<T extends Copyable> { item: T; constructor(item: owned<T>) { this.item = move(item); } }
+const moduleText = text => `import { int32 } from "lang:numbers";
+import { move, owned } from "lang:ownership";
+import { Copy } from "lang:capabilities";
+import { code } from "lang:comptime";
+import { FunctionAst, TypeAst, TypeReference } from "added-reader";
+class Held<T extends Copy> { item: T; constructor(item: owned<T>) { this.item = move(item); } }
 export function withAText(): int32 {
     return code<(x: int32) => int32>({ text: ${JSON.stringify(text)}, types: [] })(2);
 }
@@ -21,7 +27,11 @@ export function withText(project, text = right) {
     const long = root.text + line, own = moduleText(text), logical = posix.join(posix.dirname(root.logical), added + ".ts");
     const changed = { ...root, text: long, bytes: Buffer.from(long) };
     const other = { instance: root.instance, module: added, logical, path: posix.join(posix.dirname(root.path), added + ".ts"), form: false, text: own, bytes: Buffer.from(own) };
-    return { ...project, modules: [...project.modules.map(row => row === root ? changed : row), other] };
+    const modules = project.modules.map(row => row === root ? changed : row);
+    if (!modules.some(row => row.instance === "reader" && row.module === "expose.ts")) modules.push(...readerModules());
+    modules.push(other);
+    const maps = [...project.maps, [root.instance, "added-reader", ["reader", "expose.ts"]]];
+    return { ...project, modules, maps };
 }
 
 // What stands at the end of the root, as without the line.

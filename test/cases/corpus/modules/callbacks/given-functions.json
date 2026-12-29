@@ -4,6 +4,10 @@
       "rule": "a function that only reads what it has captured can be given to calls that overlap",
       "cases": [
         {
+          "name": "call-twice-with-capture", "library": true, "accepted": ["run"],
+          "calls": [{"call": "run", "with": [5], "gives": [6, 7]}]
+        },
+        {
           "name": "without-a-capture", "library": true,
           "modules": [{ "instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts" }],
           "maps": [["app", "g", ["lib", "g"]]],

@@ -40,6 +40,10 @@
       "rule": "an evaluation gives the same text",
       "cases": [
         {
+          "name": "caught-message", "library": true, "accepted": ["run"],
+          "calls": [{"call": "run", "with": [], "gives": "samplesample"}]
+        },
+        {
           "name": "an-error-is-no-constant", "library": true,
           "refused": [{ "code": "CONST03", "at": "error", "start": 6, "end": 11, "related": [{ "at": "new Error(\"a\")", "start": 14, "end": 28 }] }]
         },

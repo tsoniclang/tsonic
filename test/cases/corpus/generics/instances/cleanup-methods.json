@@ -117,6 +117,10 @@
     {
       "rule": "a constant that never gets its value is not released",
       "cases": [
+        {
+          "name": "only-completed-initializers", "library": true, "boundary": true, "accepted": ["run"],
+          "calls": [{"call": "run", "with": [true], "gives": [1, 7], "evaluation": "CONST03"}, {"call": "run", "with": [false], "gives": [2], "evaluation": "CONST03"}]
+        },
         { "name": "const-a-shift", "library": true, "accepted": ["f"] },
         { "name": "const-a-division", "library": true, "accepted": ["f"] },
         { "name": "let-a-shift", "library": true, "accepted": ["f"] },
