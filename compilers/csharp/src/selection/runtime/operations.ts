@@ -2,7 +2,6 @@ import {
     roleMemoryArray,
     roleMemoryList,
     roleTaskSuspend,
-    roleTaskUncaught,
     roleTargetLinux,
     roleFailureClaim,
     roleFailureHost,
@@ -15,15 +14,15 @@ import {
 } from "@source/facts";
 import type { RuntimeRole } from "@source/facts";
 import { failureTags } from "./reports.js";
+import type { Selection } from "@program/targets/selection/selection";
 import type { Program } from "@program/rows/program";
 import type { External } from "@program/rows/boundary";
-import type { TypeId } from "@types/rows/type-rows";
 import { kindCallable, kindError } from "@types/domains/domains";
 import { optionalPayload } from "@program/types/type-contents";
 import { loan, resultType } from "../../layout/loan.js";
 import { armTag } from "../../layout/union.js";
 import type { Layout } from "../../layout/layout.js";
-import { Adapter, DelegateCall, Transport } from "../../tree/binding.js";
+import { Adapter, DelegateCall, Subscription, Transport } from "../../tree/binding.js";
 import { Type } from "../../tree/type.js";
 
 function action(id: uint32, name: string): DelegateCall {
@@ -31,8 +30,25 @@ function action(id: uint32, name: string): DelegateCall {
     return new DelegateCall(id, name, new Transport(output, output, 0, "void"));
 }
 
-function resume(program: Program, layout: mut<Layout>, register: TypeId, row: mut<Adapter>): boolean {
-    const callback = program.types.parameterType(register, 0);
+function subscription(program: Program, selected: Selection, layout: mut<Layout>, row: mut<Adapter>): boolean {
+    const install = selected.driver.install;
+    if (install === null) {
+        return false;
+    }
+    const signature = program.instance(install).signature;
+    const question = program.input(program.at(signature.inputs, 2)).type;
+    const present = optionalPayload(program, question);
+    const carrier = layout.select(program, question);
+    if (present === null || carrier === null) {
+        return false;
+    }
+    row.subscription = new Subscription(
+        selected.bodies.instance(install),
+        signature.result.position,
+        carrier,
+        armTag(program, present),
+    );
+    const callback = program.input(program.at(signature.inputs, 3)).type;
     const optional = program.types.parameterType(callback, 0);
     const error = optionalPayload(program, optional);
     const type = layout.select(program, optional);
@@ -64,9 +80,6 @@ function runtimeMethod(role: RuntimeRole): string | null {
     if (roleTaskSuspend.same(role)) {
         return "Suspend";
     }
-    if (roleTaskUncaught.same(role)) {
-        return "Report";
-    }
     if (roleTargetLinux.same(role)) {
         return "IsLinux";
     }
@@ -93,7 +106,13 @@ function runtimeMethod(role: RuntimeRole): string | null {
 
 // The shared checker proves the signature and effects. Select only the
 // closed representation here. No lookup by the spelling of a declaration.
-export function runtimeAdapter(program: Program, layout: mut<Layout>, row: External, id: uint32): Adapter | null {
+export function runtimeAdapter(
+    program: Program,
+    selected: Selection,
+    layout: mut<Layout>,
+    row: External,
+    id: uint32,
+): Adapter | null {
     const effects = row.rules.effects;
     const key = effects.runtime;
     if (key === null) {
@@ -147,10 +166,10 @@ export function runtimeAdapter(program: Program, layout: mut<Layout>, row: Exter
         if (program.types.kind(input.type).same(kindCallable)) {
             slot.callback = input.type.position;
         }
-        if (roleTaskSuspend.same(key) && i === 0 && !resume(program, layout, input.type, adapter)) {
-            return null;
-        }
         adapter.inputs.push(slot);
+    }
+    if (roleTaskSuspend.same(key) && !subscription(program, selected, layout, adapter)) {
+        return null;
     }
     if (pointer) {
         const address = rolePointerAddress.same(key)

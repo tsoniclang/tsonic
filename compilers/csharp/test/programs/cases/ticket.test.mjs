@@ -20,6 +20,7 @@ sealed class TicketSource : IDisposable, IEnumerator<int>
     static string scenario = "";
     static readonly TaskCompletionSource pending = new();
     static void Log(string step) => Console.Write(step + " ");
+    public static (Action, Action) handles() => (static () => {}, static () => {});
     public static bool more() { Log("more"); return count++ == 0; }
     public static void check() { Log("check"); if (scenario == "fail") throw new Exception("check_error"); }
     public static Task tick() { Log("tick"); return scenario == "close" ? pending.Task : Task.CompletedTask; }
@@ -43,17 +44,22 @@ sealed class TicketSource : IDisposable, IEnumerator<int>
         {
             count = 0;
             scenario = choice;
-            Loop.Run(() => {
-                var ticket = Foreign.Create(new TicketSource(false));
-                var job = M0.F0(${input});
-                try
+            var ticket = Foreign.Create(new TicketSource(false));
+            var executor = Foreign.Create(new System.Threading.CancellationTokenSource());
+            var job = M0.run(executor, ${input});
+            try
+            {
+                if (choice == "close") { Log("close"); job.End(); }
+                else
                 {
-                    if (choice == "close") { Log("close"); job.End(); }
-                    else job.Join();
-                    Console.WriteLine("ok");
+                    var wait = job.Wait(new Execution<Unit, PlainItems<Unit>>());
+                    if (!wait.IsCompleted) { throw new Exception("unexpected suspension"); }
+                    wait.GetResult();
                 }
-                catch (Fault failure) { Console.WriteLine(failure.Message); }
-            });
+                Console.WriteLine("ok");
+            }
+            catch (Fault failure) { Console.WriteLine(failure.Message); }
+            finally { executor.End(); }
         }
     }
 }
@@ -124,7 +130,7 @@ test("checked Ticket keeps the pending route through finally and ends the owner 
         "more check record end check_error",
         "more check tick close record end ok",
     ]);
-    assert.deepEqual(execute(api.failingTicketProgram(), "new T3 { f0 = ticket }"), [
+    assert.deepEqual(execute(api.failingTicketProgram(), "new HeldTicket { ticket = ticket }"), [
         "more check tick more record endTicket hook end end_error",
         "more check record endTicket hook end end_error",
         "more check tick close record endTicket hook end end_error",

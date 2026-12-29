@@ -203,6 +203,8 @@ For a loan leaving its activation, keep one immutable typed owner per selected c
 
 Use the resolved value and type, including the selected arm of a constant union. Emit a typed literal at a value read when it requires no backing. Use comptime for pointer-free static values with a supported Mojo representation. A lent constant requires a stable owner. Preserve one address for the duration of all dependent loans, including repeated reads and cross-module uses. Use a typed backing object for a String, list or aggregate that needs runtime construction. A constant argument lent only within a call can share one typed place in the enclosing activation. Use the checked result binding for direct arguments. For a loan stored in a slot follow selected backing to results, fields and outside uses. Keep the place in the frame across suspension. A constant that backs an escaping loan needs storage beyond that activation. Demand for a constant never adds an executor input.
 
+For a list constant of 512 or more numbers, write one hexadecimal literal in element order. Each element occupies its closed bit width, highest digit first. Build the List once at the original construction site by reading same-width unsigned words and bitcasting. Keep smaller lists readable. Fixed arrays retain their extent.
+
 The shared compiler supplies a slash literal as constant data for an ordinary selected call. Preserve every field and source order.
 
 ## 12. Sizes

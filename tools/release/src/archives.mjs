@@ -276,7 +276,6 @@ function binaryFiles(source, folder, program) {
     }
     if (program === "tsonic-mojo") {
         moduleTree("runtime", "mojo/tsonic_runtime/", ".mojo");
-        expected.push(base + "mojo/tsonic_runtime/pattern_reader.mojo");
     } else {
         assert.equal(program, "tsonic-js");
         moduleTree("reader", "libraries/", ".mjs");

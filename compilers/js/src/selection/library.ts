@@ -1,7 +1,6 @@
 import {
     type RuntimeRole,
     roleTaskSuspend,
-    roleTaskUncaught,
     roleFailureHost,
     roleFailureClaim,
     roleMemoryList,
@@ -35,7 +34,6 @@ import {
     runtimeHost,
     runtimeClaim,
     runtimeSuspend,
-    runtimeUncaught,
     runtimeCopyLanes,
     runtimeStoreLanes,
 } from "../runtime/catalog.js";
@@ -543,9 +541,6 @@ export function provided(key: RuntimeRole): RuntimeFunction | null {
     }
     if (roleTaskSuspend.same(key)) {
         return runtimeSuspend;
-    }
-    if (roleTaskUncaught.same(key)) {
-        return runtimeUncaught;
     }
     return null;
 }

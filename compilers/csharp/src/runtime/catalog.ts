@@ -38,6 +38,7 @@ export class Runtime {
     bounded: boolean;
     boundary: boolean;
     tasks: boolean;
+    publications: boolean;
     sequences: boolean;
     pending: boolean;
     records: boolean;
@@ -71,6 +72,7 @@ export class Runtime {
         this.bounded = false;
         this.boundary = false;
         this.tasks = false;
+        this.publications = false;
         this.sequences = false;
         this.pending = false;
         this.records = false;
@@ -319,7 +321,7 @@ export class Runtime {
                 }
             }
             if (!row.operation.isEmpty()) {
-                if (row.operation === "Suspend" || row.operation === "Report") {
+                if (row.operation === "Suspend") {
                     this.tasks = true;
                 }
                 if (row.operation === "HostFault" || row.operation === "ClaimFault") {

@@ -1,29 +1,26 @@
 import type { Adapter } from "../../tree/binding.js";
 import { printPointer } from "../pointer.js";
-import { typeName } from "../types.js";
+import { type Symbols, typeName } from "../types.js";
+import { tagged } from "../code.js";
+import { withCaller } from "./executor.js";
 
-function callback(row: Adapter, index: uint32): string {
-    const id = row.inputs[index].callback;
-    if (id === null) {
-        throw new Error("Missing checked runtime callback");
+function suspend(symbols: Symbols, lines: mut<string[]>, row: Adapter): void {
+    const subscription = row.subscription;
+    if (subscription === null) {
+        throw new Error("Missing selected subscription");
     }
-    return `D${id}`;
-}
-
-function suspend(lines: mut<string[]>, row: Adapter): void {
     const action = row.delegates[0].type;
     const error = `value.Tag == 0 ? null : value.Data.a${row.values[0]}.Exception`;
+    const question = tagged(subscription.question, row.inputs.len() === 3 ? subscription.present : 0, "a2");
+    const deliver = "global::Tsonic.Runtime.Binding.Import(signal)";
+    const install = subscription.install;
+    const args = withCaller(symbols.executor.methods.contains(install), `a0, a1, ${question}, ${deliver}`);
+    const stop = subscription.stop;
+    const cancel = withCaller(symbols.executor.callable(stop), "stop");
     lines.push("        return global::Tsonic.Runtime.Registration.Start(resume => {");
     lines.push(`            var signal = new ${action}(value => resume(${error}));`);
-    lines.push(`            try { ${callback(row, 0)}(a0, global::Tsonic.Runtime.Binding.Import(signal)); }`);
-    lines.push("            finally { a0.End(); }");
-    lines.push(`        }, () => ${callback(row, 1)}(a1),`);
-    if (row.inputs.len() === 3) {
-        lines.push(`        () => ${callback(row, 2)}(a2),`);
-        lines.push("        () => { try { a2.End(); } finally { a1.End(); } });");
-    } else {
-        lines.push("        null, () => a1.End());");
-    }
+    lines.push(`            return M0.${symbols.method(install)}(${args});`);
+    lines.push(`        }, stop => D${stop}(${cancel}));`);
 }
 
 function hostFailure(lines: mut<string[]>, row: Adapter): void {
@@ -35,7 +32,7 @@ function hostFailure(lines: mut<string[]>, row: Adapter): void {
     lines.push("        throw global::Tsonic.Runtime.Fault.Host(kind, number, code, a2, a3);");
 }
 
-function body(lines: mut<string[]>, row: Adapter): void {
+function body(symbols: Symbols, lines: mut<string[]>, row: Adapter): void {
     if (row.operation === "ListCreate" || row.operation === "ArrayCreate") {
         const extent = row.result.extent;
         if (row.operation === "ArrayCreate" && extent === null) {
@@ -51,9 +48,7 @@ function body(lines: mut<string[]>, row: Adapter): void {
         lines.push("        offered = true;");
         lines.push("        return true;");
     } else if (row.operation === "Suspend") {
-        suspend(lines, row);
-    } else if (row.operation === "Report") {
-        lines.push("        global::Tsonic.Runtime.Loop.Current.Report(a0.Exception);");
+        suspend(symbols, lines, row);
     } else if (row.operation === "IsLinux") {
         lines.push("        return global::System.OperatingSystem.IsLinux();");
     } else {
@@ -61,7 +56,7 @@ function body(lines: mut<string[]>, row: Adapter): void {
     }
 }
 
-export function printRuntime(lines: mut<string[]>, row: Adapter): void {
+export function printRuntime(symbols: Symbols, lines: mut<string[]>, row: Adapter): void {
     let parameters: string[] = [];
     if (!row.executor.isEmpty()) {
         parameters.push(row.executor + " __executor");
@@ -72,6 +67,6 @@ export function printRuntime(lines: mut<string[]>, row: Adapter): void {
     }
     lines.push(`    private static ${typeName(row.result.type)} N${row.id}(${parameters.join(", ")})`);
     lines.push("    {");
-    body(lines, row);
+    body(symbols, lines, row);
     lines.push("    }");
 }

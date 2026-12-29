@@ -14,7 +14,7 @@ import { installed } from "@command/package/npm";
 import { Installed, Target } from "@command/target";
 import { arch, platform } from "node:process";
 import { readdirSync } from "node:fs";
-import { join } from "node:path";
+import { join as joinPath } from "node:path";
 import { createOptions, selectName } from "../src/index";
 import { Refusal } from "@program/targets/refusal";
 import { emitSelected, MojoProject } from "../src/project/emission";
@@ -61,7 +61,6 @@ export class Mojo implements Target {
         plan.driver(wrapper, "launch", "common:executor/driver", "launch");
         plan.driver(wrapper, "install", "common:tasks/install", "install");
         plan.driver(wrapper, "frame", "common:tasks/frame", "frame");
-        plan.driver(wrapper, "uncaught", "common:tasks", "uncaught");
         plan.driver(wrapper, "host", "common:host-failure", "raise");
         plan.driver(wrapper, "claim", "common:host-failure", "claim");
         plan.driver(wrapper, "executor", "common:executor/driver", "Executor");
@@ -143,10 +142,10 @@ function write(
         const file = rowAt(project.files, position);
         output.text(file.path, file.text);
     }
-    const source = join(runtime(), "tsonic_runtime");
+    const source = joinPath(runtime(), "tsonic_runtime");
     for (const name of readdirSync(source)) {
         if (name.endsWith(".mojo")) {
-            output.copy(`tsonic_runtime/${name}`, join(source, name));
+            output.copy(`tsonic_runtime/${name}`, joinPath(source, name));
         }
     }
     output.text("manifest.json", manifestText(project.manifest, program(), pinned, packages));

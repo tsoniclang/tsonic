@@ -2,13 +2,14 @@ import { ExecutorInputs } from "./runtime/executor.js";
 import { BeginScan, Guard, If, IfReleaseFailed, Loop, RequestItem, Scan, Try } from "../tree/statement.js";
 import { type Struct, distinct } from "../tree/item.js";
 import type { Type } from "../tree/type.js";
-import type { Tree } from "../tree/tree.js";
+import type { Tree, RootCalls } from "../tree/tree.js";
 import type { Routine, Variable } from "../tree/routine.js";
 
 // Slot numbers restart at zero in every routine. Share their spellings
 // across this output without keeping any names alive between projects.
 export class Symbols {
     readonly executor: ExecutorInputs;
+    readonly root: RootCalls | null;
     readonly runtime: boolean;
     readonly hidden: Set<string>;
     readonly immediate: Set<uint32>;
@@ -32,6 +33,7 @@ export class Symbols {
 
     constructor(tree: Tree, types: Struct[], runtime: boolean) {
         this.executor = new ExecutorInputs(tree);
+        this.root = tree.root;
         this.runtime = runtime;
         this.hidden = conflicts(tree, types);
         this.immediate = immediateBodies(tree);
@@ -58,6 +60,9 @@ export class Symbols {
         let names = new Map<uint32, string>();
         let taken = new Set<string>();
         taken.insert("M0");
+        if (tree.root !== null) {
+            taken.insert("AdmitRoot");
+        }
         for (const row of tree.methods) {
             if (row.authored.isEmpty()) {
                 continue;

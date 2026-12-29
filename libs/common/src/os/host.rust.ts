@@ -15,7 +15,8 @@ function createHost(): MachHost {
 }
 
 function hostPort(): uint32 {
-    return slot<MachHost>(process, createHost).value.port;
+    const owner = slot<MachHost>(process, createHost);
+    return owner.value.port;
 }
 
 export function vmPages(): VmPages {
@@ -28,7 +29,7 @@ export function nativeCpus(): CpuSample[] {
 export function networkSnapshot(): Interfaces {
     let names: string[] = [];
     let indices = new Map<string, uint32>();
-    const rows = snapshot((name: string): uint32 => {
+    let index = (name: string): uint32 => {
         const previous = indices.get(name);
         if (previous !== null) {
             return previous;
@@ -37,6 +38,7 @@ export function networkSnapshot(): Interfaces {
         indices.set(name, owner);
         names.push(name);
         return owner;
-    });
+    };
+    const rows = snapshot(index);
     return { names: move(names), rows: move(rows) };
 }

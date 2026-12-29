@@ -41,20 +41,12 @@ export function keepRelease(made, value) {
     return made;
 }
 
-// Throw outside the promise chain. A thread listener can handle the failure.
-export function uncaught(reason) {
-    const error = errorFrom(reason);
-    queueMicrotask(() => {
-        throw error;
-    });
-}
-
 // Only an installed subscription has an owning close action.
 export const closeWait = Symbol("closeWait");
 
 // One observer transfers the result to the next poll. The package owns
 // admission and retirement. It never runs poll or end inside admit.
-export function background(task, release, admit, owner, report) {
+export function background(task, release, admit, owner) {
     let rights;
     let retired = false;
     let ready = false;
@@ -67,13 +59,10 @@ export function background(task, release, admit, owner, report) {
         outcome = undefined;
         ready = false;
         if (failed) {
-            report(value, owner);
-        } else if (release !== null) {
-            try {
-                release(value, owner);
-            } catch (error) {
-                report(error, owner);
-            }
+            throw value;
+        }
+        if (release !== null) {
+            release(value, owner);
         }
     }
 

@@ -4,6 +4,9 @@ import { type Symbols, typeName } from "../types.js";
 
 // Suspended slots are fields of the managed activation itself.
 function fields(symbols: Symbols, lines: mut<string[]>, row: Routine): void {
+    if (!row.executor.isEmpty()) {
+        lines.push(`        internal ${row.executor} __executor;`);
+    }
     if (row.hasBlock()) {
         block(symbols, lines, row);
     }
@@ -62,6 +65,9 @@ function block(symbols: Symbols, lines: mut<string[]>, row: Routine): void {
 
 export function activation(symbols: Symbols, lines: mut<string[]>, row: Routine, outcome: Type): void {
     lines.push(`        var flow = new A${row.method}();`);
+    if (!row.executor.isEmpty()) {
+        lines.push("        flow.__executor = __executor;");
+    }
     if (row.captures.len() !== 0) {
         lines.push("        flow.context = context;");
     }

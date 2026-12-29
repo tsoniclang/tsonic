@@ -1500,10 +1500,9 @@ on a wake, or during cancellation. A suspended sequence request
 cannot be resumed by a task ticket without its own producer adapter.
 
 Distinguish the core `Background` transfer from the callable
-`task.background`. The former has no failure edge. Keep a failed
-admission or its replacing end out of the caller's catch and offer
-it through the checked uncaught entry. A task failure after transfer
-remains a task failure in the common executor. Take the failed
+`task.background`. The former has no failure edge. The common frame body offers a failed admission, its replacing end
+or a later task failure on the owner executor. Keep the offer out of
+the caller's catch. Take the failed
 handle once. On success let its consumed release discard any unread
 typed result. The callable operation still propagates an admission
 failure to its caller and returns a stop right only on success.

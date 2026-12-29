@@ -21,13 +21,24 @@ import {
     NumericDomain,
 } from "@names/declarations/standard";
 import { Error, is, move, type mut, type uint32 } from "@platform/core";
+import { appendScalar, createText, finishText, type TextPieces } from "@platform/unicode";
 import type { Program } from "@program/rows/program";
-import { floating, kindArray, kindBoolean, kindChar, kindList, kindString, kindUnion } from "@types/domains/domains";
+import {
+    floating,
+    kindArray,
+    kindBoolean,
+    kindChar,
+    kindList,
+    kindString,
+    kindUnion,
+    numeric,
+} from "@types/domains/domains";
 import { signedInteger, widthOf } from "@types/domains/numbers";
 import type { TypeId } from "@types/rows/type-rows";
 import type { Scalar } from "@types/domains/value";
 import { packedInput } from "./packed.js";
 import { fieldAt, fieldName } from "../../layout/class.js";
+import { numberKind } from "../../layout/shape.js";
 import { decimal } from "../../platform/format.js";
 import { homeKept, homeStatic, identityModule, identityName } from "../../layout/constant.js";
 import { loanForm } from "../../layout/loan.js";
@@ -36,6 +47,7 @@ import {
     runtimeConstantplace,
     runtimeHalfBits,
     runtimeChanged,
+    runtimeNumericTable,
     runtimeInfinity32,
     runtimeInfinity64,
     runtimeNan32,
@@ -50,7 +62,7 @@ import { operatorBitOr, operatorNegate, operatorShiftLeft } from "../../tree/ope
 import { Routine } from "../../tree/routine.js";
 import { Return, type Statement } from "../../tree/statement.js";
 import { type Parameter, Outcome, TextName, type Type } from "../../tree/type.js";
-import { newObject, requireLoanType, runtimeCall, runtimeCalls, whichConstructor } from "../adapters/apply.js";
+import { applied, newObject, requireLoanType, runtimeCall, runtimeCalls, whichConstructor } from "../adapters/apply.js";
 import { widenValue } from "./arm.js";
 import { plainFunction } from "../types/receiver.js";
 import {
@@ -298,6 +310,45 @@ function inputs(link: mut<Link>, program: Program, components: Run<Constant, Pro
     return move(parts);
 }
 
+// Mojo 1.3 spends most of the build checking a long variadic list literal.
+const tableThreshold: uint32 = 512;
+
+function hexWord(output: mut<TextPieces>, word: uint32, width: uint32): void {
+    for (let shift = width; shift > 0; shift -= 4) {
+        const digit = (word >> (shift - 4)) & 15;
+        appendScalar(output, digit < 10 ? 48 + digit : 87 + digit);
+    }
+}
+
+function numericTable(
+    link: mut<Link>,
+    program: Program,
+    constant: AggregateConstant,
+    domain: NumericDomain,
+): ExpressionId {
+    let digits = createText();
+    const width = widthOf(domain);
+    const parts = constant.components;
+    for (let position: uint32 = 0; position < parts.count; position += 1) {
+        const part = program.value(program.at(parts, position));
+        if (!is<ScalarConstant>(part)) {
+            throw new Error("A number in a constant list must be a scalar");
+        }
+        const bits = part.value.bits;
+        if (width === 128) {
+            hexWord(digits, bits.word0, 32);
+            hexWord(digits, bits.word1, 32);
+        }
+        if (width >= 64) {
+            hexWord(digits, bits.word2, 32);
+        }
+        hexWord(digits, bits.word3, width < 32 ? width : 32);
+    }
+    const type = link.plain(numberKind(domain));
+    const data = text(link.tree, finishText(digits));
+    return applied(link, runtimeNumericTable, type, data);
+}
+
 function aggregate(link: mut<Link>, program: Program, constant: AggregateConstant): ExpressionId {
     const kind = program.types.kind(constant.type);
     if (kind.same(kindUnion)) {
@@ -308,6 +359,13 @@ function aggregate(link: mut<Link>, program: Program, constant: AggregateConstan
             throw new Error("Expected a checked union constant");
         }
         return widenValue(link, arm, constant.type, value);
+    }
+    if (kind.same(kindList) && constant.components.count >= tableThreshold) {
+        const element = program.types.argument(constant.type, 0);
+        const domain = numeric(program.types.kind(element));
+        if (domain !== null) {
+            return numericTable(link, program, constant, domain);
+        }
     }
     if (kind.same(kindArray) || kind.same(kindList)) {
         const items = inputs(link, program, constant.components);

@@ -1,3 +1,4 @@
+import { admission } from "./runtime/frame.js";
 import type { Symbols } from "./types.js";
 import type { Notices } from "./attribute.js";
 import { typeName } from "./types.js";
@@ -195,13 +196,20 @@ function method(symbols: Symbols, output: mut<Output>, row: Publication, index: 
     }
     const call = `M0.${symbols.method(row.id)}(${plan.args.join(", ")})`;
     const transfer = row.result.handleId !== null;
+    if (row.result.needsFrame) {
+        output.calls.push(
+            `            global::System.Action<global::Tsonic.Runtime.Root, bool> admit = ${admission(symbols)};`,
+        );
+    }
     const exported = transfer
         ? `${row.result.native}.Encoded_Receive(result)`
         : converted(row.result, row.readResult && !row.result.type.scalar ? "result.Value" : "result");
     const empty = row.result.native === "void";
     if (row.waits) {
         const method = empty ? "Publish" : `Publish<${row.result.native}>`;
-        const task = `${call}.${method}(static result => ${exported}${transfer ? ", true" : ""})`;
+        const admit = row.result.needsFrame ? "admit" : admission(symbols);
+        const capture = row.result.needsFrame ? "" : "static ";
+        const task = `${call}.${method}(${admit}, ${capture}result => ${exported}${transfer ? ", true" : ""})`;
         if (!plan.waits) {
             output.calls.push(`            return ${task};`);
         } else {
