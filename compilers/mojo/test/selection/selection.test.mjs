@@ -681,7 +681,7 @@ test("a frame that survives another wait or escapes a loop is independent", () =
         async function one(i: int32): Task<int32> { return i; }
         export async function run(n: int32): Task<int32> {
             let rows: Task<int32>[] = [];
-            for (let i: int32 = 0; i < n; i += 1) rows.add(one(i));
+            for (let i: int32 = 0; i < n; i += 1) rows.push(one(i));
             const earlier = one(n);
             const later = await one(n);
             return later + await move(earlier);

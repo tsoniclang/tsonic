@@ -34,7 +34,7 @@ test("the constant needle alone becomes a character, including an astral scalar"
             return s.contains("😀") && s.startsWith("😀") && s.endsWith("😀")
                 && s.find("😀") !== null && s.findLast("😀") !== null
                 && s.find("😀", s.start) !== null && s.start.after("😀") !== null
-                && s.split("😀").count > 0 && s.replaceAll("😀", "!").isEmpty;
+                && s.split("😀").len() > 0 && s.replaceAll("😀", "!").isEmpty;
         }
     `);
     assert.equal(diagnostic, null);

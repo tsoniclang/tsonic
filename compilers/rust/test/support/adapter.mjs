@@ -3,7 +3,7 @@ import * as api from "@tsonic/rust";
 
 export const shared = name => import(new URL("../test/cases/" + name, import.meta.resolve("@tsonic/host/build")));
 const { compiler, build } = await shared("current.mjs");
-const { limits } = await shared("read.mjs");
+const { projectOf } = await shared("read.mjs");
 
 const { addFrame, addExecutor } = await import(
     new URL("../test/program/entry/executor.mjs", import.meta.resolve("@tsonic/host/build"))
@@ -19,7 +19,7 @@ export const caseApi = {
 };
 
 export function sourceProject(application) {
-    return build(api, { modules: [], roots: [], maps: [], library: !application, limits });
+    return build(api, projectOf({ modules: [], roots: [], library: !application, ambient: { project: ["lang:all"] } }));
 }
 
 export function emit(program, root, names) {

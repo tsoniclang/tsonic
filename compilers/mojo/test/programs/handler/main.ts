@@ -1,3 +1,5 @@
+import { AsyncSequence } from "lang:sequences";
+import { drop } from "lang:classes";
 // A handler of a library fails while tasks, a sequence and a loop over it wait. Everything is closed before the failure is reported.
 import { fail, print, sleep } from "./later.js";
 

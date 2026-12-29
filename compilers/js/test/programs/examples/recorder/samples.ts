@@ -1,3 +1,4 @@
+import { comptime } from "lang:comptime";
 import { Microphone } from "./fixtures.ts";
 
 export function readSamples<N extends comptime<uint32>>(microphone: mut<Microphone>): float32[N] {

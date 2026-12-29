@@ -168,7 +168,8 @@ test("a conditionally moved plain owner needs only Rust's native drop flag", () 
 });
 
 test("a recursive hook precedes the right subtree and then the left subtree", () => {
-    const code = `
+    const code = `import { drop } from "lang:classes";
+
 import { print } from "./console.js";
 class Link {
     readonly index: int32;
@@ -194,7 +195,9 @@ export function main(): void {
 
 test("clearing saved shared handlers follows the selected suppliers of their environments", () => {
     for (const failing of [false, true]) {
-        const { project, diagnostic } = emit(`
+        const { project, diagnostic } = emit(`import { Arc } from "common:arc";
+import { Sequence } from "lang:sequences";
+
 type Handler = () => int32;
 function* values(): Sequence<int32> {
     try { yield 1; } finally { throw new Error("end"); }
@@ -209,9 +212,9 @@ class Entry {
     constructor(handler: owned<Handler>) { this.handler = move(handler); }
 }
 class List {
-    private saved: Shared<Shared<Entry>[]> | null;
+    private saved: Arc<Arc<Entry>[]> | null;
     constructor(handler: owned<Handler>) {
-        this.saved = new Shared<Shared<Entry>[]>([new Shared<Entry>(new Entry(move(handler)))]);
+        this.saved = new Arc<Arc<Entry>[]>([new Arc<Entry>(new Entry(move(handler)))]);
     }
     clear(this: mut<List>): void { this.saved = null; }
 }

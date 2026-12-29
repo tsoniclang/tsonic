@@ -15,6 +15,9 @@ import {
 import { basename, dirname, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
+// Common and platform sources imported by the command's driver.
+export const preludeModules = 43;
+
 // The command of the package, as it was built.
 export const command = fileURLToPath(new URL("start.mjs", import.meta.resolve("@tsonic/javascript")));
 

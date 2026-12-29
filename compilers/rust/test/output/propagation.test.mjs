@@ -3,7 +3,8 @@ import test from "node:test";
 import { application, build, execute } from "../support/build.mjs";
 import { emit } from "./source.mjs";
 
-const source = `
+const source = `import { drop } from "lang:classes";
+
 function check(n: int32): int32 {
     if (n < 0) throw new Error("negative");
     return n;
@@ -19,7 +20,7 @@ class Mark {
     log: mut<int32[]>;
     constructor(log: mut<int32[]>) { this.log = log; }
     @drop
-    end(this: mut<this>): void { this.log.add(1); }
+    end(this: mut<this>): void { this.log.push(1); }
 }
 
 function work(n: int32, log: mut<int32[]>): int32 {
@@ -28,16 +29,16 @@ function work(n: int32, log: mut<int32[]>): int32 {
 }
 
 function record(n: int32, log: mut<int32[]>): int32 {
-    try { return work(n, log); } finally { log.add(2); }
+    try { return work(n, log); } finally { log.push(2); }
 }
 
 export function main(): void {
     let log: int32[] = [];
     if (spread(3) !== 3 || sometimes(false) !== 1) throw new Error("value");
     discard(1);
-    try { discard(-1); } catch (error) { log.add(0); }
-    try { record(-1, log); } catch (error) { log.add(3); }
-    if (record(7, log) !== 7 || log.count !== 6) throw new Error("count");
+    try { discard(-1); } catch (error) { log.push(0); }
+    try { record(-1, log); } catch (error) { log.push(3); }
+    if (record(7, log) !== 7 || log.len() !== 6) throw new Error("count");
     if (log[0] !== 0 || log[1] !== 1 || log[2] !== 2 || log[3] !== 3) throw new Error("failure");
     if (log[4] !== 1 || log[5] !== 2) throw new Error("success");
 }`;

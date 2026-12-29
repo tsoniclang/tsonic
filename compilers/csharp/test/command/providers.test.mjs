@@ -33,7 +33,8 @@ export function main(): void {
     );
     writeFileSync(
         join(cwd, "src/point.ts"),
-        `import { attr, native } from "lang:attributes";
+        `import { Copy } from "lang:capabilities";
+import { attr, native } from "lang:attributes";
 attr(native({category:"value"}), {constructor:native({thread:"any",requires:"nothing"}),
     sum:native({thread:"any",requires:"nothing",receiver:{escapes:"no"}})});
 export declare class Point implements Copy {
@@ -115,12 +116,13 @@ test("managed task arrays retain each handle until its list is released", () => 
         `import { read, value } from "./entries";
 export async function main(): Task<void> {
     const items = await read();
-    if (items.count !== 2 || value(items[0]) !== 5 || value(items[1]) !== 8) throw new Error("handles");
+    if (items.len() !== 2 || value(items[0]) !== 5 || value(items[1]) !== 8) throw new Error("handles");
 }`,
     );
     writeFileSync(
         join(cwd, "src/entries.ts"),
-        `import { attr, native } from "lang:attributes";
+        `import { Copy } from "lang:capabilities";
+import { attr, native } from "lang:attributes";
 attr(native({category:"handle",identity:true}), {constructor:native({thread:"program",requires:"nothing",fails:false})});
 export declare class Entry implements Copy { private constructor(); }
 attr(native({thread:"program", requires:"nothing", fails:false}));
@@ -181,7 +183,8 @@ export function main(): void {
     if (view("😀", bytes) !== 10 || copy("😀", bytes) !== 10 || bytes[1] !== 8) throw new Error("conversion");
 }`,
     );
-    const units = `attr(native({thread:"any",requires:"nothing",fails:false}),
+    const units = `import { attr, native } from "lang:attributes";
+attr(native({thread:"any",requires:"nothing",fails:false}),
     {text:native({escapes:"no"}),bytes:native({escapes:"no"})});`;
     writeFileSync(
         join(cwd, "src/units.ts"),
@@ -285,7 +288,8 @@ export function main(): void {
     );
     writeFileSync(
         join(cwd, "src/pairs.ts"),
-        `import { attr, native } from "lang:attributes";
+        `import { Copy } from "lang:capabilities";
+import { attr, native } from "lang:attributes";
 attr(native({category:"value"}));
 export declare class Point implements Copy {
     readonly x: int32;
@@ -378,22 +382,23 @@ test("only a pure shared payload accessor can replace a counted list copy", () =
     writeFileSync(join(cwd, "tsonic.json"), JSON.stringify({ main: "src/main.ts", targets: ["csharp"] }));
     writeFileSync(
         join(cwd, "src/main.ts"),
-        `function read(item: owned<Shared<int32>>): int32 { return item.value; }
-function offset(item: owned<Shared<int32>>): int32 { return item.value + 1; }
-function checked(item: owned<Shared<int32>>): int32 {
+        `import { Arc } from "common:arc";
+function read(item: owned<Arc<int32>>): int32 { return item.value; }
+function offset(item: owned<Arc<int32>>): int32 { return item.value + 1; }
+function checked(item: owned<Arc<int32>>): int32 {
     const value = item.value;
     if (value === 3) throw new Error("three");
     return value;
 }
 function arm(i: int32): int32 | boolean { return (i & 3) === 0 ? true : i & 15; }
 export function main():void {
-    const items = [new Shared<int32>(2), new Shared<int32>(3)];
+    const items = [new Arc<int32>(2), new Arc<int32>(3)];
     let i: int32 = 1;
-    const v = read(copy(items[uint32(i)]));
+    const v = read(items[uint32(i)].clone());
     const choice = arm(v);
     if (!is<int32>(choice) || choice !== 3) throw new Error("bad");
-    if (offset(copy(items[uint32(i)])) !== 4) throw new Error("offset");
-    try { checked(copy(items[uint32(i)])); } catch (e) { if (e.message === "three") return; }
+    if (offset(items[uint32(i)].clone()) !== 4) throw new Error("offset");
+    try { checked(items[uint32(i)].clone()); } catch (e) { if (e.message === "three") return; }
     throw new Error("missing failure");
 }`,
     );
@@ -425,7 +430,7 @@ function check(x: Container): boolean {
     const left = x.value;
     return is<Part>(left) && length(left) === length(x.part);
 }
-function explicit(x: Container): uint32 { return length(copy(x.part)); }
+function explicit(x: Container): uint32 { return length(x.part.clone()); }
 export function main(): void {
     const x: Container = { part: {name:"ok"}, value: {name:"hi"} };
     if (!check(x) || explicit(x) !== 2) throw new Error("bad");
@@ -451,7 +456,8 @@ test("plain loop producers use CLR iterator locals and keep values across yield"
     writeFileSync(join(cwd, "tsonic.json"), JSON.stringify({ main: "src/main.ts", targets: ["csharp"] }));
     writeFileSync(
         join(cwd, "src/main.ts"),
-        `function* filtered(count: owned<int32>): Sequence<int32> {
+        `import { Sequence } from "lang:sequences";
+function* filtered(count: owned<int32>): Sequence<int32> {
     for (let i: int32 = 0; i < count; i += 1) if (i % 3 !== 0) yield i;
 }
 export function main(): void {
@@ -477,7 +483,8 @@ test("narrowed union loans lend the receiver and retain an argument without Orig
     writeFileSync(join(cwd, "tsonic.json"), JSON.stringify({ main: "src/main.ts", targets: ["csharp"] }));
     writeFileSync(
         join(cwd, "src/main.ts"),
-        `class A implements Copy {
+        `import { Copy } from "lang:capabilities";
+class A implements Copy {
     readonly name: string;
     constructor(value: string) { this.name = value; }
     same(other: A): boolean { return this.name === other.name; }
@@ -524,7 +531,8 @@ export function main(): void {
     );
     writeFileSync(
         join(cwd, "src/point.ts"),
-        `import { attr, native } from "lang:attributes";
+        `import { Copy } from "lang:capabilities";
+import { attr, native } from "lang:attributes";
 attr(native({category:"value"}), {constructor:native({thread:"any",requires:"nothing"})});
 export declare class Point implements Copy {
     x: int32;
@@ -565,7 +573,8 @@ test("recursive fixed initializers own lists and lend stable constant cells", ()
     application(cwd);
     writeFileSync(
         join(cwd, "src/main.ts"),
-        `
+        `import { comptime } from "lang:comptime";
+
 type Row = int32[];
 type Rows = Row[1];
 type V = Row | null;
@@ -581,9 +590,9 @@ function first(a: Rows): int32 { return a[0][0]; }
 function read(i: uint32): int32 { return t[i][0]; }
 export function main(): void {
     let x = fresh();
-    x[0].add(3);
+    x[0].push(3);
     const y = fresh();
-    if (x[0].count !== 2 || first(y) !== 2 || y[0].count !== 1) throw new Error("fresh");
+    if (x[0].len() !== 2 || first(y) !== 2 || y[0].len() !== 1) throw new Error("fresh");
     if (read(0) !== 1 || first(comptime(make())) !== 2) throw new Error("read");
     const empty = new Row[0]();
     const maybe = new V[1]();

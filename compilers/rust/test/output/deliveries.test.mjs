@@ -92,7 +92,8 @@ export function run(): Task<int32> {
 });
 
 test("a private call keeps a failure from release at the end of its scope", () => {
-    const { project, types, code } = checked(`
+    const { project, types, code } = checked(`import { Sequence } from "lang:sequences";
+
 function* numbers(fail: owned<boolean>): Sequence<int32> {
     try { yield 2; yield 3; }
     finally { if (fail) throw new Error("end"); }
@@ -274,7 +275,8 @@ export function main(): void {
 });
 
 test("an interface can drop its thread guarantee in the same box", () => {
-    const { project, types } = checked(`
+    const { project, types } = checked(`import { Send } from "lang:capabilities";
+
 interface Shape { area(): int32; }
 class Box implements Shape { area(): int32 { return 5; } }
 type Mobile = Shape & Send;

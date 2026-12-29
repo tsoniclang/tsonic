@@ -1,3 +1,4 @@
+import { drop } from "lang:classes";
 import { never, print } from "./later.js";
 
 class Trace {
