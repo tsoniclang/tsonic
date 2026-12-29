@@ -1,6 +1,6 @@
 # 1. Output
 
-[Forms in C#](../lowering.md) selects the representation.
+[Part 1a](01a-managed-forms.md) gives the local forms. [Part 8](08-tests.md#managed-output-checks) points to the source cases in the owning chapters.
 
 ## 1. Directory structure
 
@@ -10,12 +10,12 @@ Check this list against the checkout in both directions. [Part 8](08-tests.md#1-
       emit/
         body.ts
         control/
-          result.ts
           control.ts
           finalizer.ts
-          jump.ts
           iteration.ts
+          jump.ts
           ready.ts
+          result.ts
           scope.ts
           suspend.ts
         frame/
@@ -27,7 +27,6 @@ Check this list against the checkout in both directions. [Part 8](08-tests.md#1-
           closure.ts
           compute.ts
           list.ts
-          map.ts
           parts.ts
           transfer.ts
         releases/
@@ -38,18 +37,18 @@ Check this list against the checkout in both directions. [Part 8](08-tests.md#1-
           step.ts
           stepped.ts
         slots/
+          forms.ts
+          jobs.ts
+          lending.ts
           local-closure.ts
           local-record.ts
-          accessor.ts
-          placement.ts
-          lending.ts
-          places.ts
-          retained.ts
-          forms.ts
           nullable.ts
           operand.ts
+          placement.ts
+          places.ts
           plan.ts
           prefixes.ts
+          retained.ts
           variable.ts
         types/
           dispatch.ts
@@ -61,52 +60,51 @@ Check this list against the checkout in both directions. [Part 8](08-tests.md#1-
           array.ts
           constant.ts
           number.ts
-          pattern.ts
           place.ts
-          shared.ts
           text.ts
           union.ts
-          unknown.ts
           view.ts
       index.ts
       layout/
         address.ts
-        plain.ts
+        carrier.ts
         class.ts
         layout.ts
         loan.ts
+        plain.ts
         platform.ts
         shape.ts
         size.ts
         union.ts
         view.ts
       printer/
-        foreign.ts
-        plain.ts
-        pointer.ts
-        callback.ts
-        projection.ts
-        publication.ts
         attribute.ts
+        callback.ts
         code.ts
-        control.ts
         collections.ts
-        module.ts
+        control.ts
+        foreign.ts
+        indexed.ts
         loan.ts
-        symbol.ts
+        machine.ts
+        module.ts
         native.ts
         numbers.ts
-        statement.ts
-        struct.ts
-        types.ts
-        words.ts
+        plain.ts
+        pointer.ts
+        projection.ts
+        publication.ts
         runtime/
           async.ts
-          endpoint.ts
-          executor.ts
-          reports.ts
           operations.ts
+          reports.ts
           work.ts
+        statement.ts
+        struct.ts
+        symbol.ts
+        types.ts
+        word.ts
+        words.ts
       project/
         emission.ts
         files.ts
@@ -114,136 +112,112 @@ Check this list against the checkout in both directions. [Part 8](08-tests.md#1-
         start.ts
       runtime/
         Fault.cs
-        inspection/
-          Fields.cs
         async/
-          Alarm.cs
-          Registration.cs
-          Slots.cs
           AsyncSequence.cs
           Background.cs
           Closed.cs
-          Events.cs
-          Host.cs
           Imports.cs
           Loop.cs
           Native.cs
-          Publication.cs
           Outcome.cs
+          Publication.cs
+          Registration.cs
           Sequence.cs
           Task.cs
           Wait.cs
         catalog.ts
         collections/
           Arrays.cs
-          ManagedArrays.cs
-          Entries.cs
-          TextArrays.cs
-          Items.cs
           Fixed.cs
+          Items.cs
           List.cs
-          Map.cs
-          TextKey.cs
+          ManagedArrays.cs
           Slice.cs
+          TextArrays.cs
         files.ts
+        inspection/
+          Fields.cs
         numbers/
           Number.cs
           NumberText.cs
+          Scalar.cs
           SmallFloat.cs
-        patterns/
-          Pattern.cs
-          PatternCreate.cs
-          PatternData.cs
-          PatternSets.cs
-          PatternIterator.cs
-          PatternRewrite.cs
-          PatternMatches.cs
-          PatternSearch.cs
-          PatternSteps.cs
         sharing/
-          Count.cs
-          Entry.cs
-          Mutex.cs
-          Shared.cs
-          Uncaught.cs
+          Bounded.cs
         storage/
-          Endpoint.cs
-          Capacity.cs
           Binding.cs
+          Block.cs
+          Capacity.cs
           Foreign.cs
-          Managed.cs
-          Place.cs
-          Loan.cs
           Handles.cs
-          ReferenceHandles.cs
+          Interior.cs
+          Loan.cs
+          Managed.cs
           Pending.cs
+          Place.cs
+          ReferenceHandles.cs
+          Word.cs
         text/
           Boundary.cs
-          Case.cs
-          Encoding.cs
           Format.cs
           Message.cs
-          Parse.cs
-          Parts.cs
-          Position.cs
-          Search.cs
           Text.cs
-          Unicode.cs
       selection/
-        foreign.ts
-        diagnostic.ts
-        exports.ts
-        delegate.ts
-        publication.ts
-        attributes.ts
-        properties.ts
         arguments.ts
         assembly.ts
+        attributes.ts
+        bounded.ts
+        delegate.ts
+        diagnostic.ts
+        driver.ts
+        exports.ts
+        foreign.ts
         generic.ts
-        public-names.ts
-        public-ownership.ts
         links.ts
+        machine.ts
         modules.ts
         names.ts
         native.ts
         options.ts
-        runtime/
-          endpoint.ts
-          executor.ts
-          reports.ts
-          operations.ts
-      tree/
+        packed.ts
+        properties.ts
+        public-names.ts
+        public-ownership.ts
         publication.ts
+        raw.ts
+        runtime/
+          operations.ts
+          reports.ts
+      tree/
         attribute.ts
         binding.ts
         expression.ts
         item.ts
         operator.ts
+        publication.ts
         routine.ts
         statement.ts
         tree.ts
         type.ts
     command/
-      images.ts
-      source.ts
-      raw.ts
-      fields.ts
-      providers.ts
-      native.ts
-      manifest.ts
       build.ts
       describe.ts
+      images.ts
       links.ts
       main.ts
+      manifest.ts
+      native.ts
+      providers.ts
+      raw.ts
       settings.ts
       setup.ts
+      source.ts
       target.ts
     libraries/
-      tool.ts
-      tool.mjs
       bytes.mjs
       bytes.ts
       callbacks.ts
+      conditions.ts
       describe.ts
       find.ts
       forms.ts
@@ -253,36 +227,37 @@ Check this list against the checkout in both directions. [Part 8](08-tests.md#1-
       iteration.ts
       links.ts
       markers.ts
-      native.ts
       overloads.ts
       packages/
-        document.ts
-        identity.ts
+        assemblies.ts
+        assets.cs
+        assets.mjs
+        assets.ts
         attributes.ts
         bytes.ts
+        digest.ts
+        document.ts
         forwards.ts
+        identity.ts
         image.ts
         members.ts
+        record.ts
+        sdk.ts
         signatures.ts
         streams.ts
         tables.ts
-        assemblies.ts
-        assets.mjs
-        assets.cs
-        assets.ts
-        digest.ts
-        record.ts
-        sdk.ts
       reasons.ts
       signatures.ts
+      tool.mjs
+      tool.ts
     platform/
       backend/
         assets.ts
         bytes.ts
         tool.ts
+      bitcast.ts
       choice.ts
       core.ts
-      bitcast.ts
       input.ts
       list.ts
       names.ts
@@ -291,47 +266,49 @@ Check this list against the checkout in both directions. [Part 8](08-tests.md#1-
       words.ts
     scripts/
       binaries.mjs
+      bootstrap.mjs
       build.mjs
       command-package.mjs
       native-command.mjs
       notices.mjs
-      pattern-data.mjs
-      pattern-reader.mjs
       target.mjs
-      unicode.mjs
     test/
       architecture/
+        dependencies.test.mjs
+        managed.mjs
+        managed.test.mjs
+        native.json
         pending-handles.json
+        pending.json
         raw.mjs
         rules.ts
         structure.test.mjs
-        managed.mjs
-        managed.test.mjs
-        dependencies.test.mjs
-        native.json
-        pending.json
       cases/
+        Machine.cs.in
         cases.test.mjs
-        ticket.test.mjs
-        generated.test.mjs
         exits.mjs
+        generated.test.mjs
+        machine.test.mjs
+        machine.tsonic.ts
+        ticket.test.mjs
       command/
-        source-import.test.mjs
-        event-offer.test.mjs
-        pointers.test.mjs
-        runtime.test.mjs
         command.test.mjs
-        metadata.test.mjs
+        common-step.test.mjs
+        event-offer.test.mjs
         installation.test.mjs
+        metadata.test.mjs
+        native.test.mjs
+        pointers.test.mjs
         projection.test.mjs
         providers.test.mjs
-        native.test.mjs
+        runtime.test.mjs
+        source-import.test.mjs
       cost/
         Measure.cs
-        cases.mjs
-        cost.test.mjs
         basics/
           Hand.cs
+        cases.mjs
+        cost.test.mjs
         growth/
           Hand.cs
         lists/
@@ -339,43 +316,46 @@ Check this list against the checkout in both directions. [Part 8](08-tests.md#1-
         operations/
           Hand.cs
         waits/
-          clock.cs
           Hand.cs
+          clock.cs
       libraries/
         client.mjs
         libraries.test.mjs
       programs/
-        control.test.mjs
-        suppliers.test.mjs
         checked.test.mjs
-        union-storage.test.mjs
+        control.test.mjs
         memory.test.mjs
-        programs.test.mjs
         owners.test.mjs
         places.test.mjs
+        programs.test.mjs
+        suppliers.test.mjs
+        union-storage.test.mjs
+        workers.test.mjs
       runtime/
-        process-slot.test.mjs
-        readiness.test.mjs
+        Services.cs
         closing.test.mjs
         collections.test.mjs
         dispatcher.test.mjs
         probe.mjs
         runtime.test.mjs
+        services.test.mjs
         values.test.mjs
+        workers.test.mjs
       self/
         self.test.mjs
       support/
-        executor.mjs
-        process-slot.mjs
-        locations.mjs
-        project.mjs
-        adapter.mjs
         Caller.cs
-        direct.mjs
         CaseProvider.cs
+        adapter.mjs
         build.mjs
+        direct.mjs
+        executor.mjs
+        locations.mjs
+        process-slot.mjs
+        project.mjs
 
 ## 2. Imports
+
 The import order is tree, runtime, printer, layout, selection, emit, project. Only the last four consume checked program facts. The command uses index.ts.
 Layout owns validation and escaping of qualified CLR identifiers for both physical types and method references. Selection owns the mapping from checked declarations to suppliers. Options describe target choices. Layout and OutputNames give closed representations and bindings.
 emitProject reserves methods before emitTypes and emitModule. startModule supplies the application entry. printModule renders a Tree.
@@ -388,7 +368,7 @@ Project files are relative names and text, plus requests for the command to supp
 
 ## 4. Tree
 
-The typed C# tree contains no checked operations. Layout supplies closed plain rows. Selection supplies the broker method numbers, failure field positions and tag values. The runtime printers consume these rows and symbols without importing layout, selection or Program. Slots and closed signatures give operand and result types. Operator kinds fix precedence. Arguments
+The typed C# tree contains no checked operations. Layout supplies closed plain rows. Selection supplies the reached driver identities, closed actions and CLR bindings. The runtime printers consume these rows and symbols without importing layout, selection or Program. Slots and closed signatures give operand and result types. Operator kinds fix precedence. Arguments
 carry value, `in`, `ref` or `out`. Resolve names and access when reserving and filling declarations. Build typed blocks and choose transfers by
 part 4 §8. A return in a local consumer stays a return. The C# compiler checks label visibility, uniqueness and protected regions when building the generated units. Test every jump form there.
 
@@ -453,13 +433,13 @@ Include part 5’s Host in this namespace only where required.
 
 ## 7. Runtime
 
-The runtime owns Tsonic.Runtime. Keep generated parts of runtime types there too, including Fault,
-Loop, Events, UnionLoan and the check site entry. Use the same scope for Messages.
-Keep user products in Tsonic.Generated. Use a qualified reference for each type hidden by an authored name.
-Preserve Socket, Registration, Mutex, Text, List, Task and String in one program using their runtime counterparts.
-The project requests the runtime files for its selected forms. The [build output](#9-files-of-a-build) records those files.
-Combine runtime requirements through each closed type argument, including fields never read by the selected methods.
-For `Shared<Mutex<State>>` select both sharing and mutex support, even if no constructor or lock call occurs.
+Keep runtime types in Tsonic.Runtime and user products in Tsonic.Generated.
+Qualify any type hidden by an authored name. Preserve Socket, Registration,
+Block, Text, List, Task and String even when the runtime needs those names.
+Select runtime files from the actual operations, closed fields and nested
+type arguments. Record the transitive file set in the build output. Follow
+[part 11](11-machine.md) for managed carriers. A class name alone never
+requests a runtime file.
 
 ## 8. Selection
 
@@ -486,6 +466,12 @@ For `Shared<Mutex<State>>` select both sharing and mutex support, even if no con
    unit. Resolve references and exits and restrict unsafe contexts before
    printing. Use §4 for the CLR checks. Collect the source paths for the manifest. No C# reader,
    optimizer on printed strings or second traversal of source syntax.
+
+Use the published instance id, owner module, name and first request
+origin for a made copy. Test `made()` before asking for a declaration.
+Its key has the copied type as owner and no function arguments or quotes.
+Reserve the method just like a written body. Never look up a source
+attribute, constructor, external or export for a missing declaration.
 
 For `export {f as g}` in api.ts expose `Api.g()`. Keep distinct origins through native sharing. Locate a refused projection with
 `siteOf(program, entry.origin)` from part 24, Selection, even for a
@@ -534,22 +520,21 @@ P means the public form of a component. For a C# caller report the first incompa
 
 | Tsonic | CLR form and direction | Lifetime and cost |
 | --- | --- | --- |
-| Numbers, boolean, Index, unknown | CLR scalar or object, both ways | Check the index bound. Copy bits, retain objects or convert tagged text once by length under part 6. |
+| Numbers and boolean | CLR scalar, both ways | Keep the exact value, width and signedness. |
 | Text, optional values | string, nullable P | Copy text by length. Use null only for absence. |
 | Class requiring @finish, directly or through owned fields | Refused | Export a wrapper that finishes the resource before returning. |
 | Arrays, lists, data records and classes with public data only | P[], generated struct | Copy recursively, check extents and write back changes. Linear in contents. |
 | Union | object with distinct CLR arm types | Test tag or type, copy the active arm. For colliding arms export two functions. |
 | Slice input | ReadOnlySpan<P> or mutable Span<P> for synchronous compatible data without retention. Otherwise P[]. | Pass the actual span through synchronous users. For conversion copy in order, keep through completion and write mutable elements back before release. |
 | Read result | Copy scalar, text or small data value | Convert before releasing inputs. No address leaves the wrapper. Use owned values for mutable results. |
-| Map, Set | IReadOnlyDictionary<K,V>, IReadOnlySet<K> for read or owned inputs. Mutable inputs use ref Dictionary<K,V>, ref HashSet<K>. Dictionary<K,V>, HashSet<K> out. | Copy entries in enumeration order, linear expected cost. Import in the supplied order. Dictionary and HashSet make no order guarantee to an external caller. An array of entries carries order across that boundary. |
+| Package class | The class rules below | Keep the declared identity and all component obligations. |
 | Sequence, AsyncSequence | IEnumerable<P>, IAsyncEnumerable<P> out only | Each step copies the item. Dispose or DisposeAsync closes the cursor once. Accept arrays instead of input cursors. |
 | Value class owning a drop hook or private state, no loans or mandatory finish | Sealed IDisposable handle as direct input or owned result | One typed native slot per live handle. Constant-time access. Move the payload on transfer. Explicit disposal runs its release policy. |
 | Reference class | Sealed handle named for the source class, both ways | One handle per live identity. Borrow for a call or transfer the owner. IDisposable runs the same release as source scope exit. Constant time excluding cleanup. Use exported functions for operations. |
 | Error | System.Exception | Copy message text in either direction. |
 | Task | Task or Task<P> result | Keep imported loans through completion. Await before passing an input. A CLR ref requires proof of synchronous completion. |
 | Function, interface | Immediate delegate input or consuming single-method delegate input | Root through use. End the consumed target once. Return data instead of a callable. |
-| Shared, Weak, Atomic, Mutex | No copied representation | Export operations on an owning handle. A copy loses synchronization or identity. |
-| Position, RegExp, Match, bare null | No standalone representation | Export offsets, pattern text or matched data. Use a nullable value for absence. |
+| Bare null | No standalone representation | Use a nullable value for absence. |
 
 Follow [shared part 24, Public type names](../../../../tsonic/spec/current/lld/24-native-targets.md#15-public-type-names).
 Use `selection.names` for selected roots, first alias, structural codes and collision extensions. Keep declaration names for classes and interfaces,

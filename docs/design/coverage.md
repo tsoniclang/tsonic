@@ -1,6 +1,6 @@
 # C# and the shared specification
 
-This table maps the [shared specification](https://github.com/tsoniclang/tsonic/tree/main/spec/current)
+This table maps the [shared specification](../../../tsonic/spec/current/lld/README.md)
 to the [target design](HLD.md). Tsonic 0.3.0 includes JavaScript, Mojo,
 C# and Rust. The rows below state the C# requirements and limits.
 Shared language checks apply to all targets. A native operation also
@@ -30,27 +30,28 @@ for a required operation is a compiler defect. A pending case fails the run.
 | 06 Closures | Capture places, access, mutation, call target and retention | [4](lld/04-functions.md), [6](lld/06-libraries.md). Preserve a saved callee, exclusive mutation and environment lifetime. Test nested and retained callbacks. |
 | 07 Evaluation | Requested expressions, constants, static arguments, proofs and evaluation limits | [2](lld/02-values.md), [4](lld/04-functions.md). Preserve exact bits including sparse fixed arrays. Calls outside required evaluation keep their effects. |
 | 08 Failure | Possible failures, handlers, finalizers, continuation and pending result | [3](lld/03-loans-and-releases.md). Test errors observed only through cleanup, discarded returns, capture of message and last release failure. |
-| 09 Concurrency | Suspension facts, retention, send and share, background transfer, thread and closing edges | [5](lld/05-tasks-and-threads.md). Check at real waits, cross-thread arrival, reentry, weak upgrade and terminal release. |
+| 09 Concurrency | Suspension facts, retention, send and share, background transfer, thread and closing edges | [5](lld/05-tasks-and-threads.md). Check at real waits, cross-thread arrival, reentry, executor propagation, rejected jobs and terminal release. |
 | 10 Self-build | Private platform declarations and generational comparison | [8](lld/08-tests.md). Run the catalog, compare three generated projects and verify the standalone backend. |
 | 11 Interface | Project, source ids, compiler demand and answer protocol, diagnostics and immutable result | [1](lld/01-output.md), [6](lld/06-libraries.md), [7](lld/07-command.md). Preserve module and package identity, missing answers and UTF-16 source coordinates. |
 | 12 Cases | Inputs, outcomes, runner, generated programs and whole-project comparison | [8](lld/08-tests.md). Provide the target adapter. Include every case and the shared comparison logic. |
 | 13 Modules | File selection, import names, headers, re-exports, access, reach and package rules | [6](lld/06-libraries.md), [7](lld/07-command.md). Use shared npm discovery and project references for native dependencies, inspect reached native files, check package grouping and output isolation. |
 | 14 Descriptions | Declared facts for operations and types, native obligations, omissions and preconditions | [6](lld/06-libraries.md) and [10](lld/10-target-access.md). Check the condition on the selected interface method independently of the implementation. Inspect real metadata. Verify selected overload and assembly, implicit uses, callbacks, spans, options, tuples and records of outputs. |
-| 15 Iteration and async | `Indexed`, sequences, async entry and arrows, background statements, `Unknown` and error text | [4](lld/04-functions.md), [5](lld/05-tasks-and-threads.md), [6](lld/06-libraries.md). Check close before first use, step failure, nested tasks and exact unboxing. |
+| 15 Iteration and async | Indexed traversal, sequences, async entry, background transfer and ordinary cursor calls | [4](lld/04-functions.md), [5](lld/05-tasks-and-threads.md). Check early close, step failure, nested tasks and item lifetime. |
 | 16 Libraries | `js:`, `node:`, ordinary providers, ambient resolution and export limits | [Libraries](../libraries.md). Compare both scopes, direct and ambient clients, JSON as a package and deliberate platform differences. |
-| 17 Arrays | Extents, `Index`, growable and fixed storage, parts, exchange, spread and split | [2](lld/02-values.md), [6](lld/06-libraries.md). Test capacity, mixed ownership, bounds and visible array identity. A full native block still needs conversion. |
-| 18 Text and maps | Unicode, positions, number formatting, parsing, key types, absence and collection order | [2](lld/02-values.md). Check supplementary characters, joining, changed order after reinsertion and absence versus stored null. |
-| 19 Regular expressions | Valid grammar, flags and match contract | [4](lld/04-functions.md). Shared reader, platform matcher and independent corpus, including lookbehind, zero width and capture reset. |
+| 17 Arrays | Extents, bounds, growable and fixed storage, parts, exchange, spread and split | [2](lld/02-values.md), [6](lld/06-libraries.md). Test capacity, mixed ownership, bounds and visible array identity. A full native block still needs conversion. |
+| 18 Text and collections | Primitive text, Join and scalar traversal | [2](lld/02-values.md) and [4](lld/04-functions.md). Check supplementary scalars and calls into ordinary library bodies. |
+| 19 Regular expressions | Literal expansion before publication | [4](lld/04-functions.md). Emit ordinary constants and selected calls. |
 | 20 Records and patterns | Canonical fields, declared layouts, `has`, matched arms and written destructuring order | [2](lld/02-values.md), [4](lld/04-functions.md). One closed struct, direct or selected field access, list tails, skipped items, loop patterns and lowered switches. |
 | 21 Command | Shared words, fields, report, file ownership and replacement | [7](lld/07-command.md). Check both commands, installed prerequisites, assembly freshness, source-only projects and the printed SDK step. |
 | 22 AST | Quotations, typed inspection, splice and required execution | [4](lld/04-functions.md). Check expanded origins and constants. A published `Quoted` is a compiler defect. |
 | 23 Code | Checked construction, generated function and origin, bound names | [4](lld/04-functions.md). Use reached closed bodies. Exercise generated JSON readers. No runtime compiler. |
 | 24 Native targets | Selection, demand, calls, outside suppliers, placement, lifetime, release, ownership, public names and refusal queries | [1](lld/01-output.md)–[6](lld/06-libraries.md). Validate their use at real native boundaries. No duplicated semantic analysis. |
 | 25 Kernels | GPU package import refused during resolution | [9](lld/09-kernels.md). Refuse reached device execution in a published program at the first selected use. |
-| [27 Attributes](https://github.com/tsoniclang/tsonic/blob/main/spec/current/lld/target-access/27-attributes.md) | The frontend binds the subject and checks marker arguments. | [Part 10](lld/10-target-access.md) maps supported metadata to C# declarations. |
-| [28 Access](https://github.com/tsoniclang/tsonic/blob/main/spec/current/lld/target-access/28-access.md) | Acknowledgement applies to one access. | [Part 10](lld/10-target-access.md) follows the published bound and restores the comparison under `--test`. |
-| [29 SIMD](https://github.com/tsoniclang/tsonic/blob/main/spec/current/lld/target-access/29-simd.md) | Vector and mask operations preserve lane order. | [Part 10](lld/10-target-access.md) defines storage and CPU operations for closed shapes. |
-| [30 Memory](https://github.com/tsoniclang/tsonic/blob/main/spec/current/lld/target-access/30-memory.md) | Unfilled storage and raw addresses have separate contracts. | [Part 10](lld/10-target-access.md) requires native storage and an allocator that outlives its users. |
+| [26 Public contracts](../../../tsonic/spec/current/lld/26-public-contracts.md) | Copy requests, projection origins, effects and machine actions | [3](lld/03-loans-and-releases.md), [5a](lld/05a-executor-boundary.md), [11](lld/11-machine.md). Check structural copies, typed orders, executor propagation and storage ends. |
+| [27 Attributes](../../../tsonic/spec/current/lld/target-access/27-attributes.md) | The frontend binds the subject and checks marker arguments. | [Part 10](lld/10-target-access.md) maps supported metadata to C# declarations. |
+| [28 Access](../../../tsonic/spec/current/lld/target-access/28-access.md) | Acknowledgement applies to one access. | [Part 10](lld/10-target-access.md) follows the published bound and restores the comparison under `--test`. |
+| [29 SIMD](../../../tsonic/spec/current/lld/target-access/29-simd.md) | Vector and mask operations preserve lane order. | [Part 10](lld/10-target-access.md) defines storage and CPU operations for closed shapes. |
+| [30 Memory](../../../tsonic/spec/current/lld/target-access/30-memory.md) | Unfilled storage and raw addresses have separate contracts. | [Part 10](lld/10-target-access.md) requires native storage and an allocator that outlives its users. |
 
 ## Shared decisions
 
@@ -80,7 +81,7 @@ forms. A limitation here does not restrict a call between Tsonic functions.
 | Nested owner, mandatory completion, loan in a handle | Copying duplicates a duty or outlives its source. Pass a separate handle, use a data snapshot or finish in a Tsonic wrapper. |
 | Native provider type | The provider controls its representation. Keep it behind a function that returns ordinary data. |
 | Recursive data, borrowed fields, mutable results | A copied CLR record cannot preserve recursive layout or a loan. Use IDs for links, pass fields separately and return owned values. A copied scalar read field is output only. |
-| Slice result, text position, pattern or match | Return an owned list, scalar offset, pattern text or captured text. |
-| Shared or weak owner, atomic or mutex | Keep synchronization and reference counts in Tsonic. Export operations on a handle. |
+| Slice result or bare absence | Return owned data or an optional value of a stated type. |
+| A library class | Use its closed fields, lifetime and identity under the same rules as a user class. |
 | Task or cursor input | Await the task or materialize the sequence as an array first. |
 | Function or interface outside the supported delegate inputs | Dispatch or capture ownership stays in Tsonic. Return data or take an immediate callback. |

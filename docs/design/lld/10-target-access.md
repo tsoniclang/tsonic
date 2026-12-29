@@ -161,7 +161,7 @@ where a provider owns nontrivial elements. Never take their addresses.
 
 The pointer package owns physical address arithmetic and any native
 element operations. Use its typed handle for an explicit raw allocation.
-For the checked pointer.Pointer role, use a readonly RawAddress<T> with
+For the checked `pointer.Pointer` layout use a readonly RawAddress<T> with
 a System.IntPtr field. Keep the closed Plain element type on the CLR
 handle. Without a reached pointer.address this is the complete handle.
 Otherwise add the ability to pin a particular managed view. For a heap
@@ -272,19 +272,16 @@ owns any conversion from its internal representation. A retained result
 requires backing for its entire checked lifetime. A temporary borrowed
 buffer is insufficient. Never manufacture function pointers at a call.
 
-
-## 6. Approval boundary
+## Approval boundary
 
 Ordinary code, foreign projections under shared part 14, cast and
 identity stay under the zero-unsafe rule in part 8. The separate core
 decision for shared part 30 admits only these generated operations for
 selected explicit storage uses. No handwritten implementation is admitted.
 
-| Selected role | Projection and proof |
+| Selected operation | Projection and proof |
 | --- | --- |
 | address | Only the selected managed view with a physical use admits the exact MemoryHandle.Pointer extraction of shared part 30 §3. The platform returns void*. Scope the pin as in §4. A cast or displacement alone needs no extraction. |
-| heapAllocate | Zero gives the zero sentinel. Otherwise check native count times stride before NativeMemory.Alloc. The checked layout needs at most the natural alignment of a 64-bit numeric leaf on supported targets. Translate overflow and unavailable storage to a checked fault. |
-| freeBlock | Skip the sentinel. The caller promises the original typed block and count once, with no further access. Use NativeMemory.Free of that original base. |
 | offset | Check signed displacement times stride and address addition before use. Zero preserves the original address. The explicit obligation covers one live allocation through one past its end. |
 | read | Only numeric leaf loads with the CLR unmanaged constraint. The caller proves lifetime, alignment, complete initialization and no conflict. |
 | write | Read the input before replacing each numeric leaf. Plain has no managed claim. Require a complete source and exclusive, live, aligned target. |
@@ -296,34 +293,27 @@ are broken caller conditions. Never wrap and access a different address.
 
 ## 7. Managed results of explicit storage bindings
 
-Select by the verified external runtime role and the closed signature.
+Select by the checked operation and closed signature.
 For memory.list use the selected list's Create(count). For memory.array
 pass the closed extent to the fixed representation's Create, including
 zero. CLR initialization is permitted. The promise to initialize every
-element before observation still belongs to the caller. Neither role
+element before observation still belongs to the caller. Neither form
 requests the raw unit.
 
-For pointer.view and pointer.edit return the ordinary Slice<T> restored
-from Memory<T> over the live initialized range. Read starts at zero.
-Edit uses its evaluated start. Require the same closed, unmanaged inline
-Plain layout as for address. Check the stride against sizeof(T). Check
-conversion to a CLR length, displacement, byte count and end before
-constructing the range. Skip an empty range without dereferencing it.
-A negative length is invalid. The allocator owns release. Read requires
-the prefix to stay unchanged, edit requires exclusive access, and both
-require live aligned storage through the last loan use. The manager never
-frees the block. Copying the elements would break mutation and identity.
+A view or edit from a pointer is an ordinary selected source or native
+call. Preserve the pointer-rooted grant from part 30, including owner,
+offset and access through the last use. A read leaves the prefix
+unchanged. An edit requires exclusive access. Check displacement, count,
+stride and end before exposing the range. A zero length needs no
+dereference. Keep the origin alive across a cast and offset. A provider
+must supply a correctly bounded range or be refused at its use. Never
+copy the elements to satisfy this contract.
 
-Under U3 only those two roles can select the additional fixed RawStorage
-template. A non-owning MemoryManager<T> projects a span at the native
-address. Its Pin checks the index through one past the end. If address
-also occurs, keep the original managed Memory<S> across cast and offset.
-Reconstruct a managed span from its checked byte window on each access.
-Hold its pin only for an actual pointer use. Return an offset handle
-whose lease disposes the original pin exactly once, including a failed
-construction. No movable address is cached. Emit the variant without
-managed origin support for a heap-only program. Pin the complete template
-and its order in the generated-source check. No application unsafe switch.
+Allocation and disposal are ordinary linked operations. Verify the
+declared alignment, product of count and stride, empty sentinel,
+original allocator and one release after all element ends. A view
+cannot free its owner. No generated allocator, pointer-backed span
+factory or extra unsafe context follows from those calls.
 
 ### Ordinary forms in the same selection
 
@@ -371,3 +361,21 @@ as the managed struct. Move the complete unmanaged packed value at its
 proven base instead of forming an aligned pointer to an unaligned leaf.
 Test an odd uint32 field at cap one, a second cap, outer alignment with
 tail padding, array strides and a permitted loan of an aligned field.
+
+## Metadata and access cases
+
+| member | example | checked distinction | C# form or constraint |
+|---|---|---|---|
+| Comparison.Below | `xs[i]` | Bound.comparison | `i<n` |
+| Comparison.Through | `xs.insert(i,v)` | Bound.comparison | `i<=n` |
+| AttributePlace.Function | `function f() {}` | Attribute subject and site | Attach metadata to the declared function. |
+| AttributePlace.Class | `class X {}` | Attribute subject and site | Attach to the named CLR type. |
+| AttributePlace.Record | `type P = { x: int32 }` | Attribute subject and site | Use the shared structural declaration only for compatible metadata. |
+| AttributePlace.Method | `f(): void {}` | Attribute subject and site | Attach to the selected method, including its receiver rules. |
+| AttributePlace.Field | `x: int32` | Attribute subject and site | Attach to a unique field. Diagnose an ambiguous structural field. |
+| AttributePlace.Constructor | `constructor() {}` | Attribute subject and site | Use the constructor subject, never its call site. |
+| AttributePlace.Parameter | `x: int32` | Attribute subject and site | Keep the declared parameter index. |
+| CoreMarker.inline | `f()` | Resolved marker and arguments | Use the selected MethodImpl hint on a compatible method. |
+| CoreMarker.align | `new X()` | Resolved marker and arguments | Accept only established placement alignment. Report unsupported managed alignment at the marker. |
+| CoreMarker.cname | `export function f() {}` | Resolved marker and arguments | Require the selected synchronous nonfailing scalar bridge and a separately approved callback boundary. Otherwise report CSHARP_ATTRIBUTE. |
+| CoreMarker.deprecated | `old()` | Resolved marker and arguments | Emit Obsolete where CLR permits, or the specified source notice. |

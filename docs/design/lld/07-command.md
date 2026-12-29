@@ -2,12 +2,12 @@
 
 The public command is `tsonic`. The launcher selects the C# backend
 with `tsonic build csharp` or the project's targets. `tsonic-csharp` is its native executable.
-The shared [command](https://github.com/tsoniclang/tsonic/blob/main/spec/current/lld/21-command.md)
+The shared [command](../../../../tsonic/spec/current/lld/21-command.md)
 owns the arguments, project, diagnostics and replacement of output. The npm
 distribution below uses its host table. Package contents and
 minimum system versions still require a release check.
 
-Report target-specific input paths to the [shared writer](https://github.com/tsoniclang/tsonic/blob/main/spec/current/lld/21-command.md#7-writing-the-output).
+Report target-specific input paths to the [shared writer](../../../../tsonic/spec/current/lld/21-command.md#7-writing-the-output).
 Its single ordered set includes every installation path and the resolved
 package folder, even when several paths identify the same installation.
 
@@ -23,7 +23,7 @@ package folder, even when several paths identify the same installation.
 | `links.ts` | Publish assembly descriptions, omissions and their metadata to Answer. |
 | `native.ts` | Bind the selected native source and transfer assembly spellings and conversions. |
 | `providers.ts` | Own SDK evaluations, project references, package paths and supplier identities. |
-| `fields.ts` | Check closed native signatures, visible fields and supplier namespaces with the SDK inspector. |
+| `source.ts`, `images.ts`, `raw.ts` | Resolve source input, inspected images and the isolated raw compilation of explicit operations. |
 | `setup.ts` | Supply the XML block and https://tsonic.org/handbook/csharp/build/ for `new csharp`, `help csharp` and project findings. |
 | `build.ts` | Print the next command as text. |
 
@@ -228,7 +228,7 @@ a record of the checked inputs in the manifest.
 
 ### Isolated raw storage projection
 
-Create this target only for selected raw primitives of part 10 §6,
+Create this target only for selected raw primitives of [part 10](10-target-access.md#approval-boundary),
 selected typed pointer bridges or the explicit sources of part 6 §21.
 Use the existing Tsonic.targets even when no package image is required.
 Verify each input against its inspected or emitted SHA-256 before
@@ -285,16 +285,14 @@ must reproduce its generated C# sources and diagnostics from the same
 inputs. [Part 8](08-tests.md) defines comparison, packing and installation
 checks. The shared launcher already selects Linux x64 and macOS on Apple silicon.
 The C# packages still need self-build and validation on each host.
-See the [compiler build plan](https://github.com/tsoniclang/tsonic/blob/main/spec/current/lld/10-self-build.md#native-commands).
+See the [compiler build plan](../../../../tsonic/spec/current/lld/10-self-build.md#native-commands).
 
 Run `node scripts/native-command.mjs BOOTSTRAP NODE_CSHARP FRESH_DIRECTORY`
 with an absolute bootstrap entry and the real node provider. This maintainer
-script prepares the pattern reader and SDK inspector once. It emits into three fresh projects, compares
-the full output trees and invokes the SDK separately for each generation.
-Prepare the reader with the installed target wrapper and restore its SDK project before checking it.
-Its single synchronous validate export can use descriptions from the pinned .NET reference pack.
-Check both module identities and image origins. Reject an external package, provider, host, recursive reader
-or any reference from outside that pack. A namespace description such as net11.0/System alone adds no package.
+script prepares the SDK inspector once. It emits into three fresh
+projects, compares the full output trees and invokes the SDK separately
+for each generation. `scripts/bootstrap.mjs` supplies the bootstrap input.
+Check module identities and image origins against the selected references.
 At preparation, scripts/target.mjs compiles inspection/Fields.cs with
 the pinned SDK and reference pack to portable inspection/Fields.dll.
 Ship that file in the runtime. Both command hosts run it with the SDK's
@@ -323,7 +321,7 @@ are release prerequisites.
 
 ### Editor files in the installation
 
-Follow [command part 21, section 8](https://github.com/tsoniclang/tsonic/blob/main/spec/current/lld/21-command.md).
+Follow [command part 21, section 8](../../../../tsonic/spec/current/lld/21-command.md).
 The `tsonic` launcher ships `types/index.d.ts`. The shared command selects
 `types: ["tsonic"]`, no ambient standard library, no emit, bundler resolution
 and `moduleSuffixes: [".csharp", ""]`. Keep an existing
@@ -360,9 +358,9 @@ preserve order and do not convert a borrowed buffer to a writable alias.
 Check signed and unsigned extension, negative zero, a single subnormal,
 and a byte array on both sides of the reader.
 
-Use language lists, maps, Unicode positions, UTF-8 decoding and checked
-width conversion for the portable operations. Position offsets are UTF-16
-units. Shared Wide supplies whole-number operations. BitConverter supplies
+Use the selected language inputs and ordinary package operations for
+portable code. Text offsets in source coordinates are UTF-16 units.
+Use the shared Wide code for whole-number operations. BitConverter supplies
 the IEEE payloads. Numbers in the generated program still use the target
 rules in part 2. The native reader uses System.Text.Json only for package
 metadata and SDK restore files. Runtime assets and version live beside the
@@ -373,7 +371,7 @@ command. The compiler has no dependency on the working directory for them.
 ### Preparing and checking a command
 
 For the JavaScript bootstrap, set `TSONIC_CSHARP_RUNTIME` to a prepared
-runtime tree including the pattern reader and SDK inspector. Resolve a relative
+runtime tree including the SDK inspector. Resolve a relative
 override once from the command working directory. Without it the development
 command reads the source runtime and refuses operations needing a missing reader. Check the native source set separately with
 `node scripts/build.mjs check --platform` with TSONIC_CSHARP_COMMAND
@@ -389,13 +387,10 @@ for notices on each host. Check the compiler executable's native dependencies
 on a clean host before shipping it. Copying the runtime source tree does
 not install a provider's native library for the compiler or the user.
 
-The command project references node-csharp. Its SDK publish directory
-can include c-ares, nghttp2 and the Apple crypto library because the
-provider supports DNS, HTTP/2 and crypto. The installer copies only
-the executable, version and prepared sources. Check reachable native
-imports in each published compiler and run the installed command away
-from the publish directory. A new dependency requires packaging its
-asset and notices before claiming standalone operation.
+The command project references node-csharp. Package only the selected
+runtime assets and notices admitted by HLD §9. Inspect the actual
+dependency closure and run the installed command away from the SDK
+publish directory. Never rely on an unlisted native dependency.
 
 ## Diagnostics
 
@@ -430,26 +425,22 @@ Follow [HLD §9](../HLD.md#9-dependencies) on both Linux x64 and Apple
 silicon. Inventory the exact provider projects and their assets before
 publication. A missing platform operation has no implicit binary fallback.
 
-### Installed executor requests (shared 21 §6 and 24 §2)
+### Installed source and driver inputs
 
-Request plan.executor("@tsonic/csharp") during configure. The shared
-command owns installed identity, version, private export lookup and
-signature validation. Leave system unset for the portable backend. Pass
-the checked wait plan through target options for this program only.
-A direct writer supplies the same checked plan for a program using
-io.ready. An unused plan adds no code or native dependency.
+Keep `system` unset for portable output. Pass the registered exports
+through the shared project as [driver inputs](../../../../tsonic/spec/current/lld/program/writers.md#entry-and-executor).
+Resolve explicit source references once in the active import graph.
+Use `program.driverRoots` for the checked identities. Select once
+with part 1. Only a `launch` input admits the private driver module.
+An unused registration introduces neither output nor a public export.
 
-Register open, change, sleep, wake and close from that plan on every
-external with the checked io.ready role. Close application and provider
-demand together with selectWithProviders. Do not add public exports.
-Preserve every selected request and its requesting site in a failure,
-including the edge closing a cycle. Refuse a selected readiness adapter
-without a checked plan. Bind only activated identities. The generated
-set holder uses the selected open result type, passes it by read, and
-ends owned storage even on close failure. Sleep transfers the owned
-UInt64 list directly to Events. A provider may rename any export.
-Only the descriptor runtime and the generated holder require one
-another. No handwritten platform bridge or implicit search is involved.
-
-Check an unused installation, renamed provider, incomplete selection,
-cycle, close after failed change and a real wake through both packages.
+`Question.libraries` is the discovery-ordered list of installed packages
+supplying a module. Keep each `Library` pair of folder and instance.
+Use the folder to inspect the correct project and the instance to
+identify its source exports. Forward the selected explicit `Use.source`,
+or null when none, along with the uses, names and members. Keep two
+installations of one name distinct even if their relative paths agree.
+Use `referSource` for a binding into the selected project. Test empty
+and transitive lists, repeated paths under distinct identities, a
+renamed driver, a cycle, a synchronous fresh job without launch and
+an executor-dependent application. Check the first failing use.

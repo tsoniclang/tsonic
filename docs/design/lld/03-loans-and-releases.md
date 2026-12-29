@@ -1,6 +1,6 @@
 # 3. Loans and releases
 
-[Forms in C#](../lowering.md) selects the representation. This part defines its obligations.
+Use the managed forms in [part 2](02-values.md) at the checked projections.
 
 ## 1. Files
 
@@ -30,10 +30,10 @@ at the declared boundary. `ElementStep` uses the already evaluated index
 and element stride. Keep `ElementStep.bound` as the id of that projection's
 check within the closed body, when present. The current Element position
 of Advance proves the projection on that source without another check.
-`EntryStep` uses a successful Find or the current Entry of Advance for
-this very source. A saved next position cannot replace it. `ArmStep`
-selects the live payload. `TargetStep` follows a loan. `PayloadStep` follows
-a shared value or guard with the checked access. For SharedStep select
+`ArmStep` selects the live payload. `TargetStep` follows the actual
+loan, including an indexed or field method result. Evaluate that method
+once before an update and retain its backing through the last use.
+For `SharedStep` select
 the actual typed field on the active arm once. Save the chosen location.
 Fields and slots use the same loan representation. A borrowed field of
 `new View(n)` carries the place of n even through another view. Ending
@@ -200,14 +200,16 @@ a store across an old end, a selector change or another effect.
 
 With the same grant at a consuming input, put an adjacent physical Copy
 or Take directly there. Keep its checked access, count and source clear.
-For `const part=copy(items[i]);` keep the bounds check, then write
-`part = items.Element(i).Copy();`. For `save(copy(item))` write
+For `const part=items[i].clone();` keep the bounds check, then write
+`part = items.Element(i).Copy();`. For `save(item.clone())` write
 `Save(item.Copy())` only when preceding inputs are already settled and no
 later input can fail before handoff. A tagged arm can take the copy
 directly. A borrow, conversion requiring a home, replacement, delayed
 handoff or missing grant keeps the temporary. Never substitute a borrow
 for an owned argument. Omit the eliminated temporary's storage end and
 a storage guard left empty. All checked actions remain at their sites.
+
+See [part 3a](03a-departures.md) for the exact route and release cases.
 
 ## 7. Releases
 
@@ -266,7 +268,7 @@ exclude execution. A missing start or uncovered arrival is a compiler defect.
 | Edge | completed continues, failed stores the Fault, closed selects part 5, left carries Leave, yes and no branch, ended enters the exhaustion block. |
 | Empty | Run that empty block's ordinary route. No second end of a nonempty block. |
 | Replace | Hold address and input. `replaced` gives FirstStore, Occupied with old parts or Conditional on the old flag. |
-| Shorten | Hand the detached range or previous map value to its work. |
+| Shorten | Hand the detached list range to its end work. |
 | Suspend | Commit frame changes once and park at Paused. |
 | FailedEnd | Use that action's failure answer with the new error and active context. Never resume the successful suffix as well. |
 
@@ -377,8 +379,7 @@ continuation, Install and Lose all belong to the caller. If only
 steps. Never call the whole Pair end for a part.
 
 Key `Messages.cs` by check in [part 0, Language faults](../../../../tsonic/spec/current/lld/program/checked-program.md#language-faults).
-Use the fixed text verbatim and the shared pattern reader for dynamic
-errors. Each failing check records its checked body and operation,
+Use the fixed text verbatim. Each failing check records its checked body and operation,
 source path and one-based line and column. Keep these ids even for
 a hidden source line. Use the operation's own origin before placement.
 Pass one constant site number last, as in `Bounds.Below(i,n,site)`.
@@ -391,7 +392,7 @@ bases for batches. Use no filter or ambient state. For
 `try { xs[i] } finally { log() }` the fault still names the index
 check after log. Never stamp a supplied error from throw, an end,
 a callback, a later wait or a rethrow.
-`builtError` moves one immutable Text into the error. `builtErrorText`
+`ErrorAction.Error` moves one immutable Text into the error. `Message`
 retains that same range. For `use(e.message,e.message); throw e`
 both reads share the range. Preserve the error through callback, await
 and rethrow. Fault holds the range directly. Export the full string only
@@ -456,26 +457,16 @@ remains available while its handler can recover.
 
 For `xs.resize(n,seed)` on shrink, save the old count and commit n
 before ending the removed suffix. Decrement a separate cursor before
-each end. For `m.clear()` detach the live entries and publish the empty
-table before ending any of them. Visit the detached entries in reverse
-insertion order. End each value then its key even if the value fails.
+each end. For `xs.clear()` commit a zero length before the first
+element end. Clear each vacated reference and end elements backwards.
 Keep the latest `Fault` across all steps, including recursive actions.
 Continue through the unrun suffix before rethrowing. Keep capacity on
 clear. Free exhausted backing storage in a `finally` on destruction.
 
-For `try { m.set(k,fresh()); } catch(e) { use(m[k]); }` prepare the
-receiver, key and value in order. Failure of fresh skips the put.
-On a hit keep the stored key and rank. End the duplicate key claim.
-Detach the old value and keep the incoming claim until installation.
-Use Shorten and the installation of EndRemaining for the hit. There
-is no extra Write or Install action.
-The essential C# after lookup is
-`try { End(ref old); } finally { entry.Value=Take(ref incoming); }`.
-No other store runs on the failed end. Propagate only after installation.
-The handler sees the new value. On a miss insert once without an old end.
-A hit in `m.replace(k,v)` returns the old owner instead. Even for an
-unused result, end it at the checked result exit. Do not turn it into a
-put. A removed value or a copied lookup result follows its own exit.
+On Resize growth the selected clone can fail after any successful
+prefix. Leave that prefix live. End the uncommitted temporary on its
+own route. A returned element of Pop or Remove, including a discarded
+result, follows the checked result exit.
 
 Use the part 24 pattern partition from part 4. Move each named position,
 skipped group and tail once. Visit intervals with a null destination in reverse.
@@ -497,8 +488,7 @@ target exactly once. A borrowed delegate only keeps its reference.
 Take a detached child into its own frame only on a consuming edge.
 A hook on an actual place uses its saved projection. Advance before
 descent. Resume the parent after either child exit. A list walks live
-slots backwards. A map skips holes backwards, holds the corresponding
-key while ending a value and ends that key once. Clear completed frames
+slots backwards. Clear completed frames
 to let the collector reclaim them. Preserve the pending error and use
 the checked replacement rule after each failure. Space follows depth.
 The CLR call stack stays bounded. A task or sequence close remains a
@@ -519,7 +509,7 @@ Layout distinguishes an independent copy, an observable end and a
 plain assignment. An indirect product can need the first without the
 second. Compute observable ends on the supplied owned components,
 including the active alternative, environment, foreign disposal,
-task or cursor close, guard and counted shared payload. Seed from the
+task or cursor close and carrier payload. Seed from the
 selected actions and platform contracts. Propagate through owning
 edges to stability, including recursive groups. Borrowed fields never
 contribute an end. A hook can have effects even with no owned fields.
@@ -545,15 +535,63 @@ For observable ends retain the verified arrival order, masks, partial
 fields, lost results and Install. A transferred claim leaves the source
 empty before reentry. Start each new occupancy independently. Release
 a frame's obligations on close or completion, never on suspension.
+
 ## 11. Tests
 
 Run shared forms, releases, chains and trees with sequence and task
 fixtures. Include constants, unions, combinations and a matrix of exits
 through finalizers. Check every trace in the batch before reporting
 failures. For adjacent owners trace the hook order at the call and
-at scope exit for `f(move(x),copy(y))` and `g(copy(x),y)` with y lent. Count emitted ends for 10, 20 and 40 fallible owners. Require
+at scope exit for `f(move(x),y.clone())` and `g(x.clone(),y)` with y lent. Count emitted ends for 10, 20 and 40 fallible owners. Require
 linear growth within a straight interval and check the final error with
 several failures. Use the same statically bound calls on the CLR and with
 TSONIC_CSHARP_AOT=1 under NativeAOT. The generated tests use integer
 arguments and integer, text or integer array results, including tasks.
 No test entry depends on runtime method discovery.
+
+## Reference forms
+
+Checked loan sources, the checked intervals and result bindings select these rows. A choice of roots is a closed tagged place. A same-call callback can use a stack-only context supplied the real ref at invocation. A projected index never replays a lookup or a check on a changed container.
+
+| in the checked program | you write | usual form | when | lower form | reason |
+|---|---|---|---|---|---|
+| Call loan | `bump(a[i])` | `bump(ref a[i])` or `in` | ends at call, checked access mode | evaluate base and i once | `bump(a[next()])` must call next once |
+| Local loan | `const q:mut<int32>=p` | `ref int q=ref p` | scoped interval, one source | conditional ref or assign on edges | `k?a:b` needs the selected alias, no dummy address |
+| Field loan | `this.n=n` with `n:mut<int32>` | direct field when captured owner is known | checked path through holder | `ref int Value=>ref rows[i].points` | record inside a list must stay writable after compaction |
+| Function capture | `()=>{n+=1;}` | `()=>n++` | owned local | managed place captured once | C# CS1628 for a captured ref parameter |
+| Suspended loan | `q+=await f()` | load through owner on resumption | interval crosses wait | save array and index, reacquire ref at use | CS9217 for a ref across await. Preserve old operand evaluation. |
+| Result loan | `first(x:int32,y:int32):borrow<int32,x>{return x;}` | `return ref x` | direct eligible result | return caller's managed place, select by checked result path | `const q=first(x,y)` kept over a wait needs its owner |
+| Two element edits | `a.exchange(i,j)` | two array refs | approved checked operation | check i then j before first write | equal indices and failure of j must preserve a |
+| Exported alias | `export function bump(n:mut<int32>){n+=1;}` | `bump(ref int n)` | ends in call | typed holder for retained alias, CSHARP_EXPORT if prohibited | a returned closure cannot own a caller stack ref. Copy-back hides reentry. |
+
+| member | example | checked distinction | C# form or constraint |
+|---|---|---|---|
+| PlaceRoot.SlotId | `x` | Slot, type and scope | Use the actual local or the selected frame field. |
+| PlaceRoot.ModuleConstantId | `return table[0]` | Module constant identity | Read the static readonly field. No local copy for a loan. |
+| FieldStep | `p.x` | Layout position | Select the field in layout order, e.g. `p.x`. |
+| SharedStep | `v.name` | Position for each possible arm | Switch once on the active arm and select its common field. |
+| ElementStep | `xs[i]` | Saved index and matching bound or admitted projection | Use the evaluated array offset, e.g. `a[i]`. Do not evaluate i twice. |
+| ArmStep | `if (is<A>(v)) see(v)` | Active alternative | Project only the active typed payload, e.g. `v.A`. |
+| TargetStep | `n += 1` | Referent of n passed for change | Dereference the selected place, e.g. `place.Value`. |
+| Own | `x: owned<X>` | Owner and remaining duties | Pass by value and transfer its end duty. |
+| Read | `x: borrow<X>` | Shared observation | Use in, readonly span or a retained read place. |
+| Change | `x: mut<X>` | Exclusive change | Use ref, writable span or a retained mutable place. |
+| Constant lifetime | `return null` | Constant or absent backing | No release. A constant has program lifetime. |
+| Path hold | `xs[i] += f()` | Pin to Unpin, no access granted | Save the selected receiver and offset before other arguments. |
+| Single observation | `if (is<A>(v)) f()` | Use order and original permission | Read the arm tag once at the test. |
+| Call only | `see(p.x)` | Input rule, until and no retention | Pass the original location by in or ref. |
+| Local or reborrow | `const y: borrow<X> = p.x` | Support chain, through and parent | Use a local ref under C# ref safety. Keep a required parent alive. |
+| Round | `for (const x of xs) see(x)` | Progress, body scope and continue | Bind each element inside its own round. |
+| Two disjoint ranges | `const [a, b] = s.split(i)` | Split results and separate support | Use two nonoverlapping span slices. Never copy to obtain disjointness. |
+| Through result | `return p.x` | ResultBinding, receiver or input and carried path | Return ref for a direct byref result, otherwise return its managed place. |
+| Through aggregate | `const v = { item: p }` | Field mode and TypeContents | Store the owner and evaluated path in the field. |
+| Through closure | `const f = () => p.x` | Capture.source, value, use and content | Capture the owner once in a delegate environment. |
+| Through interface | `readAsInterface(p)` | Delivery, view, owned and incoming edges | Store the original receiver or a typed place in the dispatch value. |
+| Through callback or provider | `subscribe(f)` | retained, calls.later and calls.overlapping | Use a delegate over a stable location when the callback survives the call. |
+| Through suspension | `use(x, await next())` | frame, live supports, indices and stableAddress | Save owner and offsets before waiting. Reacquire the ref when used. |
+| Through cleanup | `try { f() } finally { use(x) }` | Action uses, waiting and closing | Retain the owner through the final use in the handler or cleanup. |
+| Thread or device | `launch(kernel)` | sendable, shareable, transfer, device plan | Transfer to a permitted worker. Refuse device demand at its checked site. |
+| Local storage | `const f = () => n` | inside permission and repetition | Use a local when the range ends in this activation. |
+| Escaping storage | `return () => n` | No inside proof, retain captures | Keep a field in an ordinary managed object. |
+| Frame storage | `await work()` | Frame containment, maker and recursion group | Keep a managed state machine field, never a byref. |
+| Stable storage | `use(xs[i], await f())` | LivePlace.stableAddress and held paths | Keep the evaluated array and offset. Do not relocate a backing under an active loan. |

@@ -3,6 +3,7 @@
 Continue [the library design](06-libraries.md).
 
 ## Native ownership and initialization
+
 * `GetEnumerator` can fail before there is anything to dispose. After success
   run `MoveNext` then `Current`. Dispose once on exhaustion, failed step,
   early exit or owner release, marking the enumerator ended first. Apply
@@ -23,6 +24,7 @@ loan limits their use. A scalar sequence can cross through IEnumerator
 with exactly one owner of disposal, including on early close.
 
 ## Native signatures across modules
+
 Use part 1 for required providers, including layout references without calls.
 Inspect evaluated Compile items except prior output. Scope linked sources by project and framework with applicable Using items, language version and effective defines. Read resolved project edges and nearest frameworks from the restored graph. Respect ReferenceOutputAssembly and DisableTransitiveProjectReferences.
 Do not execute targets to manufacture missing facts. Use part 7 for stale inputs. Require the pinned SDK and pack for app and suppliers. Check owner array element types.
@@ -44,6 +46,7 @@ On failure release owned elements of a partial conversion, never a
 borrowed object. Apply the same rule after awaiting a native task.
 
 ## Synchronous span inputs
+
 For native read results with verified origins, copy Boolean or numeric scalars per part 3.
 A read Slice<string> requires ReadOnlySpan<string> over converted strings for the call.
 Only the visible elements are converted. The span requires no second copy.
@@ -60,9 +63,11 @@ overload requires a unique supplier method. Assembly descriptions still
 use the selected metadata signature.
 
 ## Source member identity
+
 Use `External.declaringClass` for a static member even if that class has no closed layout. A receiver denotes an instance method and `constructs()` denotes a constructor. The overload index comes from the complete source family and can identify a refusal. C# methods retain their common name. Select the member by the closed argument types and passing modes. Never renumber the family from reached applications or parse an opaque rules id.
 
 ### Owner delivery and optional callback arguments
+
 Keep disposal until adoption. A detached recipient disposes a late result once.
 Foreign.End detaches before Dispose and captures its exception as Fault.
 Clean up failed adoptions. For an array of owners release the imported prefix
@@ -70,6 +75,7 @@ and dispose the unclaimed suffix. For cb(s,t) protect ownership through handoff.
 Preserve optional text presence independently of its value, including empty text.
 
 ## Platform services
+
 Apply [HLD §9](../HLD.md#9-dependencies). A proposed entry needs the exact symbol, argument widths, extent, encoding, limits, ownership, lifetime proof and matching release. Preserve cleanup and writebacks on both exits. Neither a package nor its caller may pin a buffer or use an unchecked access.
 
 ## 13. Types reached through another signature
@@ -118,7 +124,7 @@ only a different overload of the same constructor is called.
 
 ## 15. Foreign operations
 
-Apply [shared part 14 §4](https://github.com/tsoniclang/tsonic/blob/189dff20f/spec/current/lld/14-descriptions.md)
+Apply [shared part 14 §4](../../../../tsonic/spec/current/lld/14-descriptions.md)
 to every library. The import reader owns .NET identity, direction, lifetime
 and physical layout. The generator owns any selected P/Invoke adapter,
 its cleanup and its unsafe inventory. Do not add a package-specific
@@ -145,23 +151,24 @@ an admitted physical binding. Refuse incomplete evidence before emission.
 | Callback | Match calling convention, invocation thread, reentry and retention. Retain the delegate through the final possible call, revoke once and contain failures at the native boundary. Reject unknown retirement. |
 | Error after call | Capture the specified last error before cleanup or another call using SetLastError and GetLastPInvokeError where applicable. Project a genuine System.Exception thrown in source exactly as at a managed call. Preserve kind, native number and message. Never match a type by text. |
 
-The earlier synchronous compilation exercised scalar and string arguments,
-enum construction, returned metadata and owned array input. This did not
-exercise the new P/Invoke rows, physical pointer guarantees, callbacks or
-runtime roles. A selected foreign example needs positive and refusal cases
-for the actual target ABI, including failure cleanup, before being counted.
+Require positive and refusal cases for the actual ABI, including
+partial failure cleanup, before admitting a foreign binding.
 
 ## 16. Runtime operations
 
-A checked runtime key is an alternative to an assembly or source link.
-Resolve it on the reached external row before looking for any native
-file. Require the checked role, exact closed signature, operation facts
-and nominal type roles. No path, package identity, prefix or source name
-participates. An unknown or inconsistent key is a binding error. No
-fallback to native search. Keep ordinary metadata and file checks for
-all other links. Use the closed parameter, result and callback layouts
-in one adapter chosen before printing. Do not change project references
-or inspect a nonexistent assembly to bind an executor operation.
+Read the reached ExternalId and `program.external(id).rules` first.
+Use only [shared writer boundaries](../../../../tsonic/spec/current/lld/program/writers.md#selected-boundaries).
+Use the device plan in part 9 and the exact SIMD, unfilled memory
+and pointer obligations in part 10. Parts 5 and 5a own task suspension,
+uncaught reporting and executor input. Section 18 owns host conversion
+and claim. A fixed system test becomes a constant. A portable target
+uses the checked system branch.
+
+Bind a representation operation only at its checked discriminant and
+closed signature. Require one validated link. Never discover a service
+by package path or spelling. Other services, including timers, thread
+entry, file operations and stack capture, are ordinary bodies or native
+links. They introduce no request into selection.
 
 ## 17. Checked archive calls
 
@@ -206,81 +213,30 @@ ticket interpretation.
 
 ## 18. Caller failure and damaged installation
 
-On failure.host take the checked kind alternative, the distinct integer,
-text or absent code, and message and place. Store this information
-once with the raised fault. Preserve it through Text.Snapshot, task
-propagation, rethrow and source inspection. Preserve zero and empty text.
-Use the actual union tags from the checked program. Reject a code
-without a kind as an invalid installation. failure.damaged terminates
-outside source failure with the supplied message. Neither operation
-falls through. Never classify by exception text or retain thread-local
-last errors.
+Resolve `failure.host` and `failure.claim` only by the reached driver
+ids. Preserve the payload, kind, code, place and immutable message
+once. Keep the distinction between missing detail, zero and an empty
+string. Do not interpret exception text. Transfer the same error
+through completion, source inspection and rethrow. Part 3 owns the
+operation site and replacement by later failing cleanup.
 
-Use the single checked FailurePlan from the installation. Demand the
-factory on each reached failure.host adapter through Providers. Never
-copy a list of expected kinds from the library. Translate checked wire
-ordinal i to the generated union tag for plan.kind(i). Reject an
-out-of-range ordinal before invoking the factory. Pass a borrowed
-detail built from the checked record and code layouts or an absent
-union. Call the selected total factory once with text, place and
-detail. Save the owned common report with the fault. Use its text for
-the exception message. A failure.detail read returns the report's
-optional detail, owned, without consuming the error, invoking the
-factory again or changing offered. A fault without a report reads as
-absent. Use field positions from shared 24 §2 and the emitted names.
-Check a renamed provider, non-source union order, absence, integer
-zero, empty string, rethrow, and a real failed service operation.
-
-Bind failure.claim under the same runtime selection rule (§16). Use
-the checked mutable input to set the offered field at position 2 on
-the saved report itself. For a fault without a saved report the mark
-lives directly on the fault. Emit the mark access for a claim even in
-a program without a host failure factory. Select exactly one location
-per instance. Exclusive access makes an ordinary Boolean sufficient.
+Use the ordinary selected declaration to read native detail. A terminal
+installation failure has the declared no-return effect and cannot be
+caught as an ordinary source fault. Neither call determines driver
+demand. Claim uses exclusive access to the original offer state.
 Return true exactly on the transition from clear to set. Neither invoke
 a handler nor replace the fault. Check a fresh ordinary error, repeated
 access, rethrow, preserved host detail and independent equal messages.
 
-## 19. Local endpoint and lease
+## 19. Native owner lifetime
 
-Bind checked roles on nominal handle and platform owner declarations.
-The handle contains one managed reference to a registration. Identity is
-that reference. The lease is a platform owner with deterministic Dispose.
-Do not use a file descriptor as identity. The program carries neither
-an integer registry key nor a second copy of the underlying resource.
-
-Prove the endpoint payload at binding time. Bind io.adopt and io.file
-only as free functions. The closed result of io.adopt identifies the
-endpoint and its owned input identifies the payload. The closed input
-of io.file identifies the lease and its result borrows the payload
-from that input. Match these through the receiver and result of each
-reachable io.acquire. Keep native resource types off class members. Reject a different
-nominal type or a different closed union even when their CLR carriers
-are identical. A standard endpoint requires an arm for SafeFileHandle
-when its projection is reached. Accept the exact framework Socket and
-SafeFileHandle declarations, separately or together. Do not infer a
-platform contract from a source name, an interface or IDisposable.
-Every transferred descriptor is a socket or a file, including a pipe,
-child channel and watcher. No service token reaches this boundary.
-
-Adopt the managed handle once. Retain a single cell for the life of
-the resource. Project a direct loan to that cell or a UnionLoan with
-the selected source arm. A standard endpoint wraps descriptor 0, 1
-or 2 with ownsHandle false. Reject all other numbers. Acquire under
-the registration lock while open. Closing seals admission and retires
-pending waits. Existing leases can still borrow. Dispose the resource
-exactly once after the last lease, outside the lock, even when release
-throws. A lease cannot release twice. A later close has no effect.
-The ordinary generated owner cleanup covers a failed or cancelled use.
-A descriptor projection must preserve its lease for the entire use.
-
-A lease takes a SafeHandle reference under admission. Release it once
-before dropping the lease count, even on a failed callback or cancelled
-use. Only the checked io.descriptor projection reads the Unix descriptor
-from that handle. Its signed 32-bit value is valid through this lease,
-never transferred or used to construct another owner. A failed reference
-acquisition publishes no lease. The link must prove the payload from
-framework metadata and reject an incompatible source declaration.
+A local endpoint and a lease are ordinary declared owners. Require the
+actual origin, access and end on the selected call. Never substitute a
+descriptor number for its owner. Reject admission after close. Keep the
+resource live through the last admitted lease and retire it on both
+exits. Exercise a failed registration, a close racing admission, a late
+completion and two resources sharing a descriptor number in succession.
+Only the package performs physical cancellation and disposal.
 
 ## 20. Installed CLR members
 
@@ -399,15 +355,13 @@ copy, including when an imported file contains unused signatures.
 | --- | --- | --- |
 | ScopeBody<G> | Fresh, read callback (s: G) => void | A single invocation on the caller, lending the provider token to the selected dispatch |
 | BoundedJob | Receiver, owned nullary job returning void | A single start consuming the binding and returning the synchronous join action |
-| Mutex<T> | Read of the exact mutex, no escape | A factory capability for the existing cell |
-| Guard<T> | ExclusiveGuard, mutable whole guard, no escape | A wait capability on that same live guard |
 
-The four inputs are by-value ref structs. They cannot escape the call.
+Both inputs are by-value ref structs. They cannot escape the call.
 Their internal constructors accept only the necessary capabilities.
 A default capability grants nothing. At the adapter, take a local copy
 of the read callback binding and invoke it through its normal dispatch.
 Move a job binding into the worker exactly once. Until the native start
-claims it the adapter owns cancellation. On a failed start Entry ends
+claims it the adapter owns cancellation. On a failed start the accepting provider ends
 the claimed job. A provider first reserves space for the join and
 invokes every join before returning. Borrowed data stays in the checked
 managed owner through the join. No borrowed stack reference enters the
@@ -417,20 +371,19 @@ A provider class directly deriving from the runtime Owner base is a
 noncopyable platform owner with IDisposable cleanup. Use its actual
 reader identity for the class, each generic application and each
 member. Forward the exact payload representation as a generic argument,
-including a type with a release policy. Neither the mutex nor the guard
-capability contains the payload. A wait set has no unlock or payload API.
+including a type with a release policy.
 A bound operation uses its normal method link and closed receiver.
 The checked parameter bound must agree with the signature conversion.
 Use no package or member name to recognize the operation. Exercise
 an unrelated source file and different export names, generic owner
-and guard inputs, a handoff and a returned failure.
+inputs, a handoff and a returned failure.
 
 ### Evidence on source operations
 
 In an explicit SDK source, a method signature establishes types, modes
 and calling convention. A local public runtime definition can additionally
-establish a bounded input. Pass `region` with `fresh` or `receiver` and
-`guard` with `exclusive` through the ordinary reader fact channel.
+establish a bounded input. Pass `region` with `fresh` or `receiver`
+through the ordinary reader fact channel.
 
 Publish only established restrictions. A user method's signature alone
 does not prove thread independence, failure, reentry or retention. Leave
@@ -448,9 +401,9 @@ generic factory. Do not turn its payload into an optional CLR handle.
 
 ### Pointer signatures of isolated native methods
 
-Register the installed common pointer provider and refer to its
-`pointer.Pointer` role only in modules with a pointer signature. Keep
-the native element type in the reader's signature. Do not introduce a
+Use `referSource` with the installed supplying instance, selected
+module and exported pointer type. Retain the element type in the
+reader signature. Do not introduce a
 second class or match a pointer against an integer. For a selected
 static operation over scalar words and pointers, validate the exact
 parameter sequence and result against the closed declaration. Emit
@@ -468,10 +421,32 @@ constraint for the unmanaged parameter and zero for an unconstrained
 one. Compare counts in the unsigned metadata row domain. Refuse other
 constraints before exposing a parameter as `Plain`.
 
-The wrapper requests `common:address`, which provides the platform
-pointer role independently of volatile operations. Resolve the role
-in a native signature even if an application never spells the pointer
-type. Collect no raw file merely for that registration. The installed
-test wrapper supplies the same private module. An interface marked
-Send alone can be moved into a worker. A test of this transfer
-consumes the interface in the job, leaving no borrowed receiver.
+A reference adds no implementation or raw compilation by itself.
+The project must already contain that source through an ordinary
+import or an explicit request. Use the same path and identity in
+installed tests. A transferable interface can be consumed in a
+worker only under the published transfer and loan evidence.
+
+## Native effects in emitted source
+
+| member | example | checked distinction | C# form or constraint |
+|---|---|---|---|
+| WriteEffect.None | `observe(x)` | External normalWrite and failureWrite separately | No writeback for that exit. |
+| WriteEffect.Contents | `bump(p)` | External normalWrite and failureWrite separately | Retain the owner and preserve the specified content changes on that exit. |
+| WriteEffect.Replace | `reset(x)` | External normalWrite and failureWrite separately | Follow the replacement route for that exit including old owner cleanup. |
+| Condition.AboveMinimum | `host(n)` | Checked provider precondition | Require the supplied strict lower bound at the boundary. |
+| Condition.Residual | `host(x)` | Checked provider precondition | Keep the residual precondition at the checked use. Never assume it globally. |
+| AllowedValue.Text | `host("a")` | Closed parameter restrictions | Accept only the permitted text value. |
+| AllowedValue.Number | `host(1)` | Closed parameter restrictions | Compare in the specified numeric domain. |
+| AllowedValue.Truth | `host(true)` | Closed parameter restrictions | Accept only the permitted truth value. |
+| ResultMode.Value | `return move(x)` | ResultBinding owns the result | Return the owned value once. |
+| ResultMode.Read | `return p.x` | Borrowed result origin | Return ref readonly when the source may escape byref, otherwise the read place. |
+| ResultMode.Mut | `return p.x` | Exclusive result origin | Return ref when legal, otherwise the writable place. |
+| External.entry | `read(x)` | mayFail and returns | Translate call-time failure before delivering a task or sequence. |
+| External.execution | `await read()` | executionMayFail | Translate execution failure at delivery. |
+| External.close | `for (const x of source()) break` | closeMayFail | Keep the close failure path distinct from successful exhaustion. |
+| External.retention | `register(cb)` | Retained input and callback rules | Retain the checked inputs through the last permitted callback. |
+| CallRule.later | `register(cb)` | Liveness beyond return | Require a retained managed target beyond the call. |
+| CallRule.overlapping | `visit(cb)` | Concurrent permission | Allow concurrency only under the supplied overlap permission. |
+| CallRule.refusal | `visit(cb)` | Sourced limitation | Report the supplied limitation at the provider use. |
+| CallRule.kernel | `launch(kernel)` | Device role, access and feature | Reject device demand with CSHARP_LINK. |

@@ -1,16 +1,18 @@
 # 6. Libraries
 
-[Forms in C#](../lowering.md) selects the representation.
+[Part 6 bindings](06-bindings.md) covers the concrete CLR adapters.
 
 The reader reads metadata bytes before checking, without loading assemblies. The emitter takes checked external ids and native links.
 Use part 0 for meaning and part 24 for selection, Supply, demand, projections and sites.
-Apply reader policies only before checking. [Our packages](https://github.com/tsoniclang/tsonic-csharp/blob/ceb9e2594b5fdc7941916e919cee83bf6cc019dd/docs/libraries.md) use this interface.
+Apply reader policies only before checking. [Our packages](../../libraries.md) use this interface.
 
 ## 1. Files
+
 Part 1 owns the file inventory including `libraries/packages/` for assembly identity, images and tables. These modules depend only on the shared public reader interface and platform services.
 Package suppliers stay in their packages as in part 10.
 
 ## 2. Finding
+
 1. Locate the selected .NET 11 SDK and the matching `net11.0` reference
    pack. The tested baseline for the trials is SDK 11.0.100. Bind to one
    validated SDK/pack combination for a release. Query MSBuild once for
@@ -30,11 +32,13 @@ Package suppliers stay in their packages as in part 10.
    The shared command resolves relative names, library names, ambient names
    and visibility. For example an absent `node:fs` gives LINK07. A bare
    namespace is passed to the platform after shared lookup.
-   The provider project owns native dependencies and their versions. Packages ship c-ares and nghttp2 (ABI 14, version 1.69 or later) for linux-x64 and osx-arm64. Only globals-csharp ships libcrypto 3 for osx-arm64. Node-csharp depends on globals-csharp and uses the same file. Store shared libraries under `runtimes/<rid>/native` and include their licences. Build from pinned releases with checked SHA-256 values. The package check verifies the files and versions. Load bundled libraries on first use only from beside the program. Report the requested operation and missing library directly. Linux uses the system libcrypto.so.3. Updating bundled OpenSSL for a security release requires releasing only globals-csharp again.
+The selected provider owns its SDK references. Apply the
+[dependency rule](../HLD.md#9-dependencies) to every transitive asset.
+Neither the reader nor the writer adds a native package dependency.
 
 ### Authored native declarations
 
-Use the [shared contract](https://github.com/tsoniclang/tsonic/blob/main/spec/current/lld/14-descriptions.md#authored-contracts)
+Use the [shared contract](../../../../tsonic/spec/current/lld/14-descriptions.md#authored-contracts)
 on the declaration. For example, a synchronous digest that reads the
 bytes only during the call has this declaration.
 
@@ -72,6 +76,7 @@ Keep aliases and independent uses of the imported symbol distinct.
 No new runtime keys, inferred companions or private catalog names.
 
 ## 3. Reading
+
 3. A .NET namespace is one described module across assemblies. For
    `import { File } from "System.IO"` follow the public type and forwards to
    the definition. Keep the facade for reference and the actual identity
@@ -101,7 +106,7 @@ resolution hook. Report the path of a bad image. Omit an unrepresentable member 
 Describe the requested declaration inventory before emission. At emission use only selected link uses. Follow a closed source component by the
 supplied type path. For `xs:string[]` an adapter can require `string[]`.
 Keep CLR signature substitution and assembly identity in the provider.
-The [reader](https://github.com/tsoniclang/tsonic/blob/main/spec/current/lld/14-descriptions.md#2-the-interface) limits the graph for the whole project to 512 MiB of assembly images
+The [reader](../../../../tsonic/spec/current/lld/14-descriptions.md#2-the-interface) limits the graph for the whole project to 512 MiB of assembly images
 and 16,777,216 index and member work units. Coalesce all uses of one namespace before publication, describe a referenced type only once by assembly identity and use
 `refer` for its type-only imports. Keep provider paths for build inputs.
 
@@ -113,6 +118,7 @@ Array links use a single ClrArray<T> identity in the answer. The command
 maps that identity to the same canonical declaration across modules.
 
 ## 4. Names
+
 Read package and project identities from restored assets. For a referenced
 native npm provider compare its resolved project path with the installed
 instance. If missing, name the exact `dotnet add reference` command and
@@ -148,11 +154,12 @@ conflict of two assemblies this way. Test a single module mentioning
 both generic and nongeneric IList and a local type beside a namesake.
 
 ## 5. Forms
+
 | Native form | Description and conversion |
 | --- | --- |
 | Signed and unsigned 8, 16, 32 and 64 bits, `Half`, `float`, `double`, `bool` | Exact language width and kind. `char` is a `uint16` unit, `nint` and `nuint` use 64 bits on both hosts. A bfloat16 payload needs the explicitly agreed native representation. |
 | `string` | Tsonic `string`. Convert once at the boundary, validate incoming units. No loan points into a converted string. |
-| `object` | `Unknown`. Box only here when necessary. Keep the distinction between absence in the box and an absent box. |
+| `object` | An opaque CLR Object handle. Use a nullable arm when allowed. Keep its reference identity. |
 | Nullable value or nullable reference | Union with `null`. Without evidence allow null on output and require a present input. Preserve nullable context, attributes and nesting. Omit a form that collapses two states. |
 | Class or opaque reference | Handle with identity. Preserve reference identity and base conversions. A field-only options type with independent values can use category value when proven. An optional field absent at the call is omitted. |
 | Struct with hidden state, including decimal and wide native integers | Value in a managed cell. Keep value-copy semantics even if fields include references. A changing receiver is `mut`. An enum is a value with constants, exact width and `with` and `has` for flags. |
@@ -203,14 +210,11 @@ and retain the declaring link for each inherited member. Never import a
 constructed base until its substitutions are known. Never invent a member to
 widen a reference. When an operation requires a base reference, a
 library can supply a typed CLR function that does the operation.
-Keep the System.Object
-object handle distinct from Unknown and never box an unapproved handle.
-When exactly one present by-value parameter has type System.Object, add
-one description accepting the non-null Object handle in that position.
-Keep the same member token, retention, thread, condition and failure
-facts. Leave all other slots unchanged. Never expand combinations or
-derive a handle from Unknown. A null literal and an omitted parameter
-continue to use the original description.
+Keep `System.Object` as a native handle. A conversion from a more
+specific CLR reference or a boxed scalar requires that exact supported
+conversion in the selected signature. A missing parameter and a null
+reference remain distinct. Never infer a host conversion from a package
+class name.
 For CLR enum values only, supply the part 14 equality fact. Native ==
 and != compare underlying bits including aliases and unnamed values
 without calls, retention or failure. Expose the inherited Enum.ToString
@@ -276,6 +280,7 @@ The target uses Attribute.marker and its library binding to retrieve
 the native identity and emits no runtime call.
 
 ## 6. Facts
+
 Substantiate synchronous use, nonretention, nonreplacement, infallibility and thread independence. Omit missing lifetime facts.
 An imported .NET method, constructor or field can run on any thread. Include array operations and default construction. Only the call gets this fact. Keep transfer, sharing, callback and cleanup requirements on the values.
 Apply shared part 14 to every member. Read System.Runtime.CompilerServices.MemorySafetyRulesAttribute on the module.
@@ -308,19 +313,13 @@ for UTF-16 validation and fixed-length checks at delivery. Detach alone is infal
 needs closeMayFail for Dispose. Send that error to the closer, or to Uncaught after detachment.
 Report a missing edge with CSHARP_LINK at the use. For example, readAsync(): Task<string> needs failslater even with fails false.
 
-Keep state hidden on its program thread and loop. For `on(cb)` keep
-`loop.Add(cb)` until detach. Capture SynchronizationContext.Current there.
-The context implements IServiceProvider. GetService(typeof(CancellationToken))
-returns the loop end token. Register a synchronous, idempotent detach and
-close action for shared connections, timers and retained callbacks. Dispose
-the registration on early close. Cancellation runs on the program thread.
-Only explicitly owned host work uses OperationStarted balanced once with
-OperationCompleted. A timer, listener or observer posts without acquiring
-ownership of the program. The dispatcher delivers reports queued when
-the entry ends and cancels remaining registrations at shutdown. Post is asynchronous. A late post loses its managed
-references without invoking the callback. Keep each native owner covered
-by cancellation until delivery takes it. A foreign framework state object
-does not transfer disposal rights merely by being passed to Post.
+For registration keep the callback on its designated thread until
+detach. Preserve the selected executor through delivery. Cancel through
+the declared owner and release an unused registration on early close.
+Retain each owned input until completion or confirmed cancellation.
+Posting a notification alone transfers no disposal right. A late post
+cannot invoke a retired callback. Apply [part 5](05-tasks-and-threads.md#9-results-from-outside)
+for the actual completion or disposal.
 
 For a generated callback transferred for retention, the provider removes
 the delegate first, then calls IDisposable.Dispose on its target exactly
@@ -348,6 +347,7 @@ the managed cell that actually holds that field, keeping the cell rooted
 through the call and on an exceptional return.
 
 ## 7. Links and calls
+
 **Selection.** Keep the native signature for each exposed form and the
 evidence that an explicitly typed C# call selects it. Use the SDK compiler
 as the authority in the provider comparison tests. The reader resolves
@@ -370,7 +370,7 @@ Constructors return void in metadata and deliver an object to the caller.
 Use an ordinary managed reference for reference identity, including ClrArray,
 and project the exact CLR type at each use. Keep an outer nullable tag
 separate. Close T parameters from the declaring type separately from M parameters
-of the selected method. For `let b=copy(a); b.inc()` copy the struct to
+of the selected method. For `let b=a.clone(); b.inc()` copy the struct to
 b's distinct cell. Pass its actual field by ref on success and failure.
 Respect both write effects. For an omitted suffix compare the selected prefix
 and let the C# call use the declared defaults. Keep the complete signature
@@ -442,6 +442,7 @@ package roots for dependencies and native images. Use the shared
   surviving addresses and cleanup on all exits.
 
 ## 9. Left out
+
 A selected .NET overload must be expressible unambiguously by explicit type
 arguments, argument types, access and receiver. Emit that exact call. If
 metadata cannot distinguish alternatives with the same translated form,
@@ -452,14 +453,16 @@ An operation that could only be acknowledged at an implicit step stays
 omitted. A missing class constructor carries its own reason. No reflection dispatch
 or generated dynamic code in the executable.
 
-## 10. Unknown
-* Keep the tagged value of part 2. For `Unknown.from(3).asNumber<float64>()`
-  apply part 0, Results directly to the stored bits and requested domain.
-  Convert text to a CLR string only at an actual object or string boundary.
-  Import a CLR object once according to its native kind. Keep foreign
-  references rooted. No reflection or parsing for language projections.
+## 10. Referenced source types
+
+The command gives the reader the installed packages of the question.
+A described signature can refer to a type exported by a source module.
+Use `referSource` with its exact instance, module and export. Neither
+a runtime key nor a spelling can establish the type. Keep references
+between described modules on `referTo`.
 
 ## 11. Functions of the interface
+
 The command translates results into the shared replies for missing modules,
 described modules, items, referenced types, facts and omitted names. Link
 rows keep the declaration id, declaring assembly, declaring type, native
@@ -500,8 +503,7 @@ Use ref only through a synchronous final use including cleanup.
 For a longer alias take a managed holder under part 3 §3 or report
 CSHARP_EXPORT at the input if the public form forbids it. A declared
 conversion writes back on both exits after successful import.
-Index<N> uses
-uint with an exclusive upper bound checked before entry. A bfloat16
+A bfloat16
 uses Single with rounding on import. A list of never accepts only an
 empty byte array. Report CSHARP_EXPORT with the module, function and
 input position or result for a shape without a public representation.
@@ -519,23 +521,15 @@ input borrows it. A consuming single-method interface ends it after
 invocation or unused release. Both use the dispatch proof in part 4.
 A missing local construction alone does not exclude an outside delivery.
 
-On the installed context IServiceProvider exposes the delegate
-`Action<Action,Action>`. Register beforeExit and exit in that order.
-Part 5a §4 owns the checked failure dispatch. Read Environment.ExitCode
-for the current status.
-Obtain `Action<int>` for immediate exit. Both operations belong to the
-program thread and the registration ends with that loop.
+Use [part 5a](05a-executor-boundary.md) for exported executor needs.
+Lifetime notification, listener installation and exit are ordinary
+selected package operations.
 
 An embedding API may register a validated source owner for a module.
 Select by the program's external ID. The command qualifies source
 owners globally. A test provider in the generated namespace has a
 relative owner. In either case apply the same supplier uniqueness,
 reachability and native adapter rules.
-
-Func<long> reports cumulative idle nanoseconds of this dispatcher.
-Accumulate monotonic ticks around broker polls and Monitor.Wait and convert the
-total using the clock frequency. Queue processing and handler execution
-do not count as idle.
 
 For the used applications in part 1 use part 24 `Supply` once. Report
 `repeated` or absent `at` as CSHARP_LINK at the first provider use. Name
@@ -579,6 +573,7 @@ A nested disposable owner needs a transfer contract before export.
 Mutable receivers retain the named, writable field contract below.
 
 ## 12. Tests
+
 ### Selection and callback evidence
 
 Before publication compare overloads at the same generic arity and translated input types.

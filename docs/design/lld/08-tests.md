@@ -1,6 +1,6 @@
 # 8. Tests
 
-These are requirements for implementation. The [measurements](https://github.com/tsoniclang/tsonic-csharp/blob/ceb9e2594b5fdc7941916e919cee83bf6cc019dd/docs/design/measurements.md)
+These are requirements for implementation. The [measurements](../measurements.md)
 are trials of individual choices.
 
 ## 1. Files
@@ -35,13 +35,12 @@ Require the three identical generations described below and report file, byte an
   assemblies, transitive resources and a source file outside the output.
   Demonstrate an actual debugger stop and failure location. Compare
   Release on the CLR and published NativeAOT for the same clients.
-* Check min/max across widths, integer overflow, shifts at width and beyond,
+* Check min/max across widths, modular wraparound, shifts at width and beyond,
   negative zero, rounding ties, NaN, infinities, 16-bit storage and exact
   conversions. Compare interpolation against exact shared examples, including integer limits.
   Exercise empty, supplementary and malformed text at each boundary,
-  positions from another text, case expansions, map order after deletion,
-  repeated growth and shrinking. Compare pattern results, all group ranges
-  and empty matches to the shared corpus and seeded differential runs.
+  repeated growth and shrinking. Exercise ordinary selected package
+  code with the same names as unrelated user classes.
 * Log events before and after calls, arguments that write a callee,
   compound updates, constructors, spread, partial records, destructuring,
   hidden language deliveries, known and unknown closures, mutable captures,
@@ -63,8 +62,8 @@ Require the three identical generations described below and report file, byte an
   advance. Run 10,000 background starts, worker return, hook, entry failure,
   explicit exit and a permanently unsatisfied wait with and without an
   external registration. Verify thread identity at each observable step.
-  Race weak upgrade against last release, concurrent atomic updates and
-  uncertain mutex reentry. Exercise confined as well as shared forms.
+  Check word identity, subword races and adjacent fields, expected and
+  desired in evaluation order, mismatch and all fifteen order pairs.
 * Compile real C# fixtures for overloads, nullability, reference forwards,
   callbacks, incomplete contracts, writable fields, slices, array identity
   and iteration. Supply truncated metadata, two versions of one type and
@@ -82,11 +81,18 @@ Require the three identical generations described below and report file, byte an
   sentence, path and UTF-16 location through both commands. Verify the
   previous output survives failures.
 * Exercise real package clients, the full signature inventory, callback
-  teardown and the exclusions in [libraries](https://github.com/tsoniclang/tsonic-csharp/blob/ceb9e2594b5fdc7941916e919cee83bf6cc019dd/docs/libraries.md). Use
+  teardown and the exclusions in [libraries](../../libraries.md). Use
   local fixtures for network, service and process work. Change current
   directory, locale and timezone. Keep shared expectations unchanged.
 
 ## 3. Shared cases
+
+Follow the [package gates](../../../../tsonic/spec/current/lld/details/package-gates.md)
+on the distributed packages, renamed packages and an independent package.
+Use identical compiler and writer binaries. Observe both the accepted use
+and the adjacent refusal or failure with ordered cleanup. Mutate the
+recorded evidence and require the checker to detect each difference.
+Use all fifteen pairs from [part 26](../../../../tsonic/spec/current/lld/26-public-contracts.md#6-atomic-operations).
 
 Use the common runner and current `TESTING.md`. Run syntax,
 values, generic instantiation, required evaluation, ownership, resources,
@@ -106,14 +112,14 @@ Compare these traces with the corresponding checked answers.
 | `try{return make()}finally{fail()}` | Verify `End(ref r)` only on loss. Include a nested local catch and a failing end with a different waiting parent. |
 | `if(c)break;else continue` | Check structured break and continue to the right exit and step, with no cleanup for storage alone. |
 | `await f()` and `for await(const n of xs)` | Compare ready and parked, failure, exhaustion, early disposal, stale wake and unread item. Record one terminal transition per request. |
-| `let b=copy(a); edit(b.n)` | Verify distinct `struct` storage with shared immutable subclaims. Move an owner and count one end. Include a managed struct containing a reference. |
+| `let b=a.clone(); edit(b.n)` | Verify distinct `struct` storage with shared immutable subclaims. Move an owner and count one end. Include a managed struct containing a reference. |
 | `if(k)take(move(x)); if(j)take(move(y));` | Inspect separate guards. Fail `End(ref y)` with x both present and absent. Compare the same action under normal exit and a pending return. Consume its bit once. End the lost result once on its loss route only. |
 | `if(k)this.a=f(); this.b=g(); this.a=h(); check();` with d missing | Fail h and expect b then f on true, b alone on false. If ending f fails, install h once, then b and h. After a successful write, fail check and expect b then h on true, h then b on false. Fail the first remaining end and both ends. Trace the last error, each consumed claim and the whole hook only from the final field onward. |
 | `try{return make()}finally{try{}finally{await step()}}` | Check ready, parked, error and close. `End(ref r)` runs only on actual loss. Compare with an original error, local recovery, and a caller using the same inner site. Count one delivery and no new wait on close. |
-| `m.set(a,x); m.set(b,y); m.set(a,z)` | The first Entry request still gives a. Remove and reinsert a. Require b first. Repeat through growth and gap reclamation. Check order, released claims, average cost and space. |
-| `try { m.set(k,fresh()); } catch(e) { use(m[k]); }` | On a hit fail fresh and observe the old value. Fail the old end and observe the new one. Count one installation after disposal and no repeated key claim. Check a miss, a saved lookup and an unused `m.replace` separately. |
+| `x.value += f()` through a declared change method | Count one projection. Check the retained owner and alias on both exits of f. |
+| `let x = open()` followed by a second failing acquisition | Check one release of x and preserve the last failure. |
 | `xs[i]=fresh()` and `xs.resize(n,seed)` | Check the indexed store after a failed old end. On shrink trace the committed length before the first detached end and the descending cursor after two failures. |
-| `m.clear()` and destruction of `Map<string,Node>` with nested maps | Observe the empty table at the first clear action. Use gaps and a failing child. Trace each child before its key, the remaining entries, the last error and bounded native stack. |
+| `xs.clear()` with nested lists | Observe zero live elements at the first end. Fail two ends and check reverse order and the last error. |
 | `getFn()(a(),b())` | Evaluate each once. Fail b after a and verify the caller's ends. On success verify that invocation alone never takes the callee. Call a stored function twice. |
 | `take(move(xs))` | Verify `ExportExact(ref xs)` on spare and full storage. Check aliasing on repeated handles, a short mutable slice, retained input and failure during conversion. |
 
@@ -244,7 +250,7 @@ Include the paired suite in the first test round. Each function has a
 Tsonic implementation and a handwritten C# implementation with the same
 inputs, checks, failure behavior and observed result. The comparison control
 orders Unicode scalars even when the fixture happens to use only ASCII.
-Apply the [shared cost rule](https://github.com/tsoniclang/tsonic/blob/main/spec/current/lld/12-cases.md#cost-on-each-target).
+Apply the [shared cost rule](../../../../tsonic/spec/current/lld/12-cases.md#cost-on-each-target).
 Target a time ratio (generated / handwritten) of at most 1.10. A case may specify up to
 1.50 with its reason beside the limit. A higher limit requires a recorded
 decision for the extra work and can never exceed 3.00. A result above
@@ -290,9 +296,6 @@ methods keep their native forms. Keep reporting the ratio and reason.
 | stored | 1.20 | The sequence held in a record carries a movable handle. Resolve its reader on each request and consume it if MoveNext or Current fails. The CLR control keeps one enumerator in a local. |
 | passed, repeated | 1.25 | Resolve the movable parameter or each fresh cursor on every request. Restore the owner only after Current and keep the first cursor live for a possible early break. The CLR control retains a fixed enumerator per loop. |
 
-For changes to map lookup compare successful reads, missing reads and
-insertion separately against the previous runtime. Check simultaneous
-readers and a Put after removal and after reading a different table.
 Preserve correctness, specification conformance and
 readability. Account for temporary owners and inspect the emitted hot loop.
 A checked read requires one comparison and one read. Keep the checked `Bound`
@@ -305,9 +308,9 @@ Below fails. Cover proven, checked, acknowledged and test builds. Inspect
 one evaluation of each operand and failure before the insertion handoff.
 Test fresh `[...xs,1,2]` capacity, reuse and failure at a later fill.
 
-Use a nonzero slice origin, an empty loop, a map hole, a set reinsertion,
+Use a nonzero slice origin, an empty loop, an ordinary cursor,
 a supplementary scalar and a null produced item. Count each request,
-including exhaustion. Compare both key and value with their saved entry.
+including exhaustion. Compare each item with the saved projection.
 Suspend in nested rounds. Dispose with the current item used only in a
 finalizer. Check current versus next, pending versus restored producer,
 a failed request without another close, a failed item end and a later
@@ -323,8 +326,8 @@ with closing still active. Repeat before first request with input duties,
 and after arrival before take. Verify Exhausted for the open requester.
 Test Storage, NoEnd and Cleanup independently of explicit copy permission.
 Check an internal constructor catch and a loss after the last field.
-Compare messages to part 0, Language faults, including a dynamic pattern
-reason, and an isolated surrogate in a provider failure through rethrow.
+Compare messages to part 0, Language faults. Include an isolated
+surrogate in a provider failure through rethrow.
 Use a separate case for each permitted difference in HLD section 4.
 Reject unexpected observable differences.
 
@@ -374,7 +377,7 @@ For part 0, Execution
 compare both executions with a separately written expected trace.
 An evaluator limit supplies no program result. Use native traces for
 wait, close, task transfer, locks, callbacks and external code. The same
-applies to patterns, Unknown, shared handles, atomics and platform power.
+applies to carrier lifetime, atomic instructions and platform power.
 
 ## 8. Clients of installed libraries
 
@@ -440,11 +443,20 @@ machine or approve a storage policy from one run.
 Build the ordinary runtime and output with unsafe disabled. Inspect the
 selected sources and symbols for unchecked helpers, address conversion,
 manual allocation, handles and function pointers. Record each permitted
-package exception with its proof. Check the closed rows in [Forms in C#](../lowering.md).
-Require before and after results, source faults, overflow, aliases, moves,
+package exception with its proof. Read the source tables at each owning chapter.
+Require before and after results, source faults, wraparound, aliases, moves,
 cancellation, callbacks and release order. Review optimized JIT and
 NativeAOT paths per supported architecture. Report material regressions
 to the owner. Keep every existing budget. No result selects a fallback.
+
+Check [names and placement](01a-managed-forms.md), [values](02-values.md),
+[numbers](02a-numbers.md), [loans](03-loans-and-releases.md#reference-forms),
+[departures](03a-departures.md), [calls and control](04-functions.md),
+[frames](05-tasks-and-threads.md#requests-outcomes-and-frame-cases),
+[external calls](06-bindings.md#native-effects-in-emitted-source),
+[devices](09-kernels.md), [access](10-target-access.md) and
+[machine instructions](11-machine.md). Pair each permitted simplification
+with an input that needs the general form. Check the retained source site.
 
 ## Managed output checks
 
@@ -459,10 +471,10 @@ imports. Include negative controls for each forbidden family. A package
 decision never widens this ordinary-output boundary.
 
 Require zero forbidden sites in ordinary templates and generated output.
-The core decision for part 10 §6 is restricted to a separate compiler
+The core decision for [part 10](10-target-access.md#approval-boundary) is restricted to a separate compiler
 projection for explicit raw storage. At its exact path check the entire
 generated unit including operation order, signatures and bodies. Admit
-only the selected allocation, release, copy, load and store templates
+only the selected offset, copy, load and store templates
 and the one pin extraction in shared part 30 §3. For the latter require
 a reached pointer.address and a physical use. Exercise read and writable
 suffixes, an empty view, overlapping origins at the same position,
@@ -558,52 +570,4 @@ unsafe blocks disabled.
 
 ## Dependency inventory
 
-`test/architecture/dependencies.test.mjs` checks [HLD §9](../HLD.md#9-dependencies).
-Use the same workspace and providers as the build. Restore the compiler,
-pattern reader and ordinary application with providers in isolated
-directories, without restoring into the actual providers. Read the SDK
-assets of every project including project references. Report every
-framework, package, download and project, with its identity and version.
-Check all runtime targets. Record the SDK and compiler references used
-for the metadata inspector. Match known Microsoft SDK components by
-exact id. A new package needs an ownership decision even if the package
-requesting it has already passed.
-
-Walk installed manifests from the bootstrap and provider roots through
-their resolved dependencies. Include the build tools at the roots, follow
-each installed version once and report missing required inputs. Include
-native assets and explicit imports, even when absent from NuGet. Print
-the complete inventory before failing on every unknown dependency.
-Test indirect violations and misleading prefixes with synthetic data.
-Use a clean project owned by the test. Never apply this inventory as a
-restriction to a user's own project or their packages.
-
-## Hand-written native files
-
-Call the compiler's shared `checkNativeFiles` on tracked files and
-new sources, including tests. C is forbidden. Hand-written C#, Rust or
-Mojo needs approval from Jeswin, Claude and Ada before adding a file or a
-function. State why neither ets nor the target library can supply it.
-
-Keep two independent lists in `test/architecture/native.json`. Every
-`approved` row gives the path, lines, SHA-256 and core decision. It
-starts empty. The literal `remaining` rows give paths, lines and SHA-256
-of the 28 December inventory. These files are unapproved. Only removals
-are permitted until an individual decision. Compare both sets with the
-checkout, including content and file type. Never derive expectations in
-the test. Generated compiler output outside the repository is excluded.
-Do not publish with any remaining native input in the shipped package.
-
-### Unix descriptor access
-
-Reserve SafeHandle.DangerousAddRef, DangerousGetHandle and
-DangerousRelease to the exact four lease operations of part 6. Check
-their order and multiplicity in storage/Endpoint.cs. For emitted output
-admit only the unchanged runtime file at its own path. Check altered
-copies and extra calls even in that file. All other templates, providers
-and emitted files are subject to the full name check. The name check
-does not prove lifetime. Check that acquisition fails after close and
-that both file and socket survive through the last admitted lease.
-
-Run one installed batch across the affected library modules. Include nested cleanup catches, worker calls,
-runtime names and the embedded reader. Share runtime declarations per profile and isolate each case's sites and products.
+[Part 8a](08a-dependencies.md) owns dependency and native-file checks.

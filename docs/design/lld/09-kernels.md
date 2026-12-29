@@ -11,3 +11,9 @@ An unselected launch makes no request. Capability describes a feature
 already checked by shared. It requires no device link. An independent host
 use still goes through Supply. No device bodies, bindings, captures or
 plans need CLR storage. See [part 10](10-target-access.md) for CPU vectors.
+
+## Source case
+
+| member | example | checked distinction | C# form or constraint |
+|---|---|---|---|
+| Kernel launch | `launch(kernel)` | Launch, fixed function, device entry, captures, access and feature plan | Refuse at the launch with CSHARP_LINK. There is no C# device entry. |

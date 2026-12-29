@@ -1,39 +1,69 @@
 # 4. Functions
 
-[Forms in C#](../lowering.md) selects the representation. This part defines its obligations.
+Use the managed representations from [part 2](02-values.md).
 
 ## 1. Files
 
-Each file in an emitter folder has the ending `.ts`. The pattern service is needed only for a program that uses patterns.
+Each file in an emitter folder has the ending `.ts`.
 
 `emit/module` orders declarations. `emit/body` builds methods.
 `emit/control` owns branches. `emit/operations` writes operations.
 `selection` binds adapters. `emit/values` supplies expressions.
 
-| Folder | Units |
-| --- | --- |
-| src/runtime/patterns/ | Pattern.cs holds immutable data. PatternCreate.cs builds instructions. PatternMatches.cs splits and replaces, PatternRewrite.cs calls a borrowed function and PatternIterator.cs advances lazy searches. PatternSearch.cs chooses starts, PatternSteps.cs handles captures, execution and repetition, PatternSets.cs indexes PatternData.cs. |
-
 ## 2. Operations
 
-| Operation | C# action |
-| --- | --- |
-| `Move`, `Copy`, `Borrow`, `Write` | Follow parts 2 and 3. Save a compound update's place. Pin and Unpin delimit a verified hold without physically pinning managed storage. |
-| `Arithmetic`, `Unary`, `Compare`, `Not`, `Convert` | Use the exact domain, rule, policy and possible failure from the operation. Respect identity, text and position comparisons. |
-| `Bound`, `Find`, `Split` | Use part 10 for Below or Through, one search with its checked absence mode, or two views with the given access. Allow a split at the end. Keep the resulting entry or offsets. |
-| `Test`, `Widen` | Use the supplied test and conversion of part 2. Keep the evaluated subject. |
-| `Begin`, `Complete` | Begin the named incomplete slot. Complete names that object directly. Keep the supplied first stores and changes. For `{b:f(),a:g()}` write `v.b=F(); v.a=G();` even if a has offset zero. Keep arrival rank on replacement. Complete makes the whole usable. A constructor instead has a result receiver and completes on return after finalizers. Follow part 3 for its hook. |
-| `ArrayBuild`, `ArrayFill` | Place prepared elements in order, or construct the specified zero for each element. Raw zeroing needs a valid zero representation. |
-| `Unpack`, `UnpackList` | Section 10. |
-| `Join` | Take the prepared parts in order. Use the [text replacement rule](02-values.md#text-replacement-and-table-indexing) for a checked extension. Keep every source alive through its last use. |
-| `ClosureBuild`, `InterfaceBuild`, `Call` | Sections 5–7. |
-| `Start`, `Await`, `Yield`, `Advance`, `Background` | Use section 9 for Advance. Part 5 owns suspension, transfer and close when present. |
-| `Scope`, `Protect` | Emit the verified regions of part 3, including the handler input and pending error. |
-| `Choose` | Branch once on the saved operand. Run only the chosen block, including its writes to any common result. |
-| `Loop`, `Leave` | Use LoopBody, LoopStep and AfterLoop exactly as supplied. Use a structured continue for the actual step. A branch to an outer step may require a label. Complete all intervening actions first. |
+Parts 2 and 3 govern storage. Pin and Unpin hold the place without a physical CLR pin. [Part 2a](02a-numbers.md) owns numbers, part 10 bounds and [part 5](05-tasks-and-threads.md) task and cursor rows.
+For `{b:f(),a:g()}` write `v.b=F(); v.a=G();` even if a has offset zero. Keep arrival rank on replacement. A constructor completes on return after finalizers. Use the [prefix rule](02-values.md#text-and-list-replacement) only with its checked permission.
+
+The checked operation and its operands select each row. No backend search for new source proofs. Check failure sites even when the CLR exception type differs. A dash means the ordinary form suffices.
+
+| in the checked program | you write | usual form | when | lower form | reason |
+|---|---|---|---|---|---|
+| Move | `move(x)` | `y=x` | sole transfer | clear live obligation on checked vacate | `move(ticket).close()` must not close twice |
+| Copy | `let y=x` | `y=x` | independent bits or immutable sharing | copy typed components | preserve backing for a borrowed field |
+| Borrow | `const q:mut<int32>=x` | `ref int q=ref x` | local | part 3 for a longer interval | `await f()` cannot keep a CLR ref |
+| Write | `x=f()` | `x=f()` | no observable old end | evaluate RHS then follow replacement plan | a failing RHS must leave x alive |
+| Pin | `f(a[i],g())` | evaluate first location | checked hold starts | save owner and evaluated index | g must not precede selection of i |
+| Unpin | `f(a[i],g())` | no code | checked hold ends | — | the checker enforces stability |
+| Arithmetic | `x+y` | `x+y` | equivalent width and rounding | narrow after promotion | reduce to the selected integer width |
+| Unary | `-x` | `-x` | same domain | unchecked narrowing | the signed minimum remains itself without a failure edge |
+| Compare | `a===b` | `a==b` | numbers, bool and equal ordinal strings | `ReferenceEquals(a,b)` for identity or compare two spans by content | overloaded equality can compare different identities as equal |
+| Not | `!b` | `!b` | Boolean | — | same truth table |
+| Convert | `int32(x)` | `(int)x` | conversion rule agrees | `CheckedInt(x,site)` for truncate-or-fault | unchecked NaN conversion cannot report the source fault |
+| Bound | `a[i]` | `a[i]` | proved or CLR check translates exactly | `if(i>=n) throw Fault.At(site,…)` when required | through permits i==n. Apply Bound.check(test). No permission to skip CLR bounds. |
+| Test | `x===null` | `x is null` | exact nullable | test closed tag set only for general sums | two arms may share a payload type |
+| Begin | `new Ticket(n)` | `new Ticket(n)` | ordinary construction | allocate storage and start prefix | if field two fails, field one may need cleanup |
+| Complete | `new Ticket(n)` | constructor return | object complete | mark complete only for visible end | an incomplete object cannot run whole-object finish |
+| ArrayBuild | `[a(),b()]` | `[a(),b()]` | no observable partial cleanup | store ordered prefix | if B fails, an owned A may need finish |
+| ArrayFill | `a:int32[3]` | `default(V3<int>)` | CLR default equals source zero | initialize typed zeros | zero text must read as empty |
+| ClosureBuild | `()=>x` | `()=>x` | normal capture | managed environment of part 3 | source moves into a closure may transfer finish |
+| InterfaceBuild | `const a:Shape=c` | `Shape a=c` | stable managed receiver | preserve typed receiver and witness | mutating c through a must reach the checked storage |
+| Widen | `const v:int32 &#124; null=n` | `int? v=n` | same nullable | map source arm to target arm | a wider union can renumber the active arm |
+| Join | `s+t` | `s+t` | two plain strings | `Text.Append(s,t)` for growing prefixes, typed formatting for numbers | locale-sensitive formatting changes a decimal point. Repeated append recopies the prefix. |
+| Unpack | `const {x,y}=p` | `var x=p.x; var y=p.y;` | all fields are bare transfers | transfer each live obligation when parts have visible ends | whole-object finish after destructuring would consume moved fields twice |
+| UnpackList | `const [x,y]=xs` | read by index | known length | checked count and nullable missing elements | [1] supplies an absent y |
+| Split | `const [a,b]=s.split(i)` | `a=s[..i]; b=s[i..];` | spans and a proved bound | two checked projections of one owner | avoid a copied array or an extra pair |
+| Call | `f(x,g())` | `f(x,g())` | checked target, same order | save evaluated inputs at checked transfer points | g can fail before f takes ownership |
+| Instance target | `sum(rows,key)` | `sum(rows,key)` | concrete body | pass ref or place under part 3 | an aliased row cannot be copied |
+| External target | `spawn("echo",args)` | managed binding | checked external signature | package adapter | encoding, ownership and errors must follow the binding. Apply the safety rules to any native part. |
+| SlotTarget | `shape.area()` | `shape.area()` | interface slot | invoke typed witness | value receiver mutation must persist |
+| ValueTarget | `credit(n)` | `credit(n)` | checked function value | pass capture context | a captured caller ref cannot escape |
+| MachineTarget | `xs.add(n)` | `xs.Add(n)` | plain growable representation | [typed action](11-machine.md) | preserve a retained address |
+| Scope | `{let t=f();}` | `{var t=f();}` | ordinary block | [part 3a](03a-departures.md) | t can require finish |
+| Choose | `if(b) f(); else g();` | `if(b) f(); else g();` | checked choice | spill a common result | only the selected call may run |
+| Loop | `for(const x of xs) f(x);` | `foreach(var x in xs) f(x);` | checked exit work | typed cursor or step | mutation may need an element ref |
+| Protect | `try{f()}catch(e){g()}` | `try { f(); } catch(Fault e){ g(); }` | same handler coverage | follow checked destination | failure from finish alone can enter catch |
+| Leave | `return x` | `return x;` | checked exit | checked exit work | pending finish may replace this exit |
+
+OpenCompute, Quoted, RequirementTarget and EvaluationTarget have no executable representation. Reject any that reach output.
+
+Transfer, Compute, Build, Parts, Call and Control group the operations above. A StaticConstant supplies a closed term, with no runtime object. SlotUse selects the indicated local, constant, temporary, loop or result binding. Treat any residual OpenNumber or OpenTarget as a compiler error.
 
 ## 3. Instances
 
+Follow [part 1](01-output.md#8-selection) for the home and origin of
+each made instance, including a structural copy entered only by Resize.
+The ordinary body makes its component calls and owns their departures.
 Write one method per reached instance. Use the value member form of §5 or pass the explicit receiver first, then the ordered parameters. Use the
 same signature for all call sites of this instance. Include the capture environment for an arrow. Map the checked receiver access and each slot
 independently by [part 3](03-loans-and-releases.md). A by-value struct copy at machine level is a transfer when the source slot loses ownership. Vacate
@@ -65,9 +95,8 @@ contract even when the caller has a single invocation right. Read the
 implementation mode from Closure.type. On a reached Widen between two
 callable types or two views of an interface, pass the same descriptor.
 A loan still views the source. An owned conversion transfers the descriptor
-once. Propagate the source's possible bodies, native suppliers or deliveries
-along these directed conversions until the sets stop growing. A single
-source payload here requires neither a union tag nor a new environment.
+once. Use the published dispatch sets for these directed conversions.
+A single source payload needs neither a union tag nor a new environment.
 
 `Shape & Send` and `(() => void) & Send` use the underlying
 interface and callable representation. Retain the selected suppliers,
@@ -90,6 +119,11 @@ For example, after binding `let f = () => { n += 1; }` in a public synchronous m
 the caller's integer. Calling f in ordinary code or in a finally must then increment the replacement at the original location. Check this
 with two local arrows of the same type and with a collection inside the foreign call. Apply [part 3](03-loans-and-releases.md) at joins, mutable environment storage, suspension and opaque calls.
 
+| Case | Program | Required output and check |
+|---|---|---|
+| R1 | `new Ticket(i).read()` | A constructor and a method on Ticket. Use the real receiver. Never lose a write to a copy. Preserve prefix cleanup on failure. |
+| R11 | `const f=()=>3;` | A callable without a visible end has no release step. A captured obligation still runs in checked order. |
+
 ## 4. Order of reading
 
 Visit `reached` in checked order, first to select forms and then to construct each node once. Part 2 §2 selects homes and expression sites.
@@ -107,11 +141,15 @@ For `switch(next()){case 1:return x;default:return y;}` use
 checked choice supplies a legal constant case. A native switch must preserve all comparisons, effects, order and exits. There is no shared
 case threshold. Do not reschedule expressions to put declarations first.
 
-For `read(copy(xs[i]))` preserve the checked owner and its end. Knowing the implementation reads one field gives no permission to remove a
+For `read(xs[i].clone())` preserve the checked owner and its end. Knowing the implementation reads one field gives no permission to remove a
 claim. For an authorized loan use `Read(in xs.At(i))` after the check.
 
 ## 5. Calls and results
 
+Read `selection.index.target(body, operation, call)` before binding a
+method or adapter. The supplied body position is from BodyList. Keep
+the actual evaluation, entry failure and result transfer at the original
+call. Use [part 5a](05a-executor-boundary.md) for the hidden executor.
 Use Form from part 0, Declarations, values and entry points.
 Ordinary emits a synchronous method. Task emits a job delivering the body result. Sequence and AsyncSequence return a cursor. Caller(Void)
 means exhaustion for both. Part 5 defines request and disposal.
@@ -171,7 +209,7 @@ a completed change follows FailedEnd. A later result end is separate.
 | `Id<External>` | One validated link, static type arguments, receiver and exact conversions. Never retry another overload after failure. |
 | `SlotTarget` | Use the slot index of the first input's delivery. Pass the concrete receiver or the explicit first argument according to that method. |
 | `ValueTarget` | Hold the saved function with the supplied access through invocation. For consuming calls take the owner at preparation and end it on the checked route. For repeatable calls retain the owner. KnownCallable selects the instance, closure with its environment or external adapter directly. Otherwise use the closed callable alternatives. |
-| `BuiltInTarget` | Dispatch by operation and closed type. For replace value use the declared type of the place. Parts 2 and 3 own collection, numeric, position, text, replacement, error and storage behavior. Section 13 owns patterns, part 5 shared primitives and part 6 the nonthrowing `unknown` operations. |
+| `MachineTarget` | [Part 11](11-machine.md) selects one instruction from the closed action. Only ReplaceValue may supply a view of the old owner. |
 
 ### Local checks and propagated failures
 
@@ -182,39 +220,14 @@ A call may propagate a failure without performing any local check.
 For example, a caller of `parse(s)` must keep its failed route, while
 the bounds check inside parse reports the index operation's own origin.
 
-Select the check from the operation kind, policy, subject, input count
-and checked mode before constructing the expression. Use Bound.check,
-the specified arithmetic and conversion rules, position comparison,
-Find's absence mode and the built-in identity with its input contract.
-A fallible built-in can fail through a callback or release alone.
+Select local checks from Bound, binary arithmetic, conversion and the
+machine action. Use the applicable failure fact. A propagated call
+failure may arise solely from a selected clone or element release.
 Do not give that failure a new site. A host conversion has the site
 specified by part 6. Keep the check site on the typed operation even
 when the result is nested. A leaf carries the site it needs or none.
 Neither the helper spelling nor a count of printed arguments can decide
 this. A missing required site is an internal error.
-
-### Native dispatch for built-ins
-
-Use part 0, Steps of built-in calls and Results for order, ownership,
-failure and result. Generate one case per constant. No fallback.
-
-| Constant | Native implementation |
-| --- | --- |
-| `builtShared`, `builtAtomic`, `builtMutex` | Strong, atomic and lock cells in part 5. |
-| `builtError`, `builtErrorText` | Error storage in part 3. |
-| `builtWeaken`, `builtUpgrade`, `builtLoad`, `builtStore`, `builtCompareExchange`, `builtLock` | Counts, access and guard in part 5. |
-| `builtCount`, `builtAdd`, `builtInsert`, `builtAppend`, `builtAppendOwned`, `builtPop`, `builtRemove` | List access and growth in part 2. |
-| `builtExchange`, `builtClear`, `builtReserve`, `builtResize`, `builtPart`, `builtPartToChange` | List and range helpers in part 2. Part 3 handles shortening. |
-| `builtMap`, `builtSet`, `builtGet`, `builtPut`, `builtReplace`, `builtTake`, `builtInclude`, `builtExclude`, `builtFound` | Ordered tables and presence in part 2. |
-| `builtJoin`, `builtIsEmpty`, `builtByteCount`, `builtCharacterCount`, `builtCompare`, `builtContains`, `builtStartsWith`, `builtEndsWith` | Span and scalar helpers in part 2. |
-| `builtSplit`, `builtReplaceAll`, `builtTrim`, `builtUpper`, `builtLower`, `builtToBytes` | Text construction, tables and encoding in part 2. |
-| `builtStart`, `builtEnd`, `builtFind`, `builtFindLast`, `builtSlice`, `builtOffset16`, `builtAt16` | Position checks and search in part 2. |
-| `builtAfter`, `builtNext`, `builtPrevious`, `builtCode`, `builtParse`, `builtFromCode`, `builtFromBytes` | Scalar steps, conversion and decoding in part 2. |
-| `builtRegExp`, `builtTest`, `builtMatch`, `builtMatches` | Reader, matcher and cursor in section 13. |
-| `builtSwap`, `builtSwapAll`, `builtRewrite`, `builtRewriteAll`, `builtDivide` | Replacement and division in section 13. |
-| `builtMatchText`, `builtMatchStart`, `builtMatchEnd`, `builtGroup`, `builtGroupStart`, `builtGroupEnd`, `builtNamed`, `builtNamedStart`, `builtNamedEnd` | Ranges and captures in section 13. |
-| `builtUnknown`, `builtAsText`, `builtAsTruth`, `builtAsNumber`, `builtIsAbsent` | Tagged payload and projection in parts 2 and 6. |
-| `builtReplaceValue` | Exchange returning the old owner in part 2. |
 
 ## 6. Function values
 
@@ -421,6 +434,19 @@ expression or different edge work requires ordered tests. For example,
 `if (n==1) a(); else if (n==3) b(); else c();` admits a switch.
 `if (n==1) a(); else if (n==next()) b();` keeps the second test.
 
+Prefer structured loops. The checked nesting, target and step determine whether a structured loop works. Use goto only for an outer loop exit or an exit without a structured C# form. A finalizer cannot transfer control out of a CLR finally. Carry its selected exit explicitly.
+
+| in the checked program | you write | usual form | when | lower form | reason |
+|---|---|---|---|---|---|
+| Value loop | `for(const r of rows)` | `foreach(var r in rows)` | sequential, stable elements, copyable | `for(int i=0;i<count;i++)` with ref | updating a record needs the actual element |
+| Conditional loop | `while(b()) f();` | `while(b()) f();` | single test | `while(true){var b=b(); if(!b) break; f();}` | test temporary can require release before f |
+| Step loop | `for(let i=0;i<n;i++)` | `for(int i=0;i<n;i++)` | step fits header | explicit step at checked edge | `continue` must still execute a multi-statement step |
+
+| Case | Program | Required output and check |
+|---|---|---|
+| R5 | `switch(n){case 1: f(); break; default: g();}` | A C# switch over a single evaluation. Preserve fallthrough, ordered effectful case tests and nested exits. Use tests where labels cannot express the comparison. |
+| R6 | `if(ok) run(); if(false) stop();` | No empty else or constant branch. Keep all effects of a known test and every live cleanup. |
+
 ## 9. Loops over values
 
 Use `guard(code, nesting, loop)` from part 24 §5 for an ordinary loop.
@@ -443,20 +469,12 @@ before the test where flags are required. Emit its checked end block on
 exhaustion. A failed request takes failed instead.
 
 `for(const x of slice) use(x)` uses Element. Fix extent and view base once.
-`for(const [k,v] of m) use(k,v)` uses Entry with a private scan across
-holes and a separate current entry. A set omits the value projection.
 
 ```csharp
 uint n = slice.Count;
 for (uint next = 0; next < n; ) {
     uint at = next++;
     Use(in slice.Element(at));
-}
-uint scan = 0;
-while (m.TryNextLive(ref scan, out var entry)) {
-    ref readonly var k = ref m.Key(entry);
-    ref readonly var v = ref m.Value(entry);
-    Use(in k, in v);
 }
 ```
 
@@ -519,7 +537,7 @@ the outstanding request on actual suspension. Keep all pattern Borrows
 and Writes at their own sites. Never substitute a copied element or pair.
 
 For `try{continue}finally{use(v)}` emit `try { continue; } finally { Use(in v); }`
-when part 3 permits. Keep the entry valid through that use. Finish each
+when part 3 permits. Keep the item valid through that use. Finish each
 round's actions before its empty step and next test. On outward exits
 finish the round before the source. Only a still-owned producer needs
 close. Preserve each failure suffix. Persist progress separately from
@@ -533,13 +551,10 @@ even for a list or array without a struct declaration. A slice delivery
 takes its loan first even without an explicit receiver. It carries
 backing, start and count. Ending it cannot release the backing.
 
-For `m.has(k)` read Find with `(fails,misses)=(false,false)` then
-builtFound on its owned entry. `m[k]` uses `(true,false)` and fails at
-Find on absence. Optional lend uses `(false,true)`. Follow the absence
-branch on a miss. For a presence test followed by projection, consume
-the prepared copy for the test and keep the original entry for the
-projection. Never search twice. An entry needed only for presence can
-use a boolean. A missing entry cannot license a borrow.
+A user cursor is an ordinary source loop. Preserve the source and cursor
+scopes, one advance call per request, the absence test and the fresh
+binding for each successful iteration. Preserve ResultOrigin backing
+through the round cleanup.
 
 ## 10. Taking values apart
 
@@ -562,44 +577,13 @@ Keep the message and fault origin together across closures and catches.
 
 The [numeric forms and conversions](02-values.md#numbers-and-conversions) govern arithmetic and the number calls in section 5.
 
-## 13. Regular expressions
+## 13. Library operations
 
-Use the shared reader in part 0, Language faults. Compile
-its runtime subset into the target runtime, with no dependency on a running
-compiler. Compile that subset once while preparing the backend's runtime
-sources. It must have no dependency on the matcher it helps construct.
-For a Pattern constant compile the supplied expression and flags as
-already valid. For builtRegExp deliver the reader’s first failure verbatim.
-Keep the grammar, flag checks, exact repetition limits and name rules at
-that one reader. Emit only data and instructions needed by the reached
-operations. Part 2 supplies `unicode()` data from part 24.
-
-The packaging script builds a private library from the transitive dependencies
-of the two shared reader entries and the same platform catalog as the command.
-Its generated module, exports and data live under
-`Tsonic.Generated.PatternReader`. The script checks the generated headers
-before isolating the names. The library shares the application's runtime and
-fault constants. Reject a dependency on the matcher or another package.
-The command supplies the installed file inventory to the emitter. Only
-`Pattern.Create` includes it. An unprepared bootstrap refuses dynamic
-construction with `CSHARP_PROJECT` and the runtime preparation step.
-
-Follow part 0, Language faults and Results for pattern semantics.
-Keep the CLR regular expression API separate. Instructions use scalar
-steps in UTF-16, explicit alternatives, direction, cursor, repeat state and capture
-restore points. Follow leftmost choice, greediness, assertion isolation,
-reverse matching in lookbehind, capture reset per repeat, backreferences
-and zero-progress termination. Compare large repeat bounds exactly. Keep
-backtracking storage separate from the CLR call stack and return it even
-on a failed callback. There is no implicit change in result after a timeout.
-
-A compiled pattern is immutable. Each search has its own cursor. Keep
-the whole text and optional ranges for a match. Extract captures on demand.
-Use separate search and output indices for empty matches. For
-`"a".replaceAll(/a/,"$&")` keep the literal replacement as one piece.
-For a callback, discard unfinished output on failure. Use part 0, Divide
-for split. Take only the whole match range as the separator. Check that
-`"a,b".split(/(,)/)` gives just `["a","b"]`, with no captured comma.
+Use the selected declaration and its ordinary call contract. A literal
+expanded before publication gives constants and calls. No CLR name or
+matching sequence of calls licenses replacing a library implementation.
+A projected update first calls its read or change method, then uses the
+returned place for the whole update.
 
 ## 14. Tests
 
@@ -611,11 +595,6 @@ for a primitive check, a propagated failure and a callback failure.
 An arm with work cannot disappear. Every branch child must have one
 parent and every explicit label must have an incoming crossing.
 
-Use [part 8](08-tests.md#2-groups) for evaluation order, calls, control flow, iteration and pattern results.
+Use [part 8](08-tests.md#2-groups) for evaluation order, calls, control flow, iteration and library calls.
 
-## Generated code, runtime and providers
-
-Ordinary output requires only safe C#. No generated unsafe context,
-function pointer, unchecked retype or hidden pin is permitted. A
-provider owns its exceptional raw operations under part 10. Each such
-operation documents its precondition, evidence and lifetime.
+Follow the [ordinary safety boundary](../HLD.md#8-managed-storage-and-safety) and the [specific proofs for explicit memory](10-target-access.md#approval-boundary).

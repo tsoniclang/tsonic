@@ -15,7 +15,7 @@ build it queries MSBuild for the evaluated SDK project properties and
 reference pack. It reads assembly metadata and restored assets as needed.
 The user controls the SDK project and invokes restore, compilation,
 publication and execution. The command prints the next build command.
-The [measurements](https://github.com/tsoniclang/tsonic-csharp/blob/ceb9e2594b5fdc7941916e919cee83bf6cc019dd/docs/design/measurements.md) record the original platform trials.
+[Measurements](measurements.md) distinguish CLR experiments from results for generated programs.
 
 Use .NET values, arrays and object references. Let the collector move them.
 Use the simplest native form that meets each checked storage obligation.
@@ -64,7 +64,7 @@ release rules. Report an incompatible boundary before emitting the project.
 | `src/layout/` | Closed field and union layouts, storage, access to loans, runtime obligations | [2. Values](lld/02-values.md), [3. Loans and releases](lld/03-loans-and-releases.md) |
 | `src/emit/` | Write actions, in checked order, using the selected storage | [3](lld/03-loans-and-releases.md), [4. Functions](lld/04-functions.md), [5. Tasks, sequences and threads](lld/05-tasks-and-threads.md) |
 | `src/tree/` and `src/printer/` | Typed C# units and their text, escaping and source positions | [1](lld/01-output.md) |
-| `src/runtime/` | Target services used by emitted code, in C# except shared data and pattern grammar | [2](lld/02-values.md)–[5](lld/05-tasks-and-threads.md) |
+| `src/runtime/` | Target services used by emitted code, written in C# | [2](lld/02-values.md)–[5](lld/05-tasks-and-threads.md) |
 | `src/project/` | Generated entry and source set | [1](lld/01-output.md) |
 | `platform/` | The shared compiler's private host primitives for this target | [8. Tests](lld/08-tests.md) |
 | `test/` and `scripts/` | Structural checks, cases, package and native builds, comparisons | [8](lld/08-tests.md) |
@@ -80,11 +80,20 @@ in the manifest. Regenerate after an input changes.
 
 ## 3. What is already decided when output begins
 
-Part 1 reads the selection once. Demand includes hooks needed by outside
-callers even when the returning method never ends the result. Parts 2–5
-consume the selected layouts, bodies, proofs and routes. Part 10 maps
-selected attributes. A missing required answer blocks publication.
-Refuse an unavailable platform capability at its use before writing files.
+Use the [shared writer contract](../../../tsonic/spec/current/lld/program/writers.md).
+Part 1 consumes a single selection including exported cleanup, driver
+demand and callable suppliers. The writer emits selected bodies, including
+structural copies with no source declaration. Parts 2–5 own CLR forms
+and control. Part 10 maps selected attributes and low-level access.
+[Part 11](lld/11-machine.md) owns the only machine-call target. Missing
+evidence never permits a narrower form or an omitted end. Refuse an
+unavailable capability at its first selected use before writing files.
+
+Only a project with a `launch` input has a private driver module. Enter
+through the selected synchronous start or directly through synchronous
+main. For a library preserve the exported signature and caller executor.
+Use the closed hidden-argument decisions of [part 5a](lld/05a-executor-boundary.md).
+The driver package owns waiting, thread services and shutdown.
 
 For `for (const x of xs) use(x)`, `request(loop)` supplies the traversal.
 An Element uses a C# `for` and a reference into xs. For `s=s+part()`,
@@ -100,10 +109,10 @@ An Element uses a C# `for` and a reference into xs. For `s=s+part()`,
 | Storage | Managed arrays with logical counts, managed objects for reference identities and retained cells, ordinary references to CLR objects. Captures use the same locations as their defining activation. |
 | Errors | C# exceptions and protected regions. Filter out internal close signals. Keep pending exits where a source finalizer can replace a return, which a direct C# `finally` cannot express. Every release runs in the verified order. |
 | Iteration | Use C# iterators where their deferred entry, legal yield sites and disposal match. A producer with suspension in a handler or an interruptible wait needs the protocol of part 5. |
-| Threads | Use the checked consuming callable and its owned captures. A dedicated thread has one transferable join right. Dropping it detaches. A pooled job uses the CLR worker pool with delivery to the caller's dispatcher. The shared compiler owns thread qualifications and ThreadBound. See [worker entry](lld/05a-executor-boundary.md#consuming-worker-entry). |
-| Tasks | Native .NET 11 runtime async. A thread-owned dispatcher resumes waits on their owner. Dispatch close to the paused frame and execute its route. Background hands its task to that thread. Keep nested tasks and results with a `then` method as values. |
-| Shared state | Use the crossing and exposure facts to choose local or synchronized storage. Last-owner cleanup and weak upgrade stay explicit. |
-| Text, maps and patterns | Use immutable UTF-16 ranges, scalar positions and ordered live entries. Apply shared part 0, Results and Language faults and part 24 Unicode data. |
+| Threads | Preserve the selected transfer, callback and executor at each call. Thread creation and joining belong to the called package. |
+| Tasks | Keep native .NET 11 runtime async and immediate close. Resume on the owning executor. Background transfers a task once. |
+| Shared storage | Use stable managed locations. `Word` uses indivisible operations with at least the checked memory order. A cell alone gives no permission to share. |
+| Text and package types | Preserve primitive text and scalar traversal. Containers, synchronization classes, parsing and matching use ordinary layouts, selected methods and ends. |
 | GPU | No C# device provider. Use [part 9](lld/09-kernels.md) for reached execution. |
 
 ### Observable differences
@@ -129,19 +138,16 @@ no permission to substitute another behavior at run time.
 
 ## 5. Evidence and conditions for revisiting a choice
 
-The original trials compared hand-written layouts and included an
-allocator that did not ship. They cannot establish the cost of a compiled
-program. Keep the NativeAOT comparisons against ordinary C# and measure
+The hand-written CLR trials measure individual representations.
+Measure the generated program separately. Keep the NativeAOT comparisons against ordinary C# and measure
 the generated command itself. Report time, space, allocation and pauses
 on the same machine and toolchain. Preserve failed comparisons. A missed
 budget requires investigation and a decision by the project owner.
 
 Use the platform representation directly wherever it preserves the
-language contract. A mutable list needs addressable elements, a map needs
-stable insertion order and a text slice must share its input. A text
-append can reserve an unpublished tail without modifying any published
-range. A logical count remains only for observable last-owner events,
-including a reachable weak upgrade. Finalizers never run language ends.
+language contract. A list lending an element needs addressable storage.
+A text append can reserve an unpublished tail only if every published
+range stays immutable. Finalizers never run language ends.
 Recheck the SDK pin, runtime async, generator restrictions and native
 publication with each toolchain upgrade.
 
@@ -156,7 +162,7 @@ on design parts are navigation. Part 1 owns the file inventory.
 Shared cases have one expected result and no target exemptions. Native
 behavior belongs in target cases. A complete target has no unfinished
 refusal, passes the self-build and packaging checks, and documents the
-scope and platform exclusions of [each library](https://github.com/tsoniclang/tsonic-csharp/blob/ceb9e2594b5fdc7941916e919cee83bf6cc019dd/docs/libraries.md).
+scope and platform exclusions of [each library](../libraries.md).
 No test, binary, package or supported-hardware result is implied by this
 design.
 
@@ -173,14 +179,8 @@ project context. Editor types grant no rights.
 
 ## 8. Managed storage and safety
 
-Ordinary output, including the selected runtime, compiles with unsafe
-blocks disabled. The target uses no unchecked alias conversion, manual
-allocator, function pointer or GC handle for storage. Follow the
-[dependency policy](#9-dependencies) for every library operation.
-A source acknowledgement never authorizes unsafe C#. Any proposal
-for an unchecked operation must state its precondition, evidence at each
-use and a bounded lifetime. A provider's project settings do not propagate
-to the caller.
+An ordinary program compiles without AllowUnsafeBlocks. The selected runtime, generated C# and helpers have no unchecked access or C imports. A source acknowledgement never grants unsafe C#. Apply the [dependency policy](#9-dependencies) to every service. Document unsupported options. The signed C# exception list is empty. A raw memory package would need separate approval for any unchecked operation, including real addresses and absolute alignment. Each such use records layout, extent, access rights, proof of lifetime through the last foreign access on every exit and exactly one release. [Part 8](lld/08-tests.md) checks these boundaries.
+A provider’s project settings do not propagate to the caller.
 
 For `edit(n)` pass the actual `ref`. If a loan is kept in a field,
 closure, result or suspended frame, retain the managed origin and the

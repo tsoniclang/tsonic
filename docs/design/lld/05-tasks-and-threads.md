@@ -1,6 +1,6 @@
 # 5. Tasks, sequences and threads
 
-[Forms in C#](../lowering.md) selects the representation. This part defines its obligations.
+[Part 5a](05a-executor-boundary.md) defines the executor argument and callback boundaries.
 
 ## 1. Files
 
@@ -10,9 +10,8 @@ A nested `Task<Task<T>>` requires two distinct joins. The C# target
 consumes the selected type and introduces no source alias. A user type
 keeps its own declaration and identity.
 
-
-Use .NET 11 runtime async, as in [the trial](https://github.com/tsoniclang/tsonic-csharp/blob/ceb9e2594b5fdc7941916e919cee83bf6cc019dd/docs/design/measurements.md#13-tasks).
-A thread needing dispatch has one dispatcher. Use an awaitable at a pending
+Use .NET 11 runtime async, as in [the trial](../measurements.md#13-tasks).
+Use an awaitable at a pending
 operation, ownership of the outcome and a way to close. The C# compiler and
 runtime keep execution state, exception regions and continuations. No
 source-to-source coroutine pass over task bodies. Recheck suspension,
@@ -25,8 +24,8 @@ before acquiring any ref for its result.
 
 | Folder | Files |
 | --- | --- |
-| `src/runtime/async/` | `Loop.cs` owns the dispatch thread, ready work and error hooks, `Events.cs` posts foreign notifications, `Wait.cs` supplies the awaiter, `Closed.cs` carries interruption, `Task.cs` carries ownership, `Outcome.cs` holds a result or failure, `Background.cs` owns detached calls, `Native.cs` observes external tasks, `Imports.cs` converts their answers, `Host.cs` exposes the managed dispatcher scope, `Publication.cs` converts task results on the dispatcher, `Sequence.cs` owns a synchronous cursor, `AsyncSequence.cs` exchanges requests and yields. |
-| `src/runtime/sharing/` | Shared.cs holds shared and weak references. Count.cs handles visible lifetime transitions. Mutex.cs implements lock and guard, Entry.cs worker lifetime and Uncaught.cs error reporting. |
+| `src/runtime/async/` | `Loop.cs` holds the managed association with the selected executor. `Wait.cs` supplies the awaiter, `Closed.cs` the close signal, `Task.cs` the task owner and `Outcome.cs` the result. `Background.cs` hands off detached work, `Registration.cs` owns revocation, `Native.cs` observes foreign tasks, `Imports.cs` and `Publication.cs` convert answers. `Sequence.cs` and `AsyncSequence.cs` own cursor state. |
+| `src/runtime/sharing/` | `Bounded.cs` carries managed callback claims for region-scoped inputs. |
 
 ## 2. The frame
 
@@ -136,63 +135,27 @@ keep `state.p=MakeP(1);` and the child. Save the actual incoming path
 and parent rights through their last use on success, failure and close.
 Part 9 §5 proves support and exclusion. Never grant a crossing here.
 
-## 5. The loop of a thread
+## 5. Continuations of a thread
 
-On the owner thread use the loop's own continuation registration for each
-wait that may suspend. A native continuation that can run anywhere only
-posts readiness. Record waiting before enabling notifications. Recheck a
-racing completion under the same transition. Give each registration a
-distinct identity or generation. Discard a stale wake without touching a
-new operation. Queue a chain of ready continuations locally to avoid a CLR
-stack proportional to a chain of tasks. No prescribed FIFO order between
-independent tasks. Never depend on an arbitrary caller's synchronization
-context to preserve affinity.
+Pass the selected caller executor through waits and cleanup. Keep the
+owner and its registration with the pending frame. Publish the waiting
+state before enabling a completion. Recheck a racing signal in the same
+transition. Give each registration a distinct identity or generation.
+Ignore a late signal without touching a later operation.
 
-Every application enters through `Loop.MainProgram`, even for synchronous
-`main`. For each library entry use part 24, Call dependencies. Take the
-union of `startsTask` and `uses(constants, externals)`. Select only linked
-C# source operations whose checked thread rule requires the program thread.
-Only `Host.Run` establishes that thread for a library.
-Source operations with `thread: "any"`, assembly members and static constants
-add no demand. Include indirect calls and outward ends through these answers.
+A CLR notification from another thread can only indicate readiness.
+Delivery resumes on the owning executor. A chain of ready results must
+use bounded stack. Never depend on a caller's SynchronizationContext to
+establish affinity. Retain managed references to the actual executor,
+live task, waits and cleanup until their checked last use.
 
-`Background` transfers the task. Register it before a ready callback can
-remove it. Keep the registration through disposal of its result. Use
-part 0, Results, Background and entry for either failure, including after
-main. A local task stays with its checked release or transfer.
-
-Implement part 0, Scheduling and lifetime on the owning thread. Invoke
-the entry once and await a task result even from synchronous main.
-Drain after success or an accepted failure. At the first unaccepted
-failure close a waiting entry and remaining work. End handlers and apply
-that same mode to any new work. Keep services live through the last end.
-For `main(){observe()}` provide the dispatcher even without a source wait.
-
-### CLR continuations and provider shutdown
-
-Each Loop is the SynchronizationContext of its program thread. Save the
-previous context on entry and restore it in a finally, including after
-failed cleanup. CreateCopy returns this dispatcher. Post queues work,
-including local posts. Send executes on the owning thread only. A foreign
-Send throws NotSupportedException without making either thread wait.
-
-OperationStarted and OperationCompleted count explicit host operations.
-A timer, listener or other source that can wake an awaiting entry only
-posts to the context. Never count the source as a background task.
-While the entry awaits a result, wait for a post even when no host
-operation is counted. At idle take the number of actions already posted
-under the queue lock. Deliver those actions, including queued failures.
-A repeating timer cannot extend that batch by reposting. Resume the normal
-pump when an action starts owned work. A synchronous post by the beforeExit
-hook opens another batch.
-Choose ready work, wait or end admission under the queue lock. Call
-application and provider code outside it. An unreferenced registration
-cannot keep the pump alive. Finish the part 0 drain, including handler
-ends, before sealing admission. Cancel the host end token, close remaining
-native registrations and consume internal disposal notifications. Ignore
-late posts without retaining them. Native duties stay with
-the provider until delivery or cancellation as specified in
-[part 6](06-libraries.md#6-facts).
+The selected driver package polls, waits, runs timers and listeners,
+accounts for idle work and owns shutdown. It drains admitted work on
+success and closes it on failure. A pending observer and its stop belong
+to one frame. Do not generate another pump or infer a driver from the
+presence of a Task. Exercise a synchronous post at idle, a last-turn
+failure and work started by a listener. Require the package to see each
+event once and the language frame to finish exactly once.
 
 ## 6. Closing
 
@@ -273,7 +236,7 @@ A move transfers the cursor holding the actual registration. For
 Read the current frame on close. There is no static cursor progress test.
 
 Prefer a synchronous CLR iterator for `yield x` when `yield return x;`,
-request and disposal implement every verified outcome. The [probe](https://github.com/tsoniclang/tsonic-csharp/blob/ceb9e2594b5fdc7941916e919cee83bf6cc019dd/docs/design/measurements.md#14-synchronous-producer-choice)
+request and disposal implement every verified outcome. The [probe](../measurements.md#16-synchronous-producer-choice)
 measured a runtime async wait per item at 11.54 times native cost.
 A yield inside a catch, finally or try with catch cannot use that form.
 Inspect the regions that would actually be emitted. In a try with only
@@ -413,152 +376,73 @@ or refuse that provider at the external use with CSHARP_LINK.
 
 ## 10. Threads
 
-The language starts no thread directly. A described native operation can
-start a .NET `Thread` with a verified transferable input. Give each such
-entry its own dispatcher. Transfer ownership at the declared boundary and
-propagate join results only where their type and contract allow. Thread
-identity uses the live thread, independent of managed task ids. Never infer
-`Send` or `Sync` from reference layout.
+A selected ordinary call implements submission and join. Follow the
+checked callback effect and the transfer of the prepared environment.
+Use the [worker convention](05a-executor-boundary.md#consuming-worker-entry)
+for a forwarded job. Keep the callback, its borrowed locations and the
+receiver alive through the checked last use. Transfer only the allowed
+result. Discarding a pending result and joining it are distinct paths.
+End thread slots at thread exit. Only the selected launch closes the
+executor that it created. The package owns worker lifetimes, pooling,
+detachment, waiting and synchronization.
 
-* Use the selected program's `hasDuty` for the shared or mutex type,
-  including weak visibility and selected hidden deliveries. Include
-  platform disposal and outstanding guards via the published owned
-  edges. Only those forms require a logical count. A plain value payload
-  uses one object for stable identity. A copied weak descriptor just
-  copies its managed header reference. An atomic cell needs no count.
-* Represent a plain shared payload by a managed reference. A reachable
-  weak observer, finish, disposal or other observable last-owner duty
-  requires a logical strong count. Select that form for every flow of
-  the same ownership group, including exported and hidden deliveries.
-  A weak value holds the same managed header. No weak count is needed.
-  Upgrade conditionally increments a positive count. Zero is final
-  before cleanup begins. Clear the payload after the final end even on
-  failure. Never use GC reachability to decide upgrade. Check overflow.
-* Use the selected crossing and exposure facts. A thread-local count
-  uses ordinary increments. Across threads use a compare-exchange loop
-  for acquisition, interlocked release and safe publication. A transfer
-  never increments a count. A GC reference grants no thread right.
-* For the [ordered operations](05a-executor-boundary.md#ordered-atomic-access)
-  use one StrongBox per cell. A ValueTuple carries its reference in
-  struct-constrained storage. Use int for Boolean and integers through
-  32 bits, long for 64 bits, and the native address for a raw pointer. Copies of the handle refer to the
-  same word. No additional owner, counter or release.
-* An exposed mutex has a managed Lock and a typed payload in its cell.
-  An unexposed one checks the owner locally. Check reentry before
-  entering and record ownership only after success. A guard holds the
-  cell, vacates itself before exit and unlocks exactly once. Clear
-  ownership before leaving the lock. Follow part 0 synchronization.
+## 11. Entry
 
-## 11. An entry that waits
-
-Use the single answer from §5 to publish `Host.Run(Func<Task>)` if any
-export needs it, check `Loop.Current` before each such entry and refuse
-its C export. At entry the current SynchronizationContext must be this
-library's live thread-static loop. Even a replacement inside the scope
-fails before any effect and names `Host.Run`. Pure siblings need no scope. Invoke once,
-pump on that thread, propagate failure and release in finally. Reject
-nested pumps and exclude incompatible callbacks under LINK10.
-
-An application returns Environment.ExitCode on success. Use part 0, Results
-for uncaught program errors. Worker providers own parent-channel termination.
-
-### Program lifetime notifications
-
-For explicit provider hooks allow one installation per loop. At normal
-idle invoke beforeExit, repeating after new admitted work. Include its
-handler in the drain above. Skip it on shutdown or direct exit.
-Offer uncaught errors to the selected registry through part 5a §4. Preserve the part 0
-report and status if unhandled, including a failing handler. A late
-failure after close has no waiting caller. Invoke exit once synchronously.
-Direct exit terminates immediately. Seal admission before shutdown.
+Use [part 11](11-machine.md#4-driver-and-reader). Call the synchronous
+start exactly once when selected. With no start, an application enters
+its synchronous main directly. A library accepts the caller executor
+where required. A managed wrapper must preserve the same closed type,
+ownership and entry effects. Never install a second executor.
+Return Environment.ExitCode on success and report an unhandled error
+as in shared part 0. Send a failure with no caller to the selected
+uncaught entry. Retain its original site and single claim.
 
 ## 12. Tests
 
 [Part 8](08-tests.md#10-combinations-and-lifetimes) covers suspensions, early close and delivery.
 
-## 13. Operations selected by checked runtime keys
+## 13. Suspension and background transfer
 
-Use [part 6 §16](06-bindings.md#16-runtime-operations). All tasks use
-the current Loop, its Events queue and the existing Flow ownership rules.
-An invocation captures the owning executor. No global work queue or
-second scheduler. Release captured values in the reverse of acquisition
-on every exit including registration failure.
+Both `task.suspend` signatures use their own selected external ids and
+caller executor. Move the registration into its subscription. Install its
+idempotent stop on the current frame. The first resume reserves one
+delivery. It cannot run the continuation inside registration. Registration
+failure invalidates any staged result. Release the callbacks without
+requesting detach or invoking a question in that case.
 
-* task.suspend gives register a revocable resume function. The first
-  resume posts one delivery on the owner. It never runs the continuation
-  inline. A failed registration wins over queued delivery. Revoke the
-  ticket and end the callbacks without invoking detach or the predicate
-  on that path. After successful registration invoke detach exactly
-  once before delivery or on close. Ignore stale resumes.
-  Preserve registration and cleanup failures under the normal rules.
-* task.background transfers the same Flow into the existing background
-  listener. A returned stop function targets just that live work. Calling
-  it closes once. Discarding it does nothing. Completed failures go to
-  Loop.Reject. task.microtask uses the existing owner queue.
-* task.uncaught transfers the owned fault to the current Loop. Before
-  lending it to a listener use the same exclusive mark as failure.claim
-  (part 6 §18). Offer once with the task flag clear. Preserve an already
-  offered or refused report for the thread exit. A handler failure takes
-  its place without a recursive offer. Return to the calling listener
-  dispatch on all three paths. Keep the original origin and detail when
-  the report escapes.
-* For task.spawn, thread.handle, thread.spawn and thread.join use the
-  [consuming worker entry](05a-executor-boundary.md#consuming-worker-entry).
-  The checked result supplies the CLR payload and release policy.
-* loop.slot stores an owned shared value per closed nominal type in
-  the current Loop. Guard creation, undo a failed creation, give each
-  caller a copy and release all installed values in reverse order on
-  executor retirement. Reject recursive initialization of the same key.
-  loop.idle reads accumulated dispatcher wait nanoseconds.
-* process.slot has one static cell per checked closed payload type in
-  the generated program. Aliases use the same field even across sites.
-  Distinct types sharing a CLR representation keep distinct fields.
-  Generate one dedicated object gate and publication flag per cell.
-  Reject recursive entry with Monitor.IsEntered. On failure undo the
-  locked LazyInitializer attempt. On success publish the fully
-  formed Shared value, copy it for each caller and keep one strong
-  process owner across executor shutdown. End the caller's factory
-  once even on the fast path. Check contention, retry, recursion,
-  aliases, two types and calls from independent executors.
-* timer.start registers one delay, including a later turn for zero.
-  The reference flag controls loop lifetime. Closing revokes the alarm.
-* diagnostics.stack reads Environment.StackTrace without interpretation.
+On success revoke before detach. Detach exactly once before delivery
+or on close. A duplicate, recursive or late signal cannot reach the old
+continuation. Give the driver the optional question to invoke on the
+owner. Preserve failure through the checked release routes. A close
+during delivery may invalidate another subscription. Recheck the
+registration before resuming. Never wait for cancellation in cleanup.
 
-Exercise synchronous and late resume, registration and detach failure,
-early close, abandoned and repeated stop, successful and failed workers,
-late answers, slot isolation and retry, timer reference and revocation,
-and endpoint retirement. Open bindings require the shared checked keys.
+Background moves the prepared task into the selected executor's care.
+Observe completion, including result cleanup, once. Hand an unobserved
+failure to the selected uncaught operation. Foreign work still owns
+late disposal under §9. Exercise early resume, failed registration,
+reentrant close, competing signals, abandonment, listener failure and
+a final failure in cleanup, both with and without a waiting caller.
 
-### Suspension liveness
+## Requests, outcomes and frame cases
 
-Implement shared part 9 §6. Two-input suspend counts as referenced
-throughout its pending lifetime. With a third input keep the owned
-synchronous Boolean predicate in the registration. Re-evaluate on the
-owner outside the queue guard before deciding whether to wait. Recheck
-the ticket and queued work after the call. A thrown predicate offers a
-failure on that same ticket. Never call it after a signal or in detach.
-End its ownership on registration failure, completion or close exactly
-once. A false result withdraws just that contribution, with no change to
-the subscription or to an independent caller awaiting the result.
-Use the six shared liveness traces. Include both transitions during a
-wait, a query failure and an owner-thread check.
+| in the checked program | you write | usual form | when | lower form | reason |
+|---|---|---|---|---|---|
+| Start | `function* f(){yield n;}` | lazy iterator | no owned pre-start end | cursor holding inputs before first request | closing before first yield must release inputs without entering f |
+| Background | detached task | hand off the prepared task | selected executor | carry the task through delivery | the result still has one owner |
+| Await | `await later(n)` | `await Later(n)` | same resume/close contract | typed job awaiter | waiting may take the job and deliver a checked failure |
+| Yield | `yield n` | `yield return n;` | same ownership and close | suspending cursor | C# forbids yield in try with catch |
+| Advance | `for(const x of xs)` | `foreach(var x in xs)` | matching cursor | checked next with separate failure and exhaustion | a failing producer cannot look empty |
+| Element | `for(const x of xs)` | `foreach(var x in xs)` | by value | ref to array element | a lent row is not a copied row |
+| Scalar | `for(const c of s)` | `foreach(var c in s.EnumerateRunes())` | matching scalar rules | typed decoder | a supplementary character spans two UTF-16 units |
+| Produce | `for(const n of gen())` | `foreach(var n in Gen())` | matching close | restore source before item | delivery failure must release the correct owner |
 
-### The executor wait (shared part 9 §6)
-
-Each Events owns one ordered set of live timer registrations. Use
-absolute monotonic ticks from Stopwatch, rounded up from milliseconds,
-with registration order for ties. Zero still queues a later turn.
-Remove a cancelled timer immediately. On each turn take all due
-tickets before the next sleep. Round the remaining duration up to
-milliseconds and bound each sleep by Int32.MaxValue. Recompute from
-the same deadline after each wake or interruption. This includes
-UInt32.MaxValue as a finite delay. Never allocate a Timer per task.
-
-The common broker owns descriptor wait policy, tickets, generations,
-readiness delivery and fairness. Use the [executor boundary](05a-executor-boundary.md)
-for the exact handoff. Never run a continuation while holding the CLR
-queue monitor. After quiescence drain posted callbacks, preserving the
-first failure, then retire the broker. Check timer order, zero and maximum
-delays, early cancellation, worker posts racing sleep, both directions,
-reuse, a full wake pipe and a simultaneous deadline. Check files, pipes,
-watches, children and sockets, including the first byte on retry.
+| member | example | checked distinction | C# form or constraint |
+|---|---|---|---|
+| Task | `async function f(): Task<void> {}` | Inner result and execution errors | Use Task for matching semantics, otherwise the checked job protocol of part 5. |
+| Sequence | `function* f(): Sequence<int32> { yield 1 }` | Start before first request | Use IEnumerable for matching close or the part 5 cursor. |
+| AsyncSequence | `async function* f(): AsyncSequence<int32> { yield 1 }` | Request and wait | Use IAsyncEnumerable for matching close or the part 5 async cursor. |
+| FrameSignal.Value | `await t` | Successful delivery | Transfer exactly one delivered value into the frame. |
+| FrameSignal.Error | `await t` | Error delivery | Dispatch the delivered fault before any value use. |
+| FrameSignal.Request | `yield x` | Next request | Resume the producer only on a new request. |
+| FrameSignal.Exhausted | `for await (const v of s) f(v)` | End delivery | Branch to exhaustion without constructing an item. |
