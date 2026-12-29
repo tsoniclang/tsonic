@@ -151,8 +151,8 @@ External library imports have their own contracts.
 | lowering/frame | base/identity, core/bodies, core/operations, core/storage, diagnostics, flow, platform, source, syntax/nodes, types/domains, types/formation, types/rows, typing/context, typing/rows |
 | lowering/values | base/identity, core/bodies, core/operations, core/storage, lowering/frame, platform, syntax/nodes, types/builtins, types/domains, types/rows, typing/rows |
 | lowering/places | base/identity, core/bodies, core/operations, core/storage, lowering/frame, lowering/values, platform, syntax/nodes, types/builtins, types/domains, types/rows, typing/rows |
-| lowering/calls | base/identity, core/operations, core/storage, lowering/frame, lowering/values, platform, types/rows, typing/rows |
-| lowering/expressions | base/identity, core/operations, core/storage, lowering/calls, lowering/frame, lowering/places, lowering/values, names/declarations, platform, syntax/nodes, syntax/tokens, types/builtins, types/domains, types/rows, typing/rows |
+| lowering/calls | base/identity, core/bodies, core/operations, core/storage, lowering/frame, lowering/values, platform, types/rows, typing/rows |
+| lowering/expressions | base/identity, core/bodies, core/operations, core/storage, lowering/calls, lowering/frame, lowering/places, lowering/values, names/declarations, platform, syntax/nodes, syntax/tokens, types/builtins, types/domains, types/rows, typing/rows |
 | lowering/statements | base/identity, core/bodies, core/operations, core/storage, diagnostics, lowering/calls, lowering/expressions, lowering/frame, lowering/places, lowering/values, platform, syntax/nodes, types/builtins, types/domains, types/rows, typing/context, typing/rows |
 | verify/state | base/identity, base/text, core/bodies, core/operations, core/storage, flow, platform, source, types/rows |
 | verify/effects | base/identity, core/bodies, core/operations, core/storage, diagnostics, flow, platform, types/rows, verify/state |
