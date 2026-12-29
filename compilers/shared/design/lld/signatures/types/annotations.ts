@@ -37,7 +37,8 @@ export class InspectedHeaders {
         design();
     }
 
-    retain(this: mut<InspectedHeaders>, rows: owned<Declarations>, formation: mut<SignatureFormation>): void {
+    // [lld] Consume formation after the last body and retain its checked cache.
+    retain(this: mut<InspectedHeaders>, rows: owned<Declarations>, formation: owned<SignatureFormation>): void {
         design();
     }
 }
