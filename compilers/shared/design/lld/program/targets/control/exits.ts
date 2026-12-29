@@ -51,7 +51,9 @@ export class Actions {
  * Compare verified cleanup paths by effect. Distinct ends may prove the
  * same ordered release of the same place. Compare scope boundaries,
  * guards and changes, both successor paths and the residual work and
- * destination on failed cleanup. Refuse sharing on uncertain equality.
+ * destination on failed cleanup. Equal installations require the same
+ * verified write, with each arm checked by the installation owner.
+ * Refuse sharing on uncertain equality.
  */
 export function sameExit(
     code: Verified,
@@ -60,5 +62,15 @@ export function sameExit(
     left: StartId,
     right: StartId,
 ): boolean {
+    design();
+}
+
+/** [lld]
+ * Compare the outward transfer of two starts at the same explicit leave
+ * or failed call. Follow each newly entered finalizer through its saved
+ * transfer. Require the same payload, protect operations and destination
+ * with no incoming wait or close surviving the transfer.
+ */
+export function sameEscape(code: Verified, left: StartId, right: StartId): boolean {
     design();
 }
