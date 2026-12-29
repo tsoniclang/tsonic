@@ -1,3 +1,17 @@
+import {
+    type RuntimeRole,
+    roleTaskSuspend,
+    roleTaskUncaught,
+    roleFailureHost,
+    roleFailureClaim,
+    roleMemoryList,
+    roleMemoryArray,
+    roleSimdPack,
+    roleSimdLanes,
+    roleSimdLoad,
+    roleSimdStore,
+    roleSimdGather,
+} from "@source/facts";
 import type { ImplicitlyCopyable } from "@platform/core";
 
 // A file of the runtime, and the ones that it imports. Those can need another one, which the file can import too.
@@ -44,12 +58,10 @@ export function needsOf(name: string): string | null {
     return name === libraryFile.name ? libraryFile.needs : null;
 }
 
-const detail = new RuntimeFunction(faultFile, "failureDetail");
+const host = new RuntimeFunction(faultFile, "raiseFailure");
 const claim = new RuntimeFunction(faultFile, "claimFailure");
 const suspend = new RuntimeFunction(suspensionFile, "suspend");
-const startBackground = new RuntimeFunction(libraryFile, "startBackground");
 const uncaught = new RuntimeFunction(libraryFile, "uncaught");
-const microtask = new RuntimeFunction(libraryFile, "microtask");
 
 const copyLanes = new RuntimeFunction(arrayFile, "copyLanes");
 const storeLanes = new RuntimeFunction(arrayFile, "storeLanes");
@@ -57,40 +69,33 @@ export const runtimeLoadLanes = new RuntimeFunction(arrayFile, "loadLanes");
 export const runtimeGatherLanes = new RuntimeFunction(arrayFile, "gatherLanes");
 
 // These operations allocate storage of the closed result shape.
-export function allocatesResult(key: string): boolean {
-    return key === "memory.list" || key === "memory.array" || key === "simd.load" || key === "simd.gather";
+export function allocatesResult(key: RuntimeRole): boolean {
+    return roleMemoryList.same(key) || roleMemoryArray.same(key) || roleSimdLoad.same(key) || roleSimdGather.same(key);
 }
 
 // The command and the emitter both use the checked operation key.
-export function provided(key: string): RuntimeFunction | null {
-    if (key === "simd.pack" || key === "simd.lanes") {
+export function provided(key: RuntimeRole): RuntimeFunction | null {
+    if (roleSimdPack.same(key) || roleSimdLanes.same(key)) {
         return copyLanes;
     }
-    if (key === "simd.store") {
+    if (roleSimdStore.same(key)) {
         return storeLanes;
     }
-    if (key === "failure.detail") {
-        return detail;
+    if (roleFailureHost.same(key)) {
+        return host;
     }
-    if (key === "failure.claim") {
+    if (roleFailureClaim.same(key)) {
         return claim;
     }
-    if (key === "task.suspend") {
+    if (roleTaskSuspend.same(key)) {
         return suspend;
     }
-    if (key === "task.background") {
-        return startBackground;
-    }
-    if (key === "task.uncaught") {
+    if (roleTaskUncaught.same(key)) {
         return uncaught;
-    }
-    if (key === "task.microtask") {
-        return microtask;
     }
     return null;
 }
 
-export const runtimeInstallFailure = new RuntimeFunction(faultFile, "installFailure");
 export const runtimeFailure = new RuntimeFunction(faultFile, "Failure");
 export const runtimeDivisor = new RuntimeFunction(faultFile, "divisor");
 export const runtimeOverflow = new RuntimeFunction(faultFile, "overflow");

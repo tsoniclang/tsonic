@@ -1,6 +1,6 @@
 import { scalarAt, sliceUnits, unitLength } from "@platform/strings";
 import { unitWidth } from "@platform/text";
-import { identifierPart, identifierStart } from "@patterns/characters";
+import { identifierPart, identifierStart } from "@syntax/tokens/characters";
 import { Error, type mut, type uint32 } from "@platform/core";
 import type { Writer } from "./writer.js";
 

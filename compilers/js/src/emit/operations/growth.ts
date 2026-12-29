@@ -2,7 +2,7 @@ import { Id } from "@base/identity/id";
 import { ArrayBuild } from "@core/operations/build";
 import { wholeSlot } from "@core/bodies/fillers";
 import type { Slot, SlotId } from "@core/storage/slot";
-import { MachineTarget, SliceAction, Part, ListAction, Append } from "@core/operations/machine";
+import { MachineTarget, SliceAction, slicePart, ListAction, listAppend } from "@core/operations/machine";
 import { same } from "../adapters/helper.js";
 import { directNext } from "../frame/next.js";
 import type { IdList } from "@base/identity/list";
@@ -100,7 +100,7 @@ export class Growth {
         if (
             !is<MachineTarget>(target) ||
             !is<SliceAction>(target.operation) ||
-            !is<Part>(target.operation.action) ||
+            !slicePart.same(target.operation.action) ||
             !target.type.same(build.type) ||
             result === null
         ) {
@@ -127,7 +127,7 @@ export class Growth {
             return;
         }
         const call = append.target;
-        if (!is<MachineTarget>(call) || !is<ListAction>(call.operation) || !is<Append>(call.operation.action)) {
+        if (!is<MachineTarget>(call) || !is<ListAction>(call.operation) || !listAppend.same(call.operation.action)) {
             return;
         }
         const into = code.body.taken(code.body.at(append.inputs, 0));

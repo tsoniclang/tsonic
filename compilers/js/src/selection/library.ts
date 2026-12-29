@@ -1,3 +1,4 @@
+import type { RuntimeRole } from "@source/facts";
 import { TextIndex } from "@base/text/text-index";
 import { Uint32Vector, zeros } from "@base/identity/uint32-vector";
 import type { IdList } from "@base/identity/list";
@@ -499,14 +500,14 @@ function lendsTask(program: Program, external: External, native: NativeValues): 
     return false;
 }
 
-export function runtimeProblem(foreign: boolean, key: string | null): string | null {
+export function runtimeProblem(foreign: boolean, key: RuntimeRole | null): string | null {
     if (foreign) {
         return "JavaScript cannot call a foreign archive";
     }
     if (key === null || allocatesResult(key) || provided(key) !== null) {
         return null;
     }
-    return concat("No JavaScript runtime operation for ", key);
+    return concat("No JavaScript runtime operation for ", key.key);
 }
 
 // The link of every function without a body that is used. The demand names the first use.

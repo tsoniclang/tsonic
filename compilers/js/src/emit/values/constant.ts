@@ -141,6 +141,9 @@ function part(link: mut<Link>, program: Program, layout: Layout, id: ConstantId,
         if (is<FilledConstant>(constant)) {
             return filled(link, program, layout, constant, depth + 1);
         }
+        if (!is<AggregateConstant>(constant)) {
+            throw new Error("Expected a closed aggregate constant");
+        }
         if (is<UnionShape>(layout.shapes.at(constant.type))) {
             const arm = activeType(program, constant.type, id);
             if (arm === null) {

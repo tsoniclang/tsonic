@@ -309,7 +309,7 @@ A made copy has an ordinary instance id. Use `made()` before requesting any decl
 
 | File | Owns | Excludes |
 | --- | --- | --- |
-| selection/failure.ts | validate and bind selected host, claim and uncaught identities | finding service demand or registering roots |
+| selection/failure.ts | validate the selected driver identities and their emitted exports | finding service demand or registering roots |
 | selection/request.ts | collect choices and index the shared demand by JavaScript binding | selecting entries and following dependencies |
 | selection/options.ts | JS binding descriptors, profile and test setting | meaning of the program |
 | selection/diagnostic.ts | codes, refusal with `siteOf(program, origin)`, internal errors | program validity |

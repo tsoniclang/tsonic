@@ -18,7 +18,7 @@ import { isLocal, type Slot, type SlotId } from "@core/storage/slot";
 import { domainUInt32, type NumericDomain } from "@names/declarations/standard";
 import { type borrow, is, type mut, type uint32 } from "@platform/core";
 import { opAdd } from "@syntax/tokens/operators";
-import { MachineTarget, ListAction, Push } from "@core/operations/machine";
+import { MachineTarget, ListAction, listPush } from "@core/operations/machine";
 import { relationLess } from "@types/domains/operators";
 import { ArrayShape, ListShape, NumberShape } from "../../layout/model/shape.js";
 import type { Source } from "../frame/source.js";
@@ -169,7 +169,7 @@ function fills(source: Source, loop: Loop, owner: SlotId, index: SlotId, list: b
         if (
             !is<MachineTarget>(target) ||
             !is<ListAction>(target.operation) ||
-            !is<Push>(target.operation.action) ||
+            !listPush.same(target.operation.action) ||
             store.inputs.count !== 2
         ) {
             return null;
