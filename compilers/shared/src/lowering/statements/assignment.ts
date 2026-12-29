@@ -22,6 +22,7 @@ import { Copy, Write } from "../../core/operations/transfer.js";
 import { Error, is, move, type mut, type uint32 } from "../../platform/core.js";
 import type { NodeId } from "../../syntax/nodes/node.js";
 import { OpenOperation } from "../../types/builtins/open-numbers.js";
+import { kindNever } from "../../types/domains/domains.js";
 import { mutablePassing, ownedPassing, readPassing, type TypeId } from "../../types/rows/type-rows.js";
 import type { TypedRows } from "../../typing/rows/body.js";
 import { BoundCalculation, DirectCall, type ExpressionId, Projection, Tested } from "../../typing/rows/expressions.js";
@@ -39,6 +40,11 @@ import { operand } from "../values/values.js";
 function destination(frame: mut<Frame>, rows: TypedRows, id: ExpressionId, cell: boolean): PlaceId | null {
     const computed = destinationRoot(frame, rows, id, mutablePassing);
     if (computed === null) {
+        if (!frame.stopped()) {
+            const origin = new Origin(rows.expressions.at(id).node, roleWritten);
+            frame.endExpression(origin);
+            frame.occurrences.interrupted(frame.builder, origin, frame.targets.primitive(kindNever));
+        }
         return null;
     }
     if (!is<Id<Slot>>(computed)) {
@@ -225,6 +231,10 @@ function extend(frame: mut<Frame>, rows: TypedRows, origin: Origin, action: Exte
     for (let position: uint32 = 0; position < parts.count(); position += 1) {
         const value = expression(frame, rows, parts.at(position));
         if (value === null) {
+            if (!frame.stopped()) {
+                frame.occurrences.stopExpression(frame.builder, ownedPassing);
+                closeStore(frame, origin, selected, held, null, null);
+            }
             return;
         }
         inputs.append(frame.builder.rows.taken.add(value));

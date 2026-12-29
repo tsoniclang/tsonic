@@ -12,14 +12,14 @@ import { condition } from "../expressions/expressions.js";
 import type { Frame } from "../frame/frame.js";
 
 // The written test runs at the start of each body, also after the step of a continue. That of a `do` runs in the step.
-export function guard(frame: mut<Frame>, rows: TypedRows, id: ExpressionId, loop: LoopId): void {
+export function guard(frame: mut<Frame>, rows: TypedRows, id: ExpressionId, loop: LoopId): boolean {
     const origin = new Origin(rows.expressions.at(id).node, roleCondition);
     const parent = frame.scope();
     const scope = frame.builder.scope(parent);
     frame.begin(scope, loop);
     const value = condition(frame, rows, id);
     if (frame.stopped()) {
-        return;
+        return false;
     }
     const test = predicate(frame, rows, id, value);
     if (test !== null) {
@@ -28,9 +28,12 @@ export function guard(frame: mut<Frame>, rows: TypedRows, id: ExpressionId, loop
         const exit = frame.end();
         const decision = frame.occurrences.decision();
         frame.emitAt(origin, new Choose(test, new Block(0, 0), exit), decision);
+    } else {
+        frame.occurrences.testEffect(frame.builder, origin);
     }
     const block = frame.end();
     frame.emit(origin, new Scope(scope, block), new ProofOnlyPhase());
+    return test !== null;
 }
 
 export function jump(frame: mut<Frame>, node: NodeId, breaking: boolean, passed: uint32): void {

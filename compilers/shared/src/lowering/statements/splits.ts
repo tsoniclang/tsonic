@@ -1,3 +1,4 @@
+import { kindNever } from "../../types/domains/domains.js";
 import { Leave } from "../../core/bodies/structure.js";
 import { Split as SplitStatement } from "../../core/bodies/statements.js";
 import type { Child } from "../../core/bodies/links.js";
@@ -121,27 +122,23 @@ export function split(frame: mut<Frame>, rows: TypedRows, node: NodeId, action: 
     if (frame.stopped()) {
         return;
     }
-    if (cut !== null) {
-        const scope = frame.scope();
-        const first = frame.builder.loan(row.type, mode, scope);
-        const second = frame.builder.loan(row.type, mode, scope);
-        const begin = frame.builder.point(new ActivatePhase());
-        frame.emitAt(
-            new Origin(row.node, roleWritten),
-            new Split(first, second, cut.source, cut.at, action.fails),
-            begin,
-        );
-        store(frame, origin, action.first, first);
-        store(frame, origin, action.second, second);
-        const left = frame.builder.binding(action.first === null ? first : frame.slot(action.first));
-        const right = frame.builder.binding(action.second === null ? second : frame.slot(action.second));
-        const source = frame.occurrences.child(begin);
-        const at = frame.occurrences.child(begin);
+    if (cut === null) {
         frame.endExpression(origin);
-        const end = frame.builder.point(new Leave());
-        frame.occurrences.endStatement(
-            frame.builder,
-            new SplitStatement<Child>(source, at, left, right, mode, begin, end),
-        );
+        frame.occurrences.interrupted(frame.builder, origin, frame.targets.primitive(kindNever));
+        return;
     }
+    const scope = frame.scope();
+    const first = frame.builder.loan(row.type, mode, scope);
+    const second = frame.builder.loan(row.type, mode, scope);
+    const begin = frame.builder.point(new ActivatePhase());
+    frame.emitAt(new Origin(row.node, roleWritten), new Split(first, second, cut.source, cut.at, action.fails), begin);
+    store(frame, origin, action.first, first);
+    store(frame, origin, action.second, second);
+    const left = frame.builder.binding(action.first === null ? first : frame.slot(action.first));
+    const right = frame.builder.binding(action.second === null ? second : frame.slot(action.second));
+    const source = frame.occurrences.child(begin);
+    const at = frame.occurrences.child(begin);
+    frame.endExpression(origin);
+    const end = frame.builder.point(new Leave());
+    frame.occurrences.endStatement(frame.builder, new SplitStatement<Child>(source, at, left, right, mode, begin, end));
 }
