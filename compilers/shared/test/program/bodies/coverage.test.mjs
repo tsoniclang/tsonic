@@ -5,6 +5,8 @@ import { test } from "node:test";
 import { libraries } from "../../../../../tests/programs/comparisons/libraries.mjs";
 import { compare } from "../../cases/comparison/compare.mjs";
 import { compareCalls } from "./call-order.mjs";
+import { compareStores } from "./store-order.mjs";
+import { storeCases } from "./store-cases.mjs";
 import { build, outcomeOf } from "../../cases/current.mjs";
 import { projectOf, readCases } from "../../cases/read.mjs";
 import { accountReadings, compileBodyClient, indexedReading, nestedReading } from "./readings.mjs";
@@ -80,6 +82,9 @@ test("every admitted root publishes both cleanup projections in each reached dom
         await context.test("reject " + name, () => rejectDamaged(api, damage));
     }
     await context.test("call order and replacement failures", () => compareCalls(api));
+    for (const fixture of storeCases) {
+        await context.test(fixture.name, () => compareStores(api, fixture));
+    }
     await context.test("Account readings", async () => {
         for (const [name, text] of accountReadings(api)) {
             await writeFile(join(folder, name + ".txt"), text);

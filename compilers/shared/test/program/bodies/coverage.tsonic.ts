@@ -14,6 +14,8 @@ import {
     StatementRef,
 } from "../../../src/core/bodies/structure.js";
 import type { Verified } from "../../../src/core/bodies/verified.js";
+import type { Constant } from "../../../src/core/storage/constant.js";
+import type { Operand, Taken } from "../../../src/core/storage/place.js";
 import type { InstanceKey } from "../../../src/core/storage/key.js";
 import { type borrow, Error, is, move, type mut, type uint32 } from "../../../src/platform/core.js";
 import { appendRow, createList, type List, rowAt, rowCount } from "../../../src/platform/list.js";
@@ -234,4 +236,10 @@ export function readDelivery(assembly: mut<Assembly>): Delivery {
     }
     const instance = rowAt(result.facts.entries, 0).instance;
     return delivery(result.body(result.facts.bodies.instance(instance), new Host()));
+}
+
+// The private walker needs the discriminant even when a literal and a
+// local happen to have the same numeric index in their respective tables.
+export function proofConstant(value: Operand | Taken): boolean {
+    return is<Id<Constant>>(value);
 }
