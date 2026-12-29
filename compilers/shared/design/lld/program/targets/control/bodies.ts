@@ -121,12 +121,42 @@ export class ReturnConvention implements ImplicitlyCopyable {
     }
 }
 
+/** [lld] Initialize a distinct owned binding from its incoming value at body entry. */
+export class InputHome implements ImplicitlyCopyable {
+    /** [lld] Incoming receiver or formal parameter in this signature. */
+    readonly input: BindingRef;
+    /** [lld] Binding that owns the value after entry, including across a possible pause. */
+    readonly home: BindingRef;
+
+    constructor(input: BindingRef, home: BindingRef) {
+        design();
+    }
+}
+
+/** [lld] Move the incoming bindings and their entry initializations into Signature together. */
+export class EntryInputs {
+    readonly receiver: BindingRef | null;
+    parameters: List<BindingRef>;
+    homes: List<InputHome>;
+
+    constructor(receiver: BindingRef | null, parameters: owned<List<BindingRef>>, homes: owned<List<InputHome>>) {
+        design();
+    }
+}
+
 /** [lld] Describe the closed calling convention of this instance. */
 export class Signature {
     /** [lld] Receiver when the function takes one. */
     readonly receiver: BindingRef | null;
     /** [lld] Formal bindings in argument order. */
     readonly parameters: List<BindingRef>;
+    /** [lld]
+     * Initialize each distinct owned home once, in entry order, before
+     * execution or initial suspension. Use the selected input convention.
+     * Each pair names two bindings of this body. Omit identity mappings.
+     * Resumption reads the surviving home and never repeats the transfer.
+     */
+    readonly homes: List<InputHome>;
     /** [lld] Logical captured bindings, in acquisition order, independent of the native carrier. */
     readonly captures: List<BindingRef>;
     /** [lld]
@@ -142,8 +172,7 @@ export class Signature {
 
     constructor(
         output: ReturnConvention,
-        receiver: BindingRef | null,
-        parameters: owned<List<BindingRef>>,
+        inputs: owned<EntryInputs>,
         captures: owned<List<BindingRef>>,
         implicit: owned<List<Implicit>>,
     ) {
@@ -370,7 +399,9 @@ export class Lifetime implements ImplicitlyCopyable {
     readonly suspended: boolean;
     /** [lld] Supply `Storage.escapes` at construction. */
     readonly escapes: boolean;
-    constructor(conditional: boolean, partial: boolean, suspended: boolean, escapes: boolean) {
+    /** [lld] Supply Storage.directCallOnly for the occupant of this binding. */
+    readonly directCallOnly: boolean;
+    constructor(conditional: boolean, partial: boolean, suspended: boolean, escapes: boolean, directCallOnly: boolean) {
         design();
     }
 }
@@ -411,6 +442,14 @@ export class Storage {
     readonly suspended: boolean;
     /** [lld] The binding must survive its creating activation. */
     readonly escapes: boolean;
+    /** [lld]
+     * True only for a local closure binding with at least one reachable
+     * invocation and every reachable value use as its direct callee.
+     * Passing, returning, aliasing, capturing or storing the closure, or
+     * observing its identity, disqualifies it. A known target alone does
+     * not suffice. Preserve all capture, invocation and end obligations.
+     */
+    readonly directCallOnly: boolean;
     /** [lld] Required backing and rights, including through conversions and cleanup. */
     readonly support: List<Support>;
 

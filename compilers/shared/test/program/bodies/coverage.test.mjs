@@ -11,9 +11,9 @@ import { compareStores } from "./store-order.mjs";
 import { storeCases } from "./store-cases.mjs";
 import { build, outcomeOf } from "../../cases/current.mjs";
 import { projectOf, readCases } from "../../cases/read.mjs";
-import { accountReadings, compileBodyClient, indexedReading, nestedReading } from "./readings.mjs";
+import { accountReadings, awaitedAccess, compileBodyClient, indexedReading, nestedReading } from "./readings.mjs";
 import { include, measure, summary, totals } from "./counts.mjs";
-import { damageCases, rejectDamaged } from "./damage.mjs";
+import { damageCases, missingAccess, rejectDamaged } from "./damage.mjs";
 import { checkTraversal, traversals } from "./traversal.mjs";
 
 async function* corpus() {
@@ -83,6 +83,8 @@ test("every admitted root publishes both cleanup projections in each reached dom
     for (const [name, damage] of Object.entries(damageCases)) {
         await context.test("reject " + name, () => rejectDamaged(api, damage));
     }
+    await context.test("reject a noncopyable load without acquisition", () => missingAccess(api));
+    await context.test("await takes fresh tasks with both owned and scalar results", () => awaitedAccess(api));
     await context.test("call order and replacement failures", () => compareCalls(api));
     await context.test("reject an end linked only to ProofOnly", () => rejectHiddenEnd(api));
     for (const n of [1, 2]) {
