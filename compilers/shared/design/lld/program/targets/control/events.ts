@@ -674,7 +674,16 @@ export class EventSite implements ImplicitlyCopyable {
     readonly reachable: boolean;
     /** [lld] Supply Event.resumesWaiting at construction. */
     readonly resumesWaiting: boolean;
-    constructor(point: Point, phase: Phase, site: SourceSite, reachable: boolean, resumesWaiting: boolean) {
+    /** [lld] Supply Event.priorWrite from the verified installation. */
+    readonly priorWrite: boolean;
+    constructor(
+        point: Point,
+        phase: Phase,
+        site: SourceSite,
+        reachable: boolean,
+        resumesWaiting: boolean,
+        priorWrite: boolean,
+    ) {
         design();
     }
 }
@@ -689,6 +698,14 @@ export class Event {
     readonly site: SourceSite;
     /** [lld] Whether control can reach this phase. */
     readonly reachable: boolean;
+    /** [lld]
+     * At Store.install, Update.install or a pattern installation,
+     * some path to this write already installed the destination in
+     * this lifetime, even if that value subsequently moved out.
+     * False on a fresh binding and away from installations. This
+     * answers neither current occupancy nor permission to mutate.
+     */
+    readonly priorWrite: boolean;
     /** [lld]
      * True only at a reachable finalizer fallthrough with at least one
      * completion, exactly when every completed outcome simply resumes its

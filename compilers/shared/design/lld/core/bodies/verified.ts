@@ -297,6 +297,8 @@ export class Facts {
      * reached whole. Both queries read this one settled fact.
      */
     receiverCompletions: PairIndex;
+    /** [lld] Writes with a prior installation on at least one settled incoming path, indexed by operation. */
+    priorWrites: PairIndex;
     live: Arena<LivePlace>;
     frames: Arena<Frame>;
     deliveries: Arena<FrameDelivery>;
@@ -504,6 +506,11 @@ export class Verified {
 
     /** [lld] True only for a completion with both split and already whole incoming paths. */
     conditionalReceiver(start: StartId): boolean {
+        design();
+    }
+
+    /** [lld] Read the settled prior installation fact independently of the current occupant. */
+    priorWrite(operation: OperationId): boolean {
         design();
     }
 
