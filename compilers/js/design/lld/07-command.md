@@ -86,7 +86,7 @@ The names that are exported are in `build/target.d.ts` and in the declarations o
 | `dist/start.mjs` | `startModule` in `project/start` enables source maps, imports `main` and calls it. `bin` in `package.json` names it. |
 | `dist/index.js`, `index.d.ts` | the functions of the interface under their names, from the modules that `manifest.json` names |
 
-The package index reads the manifest, re-exports Direct functions unchanged, passes its own argument slot and key for a Location builder in first position, and rejects a Location result or any other unsupported convention.
+All four command launchers use the same checked selection of one zero-input Direct main. Check unique names, safe module paths, conventions and actual exports before loading a compiler. The package index reads the manifest, re-exports Direct functions unchanged, passes its own argument slot and key for a Location builder in first position, and rejects a Location result or any other unsupported convention.
 
 The native files are used in place. So `dist/compiler` refers to `../../command/reader.mjs` and to `./platform.mjs`, and `@tsonic/node-js` is a dependency of this package.
 
@@ -171,7 +171,7 @@ installed @tsonic/common source, including their relative imports and
 rules. Keep the two package identities distinct. Only the remaining
 JavaScript dependencies go to the TypeScript reader. Reject a missing
 library there by name before constructing a TypeScript source path.
-Use one runtime-key decision for command linking and direct emission.
+Bind the checked runtime role once for command linking and direct emission. Use the selected host and claim exports for failures. No separate report factory is installed.
 
 #### Installed Tsonic source selection
 

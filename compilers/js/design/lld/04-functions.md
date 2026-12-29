@@ -235,7 +235,7 @@ Unpack uses local bindings in layout order, even for ignored owners. UnpackList 
 
 Apply [language errors](#language-errors). Throw the same Error subclass for a check and for `ErrorAction.Error`. Name the class Error so Node prints the P0 error line. `fault.mjs` maps every check to P0 “Language faults”. Keep origin and span outside the message. `if (i >= n) bounds(op, site, start, end)` gives exactly “The index is out of range”.
 
-Capture a foreign error at synchronous receipt or the delivering `await` (part 5). `errorFrom` returns a Failure unchanged. Otherwise take the provider text with `toWellFormed()` once and make a new Failure. Never retain a mutable foreign message as the record. Preserve delivered errors through callbacks, ends and rethrows. ``ErrorAction.Error`Text` reads only message.
+Capture a foreign error at synchronous receipt or the delivering `await` (part 5). `errorFrom` returns a Failure unchanged. Otherwise take the provider text with `toWellFormed()` once and make a new Failure. Never retain a mutable foreign message as the record. Preserve delivered errors through callbacks, ends and rethrows. `ErrorAction.Message` reads only message.
 
 ### Language errors
 

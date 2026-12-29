@@ -30,7 +30,7 @@ Unqualified part numbers are local. J refers to [measurements](measurements.md).
 
 ## 2. From Program to the native program
 
-Read P24 selection and P0 body rows. Scope local ids to their body.
+Read P24 selection and P0 body rows. Read runs only through their owning pool. Use the selected call target for the signature, locations, executor and dispatch. Use checked runtime roles to bind native exports. Scope local ids to their body.
 Choose a native form from the closed type, access and operation. Walk
 reached rows with their checked starts. A release can be the only user
 of a binding. Keep its origin even if several instances share a span.
