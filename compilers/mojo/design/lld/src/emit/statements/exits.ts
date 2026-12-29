@@ -42,7 +42,7 @@ export function leaving(reading: Reading, frame: mut<Frame>, id: StatementRef, v
     design();
 }
 
-/** [lld] Bind the active error while emitting the given failure departure. */
+/** [lld] Use the native handler binding for the active failure through cleanup and arrival. Nested handlers restore the enclosing error on exit. The shared payload identity may recur at a deeper handler and must never overwrite a lexical error name. Use the supplied payload for an authored raise outside a generated handler. */
 export function onFailure(reading: Reading, frame: mut<Frame>, departure: Departure): Handler {
     design();
 }
