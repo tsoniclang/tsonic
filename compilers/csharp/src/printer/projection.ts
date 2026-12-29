@@ -1,6 +1,6 @@
 import type { Symbols } from "./types.js";
 import type { Notices } from "./attribute.js";
-import { sequence } from "./collections.js";
+import { frameParameter, sequence } from "./collections.js";
 import type { Projection, Publication } from "../tree/publication.js";
 import { converted, returned } from "./native.js";
 
@@ -27,7 +27,7 @@ function variant(lines: mut<string[]>, shape: Projection): void {
         importVariant(lines, shape);
     }
     const type = shape.slot.type.keyword;
-    lines.push(`    internal static object? Export(${type} source) => source.Tag switch {`);
+    lines.push(`    internal static object? Export(${type} source${frameParameter(shape)}) => source.Tag switch {`);
     if (shape.absent) {
         lines.push("        0 => null,");
     }
@@ -82,7 +82,7 @@ function copy(symbols: Symbols, lines: mut<string[]>, shape: Projection): void {
     if (!slot.exportOnly) {
         importValue(symbols, lines, shape);
     }
-    lines.push(`    internal static ${slot.native} Export(${type} source) {`);
+    lines.push(`    internal static ${slot.native} Export(${type} source${frameParameter(shape)}) {`);
     if (slot.type.block) {
         const child = shape.fields[0];
         lines.push(

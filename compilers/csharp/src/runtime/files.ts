@@ -59,10 +59,10 @@ export function runtimeFiles(used: Runtime): string[] {
     if (used.tasks || used.addresses || used.bindings || used.objects || used.records || used.foreign) {
         files.push("storage/Loan.cs");
     }
-    if (used.bindings) {
+    if (used.bindings || used.tasks) {
         files.push("storage/Binding.cs");
     }
-    if (used.pending || used.bindings) {
+    if (used.pending || used.bindings || used.tasks) {
         files.push("storage/Pending.cs");
     }
     if (used.format) {
@@ -98,16 +98,16 @@ function tasks(used: Runtime, files: mut<string[]>): void {
         files.push("async/Sequence.cs");
         files.push("async/AsyncSequence.cs");
     }
+    if (used.publications) {
+        files.push("async/Publication.cs");
+    }
     if (used.tasks) {
         files.push("async/Closed.cs");
-        files.push("async/Events.cs");
-        files.push("async/Loop.cs");
         files.push("async/Registration.cs");
         files.push("async/Wait.cs");
         files.push("async/Outcome.cs");
         files.push("async/Task.cs");
         files.push("async/Background.cs");
-        files.push("sharing/Uncaught.cs");
     }
 }
 

@@ -243,7 +243,7 @@ public static class probe {
     execFileSync("dotnet", ["run", "--project", "Example.csproj", "-c", "Release"], { cwd, timeout: 60000 });
 });
 
-test("ending a completed native task catches the already adopted owner's disposal failure", () => {
+test("a native task with no delivery for a late disposal failure is refused at its external use", () => {
     const cwd = mkdtempSync(join(tmpdir(), "csharp adopted owner "));
     application(cwd);
     mkdirSync(join(cwd, "src"));
@@ -276,8 +276,13 @@ public static class probe {
     public static Task<Item> read() => Task.FromResult(new Item());
 }`,
     );
-    execFileSync(process.execPath, [resolve(process.env.TSONIC_CSHARP_COMMAND), "build"], { cwd, timeout: 60000 });
-    execFileSync("dotnet", ["run", "--project", "Example.csproj", "-c", "Release"], { cwd, timeout: 60000 });
+    const built = spawnSync(process.execPath, [resolve(process.env.TSONIC_CSHARP_COMMAND), "build"], {
+        cwd,
+        timeout: 60000,
+        encoding: "utf8",
+    });
+    assert.equal(built.status, 1, built.stderr);
+    assert.match(built.stdout + built.stderr, /main.ts.*CSHARP_LINK.*read.*late release.*delivery/);
 });
 
 function loopProject(source, exports) {

@@ -16,7 +16,7 @@ export function converted(input: Transport, name: string): string {
         return `checked((${input.spelling})${name})`;
     }
     if (input.conversion.startsWith("Projection")) {
-        return `${input.conversion}.Export(${name})`;
+        return `${input.conversion}.Export(${name}${input.needsFrame ? ", admit" : ""})`;
     }
     if (input.conversion === "PublicError") {
         if (input.armIndex === 0) {
@@ -419,8 +419,7 @@ function callResult(symbols: Symbols, row: Adapter, call: string): string {
     value.conversion = output.conversion;
     value.extent = output.extent;
     const convert = output.scalar.keyword === "void" ? "" : "static x => " + imported(symbols, value, "x") + ", ";
-    const dispose = part.keyword === "global::Tsonic.Runtime.Foreign" ? ", static x => x?.Dispose()" : "";
-    return `${output.type.keyword}.Import(${call}, ${convert}${row.executionMayFail}${dispose})`;
+    return `${output.type.keyword}.Import(${call}, ${convert}${row.executionMayFail})`;
 }
 
 export function adapter(symbols: Symbols, lines: mut<string[]>, row: Adapter): void {
@@ -431,7 +430,7 @@ export function adapter(symbols: Symbols, lines: mut<string[]>, row: Adapter): v
         return printForeign(lines, row);
     }
     if (row.access === "runtime") {
-        printRuntime(lines, row);
+        printRuntime(symbols, lines, row);
         return;
     }
     let signature: string[] = [];

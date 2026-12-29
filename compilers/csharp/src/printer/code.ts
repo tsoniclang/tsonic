@@ -356,7 +356,7 @@ function rounded(symbols: Symbols, type: Type, input: string): string {
     return `${symbols.support("SmallFloat")}.${name}(${input})`;
 }
 
-function tagged(type: Type, armIndex: uint32, value: string): string {
+export function tagged(type: Type, armIndex: uint32, value: string): string {
     if (armIndex === 0) {
         return `default(${type.keyword})`;
     }

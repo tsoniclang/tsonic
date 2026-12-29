@@ -1,3 +1,4 @@
+import { frameMethod } from "./runtime/frame.js";
 import { withCaller } from "./runtime/executor.js";
 import { callbacks } from "./callback.js";
 import { activation } from "./runtime/async.js";
@@ -88,6 +89,9 @@ function method(symbols: Symbols, lines: mut<string[]>, row: Routine): void {
     }
     if (row.directIterator) {
         let names: string[] = [];
+        if (!row.executor.isEmpty()) {
+            names.push("__executor");
+        }
         for (const id of row.inputs) {
             names.push(forwarded(symbols, row, id));
         }
@@ -334,6 +338,10 @@ function helpers(symbols: Symbols, parts: mut<Part[]>, initial: uint32, tree: Tr
         lines = [];
         adapter(symbols, lines, row);
         shared = append(parts, shared, lines);
+    }
+    const root = tree.root;
+    if (root !== null) {
+        shared = append(parts, shared, frameMethod(symbols, root));
     }
     let groups: string[][] = [];
     callbacks(groups, tree);

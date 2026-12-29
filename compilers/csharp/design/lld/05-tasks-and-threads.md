@@ -395,6 +395,9 @@ After the event queue shuts down, a provider must still own a safe
 way to dispose of a late result. Disposal on the completing thread
 requires a transferable result. Otherwise preserve owner-thread delivery
 or refuse that provider at the external use with CSHARP_LINK.
+A failed late release goes to the package through an ordinary delivery
+that may cross threads. Require that delivery before admitting such a
+provider. A scoped worker always joins and has no detached result.
 
 ## 10. Threads
 
