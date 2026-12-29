@@ -5,6 +5,7 @@ import { type borrow, type ImplicitlyCopyable, is, move, type uint32 } from "@pl
 import { appendRow, createList, type List, rowAt } from "@platform/list";
 import type { External } from "@program/rows/boundary";
 import type { Program } from "@program/rows/program";
+import { boundReceiver } from "@source/external";
 import {
     kindArray,
     kindCallable,
@@ -13,6 +14,7 @@ import {
     kindSequence,
     kindSlice,
     kindTask,
+    kindVoid,
 } from "@types/domains/domains";
 import type { TypeId, TypeRow } from "@types/rows/type-rows";
 import { foreignClassName } from "../layout/release.js";
@@ -104,7 +106,8 @@ export class ExternalSite {
             const owned = input.content.owned();
             const convention = owned ? "var" : input.content.mutable() ? "mut" : "imm";
             if (program.types.kind(input.type).same(kindCallable)) {
-                const kind = device === null ? "Callback" : "DeviceCallback";
+                const kind =
+                    device === null ? callbackKind(program, external, position, input.type, owned) : "DeviceCallback";
                 const available =
                     device !== null ||
                     (nativeCallback(program, input.type) && callableInput(external, position, owned));
@@ -120,7 +123,9 @@ export class ExternalSite {
             const text = input.content.read()
                 ? readType(program, external, input.type)
                 : signatureType(program, external, input.type);
-            appendRow(this.inputs, new ExternalInput(convention, text, false, callbacks, false));
+            // An inferred native parameter can receive a program class without naming it.
+            const form = text === "" && program.classLayout(input.type) !== null ? argumentName(input.type) : text;
+            appendRow(this.inputs, new ExternalInput(convention, form, false, callbacks, false));
         }
         if (device !== null && device.place) {
             appendRow(this.inputs, new ExternalInput("imm", "UInt32", false, false, false));
@@ -136,6 +141,28 @@ export class ExternalSite {
         this.rawSpan = span && (external.rules.effects.condition !== null || role === "read");
         this.result = new ExternalInput(reference ? "ref" : "", result, callback, false, false);
     }
+}
+
+function callbackKind(program: Program, external: External, position: uint32, type: TypeId, owned: boolean): string {
+    const input = external.rules.input(position);
+    const executor = input.executor;
+    if (executor !== null) {
+        return executor.fresh ? "Transfer" : "Entry";
+    }
+    const grant = input.bound;
+    if (grant !== null && grant.same(boundReceiver)) {
+        return "Transfer";
+    }
+    if (
+        owned &&
+        input.calls.later &&
+        program.callableOnce(type) &&
+        program.types.parameterCount(type) === 0 &&
+        program.types.kind(program.types.resultType(type)).same(kindVoid)
+    ) {
+        return "DeferredCleanup";
+    }
+    return "Callback";
 }
 
 function callableInput(external: External, position: uint32, takes: boolean): boolean {
@@ -300,7 +327,7 @@ function actual(program: Program, external: NativeOwner, type: TypeId): boolean 
 }
 
 function argumentName(type: TypeId): string {
-    return concat("Argument", decimal(type.position));
+    return concat("@", decimal(type.position));
 }
 
 function nativeClass(program: Program, external: NativeOwner | null, type: TypeId, name: string): string {

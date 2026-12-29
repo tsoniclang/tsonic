@@ -6,7 +6,7 @@ import { readFileSync } from "node:fs";
 const printer = "src/printer/pointer.ts";
 const digests = new Map([
     ["reader/inspection/Fields.cs", "a7499b2e9ec104cec2935a68af7951561bc3c6ecba2f850d750cb96c51cdc375"],
-    [printer, "223c04fb839a04c142e97dde1664fc63e3dfd5de7186212b94872a66089d8fe4"],
+    [printer, "1ae4e1765db880b5ab511e98c9db2510bbc52ffdc593898903fad188e02eaf0b"],
     ["command/raw.ts", "5c66c33e9fc1af882ab5ab7b990a1e8d7563cfd365fb66f2eba5f920b5c53af1"],
 ]);
 
@@ -38,9 +38,33 @@ export function rawUnit(source) {
         return false;
     }
     const methods = source.slice(prefix.length, -suffix.length).split("\n");
+    // A fixed class must appear whole, in pinned order and before all bridges.
+    const blocks = [
+        ...template.matchAll(
+            /function \w+Template\(\): string \{\s+const rows: string\[\] = \[([\s\S]*?)\];\s+return rows\.join\("\\n"\);\s+\}/g,
+        ),
+    ].map(match => Array.from(match[1].matchAll(/"([^"\\]*)"/g), row => row[1]));
+    if (blocks.some(rows => !rows.length)) {
+        return false;
+    }
     const bridges = new Set();
     let previous = -1;
-    for (const line of methods) {
+    for (let at = 0; at < methods.length; at += 1) {
+        const line = methods[at];
+        const block = blocks.findIndex(rows => rows[0] === line);
+        if (block !== -1) {
+            const rows = blocks[block];
+            if (
+                bridges.size ||
+                previous >= choices.length + block ||
+                !rows.every((row, j) => methods[at + j] === row)
+            ) {
+                return false;
+            }
+            previous = choices.length + block;
+            at += rows.length - 1;
+            continue;
+        }
         const index = choices.indexOf(line);
         if (index === -1) {
             if (!genericBridge(line, bridges) && !bridge(line, bridges)) {

@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { application, moduleSource } from "../support/project.mjs";
+import { application, moduleSource, sdkTargets } from "../support/project.mjs";
 import { execFileSync } from "node:child_process";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { temporaryDirectory } from "../support/temporary.mjs";
@@ -13,7 +13,7 @@ function run(source) {
     writeFileSync(join(cwd, "tsonic.json"), JSON.stringify({ main: "src/main.ts", targets: ["csharp"] }));
     writeFileSync(join(cwd, "src/main.ts"), source);
     execFileSync(process.execPath, [resolve(process.env.TSONIC_CSHARP_COMMAND), "build"], { cwd });
-    execFileSync("dotnet", ["run", "--project", "Example.csproj"], {
+    execFileSync("dotnet", ["run", "--project", "Example.csproj", ...sdkTargets(cwd)], {
         cwd,
         timeout: 30000,
         maxBuffer: 16 * 1024 * 1024,
@@ -392,10 +392,12 @@ export async function main(): Task<void> {
 });
 
 test("unicode pattern search keeps the prefix, restores captures and advances over whole scalars", () => {
-    run(String.raw`function mark(hit: Match): string { return hit.group(0) ?? "bad"; }
+    run(String.raw`import { Match, RegExp } from "common:pattern";
+import { start, replaceAll, split, join } from "common:text";
+function mark(hit: Match): string { return hit.group(0) ?? "bad"; }
 export function main(): void {
     const text = "😀AbAb";
-    const first = text.start.next();
+    const first = text.start().next();
     if (first === null) throw new Error("position");
     const hit = /(?<=(😀))(?<w>\p{Lowercase_Letter}b)\k<w>$/i.find(text, first);
     if (hit === null) throw new Error("match");
@@ -410,7 +412,7 @@ export function main(): void {
     if ("😀".split(/(?:)/).len() !== 1 || "a,b".split(/(,)/).join("|") !== "a|b") throw new Error("split");
     let count: uint32 = 0;
     for (const part of /(?:)/.findAll("😀")) {
-        if (part.text !== "") throw new Error("empty");
+        if (part.text() !== "") throw new Error("empty");
         count += 1;
     }
     if (count !== 2) throw new Error("last");
@@ -419,7 +421,8 @@ export function main(): void {
 });
 
 test("dynamic patterns use shared grammar and flag errors", () => {
-    run(`function problem(source: string, flags: string): string {
+    run(`import { RegExp } from "common:pattern";
+function problem(source: string, flags: string): string {
     try {
         const pattern = new RegExp(source, flags);
         return pattern.test("Ab") ? "yes" : "no";
@@ -497,18 +500,30 @@ export async function main(): Task<void> {
 }`);
 });
 
-test("Indexed dispatches the implicit loop to the right array, list or slice", () => {
-    run(`function sum(values: Indexed<int32>): int32 {
+test("loops over fixed arrays, growing lists and slices keep their respective owners", () => {
+    run(`import { comptime } from "lang:comptime";
+function fixedSum<N extends comptime<uint32>>(values: int32[N]): int32 {
     let result: int32 = 0;
-    for (const value of values) result += value;
+    for (const value of values) { result += value; }
     return result;
 }
-function consume(values: owned<Indexed<int32>>): uint32 { return values.count(); }
+function listSum(values: int32[]): int32 {
+    let result: int32 = 0;
+    for (const value of values) { result += value; }
+    return result;
+}
+function sliceSum(values: Slice<int32>): int32 {
+    let result: int32 = 0;
+    for (const value of values) { result += value; }
+    return result;
+}
+function consume(values: owned<int32[]>): uint32 { return values.len(); }
+function count<N extends comptime<uint32>>(values: owned<int32[N]>): uint32 { return values.len(); }
 export function main(): void {
     const fixed: int32[2] = [2, 5];
     let rows: int32[] = [2, 3, 4];
-    if (sum(fixed) !== 7 || sum(rows) !== 9 || sum(rows.slice(1)) !== 7) throw new Error("sum");
-    if (consume(move(rows)) !== 3 || consume(move(fixed)) !== 2) throw new Error("owner");
+    if (fixedSum<2>(fixed) !== 7 || listSum(rows) !== 9 || sliceSum(rows.slice(1)) !== 7) { throw new Error("sum"); }
+    if (consume(move(rows)) !== 3 || count<2>(move(fixed)) !== 2) { throw new Error("owner"); }
 }`);
 });
 
@@ -533,7 +548,7 @@ export async function main(): Task<void> {
 });
 
 test("replace evaluates the incoming value before moving out the old place", () =>
-    run(`
+    run(`import { replace } from "common:ownership";
 export function main(): void {
     let x: int32 = 3;
     const before = replace(x, x + 4);
@@ -544,7 +559,7 @@ export function main(): void {
 }`));
 
 test("Unknown keeps absence distinct and answers only exact questions", () =>
-    run(`
+    run(`import { Unknown } from "common:interop";
 export function main(): void {
     const text = Unknown.from("a");
     const decoded = text.asString();

@@ -4,7 +4,15 @@ import { Signature, Type } from "./packages/signatures";
 import { Item, Link, SourceBinding } from "./links";
 import { scalar } from "./forms";
 import { Omission } from "./reasons";
-import { parameter, methodItem, requireStaticUse, optional, variadic, Parameters } from "./signatures";
+import {
+    parameter,
+    methodItem,
+    requireStaticUse,
+    optional,
+    variadic,
+    Parameters,
+    genericParameters,
+} from "./signatures";
 
 function objectInput(sig: Signature, omitted: uint32): boolean {
     let found = false;
@@ -24,16 +32,12 @@ function objectInput(sig: Signature, omitted: uint32): boolean {
 export class Group {
     items: Item[];
     bindings: SourceBinding[];
-    private seen: Set<string>;
-    ambiguous: Set<string>;
     omissions: Omission[];
     private keys: Map<string, uint32>;
     constructor() {
         this.keys = new Map<string, uint32>();
         this.items = [];
         this.bindings = [];
-        this.seen = new Set<string>();
-        this.ambiguous = new Set<string>();
         this.omissions = [];
     }
 
@@ -95,18 +99,28 @@ export class Group {
         let link = new Link(source.id, path, name, method);
         link.signature = sig.native();
         link.instance = instance;
-        link.raw =
-            source.raw || source.attrs.has(method * 32, "System.Diagnostics.CodeAnalysis.RequiresUnsafeAttribute");
+        link.raw = source.raw;
+        if (source.raw && sig.generic === 1 && link.signature.contains("*<M0>")) {
+            if (genericParameters(source, method, 1) !== "<M0 extends Plain>") {
+                throw new Error("A generic pointer requires an unmanaged element");
+            }
+            link.result = "GenericPointer";
+        }
+        link.requiresUnsafe = source.attrs.has(method * 32, "System.Diagnostics.CodeAnalysis.RequiresUnsafeAttribute");
         const exported = constructor ? "constructor" : name;
+        for (let i: uint32 = 0; i < this.bindings.len(); i += 1) {
+            let family: mut<SourceBinding> = this.bindings[i];
+            if (family.name === exported && family.form === form && family.arity === sig.inputs.len()) {
+                family.alternatives.push(move(link));
+                return;
+            }
+        }
         this.bindings.push(new SourceBinding(scope.names.name(path), exported, form, sig.inputs.len(), move(link)));
     }
 
     read(this: mut<Group>, scope: Scope, owner: string, method: uint32, project: boolean): void {
         const source: borrow<Assembly> = scope.source;
         const name = source.doc.text(6, method, 3);
-        if (project && !this.seen.insert(name)) {
-            this.ambiguous.insert(name);
-        }
         try {
             requireStaticUse(source, method, name);
             const sig = new Signature(source.doc, method);

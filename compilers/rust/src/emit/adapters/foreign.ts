@@ -316,8 +316,11 @@ function argumentsOf(
             continue;
         }
         if (links.conversion(link, i) === "worker") {
-            worker = forms.layout.arrow(program, input.type);
-            tree.usage.invoke(arrowPath(input.type));
+            const form = forms.layout.arrow(program, input.type);
+            worker = form;
+            if (!form.mixed) {
+                tree.usage.invoke(arrowPath(input.type));
+            }
             argumentsList.append(variable);
             continue;
         }

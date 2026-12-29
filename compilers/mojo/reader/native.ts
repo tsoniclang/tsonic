@@ -45,7 +45,8 @@ export class Declaration {
     readonly name: string;
     readonly method: boolean;
     readonly fails: boolean;
-    readonly inputs: Expected[];
+    readonly resultPosition: uint32;
+    inputs: Expected[];
     readonly result: Expected;
     providers: uint32[];
     rawSpan: boolean;
@@ -56,6 +57,7 @@ export class Declaration {
         this.name = member.name;
         this.method = method;
         this.fails = fails;
+        this.resultPosition = inputs.len();
         this.inputs = move(inputs);
         this.result = move(result);
         this.providers = [];
@@ -168,7 +170,7 @@ function takes(input: DocInput, wanted: Expected): boolean {
 }
 
 // The module of a documented path /package/sub/module/Trait inside the linked native package.
-export function callbackOf(
+function callbackOf(
     row: DocFunction,
     input: DocInput,
     home: string,
@@ -196,6 +198,17 @@ export function callbackOf(
         return new CallbackLink(position, inside === "" ? root : `${root}.${inside}`, parameter.bound);
     }
     return null;
+}
+
+function consumingInput(row: DocFunction, input: DocInput, module: DocModule, name: string): boolean {
+    const path =
+        name === "Transfer" ? "/tsonic_runtime/task/Transfer" : `/${module.declared.split(".").join("/")}/Entry`;
+    for (const parameter of row.parameters) {
+        if (parameter.inferred && input.type === parameter.name && parameter.path === path) {
+            return true;
+        }
+    }
+    return false;
 }
 
 function kernelInput(row: DocFunction, input: DocInput): boolean {
@@ -238,7 +251,7 @@ export function fieldProblem(struct: DocStruct, receiver: string, name: string, 
 }
 
 // The link if the function implements the declaration.
-function linked(row: DocFunction, declaration: Declaration, module: DocModule, home: string): NativeLink | null {
+function linked(row: DocFunction, declaration: Declaration, module: DocModule, binding: NativeLink): NativeLink | null {
     const parameters: borrow<DocParameter[]> = row.parameters;
     if (declaration.method && (row.inputs.len() === 0 || !takes(row.inputs[0], declaration.inputs[0]))) {
         return null;
@@ -256,7 +269,10 @@ function linked(row: DocFunction, declaration: Declaration, module: DocModule, h
     } else {
         match.chosen.set("Self", declaration.owner);
     }
+    const home = module.path;
     let link = new NativeLink(declaration.id, home, declaration.owner, row);
+    link.boundary = binding.boundary;
+    link.conversions = [...binding.conversions];
     for (let position: uint32 = declaration.method ? 1 : 0; position < declaration.inputs.len(); position += 1) {
         const input: borrow<DocInput> = row.inputs[position];
         const wanted: borrow<Expected> = declaration.inputs[position];
@@ -268,6 +284,16 @@ function linked(row: DocFunction, declaration: Declaration, module: DocModule, h
             if (!kernelInput(row, input)) {
                 return null;
             }
+        } else if (wanted.callback && (wanted.type === "Entry" || wanted.type === "Transfer")) {
+            if (!consumingInput(row, input, module, wanted.type)) {
+                return null;
+            }
+        } else if (
+            wanted.callback &&
+            wanted.type === "DeferredCleanup" &&
+            consumingInput(row, input, module, "Transfer")
+        ) {
+            link.conversions[position] = "Transfer";
         } else if (wanted.callback) {
             const callback = callbackOf(row, input, home, position, wanted.type === "DeviceCallback");
             if (callback === null) {
@@ -283,7 +309,7 @@ function linked(row: DocFunction, declaration: Declaration, module: DocModule, h
         }
     }
     if (declaration.name !== "__init__") {
-        match.input = declaration.inputs.len();
+        match.input = declaration.resultPosition;
         const result =
             row.result === ""
                 ? "NoneType"
@@ -351,9 +377,8 @@ export function structOf(module: DocModule, name: string): borrow<DocStruct | nu
     return null;
 }
 
-// The link of a declaration, or what is wrong with its native file, as the end of a sentence that begins with the file. `home` is the module
-// in the output.
-export function implement(declaration: Declaration, module: DocModule, home: string): NativeLink | string {
+// The shared binding identifies exactly one row. Check it against each selected application.
+export function implement(declaration: Declaration, module: DocModule, binding: NativeLink): NativeLink | string {
     for (const input of declaration.inputs) {
         if (input.type !== "") {
             continue;
@@ -375,30 +400,12 @@ export function implement(declaration: Declaration, module: DocModule, home: str
         return `has no struct ${declaration.owner}`;
     }
     const rows: borrow<DocFunction[]> = struct === null ? module.functions : struct.functions;
-    let known = false;
-    let match: NativeLink | null = null;
-    for (const row of rows) {
-        if (row.name !== declaration.name) {
-            continue;
-        }
-        known = true;
-        const link = linked(row, declaration, module, home);
-        if (link === null) {
-            continue;
-        }
-        // A second matching signature is ambiguous even if only one raises.
-        if (match !== null) {
-            return `has several implementations of ${declaration.text()}`;
-        }
-        match = move(link);
+    const match = linked(rows[binding.position], declaration, module, binding);
+    if (match === null) {
+        return `has another ${declaration.name}. The declaration needs ${declaration.text()}`;
     }
-    if (match !== null) {
-        if (match.raises && !declaration.fails) {
-            return `has ${declaration.name}, which raises, and the rules say that it cannot fail`;
-        }
-        return move(match);
+    if (match.raises && !declaration.fails) {
+        return `has ${declaration.name}, which raises, and the rules say that it cannot fail`;
     }
-    return known
-        ? `has another ${declaration.name}. The declaration needs ${declaration.text()}`
-        : `has no ${declaration.name}`;
+    return move(match);
 }

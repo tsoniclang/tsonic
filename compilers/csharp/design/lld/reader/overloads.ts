@@ -7,7 +7,6 @@ import { Omission } from "./reasons";
 export class Group {
     items: Item[];
     bindings: SourceBinding[];
-    ambiguous: Set<string>;
     omissions: Omission[];
     constructor() {
         design();

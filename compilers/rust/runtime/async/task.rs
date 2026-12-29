@@ -118,6 +118,16 @@ impl<F: Future<Output = Delivery<T>>, T> crate::TryRelease for Local<'_, F, T> {
     fn try_release(self) -> Result<(), Failure> { self.close() }
 }
 
+// Caller demand reaches the task through the producer. Closing resumes
+// that pinned producer with its original execution, even on cancellation.
+impl<F: Future<Output = Delivery<T>>, T, E> crate::ReleaseWith<E> for Local<'_, F, T> {
+    fn release_with(self, _: &E) { crate::Release::release(self) }
+}
+
+impl<F: Future<Output = Delivery<T>>, T, E> crate::TryReleaseWith<E> for Local<'_, F, T> {
+    fn try_release_with(self, _: &E) -> Result<(), Failure> { self.close() }
+}
+
 pub struct Task<T: 'static> {
     state: Option<Installed<T>>,
 }
@@ -186,6 +196,16 @@ impl<T> crate::Release for Task<T> {
 
 impl<T> crate::TryRelease for Task<T> {
     fn try_release(self) -> Result<(), Failure> { self.close() }
+}
+
+// Caller demand reaches the task through the producer. Closing resumes
+// that pinned producer with its original execution, even on cancellation.
+impl<T, E> crate::ReleaseWith<E> for Task<T> {
+    fn release_with(self, _: &E) { crate::Release::release(self) }
+}
+
+impl<T, E> crate::TryReleaseWith<E> for Task<T> {
+    fn try_release_with(self, _: &E) -> Result<(), Failure> { self.close() }
 }
 #[cfg(test)]
 pub(crate) fn drive<T>(future: impl Future<Output = Result<T, Failure>>) -> Result<T, Failure> {

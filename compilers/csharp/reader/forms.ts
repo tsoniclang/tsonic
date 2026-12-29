@@ -163,5 +163,5 @@ function plain(type: Type, output: boolean, flags: mut<Nulls>, names: Spellings)
         return new Form("{ " + fields.join("; ") + " }", "tuple(" + conversions.join(",") + ")", false);
     }
     const suffix = args.len() === 0 ? "" : "<" + args.join(", ") + ">";
-    return new Form(names.name(name) + suffix, type.value ? "value" : "handle", !type.value);
+    return new Form(names.local(name) + suffix, type.value ? "value" : "handle", !type.value);
 }

@@ -139,7 +139,9 @@ allocation through an ordinary input needs no such parameters.
 
 Follow the device contract for device checks. A kernel has no failure exit. Record the first error with its source position and continue through every barrier. Deliver that error at the next host wait. Keep host launch and wait exits on their ordinary routes.
 
-Test before forming an address. Skip an invalid store. Read zero or lend zeroed scratch for a failed projection, discarding changes to it. An invalid part or split yields empty spans. Report bounds as 1. For `dst[i]=a/b` a zero divisor records 2 and writes zero at a valid i. Guard signed overflow too. Use 3 for a literal failure, 4 for an invalid lane, 5 for other checked arithmetic and 6 for invalid float conversion. Failed numeric operations give zero.
+Test before forming an address. Evaluate each operand once in checked order. On a failed pure write omit only the store, retaining the effects of the value being written. On a failed read produce the specified zero of the requested type directly. Neither failure forms an address. Only a continuing call that needs a readable place may receive a private initialized home on failure. Initialize it to the specified zero, preserve its loan through the call and discard any changes. Never infer a zero from storage width or run a source initializer. Return a type without a defined zero and the program using it to core.
+
+An invalid part or split yields empty spans. Report bounds as 1. For `dst[i]=a/b` a zero divisor records 2 and writes zero at a valid i. Guard signed overflow too. Use 3 for a literal failure, 4 for an invalid lane, 5 for other checked arithmetic and 6 for invalid float conversion. Failed numeric operations give zero.
 
 | Files | Responsibility |
 | --- | --- |

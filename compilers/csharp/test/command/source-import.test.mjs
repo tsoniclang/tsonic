@@ -1,4 +1,4 @@
-import { commandPackage } from "../../build/command-package.mjs";
+import { commandPackage, compilerImports } from "../../build/command-package.mjs";
 import { application, moduleSource, sdkTargets } from "../support/project.mjs";
 import assert from "node:assert/strict";
 import { spawnSync, execFileSync } from "node:child_process";
@@ -31,9 +31,10 @@ test("explicit C# sources use the checked file, real owner and public methods ac
 import { backend_libraries_packages_assets as Files } from "./left/tools.cs";
 import { Restored } from "./again";
 import { clock as Turns } from "./right/tools.cs";
+import { isEmpty } from "common:text";
 export async function main(): Task<void> {
     const bytes = Files.image("src/main.ts", 4096);
-    if (Restored.digest(bytes).isEmpty) throw new Error("wrong value");
+    if (Restored.digest(bytes).isEmpty()) throw new Error("wrong value");
     await Turns.tick();
     if (Turns.Turns() !== 1) throw new Error("clock");
 }`);
@@ -99,6 +100,10 @@ export function main(): void {
     if (bits.high !== 0x8000_0000 || bits.low !== 0 || single.low !== 1) throw new Error("bits");
 }`);
     const { sources } = await commandPackage(true);
+    writeFileSync(
+        join(cwd, "tsonic.json"),
+        JSON.stringify({ main: "src/main.ts", targets: ["csharp"], autoImport: compilerImports }),
+    );
     mkdirSync(join(cwd, "src/frontend/platform"), { recursive: true });
     for (const file of ["ieee.ts", "bitcast.ts", "bits.ts", "core.ts", "wide.ts"]) {
         const path = "frontend/platform/" + file;
@@ -184,10 +189,17 @@ export function main(): void {
     assert.equal(changed.status, 1);
     assert.match(changed.stdout + changed.stderr, /Changed generated storage operations or raw file/);
     writeFileSync(native, source);
-    writeFileSync(join(cwd, "src/main.ts"), main.replace('{ text: "Supply a value below the maximum." }', '"nothing"'));
+    const premise = '{ text: "Supply a value below the maximum." }';
+    const safe = main
+        .replace("unsafe(() => next(41))", "next(41)")
+        .replace('import { unsafe } from "lang:unsafe";', "");
+    writeFileSync(join(cwd, "src/main.ts"), safe.replace(premise, '"nothing"'));
+    const stated = build(cwd);
+    assert.equal(stated.status, 0, stated.output);
+    writeFileSync(join(cwd, "src/main.ts"), safe.replace(", requires: " + premise, ""));
     const unguarded = build(cwd);
     assert.equal(unguarded.status, 1);
-    assert.match(unguarded.output, /CSHARP_LINK|EXTERNAL02/);
+    assert.match(unguarded.output, /CSHARP_LINK.*explicit caller condition/);
     writeFileSync(join(cwd, "src/main.ts"), main);
     writeFileSync(native, source.replace("int* p", "Plain example = new Plain(); int* p"));
     const cycle = build(cwd);

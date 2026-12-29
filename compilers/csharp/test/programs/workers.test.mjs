@@ -4,7 +4,7 @@ import { writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import test from "node:test";
 import { processApplication } from "../support/process-slot.mjs";
-import { moduleSource } from "../support/project.mjs";
+import { moduleSource, sdkTargets } from "../support/project.mjs";
 
 // Same roles as common:threads. Keep the writer test independent of package staging.
 function workers() {
@@ -87,7 +87,7 @@ test("consuming calls and both worker roles transfer one outcome", () => {
     assert.match(code, /\.Queue\);/);
     assert.match(code, /int seed\(\)/);
     assert.doesNotMatch(code, /Job<int, [^\n]+> seed\(/);
-    execFileSync("dotnet", ["run", "--disable-build-servers", "--project", "Example.csproj"], {
+    execFileSync("dotnet", ["run", "--disable-build-servers", "--project", "Example.csproj", ...sdkTargets(cwd)], {
         cwd,
         timeout: 60000,
         stdio: "inherit",

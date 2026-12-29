@@ -130,7 +130,7 @@ export async function main(): Task<void> {
 import { attr, native } from "lang:attributes";
 import { entries as Api, entries_Entry as NativeEntry } from "./entries.cs";
 attr(native({binds:NativeEntry,category:"handle",identity:true}), {constructor:native({thread:"program",requires:"nothing",fails:false})});
-export declare class Entry implements Copy { private constructor(); }
+export declare class Entry implements Copy { private constructor(i: int32); }
 attr(native({binds:Api.read,thread:"program", requires:"nothing", fails:false}));
 export declare function read(): Task<Entry[]>;
 attr(native({binds:Api.value,thread:"program", requires:"nothing", fails:false}));
@@ -356,8 +356,8 @@ export async function main(): Task<void> {
     const code = moduleSource(cwd);
     // Both links in three -> two -> one must be direct. The outer wait
     // can have a failure edge even when its handler has no work to do.
-    assert.equal(code.match(/private static int Ready\d+\(int /g)?.length, 3);
-    assert.equal(code.match(/v\d+ = Ready\d+\(v\d+\)/g)?.length, 2);
+    assert.equal(code.match(/internal static int (?:one|two|three)\(int /g)?.length, 3);
+    assert.equal(code.match(/\w+ = M0\.(?:one|two)\(\w+\)/g)?.length, 2);
     assert.match(code, /await v\d+\.Wait\(this\)/);
     execFileSync("dotnet", ["run", "--project", "Example.csproj", "-c", "Release", ...sdkTargets(cwd)], {
         cwd,
@@ -396,7 +396,7 @@ test("the installed driver needs a restored graph even when main has no imports"
     assert.deepEqual(manifest.framework, { target: "net11.0", sdk: "11.0.100", referencePack: "11.0.0" });
 });
 
-test("only a pure shared payload accessor can replace a counted list copy", () => {
+test("each explicit clone of a shared list element runs once, including the throwing call", () => {
     const cwd = temporaryDirectory("shared access ");
     application(cwd);
     mkdirSync(join(cwd, "src"));
@@ -425,8 +425,11 @@ export function main():void {
     );
     invoke(cwd, "build", 0);
     const code = moduleSource(cwd);
-    assert.match(code, /\.Element\(v\d+\)\.Data/);
-    assert.equal(code.match(/\.Element\(v\d+\)\.Copy\(\)/g)?.length, 2);
+    const items = [...code.matchAll(/ref readonly Arc(?:_\d+)? (\w+) = ref items\.Data\[\(int\)\w+\];/g)];
+    assert.equal(items.length, 3);
+    for (const [, item] of items) {
+        assert.equal(code.split(" = " + item + ".clone();").length, 2);
+    }
     execFileSync("dotnet", ["run", "--project", "Example.csproj", "-c", "Release", ...sdkTargets(cwd)], {
         cwd,
         timeout: 90000,
@@ -435,7 +438,7 @@ export function main():void {
 
 function projectedReader(code) {
     return code
-        .split("internal static bool ")
+        .split(/internal (?:static |readonly )?bool /)
         .map(part => part.split("\n    }")[0])
         .find(part => part.includes(".Tag is"));
 }
@@ -447,9 +450,10 @@ test("a twice-read union stays owned while its arm and the unchanged field are l
     writeFileSync(join(cwd, "tsonic.json"), JSON.stringify({ main: "src/main.ts", targets: ["csharp"] }));
     writeFileSync(
         join(cwd, "src/main.ts"),
-        `type Part = { name: string };
+        `import { byteCount } from "common:text";
+type Part = { name: string };
 type Container = { part: Part, value: Part | boolean };
-function length(a: Part): uint32 { return a.name.byteCount; }
+function length(a: Part): uint32 { return a.name.byteCount(); }
 function check(x: Container): boolean {
     const left = x.value;
     return is<Part>(left) && length(left) === length(x.part);
@@ -463,13 +467,13 @@ export function main(): void {
     invoke(cwd, "build", 0);
     const code = moduleSource(cwd);
     const method = projectedReader(code);
-    assert.match(method, /v0\.f1\.Copy\(\)/);
-    assert.match(method, /ref readonly T\d+ v\d+ = ref v\d+\.Data\.a\d+;/);
-    assert.equal(method.match(/\bv0\.f0\b/g)?.length, 1);
-    assert.match(method, /\bF\d+\(in v0\.f0\)/);
+    assert.match(method, /x\.value\.Copy\(\)/);
+    assert.match(method, /ref readonly Part \w+ = ref \w+\.(?:Data\.a\d+|As<Part>\(\));/);
+    assert.equal(method.match(/\bx\.part\b/g)?.length, 1);
+    assert.match(method, /\blength\(in x\.part\)/);
     assert.equal(method.match(/\.Copy\(/g)?.length, 1);
-    assert.match(method, /finally \{ v\d+\.End\(\);/);
-    assert.match(code, /v0\.f0\.Copy\(\)/);
+    assert.match(method, /finally \{ \w+\.End\(\);/);
+    assert.match(code, /x\.part\.Copy\(\)/);
     execFileSync("dotnet", ["run", "--project", "Example.csproj", "-c", "Release", ...sdkTargets(cwd)], {
         cwd,
         timeout: 90000,
@@ -498,7 +502,7 @@ export function main(): void {
     const code = moduleSource(cwd);
     assert.match(code, /IEnumerator<int> Items\d+\(/);
     assert.match(code, /yield return v\d+;/);
-    assert.match(code, /yield return v\d+;[^]*?ref int v\d+ = ref v\d+;/);
+    assert.match(code, /yield return v\d+;[^]*?ref int v\d+ = ref i;/);
     assert.doesNotMatch(code, /Owner\.Create<Slots>|Interrupted/);
     execFileSync("dotnet", ["run", "--project", "Example.csproj", "-c", "Release", ...sdkTargets(cwd)], {
         cwd,
@@ -538,12 +542,9 @@ export function main(): void {
     );
     invoke(cwd, "build", 0);
     const method = projectedReader(moduleSource(cwd));
-    assert.equal(method.match(/ = ref v\d+\.As<T\d+>\(\);/g)?.length, 1);
+    assert.equal(method.match(/ = ref \w+\.As<A>\(\);/g)?.length, 1);
     assert.equal(method.match(/\.Copy\(/g)?.length, 1);
-    assert.match(
-        method,
-        /(v\d+)\.Set\(v\d+\.As<T\d+>\(\)\.Copy\(\)\);[\s\S]*? = ref \1;[\s\S]*?finally \{ \1\.End\(\);/,
-    );
+    assert.match(method, /(\w+)\.Set\(\w+\.As<A>\(\)\.Copy\(\)\);[\s\S]*? = ref \1;[\s\S]*?finally \{ \1\.End\(\);/);
     execFileSync("dotnet", ["run", "--project", "Example.csproj", "-c", "Release", ...sdkTargets(cwd)], {
         cwd,
         timeout: 90000,
@@ -652,7 +653,7 @@ test("managed projections copy scalar and text loans and distinguish lent and co
     const cwd = temporaryDirectory("managed projections ");
     invoke(cwd, "new", 0);
     application(cwd);
-    const names = ["view", "run", "apply", "first", "read", "set"];
+    const names = ["view", "run", "apply", "first", "read", "set", "drain"];
     writeFileSync(
         join(cwd, "tsonic.json"),
         JSON.stringify({
@@ -661,7 +662,9 @@ test("managed projections copy scalar and text loans and distinguish lent and co
     );
     writeFileSync(
         join(cwd, "src/main.ts"),
-        `class View {
+        `import { run as drive } from "common:executor/loop";
+export function drain(): void { drive(); }
+class View {
     n: borrow<int32, x>;
     constructor(x: int32) { this.n = x; }
 }
@@ -685,17 +688,21 @@ class Probe : IDisposable {
     public void Dispose() { ++count; }
     int Take() => 9;
     int Add(int x) => x + 4;
-    static async System.Threading.Tasks.Task Main() {
+    static void Main() {
+        using var executor = new ${manifest.exports.find(row => row.name === "set").executor}();
+        executor.enter(caller => {
         var p = new Probe();
         int x = 0;
-        var ready = ${owner}.set(ref x);
+        var ready = ${owner}.set(caller, ref x);
         if (x != 31) throw new Exception("synchronous prefix");
-        await ready;
+        ${owner}.drain(caller);
+        ready.GetAwaiter().GetResult();
         if (${owner}.view(27).n != 27) throw new Exception("scalar");
         if (${owner}.first(["ab", "c"]) != "ab") throw new Exception("text");
         if (${owner}.read(new() { @é = 5 }) != 5) throw new Exception("name");
         if (${owner}.apply(p.Add) != 5 || p.count != 0) throw new Exception("lent");
         if (${owner}.run(p.Take) != 9 || p.count != 1) throw new Exception("owned");
+        });
     }
 }`,
     );

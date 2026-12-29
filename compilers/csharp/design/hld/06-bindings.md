@@ -33,7 +33,22 @@ For a fieldless copyable value carry Roslyn's public, unmanaged, non-ref struct 
 
 For a generic source struct construct the definition with int at each parameter, including containing types, outermost first. If Roslyn reports managed storage, record never. Otherwise substitute string in one potentially managed position at a time and record the positions that now fail. An empty set accepts every substitution. Check the recorded positions against the selected CLR representations. A struct storing T but ignoring U admits int and string in that order only.
 Check file, declaration and public field defects at the declaration. Use the SDK's C# compiler for generic call constraints. Check the projected physical signature at each closed application.
+Group the inspected source methods by declaring type, member, form and
+arity. Publish one binding per family. Compare each complete candidate
+after substitution, including convention, ordered parameters and result.
+Require exactly one match. Check its own caller obligations. When none
+matches report the first differing position with expected and found CLR
+types from the candidate with the longest matching prefix. Use metadata
+order to break ties in diagnostics only. Preserve nested type identity in
+owner arrays and task results. Check delivery and disposal after matching.
+
 Keep each demand site with its selected binding through adapter creation and inspection in that order. Check each closed ABI at its first use. For `id<int32>(1)` then `id<string>("x")` an incompatible second substitution gives CSHARP_LINK at the second call. Test id<int32>(1) against where T : class in the SDK build.
+
+Read public instance fields of the original CLR definition from the inspected
+image. Compare visible names and types at the value declaration. Ignore
+private containment. Preserve the declared owner for construction and method
+receivers. For a tuple value check every ordered component recursively.
+Select a no-escape span or copy from the inspected parameter before calling.
 
 Read named scalar constructor fields in order. Only a value copy gets independent storage.
 For each exclusive receiver follow the write effect of the selected exit. Free functions returning tuples keep positional mapping.
@@ -483,3 +498,10 @@ worker only under the published transfer and loan evidence.
 | CallRule.overlapping | `visit(cb)` | Concurrent permission | Allow concurrency only under the supplied overlap permission. |
 | CallRule.refusal | `visit(cb)` | Sourced limitation | Report the supplied limitation at the provider use. |
 | CallRule.kernel | `launch(kernel)` | Device role, access and feature | Reject device demand with CSHARP_LINK. |
+
+### Local names of described types
+
+Keep the exported CLR spelling for imports, aliases and explicit bindings.
+Use a unique legal local name from the assembly index in a type head and
+every signature mentioning that type. A reference points to the same
+identity under that local name. This also covers exported keywords.

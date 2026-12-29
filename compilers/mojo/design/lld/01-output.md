@@ -457,7 +457,7 @@ Represent the optional caller slot, a callable parameter and a typed nested func
 
 - The spelling of the program stays. A reserved word is written in backticks. Use a plain local name for a read input in a visitor capture list. Mojo rejects backticks there. An input with the name of a convention (`read`, `imm`, `mut`, `out`, `deinit`) gets a `_` at its end, because Mojo refuses these words there also in backticks. In a constructor `self` is the object, also in backticks, so an input or a variable with this name gets a number there. `union`, `enum` and `guard` are reserved since 1.3.0.
 - Reserve launcher, fixed and public names before private allocation. Use one map for definitions, calls, imports and manifest. Refuse incompatible fixed names at their sites.
-- Number private collisions (`value_1`). Number each generated pair of visitor functions by its Advance. Mojo shares their names across sibling blocks of one routine. Separate closed routines so Mojo never resolves an overload again.
+- Use `generated` as the preferred name of an unnamed private definition. Number private collisions (`value_1`). Number each generated pair of visitor functions by its Advance. Mojo shares their names across sibling blocks of one routine. Separate closed routines so Mojo never resolves an overload again.
 - `main` is taken in every module except the start file. Mojo sees the start of a program in it wherever it stands, and does not let it raise a `Failure`.
 - Alias any hidden prelude name actually used. Include `UInt`, `StringSpan` and `TrivialRegisterPassable`. For source `main` and a function already named like its generated alias, allocate a fresh symbol once. Test both entry orders.
 - **Between modules.** Keep each root and exported spelling. In the defining module allocate the function once and publish its actual symbol for all reexports. Resolve public collisions by stable source identity.
@@ -529,11 +529,11 @@ Complete planning for the selection before printing. A refusal leaves no files.
       tsonic_frames.mojo              frame dispatch or native callback addresses, when needed
       tsonic_program/<package>/<path>.mojo     one file per emitted module
       tsonic_runtime/<file>.mojo      the whole runtime package
-      tsonic_native/<package>         a link to the folder with the native files of that package
+      tsonic_sources/p<number>        a link to the source root of that installation
 
 - **`start.mojo`** is not part of a package. If it were, Mojo would have the module twice (P7).
 - **`tsonic_types.mojo`.** A closed record or union is one type in the whole program, so it has one struct in a place that every module can import. It imports the classes that it contains from their modules. Mojo allows modules that import each other in a circle, also for types that refer to each other (P7). Emit function descriptors only for the native uses in [part 4](04-functions.md#6-function-values).
-- **Native files** are compiled in place and not copied ([the build rules](../../../../cli/command/design/21-command.md#7-writing-the-output)). The import is `from tsonic_native.app.views.render import paint` ([part 6](06-libraries.md#8-native-files)). With `-I src` alone, the folders `views` of two packages would be the same module. A name that is no identifier, such as `my-views`, is written in backticks (P7).
+- **Native files** are compiled in place and not copied ([the build rules](../../../../cli/command/design/21-command.md#7-writing-the-output)). The import is `from tsonic_sources.p0.views.render import paint` ([part 6](06-libraries.md#8-native-files)). With `-I src` alone, the folders `views` of two packages would be the same module. A name that is no identifier, such as `my-views`, is written in backticks (P7).
 - The generated names use the prefix `tsonic_` to reduce collisions with library names.
 
 **Building an application.** The import folder contains the generated modules and runtime.

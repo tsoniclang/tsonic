@@ -53,7 +53,7 @@ Read text as a literal and scalar from its bits.
 | `inline` | Emit `MethodImpl(MethodImplOptions.AggressiveInlining)` on the designated method. It requests inlining. The optimizer controls actual substitution. |
 | `deprecated` | Keep shared use diagnostics. Encode supported obsolescence metadata on the exposed declaration. Use an escaped single-line comment with the subject and message for parameters, structural aliases and their members. Never attach metadata to unrelated identical layouts. |
 | `align` | Prove the requested alignment at each placement and stride from CLR guarantees. Packing cannot increase base alignment. Report an unsupported request such as 64 on a managed class at the marker with the missing guarantee. Never silently weaken it. Only an existing raw-memory library placement of a reference-free type may use its provider's proven alignment. |
-| `cname` | Use the requested entry point on an ABI-compatible unmanaged export stub when the output supports that export. Check collisions and calling convention. The approved form (core, A-2207, 28 December) is a separate generated C-facing file with UnmanagedCallersOnly, an explicit EntryPoint and CallConvCdecl for a selected explicit cname. No other generated file may use this attribute. Other C callback entries require individual approval and a separate provider boundary. Require a selected library function, synchronous and nonfailing, taking boolean, integer or float32/64 values and returning one such value or void. A boolean crosses as a byte, nonzero for true on input and exactly zero or one on output. The managed entry continues to call the ordinary method. Publish as a NativeAOT shared library to obtain the symbol. |
+| `cname` | Use the requested entry point on an ABI-compatible unmanaged export stub when the output supports that export. Check collisions and calling convention. The approved form (core, A-2207, 28 December) is a separate generated C-facing file with UnmanagedCallersOnly, an explicit EntryPoint and CallConvCdecl for a selected explicit cname. No other generated file may use this attribute. Other C callback entries require individual approval and a separate provider boundary. Require a selected library function with neither program-thread demand nor executor demand, synchronous and nonfailing, taking boolean, integer or float32/64 values and returning one such value or void. A boolean crosses as a byte, nonzero for true on input and exactly zero or one on output. The managed entry continues to call the ordinary method. Publish as a NativeAOT shared library to obtain the symbol. |
 | Library attribute | Use the selected metadata constructor on the actual declaration or member. A missing representation, wrong target or inaccessible type is a diagnostic. |
 
 Place field-only metadata on the actual typed field in its managed
@@ -97,29 +97,18 @@ borrow and a conflict with a field-only marker in both orders.
 
 ## 3. CPU vectors
 
-The C# native files of `@tsonic/simd`, `@tsonic/memory` and
-`@tsonic/pointers` belong to their packages in libs. Install the annotated declarations
-and native project as one unit.
-Use the provider id, closed application and static lane argument. Select a fixed
-`System.Runtime.Intrinsics` representation when width, lane order and operation
-match. Keep a stable layout across machines. A machine-dependent width cannot
-be a public layout. For wider shapes compose fixed pieces or individual lanes
-if the shared operation admits an exact implementation. Special instructions
-require the corresponding provider and the specified feature contract.
+Select the five SIMD operations by checked runtime role. The common
+library owns the arithmetic, masks and bounds proof. Use the closed
+element and extent for storage. The Packed value is an inline scalar
+row within the part 2 budget and immutable ReadOnlyMemory over a fresh
+array above it. It has no explicit release. Packing and returning lanes
+each make an independent snapshot. A copy of a wide pack shares only
+immutable data.
 
-The provider in `libs/packages/simd` stores each closed Packed value
-in a generated inline array of the scalar type. The CLR type parameter
-supplies the storage layout. The constructor and each instance call take
-the unsigned width as their final argument. Zero lanes have an empty
-marker and perform no accesses. A wider value uses a managed array
-when it exceeds the inline budget of part 2. Keep immutable backing
-private. A physical copy shares it and a write produces a new value.
-Instruction selection belongs to the SIMD package in libs/packages/simd/design/LLD.md.
-Use the same ABI for direct Vector128, Vector256 and Vector512 arithmetic
-on matching inline shapes, multiple blocks, scalar tails and scalar fallback.
-Preserve the source arithmetic of Half and Bfloat16, including conversion
-order and saturation bounds for integer arithmetic.
-Check the special lane conversions against the already converted argument.
+Use checked spans for contiguous transfers. Copy full supported blocks
+with Vector128 when accelerated and the remaining lanes without padding.
+Gather in index order. Zero lanes do not access either input. Preserve
+all bits including floating point payloads. See libs/packages/simd/design/LLD.md.
 
 Evaluate arguments once. Preserve masks, signedness, NaNs, negative zero,
 rounding and the specified reduction order. Never fuse separate operations.
@@ -313,9 +302,20 @@ original allocator and one release after all element ends. A view
 cannot free its owner. A call-local heap view uses the provider span.
 Only a range live across suspension borrows through a private MemoryManager<T>.
 It keeps the checked address and extent, exposes only the granted access and
-never frees the block. A managed view uses a slice of the retained memory.
-For a changed element type, project the checked bytes from the current span
-each time. Never save a physical address into movable storage.
+never frees the block. The selected adapter records retainedRange before
+emission. Its private manager pins through the original owner at the checked
+byte displacement, releases that handle on failure or unpin, and owns no
+heap allocation. A managed view uses a slice of the retained memory.
+Check the byte interval in native width against the original memory before
+narrowing an element index or count. Empty views read no element. For an
+aligned view of the original type, slice in elements. For a changed type,
+cast the smallest covering source window and slice in destination elements
+when the displacement within the first source element is a whole number of
+destination elements, otherwise slice the window in bytes before casting.
+A covering cast or intermediate byte span longer than int.MaxValue throws
+OverflowException, as in `RawStorage.Project<byte>(RawStorage.Keep<long>(new long[268435456]), 0, int.MaxValue)`
+where the last source element is required and the cast needs 2147483648 bytes.
+Never save a physical address into movable storage.
 
 Pin the isolated bridge forms before emission. Each generic bridge has one
 unmanaged T and calls one inspected method with T. Convert only the address

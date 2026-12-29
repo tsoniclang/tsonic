@@ -98,7 +98,11 @@ export function exporting(name, selection) {
 }
 
 export function echo(keyword = "") {
-    return ['attr(inline, cname("tsonic_echo"));', keyword + "function echo(x:int32):int32 { return x; }"].join("\n");
+    return [
+        'import { attr, inline, cname } from "lang:attributes";',
+        'attr(inline, cname("tsonic_echo"));',
+        keyword + "function echo(x:int32):int32 { return x; }",
+    ].join("\n");
 }
 
 export function echoApplication() {

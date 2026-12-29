@@ -9,6 +9,7 @@ import { Omission } from "./reasons";
 import { Group } from "./overloads";
 import { head, arrayHead, arrayMember, enumConstructor } from "./homes";
 import { base, contracts, valueType } from "./interfaces";
+import { fieldType } from "./packages/signatures";
 import { fieldItem } from "./signatures";
 import { locate, Scope } from "./find";
 
@@ -83,7 +84,19 @@ export class Library {
             const name = scope.names.name(path);
             let link = new Link(source.id, path, "", 0);
             link.unmanaged = scope.names.unmanaged(path);
-            this.bindings.push(new SourceBinding(null, name, "class", 0, move(link)));
+            let definition = new SourceBinding(null, name, "class", 0, move(link));
+            const stop = source.doc.limit(2, row, 4, 4);
+            for (let i = source.doc.get(2, row, 4); i < stop; i += 1) {
+                if ((source.doc.get(4, i, 0) & 23) === 6) {
+                    const field = source.doc.text(4, i, 1);
+                    try {
+                        definition.fields.set(field, fieldType(source.doc, i).native());
+                    } catch (error) {
+                        this.omissions.push(new Omission(owner + "::" + field, owner, field, error.message));
+                    }
+                }
+            }
+            this.bindings.push(move(definition));
         }
         let group = new Group();
         const fields = source.doc.limit(2, row, 4, 4);
@@ -124,7 +137,7 @@ export class Library {
         }
         while (group.bindings.len() > 0) {
             const binding = group.bindings.pop();
-            if (binding !== null && !group.ambiguous.contains(binding.link.name)) {
+            if (binding !== null) {
                 this.bindings.push(move(binding));
             }
         }
@@ -229,7 +242,9 @@ export class Library {
                     arrayItems(this.references);
                 } else {
                     const index = this.dependency(set, path);
-                    this.references.push(head(set.rows[index], path, names));
+                    let reference = head(set.rows[index], path, names);
+                    reference.name = names.local(path);
+                    this.references.push(move(reference));
                     this.content += set.rows[index].content;
                 }
                 this.known.insert(path);

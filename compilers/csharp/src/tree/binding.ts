@@ -107,6 +107,7 @@ export class Adapter {
     image: string;
     access: string;
     pointerOrigin: string;
+    retainedRange: boolean;
     exclusive: boolean;
     elementPolicy: string;
     packType: string;
@@ -122,6 +123,7 @@ export class Adapter {
         this.image = "";
         this.access = "method";
         this.pointerOrigin = "";
+        this.retainedRange = false;
         this.exclusive = false;
         this.elementPolicy = "";
         this.packType = "";

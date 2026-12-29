@@ -1,17 +1,31 @@
 // Explicit reader links and selected foreign archives. Selection checks the links.
 // Design: LLD 07 section 8.
-import { appendRow, createList, rowAt } from "@platform/list";
+import { appendRow, createList, rowAt, rowCount } from "@platform/list";
 import type { Program } from "@program/rows/program";
 import { Output } from "@command/output/output";
 import { Plan } from "@command/project/plan";
 import { Id } from "@base/identity/id";
+import type { TypeRow } from "@types/rows/type-rows";
 import type { ExternalKey } from "@core/storage/key";
 import { siteOf } from "@program/targets/refusal";
 import { OutputOrder } from "../src/selection/exports";
-import { linkCallback, linkClass, linkExplicit, linkFunction, linkNeeds, linkParameter, linkValue } from "../src/index";
+import {
+    linkBound,
+    linkTrait,
+    linkCallback,
+    linkClass,
+    linkExplicit,
+    linkFunction,
+    linkNeeds,
+    linkParameter,
+    linkValue,
+} from "../src/index";
 import { MojoOptions } from "../src/project/options";
+import { DocStruct } from "../reader/document";
 import { Reader } from "../reader/describe";
 import { NativeLink } from "../reader/links";
+import { Declaration, Expected, fieldProblem, implement, Member, structOf } from "../reader/native";
+import { ExternalInput, ExternalSite, ExternalType } from "../src/selection/native";
 
 const code = "MOJO_LINK";
 
@@ -45,36 +59,143 @@ function parameters(options: mut<MojoOptions>, found: NativeLink, position: uint
     }
 }
 
-export function supplied(program: Program, order: OutputOrder, options: mut<MojoOptions>, reader: Reader): void {
-    for (const row of reader.handles) {
+function expected(input: ExternalInput): Expected {
+    return new Expected(input.convention, input.type, input.callback, input.listOfCallbacks, input.projected);
+}
+
+function declaration(site: ExternalSite, row: NativeLink, executor: boolean): Declaration {
+    let inputs: Expected[] = [];
+    for (let i: uint32 = 0; i < rowCount(site.inputs); i += 1) {
+        inputs.push(expected(rowAt(site.inputs, i)));
+    }
+    const member = new Member(site.id, row.owner, row.name);
+    let result = new Declaration(member, site.method, site.fails, move(inputs), expected(site.result));
+    if (executor) {
+        result.inputs.push(new Expected("imm", "Executor", false, false, false));
+    }
+    result.rawSpan = site.rawSpan;
+    for (let i: uint32 = 0; i < rowCount(site.providers); i += 1) {
+        result.providers.push(rowAt(site.providers, i));
+    }
+    return move(result);
+}
+
+// Only a bound class promises a particular native representation.
+// Direct imports already obtained their signatures from the same rows.
+function classes(
+    program: Program,
+    order: OutputOrder,
+    options: mut<MojoOptions>,
+    reader: Reader,
+    output: mut<Output>,
+): void {
+    let declarations = new Map<string, uint32>();
+    for (let i: uint32 = 0; i < reader.handles.len(); i += 1) {
+        const row = reader.handles[i];
         linkClass(options, row.id, row.module, row.name);
         if (row.binding !== null) {
-            linkClass(options, row.binding, row.module, row.name);
-        }
-    }
-    let needed = new Map<string, uint32>();
-    for (let i: uint32 = 0; i < reader.links.len(); i += 1) {
-        const row: borrow<NativeLink> = reader.links[i];
-        supply(options, row, row.id);
-        if (row.binding !== null) {
-            supply(options, row, row.binding);
-        }
-        if (row.required.len() > 0) {
-            needed.set(row.id, i);
-            if (row.binding !== null) {
-                needed.set(row.binding, i);
+            declarations.set(row.binding, i);
+            if (row.binding !== row.id) {
+                linkClass(options, row.binding, row.module, row.name);
             }
         }
     }
-    if (needed.len() === 0) {
+    let linked = new Set<string>();
+    for (let i: uint32 = 0; i < order.types.count(); i += 1) {
+        const layout = program.classLayout(new Id<TypeRow>(order.types.at(i)));
+        if (layout === null) {
+            continue;
+        }
+        const id = layout.form.external;
+        if (id === null || !declarations.containsKey(id)) {
+            continue;
+        }
+        const row = reader.handles[declarations[id]];
+        const item = new ExternalType(program, id, layout);
+        const struct: borrow<DocStruct | null> = structOf(reader.documents[row.module], row.name);
+        if (struct === null) {
+            return output.refuseAt(
+                item.instance,
+                item.source,
+                item.start,
+                code,
+                `${row.module} has no struct ${row.name}`,
+            );
+        }
+        if (struct.parameters.len() !== item.parameters) {
+            const reason = `${row.name} needs ${item.parameters} type parameter(s), found ${struct.parameters.len()}`;
+            return output.refuseAt(item.instance, item.source, item.start, code, reason);
+        }
+        if (item.identity && !struct.identifiable) {
+            return output.refuseAt(item.instance, item.source, item.start, code, `${row.name} requires Identifiable`);
+        }
+        for (let j: uint32 = 0; j < rowCount(item.fields); j += 1) {
+            const field = rowAt(item.fields, j);
+            const problem = fieldProblem(struct, item.receiver, field.name, field.type);
+            if (problem !== null) {
+                return output.refuseAt(item.instance, item.source, field.start, code, problem);
+            }
+        }
+        if (linked.insert(id)) {
+            for (const trait of struct.traits) {
+                linkTrait(options, id, trait);
+            }
+            for (let j: uint32 = 0; j < item.parameters; j += 1) {
+                for (const trait of struct.parameters[j].bound.split(" & ")) {
+                    linkBound(options, id, j, trait);
+                }
+            }
+        }
+    }
+}
+
+export function supplied(
+    program: Program,
+    order: OutputOrder,
+    options: mut<MojoOptions>,
+    reader: Reader,
+    output: mut<Output>,
+): void {
+    classes(program, order, options, reader, output);
+    if (output.refusals.len() > 0) {
         return;
     }
+    let index = new Map<string, uint32>();
+    for (let i: uint32 = 0; i < reader.links.len(); i += 1) {
+        const row: borrow<NativeLink> = reader.links[i];
+        index.set(row.id, i);
+        if (row.binding !== null) {
+            index.set(row.binding, i);
+        }
+    }
+    let linked = new Set<string>();
     for (let i: uint32 = 0; i < order.externals.count(); i += 1) {
         const key = order.externals.at(i);
-        const id = program.external(key).rules.id;
-        if (needed.containsKey(id)) {
-            parameters(options, reader.links[needed[id]], key.position);
+        const external = program.external(key);
+        const id = external.rules.id;
+        if (!index.containsKey(id)) {
+            continue;
         }
+        const row: borrow<NativeLink> = reader.links[index[id]];
+        if (row.binding === null || row.binding !== id) {
+            if (linked.insert(id)) {
+                supply(options, row, id);
+            }
+            parameters(options, row, key.position);
+            continue;
+        }
+        const site = new ExternalSite(program, external);
+        const contract = declaration(site, row, external.rules.effects.needsExecutor);
+        const match = implement(contract, reader.documents[row.module], row);
+        if (is<string>(match)) {
+            const at = siteOf(program, rowAt(order.origins, i));
+            output.refuseAt(at.instance, at.source, at.start, code, `${row.module} ${match}`);
+            return;
+        }
+        if (linked.insert(id)) {
+            supply(options, match, id);
+        }
+        parameters(options, match, key.position);
     }
 }
 

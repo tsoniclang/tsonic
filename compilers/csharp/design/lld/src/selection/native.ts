@@ -1,4 +1,5 @@
 import { design } from "../../design.js";
+import { type Mismatch } from "./assembly.js";
 import type { External } from "@program/rows/boundary";
 import type { Program } from "@program/rows/program";
 import type { Layout } from "../layout/layout.js";
@@ -11,6 +12,6 @@ export function plainAdapter(
     row: External,
     id: uint32,
     link: Supplier,
-): Adapter | null {
+): Adapter | Mismatch | null {
     design();
 }

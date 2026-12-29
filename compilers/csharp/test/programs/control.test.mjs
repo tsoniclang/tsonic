@@ -1,4 +1,4 @@
-import { application, moduleSource } from "../support/project.mjs";
+import { application, moduleSource, sdkTargets } from "../support/project.mjs";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { mkdirSync, writeFileSync } from "node:fs";
@@ -40,7 +40,13 @@ export function main(): void {
     );
     execFileSync(process.execPath, [resolve(process.env.TSONIC_CSHARP_COMMAND), "build"], { cwd, timeout: 60000 });
     const code = moduleSource(cwd);
-    assert.match(code, /switch \(n\)/);
+    assert.match(
+        code,
+        /if \(\(n == 1\)\)[^]*return 9;[^]*if \(\(n == 2\)\)[^]*return 4;[^]*if \(\(n == 3\)\)[^]*return 5;[^]*return 6;/,
+    );
     assert.doesNotMatch(code, /default:|if \(pending\d+ != null\)|UnreachableException/);
-    execFileSync("dotnet", ["run", "--disable-build-servers", "--project", "Example.csproj"], { cwd, timeout: 60000 });
+    execFileSync("dotnet", ["run", "--disable-build-servers", "--project", "Example.csproj", ...sdkTargets(cwd)], {
+        cwd,
+        timeout: 60000,
+    });
 });

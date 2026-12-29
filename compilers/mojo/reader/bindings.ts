@@ -1,6 +1,5 @@
 // Native export identities, LLD 06 §8. The authored declaration supplies the contract.
 import { DocFunction, DocModule, DocStruct } from "./document";
-import { callbackOf } from "./native";
 import { functionId } from "./homes";
 import { HandleLink, NativeLink } from "./links";
 
@@ -41,7 +40,7 @@ function unique(rows: DocFunction[], method: DocFunction): boolean {
 }
 
 // Reuse the direct ABI including its conversions, callback traits and boundary.
-// For an implementation with no direct form Mojo checks the exact call in the build.
+// A shape without a direct form has just its binding id.
 function implementation(links: mut<NativeLink[]>, path: string, owner: string, row: DocFunction, id: string): void {
     for (let i: uint32 = 0; i < links.len(); i += 1) {
         if (links[i].module === path && links[i].owner === owner && links[i].signature === row.signature) {
@@ -50,11 +49,8 @@ function implementation(links: mut<NativeLink[]>, path: string, owner: string, r
         }
     }
     let link = new NativeLink(id, path, owner, row);
+    link.binding = id;
     for (let i: uint32 = 0; i < row.inputs.len(); i += 1) {
-        const callback = callbackOf(row, row.inputs[i], path, i, false);
-        if (callback !== null) {
-            link.callbacks.push(move(callback));
-        }
         link.conversions.push("");
     }
     link.conversions.push("");
@@ -99,7 +95,9 @@ export class Bindings {
                 return;
             }
         }
-        handles.push(new HandleLink(path, row.name, id));
+        let handle = new HandleLink(path, row.name, id);
+        handle.binding = id;
+        handles.push(handle);
     }
 
     describe(

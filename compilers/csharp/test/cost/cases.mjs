@@ -59,7 +59,7 @@ function collection(name, args, hand) {
     const type = words ? "string" : "uint8";
     const element = words ? '"name"' : "7";
     const source = name === "transfer" ? "move(source)" : args;
-    const take = words ? ".byteCount" : "";
+    const take = words ? ".byteCount()" : "";
     const length = words ? "16384" : "65536";
     if (hand) {
         const item = words ? "string" : "byte";

@@ -4,7 +4,7 @@
 import { existsSync } from "node:fs";
 import { dirname, join as joinPath } from "node:path";
 import { documentation } from "./tool";
-import { modulePath } from "./homes";
+import { has, modulePath } from "./homes";
 import { ObjectValue, Value, jsonOf } from "@command/package/metadata";
 
 // `convention` is `imm`, `mut`, `var`, `deinit` or `ref`. `passing` is `pos`, `pos_or_kw`, `kw` or `implicit`.
@@ -54,6 +54,7 @@ export class DocParameter {
 
 // One overload of a function or a method.
 export class DocFunction {
+    readonly position: uint32;
     readonly name: string;
     readonly signature: string;
     readonly inputs: DocInput[];
@@ -68,7 +69,8 @@ export class DocFunction {
     // The documentation.
     readonly text: string;
 
-    constructor(name: string, row: ObjectValue, callbacks: Set<string>) {
+    constructor(name: string, row: ObjectValue, callbacks: Set<string>, position: uint32) {
+        this.position = position;
         this.name = name;
         this.signature = row.text("signature");
         let inputs: DocInput[] = [];
@@ -232,7 +234,8 @@ function functionsOf(row: ObjectValue, callbacks: Set<string>): DocFunction[] {
         }
         for (const overload of value.list("overloads")) {
             if (is<ObjectValue>(overload)) {
-                result.push(new DocFunction(value.text("name"), overload, callbacks));
+                const position = result.len();
+                result.push(new DocFunction(value.text("name"), overload, callbacks, position));
             }
         }
     }
@@ -311,45 +314,145 @@ function collect(row: ObjectValue, folder: string | null, modules: mut<DocModule
     }
 }
 
-// A file documented by itself still has qualified type paths when it is in a package.
-function sourcePackage(path: string): string {
-    let folder = dirname(path);
-    let prefix = "";
-    while (existsSync(joinPath(folder, "__init__.mojo"))) {
-        const parts = folder.split("/");
-        const parent = dirname(folder);
-        if (parent === folder) {
-            break;
+// The name above a top-level src directory is the name Mojo uses in qualified paths.
+class SourcePackage {
+    readonly root: string;
+    readonly prefix: string;
+    readonly name: string;
+
+    constructor(path: string) {
+        let folder = dirname(path);
+        let prefix = "";
+        let name = "";
+        let root = folder;
+        while (existsSync(joinPath(folder, "__init__.mojo"))) {
+            const parent = dirname(folder);
+            if (parent === folder) {
+                break;
+            }
+            const parts = folder.split("/");
+            root = folder;
+            name = parts[parts.len() - 1];
+            if (name === "src" && !existsSync(joinPath(parent, "__init__.mojo"))) {
+                name = parts[parts.len() - 2];
+            }
+            prefix = `/${name}${prefix}`;
+            folder = parent;
         }
-        prefix = `/${parts[parts.len() - 1]}${prefix}`;
-        folder = parent;
+        this.root = root;
+        this.name = name;
+        this.prefix = prefix;
     }
-    return prefix;
+
+    // Only a path inside this source package can name another file of it.
+    defining(path: string): string {
+        const parts = path.split("/");
+        if (this.name.isEmpty() || parts.len() < 3 || parts[0] !== "" || parts[1] !== this.name) {
+            return "";
+        }
+        for (const part of parts.slice(2)) {
+            if (part.isEmpty() || part.contains(".") || part.contains("\\")) {
+                return "";
+            }
+        }
+        if (parts.len() === 3) {
+            return joinPath(this.root, "__init__.mojo");
+        }
+        const base = joinPath(this.root, parts.slice(2, parts.len() - 1).join("/"));
+        return existsSync(`${base}.mojo`) ? `${base}.mojo` : joinPath(base, "__init__.mojo");
+    }
 }
 
-// The modules of a package, in the order of the text.
-export function documentOf(
-    folder: string,
-    path: string,
-    beside: string,
-    relative: boolean,
-    source: string,
-): DocModule[] {
-    const text = documentation(folder, path, beside);
-    const whole = jsonOf(text);
+// Follow inferred bounds only for requested members. Never scan the other files of the package.
+function bounds(row: ObjectValue, names: string[], owner: SourcePackage, paths: mut<Set<string>>): void {
+    for (const fn of row.list("functions")) {
+        if (!is<ObjectValue>(fn) || (names.len() !== 0 && !has(names, fn.text("name")))) {
+            continue;
+        }
+        for (const overload of fn.list("overloads")) {
+            if (!is<ObjectValue>(overload)) {
+                continue;
+            }
+            for (const parameter of overload.list("parameters")) {
+                if (!is<ObjectValue>(parameter) || parameter.text("passingKind") !== "inferred") {
+                    continue;
+                }
+                const path = owner.defining(parameter.text("path"));
+                if (path !== "" && existsSync(path)) {
+                    paths.insert(path);
+                }
+            }
+        }
+    }
+}
+
+export class SourceDocuments {
+    private readonly folder: string;
+    private readonly beside: string;
+    private rows: Map<string, ObjectValue>;
+
+    constructor(folder: string, beside: string) {
+        this.folder = folder;
+        this.beside = beside;
+        this.rows = new Map<string, ObjectValue>();
+    }
+
+    private read(this: mut<SourceDocuments>, path: string, inputs: mut<string[]>): void {
+        if (!this.rows.containsKey(path)) {
+            inputs.push(path);
+            this.rows.set(path, jsonOf(documentation(this.folder, path, this.beside)));
+        }
+    }
+
+    source(
+        this: mut<SourceDocuments>,
+        path: string,
+        module: string,
+        names: string[],
+        inputs: mut<string[]>,
+    ): DocModule[] {
+        this.read(path, inputs);
+        const owner = new SourcePackage(path);
+        let paths = new Set<string>();
+        paths.insert(path);
+        const row: borrow<ObjectValue | null> = this.rows[path].object("decl");
+        if (row === null || row.text("kind") !== "module") {
+            return [];
+        }
+        bounds(row, names, owner, paths);
+        for (const struct of row.list("structs")) {
+            if (is<ObjectValue>(struct) && has(names, struct.text("name"))) {
+                bounds(struct, [], owner, paths);
+            }
+        }
+        let callbacks = new Set<string>();
+        for (const file of paths) {
+            this.read(file, inputs);
+            const document: borrow<ObjectValue | null> = this.rows[file].object("decl");
+            if (document !== null) {
+                const location = new SourcePackage(file);
+                traits(document, location.prefix, callbacks);
+            }
+        }
+        const source: borrow<ObjectValue | null> = this.rows[path].object("decl");
+        if (source === null) {
+            return [];
+        }
+        const name = source.text("name");
+        const declared = owner.prefix.isEmpty() ? name : modulePath(owner.prefix.split("/").slice(1).join("."), name);
+        return [new DocModule(declared, source, callbacks, module)];
+    }
+}
+
+// The modules of an installed package, in the order of the text.
+export function documentOf(folder: string, path: string): DocModule[] {
+    const whole = jsonOf(documentation(folder, path, ""));
     let modules: DocModule[] = [];
     const row: borrow<ObjectValue | null> = whole.object("decl");
     if (row !== null) {
         let callbacks = new Set<string>();
-        const prefix = source.isEmpty() ? "" : sourcePackage(path);
-        traits(row, prefix, callbacks);
-        if (source.isEmpty()) {
-            collect(row, relative ? null : "", modules, callbacks);
-        } else if (row.text("kind") === "module") {
-            const name = row.text("name");
-            const declared = prefix.isEmpty() ? name : modulePath(prefix.split("/").slice(1).join("."), name);
-            modules.push(new DocModule(declared, row, callbacks, source));
-        }
+        traits(row, "", callbacks);
+        collect(row, "", modules, callbacks);
     }
     return move(modules);
 }

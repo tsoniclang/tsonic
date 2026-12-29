@@ -268,7 +268,7 @@ export function omitted(): boolean { return false; }
     assert.ok(!Object.hasOwn(manifest, "host"));
     assert.deepEqual(
         manifest.exports.map(row => row.executor),
-        [null, null],
+        [null, "global::@Tsonic.@Platform.@Executor"],
     );
     assert.ok(source.includes("namespace " + manifest.exports[0].type.split(".").slice(0, -1).join(".") + " {"));
     const body = name => {
@@ -506,12 +506,14 @@ test("managed entry points preserve nullable results and borrowed task arguments
     writeFileSync(
         join(cwd, "tsonic.json"),
         JSON.stringify({
-            targets: { csharp: { exports: { "src/main.ts": ["lookup", "later", "items"] } } },
+            targets: { csharp: { exports: { "src/main.ts": ["lookup", "later", "items", "drain"] } } },
         }),
     );
     writeFileSync(
         join(cwd, "src/main.ts"),
-        `export function lookup(value: string | null): string | null {
+        `import { run } from "common:executor/loop";
+export function drain(): void { run(); }
+export function lookup(value: string | null): string | null {
     return value;
 }
 export async function later(value: string): Task<string> { return value; }
@@ -525,9 +527,17 @@ export function items(): int32[] { return [1, 2]; }
         join(cwd, "Probe.cs"),
         `using System;
 class Probe {
-    static async System.Threading.Tasks.Task Main() {
+    static void Main() {
+        using var owner = new ${exports[1].executor}();
+        owner.enter(caller => {
+            var pending = Check(caller);
+            ${owner}.drain(caller);
+            pending.GetAwaiter().GetResult();
+        });
+    }
+    static async System.Threading.Tasks.Task Check(${exports[1].executor} caller) {
         if (${owner}.lookup(null) != null || ${owner}.lookup("a") != "a") throw new Exception();
-        if (await ${owner}.later("😀") != "😀" || ${owner}.items()[1] != 2) throw new Exception();
+        if (await ${owner}.later(caller, "😀") != "😀" || ${owner}.items()[1] != 2) throw new Exception();
     }
 }
 `,

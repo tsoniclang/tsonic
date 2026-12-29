@@ -437,7 +437,7 @@ function storedArrow(out: mut<Writer>, tree: Tree, row: Arrow): void {
         out.line();
     }
     if (row.form.mixed) {
-        out.text("pub fn into_retirement(self) -> Box<dyn FnOnce(bool) -> Result<(), tsonic_runtime::Failure>");
+        out.text("pub fn into_independent(self) -> Box<dyn FnOnce(bool) -> Result<(), tsonic_runtime::Failure>");
         out.text(bounds);
         out.text("> { let Self::Independent(job) = self else { unreachable!() }; job }");
         out.line();
@@ -475,7 +475,7 @@ function storedCall(out: mut<Writer>, tree: Tree, row: Arrow, stored: boolean): 
     if (row.form.mixed) {
         out.text(", Self::Independent(job) => job(true)");
         if (row.form.plain) {
-            out.text('.expect("infallible retirement")');
+            out.text('.expect("infallible independent invocation")');
         }
     }
     if (row.suppliers.count !== 0) {

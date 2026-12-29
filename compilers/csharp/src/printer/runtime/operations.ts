@@ -1,4 +1,5 @@
 import type { Adapter } from "../../tree/binding.js";
+import { printVector } from "./simd.js";
 import { printPointer } from "../pointer.js";
 import { type Symbols, typeName } from "../types.js";
 import { tagged } from "../code.js";
@@ -53,6 +54,8 @@ function body(symbols: Symbols, lines: mut<string[]>, row: Adapter): void {
         suspend(symbols, lines, row);
     } else if (row.operation === "IsLinux") {
         lines.push("        return global::System.OperatingSystem.IsLinux();");
+    } else if (row.operation.startsWith("Vector")) {
+        printVector(lines, row);
     } else {
         printPointer(lines, row);
     }
