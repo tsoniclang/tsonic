@@ -17,6 +17,7 @@ import {
 import { OpenQuotation, type Child, type Pause } from "../../src/core/bodies/links.js";
 import {
     PatternCheck,
+    Protected,
     Branch as If,
     Choose as Match,
     Declare,
@@ -30,6 +31,8 @@ import {
 import {
     BodyStamps,
     Deliver,
+    Enter,
+    Complete,
     ExpressionRef,
     StatementRef,
     Observe,
@@ -38,7 +41,7 @@ import {
 } from "../../src/core/bodies/structure.js";
 import type { CopyTarget, EvaluationTarget, Target } from "../../src/core/operations/call.js";
 import { Bound } from "../../src/core/operations/compute.js";
-import { Await, Choose, Leave as Exit } from "../../src/core/operations/control.js";
+import { Await, Choose, Leave as Exit, Protect as Guard } from "../../src/core/operations/control.js";
 import { type Constant, type ConstantId, ScalarConstant } from "../../src/core/storage/constant.js";
 import type { DeliveryId, ExternalId, InstanceId, ModuleConstantId } from "../../src/core/storage/key.js";
 import { Counter } from "../../src/diagnostics/counter.js";
@@ -104,6 +107,8 @@ import {
     CaseKey,
     Evaluation,
     Settling,
+    Handler,
+    Protect,
     Expecting,
     SwitchChoice,
     Declaration,
@@ -476,6 +481,10 @@ function producerRows(): TypedBody {
     children.append(rows.statement(node, new Evaluation(madeRecord)));
     children.append(rows.statement(node, new Settling(flag, false, new Store(flag, yes, null))));
     children.append(rows.statement(node, new Expecting(count, 2, node)));
+    const emptySequence = rows.sequence(new IdList<TypedStatement>());
+    const block = rows.statement(node, emptySequence);
+    children.append(rows.statement(node, new Protect(block, new Handler(null, block), null, text)));
+    children.append(rows.statement(node, new Protect(block, null, block, text)));
     children.append(rows.statement(node, new Return(result)));
     const sequence = rows.sequence(children);
     const root = rows.statement(node, sequence);
@@ -568,6 +577,19 @@ export function producers(): boolean {
                 row.kind.index === 2
             ) {
                 linked += 2;
+            } else if (is<Guard>(op) && is<Protected>(row.kind)) {
+                if (
+                    point.phase !== 0 ||
+                    !is<Enter>(rowAt(row.site.phases, point.phase)) ||
+                    !is<Complete>(rowAt(row.site.phases, row.kind.after.phase))
+                ) {
+                    return false;
+                }
+                if (row.kind.finalizer === null) {
+                    linked += 16;
+                } else {
+                    linked += 32;
+                }
             } else if (is<Exit>(op) && is<ReturnValue<Child>>(row.kind)) {
                 const value = row.kind.value;
                 if (value !== null && value.take.phase === point.phase) {
@@ -581,5 +603,5 @@ export function producers(): boolean {
             }
         }
     }
-    return listParts && recordParts && linked === 15;
+    return listParts && recordParts && linked === 63;
 }
