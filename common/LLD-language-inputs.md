@@ -191,7 +191,9 @@ handles. Repeat the maker handle when a nested task or sequence needs
 its own. The generated clients use the same seeds, guarded and unguarded
 bodies, expected refusals and final count as the shared comparisons.
 
-Makers take no input. Record births and ends at the case boundary under
+Makers take no input. The maker callback and `produce` both return
+`origins<T, never>`. The value carries no loan from the Arc or Rc handle.
+Record births and ends at the case boundary under
 part 12 §1. A repeated Arc or Rc still refers to one counted object.
 Only the last handle releases it. Keep the constant text client here too. Apply split and join from common:text to the selected text and
 check the same route count and fallback as in part 12 §1.
