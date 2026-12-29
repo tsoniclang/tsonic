@@ -159,7 +159,7 @@ export function endDemand(action: string): uint32 {
     const context = new Context(program, bodies, contents);
     let discovery = new Discovery(demand, context);
     discovery.roots(context, entries);
-    const index = new DemandIndex(program, bodies, entries, demand, null);
+    const index = new DemandIndex(program, bodies, entries, demand, null, null);
     const outside = new Outside(program, bodies, contents, index);
     const dispatch = new Dispatch(program, bodies, index);
     const scope = new CallScope(bodies, contents, dispatch, outside, true);

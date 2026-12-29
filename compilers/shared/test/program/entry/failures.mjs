@@ -2,9 +2,9 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 
 export function failureTests(client, compile, range) {
-    function checked(source) {
+    function checked(source, frame = false) {
         const api = client();
-        const program = compile({ "entry.ts": source });
+        const program = compile({ "entry.ts": source }, ["entry.ts"], {}, {}, 1000, false, false, frame);
         const entries = [...api.programEntries(program)].map(row => row.name);
         const names = range(api.instanceCount(program)).map(i => api.instanceText(program, i));
         return (name, first, second) => {
@@ -140,6 +140,7 @@ export function finish(): int32 { return always(read); }
 export function cleanup(waits: mut<Task<void>[]>): int32 { return end(read, waits); }
 export function replace(): int32 { return replaced(fail); }
 export function resume(): int32 { return saved(read); }`,
+            true,
         );
         assert.deepEqual(inspect("take", "caught"), [false, true, false]);
         assert.deepEqual(inspect("again", "handler"), closed);

@@ -1,3 +1,4 @@
+import { sendable, shareable } from "../../names/declarations/standard.js";
 import type { ExternalHead } from "./bounded.js";
 import {
     CallbackExecutor,
@@ -53,6 +54,7 @@ import {
     kindList,
     kindNever,
     kindNominal,
+    kindRecord,
     kindSlice,
     kindString,
     kindTask,
@@ -162,11 +164,60 @@ function detachment(types: Types, type: TypeId): boolean {
     return action(types, type) && !types.callableOnce(type);
 }
 
-// Reuse the suspension signature. Delivery and resume must accept exactly the same owned outcome.
+// Only the wake action can pass to another thread. The stop action and
+// both callbacks use the owner's ordinary callable convention.
+export function frameInstaller(types: Types, type: TypeId): boolean {
+    if (!callback(types, type, 3)) {
+        return false;
+    }
+    const poll = types.parameterType(type, 0);
+    const end = types.parameterType(type, 1);
+    if (
+        !callback(types, poll, 0) ||
+        !types.baseType(poll).same(poll) ||
+        !types.parameterAccess(type, 1).owned() ||
+        !detachment(types, end) ||
+        !types.baseType(end).same(end) ||
+        !types.parameterAccess(type, 2).read() ||
+        !types.kind(types.parameterType(type, 2)).same(kindBoolean)
+    ) {
+        return false;
+    }
+    const status = types.resultType(poll);
+    if (!types.kind(status).same(kindUnion) || types.alternativeCount(status) !== 2) {
+        return false;
+    }
+    const first = types.kind(types.alternative(status, 0));
+    const second = types.kind(types.alternative(status, 1));
+    if (
+        !(first.same(kindBoolean) && second.same(kindAbsence)) &&
+        !(first.same(kindAbsence) && second.same(kindBoolean))
+    ) {
+        return false;
+    }
+    const rights = types.resultType(type);
+    if (!types.kind(rights).same(kindRecord) || types.argumentCount(rights) !== 2) {
+        return false;
+    }
+    const stop = types.fieldPosition(rights, "stop");
+    const wake = types.fieldPosition(rights, "wake");
+    if (stop === null || wake === null || !types.argument(rights, stop).same(end)) {
+        return false;
+    }
+    const signal = types.argument(rights, wake);
+    return (
+        types.baseType(signal).same(end) &&
+        types.threadQualified(signal, sendable) &&
+        !types.threadQualified(signal, shareable) &&
+        !types.callableOnce(signal)
+    );
+}
+
 export function installer(types: Types, type: TypeId): boolean {
     if (!callback(types, type, 4)) {
         return false;
     }
+    // Delivery and resume accept exactly the same owned outcome.
     for (let i: uint32 = 1; i < 4; i += 1) {
         if (!types.parameterAccess(type, i).owned()) {
             return false;

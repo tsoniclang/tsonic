@@ -1,3 +1,4 @@
+import { frame } from "common:tasks/frame";
 import { install } from "common:tasks/install";
 import { suspend, microtask } from "common:tasks";
 import { Rc } from "common:rc";
@@ -16,6 +17,7 @@ function turn(): Task<void> {
 }
 export async function main(): Task<void> {
     await installations();
+    await roots();
     const count = new Rc<Cell<uint32>>(new Cell<uint32>(0));
     const detached = count.clone();
     const work = suspend(
@@ -101,5 +103,59 @@ async function installations(): Task<void> {
     later();
     if (pending.value.get() !== 1 || queued.value.get() !== 1 || other.value.get() !== 2 || failed.value.get() !== 0) {
         throw new Error("subscription lifetime");
+    }
+}
+
+// Stop invalidates a queued poll. A later wake holds no reference to the
+// retired callbacks. A live root can park several times and ends once.
+async function roots(): Task<void> {
+    const closed = new Rc<Cell<uint32>>(new Cell<uint32>(0));
+    const retired = closed.clone();
+    const early = frame(
+        (): boolean | null => {
+            throw new Error("polled after stop");
+        },
+        move((): void => {
+            retired.value.set(retired.value.get() + 1);
+        }),
+        false,
+    );
+    early.stop();
+    early.stop();
+    early.wake();
+    const count = new Rc<Cell<uint32>>(new Cell<uint32>(0));
+    const polled = count.clone();
+    const finished = closed.clone();
+    const live = frame(
+        move((): boolean | null => {
+            const before = polled.value.get();
+            polled.value.set(before + 1);
+            if (before === 0) {
+                return null;
+            }
+            return before === 2;
+        }),
+        move((): void => {
+            finished.value.set(finished.value.get() + 1);
+        }),
+        false,
+    );
+    if (count.value.get() !== 0 || closed.value.get() !== 1) {
+        throw new Error("inline poll or duplicate end");
+    }
+    await turn();
+    live.wake();
+    live.wake();
+    await turn();
+    if (count.value.get() !== 2 || closed.value.get() !== 1) {
+        throw new Error("duplicate root wake or lost poll");
+    }
+    live.wake();
+    await turn();
+    live.wake();
+    live.stop();
+    await turn();
+    if (count.value.get() !== 3 || closed.value.get() !== 2) {
+        throw new Error("late root wake or missing end");
     }
 }

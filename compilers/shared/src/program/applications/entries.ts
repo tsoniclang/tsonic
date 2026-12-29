@@ -398,6 +398,7 @@ function launchInput(bindings: Bindings, headers: Headers, id: DeclarationId): T
 export class DriverBindings {
     private start: InstanceId | null;
     private install: InstanceId | null;
+    private frame: InstanceId | null;
     private executor: TypeId | null;
     private uncaught: ExternalId | null;
     private host: ExternalId | null;
@@ -406,6 +407,7 @@ export class DriverBindings {
     constructor() {
         this.start = null;
         this.install = null;
+        this.frame = null;
         this.executor = null;
         this.uncaught = null;
         this.host = null;
@@ -474,6 +476,13 @@ export class DriverBindings {
             }
             this.install = demand.reserveDefinition(headers, id, reports);
             return this.install !== null;
+        }
+        if (input.slot === "frame") {
+            if (!headers.canFrame(demand.bindings, id)) {
+                return false;
+            }
+            this.frame = demand.reserveDefinition(headers, id, reports);
+            return this.frame !== null;
         }
         const header = headers.at(id);
         if (
@@ -549,7 +558,7 @@ export class DriverBindings {
     }
 
     points(main: InstanceId | null): EntryPoints {
-        const bodies = new DriverBodies(this.start, this.install);
+        const bodies = new DriverBodies(this.start, this.install, this.frame);
         return new EntryPoints(main, new Driver(bodies, this.executor, this.uncaught, this.host, this.claim));
     }
 }
