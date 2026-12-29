@@ -141,6 +141,13 @@ including zero-delay turns, cancellation and liveness.
 ordinary runtime facts, including later failure and cancellation
 for each task. Verify identical behavior with renamed declarations.
 
+The native `Executor` in `src/native/loop.rs` may clone its existing
+`Rc` to retain the caller's slot table across a Rust suspension. Every
+reference sees the same entries on the same thread. The source owner
+remains noncopyable. Only the driver closes it, once, after retirement.
+Check that a native clone sees a slot published through the original
+and that a single close retires that slot once.
+
 For the scalar credential queries call the matching libc getuid,
 geteuid, getgid or getegid from a safe Tsonic function. Each accepts
 no argument, accesses no user memory, has no failure result and
