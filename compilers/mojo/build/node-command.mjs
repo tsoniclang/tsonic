@@ -68,6 +68,7 @@ const project = await collect(
     {
         source,
         library,
+        slots: api.javaScriptSlots(),
         others(project, rows) {
             uses = requests(rows);
             modules = described(api, project, uses);

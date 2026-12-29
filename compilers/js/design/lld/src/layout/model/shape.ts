@@ -1,4 +1,5 @@
 import { design } from "../../../design.js";
+import { NativeSlots } from "@source/facts";
 import type { ResultMode } from "@types/rows/origins";
 import { type TypeId } from "@types/rows/type-rows";
 import { type Library, NumericDomain } from "@names/declarations/standard";
@@ -150,6 +151,8 @@ export function width(domain: NumericDomain): uint32 {
 function nullable(types: Types, union: TypeId): boolean {
     design();
 }
+
+export const locations = new NativeSlots(true, false, true, true);
 
 export function replaceable(types: Types, type: TypeId, mode: ResultMode): boolean {
     design();

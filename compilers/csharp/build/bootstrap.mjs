@@ -83,6 +83,7 @@ export async function bootstrap(action, sources, links, selected, output) {
     const project = await collect(api, false, roots, {
         source,
         library,
+        slots: api.javaScriptSlots(),
         others(project, rows) {
             context.uses = requests(rows);
             context.modules = described(api, project, context.uses);

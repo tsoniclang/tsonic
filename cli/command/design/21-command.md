@@ -235,7 +235,8 @@ Repeated entries in one module keep their individual export choices.
     export interface Target {
         name(): string;                                                 // "js"
         program(): string;                                              // "tsonic-js 0.3.0"
-        sourceEnding(): string;                                 // explicit source imports, e.g. ".js"
+        sourceEnding(): string;
+        slots(): NativeSlots | null;                                 // explicit source imports, e.g. ".js"
         input(content: owned<uint8[]>): InputBytes;                     // bytes for the frontend
         configure(this: mut<this>, own: mut<Fields>, plan: mut<Plan>): void;
         installed(folder: string, application: boolean): Installed[];
@@ -277,7 +278,9 @@ entry as a checked function argument to the driver wrapper at construction
 and specialize it for the application signature. No library root acquires
 a main function. Demand only reached operations from the selected program.
 
-**Native bindings.** After `answer.module`, pass the native implementation shape with
+**Native bindings.** Supply the target's location key convention once with `target.slots()`
+when setting the native file ending. Return null for one slot per input and none for the result.
+After `answer.module`, pass the native implementation shape with
 `answer.binding(id, owner, name, form, arity)`. Use a unique id for each export or member and give the
 class before its members. The owner is the exported class name for a member and null for a top-level
 export. Forms are `function`, `class`, `constructor`, `method` and `static`. Follow

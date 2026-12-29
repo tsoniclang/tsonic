@@ -33,7 +33,7 @@ import type { Bindings } from "../../names/resolution/scopes.js";
 import { type borrow, is, type mut, type uint32 } from "../../platform/core.js";
 import type { ExternalRules, ParameterRule } from "../../source/external.js";
 import { AllowedNumber, AllowedText, AllowedTruth, type AllowedValue, type Write } from "../../source/facts.js";
-import { Constructor, Routine } from "../../syntax/nodes/declaration.js";
+import { Constructor, Field, Routine } from "../../syntax/nodes/declaration.js";
 import { externalClass } from "../../syntax/nodes/production.js";
 import type { Headers } from "../contracts/completed.js";
 import { CallableHeader, ClassHeader } from "../types/publication.js";
@@ -333,18 +333,29 @@ function nativeCallable(
     const data = syntax.production(bindings.definition(id));
     let kind = bindingFunction;
     let target = reference;
-    let arity: uint32 = 0;
+    const slots = syntax.items.slots;
+    let receiver: ClassHeader | null = null;
     if (is<Constructor>(data)) {
         if (owner === null) {
             return false;
         }
         kind = bindingConstructor;
         target = syntax.items.nativeMember(owner, "constructor", false);
-        arity = data.parameters.count;
     } else if (is<Routine>(data)) {
-        arity = data.parameters.inputs.count;
         if (owner !== null) {
-            const shared = data.modifiers.role.same(routineStaticMethod);
+            let shared = data.modifiers.role.same(routineStaticMethod);
+            if (!shared && slots !== null) {
+                const parent = bindings.parent(id);
+                const header = parent === null ? null : headers.at(parent);
+                if (
+                    is<ClassHeader>(header) &&
+                    header.rule !== null &&
+                    slots.explicitReceiver(header.rule.category, header.rule.runtime)
+                ) {
+                    receiver = header;
+                    shared = true;
+                }
+            }
             kind = shared ? bindingStatic : bindingMethod;
             target = syntax.items.nativeMember(owner, spelling(syntax, bindings.nameNode(id)), shared);
         } else {
@@ -369,6 +380,31 @@ function nativeCallable(
     const source = headers.at(id);
     if (!is<CallableHeader>(source) || source.external === null) {
         return false;
+    }
+    const types = headers.types();
+    const signature = source.signature;
+    const count = types.parameterCount(signature);
+    let arity = count;
+    if (slots !== null) {
+        if (receiver !== null) {
+            const access = source.receiver;
+            if (access === null) {
+                return false;
+            }
+            arity += 1;
+            if (types.nativeKey(receiver.type, access.local(), slots)) {
+                arity += 1;
+            }
+        }
+        for (let position: uint32 = 0; position < count; position += 1) {
+            const input = types.input(signature, position);
+            if (types.nativeKey(input.type, input.access.local(), slots)) {
+                arity += 1;
+            }
+        }
+        if (types.nativeKey(types.resultType(signature), types.resultBinding(signature).access, slots)) {
+            arity += 1;
+        }
     }
     if (headers.rules(source.external).effects.needsExecutor) {
         arity += 1;
@@ -434,6 +470,10 @@ export function bindProviders(bindings: mut<Bindings>, headers: Headers, reports
         }
         const parent = bindings.parent(id);
         const owner = parent === null ? null : bindings.boundNative(parent);
+        // Class storage is checked by checkFields. A field has no callable provider.
+        if (owner !== null && is<Field>(bindings.syntax().production(bindings.definition(id)))) {
+            continue;
+        }
         const reference = nativeReference(bindings, id);
         if (owner !== null || reference !== null) {
             if (!nativeCallable(bindings, headers, id, owner, reference)) {

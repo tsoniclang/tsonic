@@ -267,6 +267,7 @@ export async function firstCommand(
         {
             source,
             library: imported,
+            slots: api.javaScriptSlots(),
             others: (project, rows) => {
                 uses = requests(rows);
                 modules = described(api, project, uses);
