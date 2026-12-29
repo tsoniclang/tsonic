@@ -670,13 +670,13 @@ class Expressions {
         if (selection === null) {
             this.push(Visit.value(id, mode));
         } else {
-            const child = rows.expressions.at(id);
-            if (!is<Present>(child.meaning)) {
-                open(frame, child);
+            const project = selection.project;
+            const transfer = project.transfer;
+            const result = selection.suffix === null ? id : transfer === null ? project.visit.id : transfer.operand;
+            if (!is<Present>(rows.expressions.at(id).meaning)) {
+                open(frame, rows.expressions.at(result));
             }
-            this.push(
-                new Project(Visit.value(id, mode), new Segment(id, selection.suffix), selection.project.transfer),
-            );
+            this.push(new Project(Visit.value(result, mode), new Segment(id, selection.suffix), transfer));
         }
     }
 
@@ -970,7 +970,8 @@ class Expressions {
                 this.put(value);
                 const leaf = project.path.leaf;
                 if (!is<Present>(rows.expressions.at(leaf).meaning)) {
-                    const kind = pathKind(frame, rows, leaf);
+                    const outer = project.path.next === null ? leaf : project.visit.id;
+                    const kind = pathKind(frame, rows, outer);
                     end(frame, project.visit, move(kind));
                 }
             } else {
