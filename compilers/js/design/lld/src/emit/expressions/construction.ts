@@ -36,7 +36,7 @@ export function directList(frame: Frame, source: Source, node: Construct<Use>, e
     design();
 }
 
-/** [lld] Permit a literal or a direct read with no save and no explicit acquisition or observation work. */
+/** [lld] Permit a literal or a direct read with no save and no explicit acquisition, observation, Literal.install or Use.convert work. Apply this also to a spread source. */
 function simpleItem(frame: Frame, source: Source, use: Use): boolean {
     design();
 }
