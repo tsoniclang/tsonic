@@ -8,24 +8,32 @@ import type { Frame } from "../frame/frame.js";
 import type { Source } from "../frame/source.js";
 import { Address, content, passedKey, placeAddress, Stored } from "../values/place.js";
 
-export function selectPlace(frame: mut<Frame>, source: Source, place: Location): Address {
+export function selectPlace(frame: mut<Frame>, source: Source, use: Use, selected: Stored): Address {
+    const field = selected.field;
+    if (field !== null) {
+        const base = frame.keep(field.base, null);
+        return new Address(base, null, field.known, field.companion);
+    }
+    const key = selected.key;
+    if (key !== null) {
+        const base = frame.keep(selected.value, null);
+        const index = frame.keep(key, null);
+        return new Address(base, index, null, null);
+    }
+    const place: borrow<Location | null> = use.place;
+    if (place === null) {
+        throw new Error("Missing selected location");
+    }
     return placeAddress(frame, source, place);
 }
 
 export function observe(frame: mut<Frame>, source: Source, use: Use, value: Stored, passLocation: boolean): Stored {
     const type = source.body.expression(use.expression).type;
-    const where: borrow<Location | null> = use.place;
     if (is<SelectOnly>(use.access)) {
         return value;
     }
     if (passLocation && is<Lend>(use.access) && replaceable(source.program.types, type, use.mode.local())) {
-        if (value.key !== null) {
-            return value;
-        }
-        if (where === null) {
-            throw new Error("Selected loan has no backing location");
-        }
-        const address = selectPlace(frame, source, where);
+        const address = selectPlace(frame, source, use, value);
         return new Stored(address.base, passedKey(frame.link.tree, address));
     }
     const result =

@@ -3,7 +3,7 @@ import { CallSignature } from "@core/storage/signature";
 import { directArgument } from "../../layout/loans/forms.js";
 import { Deref, Impossible, Lend } from "@program/targets/control/events";
 import { declare } from "../frame/bindings.js";
-import { MachineTarget, ListAction, listInsert } from "@core/operations/machine";
+import { MachineTarget, Storage, ListAction, listInsert } from "@core/operations/machine";
 import { Id } from "@base/identity/id";
 import type { InstanceKey, ClosureKey } from "@core/storage/key";
 import { kindTask, kindVoid } from "@types/domains/domains";
@@ -162,11 +162,13 @@ export function writeProjection(frame: mut<Frame>, source: Source, id: Expressio
         ) {
             return new Stored(value, address.companion);
         }
+        return new Stored(value, address);
     } else if (is<SharedField>(part)) {
         if (source.layout.shapes.tagged(type)) {
             value = member(frame.link.tree, value, "value");
         }
-        value = member(frame.link.tree, value, part.name);
+        const address = new Address(value, null, part.name, null);
+        return new Stored(content(frame.link.tree, address), address);
     } else if (is<ArmValue>(part)) {
         if (source.layout.shapes.encloses(type, part.type)) {
             const nullable = source.layout.shapes.nullable(part.type);
@@ -363,7 +365,7 @@ export function writeShortCircuit(
     id: ExpressionRef,
     node: ShortCircuit<Use>,
 ): Stored {
-    return shortcut(frame, source, node, false);
+    return shortcut(frame, source, node.left, node, false);
 }
 
 export function writeCoalesce(
@@ -373,7 +375,7 @@ export function writeCoalesce(
     node: Coalesce<Use>,
     passLocation: boolean,
 ): Stored {
-    return shortcut(frame, source, node, passLocation);
+    return shortcut(frame, source, node.left, node, passLocation);
 }
 
 export function writeConstruct(frame: mut<Frame>, source: Source, id: ExpressionRef, node: Construct<Use>): Stored {
@@ -733,15 +735,17 @@ function assign(frame: mut<Frame>, items: mut<IdList<Statement>>, result: Stored
 function shortcut(
     frame: mut<Frame>,
     source: Source,
+    left: Use,
     node: ShortCircuit<Use> | Coalesce<Use>,
     passLocation: boolean,
 ): Stored {
-    // The two nodes declare distinct left members.
-    const left: borrow<Use> = is<ShortCircuit<Use>>(node) ? node.left : node.left;
     const right: borrow<Use> = is<ShortCircuit<Use>>(node) ? node.right : node.fallback;
     const decisive: boolean | null = is<ShortCircuit<Use>>(node) ? node.decisive : null;
     const given = operand(frame, source, left, passLocation);
     const initial = decision(frame, source, left.decision, given, decisive === null);
+    if (!source.body.expression(right.expression).reachable) {
+        return initial;
+    }
     const known = knownDecision(frame, source, left.decision);
     if (known !== null) {
         if (known === (decisive === null ? true : decisive)) {
@@ -917,7 +921,8 @@ export function writeAs(frame: mut<Frame>, source: Source, use: Use, target: Typ
 function callInput(frame: mut<Frame>, source: Source, invocation: Invocation, use: Use, index: uint32): Stored {
     const target: borrow<Target> = invocation.target;
     if (is<MachineTarget>(target)) {
-        return operand(frame, source, use, index !== 0 || !is<ListAction>(target.operation));
+        const direct = is<Storage>(target.operation) || (index === 0 && is<ListAction>(target.operation));
+        return operand(frame, source, use, !direct);
     }
     const signature: borrow<CallSignature | TypeId> = invocation.signature;
     let pass = true;

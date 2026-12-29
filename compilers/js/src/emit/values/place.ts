@@ -35,9 +35,17 @@ export class Stored implements ImplicitlyCopyable {
     readonly value: ExpressionId;
     readonly key: ExpressionId | null;
 
-    constructor(value: ExpressionId, key: ExpressionId | null) {
+    readonly field: Address | null;
+
+    constructor(value: ExpressionId, location: ExpressionId | Address | null) {
         this.value = value;
-        this.key = key;
+        if (is<Address>(location)) {
+            this.field = location;
+            this.key = null;
+        } else {
+            this.field = null;
+            this.key = location;
+        }
     }
 }
 

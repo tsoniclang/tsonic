@@ -26,7 +26,7 @@ import {
 } from "@core/bodies/statements";
 import { type BindingRef, type StatementRef, Leave, Observe } from "@core/bodies/structure";
 import { type borrow, Error, is, type mut, type uint32 } from "@platform/core";
-import type { Event, Location, ItemDelivery, Suspension, Use } from "@program/targets/control/events";
+import type { Event, ItemDelivery, Suspension, Use } from "@program/targets/control/events";
 import type { Frame } from "../frame/frame.js";
 import type { Source } from "../frame/source.js";
 
@@ -91,6 +91,9 @@ import { replace } from "./stores.js";
 
 export function writeStatement(frame: mut<Frame>, source: Source, id: StatementRef): void {
     const row = source.body.statement(id);
+    if (!row.reachable) {
+        return;
+    }
     frame.enterLevel(row.site);
     frame.link.from(source.program, row.site);
     if (frame.depth <= 384) {
@@ -105,7 +108,7 @@ export function writeSequence(frame: mut<Frame>, source: Source, id: StatementRe
     for (let i: uint32 = 0; i < rowCount(node.children); i += 1) {
         const child = rowAt(node.children, i);
         writeStatement(frame, source, child);
-        if (i + 1 < rowCount(node.children)) {
+        if (i + 1 < rowCount(node.children) && source.body.statement(rowAt(node.children, i + 1)).reachable) {
             openEnd(frame, source, node.scope, child);
         }
     }
@@ -405,8 +408,8 @@ export function writeProtected(frame: mut<Frame>, source: Source, id: StatementR
     const body = block(frame, source, node.body);
     const handler = node.handler;
     const last = node.finalizer;
-    const finalizer = last === null ? null : block(frame, source, last);
-    if (handler !== null) {
+    const finalizer = last === null || !source.body.statement(last).reachable ? null : block(frame, source, last);
+    if (handler !== null && source.body.statement(handler.body).reachable) {
         const error = handler.error;
         const boxed = error !== null && cell(binding(source.body, error));
         const name =
@@ -626,15 +629,8 @@ function leave(frame: mut<Frame>, source: Source, id: StatementRef): BindingRef 
 }
 
 function selectedAddress(frame: mut<Frame>, source: Source, use: Use): Address {
-    const place: borrow<Location | null> = use.place;
     const selected = writeUse(frame, source, use);
-    if (selected.key !== null) {
-        return new Address(selected.value, selected.key, null, null);
-    }
-    if (place === null) {
-        throw new Error("Missing assignment location");
-    }
-    return selectPlace(frame, source, place);
+    return selectPlace(frame, source, use, selected);
 }
 
 function loopTest(frame: mut<Frame>, source: Source, test: Use): ExpressionId | null {
