@@ -1,5 +1,5 @@
-import type { MachineMethod } from "../tree/operator.js";
-import type { Transport } from "../tree/binding.js";
+import type { MachineMethod } from "./operator.js";
+import type { Transport } from "./binding.js";
 import {
     MachineUnit,
     Widening,
@@ -15,11 +15,11 @@ import {
     Literal,
     NumericCall,
     type Operand,
-} from "../tree/expression.js";
-import type { Struct } from "../tree/item.js";
-import { Raise, Try } from "../tree/statement.js";
-import type { Tree } from "../tree/tree.js";
-import type { Type } from "../tree/type.js";
+} from "./expression.js";
+import type { Struct } from "./item.js";
+import { Raise, Try, type Statement } from "./statement.js";
+import type { Adapter } from "./binding.js";
+import type { Type } from "./type.js";
 
 export class Runtime {
     blocks: boolean;
@@ -90,7 +90,7 @@ export class Runtime {
         this.small = false;
     }
 
-    private type(this: mut<Runtime>, type: Type): void {
+    type(this: mut<Runtime>, type: Type): void {
         if (type.keyword.startsWith("global::Tsonic.Runtime.Block<")) {
             this.blocks = true;
         }
@@ -157,7 +157,7 @@ export class Runtime {
         }
     }
 
-    private expression(this: mut<Runtime>, value: Expression): void {
+    expression(this: mut<Runtime>, value: Expression): void {
         if (is<MachineUnit>(value)) {
             requireMachine(this, value.method);
             for (const arg of value.arguments) {
@@ -238,64 +238,36 @@ export class Runtime {
         this.type(value.scalar);
     }
 
-    include(this: mut<Runtime>, tree: Tree, types: Struct[]): void {
-        this.adapters(tree);
-        if (this.boundary) {
-            this.text = true;
+    constant(this: mut<Runtime>, type: Type, value: Operand): void {
+        this.objects = true;
+        this.type(type);
+        this.operand(value);
+    }
+
+    declaration(this: mut<Runtime>, item: Struct): void {
+        if (item.tags.len() !== 0) {
+            this.addresses = true;
         }
-        this.pending = tree.unwind.len() !== 0;
-        this.policies = tree.policies.len() !== 0;
-        for (const item of tree.policies) {
-            this.type(item.result);
+        if (item.type.retained) {
+            this.records = true;
         }
-        for (const data of tree.constants) {
-            this.objects = true;
-            this.type(data.type);
-            this.operand(data.value);
-        }
-        for (const type of types) {
-            if (type.tags.len() !== 0) {
-                this.addresses = true;
-            }
-            if (type.type.retained) {
-                this.records = true;
-            }
-            for (const field of type.fields) {
-                this.type(field);
-            }
-        }
-        for (const method of tree.methods) {
-            if (method.captures.len() !== 0) {
-                this.addresses = true;
-            }
-            if (method.fallible) {
-                this.faults = true;
-            }
-            this.type(method.result);
-            const outcome = method.outcome;
-            if (outcome !== null) {
-                this.type(outcome);
-            }
-            for (const slot of method.variables) {
-                this.type(slot.type);
-            }
-            for (const item of method.statements) {
-                if (is<Raise>(item) || (is<Try>(item) && item.handler !== null)) {
-                    this.message = true;
-                    this.text = true;
-                }
-                if (is<Try>(item)) {
-                    this.faults = true;
-                }
-            }
-            for (const expression of method.expressions) {
-                this.expression(expression);
-            }
+        for (const field of item.fields) {
+            this.type(field);
         }
     }
 
-    private adapters(this: mut<Runtime>, tree: Tree): void {
-        for (const row of tree.adapters) {
+    statement(this: mut<Runtime>, item: Statement): void {
+        if (is<Raise>(item) || (is<Try>(item) && item.handler !== null)) {
+            this.message = true;
+            this.text = true;
+        }
+        if (is<Try>(item)) {
+            this.faults = true;
+        }
+    }
+
+    adapters(this: mut<Runtime>, rows: Adapter[]): void {
+        for (const row of rows) {
             for (const item of row.outputs) {
                 this.type(item.transport.scalar);
                 if (item.transport.scalar.keyword === "global::Tsonic.Runtime.Text") {

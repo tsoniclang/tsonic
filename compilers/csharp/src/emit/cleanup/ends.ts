@@ -23,7 +23,9 @@ export function writeEnd(frame: mut<Frame>, source: Source, end: End): void {
         const value = location(frame, source, end.value);
         const hook = end.hook;
         if (hook !== null) {
-            let call = new Invoke(hook.position);
+            const method = is<Id<ExternalKey>>(hook) ? hook.position :
+                source.layout.shapes.selected.facts.bodies.instance(hook);
+            let call = new Invoke(method);
             call.native = is<Id<ExternalKey>>(hook);
             call.arguments.push(new Child(value));
             call.modes.push("ref ");
@@ -32,7 +34,7 @@ export function writeEnd(frame: mut<Frame>, source: Source, end: End): void {
             return;
         }
         const type = armType(source.layout.shapes, end.type);
-        const call = frame.add(new Syntax([`${type.keyword}.End(ref `, ")"], [value]));
+        const call = frame.add(new Syntax(["", ".End()"], [value]));
         frame.emit(new Evaluate(call));
         return;
     }
@@ -62,7 +64,7 @@ export function writeEnd(frame: mut<Frame>, source: Source, end: End): void {
     const index = frame.homes.local(is<EndOffer>(end) ? end.value : end.binding);
     const type = frame.routine.variables[index].type;
     const reference = frame.add(new Reference(index));
-    const call = frame.add(new Syntax([`${type.keyword}.End(ref `, ")"], [reference]));
+    const call = frame.add(new Syntax(["", ".End()"], [reference]));
     frame.emit(new Evaluate(call));
 }
 

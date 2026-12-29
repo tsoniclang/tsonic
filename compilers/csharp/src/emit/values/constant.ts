@@ -1,3 +1,4 @@
+import { replace } from "lang:storage";
 import { aggregateType } from "../../layout/shape.js";
 import { activeType } from "@program/types/type-contents";
 import { rowAt, rowCount } from "@platform/list";
@@ -47,6 +48,7 @@ export function constants(program: Program, selected: Selection, layout: mut<Lay
         if (type === null || value === null) {
             return internal("module constant storage", siteOf(program, row.origin));
         }
+        layout.requests.runtime.constant(type, value);
         tree.constants.push(new Data(row.value.position, type, move(value)));
     }
     return null;
@@ -58,22 +60,7 @@ export function lentConstants(program: Program, layout: mut<Layout>, tree: mut<T
     for (const cell of tree.constants) {
         emitted.insert(cell.id);
     }
-    let wanted = new Set<uint32>();
-    for (const method of tree.methods) {
-        for (const value of method.expressions) {
-            if (is<Reference>(value) && value.constant) {
-                wanted.insert(value.slot);
-            }
-            if (!is<Invoke>(value)) {
-                continue;
-            }
-            for (const input of value.arguments) {
-                if (is<Reference>(input) && input.constant) {
-                    wanted.insert(input.slot);
-                }
-            }
-        }
-    }
+    const wanted = replace(layout.requests.constants, new Set<uint32>());
     for (const position of wanted) {
         if (emitted.contains(position)) {
             continue;
@@ -84,6 +71,7 @@ export function lentConstants(program: Program, layout: mut<Layout>, tree: mut<T
         if (type === null || value === null) {
             return internal("lent constant storage", null);
         }
+        layout.requests.runtime.constant(type, value);
         tree.constants.push(new Data(position, type, move(value)));
     }
     return null;

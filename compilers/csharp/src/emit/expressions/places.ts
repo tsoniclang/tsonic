@@ -28,10 +28,10 @@ export function observe(frame: mut<Frame>, source: Source, use: Use, value: uint
         return value;
     }
     if (type.storage() && is<CopyValue>(use.access) && type.copyMethod()) {
-        return frame.add(new Syntax([`${type.keyword}.Copy(in `, ")"], [value]));
+        return frame.add(new Syntax(["", ".Copy()"], [value]));
     }
     if (type.storage() && is<MoveValue>(use.access) && use.place !== null) {
-        return frame.add(new Syntax([`${type.keyword}.Take(ref `, ")"], [value]));
+        return frame.add(new Syntax(["", ".Take()"], [value]));
     }
     return value;
 }

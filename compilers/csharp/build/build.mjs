@@ -59,8 +59,8 @@ if (cases) {
         const text = await readFile(join(host, path), "utf8");
         sources.set(path, text.replaceAll(`from "${prefix}/src/`, `from "${prefix}/frontend/`));
     }
-    fixtures.set("src/test/program/ownership/ticket.tsonic.ts", ["ticketProgram"]);
-    fixtures.set("src/test/program/ownership/ending.tsonic.ts", ["failingTicketProgram"]);
+    fixtures.set("src/test/program/ownership/ticket.tsonic.ts", ["ticketAssembly"]);
+    fixtures.set("src/test/program/ownership/ending.tsonic.ts", ["failingTicketAssembly"]);
 }
 await mkdir(".temp", { recursive: true });
 const cwd = await mkdtemp(resolve(".temp/csharp-"));

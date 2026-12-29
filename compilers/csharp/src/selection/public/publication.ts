@@ -3,7 +3,8 @@ import { Host } from "@program/targets/control/bodies";
 import { replace } from "lang:storage";
 import { optionalPayload } from "@program/types/type-contents";
 import { scalarInput } from "../../layout/loan.js";
-import { PublicOwnership } from "./ownership.js";
+import type { TypeContents } from "@program/types/type-contents";
+import { needsHandle } from "./ownership.js";
 import { textOfType } from "@program/types/type-text";
 import { hostInput } from "../delegate.js";
 import type { Shapes } from "../../layout/size.js";
@@ -97,7 +98,7 @@ function simple(shapes: Shapes, id: TypeId): Transport | null {
     return new Transport(scalar, scalar, 0, name);
 }
 
-function publication(shapes: Shapes, entry: Entry, names: Names, ownership: PublicOwnership): Publication | Refusal {
+function publication(shapes: Shapes, entry: Entry, names: Names, ownership: TypeContents): Publication | Refusal {
     const program: borrow<Program> = shapes.program;
     const instance = program.instance(entry.instance);
     const at = siteOf(program, entry.origin);
@@ -201,7 +202,7 @@ export function publications(shapes: Shapes, entries: List<Entry>, space: string
         return [];
     }
     let names = new Names(shapes.selected.facts.names, space);
-    const ownership = new PublicOwnership(shapes.program, shapes.selected.facts.contents);
+    const ownership: borrow<TypeContents> = shapes.selected.facts.contents;
     const first = selected(shapes, entries, names, ownership);
     if (is<Refusal>(first)) {
         return first;
@@ -216,7 +217,7 @@ function selected(
     shapes: Shapes,
     entries: List<Entry>,
     names: Names,
-    ownership: PublicOwnership,
+    ownership: TypeContents,
 ): Publication[] | Refusal {
     let rows: Publication[] = [];
     for (let i: uint32 = 0; i < rowCount(entries); i += 1) {
@@ -232,7 +233,7 @@ function selected(
 // A projection is a value copy. Identity, hooks and loans cannot be
 // reconstructed by assigning fields of a generated CLR record.
 class Forms {
-    readonly ownership: borrow<PublicOwnership, ownership>;
+    readonly ownership: borrow<TypeContents, ownership>;
     readonly names: borrow<Names, names>;
     types: PublicType[];
     rows: Projection[];
@@ -240,7 +241,7 @@ class Forms {
     path: string;
     readonly at: SourceSite;
     private issue: Refusal | null;
-    constructor(path: string, at: SourceSite, names: Names, ownership: PublicOwnership) {
+    constructor(path: string, at: SourceSite, names: Names, ownership: TypeContents) {
         this.ownership = ownership;
         this.names = names;
         this.types = [];
@@ -261,7 +262,7 @@ class Forms {
 
     boundary(this: mut<Forms>, shapes: Shapes, id: TypeId): Transport | null {
         const program: borrow<Program> = shapes.program;
-        if (this.ownership.contents.finish(id)) {
+        if (this.ownership.finish(id)) {
             this.issue = this.error(
                 program,
                 id,
@@ -269,10 +270,10 @@ class Forms {
             );
             return null;
         }
-        if (!this.ownership.handle(program, id)) {
+        if (!needsHandle(program, this.ownership, id)) {
             return this.select(shapes, id);
         }
-        if (this.ownership.contents.containsLoan(id)) {
+        if (this.ownership.containsLoan(id)) {
             this.issue = this.error(
                 program,
                 id,
@@ -474,7 +475,7 @@ class Forms {
 
     private record(this: mut<Forms>, shapes: Shapes, id: TypeId, slot: Transport): boolean {
         const program: borrow<Program> = shapes.program;
-        if (this.ownership.privateState(id)) {
+        if (this.ownership.hasRestrictedField(id)) {
             this.issue = this.error(
                 program,
                 id,

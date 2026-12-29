@@ -23,7 +23,7 @@ import { encoded } from "../selection/public/names.js";
 import type { Selection } from "@program/targets/control/select";
 import { applyAttributes } from "../selection/attributes.js";
 import { runtimeFiles, needsFault } from "../runtime/files.js";
-import { Runtime } from "../runtime/catalog.js";
+import { Runtime } from "../tree/catalog.js";
 import { textData } from "../printer/machine/words.js";
 import { messages } from "./messages.js";
 import type { Program } from "@program/rows/program";
@@ -134,13 +134,16 @@ export function emitProject(program: Program, options: CSharpOptions, selection:
     if (is<Refusal>(tree)) {
         return refused(tree);
     }
+    layout.requests.runtime.adapters(adapters);
     tree.adapters = move(adapters);
     const frameIssue = selectFrame(program, selected, layout, tree, executor);
     if (frameIssue !== null) {
         return refused(frameIssue);
     }
     const handles = preparePublications(exports, layout, tree);
-    let types = emitTypes(program, layout);
+    let support = replace(layout.requests.runtime, new Runtime());
+    let types = emitTypes(program, layout, support);
+    layout.requests.runtime = move(support);
     const missing = emitModule(program, selected, layout, tree);
     if (missing !== null) {
         return refused(missing);
@@ -154,9 +157,11 @@ export function emitProject(program: Program, options: CSharpOptions, selection:
         return refused(issue);
     }
     selectMembers(selected, tree, selection.main);
-    let used = new Runtime();
+    let used = replace(layout.requests.runtime, new Runtime());
     used.bounded = options.nativeSources || selected.facts.driver.host !== null;
-    used.include(tree, types);
+    if (used.boundary) {
+        used.text = true;
+    }
     if (selection.main !== null && selected.facts.failures.body(selection.main)) {
         used.faults = true;
     }

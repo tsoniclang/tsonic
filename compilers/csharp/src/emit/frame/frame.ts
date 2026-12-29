@@ -1,3 +1,5 @@
+import type { Layout } from "../../layout/layout.js";
+import { Requirements } from "../../layout/requirements.js";
 import { Id } from "@base/identity/id";
 import type { ModuleKey } from "@source/project";
 import { createList } from "@platform/list";
@@ -14,6 +16,8 @@ import type { Refusal, Program, SourceSite } from "@program/rows/program";
 import type { Expression } from "../../tree/expression.js";
 
 export class Frame {
+    requests: Requirements;
+    readonly site: SourceSite;
     readonly homes: Homes;
     routine: Routine;
     context: Context;
@@ -29,10 +33,12 @@ export class Frame {
     protectedScopes: Set<uint32>;
 
     emit(this: mut<Frame>, item: owned<Statement>): void {
+        this.requests.runtime.statement(item);
         this.routine.add(move(item), this.line);
     }
 
     temporary(this: mut<Frame>, type: Type, stem: string): uint32 {
+        this.requests.runtime.type(type);
         const index = this.routine.variables.len();
         let local = new Variable(type, "", this.routine.current);
         local.name = distinct(stem, this.routine.taken);
@@ -45,7 +51,9 @@ export class Frame {
         return this.value(move(item), site);
     }
 
-    constructor(routine: owned<Routine>, homes: owned<Homes>) {
+    constructor(routine: owned<Routine>, homes: owned<Homes>, requests: owned<Requirements>, site: SourceSite) {
+        this.requests = move(requests);
+        this.site = site;
         this.issue = homes.issue;
         this.homes = move(homes);
         this.routine = move(routine);
@@ -63,6 +71,7 @@ export class Frame {
 
     value(this: mut<Frame>, expression: owned<Expression>, site: Line): uint32 {
         const index = this.routine.expressions.len();
+        this.requests.record(expression, this.site);
         this.routine.expressions.push(move(expression));
         this.routine.expressionSites.push(site);
         this.routine.expressionTypes.push(this.type);
@@ -74,15 +83,20 @@ export class Frame {
         const local = this.temporary(type, "value");
         const site = this.routine.expressionSites[value];
         this.routine.add(new Declare(local, value, false), site);
-        return this.value(new Reference(local), site);
+        const outer = this.type;
+        this.type = type;
+        const result = this.value(new Reference(local), site);
+        this.type = outer;
+        return result;
     }
 
-    finish(this: owned<Frame>): Routine | Refusal {
+    finish(this: owned<Frame>, layout: mut<Layout>): Routine | Refusal {
         const issue = this.issue;
         if (issue !== null) {
             return issue;
         }
-        const { routine } = move(this);
+        const { routine, requests } = move(this);
+        layout.requests = move(requests);
         return move(routine);
     }
 }

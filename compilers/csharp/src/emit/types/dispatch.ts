@@ -11,7 +11,6 @@ import type { Program } from "@program/rows/program";
 import { siteOf, type Refusal } from "@program/targets/refusal";
 import type { TypeRow } from "@types/rows/type-rows";
 import type { Layout } from "../../layout/layout.js";
-import { Invoke, View } from "../../tree/expression.js";
 import { Dispatch, type Tree } from "../../tree/tree.js";
 import { parameter } from "../frame/bindings.js";
 
@@ -48,44 +47,24 @@ export function dispatch(
     tree: mut<Tree>,
 ): Refusal | null {
     let done = new Set<string>();
-    for (const method of tree.methods) {
-        for (const value of method.expressions) {
-            if (is<View>(value) && value.own && !value.type.view) {
-                layout.boxes.insert(value.concrete);
-            }
-            let targetType: uint32 = 0;
-            let slot: uint32 | null = null;
-            if (is<Invoke>(value) && !value.direct) {
-                targetType = value.method;
-                slot = value.slot;
-            } else {
-                continue;
-            }
-            const key = slot === null ? `D${targetType}` : `I${targetType}_${slot}`;
-            if (done.contains(key)) {
-                continue;
-            }
-            done.insert(key);
-            let row =
-                slot === null
-                    ? signature(program, layout, targetType)
-                    : delivery(program, layout, choices, targetType, slot);
-            if (row === null) {
-                const count = program.instances();
-                const at =
-                    method.method < count
-                        ? program.instance(new Id<InstanceKey>(method.method)).origin
-                        : program.closure(new Id<ClosureKey>(method.method - count)).origin;
-                return internal(
-                    slot === null ? "function value alternatives" : "interface delivery",
-                    siteOf(program, at),
-                );
-            }
-            if (slot === null) {
-                alternatives(program, choices, row, targetType);
-            }
-            tree.dispatches.push(move(row));
+    const count = layout.requests.dispatches.len();
+    for (let i: uint32 = 0; i < count; i += 1) {
+        const targetType = layout.requests.dispatches[i].type;
+        const slot = layout.requests.dispatches[i].slot;
+        const key = slot === null ? `D${targetType}` : `I${targetType}_${slot}`;
+        if (!done.insert(key)) {
+            continue;
         }
+        let row = slot === null ? signature(program, layout, targetType) :
+            delivery(program, layout, choices, targetType, slot);
+        if (row === null) {
+            return internal(slot === null ? "function value alternatives" : "interface delivery",
+                layout.requests.dispatches[i].site);
+        }
+        if (slot === null) {
+            alternatives(program, choices, row, targetType);
+        }
+        tree.dispatches.push(move(row));
     }
     return providers(program, layout, choices, tree, done);
 }

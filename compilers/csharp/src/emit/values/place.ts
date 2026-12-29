@@ -1,3 +1,4 @@
+import { elementOf } from "./array.js";
 import { FieldPath, SavedIndex, ArmPath } from "@program/targets/control/events";
 import { SharedField } from "@core/bodies/expressions";
 import { BindingRef } from "@core/bodies/structure";
@@ -34,7 +35,7 @@ export function projection(frame: mut<Frame>, source: Source, part: Component, r
         }
         const index = frame.add(move(item));
         frame.type = armType(source.layout.shapes, part.type);
-        return frame.add(new Syntax(["", "[(int)", "]"], [receiver, index]));
+        return elementOf(frame, receiver, index, false);
     }
     return receiver;
 }

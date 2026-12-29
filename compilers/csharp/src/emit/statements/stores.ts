@@ -1,3 +1,5 @@
+import { rowCount } from "@platform/list";
+import { Arrive, Install, Action, StepRef } from "@program/targets/control/cleanup";
 import { rowAt } from "@platform/list";
 import { eventAt, outcomesAt } from "../frame/events.js";
 import { applyChanges } from "../cleanup/ends.js";
@@ -24,9 +26,19 @@ export function replace(
         install(frame, source, node.install, location, value);
         return;
     }
+    const entry = rowAt(source.cleanup.entries, replacement.position);
+    const start = entry.start;
+    if (is<StepRef>(start) && is<Arrive>(entry.success) &&
+        rowCount(entry.sample) === 0 && rowCount(entry.changes) === 0) {
+        const step = rowAt(rowAt(source.cleanup.generals, start.plan.position).steps, start.position);
+        if (is<Action>(step) && is<Install>(step.work) && step.success === null && step.failure === null &&
+            rowCount(step.before) === 0 && rowCount(at.changes) === 0) {
+            install(frame, source, node.install, location, value);
+            return;
+        }
+    }
     const held = frame.keep(value);
     applyChanges(frame, source, at.changes);
-    const entry = rowAt(source.cleanup.entries, replacement.position);
     if (entry.install !== null) {
         enterCleanup(frame, source, replacement, held);
         return;

@@ -75,6 +75,7 @@ export class Homes {
                 local.name = distinct(className(name), routine.taken);
             }
             this.variables.push(routine.variables.len());
+            layout.requests.runtime.type(local.type);
             routine.variables.push(local);
             if (row.mode.owned() && actual.storage() && !actual.plainCollection()) {
                 appendRow(this.releases, id);

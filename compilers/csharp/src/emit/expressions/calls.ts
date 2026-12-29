@@ -1,3 +1,5 @@
+import { lend } from "../../layout/loan.js";
+import { BindingRef } from "@core/bodies/structure";
 import type { Target } from "@program/targets/control/bodies";
 import { Id } from "@base/identity/id";
 import type { InstanceKey, ExternalKey, ClosureKey } from "@core/storage/key";
@@ -13,7 +15,7 @@ import type { Frame } from "../frame/frame.js";
 import type { Source } from "../frame/source.js";
 import type { Call } from "@core/bodies/expressions";
 import { type Invocation, Forward, Submissions } from "@program/targets/control/bodies";
-import type { Use } from "@program/targets/control/events";
+import type { Location, Use } from "@program/targets/control/events";
 
 export function handoff(frame: mut<Frame>, source: Source, call: Call<Use, Invocation>, values: uint32[]): void {
     const event = eventAt(source.body, call.handoff);
@@ -54,6 +56,7 @@ export function invoke(
         }
         code.method = source.body.expression(receiver.expression).type.position;
         code.slot = target.position;
+        code.direct = false;
     } else {
         const callee: borrow<Use | null> = call.callee;
         if (callee === null) {
@@ -78,8 +81,10 @@ export function invoke(
         const value = values[first + i];
         const type = frame.routine.expressionTypes[value];
         code.arguments.push(new Child(value));
-        const bits = type.scalar || type.view || type.union;
-        code.modes.push(use.mode.read() && bits ? "" : mode(use.mode, type.interior));
+        const place: borrow<Location | null> = use.place;
+        const byref = place !== null && is<BindingRef>(place.root) &&
+            lend(use, source.body.binding(place.root));
+        code.modes.push(use.mode.read() && (!byref || type.view || type.union) ? "" : mode(use.mode, type.interior));
     }
     return frame.add(move(code));
 }

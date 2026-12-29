@@ -1,3 +1,5 @@
+import { replace } from "lang:storage";
+import { Requirements } from "../layout/requirements.js";
 import type { Signature } from "@program/targets/control/bodies";
 import type { Suspension } from "@program/targets/control/events";
 import { Id } from "@base/identity/id";
@@ -68,9 +70,21 @@ export function writeBody(
     if (issue !== null) {
         return issue;
     }
+    layout.requests.runtime.type(routine.result);
+    if (routine.captures.len() !== 0) {
+        layout.requests.runtime.addresses = true;
+    }
+    if (routine.fallible) {
+        layout.requests.runtime.faults = true;
+    }
+    const outcome = routine.outcome;
+    if (outcome !== null) {
+        layout.requests.runtime.type(outcome);
+    }
+    const requests = replace(layout.requests, new Requirements());
     const cleanup = projectCleanup(body, homes);
     const source = new Source(program, body, layout, move(cleanup));
-    let frame = new Frame(move(routine), move(homes));
+    let frame = new Frame(move(routine), move(homes), move(requests), site);
     const initial: borrow<Suspension | null> = body.initial;
     if (initial !== null) {
         closeUnopened(frame, source, initial);
@@ -78,5 +92,5 @@ export function writeBody(
     writeStatement(frame, source, body.root);
     const form = execution(source, frame.routine);
     frame.routine.execution = move(form);
-    return move(frame).finish();
+    return move(frame).finish(layout);
 }

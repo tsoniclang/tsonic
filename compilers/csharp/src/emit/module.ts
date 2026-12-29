@@ -1,3 +1,5 @@
+import { Runtime } from "../tree/catalog.js";
+import { replace } from "lang:storage";
 import type { Facts } from "@program/targets/selection/facts";
 import { rowAt, rowCount } from "@platform/list";
 import { Host } from "@program/targets/control/bodies";
@@ -49,7 +51,9 @@ export function emitModule(
     if (missing !== null) {
         return missing;
     }
-    stepped(program, layout, tree, choices.consuming);
+    let used = replace(layout.requests.runtime, new Runtime());
+    stepped(program, layout, tree, choices.consuming, used);
+    layout.requests.runtime = move(used);
     return null;
 }
 

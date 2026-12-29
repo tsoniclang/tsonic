@@ -53,9 +53,16 @@ export function control(symbols: Symbols, lines: mut<string[]>, row: Routine, in
             }
             const caught = value.handler;
             if (caught !== null) {
-                braces(stack, row, prefix, caught);
                 const fault = value.fault;
-                const name = fault === null ? "" : " " + symbols.slots[fault];
+                stack.push(new Piece(prefix, "}", null));
+                pushNodes(stack, row, prefix + "    ", caught);
+                if (fault !== null) {
+                    const local = symbols.slots[fault];
+                    const type = symbols.support("ErrorValue");
+                    stack.push(new Piece(prefix, `    var ${local} = ${type}.Hold(${symbols.cleanupFailure});`, null));
+                }
+                stack.push(new Piece(prefix, "{", null));
+                const name = fault === null ? "" : " " + symbols.cleanupFailure;
                 stack.push(new Piece(prefix, `catch (${symbols.support("Fault")}${name})`, null));
             }
             braces(stack, row, prefix, value.body);

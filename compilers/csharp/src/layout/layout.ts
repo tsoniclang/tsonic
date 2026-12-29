@@ -1,3 +1,4 @@
+import { Requirements } from "./requirements.js";
 import { rolePointer } from "@source/facts";
 import { type Shapes, separate, fits } from "./size.js";
 import { kindNever, kindCallable, kindInterface } from "@types/domains/domains";
@@ -34,7 +35,7 @@ export class Layout {
     readonly test: boolean;
     private done: Set<uint32>;
     private active: Set<uint32>;
-    boxes: Set<uint32>;
+    requests: Requirements;
     containers: Set<uint32>;
     policies: Set<uint32>;
     structs: TypeId[];
@@ -61,7 +62,7 @@ export class Layout {
         this.releasing = new Releasing(program, shapes.selected.facts, own);
         this.done = new Set<uint32>();
         this.active = new Set<uint32>();
-        this.boxes = new Set<uint32>();
+        this.requests = new Requirements();
         this.containers = new Set<uint32>();
         this.policies = new Set<uint32>();
         this.structs = [];

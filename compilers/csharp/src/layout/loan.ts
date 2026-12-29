@@ -1,3 +1,5 @@
+import type { Binding } from "@program/targets/control/bodies";
+import { type Use, Lend } from "@program/targets/control/events";
 import type { ResultBinding } from "@types/rows/origins";
 import type { Program } from "@program/rows/program";
 import type { TypeId } from "@types/rows/type-rows";
@@ -51,3 +53,8 @@ export function resultType(type: Type, read: boolean, ownedResult: boolean, nati
 }
 
 // The saved value of a read loan already contains the address.
+
+export function lend(use: Use, binding: Binding): boolean {
+    return is<Lend>(use.access) && (use.mode.mutable() || binding.storage.addressRequired ||
+        binding.storage.escapes || binding.storage.sharedCell);
+}

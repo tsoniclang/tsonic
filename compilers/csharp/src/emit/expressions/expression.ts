@@ -21,7 +21,7 @@ import { Binary, Child, Conditional as NativeConditional, DefaultValue, Referenc
 import { Declare, Evaluate, Assign, If } from "../../tree/statement.js";
 import { observe, save, checkBound } from "./places.js";
 import { invoke, handoff } from "./calls.js";
-import { array } from "../values/array.js";
+import { array, extentOf, elementOf } from "../values/array.js";
 import { installField, appendRange, installGroup } from "./construction.js";
 import { joinText } from "../values/text.js";
 import { environment } from "../types/environment.js";
@@ -161,10 +161,10 @@ export function writeProjection(
         const event = eventAt(source.body, part.bounds);
         const check: borrow<Fault | BoundCheck | null> = event.check;
         if (is<BoundCheck>(check) && !is<Proven>(check.policy)) {
-            const length = frame.add(new Syntax(["", ".Length"], [receiver]));
+            const length = extentOf(frame, receiver);
             checkBound(frame, source, check, index, length);
         }
-        return frame.add(new Syntax(["", "[(int)", "]"], [receiver, index]));
+        return elementOf(frame, receiver, index, false);
     }
     if (is<SharedField>(part)) {
         return frame.add(new Syntax(["", "." + className(part.name)], [receiver]));
@@ -290,13 +290,15 @@ export function writeConstruct(frame: mut<Frame>, source: Source, id: Expression
             incremental = true;
         } else {
             const at = eventAt(source.body, part.install);
-            if (at.check !== null || rowCount(at.changes) !== 0) {
+            if (at.check !== null || rowCount(at.changes) !== 0 ||
+                (is<AppendRange<Use>>(part) && frame.type.listForm.isEmpty())) {
                 incremental = true;
             }
         }
     }
     if (incremental) {
-        const empty = frame.add(new DefaultValue());
+        const empty = frame.type.listForm.isEmpty() ? frame.add(new DefaultValue()) :
+            frame.add(new Syntax(["[]"], []));
         frame.emit(new Declare(slot, empty, false));
     }
     const receiver = frame.add(new Reference(slot));

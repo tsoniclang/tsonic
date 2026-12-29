@@ -128,7 +128,7 @@ test("the SDK builds the original uncalled libraries including complete module p
         }
         const { program, differences } = found(tool, content);
         assert.deepEqual(differences, [], name);
-        const entries = api.programEntries(program);
+        const entries = api.programEntries(program.program);
         assert.deepEqual(
             entries.map(row => row.name),
             content.accepted,
@@ -142,7 +142,7 @@ test("the SDK builds the original uncalled libraries including complete module p
         } else {
             assert.equal(project, null, name);
             assert.equal(diagnostic?.code, "CSHARP_LINK", name);
-            const matches = api.externals(program).filter(site => {
+            const matches = api.externals(program.program).filter(site => {
                 const owner = site.declaringClass === null ? "" : site.declaringClass + ".";
                 return owner + (site.constructs ? "new" : site.name) === missing;
             });
@@ -168,8 +168,8 @@ test("two common modules from different packages keep both public main entries i
     );
     const { program, differences } = found(compiler(api, emit), content);
     assert.deepEqual(differences, []);
-    const modules = api.programModules(program),
-        entries = api.programEntries(program);
+    const modules = api.programModules(program.program),
+        entries = api.programEntries(program.program);
     const positions = content.roots
         .slice(0, 2)
         .map(([instance, module]) =>
@@ -274,7 +274,7 @@ test("a reached kernel is refused before CLR signatures or suppliers", async () 
     );
     const { program, differences } = found(compiler(api, emit), { ...content, modules });
     assert.deepEqual(differences, []);
-    const names = api.programEntries(program).map(entry => entry.name);
+    const names = api.programEntries(program.program).map(entry => entry.name);
     const start = modules.find(row => row.module === "entry.ts").text.indexOf("each(i");
     for (const internal of [false, true]) {
         const host = selected(program, [names.indexOf("cpu")], internal);
@@ -299,7 +299,7 @@ test("mutable lists with cleanup stay inside the original Tsonic call", async ()
     const { program, project, differences } = found(compiler(api, emit), content);
     assert.deepEqual(differences, []);
     assert.deepEqual(
-        api.programEntries(program).map(row => row.name),
+        api.programEntries(program.program).map(row => row.name),
         ["run"],
     );
     const output = await compiler(api, emit).emit(project, content.calls, program);
@@ -316,7 +316,7 @@ test("the adapter preserves requested names and repetitions for shared selection
     const { projectOf } = await load("read.mjs");
     const project = projectOf({ library: true, source: "export function run(): int32 { return 7; }" });
     const { program } = compiler(api, emit).prepare(project);
-    const [{ root }] = api.programEntries(program);
+    const [{ root }] = api.programEntries(program.program);
     assert.match(emit(program, root, ["run", "absent"]).failed, /CSHARP_EXPORT Missing at entry 1/);
     assert.match(emit(program, root, ["run", "run"]).failed, /CSHARP_EXPORT Repeated at entry 1/);
 });

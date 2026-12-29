@@ -1,3 +1,12 @@
+import { armType } from "../../layout/shape.js";
+import { Leave } from "@core/bodies/structure";
+import { writeExpression } from "../expressions/expression.js";
+import { observe } from "../expressions/places.js";
+import { enumerate, extentOf, elementOf } from "../values/array.js";
+import { MoveValue } from "@program/targets/control/events";
+import type { ConstantId } from "@core/storage/constant";
+import { constantOperand } from "../values/constant.js";
+import { Label, Goto } from "../../tree/statement.js";
 import type { Protocol, StatementKind } from "@core/bodies/statements";
 import type { Event, Outcome } from "@program/targets/control/events";
 import type { Fault } from "@types/domains/operators";
@@ -119,12 +128,7 @@ export function writeSequence(frame: mut<Frame>, source: Source, id: StatementRe
     }
     for (let i: uint32 = 0; i < rowCount(node.children); i += 1) {
         const item = rowAt(node.children, i);
-        if (is<Sequence>(source.body.statement(item).kind)) {
-            const inner = child(frame, source, item);
-            frame.emit(new BlockStatement(inner));
-        } else {
-            writeStatement(frame, source, item);
-        }
+        writeStatement(frame, source, item);
     }
     const exit = eventAt(source.body, node.fallthrough);
     if (exit.reachable) {
@@ -165,27 +169,43 @@ export function writeDestructure(
     node: Destructure<Use>,
 ): void {
     const input = writeUse(frame, source, node.source);
-    const base = frame.keep(input);
+    const base = node.source.save === null ? frame.keep(input) : input;
+    const owner = frame.routine.expressionTypes[base];
+    const count = node.count;
+    if (count !== null) {
+        const size = extentOf(frame, base);
+        frame.emit(new NativeDeclare(frame.homes.local(count), size, false));
+    }
+    const skipped = node.skipped;
+    if (skipped !== null) {
+        const slot = frame.homes.local(skipped);
+        const type = frame.routine.variables[slot].type;
+        const empty = frame.add(new Syntax([type.listForm.isEmpty() ? "default" : "[]"], []));
+        frame.emit(new NativeDeclare(slot, empty, false));
+    }
+    const take = is<MoveValue>(node.source.access);
     for (let i: uint32 = 0; i < rowCount(node.parts); i += 1) {
         const item = rowAt(node.parts, i);
         const field = item.field;
         const selector: borrow<Use | null> = item.selector;
         const target = item.binding;
-        const index = selector === null ? null : writeUse(frame, source, selector);
+        const position = field ?? i;
+        const index = selector === null ? frame.add(new Syntax([`${position}U`], [])) : writeUse(frame, source, selector);
         if (target !== null) {
             const home = frame.homes.local(target);
-            const owner = frame.routine.expressionTypes[input].keyword;
-            let value: uint32;
             if (item.rest) {
-                value = frame.add(new Syntax(["", `[${i}..]`], [base]));
-            } else if (field !== null) {
-                value = frame.add(new FieldAccess(base, owner, field));
-            } else if (index !== null) {
-                value = frame.add(new Syntax(["", "[(int)", "]"], [base, index]));
+                collectTail(frame, base, home, position);
             } else {
-                value = frame.add(new Syntax(["", `[${i}]`], [base]));
+                const value = field !== null && !owner.block && !owner.view ?
+                    frame.add(new FieldAccess(base, owner.keyword, field)) : elementOf(frame, base, index, take);
+                frame.emit(new NativeDeclare(home, value, false));
             }
-            frame.emit(new NativeDeclare(home, value, false));
+        } else if (skipped !== null) {
+            const home = frame.homes.local(skipped);
+            const receiver = frame.add(new Reference(home));
+            const value = elementOf(frame, base, index, take);
+            const call = frame.add(new Syntax(["", ".Add(", ")"], [receiver, value]));
+            frame.emit(new NativeEvaluate(call));
         }
         applyChanges(frame, source, eventAt(source.body, item.acquire).changes);
     }
@@ -260,22 +280,43 @@ export function writeBranch(frame: mut<Frame>, source: Source, id: StatementRef,
 }
 
 export function writeChoose(frame: mut<Frame>, source: Source, id: StatementRef, node: Choose<Use>): void {
-    const subject = writeUse(frame, source, node.subject);
+    const subjectType = source.body.expression(node.subject.expression).type;
+    const native = armType(source.layout.shapes, subjectType);
+    if (!labels(native, node)) {
+        const subject = writeUse(frame, source, node.subject);
+        if (node.subject.save === null) {
+            frame.emit(new NativeEvaluate(subject));
+        }
+        decisions(frame, source, node);
+        return;
+    }
+    const input = writeExpression(frame, source, node.subject.expression);
+    const subject = observe(frame, source, node.subject, input);
+    applyChanges(frame, source, eventAt(source.body, node.subject.observe).changes);
     let cases: Case[] = [];
+    let otherwise = false;
     frame.switches.push(frame.loops.len());
     for (let i: uint32 = 0; i < rowCount(node.arms); i += 1) {
         const arm = rowAt(node.arms, i);
         let keys: uint32[] = [];
-        for (let j: uint32 = 0; j < rowCount(arm.keys); j += 1) {
-            keys.push(writeUse(frame, source, rowAt(arm.keys, j)));
+        const values: borrow<List<ConstantId> | null> = arm.constants;
+        if (values !== null) {
+            for (let j: uint32 = 0; j < rowCount(values); j += 1) {
+                const value = constantOperand(source.layout.shapes, rowAt(values, j));
+                if (value === null) {
+                    throw new Error("Unrepresentable switch constant");
+                }
+                keys.push(frame.add(move(value)));
+            }
         }
-        const guard: borrow<Use | null> = arm.guard;
-        const test = guard === null ? null : writeUse(frame, source, guard);
         const body = child(frame, source, arm.body);
-        cases.push(new Case(move(keys), body, false, test));
+        if (values === null) {
+            otherwise = true;
+        }
+        cases.push(new Case(move(keys), body, values === null, null));
     }
     const miss = node.miss;
-    if (miss !== null) {
+    if (!otherwise && miss !== null) {
         const body = child(frame, source, miss);
         cases.push(new Case([], body, true, null));
     }
@@ -332,17 +373,19 @@ export function writeTraversal(frame: mut<Frame>, source: Source, id: StatementR
         applyChanges(frame, source, eventAt(source.body, node.deliver.point).changes);
         writeStatement(frame, source, node.body);
         frame.routine.leave();
-        frame.emit(new ForEach(item, collection, body, node.waiting !== null));
+        const iterable = is<Elements>(protocol) ? enumerate(frame, collection) : collection;
+        frame.emit(new ForEach(item, iterable, body, node.waiting !== null));
     } else if (is<Elements>(protocol)) {
         const supplied = protocol.index;
         const cursor = supplied === null ? frame.temporary(new Type("uint"), "index") : frame.homes.local(supplied);
         const name = frame.routine.variables[cursor].name;
         const zero = frame.add(new Syntax([`uint ${name} = 0`], []));
         const index = frame.add(new Reference(cursor));
-        const condition = frame.add(new Syntax(["", " < ", ".Length"], [index, collection]));
+        const count = extentOf(frame, collection);
+        const condition = frame.add(new Syntax(["", " < ", ""], [index, count]));
         const advance = frame.add(new Syntax(["", "++"], [index]));
         frame.routine.enter(body);
-        const value = frame.add(new Syntax(["", "[(int)", "]"], [collection, index]));
+        const value = elementOf(frame, collection, index, is<MoveValue>(node.deliver.access));
         deliver(frame, source, node, value);
         writeStatement(frame, source, node.body);
         frame.routine.leave();
@@ -396,7 +439,8 @@ export function writeReturnValue(
 export function writeThrowValue(frame: mut<Frame>, source: Source, id: StatementRef, node: ThrowValue<Use>): void {
     const value = writeUse(frame, source, node.error);
     leaving(frame, source, id);
-    frame.emit(new Raise(value));
+    const exception = frame.add(new Syntax(["", ".Exception"], [value]));
+    frame.emit(new Raise(exception));
 }
 
 export function writeBreakLoop(frame: mut<Frame>, source: Source, id: StatementRef, node: BreakLoop): void {
@@ -477,7 +521,7 @@ function leaving(frame: mut<Frame>, source: Source, id: StatementRef): void {
     const events: borrow<List<Event>> = source.body.statement(id).events;
     for (let i: uint32 = 0; i < rowCount(events); i += 1) {
         const event = rowAt(events, i);
-        if (event.reachable) {
+        if (event.reachable && is<Leave>(event.phase)) {
             const outcome: borrow<Outcome | null> = outcomesAt(event, frame.context).left;
             if (is<Path>(outcome)) {
                 enterCleanup(frame, source, outcome.transfer, null);
@@ -485,4 +529,85 @@ function leaving(frame: mut<Frame>, source: Source, id: StatementRef): void {
             }
         }
     }
+}
+
+function labels(type: Type, node: Choose<Use>): boolean {
+    if (!type.scalar && type.keyword !== "string") {
+        return false;
+    }
+    if (type.keyword === "float" || type.keyword === "double" || type.wideInteger()) {
+        return false;
+    }
+    for (let i: uint32 = 0; i < rowCount(node.arms); i += 1) {
+        const arm = rowAt(node.arms, i);
+        if (arm.guard !== null || (rowCount(arm.keys) !== 0 && arm.constants === null)) {
+            return false;
+        }
+    }
+    return true;
+}
+
+function decisions(frame: mut<Frame>, source: Source, node: Choose<Use>): void {
+    const finish = frame.nextLabel;
+    frame.nextLabel += 1;
+    for (let i: uint32 = 0; i < rowCount(node.arms); i += 1) {
+        const arm = rowAt(node.arms, i);
+        const hit = frame.nextLabel;
+        const next = hit + 1;
+        frame.nextLabel += 2;
+        const count = rowCount(arm.keys);
+        if (count !== 0) {
+            for (let j: uint32 = 0; j < count; j += 1) {
+                const condition = writeUse(frame, source, rowAt(arm.keys, j));
+                const block = frame.routine.child();
+                frame.routine.enter(block);
+                frame.emit(new Goto(hit));
+                frame.routine.leave();
+                frame.emit(new If(condition, block, null));
+            }
+            frame.emit(new Goto(next));
+            frame.emit(new Label(hit));
+        }
+        const guard: borrow<Use | null> = arm.guard;
+        if (guard !== null) {
+            const test = writeUse(frame, source, guard);
+            const reject = frame.routine.child();
+            frame.routine.enter(reject);
+            frame.emit(new Goto(next));
+            frame.routine.leave();
+            const no = frame.add(new Syntax(["!(", ")"], [test]));
+            frame.emit(new If(no, reject, null));
+        }
+        const body = child(frame, source, arm.body);
+        frame.emit(new BlockStatement(body));
+        frame.emit(new Goto(finish));
+        if (count !== 0 || guard !== null) {
+            frame.emit(new Label(next));
+        }
+    }
+    const miss = node.miss;
+    if (miss !== null) {
+        writeStatement(frame, source, miss);
+    }
+    frame.emit(new Label(finish));
+}
+
+function collectTail(frame: mut<Frame>, base: uint32, home: uint32, first: uint32): void {
+    const type = frame.routine.variables[home].type;
+    const from = frame.routine.expressionTypes[base];
+    if (type.listForm.isEmpty() && from.block && from.listForm.isEmpty()) {
+        const empty = frame.add(new Syntax(["default"], []));
+        frame.emit(new NativeDeclare(home, empty, false));
+        const receiver = frame.add(new Reference(home));
+        const action = frame.add(new Syntax(["", ".Range(ref ", `, ${first}U, uint.MaxValue)`], [receiver, base]));
+        frame.emit(new NativeEvaluate(action));
+        return;
+    }
+    const span = from.listForm === "list" ?
+        frame.add(new Syntax(["global::System.Runtime.InteropServices.CollectionsMarshal.AsSpan(", ")"], [base])) :
+        enumerate(frame, base);
+    const before = type.listForm.isEmpty() ? type.keyword + ".Adopt(" : "[.. ";
+    const after = type.listForm.isEmpty() ? ".ToArray())" : "]";
+    const result = frame.add(new Syntax([before, `[${first}..]${after}`], [span]));
+    frame.emit(new NativeDeclare(home, result, false));
 }

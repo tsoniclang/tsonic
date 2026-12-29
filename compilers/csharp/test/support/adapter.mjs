@@ -90,22 +90,22 @@ export function adapter(api) {
         }
         return options;
     }
-    function selected(program, positions, internalOnly = true) {
-        const options = optionsFor(program, internalOnly);
+    function selected(assembly, positions, internalOnly = true) {
+        const options = optionsFor(assembly.program, internalOnly);
         for (const position of positions) {
             api.selectEntry(options, position);
         }
-        return api.emitCSharp(program, options);
+        return api.emitCSharp(assembly, options);
     }
-    function emit(program, root, names) {
-        const options = optionsFor(program, false);
+    function emit(assembly, root, names) {
+        const options = optionsFor(assembly.program, false);
         for (const name of names) {
             api.selectNamed(options, root, name);
         }
-        const { project, diagnostic } = api.emitCSharp(program, options);
+        const { project, diagnostic } = api.emitCSharp(assembly, options);
         return diagnostic === null ? project : { failed: diagnostic.code + " " + diagnostic.message };
     }
-    return { selected, emit };
+    return { selected, emit, optionsFor };
 }
 
 export function runAll(rows) {

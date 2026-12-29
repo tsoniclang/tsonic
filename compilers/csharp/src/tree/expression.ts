@@ -78,7 +78,6 @@ export class Child implements ImplicitlyCopyable {
 
 export type Operand = TextLiteral | Reference | Literal | Aggregate | Child;
 
-/** [lld] Keep the two alternatives at their C# conditional evaluation points. */
 export class Conditional {
     readonly condition: uint32;
     readonly yes: uint32;
@@ -90,7 +89,6 @@ export class Conditional {
     }
 }
 
-/** [lld] Await one selected native operation, with its continuation in the containing block. */
 export class Await {
     readonly value: uint32;
     constructor(value: uint32) {
@@ -143,7 +141,6 @@ export class View implements ImplicitlyCopyable {
 }
 
 export class Invoke {
-    operation: uint32 | null;
     retainsTask: boolean;
     slot: uint32 | null;
     native: boolean;
@@ -154,7 +151,6 @@ export class Invoke {
     modes: string[];
     address: boolean;
     constructor(method: uint32) {
-        this.operation = null;
         this.retainsTask = false;
         this.slot = null;
         this.native = false;
