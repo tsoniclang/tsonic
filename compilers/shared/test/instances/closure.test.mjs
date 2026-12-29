@@ -4,7 +4,9 @@ import { compileClient } from "../../bootstrap/client.mjs";
 
 let client;
 before(async () => {
-    client = await compileClient("test/instances/closure.tsonic.ts", { roots: ["test/instances/structure.tsonic.ts"] });
+    client = await compileClient("test/instances/closure.tsonic.ts", {
+        roots: ["test/instances/structure.tsonic.ts", "test/instances/selection.tsonic.ts"],
+    });
 });
 
 test("two specializations of one template have independent sites and decisions", () => {
@@ -40,4 +42,18 @@ test("repeated compaction preserves the selected conditional result and the effe
             assert.equal(client.conditional(yes, effect), true);
         }
     }
+});
+
+test("actual selection follows only the live typed closure and its literal when both proof arms are empty", () => {
+    assert.equal(client.selected(true), true);
+    assert.equal(client.selected(false), true);
+});
+
+test("a silenced handler disappears and only a remaining finalizer retains the protected statement", () => {
+    assert.equal(client.quiet(false), true);
+    assert.equal(client.quiet(true), true);
+});
+
+test("the generated clone keeps its second-field failure and the exact selected invocation after both rewrites", () => {
+    assert.equal(client.generated(), true);
 });

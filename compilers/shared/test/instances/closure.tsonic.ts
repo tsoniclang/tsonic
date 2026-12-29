@@ -1,9 +1,12 @@
+import { cloneBody, type Components } from "../../src/lowering/places/clones.js";
+import { kindString, kindInt32 } from "../../src/types/domains/domains.js";
+import type { InstanceId, InstanceKey } from "../../src/core/storage/key.js";
 import { Id } from "../../src/base/identity/id.js";
 import { IdList } from "../../src/base/identity/list.js";
 import { type Body, BodyRows } from "../../src/core/bodies/body.js";
 import { Builder } from "../../src/core/bodies/builder.js";
-import type { Target } from "../../src/core/operations/call.js";
-import { type ExpressionKind, Read } from "../../src/core/bodies/expressions.js";
+import { Call as InvokeProof, type Target } from "../../src/core/operations/call.js";
+import { Call, Construct, type ExpressionKind, Initializer, Read } from "../../src/core/bodies/expressions.js";
 import { Child, type OpenScalar, type Pause } from "../../src/core/bodies/links.js";
 import { type StatementKind, Branch, Evaluate, Sequence } from "../../src/core/bodies/statements.js";
 import {
@@ -298,4 +301,106 @@ export function invalid(fault: uint32): void {
     } else {
         ids.link(new Id<OperationRow>(0), 1);
     }
+}
+
+class CloneLayout implements Components {
+    count(): uint32 {
+        return 3;
+    }
+    type(position: uint32): TypeId {
+        return new Id<TypeRow>(position + 2);
+    }
+    lent(position: uint32): boolean {
+        return position === 2;
+    }
+    target(position: uint32): InstanceId | null {
+        return position === 1 ? new Id<InstanceKey>(0) : null;
+    }
+}
+
+function copied(body: Body, target: uint32): boolean {
+    const tree = body.structure();
+    const value = rowAt(tree.expressions, 0);
+    if (!is<Construct<Child>>(value.kind) || rowCount(value.kind.parts) !== 3) {
+        return false;
+    }
+    const second = rowAt(value.kind.parts, 1);
+    if (!is<Initializer<Child>>(second) || second.position !== 1) {
+        return false;
+    }
+    const row = rowAt(tree.expressions, second.value.expression.position);
+    if (!is<Call<Child, Target>>(row.kind)) {
+        return false;
+    }
+    const callee = row.kind.target;
+    if (!is<Id<InstanceKey>>(callee) || callee.position !== target) {
+        return false;
+    }
+    for (let i: uint32 = 0; i < body.rows.operations.count(); i += 1) {
+        const id = new Id<OperationRow>(i);
+        const op = body.rows.operations.at(id).operation;
+        if (is<InvokeProof>(op)) {
+            const link = tree.link(id);
+            const node = link.point.node;
+            const proof = op.target;
+            return (
+                is<Id<InstanceKey>>(proof) &&
+                proof.position === target &&
+                is<ExpressionRef>(node) &&
+                node.owner.serial === tree.owner.serial &&
+                node.position === second.value.expression.position &&
+                link.point.phase === row.kind.invoke.phase &&
+                link.position === 0
+            );
+        }
+    }
+    return false;
+}
+
+export function generated(): boolean {
+    let stamps = new BodyStamps();
+    const generated = cloneBody(stamps, at(0), new Id<TypeRow>(1), new CloneLayout(), null);
+    let ways = new Ways();
+    let reached = true;
+    let failed: uint32 = 0;
+    for (let i: uint32 = 0; i < generated.rows.operations.count(); i += 1) {
+        const id = new Id<OperationRow>(i);
+        if (!reached) {
+            ways.skip();
+        } else if (is<InvokeProof>(generated.rows.operations.at(id).operation)) {
+            ways.add(true, false, 0);
+            reached = false;
+            failed = i;
+        } else {
+            ways.add(false, true, 0);
+        }
+    }
+    const code = new Code(move(generated), move(ways));
+    let types = new Types();
+    const record = types.primitive(kindString);
+    const field = types.primitive(kindInt32);
+    const shapes = new NoFields();
+    const fields = new SharedFields(types, shapes);
+    let map = new Relocation();
+    map.types.insert(1, 0, record.position);
+    for (let i: uint32 = 2; i <= 4; i += 1) {
+        map.types.insert(i, 0, field.position);
+    }
+    map.targets.insert(0, 0, 11);
+    let selected = new Ways();
+    const applied = substitute(fields, code, map, selected, stamps);
+    const kept = allOf(applied);
+    const uses = new Uses(applied, kept);
+    const closed = tidy(applied, kept, uses, stamps);
+    const id = new Id<OperationRow>(failed);
+    return (
+        !reached &&
+        selected.fails(id) &&
+        !selected.completes(id) &&
+        !selected.reached(new Id<OperationRow>(failed + 1)) &&
+        applied.structure().owner.serial !== closed.structure().owner.serial &&
+        copied(code.body, 0) &&
+        copied(applied, 11) &&
+        copied(closed, 11)
+    );
 }

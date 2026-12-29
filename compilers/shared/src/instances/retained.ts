@@ -1,4 +1,4 @@
-import type { ArmValue, Field, SharedField, ThroughLoan } from "../core/bodies/expressions.js";
+import { expressionInputs, statementInputs } from "../core/bodies/children.js";
 import type { Protocol, StatementKind } from "../core/bodies/statements.js";
 import type { ExpressionKind } from "../core/bodies/expressions.js";
 import type { borrow } from "../platform/core.js";
@@ -6,7 +6,7 @@ import type { Target } from "../core/operations/call.js";
 import { Id } from "../base/identity/id.js";
 import { PairIndex } from "../base/identity/pair-index.js";
 import { type Uint32Vector, zeros } from "../base/identity/uint32-vector.js";
-import { type Child, type ExpressionRow, type Pause, OpenScalar, type Structure } from "../core/bodies/links.js";
+import { type Child, type Pause, type OpenScalar, type Structure } from "../core/bodies/links.js";
 import {
     BindingRef,
     BodyStamp,
@@ -16,154 +16,42 @@ import {
     ScopeRef,
     StatementRef,
 } from "../core/bodies/structure.js";
-import {
-    AppendRange,
-    Call,
-    Cast,
-    Coalesce,
-    Compare,
-    Conditional,
-    Construct,
-    Element,
-    FieldGroup,
-    Fill,
-    FunctionValue,
-    Initializer,
-    Interpolate,
-    Negate,
-    Prefix,
-    Projection,
-    Read,
-    Scalar,
-    ShortCircuit,
-    Start,
-    TypeTest,
-    Wait,
-} from "../core/bodies/expressions.js";
+import { Coalesce, Conditional, Construct, FieldGroup, Read, ShortCircuit } from "../core/bodies/expressions.js";
 import {
     Branch,
     Choose,
-    Cursor,
     Declare,
     Destructure,
     Elements,
-    Evaluate,
     Loop,
-    Offer,
     Protected,
-    ReturnValue,
     Sequence,
     Split,
-    Store,
-    ThrowValue,
     Traversal,
-    Update,
 } from "../core/bodies/statements.js";
 import type { OperationRow } from "../core/operations/operation.js";
 import { Error, is, type mut, type uint32 } from "../platform/core.js";
 import { appendRow, createList, type List, popRow, rowAt, rowCount } from "../platform/list.js";
 import type { Kept } from "./kept.js";
 
-export function checked(owner: BodyStamp, id: Occurrence | BindingRef | ScopeRef, count: uint32): uint32 {
-    const stamp = is<StatementRef>(id)
-        ? id.owner
-        : is<ExpressionRef>(id)
-          ? id.owner
-          : is<ScopeRef>(id)
-            ? id.owner
-            : id.owner;
-    const at = is<StatementRef>(id)
-        ? id.position
-        : is<ExpressionRef>(id)
-          ? id.position
-          : is<ScopeRef>(id)
-            ? id.position
-            : id.position;
-    if (owner.serial !== stamp.serial || at >= count) {
+function within(owner: BodyStamp, source: BodyStamp, position: uint32, count: uint32): uint32 {
+    if (owner.serial !== source.serial || position >= count) {
         throw new Error("Foreign or missing structural row during selection");
     }
-    return at;
+    return position;
 }
 
-function add(out: mut<List<Child>>, child: Child | null): void {
-    if (child !== null) {
-        appendRow(out, child);
+export function checked(owner: BodyStamp, id: Occurrence | BindingRef | ScopeRef, count: uint32): uint32 {
+    if (is<StatementRef>(id)) {
+        return within(owner, id.owner, id.position, count);
     }
-}
-
-function group(out: mut<List<Child>>, children: List<Child>): void {
-    for (let i: uint32 = 0; i < rowCount(children); i += 1) {
-        appendRow(out, rowAt(children, i));
+    if (is<ExpressionRef>(id)) {
+        return within(owner, id.owner, id.position, count);
     }
-}
-
-// Only containment edges. In particular a take, a decision or a declaration is not another evaluation.
-function children(row: ExpressionRow, out: mut<List<Child>>): void {
-    const op: borrow<ExpressionKind<Child, Target, Pause> | OpenScalar> = row.kind;
-    if (is<Projection<Child>>(op)) {
-        add(out, op.base);
-        const part: borrow<Field | SharedField | ArmValue | Element<Child> | ThroughLoan> = op.part;
-        if (is<Element<Child>>(part)) {
-            add(out, part.selector);
-        }
-    } else if (is<TypeTest<Child>>(op)) {
-        add(out, op.value);
-    } else if (is<Cast<Child>>(op)) {
-        add(out, op.value);
-    } else if (is<Negate<Child>>(op)) {
-        add(out, op.value);
-    } else if (is<OpenScalar>(op)) {
-        add(out, op.left);
-        add(out, op.right);
-    } else if (is<Scalar<Child>>(op)) {
-        add(out, op.left);
-        add(out, op.right);
-    } else if (is<Compare<Child>>(op)) {
-        add(out, op.left);
-        add(out, op.right);
-    } else if (is<ShortCircuit<Child>>(op)) {
-        add(out, op.left);
-        add(out, op.right);
-    } else if (is<Conditional<Child>>(op)) {
-        add(out, op.test);
-        add(out, op.yes);
-        add(out, op.no);
-    } else if (is<Coalesce<Child>>(op)) {
-        add(out, op.left);
-        add(out, op.fallback);
-    } else if (is<Prefix<Child>>(op)) {
-        group(out, op.effects);
-        add(out, op.result);
-    } else if (is<Construct<Child>>(op)) {
-        for (let i: uint32 = 0; i < rowCount(op.parts); i += 1) {
-            const part = rowAt(op.parts, i);
-            if (is<Initializer<Child>>(part)) {
-                add(out, part.value);
-            } else if (is<AppendRange<Child>>(part)) {
-                add(out, part.source);
-            } else {
-                add(out, part.source);
-                for (let j: uint32 = 0; j < rowCount(part.fields); j += 1) {
-                    add(out, rowAt(part.fields, j).value);
-                }
-            }
-        }
-    } else if (is<Fill<Child>>(op)) {
-        add(out, op.count);
-        add(out, op.value);
-    } else if (is<Interpolate<Child>>(op)) {
-        group(out, op.parts);
-    } else if (is<FunctionValue<Child>>(op)) {
-        group(out, op.captures);
-    } else if (is<Call<Child, Target>>(op)) {
-        add(out, op.callee);
-        add(out, op.receiver);
-        group(out, op.inputs);
-    } else if (is<Start<Child>>(op)) {
-        add(out, op.task);
-    } else if (is<Wait<Child, Pause>>(op)) {
-        add(out, op.task);
+    if (is<ScopeRef>(id)) {
+        return within(owner, id.owner, id.position, count);
     }
+    return within(owner, id.owner, id.position, count);
 }
 
 function mark(marks: mut<Uint32Vector>, i: uint32, value: uint32): void {
@@ -174,11 +62,10 @@ function mark(marks: mut<Uint32Vector>, i: uint32, value: uint32): void {
 
 // Propagate effects up the containment edges, independently of allocation order.
 // A known test may still contain a call, a failing access or an earlier move.
-function effects(source: Structure, live: mut<Uint32Vector>): void {
+function effects(source: Structure, live: mut<Uint32Vector>, statements: mut<Uint32Vector>): void {
     let parent = zeros(rowCount(source.expressions));
-    let inputs = createList<Child>();
     for (let i: uint32 = 0; i < parent.count(); i += 1) {
-        children(rowAt(source.expressions, i), inputs);
+        let inputs = expressionInputs(rowAt(source.expressions, i));
         while (rowCount(inputs) !== 0) {
             const child = popRow(inputs).expression;
             checked(source.owner, child, parent.count());
@@ -194,6 +81,14 @@ function effects(source: Structure, live: mut<Uint32Vector>): void {
         while (next !== 0 && live.at(next - 1) < value) {
             live.replace(next - 1, value);
             next = parent.at(next - 1);
+        }
+    }
+    for (let i: uint32 = 0; i < statements.count(); i += 1) {
+        const inputs = statementInputs(rowAt(source.statements, i));
+        for (let j: uint32 = 0; j < rowCount(inputs); j += 1) {
+            const child: Child = rowAt(inputs, j);
+            const at = checked(source.owner, child.expression, live.count());
+            mark(statements, i, live.at(at));
         }
     }
 }
@@ -234,7 +129,7 @@ export class Retained {
         let values = zeros(rowCount(source.expressions));
         let blocks = zeros(rowCount(source.statements));
         this.index(source, kept, values, blocks);
-        effects(source, values);
+        effects(source, values, blocks);
         let waiting = createList<Occurrence>();
         this.queue(source.root, waiting);
         while (rowCount(waiting) !== 0) {
@@ -369,8 +264,7 @@ export class Retained {
                 }
             }
         }
-        let inputs = createList<Child>();
-        children(row, inputs);
+        let inputs = expressionInputs(row);
         while (rowCount(inputs) !== 0) {
             this.use(popRow(inputs), waiting);
         }
@@ -421,7 +315,14 @@ export class Retained {
         values: Uint32Vector,
         waiting: mut<List<Occurrence>>,
     ): void {
-        const op: borrow<StatementKind<Child, Pause, Point>> = rowAt(source.statements, id.position).kind;
+        const row = rowAt(source.statements, id.position);
+        const op: borrow<StatementKind<Child, Pause, Point>> = row.kind;
+        if (!is<Branch<Child> | Choose<Child>>(op)) {
+            let inputs = statementInputs(row);
+            while (rowCount(inputs) !== 0) {
+                this.use(popRow(inputs), waiting);
+            }
+        }
         if (is<Sequence>(op)) {
             checked(this.owner, op.scope, this.scopes.count());
             this.scopes.replace(op.scope.position, 1);
@@ -431,29 +332,13 @@ export class Retained {
                     this.queue(child, waiting);
                 }
             }
-        } else if (is<Evaluate<Child>>(op)) {
-            this.use(op.value, waiting);
-        } else if (is<ReturnValue<Child>>(op)) {
-            this.use(op.value, waiting);
         } else if (is<Declare<Child>>(op)) {
             this.local(op.binding);
-            this.use(op.initial, waiting);
         } else if (is<Destructure<Child>>(op)) {
-            this.use(op.source, waiting);
             for (let i: uint32 = 0; i < rowCount(op.parts); i += 1) {
-                const part = rowAt(op.parts, i);
-                this.local(part.binding);
-                this.use(part.selector, waiting);
+                this.local(rowAt(op.parts, i).binding);
             }
-        } else if (is<Store<Child>>(op)) {
-            this.use(op.place, waiting);
-            this.use(op.value, waiting);
-        } else if (is<Update<Child>>(op)) {
-            this.use(op.place, waiting);
-            this.use(op.right, waiting);
         } else if (is<Split<Child>>(op)) {
-            this.use(op.source, waiting);
-            this.use(op.at, waiting);
             this.local(op.left);
             this.local(op.right);
         } else if (is<Branch<Child>>(op)) {
@@ -475,20 +360,15 @@ export class Retained {
             this.choose(op, values, waiting);
         } else if (is<Loop<Child>>(op)) {
             this.queue(op.initial, waiting);
-            this.use(op.test, waiting);
             this.queue(op.body, waiting);
             this.queue(op.step, waiting);
         } else if (is<Traversal<Child, Pause, Point>>(op)) {
-            this.use(op.source, waiting);
             const protocol: borrow<Protocol<Child>> = op.protocol;
             if (is<Elements>(protocol)) {
                 this.local(protocol.index);
-            } else if (is<Cursor<Child>>(protocol)) {
-                this.use(protocol.advance, waiting);
             }
             this.local(op.item);
             this.queue(op.body, waiting);
-            this.use(op.close, waiting);
         } else if (is<Protected>(op)) {
             this.queue(op.body, waiting);
             const handler = op.handler;
@@ -499,10 +379,6 @@ export class Retained {
                 this.statements.replace(id.position, op.body.position + 2);
             }
             this.queue(op.finalizer, waiting);
-        } else if (is<ThrowValue<Child>>(op)) {
-            this.use(op.error, waiting);
-        } else if (is<Offer<Child, Pause>>(op)) {
-            this.use(op.value, waiting);
         }
     }
 

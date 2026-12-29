@@ -78,6 +78,9 @@ function scopes(ids: Occurrences): List<ScopeRow> {
         const scope = ids.scope(old.scope);
         const parent = old.parent === null ? null : ids.scope(old.parent);
         const proof = is<Renumbering>(change) ? change.scope(old.proof) : old.proof;
+        if (parent === null ? scope.position !== 0 : parent.position >= scope.position) {
+            throw new Error("Invalid lexical scope parent");
+        }
         if (scope.position !== rowCount(result) || seen.at(proof.position) !== 0) {
             throw new Error("Invalid destination scope or duplicate proof scope");
         }
