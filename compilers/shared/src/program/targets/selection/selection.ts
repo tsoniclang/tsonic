@@ -1,7 +1,7 @@
 import type { Requirement } from "../../../core/storage/layout.js";
 import { CallScope, Invocations, type Reached } from "./invocations.js";
 import type { ExternalId } from "../../../core/storage/key.js";
-import { Driver, DriverBodies } from "../../rows/driver.js";
+import { Driver } from "../../rows/driver.js";
 import { Graph } from "../../../base/order/graph.js";
 import { type Uint32Vector, zeros } from "../../../base/identity/uint32-vector.js";
 import { Id } from "../../../base/identity/id.js";
@@ -101,14 +101,9 @@ function selectedExternal(index: DemandIndex, id: ExternalId | null): ExternalId
     return id !== null && index.external(id) ? id : null;
 }
 
-function selectedDriver(roots: Driver, index: DemandIndex, bodies: BodyList, executor: Reached): Driver {
-    const start = roots.start;
+function selectedDriver(roots: Driver, index: DemandIndex, executor: Reached): Driver {
     return new Driver(
-        new DriverBodies(
-            start !== null && index.body(bodies.instance(start)) ? start : null,
-            index.install,
-            index.frame,
-        ),
+        index.driver,
         executor.any() ? roots.executor : null,
         selectedExternal(index, roots.uncaught),
         selectedExternal(index, roots.host),
@@ -119,7 +114,7 @@ function selectedDriver(roots: Driver, index: DemandIndex, bodies: BodyList, exe
 // A wake may run and end on a foreign thread without a caller executor.
 // Check the final graph, including all selected callable suppliers and ends.
 function wakeIssue(program: Program, index: DemandIndex, executor: Reached): string | null {
-    const frame = index.frame;
+    const frame = index.driver.frame;
     if (frame === null) {
         return null;
     }
@@ -191,7 +186,7 @@ export class Selection {
         this.demand = move(demand);
         this.names = new TypeNames(program, entries);
         this.executor = move(executor);
-        this.driver = selectedDriver(program.driverRoots, index, bodies, this.executor);
+        this.driver = selectedDriver(program.driverRoots, index, this.executor);
         const ends = new SelectedEnds(program, bodies, contents, dispatch, outside);
         this.failures = new Failures(program, index, dispatch, outside, ends);
         this.ends = move(ends);
