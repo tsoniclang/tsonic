@@ -1,3 +1,4 @@
+import type { Installation } from "../statements/stores.js";
 import { Assign, If, Evaluate } from "../../tree/statement.js";
 import { receiver, type Expression } from "../../tree/expression.js";
 import { member, method0, truth, take, unary, type ExpressionId } from "../frame/expression.js";
@@ -24,7 +25,13 @@ import { constantOperand } from "../values/constant.js";
 import type { Frame } from "../frame/frame.js";
 import type { SourceSite } from "@program/rows/program";
 
-export function writeEnd(reading: Reading, frame: mut<Frame>, end: End, site: SourceSite): void {
+export function writeEnd(
+    reading: Reading,
+    frame: mut<Frame>,
+    end: End,
+    site: SourceSite,
+    installation: Installation | null,
+): void {
     if (is<ReleaseStorage>(end)) {
         const form = rowAt(frame.storage, end.binding.position);
         if (form.guarded) {
@@ -84,8 +91,8 @@ export function writeEnd(reading: Reading, frame: mut<Frame>, end: End, site: So
         }
         return;
     }
-    const prepared = frame.installPlace;
-    const pointer = frame.installPointer;
+    const prepared = installation === null ? null : installation.place;
+    const pointer = installation === null ? null : installation.pointer;
     const replacing =
         prepared !== null &&
         is<BindingRef>(root) &&

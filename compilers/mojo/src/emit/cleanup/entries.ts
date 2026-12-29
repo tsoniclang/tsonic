@@ -1,11 +1,5 @@
-import {
-    EnterCleanup,
-    Ordered,
-    OrderedStart,
-    StepRef,
-    type Cleanup,
-    type Region,
-} from "@program/targets/control/cleanup";
+import type { Installation } from "../statements/stores.js";
+import { EnterCleanup, OrderedStart, StepRef, type Cleanup, type Region } from "@program/targets/control/cleanup";
 import type { Reading } from "../frame/source.js";
 import { is, Error, type uint32, type mut } from "@platform/core";
 import { rowAt, rowCount, type List } from "@platform/list";
@@ -31,13 +25,23 @@ export function finishScope(frame: mut<Frame>, region: Region | null): void {
     }
 }
 
-export function enterCleanup(reading: Reading, frame: mut<Frame>, departure: Departure): void {
+export function enterCleanup(
+    reading: Reading,
+    frame: mut<Frame>,
+    departure: Departure,
+    installation: Installation | null,
+): void {
     applyChanges(frame, departure.changes);
     const failure = rowAt(reading.cleanup.entries, departure.entry.position).failure;
-    entryBlock(reading, frame, is<EnterCleanup>(failure) ? failure.entry : departure.entry);
+    entryBlock(reading, frame, is<EnterCleanup>(failure) ? failure.entry : departure.entry, installation);
 }
 
-export function entryBlock(reading: Reading, frame: mut<Frame>, key: EntryKey): void {
+export function entryBlock(
+    reading: Reading,
+    frame: mut<Frame>,
+    key: EntryKey,
+    installation: Installation | null,
+): void {
     const item = rowAt(reading.cleanup.entries, key.position);
     if (item.key.owner.serial !== key.owner.serial) {
         throw new Error("Cleanup belongs to another activation");
@@ -52,24 +56,16 @@ export function entryBlock(reading: Reading, frame: mut<Frame>, key: EntryKey): 
     applyChanges(frame, item.changes);
     const work = item.start;
     if (is<OrderedStart>(work)) {
-        const scope = item.scope;
-        if (scope === null) {
-            throw new Error("Ordered cleanup without scope");
-        }
-        const region = rowAt(reading.cleanup.regions, scope.position);
-        if (region === null || !is<Ordered>(region.form)) {
-            throw new Error("Missing ordered cleanup region");
-        }
-        writeOrdered(reading, frame, item, region.form, work);
+        writeOrdered(reading, frame, item, work, installation);
     } else if (is<StepRef>(work)) {
-        writeStep(reading, frame, work);
+        writeStep(reading, frame, work, installation);
     }
     for (let i: uint32 = 0; i < rowCount(item.sample); i += 1) {
         frame.samples.pop();
     }
     const next = item.success;
     if (is<EntryKey>(next)) {
-        entryBlock(reading, frame, next);
+        entryBlock(reading, frame, next, installation);
     }
 }
 

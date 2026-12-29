@@ -1,3 +1,4 @@
+import { armOut } from "../values/arm.js";
 import { ConstructorBody, type Invocation } from "@program/targets/control/bodies";
 import { enterCleanup, enterScope, finishScope } from "../cleanup/entries.js";
 import {
@@ -153,7 +154,7 @@ function writeSequence(reading: Reading, frame: mut<Frame>, id: StatementRef, no
             is<ReturnResult>(edge.transfer.pending.reason) &&
             (edge.transfer.pending.payload === null || is<ConstructorBody>(reading.body.form))
         ) {
-            enterCleanup(reading, frame, edge.transfer);
+            enterCleanup(reading, frame, edge.transfer, null);
         } else {
             follow(reading, frame, edge);
         }
@@ -235,6 +236,15 @@ function writePatternCheck(reading: Reading, frame: mut<Frame>, id: StatementRef
     const check = runtimeCall3(frame.link, runtimeCheckindex, index, count, site);
     frame.statement(new Discard(check, true));
     complete(reading, frame, node.check);
+    const delivery = node.delivery;
+    if (delivery !== null) {
+        const input = frame.local(delivery.staged);
+        const union = reading.body.binding(delivery.staged).type;
+        const target = reading.body.binding(delivery.binding).type;
+        const value = armOut(frame.link, union, target, input);
+        save(reading, frame, delivery.binding, value);
+        complete(reading, frame, delivery.acquire);
+    }
 }
 
 function writeStore(reading: Reading, frame: mut<Frame>, id: StatementRef, node: Store<Use>): void {
@@ -305,7 +315,6 @@ function writeSplit(reading: Reading, frame: mut<Frame>, id: StatementRef, node:
     const at = required(reading, frame, node.at);
     const point = frame.temporary(at, false);
     if (frame.link.gpu.device !== null) {
-        frame.site = reading.body.statement(id).site;
         deviceSplit(reading, frame, node, base, point);
         complete(reading, frame, node.end);
         return;
@@ -329,7 +338,7 @@ function writeBranch(reading: Reading, frame: mut<Frame>, id: StatementRef, node
 function writeChoose(reading: Reading, frame: mut<Frame>, id: StatementRef, node: Choose<Use>): void {
     const constants = constantChoice(node);
     if (constants && is<Read>(reading.body.expression(node.subject.expression).kind)) {
-        const name = writeExpression(reading, frame, node.subject.expression);
+        const name = writeExpression(reading, frame, node.subject.expression, node.subject);
         if (name === null) {
             throw new Error("Missing switch subject");
         }

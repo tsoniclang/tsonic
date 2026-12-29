@@ -1,3 +1,4 @@
+import type { SourceSite } from "@program/rows/program";
 import {
     projection,
     storageAllocate,
@@ -33,7 +34,6 @@ import type { Use } from "@program/targets/control/events";
 import type { Invocation } from "@program/targets/control/bodies";
 import type { Expression } from "../../tree/expression.js";
 import { IdList } from "@base/identity/list";
-import type { Carrier } from "@types/rows/carrier";
 import {
     type RuntimeName,
     runtimeAccesscell,
@@ -135,9 +135,13 @@ function storage(
     target: MachineTarget,
     values: IdList<Expression>,
     row: Storage,
-    carrier: Carrier,
+    site: SourceSite,
 ): ExpressionId {
-    const result = plainCall(frame, values, storageName(row));
+    const carrier = frame.link.program.types.carrier(target.type);
+    if (carrier === null) {
+        throw new Error("Missing closed carrier");
+    }
+    const result = plainCall(frame, values, storageName(row), site);
     const grant = projection(target);
     if (grant !== null) {
         return load(frame.link.tree, result, grant.mutable());
@@ -152,11 +156,11 @@ function storage(
 }
 
 // LLD 7 §8. Check the full code before narrowing. The failure is at the property read.
-function codeUnit(frame: mut<Frame>, first: ExpressionId, byte: boolean): ExpressionId {
+function codeUnit(frame: mut<Frame>, first: ExpressionId, byte: boolean, origin: SourceSite): ExpressionId {
     const code = frame.temporary(first, false);
     const limit = integer(frame.link.tree, byte ? 127 : 65535);
     const outside = binary(frame.link.tree, operatorGreater, code, limit);
-    const site = frame.link.place(frame.site);
+    const site = frame.link.place(origin);
     const failure = runtimeCall(frame.link, runtimeConversion, site);
     let body = new IdList<Statement>();
     body.append(frame.link.tree.addStatement(new Raise(failure)));
@@ -167,16 +171,16 @@ function codeUnit(frame: mut<Frame>, first: ExpressionId, byte: boolean): Expres
     return invoke1(frame.link.tree, make, code);
 }
 
-function scalar(frame: mut<Frame>, call: Invocation, values: IdList<Expression>, row: ScalarUnit): ExpressionId {
+function scalar(frame: mut<Frame>, site: SourceSite, values: IdList<Expression>, row: ScalarUnit): ExpressionId {
     const action = row.action;
     if (action.same(scalarCharCode)) {
         return values.at(0);
     }
     if (action.same(scalarCode8) || action.same(scalarCode16)) {
         const code = values.at(0);
-        return codeUnit(frame, code, action.same(scalarCode8));
+        return codeUnit(frame, code, action.same(scalarCode8), site);
     }
-    return plainCall(frame, values, runtimeCheckedscalar);
+    return plainCall(frame, values, runtimeCheckedscalar, site);
 }
 
 // Finish the expression through the same result slot and failure route used
@@ -186,6 +190,7 @@ export function machineCall(
     node: Call<Use, Invocation>,
     values: IdList<Expression>,
     target: MachineTarget,
+    site: SourceSite,
 ): ExpressionId | null {
     const call: borrow<Invocation> = node.target;
     const row = target.operation;
@@ -193,15 +198,11 @@ export function machineCall(
         return wordCall(frame, call, values, row, target.type);
     }
     if (is<Storage>(row) || is<Interior>(row)) {
-        const carrier = frame.link.program.types.carrier(target.type);
-        if (carrier === null) {
-            throw new Error("Missing closed carrier");
-        }
         if (is<Storage>(row) && row.action.same(storageAllocate)) {
             return construct(frame, call, values, target);
         }
         if (is<Storage>(row)) {
-            return storage(frame, target, values, row, carrier);
+            return storage(frame, target, values, row, site);
         }
         if (row.action.same(interiorEnclose)) {
             return construct(frame, call, values, target);
@@ -210,7 +211,7 @@ export function machineCall(
             const cell = values.at(0);
             return method0(frame.link.tree, cell, "opencell");
         }
-        const address = plainCall(frame, values, interiorName(row));
+        const address = plainCall(frame, values, interiorName(row), site);
         const grant = projection(target);
         if (grant === null) {
             throw new Error("Missing interior access projection");
@@ -224,7 +225,7 @@ export function machineCall(
         return part(frame, node, values);
     }
     if (is<ScalarUnit>(row)) {
-        return scalar(frame, call, values, row);
+        return scalar(frame, site, values, row);
     }
     if (is<ErrorAction>(row)) {
         const value = values.at(0);
@@ -232,7 +233,7 @@ export function machineCall(
             const message = member(frame.link.tree, value, "text");
             return method0(frame.link.tree, message, "copy");
         }
-        const place = frame.link.place(frame.site);
+        const place = frame.link.place(site);
         return runtimeCall2(
             frame.link,
             row.action.same(errorNativeError) ? runtimeFromnative : runtimeMakefailure,

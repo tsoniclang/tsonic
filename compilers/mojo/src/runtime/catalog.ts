@@ -1,5 +1,4 @@
 import type { ImplicitlyCopyable } from "@platform/core";
-
 import {
     faultFile,
     slotsFile,
@@ -209,7 +208,6 @@ export const runtimeMakeframe = new RuntimeName(frameFile, "makeframe", false);
 export const runtimeBeginsequence = new RuntimeName(frameFile, "beginsequence", false);
 export const runtimeRunframe = new RuntimeName(frameFile, "runframe", false);
 export const runtimeCloseframe = new RuntimeName(frameFile, "closeframe", false);
-export const runtimeWaits = new RuntimeName(frameFile, "waits", false);
 export const runtimeAsks = new RuntimeName(frameFile, "asks", false);
 export const runtimeRoot = new RuntimeName(frameFile, "Root", false);
 export const runtimeRootrights = new RuntimeName(frameFile, "rootrights", false);

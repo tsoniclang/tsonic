@@ -19,7 +19,6 @@ import type { Tree } from "../../tree/tree.js";
 import type { Type } from "../../tree/type.js";
 import { runtimeCall } from "../adapters/apply.js";
 import type { Link } from "./link.js";
-import type { SourceSite } from "@program/rows/program";
 import { StatementRef, type BindingRef, type Point } from "@core/bodies/structure";
 import { concat, decimal } from "../../platform/format.js";
 import type { SelectedBody } from "@program/targets/control/bodies";
@@ -49,15 +48,6 @@ export class Frame {
     private resumes: Uint32Vector;
     fields: Uint32Vector;
     outstanding: BindingRef | null;
-    site: SourceSite;
-    deviceLiteral: string | null;
-    valid: ExpressionId | null;
-    prepared: ExpressionId | null;
-    installPlace: ExpressionId | null;
-    installPointer: uint32 | null;
-    installEmpty: boolean;
-    installValue: ExpressionId | null;
-    failure: ExpressionId | null;
 
     name(this: mut<Frame>, id: BindingRef): Id<Binding> {
         const row = this.body.binding(id);
@@ -126,15 +116,6 @@ export class Frame {
         this.resumes = new Uint32Vector(0xffff_ffff);
         this.fields = zeros(rowCount(body.bindings));
         this.outstanding = null;
-        this.valid = null;
-        this.deviceLiteral = null;
-        this.prepared = null;
-        this.installPlace = null;
-        this.installPointer = null;
-        this.installEmpty = false;
-        this.installValue = null;
-        this.site = body.definition.site;
-        this.failure = null;
     }
     statement(this: mut<Frame>, value: owned<Statement>): void {
         this.statements.append(this.link.tree.addStatement(move(value)));

@@ -1,3 +1,4 @@
+import type { Installation } from "../statements/stores.js";
 import { PassOn, Handler as NativeHandler, NoWork } from "@program/targets/control/cleanup";
 import {
     EntryKey,
@@ -46,15 +47,27 @@ import { reference, take, type ExpressionId } from "../frame/expression.js";
 import { valueType } from "../types/typing.js";
 import type { Frame } from "../frame/frame.js";
 
-export function depart(reading: Reading, frame: mut<Frame>, exit: Departure): void {
+export function depart(
+    reading: Reading,
+    frame: mut<Frame>,
+    exit: Departure,
+    installation: Installation | null,
+    failure: ExpressionId | null,
+): void {
     const outer = frame.context;
     const pending = exit.pending;
-    enterCleanup(reading, frame, exit);
-    arrive(reading, frame, exit.arrival, pending);
+    enterCleanup(reading, frame, exit, installation);
+    arrive(reading, frame, exit.arrival, pending, failure);
     frame.context = outer;
 }
 
-export function arrive(reading: Reading, frame: mut<Frame>, arrival: Arrival, pending: Pending): void {
+export function arrive(
+    reading: Reading,
+    frame: mut<Frame>,
+    arrival: Arrival,
+    pending: Pending,
+    failure: ExpressionId | null,
+): void {
     const reason = pending.reason;
     const payload = pending.payload;
     if (is<ReturnResult>(reason)) {
@@ -78,8 +91,7 @@ export function arrive(reading: Reading, frame: mut<Frame>, arrival: Arrival, pe
     } else if (is<Raise>(reason)) {
         // Only the current native handler owns the implicit exception.
         // A nested cleanup can reuse the logical payload with another name.
-        const active = frame.failure;
-        const error = active === null && payload !== null ? frame.local(payload) : active;
+        const error = failure === null && payload !== null ? frame.local(payload) : failure;
         if (error === null) {
             throw new Error("Missing pending failure");
         }
@@ -100,7 +112,7 @@ export function arrive(reading: Reading, frame: mut<Frame>, arrival: Arrival, pe
 
 export function follow(reading: Reading, frame: mut<Frame>, edge: Outcome | null): void {
     if (edge !== null && is<Path>(edge)) {
-        depart(reading, frame, edge.transfer);
+        depart(reading, frame, edge.transfer, null, null);
     }
 }
 
@@ -134,21 +146,24 @@ export function leaving(reading: Reading, frame: mut<Frame>, id: StatementRef, v
                 frame.bind(payload, held);
             }
             applyChanges(frame, event.changes);
-            depart(reading, frame, transfer.transfer);
+            depart(reading, frame, transfer.transfer, null, null);
             return true;
         }
     }
     return false;
 }
 
-export function onFailure(reading: Reading, frame: mut<Frame>, departure: Departure): Handler {
+export function onFailure(
+    reading: Reading,
+    frame: mut<Frame>,
+    departure: Departure,
+    installation: Installation | null,
+): Handler {
     const name = frame.link.tree.bindings.add(new Binding("failure"));
-    const old = frame.failure;
-    frame.failure = reference(frame.link.tree, name);
+    const failure = reference(frame.link.tree, name);
     frame.begin();
-    depart(reading, frame, departure);
+    depart(reading, frame, departure, installation, failure);
     const recovery = frame.end();
-    frame.failure = old;
     return new Handler(name, recovery);
 }
 
@@ -187,7 +202,7 @@ export function callResult(
             frame.statement(new Assign(result, actual));
         }
         const call = frame.end();
-        const handler = onFailure(reading, frame, failure.transfer);
+        const handler = onFailure(reading, frame, failure.transfer, null);
         frame.statement(new Protect(call, handler, null));
     } else if (!returns && value !== null) {
         frame.statement(new Evaluate(value, true));
@@ -205,13 +220,14 @@ export function callResult(
     return result;
 }
 
-export function checkAt(reading: Reading, frame: mut<Frame>, point: Point): void {
+export function checkAt(reading: Reading, frame: mut<Frame>, point: Point): ExpressionId | null {
     const event = eventAt(reading.body, point);
     const check: borrow<Fault | BoundCheck | null> = event.check;
     if (check !== null && is<BoundCheck>(check) && is<AlwaysCheck>(check.policy)) {
         if (frame.link.gpu.device !== null) {
-            deviceBound(reading, frame, check, event.site);
-            return;
+            const test = deviceBound(reading, frame, check, event.site);
+            complete(reading, frame, point);
+            return test;
         }
         const index = checkedValue(reading, frame, check.index);
         const length = checkedValue(reading, frame, check.length);
@@ -228,13 +244,14 @@ export function checkAt(reading: Reading, frame: mut<Frame>, point: Point): void
             frame.begin();
             frame.statement(new Evaluate(checkValue, true));
             const body = frame.end();
-            const handler = onFailure(reading, frame, failed.transfer);
+            const handler = onFailure(reading, frame, failed.transfer, null);
             frame.statement(new Protect(body, handler, null));
         } else {
             frame.statement(new Evaluate(checkValue, true));
         }
     }
     complete(reading, frame, point);
+    return null;
 }
 
 export function passThrough(reading: Reading, departure: Departure): boolean {

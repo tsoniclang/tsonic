@@ -341,14 +341,13 @@ def _closechain[E: AnyType](at: Address, loop: E, close: CloseFrame[E]) raises F
 
 
 @always_inline
-def waits(mut head: Head, state: UInt32, turn_required: Bool = False) -> Bool:
+def waits(mut head: Head, state: UInt32) -> Bool:
     """Whether the frame has to wait for its inner one. Then it goes on at this point."""
     # The wait transition installs the inner frame before testing readiness.
     ref inner = headat(head.inner.value())
     if inner.registration or inner.wake:
         abort("a defect of the compiler: a child was attached before takeover")
-    # For a mandatory turn even a ready child must lead back to its parent.
-    if inner.answered and not turn_required:
+    if inner.answered:
         return False
     inner.waiter = addressof(head)
     head.state = state
@@ -452,11 +451,10 @@ struct Task[T: Movable](Movable, not Deinitable else "a defect of the compiler: 
     @always_inline
     def attach[E: AnyType](
         deinit self, mut head: Head, state: UInt32, loop: E, close: CloseFrame[E],
-    ) -> Step:
-        """Transfer the child and register the parent for the next turn."""
+    ) -> Bool:
+        """Transfer the child and suspend only while its answer is pending."""
         head.inner = self^.takeover(loop, close)
-        _ = waits(head, state, True)
-        return stepwaits
+        return waits(head, state)
 
     def refused[E: AnyType](deinit self, loop: E, close: CloseFrame[E], var failure: Failure) -> Self:
         _reject(self.at, loop, close, failure^)

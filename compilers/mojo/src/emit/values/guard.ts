@@ -21,5 +21,5 @@ export function restore(reading: Reading, frame: mut<Frame>, arrival: Arrival, c
     }
     const active = rowAt(context.waiting, count - 1);
     frame.context = count - 1;
-    arrive(reading, frame, arrival, active.pending);
+    arrive(reading, frame, arrival, active.pending, null);
 }

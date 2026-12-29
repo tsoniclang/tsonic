@@ -1,3 +1,4 @@
+import type { PreparedCall } from "../expressions/calls.js";
 import { type Target, Device, type Invocation } from "@program/targets/control/bodies";
 import { type borrow, Error, is, type mut, type uint32 } from "@platform/core";
 import { IdList } from "@base/identity/list";
@@ -32,7 +33,13 @@ function shared(frame: mut<Frame>, target: ExternalId, object: ExpressionId, sit
     return frame.link.tree.expressions.add(new Member(object, name, types));
 }
 
-function native(frame: mut<Frame>, call: Invocation, values: IdList<Expression>, target: ExternalId): ExpressionId {
+function native(
+    frame: mut<Frame>,
+    call: Invocation,
+    values: IdList<Expression>,
+    target: ExternalId,
+    prepared: PreparedCall,
+): ExpressionId {
     const index = frame.link.gpu.device;
     const external = frame.link.program.external(target);
     const effect = external.rules.effects.device;
@@ -43,9 +50,9 @@ function native(frame: mut<Frame>, call: Invocation, values: IdList<Expression>,
     const placed = effect.place;
     const signature = external.signature.inputs;
     const receiver = external.signature.receiver;
-    const origin = frame.site;
+    const origin = prepared.site;
     if (role === "has" || role === "fail") {
-        const literal = frame.deviceLiteral;
+        const literal = prepared.diagnostic;
         if (literal === null) {
             throw new Error("A device operation without its literal");
         }
@@ -84,13 +91,18 @@ function native(frame: mut<Frame>, call: Invocation, values: IdList<Expression>,
     return invoke(frame.link.tree, callee, inputs);
 }
 
-export function deviceCall(frame: mut<Frame>, call: Invocation, values: IdList<Expression>): ExpressionId | null {
+export function deviceCall(
+    frame: mut<Frame>,
+    call: Invocation,
+    values: IdList<Expression>,
+    prepared: PreparedCall,
+): ExpressionId | null {
     const target: borrow<Target> = call.target;
     let placed = false;
     if (is<Id<ExternalKey>>(target)) {
         const external = frame.link.program.external(target);
         if (external.deviceBody === null) {
-            return native(frame, call, values, target);
+            return native(frame, call, values, target, prepared);
         }
         const effect = external.rules.effects.device;
         if (effect === null) {
@@ -98,14 +110,15 @@ export function deviceCall(frame: mut<Frame>, call: Invocation, values: IdList<E
         }
         placed = effect.place;
     }
-    const child = frame.link.gpu.routine(call);
+    const child = call.device;
+    if (child === null) throw new Error("Missing closed device invocation");
     const binding = frame.link.deviceRoutine(child);
     const callee = reference(frame.link.tree, binding);
     let inputs = new IdList<Expression>();
     inputs.append(frame.link.gpu.at());
     const body = frame.link.layout.selected.body(child, new Device());
     for (let i: uint32 = 0; i < rowCount(body.signature.captures); i += 1) {
-        const captured = frame.prepared;
+        const captured = prepared.callee;
         if (captured === null) {
             throw new Error("Missing device closure environment");
         }
@@ -115,7 +128,7 @@ export function deviceCall(frame: mut<Frame>, call: Invocation, values: IdList<E
         inputs.append(values.at(i));
     }
     if (placed) {
-        inputs.append(devicePlace(frame.link, frame.site, ""));
+        inputs.append(devicePlace(frame.link, prepared.site, ""));
     }
     return invoke(frame.link.tree, callee, inputs);
 }

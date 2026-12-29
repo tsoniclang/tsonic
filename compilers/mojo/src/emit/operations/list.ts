@@ -1,3 +1,5 @@
+import { eventAt } from "../frame/events.js";
+import type { SourceSite } from "@program/rows/program";
 import { type borrow, Error, is, type mut, type uint32 } from "@platform/core";
 import type { Call } from "@core/bodies/expressions";
 import type { Use } from "@program/targets/control/events";
@@ -112,7 +114,7 @@ function viewCall(
     for (let position: uint32 = 1; position < values.count(); position += 1) {
         inputs.append(values.at(position));
     }
-    inputs.append(frame.link.place(frame.site));
+    inputs.append(frame.link.place(eventAt(frame.body, call.invoke).site));
     return runtimeCalls(frame.link, name, inputs);
 }
 
@@ -120,7 +122,8 @@ function viewCall(
 export function part(frame: mut<Frame>, call: Call<Use, Invocation>, values: IdList<Expression>): ExpressionId {
     const type = inputType(frame, call, 0);
     if (values.count() > 1 && frame.link.gpu.device !== null) {
-        return devicePart(frame, type, values);
+        const origin = eventAt(frame.body, call.invoke).site;
+        return devicePart(frame, type, values, origin);
     }
     if (values.count() > 1) {
         return viewCall(frame, call, values, values.count() === 2 ? runtimePartfrom : runtimePartof);
@@ -224,7 +227,8 @@ export function machineList(
         return pop(frame, call, values);
     }
     if (action.same(listRemove)) {
-        return plainCall(frame, values, runtimeRemoveat);
+        const origin = eventAt(frame.body, call.invoke).site;
+        return plainCall(frame, values, runtimeRemoveat, origin);
     }
     if (action.same(listAppend) || action.same(listAppendOwned)) {
         return append(frame, call, values, action.same(listAppendOwned));
@@ -240,10 +244,12 @@ export function machineList(
         return endDetached(frame, type, old);
     }
     if (action.same(listReserve)) {
-        return plainCall(frame, values, runtimeReserveadditional);
+        const origin = eventAt(frame.body, call.invoke).site;
+        return plainCall(frame, values, runtimeReserveadditional, origin);
     }
     if (action.same(listPush)) {
-        return plainCall(frame, values, runtimeAppendone);
+        const origin = eventAt(frame.body, call.invoke).site;
+        return plainCall(frame, values, runtimeAppendone, origin);
     }
     if (action.same(listInsert)) {
         const place = values.at(0);
@@ -262,13 +268,18 @@ function inputType(frame: Frame, call: Call<Use, Invocation>, position: uint32):
     const input = rowAt(call.inputs, receiver === null ? position : position - 1);
     return frame.body.expression(input.expression).type;
 }
-export function plainCall(frame: mut<Frame>, values: IdList<Expression>, name: RuntimeName): ExpressionId {
+export function plainCall(
+    frame: mut<Frame>,
+    values: IdList<Expression>,
+    name: RuntimeName,
+    site: SourceSite,
+): ExpressionId {
     let args = new IdList<Expression>();
     for (let i: uint32 = 0; i < values.count(); i += 1) {
         args.append(values.at(i));
     }
     if (name.placed) {
-        args.append(frame.link.place(frame.site));
+        args.append(frame.link.place(site));
     }
     return runtimeCalls(frame.link, name, args);
 }

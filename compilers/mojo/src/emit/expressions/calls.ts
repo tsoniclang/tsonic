@@ -1,3 +1,5 @@
+import { type ImplicitlyCopyable, type borrow, Error, is, type uint32, type mut } from "@platform/core";
+import type { SourceSite } from "@program/rows/program";
 import { whichConstructor } from "../adapters/apply.js";
 import { member, invoke as invokeNative, reference, typeValue, type ExpressionId } from "../frame/expression.js";
 import type { Reading } from "../frame/source.js";
@@ -11,10 +13,8 @@ import {
     type Expression as SelectedExpression,
     type Invocation,
 } from "@program/targets/control/bodies";
-import { type ExpressionKind, Literal, type Call } from "@core/bodies/expressions";
-import { type Suspension, type Activation, Immediate, type Use } from "@program/targets/control/events";
-import { type borrow, Error, is, type uint32, type mut } from "@platform/core";
-import { TextConstant } from "@core/storage/constant";
+import type { Call } from "@core/bodies/expressions";
+import { type Activation, Immediate, type Use } from "@program/targets/control/events";
 import { nativeCallee, foreignCall } from "../adapters/foreign.js";
 import { Id } from "@base/identity/id";
 import type { ExternalKey, InstanceKey, ClosureKey } from "@core/storage/key";
@@ -30,8 +30,21 @@ import type { Frame } from "../frame/frame.js";
 import { IdList } from "@base/identity/list";
 import type { Expression } from "../../tree/expression.js";
 
+export class PreparedCall implements ImplicitlyCopyable {
+    readonly target: ExpressionId;
+    readonly callee: ExpressionId | null;
+    readonly site: SourceSite;
+    readonly diagnostic: string | null;
+    constructor(target: ExpressionId, callee: ExpressionId | null, site: SourceSite, diagnostic: string | null) {
+        this.target = target;
+        this.callee = callee;
+        this.site = site;
+        this.diagnostic = diagnostic;
+    }
+}
+
 export function prepareCall(
-    reading: Reading,
+    callee: ExpressionId | null,
     frame: mut<Frame>,
     expression: SelectedExpression,
     call: Call<Use, Invocation>,
@@ -43,23 +56,6 @@ export function prepareCall(
     if (is<Id<ExternalKey>>(target)) {
         if (is<Device>(invocation.domain)) {
             const external = frame.link.program.external(target);
-            const effect = external.rules.effects.device;
-            const role = effect === null ? "" : (effect.role ?? "");
-            if (role === "has" || role === "fail") {
-                const last: uint32 = rowCount(call.inputs) - 1;
-                const argument = rowAt(call.inputs, last);
-                const child: borrow<ExpressionKind<Use, Invocation, Suspension>> = reading.body.expression(
-                    argument.expression,
-                ).kind;
-                if (!is<Literal>(child)) {
-                    throw new Error("Missing selected device literal");
-                }
-                const literal = frame.link.program.value(child.constant);
-                if (!is<TextConstant>(literal)) {
-                    throw new Error("Device literal must be text");
-                }
-                frame.deviceLiteral = literal.value;
-            }
             const object = external.signature.receiver ? values.at(0) : null;
             return nativeCallee(frame.link, target, object);
         }
@@ -70,7 +66,7 @@ export function prepareCall(
         return reference(frame.link.tree, name);
     }
     if (invocation.device !== null) {
-        const index = frame.link.gpu.routine(invocation);
+        const index = invocation.device;
         const binding = frame.link.deviceRoutine(index);
         return reference(frame.link.tree, binding);
     }
@@ -92,7 +88,6 @@ export function prepareCall(
         return reference(frame.link.tree, binding);
     }
     if (is<Callable>(target)) {
-        const callee = frame.prepared;
         if (callee === null) {
             throw new Error("Missing evaluated callable");
         }
@@ -129,16 +124,16 @@ export function invoke(
     reading: Reading,
     frame: mut<Frame>,
     call: Call<Use, Invocation>,
-    target: ExpressionId,
+    prepared: PreparedCall,
     values: IdList<Expression>,
 ): ExpressionId | null {
     const invocation: borrow<Invocation> = call.target;
     const chosen: borrow<Target> = invocation.target;
     let result: ExpressionId | null = null;
     if (is<MachineTarget>(chosen)) {
-        result = machineCall(frame, call, values, chosen);
+        result = machineCall(frame, call, values, chosen, prepared.site);
     } else if (is<Device>(invocation.domain)) {
-        result = deviceCall(frame, invocation, values);
+        result = deviceCall(frame, invocation, values, prepared);
     } else if (is<Id<ExternalKey>>(chosen)) {
         result = foreignCall(frame.link, frame.loop, chosen, values);
     } else {
@@ -168,7 +163,7 @@ export function invoke(
         if (is<DispatchSlot>(chosen)) {
             result = viewCall(frame, invocation, args, chosen);
         } else {
-            result = invokeNative(frame.link.tree, target, args);
+            result = invokeNative(frame.link.tree, prepared.target, args);
         }
     }
     return callResult(reading, frame, call.invoke, result, invocation.fails);

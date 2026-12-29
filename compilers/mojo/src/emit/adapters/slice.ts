@@ -1,3 +1,5 @@
+import { eventAt } from "../frame/events.js";
+import type { SourceSite } from "@program/rows/program";
 import type { TypeId } from "@types/rows/type-rows";
 import type { Reading } from "../frame/source.js";
 import type { IdList } from "@base/identity/list";
@@ -23,7 +25,12 @@ function keepView(frame: mut<Frame>, value: ExpressionId): ExpressionId {
     return reference(frame.link.tree, binding);
 }
 
-export function devicePart(frame: mut<Frame>, type: TypeId, values: IdList<Expression>): ExpressionId {
+export function devicePart(
+    frame: mut<Frame>,
+    type: TypeId,
+    values: IdList<Expression>,
+    site: SourceSite,
+): ExpressionId {
     const place = values.at(0);
     const start = values.at(1);
     const end = values.count() === 2 ? null : values.at(2);
@@ -31,7 +38,6 @@ export function devicePart(frame: mut<Frame>, type: TypeId, values: IdList<Expre
     const view = keepView(frame, both);
     const count = counted(frame.link, view);
     const check = runtimeCall3(frame.link, runtimePartbounds, start, end === null ? count : end, count);
-    const site = frame.site;
     const range = deviceResult(frame, site, check, 1);
     return runtimeCall2(frame.link, runtimeSafepart, view, range);
 }
@@ -50,7 +56,7 @@ export function deviceSplit(
     const view = keepView(frame, both);
     const count = counted(frame.link, view);
     const check = runtimeCall3(frame.link, runtimePartbounds, at, count, count);
-    const site = frame.site;
+    const site = eventAt(reading.body, node.begin).site;
     const range = deviceResult(frame, site, check, 1);
     const start = member(frame.link.tree, range, "start");
     const low = runtimeCall2(frame.link, runtimeFirstpart, view, start);

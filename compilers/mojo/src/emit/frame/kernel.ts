@@ -2,7 +2,6 @@ import type { Id } from "@base/identity/id";
 import { PairIndex } from "@base/identity/pair-index";
 import { type Uint32Vector, zeros } from "@base/identity/uint32-vector";
 import type { SourceSite, Program } from "@program/rows/program";
-import type { Invocation } from "@program/targets/control/bodies";
 import { Error, type mut, type uint32 } from "@platform/core";
 import { createList, type List, rowAt } from "@platform/list";
 import type { PassingMode, TypeId } from "@types/rows/type-rows";
@@ -79,14 +78,6 @@ export class KernelOutput {
         this.places = new PairIndex();
         this.origins = createList<SourceSite>();
         this.messages = createList<string>();
-    }
-
-    routine(call: Invocation): uint32 {
-        const number = call.device;
-        if (number === null) {
-            throw new Error("Missing closed device invocation");
-        }
-        return number;
     }
 
     at(): Id<Expression> {

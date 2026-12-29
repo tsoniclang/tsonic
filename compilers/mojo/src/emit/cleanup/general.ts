@@ -1,3 +1,4 @@
+import { type Installation, install } from "../statements/stores.js";
 import { passThrough, onFailure } from "../statements/exits.js";
 import type { Departure } from "@program/targets/control/events";
 import {
@@ -15,18 +16,17 @@ import { type borrow, is, Error, type mut } from "@platform/core";
 import { Id } from "@base/identity/id";
 import type { Expression } from "../../tree/expression.js";
 import { If, Protect } from "../../tree/statement.js";
-import { install } from "../statements/stores.js";
 import { guard, applyChanges, writeEnd } from "./ends.js";
 import type { Frame } from "../frame/frame.js";
 
 export function writeGeneral(reading: Reading, frame: mut<Frame>, plan: GeneralRef): void {
     const steps: borrow<List<Step>> = rowAt(reading.cleanup.generals, plan.position).steps;
     if (rowCount(steps) !== 0) {
-        writeStep(reading, frame, new StepRef(plan, 0));
+        writeStep(reading, frame, new StepRef(plan, 0), null);
     }
 }
 
-export function writeStep(reading: Reading, frame: mut<Frame>, at: StepRef): void {
+export function writeStep(reading: Reading, frame: mut<Frame>, at: StepRef, installation: Installation | null): void {
     const steps: borrow<List<Step>> = rowAt(reading.cleanup.generals, at.plan.position).steps;
     const step = rowAt(steps, at.position);
     if (is<Guarded>(step)) {
@@ -37,12 +37,12 @@ export function writeStep(reading: Reading, frame: mut<Frame>, at: StepRef): voi
         const no = step.no;
         frame.begin();
         if (yes !== null) {
-            writeStep(reading, frame, yes);
+            writeStep(reading, frame, yes, installation);
         }
         const passing = frame.end();
         frame.begin();
         if (no !== null) {
-            writeStep(reading, frame, no);
+            writeStep(reading, frame, no, installation);
         }
         const failing = frame.end();
         frame.statement(new If(test, passing, failing));
@@ -59,17 +59,17 @@ export function writeStep(reading: Reading, frame: mut<Frame>, at: StepRef): voi
         if (value === null) {
             throw new Error("Install step without prepared value");
         }
-        install(reading, frame, value);
+        install(reading, frame, value, installation);
     } else {
-        writeEnd(reading, frame, work, step.site);
+        writeEnd(reading, frame, work, step.site, installation);
     }
     if (failure !== null && !passThrough(reading, failure)) {
         const body = frame.end();
-        const handler = onFailure(reading, frame, failure);
+        const handler = onFailure(reading, frame, failure, installation);
         frame.statement(new Protect(body, handler, null));
     }
     const next = step.success;
     if (next !== null) {
-        writeStep(reading, frame, next);
+        writeStep(reading, frame, next, installation);
     }
 }

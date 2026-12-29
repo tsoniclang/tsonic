@@ -1,5 +1,9 @@
+import { type uint32, move, type mut } from "@platform/core";
+import { rowAt, rowCount } from "@platform/list";
+import { plainType } from "../layout/shape.js";
+import { method0 } from "./frame/expression.js";
+import { save } from "./expressions/places.js";
 import type { Program } from "@program/rows/program";
-import { move, type mut, type uint32 } from "@platform/core";
 import { needsFrame } from "../selection/frames.js";
 import { projectCleanup } from "./cleanup/entries.js";
 import { homes, retained } from "./frame/bindings.js";
@@ -31,6 +35,14 @@ export function writeBody(
     frame.begin();
     if (suspended) {
         return writeSuspended(reading, frame, inputs);
+    }
+    for (let i: uint32 = 0; i < rowCount(body.signature.homes); i += 1) {
+        const init = rowAt(body.signature.homes, i);
+        const from = frame.local(init.input);
+        const value = plainType(reading.program, body.binding(init.home).type)
+            ? from
+            : method0(frame.link.tree, from, "copy");
+        save(reading, frame, init.home, value);
     }
     writeStatement(reading, frame, body.root);
     const code = frame.end();

@@ -59,17 +59,17 @@ function block(link: mut<Link>, statement: Statement): Block {
     return link.tree.block(statements);
 }
 
-export function deviceBound(reading: Reading, frame: mut<Frame>, check: BoundCheck, site: SourceSite): void {
+export function deviceBound(reading: Reading, frame: mut<Frame>, check: BoundCheck, site: SourceSite): ExpressionId {
     const index = checkedValue(reading, frame, check.index);
     const length = checkedValue(reading, frame, check.length);
     const comparison = check.inclusive ? operatorLessEqual : operatorLess;
     const valid = binary(frame.link.tree, comparison, index, length);
     const test = frame.temporary(valid, false);
-    frame.valid = test;
     const invalid = unary(frame.link.tree, operatorNot, test);
     const record = noted(frame.link, site, 1, "");
     const failure = block(frame.link, new Evaluate(record, true));
     frame.statement(new If(invalid, failure, null));
+    return test;
 }
 
 // Make an initialized Plain value without invoking the program's constructors.

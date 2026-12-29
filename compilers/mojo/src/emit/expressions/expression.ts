@@ -1,3 +1,10 @@
+import { SelectOnly, CopyValue, Lend, type Suspension, type Use } from "@program/targets/control/events";
+import { deviceLoan, deviceRead, division } from "../adapters/checks.js";
+import { PreparedCall, prepareCall, handoff, invoke } from "./calls.js";
+import { Device, type Target, type Submissions, Forward, type Invocation } from "@program/targets/control/bodies";
+import { Id } from "@base/identity/id";
+import type { ExternalKey, InstanceKey, ClosureKey } from "@core/storage/key";
+import { TextConstant } from "@core/storage/constant";
 import { movedOut } from "../slots/moved.js";
 import type { Reading } from "../frame/source.js";
 import {
@@ -29,19 +36,14 @@ import {
     Start,
     Wait,
 } from "@core/bodies/expressions";
-import { type Submissions, Forward, type Invocation } from "@program/targets/control/bodies";
 import { type borrow, Error, is, move, type uint32, type mut } from "@platform/core";
 import { deviceNumber } from "../adapters/numeric.js";
-import { division } from "../adapters/checks.js";
 import { opDivide, opRemainder, opShiftLeft, opShiftRight, opShiftRightUnsigned } from "@syntax/tokens/operators";
 import { floating, kindArray, kindList, kindVoid } from "@types/domains/domains";
-import { Id } from "@base/identity/id";
 import { IdList } from "@base/identity/list";
 import { BindingRef, type ExpressionRef } from "@core/bodies/structure";
-import type { InstanceKey, ClosureKey } from "@core/storage/key";
 import { NumericDomain } from "@names/declarations/standard";
 import { rowAt, rowCount } from "@platform/list";
-import { CopyValue, Lend, type Suspension, type Use } from "@program/targets/control/events";
 import type { TypeId } from "@types/rows/type-rows";
 import { fieldAt, fieldName } from "../../layout/class.js";
 import { Binding } from "../../tree/binding.js";
@@ -66,14 +68,13 @@ import { single, convert, arithmetic, relation, operands } from "../values/numbe
 import { showPart, join } from "../values/text.js";
 import { test, widen } from "../values/union.js";
 import { view } from "../values/view.js";
-import { prepareCall, handoff, invoke } from "./calls.js";
 import { installField, appendRange, installGroup } from "./construction.js";
 import { observe, save, projectField } from "./places.js";
 import type { Frame } from "../frame/frame.js";
 
 export function writeUse(reading: Reading, frame: mut<Frame>, use: Use): ExpressionId | null {
     const node = reading.body.expression(use.expression);
-    const value = writeExpression(reading, frame, use.expression);
+    const value = writeExpression(reading, frame, use.expression, use);
     if (value === null) {
         return null;
     }
@@ -100,7 +101,12 @@ export function writeUse(reading: Reading, frame: mut<Frame>, use: Use): Express
     return result;
 }
 
-export function writeExpression(reading: Reading, frame: mut<Frame>, id: ExpressionRef): ExpressionId | null {
+export function writeExpression(
+    reading: Reading,
+    frame: mut<Frame>,
+    id: ExpressionRef,
+    use: Use | null,
+): ExpressionId | null {
     const node: borrow<ExpressionKind<Use, Invocation, Suspension>> = reading.body.expression(id).kind;
     if (is<Literal>(node)) {
         return writeLiteral(reading, frame, id, node);
@@ -109,7 +115,7 @@ export function writeExpression(reading: Reading, frame: mut<Frame>, id: Express
         return writeRead(frame, id, node);
     }
     if (is<Projection<Use>>(node)) {
-        return writeProjection(reading, frame, id, node);
+        return writeProjection(reading, frame, id, node, use);
     }
     if (is<TypeTest<Use>>(node)) {
         return writeTypeTest(reading, frame, id, node);
@@ -177,6 +183,7 @@ function writeProjection(
     frame: mut<Frame>,
     id: ExpressionRef,
     node: Projection<Use>,
+    use: Use | null,
 ): ExpressionId | null {
     const base = required(reading, frame, node.base);
     const type = reading.body.expression(node.base.expression).type;
@@ -193,8 +200,13 @@ function writeProjection(
     }
     if (is<Element<Use>>(part)) {
         const selector = required(reading, frame, part.selector);
-        checkAt(reading, frame, part.bounds);
-        return frame.link.tree.expressions.add(new Subscript(base, selector));
+        const checked = checkAt(reading, frame, part.bounds);
+        const element = frame.link.tree.expressions.add(new Subscript(base, selector));
+        if (checked === null) return element;
+        const resultType = reading.body.expression(id).type;
+        if (use !== null && (is<Lend>(use.access) || is<SelectOnly>(use.access)))
+            return deviceLoan(frame, resultType, element, checked, use.mode.mutable());
+        return deviceRead(frame, resultType, element, checked);
     }
     return load(frame.link.tree, base, null);
 }
@@ -252,7 +264,7 @@ function writeNegate(reading: Reading, frame: mut<Frame>, id: ExpressionRef, nod
 
 function compared(reading: Reading, frame: mut<Frame>, use: Use, direct: boolean): ExpressionId {
     if (direct && use.save === null && is<CopyValue>(use.access) && use.place !== null) {
-        const value = writeExpression(reading, frame, use.expression);
+        const value = writeExpression(reading, frame, use.expression, use);
         if (value === null) {
             throw new Error("Missing comparison operand");
         }
@@ -439,6 +451,29 @@ function writeFunctionValue(
     return nativeCallee(frame.link, target, null);
 }
 
+function deviceText(reading: Reading, call: Call<Use, Invocation>): string | null {
+    const target: borrow<Target> = call.target.target;
+    if (!is<Device>(call.target.domain) || !is<Id<ExternalKey>>(target)) return null;
+    const external = reading.program.external(target);
+    const effect = external.rules.effects.device;
+    const role = effect === null ? "" : (effect.role ?? "");
+    if (role === "has" || role === "fail") {
+        const last: uint32 = rowCount(call.inputs) - 1;
+        const argument = rowAt(call.inputs, last);
+        const child: borrow<ExpressionKind<Use, Invocation, Suspension>> = reading.body.expression(
+            argument.expression,
+        ).kind;
+        if (!is<Literal>(child)) {
+            throw new Error("Missing selected device literal");
+        }
+        const literal = reading.program.value(child.constant);
+        if (!is<TextConstant>(literal)) {
+            throw new Error("Device literal must be text");
+        }
+        return literal.value;
+    }
+    return null;
+}
 function writeCall(
     reading: Reading,
     frame: mut<Frame>,
@@ -456,12 +491,10 @@ function writeCall(
     for (let i: uint32 = 0; i < rowCount(node.inputs); i += 1) {
         args.append(required(reading, frame, rowAt(node.inputs, i)));
     }
-    frame.site = expr.site;
-    frame.prepared = callable;
-    const target = prepareCall(reading, frame, expr, node, args);
+    const target = prepareCall(callable, frame, expr, node, args);
+    const prepared = new PreparedCall(target, callable, expr.site, deviceText(reading, node));
     handoff(reading, frame, node, args);
-    const value = invoke(reading, frame, node, target, args);
-    frame.prepared = null;
+    const value = invoke(reading, frame, node, prepared, args);
     if (value !== null && node.target.retainsTask) {
         return retained(frame, node.target, expr.type, value);
     }
