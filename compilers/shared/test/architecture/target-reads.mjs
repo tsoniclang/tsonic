@@ -304,7 +304,7 @@ const fields = new Map([
     ["Failures", words("body value requirement")],
     ["LoanFlow", words("crossings")],
     ["Assembly", words("program")],
-    ["Selection", words("facts body")],
+    ["Selection", words("facts body environment")],
     ["Emission", words("handle check")],
     ["Signal", words("outcome replacing")],
     ["Disposition", words("")],

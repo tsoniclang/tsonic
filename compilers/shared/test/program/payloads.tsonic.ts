@@ -13,6 +13,7 @@ import {
     Read,
     TypeTest,
 } from "../../src/core/bodies/expressions.js";
+import type { ClosureKey } from "../../src/core/storage/key.js";
 import { TextConstant } from "../../src/core/storage/constant.js";
 import type { Invocation } from "../../src/program/targets/control/bodies.js";
 import type { Location, Use } from "../../src/program/targets/control/events.js";
@@ -22,7 +23,7 @@ import type { Target } from "../../src/core/operations/call.js";
 import { Await, Leave, ReturnExit, Yield } from "../../src/core/operations/control.js";
 import type { OperationRow } from "../../src/core/operations/operation.js";
 import type { Body } from "../../src/core/bodies/body.js";
-import { type borrow, is, move, type mut, type uint32 } from "../../src/platform/core.js";
+import { type borrow, Error, is, move, type mut, type uint32 } from "../../src/platform/core.js";
 import { appendRow, createList, rowAt, rowCount } from "../../src/platform/list.js";
 import { appendText, createText, finishText } from "../../src/platform/unicode.js";
 import type { Entry } from "../../src/program/rows/boundary.js";
@@ -154,6 +155,29 @@ export function requirements(program: Program, name: string): string {
     return "missing";
 }
 
+export function environmentWidth(assembly: mut<Assembly>, index: uint32): uint32 {
+    let choices = createList<Choice>();
+    appendRow<Choice>(choices, new ById(new Id<Entry>(0)));
+    const selected = publish(assembly, choices);
+    if (is<SelectionIssue>(selected)) {
+        throw new Error(selected.reason);
+    }
+    const id = new Id<ClosureKey>(index);
+    const code: borrow<Body> = assembly.program.closure(id).code.body;
+    const fields = selected.environment(id);
+    if (rowCount(fields) !== code.captures.count || rowCount(selected.environment(id)) !== rowCount(fields)) {
+        throw new Error("Inconsistent closure environment width");
+    }
+    for (let j: uint32 = 0; j < code.captures.count; j += 1) {
+        const slot = code.slot(code.at(code.captures, j));
+        const input = rowAt(fields, j);
+        if (!input.type.same(slot.type) || !input.content.same(slot.content)) {
+            throw new Error("Incorrect closure input type or mode");
+        }
+    }
+    return rowCount(fields);
+}
+
 export function kernels(assembly: mut<Assembly>): string {
     let choices = createList<Choice>();
     appendRow<Choice>(choices, new ById(new Id<Entry>(0)));
@@ -206,8 +230,8 @@ export function kernels(assembly: mut<Assembly>): string {
                 if (closure === null) {
                     return "missing closure";
                 }
-                const captured = assembly.program.closure(closure);
-                if (captured.code.body.captures.count !== rowCount(environment.fields)) {
+                const signature = selected.environment(closure);
+                if (rowCount(signature) !== rowCount(environment.fields)) {
                     return "wrong field count";
                 }
                 const invocation = supplier.invocation;
@@ -221,11 +245,20 @@ export function kernels(assembly: mut<Assembly>): string {
                     appendText(trace, "capture ");
                 }
                 for (let k: uint32 = 0; k < rowCount(environment.fields); k += 1) {
-                    const nested = rowAt(environment.fields, k).layout;
+                    const part = rowAt(environment.fields, k);
+                    const input = rowAt(signature, k);
+                    if (!part.type.same(input.type) || !part.mode.same(input.content)) {
+                        return "mismatched field";
+                    }
+                    const nested = part.layout;
                     if (nested === null) {
                         appendText(trace, "field ");
                     } else {
                         const inner = rowAt(facts.kernels.environments, nested);
+                        const child = inner.closure;
+                        if (child !== null && rowCount(selected.environment(child)) !== rowCount(inner.fields)) {
+                            return "wrong nested environment";
+                        }
                         appendText(trace, rowCount(inner.fields) === 0 ? "empty " : "nested ");
                     }
                 }
