@@ -141,6 +141,8 @@ Create one emission record with `body.emission()` at entry to writeBody. Move it
 
 Use the shared Signal constants and Signal.outcome(row). Signal.replacing() selects the separate replacement entry. For an event with multiple rows outside a finalizer use the checked context of the root sequence entry. Never synthesize a Context. Return the disposition from perform to the dispatcher so the index or group is recorded only after its operation. The signal dispatcher records the selected row index or actual native group at the operation that consumes a signal. Use writtenSignal for explicit work, nativeSignal for a native transition, impossibleSignal only for Impossible. A null alternative has no obligation. Never discharge an outcome while inspecting, grouping or planning. The node writer accounts for native fallthrough only after emitting the corresponding syntax. A path with remaining work must reach its own operation. The branch, exit, close, failure and replacement handlers remain independent. A direct store or operation records the replacement when it is installed natively. A protected clear records replacement at the installation block even when there is no direct failed signal. A native exception handles failure alone. Never use a successful read of one signal to account for another.
 
+Only reachable events have obligations. At an ordinary await and an asynchronous iteration request the promise continues to settlement under native JavaScript. Account for the close at this suspension as native. At a yield the generator close instead runs the selected close path. When an update can fail, finish both operands before entering the protected arithmetic so an operand exception cannot take the operation’s departure. For Split.begin record an impossible failure at the omitted check.
+
 Use the shared omission test on the clearing call, and execute its source in the JavaScript case gate to check the actual release order. The omitted replacement must leave an outstanding obligation even after reading all signals. An initial scope opening has no acquisition point. Only a later acquisition compares the supplied point with the ordered start.
 
 
@@ -240,8 +242,8 @@ The layer order for types, selection, emission, the native tree, printer and pro
 | values | frame |
 | cleanup | frame, values |
 | adapters | frame, values, cleanup |
-| suspension | frame, values, cleanup |
-| expressions | frame, values, adapters, cleanup, suspension |
+| suspension | frame, cleanup |
+| expressions | frame, values, cleanup, suspension |
 | statements | frame, values, expressions, cleanup, suspension |
 | emit root | frame, values, adapters, statements, cleanup, suspension |
 
