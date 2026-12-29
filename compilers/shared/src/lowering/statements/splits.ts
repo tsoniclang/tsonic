@@ -1,6 +1,6 @@
 import { kindNever } from "../../types/domains/domains.js";
 import { Leave } from "../../core/bodies/structure.js";
-import { Split as SplitStatement } from "../../core/bodies/statements.js";
+import { SplitBindings, Split as SplitStatement } from "../../core/bodies/statements.js";
 import type { Child } from "../../core/bodies/links.js";
 import { Activate as ActivatePhase } from "../../core/bodies/structure.js";
 import { Id } from "../../base/identity/id.js";
@@ -140,5 +140,8 @@ export function split(frame: mut<Frame>, rows: TypedRows, node: NodeId, action: 
     const at = frame.occurrences.child(begin);
     frame.endExpression(origin);
     const end = frame.builder.point(new Leave());
-    frame.occurrences.endStatement(frame.builder, new SplitStatement<Child>(source, at, left, right, mode, begin, end));
+    frame.occurrences.endStatement(
+        frame.builder,
+        new SplitStatement<Child>(source, at, new SplitBindings(left, right, mode), begin, end),
+    );
 }

@@ -3,6 +3,7 @@ import type { borrow } from "../platform/core.js";
 import { Id } from "../base/identity/id.js";
 import type { BodyRows } from "../core/bodies/body.js";
 import {
+    CallPoints,
     AppendRange,
     ArmValue,
     Call,
@@ -132,8 +133,7 @@ function invocation(
             optional(ids, value.callee),
             optional(ids, value.receiver),
             uses(ids, value.inputs),
-            ids.point(value.handoff),
-            ids.point(value.invoke),
+            new CallPoints(ids.point(value.handoff), ids.point(value.invoke)),
         );
     }
     if (is<Write>(op)) {

@@ -10,7 +10,7 @@ import { AnalysisLimits, EvaluationLimits, ProjectLimits, SourceLimits } from ".
 import { Descriptions } from "../../../src/types/rows/described.js";
 import { Reports } from "../../../src/diagnostics/reports.js";
 import { addModule, addRoot, createProject, limitAnalysis, limitEvaluation, limitSource } from "../../../src/index.js";
-import { arrowsOf, lower } from "../../../src/lowering/statements/lower.js";
+import { LoweringInputs, arrowsOf, lower } from "../../../src/lowering/statements/lower.js";
 import { Closure } from "../../../src/names/bindings/closure.js";
 import { Bindings, bindProject } from "../../../src/names/resolution/scopes.js";
 import { Error, is, move, type borrow, type mut, type owned, type uint32 } from "../../../src/platform/core.js";
@@ -53,7 +53,8 @@ function verified(context: mut<Context>, body: TypedBody, demand: mut<Demand>, r
     let constants = new Arena<Constant>();
     const arrows = arrowsOf(body.rows, 0);
     let stamps = new BodyStamps();
-    let bodies = lower(stamps, body, arrows, new ResolvedTargets(context.headers, demand), constants, reports);
+    const targets = new ResolvedTargets(context.headers, demand);
+    let bodies = lower(stamps, body, new LoweringInputs(arrows, targets), constants, reports);
     if (bodies === null) {
         throw new Error("Stopped lowering a function");
     }

@@ -68,7 +68,13 @@ export class Fill implements ImplicitlyCopyable {
         design();
     }
 
+    /** [lld] True only for the first installation of the leading elements. */
+    initial(): boolean {
+        design();
+    }
+
     /** [lld]
+     * Require an evaluated operand and return the actual list receiver.
      * Append a variable spread once as AppendRange, retaining its remaining
      * individual element count and the exact install point. Record whole for
      * an unchanged list input, independently of its access and any permission
@@ -79,7 +85,7 @@ export class Fill implements ImplicitlyCopyable {
         rows: TypedRows,
         values: mut<List<Taken | null>>,
         parts: mut<List<ConstructionPart<Child>>>,
-    ): Taken | null {
+    ): SlotId {
         design();
     }
 }

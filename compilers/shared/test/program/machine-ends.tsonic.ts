@@ -8,7 +8,7 @@ import {
     type StatementRef,
 } from "../../src/core/bodies/structure.js";
 import { Child } from "../../src/core/bodies/links.js";
-import { Call as Invocation } from "../../src/core/bodies/expressions.js";
+import { CallPoints, Call as Invocation } from "../../src/core/bodies/expressions.js";
 import { Evaluate, Sequence } from "../../src/core/bodies/statements.js";
 import { Id } from "../../src/base/identity/id.js";
 import { IdList } from "../../src/base/identity/list.js";
@@ -90,7 +90,7 @@ function operation(
     builder.append(ops, here, new Call(null, target, new Run<Taken, BodyPool>(0, 0)), invoke);
     builder.endExpression(
         expression,
-        new Invocation<Child, Target>(target, null, null, createList<Child>(), handoff, invoke),
+        new Invocation<Child, Target>(target, null, null, createList<Child>(), new CallPoints(handoff, invoke)),
     );
     const child = new Child(expression, ownedPassing, builder.point(new Complete()), null);
     builder.endStatement(use, new Evaluate<Child>(child));
