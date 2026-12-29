@@ -1,3 +1,8 @@
+import { Complete } from "../../core/bodies/structure.js";
+import { Destructure, Part } from "../../core/bodies/statements.js";
+import type { Child } from "../../core/bodies/links.js";
+import { appendRow, createList } from "../../platform/list.js";
+import { Acquire as AcquirePhase, Check as CheckPhase } from "../../core/bodies/structure.js";
 import { Id } from "../../base/identity/id.js";
 import { IdList } from "../../base/identity/list.js";
 import { below, Bound } from "../../core/operations/compute.js";
@@ -5,7 +10,7 @@ import { Origin, patternOrigin, roleWritten } from "../../core/storage/origin.js
 import { NamedElement, OtherElements, Unpack, UnpackList } from "../../core/operations/parts.js";
 import type { Taken } from "../../core/storage/place.js";
 import { Slot, type SlotId } from "../../core/storage/slot.js";
-import { is, type mut, type uint32 } from "../../platform/core.js";
+import { is, move, type mut, type uint32 } from "../../platform/core.js";
 import type { NodeId } from "../../syntax/nodes/node.js";
 import { ownedPassing } from "../../types/rows/type-rows.js";
 import type { TypedRows } from "../../typing/rows/body.js";
@@ -84,16 +89,53 @@ export function unpack(frame: mut<Frame>, rows: TypedRows, node: NodeId, action:
     if (frame.stopped()) {
         return;
     }
+    const take = frame.builder.point(new AcquirePhase());
+    const input = frame.occurrences.child(take);
+    let parts = createList<Part<Child>>();
+    if (is<Unpacking>(action)) {
+        for (let i: uint32 = 0; i < action.count; i += 1) {
+            const slot = frame.slot(new Id<Local>(action.first + i));
+            const acquire = frame.builder.point(new AcquirePhase());
+            appendRow(parts, new Part<Child>(i, null, frame.builder.binding(slot), false, acquire));
+        }
+    } else {
+        const names = action.parts;
+        let next = action.first;
+        if (action.counted) {
+            next += 1;
+        }
+        let at: uint32 = 0;
+        for (let i: uint32 = 0; i < names.width; i += 1) {
+            const exists = at < names.count && rows.positions.at(names.first + at) === i;
+            const binding = exists ? frame.builder.binding(frame.slot(new Id<Local>(next))) : null;
+            const acquire = frame.builder.point(new AcquirePhase());
+            appendRow(parts, new Part<Child>(i, null, binding, false, acquire));
+            if (exists) {
+                at += 1;
+                next += 1;
+            }
+        }
+        if (names.skips) {
+            next += 1;
+        }
+        if (names.rest) {
+            const slot = frame.slot(new Id<Local>(next));
+            const acquire = frame.builder.point(new AcquirePhase());
+            appendRow(parts, new Part<Child>(null, null, frame.builder.binding(slot), true, acquire));
+        }
+    }
     if (source !== null) {
         if (is<Unpacking>(action)) {
             const operation = record(frame, action, source);
-            frame.emit(origin, operation);
+            frame.emitAt(origin, operation, take);
         } else {
             const operation = list(frame, rows, action, source);
-            frame.emit(origin, operation);
+            frame.emitAt(origin, operation, take);
         }
     }
+    const complete = frame.builder.point(new Complete());
     frame.endExpression(origin);
+    frame.occurrences.endStatement(frame.builder, new Destructure<Child>(input, move(parts), complete));
 }
 
 export function expect(frame: mut<Frame>, node: NodeId, action: Expecting): void {
@@ -102,5 +144,5 @@ export function expect(frame: mut<Frame>, node: NodeId, action: Expecting): void
     const limit = action.limit;
     const size: Taken = is<Id<Local>>(limit) ? frame.slot(limit) : extentOf(frame, limit);
     const count = operand(frame, size);
-    frame.emit(patternOrigin(node, action.source), new Bound(index, count, below, true, false));
+    frame.emit(patternOrigin(node, action.source), new Bound(index, count, below, true, false), new CheckPhase());
 }

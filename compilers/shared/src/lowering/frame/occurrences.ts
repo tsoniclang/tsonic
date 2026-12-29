@@ -1,6 +1,6 @@
 import type { Builder } from "../../core/bodies/builder.js";
 import type { ExpressionKind } from "../../core/bodies/expressions.js";
-import { Child, type OpenScalar, Pause } from "../../core/bodies/links.js";
+import { Child, type OpenQuotation, type OpenScalar, Pause } from "../../core/bodies/links.js";
 import type { StatementKind } from "../../core/bodies/statements.js";
 import {
     Close,
@@ -132,7 +132,7 @@ export class Occurrences {
     endExpression(
         this: mut<Occurrences>,
         builder: mut<Builder>,
-        kind: owned<ExpressionKind<Child, Target, Pause> | OpenScalar>,
+        kind: owned<ExpressionKind<Child, Target, Pause> | OpenScalar | OpenQuotation>,
         mode: PassingMode,
         decision: Point | null,
     ): void {

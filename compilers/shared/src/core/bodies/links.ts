@@ -1,6 +1,7 @@
 import { move } from "../../platform/core.js";
 import type { ImplicitlyCopyable, owned, uint32 } from "../../platform/core.js";
 import { rowAt, type List } from "../../platform/list.js";
+import type { QuotationId } from "../../types/formation/quotations.js";
 import type { OpenOperation } from "../../types/builtins/open-numbers.js";
 import type { Target } from "../operations/call.js";
 import type { OperationId } from "../operations/operation.js";
@@ -70,12 +71,23 @@ export class OpenScalar {
     }
 }
 
+export class OpenQuotation implements ImplicitlyCopyable {
+    readonly quotation: QuotationId;
+    constructor(quotation: QuotationId) {
+        this.quotation = quotation;
+    }
+}
+
 export class ExpressionRow {
     readonly site: Site;
     readonly type: TypeId;
-    readonly kind: ExpressionKind<Child, Target, Pause> | OpenScalar;
+    readonly kind: ExpressionKind<Child, Target, Pause> | OpenScalar | OpenQuotation;
 
-    constructor(site: owned<Site>, type: TypeId, kind: owned<ExpressionKind<Child, Target, Pause> | OpenScalar>) {
+    constructor(
+        site: owned<Site>,
+        type: TypeId,
+        kind: owned<ExpressionKind<Child, Target, Pause> | OpenScalar | OpenQuotation>,
+    ) {
         this.site = move(site);
         this.type = type;
         this.kind = move(kind);

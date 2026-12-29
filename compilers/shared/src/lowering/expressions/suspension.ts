@@ -1,3 +1,8 @@
+import {
+    Observe as ObservePhase,
+    Request as RequestPhase,
+    Suspend as SuspendPhase,
+} from "../../core/bodies/structure.js";
 import { Await, Start, Yield } from "../../core/operations/control.js";
 import { Origin, roleImplicitCopy, roleSuspension, roleWritten } from "../../core/storage/origin.js";
 import type { Taken } from "../../core/storage/place.js";
@@ -18,7 +23,7 @@ import { resultOfExpression } from "../values/values.js";
 // A generator owns its inputs and waits until somebody asks for the first value.
 export function start(frame: mut<Frame>, generator: NodeId | null): void {
     if (generator !== null) {
-        frame.emit(new Origin(generator, roleSuspension), new Start());
+        frame.emit(new Origin(generator, roleSuspension), new Start(), new RequestPhase());
     }
 }
 
@@ -30,10 +35,10 @@ export function own(frame: mut<Frame>, locals: Locals): void {
         const input = locals.at(id);
         const name = slotName(input, roleWritten);
         const scope = frame.scope();
-        const slot = frame.builder.local(input.type, ownedPassing, name, scope, false);
+        const slot = frame.builder.local(input.type, ownedPassing, name, scope, false, frame.occurrences.enclosing());
         const lent = frame.slot(id);
         const place = through(frame, lent);
-        frame.emit(new Origin(input.site, roleImplicitCopy), new Copy(slot, place));
+        frame.emit(new Origin(input.site, roleImplicitCopy), new Copy(slot, place), new ObservePhase());
         frame.replace(id, slot);
     }
 }
@@ -43,7 +48,7 @@ export function wait(frame: mut<Frame>, row: TypedExpression, task: Taken | null
         return null;
     }
     const result = resultOfExpression(frame, row.type, ownedPassing);
-    frame.emit(new Origin(row.node, roleWritten), new Await(result, task));
+    frame.emit(new Origin(row.node, roleWritten), new Await(result, task), new SuspendPhase());
     return result;
 }
 
@@ -51,6 +56,6 @@ export function give(frame: mut<Frame>, rows: TypedRows, node: NodeId, action: Y
     const source = rows.expressions.at(action.value);
     const value = widen(frame, source, source.type, action.element, given);
     if (value !== null) {
-        frame.emit(new Origin(node, roleWritten), new Yield(value));
+        frame.emit(new Origin(node, roleWritten), new Yield(value), new SuspendPhase());
     }
 }
