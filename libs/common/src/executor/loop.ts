@@ -4,9 +4,9 @@ import { Mutex } from "../mutex";
 import { damaged } from "../host-failure";
 import { slot } from "../threads/slot";
 import { executor } from "platform:loop";
-import { arm, drive, changed, poll, timeNow } from "./drive";
+import { Wake, drive, changed, poll, timeNow } from "./drive";
 import { offer } from "../events/program";
-import { Port, type Posted } from "./posts";
+import { Port, PostQueue, type Posted } from "./posts";
 import { suspend } from "../tasks/subscription";
 import { Turns, Job, Frame, Subscription, Question, Action, Poll, Deliver } from "./turns";
 
@@ -19,7 +19,7 @@ export class Loop {
     readonly state: Mutex<Turns>;
 
     constructor() {
-        this.port = new Port(arm());
+        this.port = new Port(Wake.arm(), new PostQueue());
         this.state = new Mutex<Turns>(new Turns());
     }
 
