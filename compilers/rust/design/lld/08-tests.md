@@ -9,8 +9,10 @@ Use the compiler API and a real native executable for each case. An omitted main
 
 Exercise the shared applications through `tests/programs/applications/run.mjs`.
 The Rust test places the binding facts before the unchanged console declaration.
-The bound function in `print.rs` writes one line to locked stdout and propagates
-I/O failures. The native reader supplies the function shape and the Rust link.
+The test function in `print.rs` writes one line to locked stdout. A write
+failure makes the test process exit unsuccessfully. No exception escapes
+into a cleanup hook. The fixture supplies the function shape and Rust link
+through the compiler API.
 No spelling in the writer selects this operation. Compile the resulting crate
 and compare exit status, stdout and stderr to the shared expectations.
 
