@@ -437,7 +437,7 @@ A managed link cuts inline recursion. CLR loading also follows the
 arguments of generic value fields. For `Rows { items: Value[] }` with
 `Value = Leaf | Rows`, the array inside ListBlock ends the size walk,
 but its closed type still needs Value. Use the shared non-null
-`selected.contents.group` of the product and its directly owned container.
+`selection.facts.contents.group` of the product and its directly owned container.
 If they match, store the product fields behind a managed reference.
 No element contributes to the container's inline size. Scalar alternatives
 stay inline. Budget 256 inline places per

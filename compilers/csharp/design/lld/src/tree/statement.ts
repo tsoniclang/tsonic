@@ -150,6 +150,14 @@ export class Yield {
     }
 }
 
+/** [lld] Declare the separately written routine in its enclosing block. Do not print a second module-level copy. */
+export class LocalFunction {
+    readonly method: uint32;
+    constructor(method: uint32) {
+        design();
+    }
+}
+
 export class BlockStatement {
     readonly block: uint32;
     constructor(block: uint32) {
@@ -174,4 +182,5 @@ export type Statement =
     | Label
     | Goto
     | Yield
+    | LocalFunction
     | BlockStatement;

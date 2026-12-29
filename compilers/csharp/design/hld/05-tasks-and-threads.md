@@ -29,7 +29,9 @@ byref for a result until its wait has returned.
 
 ## 2. The frame
 
-The compiler's `Frame` is a temporary writer object. It is never a reason
+`suspension/resume.execution` records `Direct`, `ReadyTask`, `AsyncTask`,
+`IteratorBody` or `GatedBody` on the routine. The compiler's `Frame`
+is a temporary writer object. It is never a reason
 to allocate a runtime frame. Use the first applicable row of this closed
 list for each `SelectedBody.form`.
 
@@ -97,7 +99,7 @@ outcome when called as a task.
   operation's error path. Forget the child's registration on either exit.
   Never block the dispatcher on a task that needs the dispatcher.
 
-Use FrameDelivery for a parked operation. Consume exactly one registration and apply that start's changes once.
+Consume exactly one registration per pause. Apply the selected changes once.
 Read the waiting child's `Suspension`. Follow `ready` for immediate
 delivery and `pending` for the actual pause. Match the supplied case by
 context and consume one of its `deliveries` at `resume`. A value uses the

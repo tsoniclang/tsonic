@@ -3,7 +3,7 @@ import type { Frame } from "../frame/frame.js";
 import type { Source } from "../frame/source.js";
 import type { Location, Use, BoundCheck } from "@program/targets/control/events";
 
-/** [lld] Form a local or retained CLR location from the saved selectors and the original backing. SelectOnly never reads the occupant. */
+/** [lld] Choose the original local or backing, then call projection once per component of the saved path. SelectOnly never reads the occupant. */
 export function selectPlace(frame: mut<Frame>, source: Source, place: Location, root: uint32): uint32 {
     design();
 }

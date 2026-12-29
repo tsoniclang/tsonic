@@ -249,7 +249,7 @@ evidence or an unmatched return must stop before body publication.
 These are compiler defects. No C# file may be produced for the bad body.
 The writer consumes the published result without a second validator.
 Test malformed steps, retained typing-only forms in unreachable blocks,
-impossible arrivals, missing Empty and a wrong FailedEnd suffix upstream.
+impossible arrivals, missing empty-sequence events and a wrong failed-end suffix upstream.
 For `if(c)break;else continue` change only the consumer's destination.
 Keep both work lists empty. The control test must fail.
 
@@ -314,7 +314,7 @@ methods keep their native forms. Keep reporting the ratio and reason.
 | optional | 1.20 | Test the checked arm tag and move the selected payload into the join slot. The reference tests the CLR nullable presence bit. |
 | caught | 1.50 | A thrown fault keeps its immutable message and site. Reading the message creates no release duty. |
 | floatText | 1.50 | Apply the language exponent rules to the shortest digits. Write and release an owned text. The reference uses the CLR round-trip string. |
-| items | 1.40 | Each Advance takes the cursor and commits it only after Current succeeds. A failed request consumes it. The reference has a fixed enumerator for the loop. |
+| items | 1.40 | Each request takes the cursor and commits it only after Current succeeds. A failed request consumes it. The reference has a fixed enumerator for the loop. |
 | stored | 1.20 | The sequence held in a record carries a movable handle. Resolve its reader on each request and consume it if MoveNext or Current fails. The CLR control keeps one enumerator in a local. |
 | passed, repeated | 1.25 | Resolve the movable parameter or each fresh cursor on every request. Restore the owner only after Current and keep the first cursor live for a possible early break. The CLR control retains a fixed enumerator per loop. |
 
@@ -337,13 +337,14 @@ Suspend in nested rounds. Dispose with the current item used only in a
 finalizer. Check current versus next, pending versus restored producer,
 a failed request without another close, a failed item end and a later
 failed close. The last failure wins. Require separate observable Indexed
-calls. Reject wrong indices, early takes and either incorrect `canGive`.
+calls. Reject wrong indices, early takes and a wrong or omitted `Event.giveTo`.
 Cover a protected wait, a finished read, a rebind and a saved copy.
 On rebind keep the snapshot. With permission and shared storage require
 one private copy at Replace. Reject missing evidence even on dead rows.
 
-Race item claim against Yield.closed. Only IfReady may test occupancy.
-Inject an error into the first outstanding RunEnd and check FailedEnd
+Race item claim against the closed outcome at an offer. Check that only
+the supplied held offer is ended. Fail the outstanding end and check its
+residual departure
 with closing still active. Repeat before first request with input duties,
 and after arrival before take. Verify Exhausted for the open requester.
 Test Storage, NoEnd and Cleanup independently of explicit copy permission.
@@ -355,7 +356,7 @@ Reject unexpected observable differences.
 
 Double iterations for `s=s+(p?part():".")` and `xs=[...xs,f()]` on
 locals, fields and indexed places. Cover formatting, independent calls,
-Widen and choices. Require linear copying only for `canGive`. Count bytes,
+Widen and choices. Require linear copying on the matching `Event.giveTo` grant. Count bytes,
 elements, relocations and each owner's ends separately from operand work.
 Fail the suffix before Replace and a temporary end after Replace. Check
 old then installed value in catch, exact end order and one release per
@@ -474,7 +475,7 @@ to the owner. Keep every existing budget. No result selects a fallback.
 Check [names and placement](01a-managed-forms.md), [values](02-values.md),
 [numbers](02a-numbers.md), [loans](03-loans-and-releases.md#reference-forms),
 [departures](03a-departures.md), [calls and control](04-functions.md),
-[frames](05-tasks-and-threads.md#requests-outcomes-and-frame-cases),
+[frames](05-tasks-and-threads.md#2-the-frame),
 [external calls](06-bindings.md#native-effects-in-emitted-source),
 [devices](09-kernels.md), [access](10-target-access.md) and
 [machine instructions](11-machine.md). Pair each permitted simplification

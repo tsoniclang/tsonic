@@ -119,11 +119,13 @@ method and owner, including the resolved instance receiver.
 
 ### Forwarded jobs
 
-For selected code with a bounded worker, use one shared Suppliers table.
-At each reached Receiver call, resolve the actual input in its caller's
-body. Resolve a named function by its instance and a closure build in
-the supplier's own body. An incomplete set cannot establish the worker
-boundary. Report CSHARP_LINK at the call before emission.
+Use `Invocation.suppliers` in `Call.inputs` order, excluding the
+separate receiver. An empty set excludes arrivals. Null is unresolved
+and cannot justify a bounded worker specialization. A required boundary
+without a resolved contract fails linkage at its call. Each supplied
+`invocation` selects the exact body in that domain. Keep `callExecutor`
+and `endExecutor` separate. Do not follow assignments, captures or
+returned closures to find worker targets.
 
 Include every supplied target in the dispatch for the checked input
 type. Exclude its closure from stack-only specialization, including

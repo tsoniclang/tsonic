@@ -2,7 +2,6 @@ import { design } from "../../design.js";
 import type { TypeId } from "@types/rows/type-rows";
 import type { Program } from "@program/rows/program";
 import type { Selection } from "@program/targets/control/select";
-import type { Outside } from "@program/types/outside";
 import type { CallSignature } from "@core/storage/signature";
 
 export function descriptorConversion(program: Program, from: TypeId, to: TypeId): boolean {
@@ -12,7 +11,6 @@ export function descriptorConversion(program: Program, from: TypeId, to: TypeId)
 /** [lld] CLR dispatch tables from selected targets, callback suppliers and result dispatch families. */
 export class Alternatives {
     readonly selected: borrow<Selection, selected>;
-    readonly outside: borrow<Outside, selected>;
     consuming: Set<uint32>;
     functions: Map<uint32, Set<uint32>>;
     suppliers: Map<uint32, Set<uint32>>;
@@ -22,6 +20,7 @@ export class Alternatives {
         design();
     }
 
+    /** [lld] Register a concrete selected supplier once. No traversal of callee code or assignments. */
     add(this: mut<Alternatives>, type: uint32, id: uint32): void {
         design();
     }

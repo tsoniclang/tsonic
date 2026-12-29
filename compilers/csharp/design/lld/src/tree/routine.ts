@@ -15,6 +15,42 @@ export class Block {
     }
 }
 
+/** [lld] Synchronous method or constructor with no control state after return. */
+export class Direct implements ImplicitlyCopyable {}
+
+/** [lld] A completed task retains its owned outcome without storing a continuation. */
+export class ReadyTask implements ImplicitlyCopyable {}
+
+/** [lld] A C# async method. Only externally addressable homes need explicit fields beyond CLR continuation storage. */
+export class AsyncTask {
+    readonly fields: uint32[];
+    constructor(fields: owned<uint32[]>) {
+        design();
+    }
+}
+
+/** [lld] Native yield return. The request API can be asynchronous even when the underlying iteration never awaits. */
+export class IteratorBody implements ImplicitlyCopyable {
+    readonly asyncRequest: boolean;
+    readonly asyncIterator: boolean;
+    readonly unopened: uint32 | null;
+    constructor(asyncRequest: boolean, asyncIterator: boolean, unopened: uint32 | null) {
+        design();
+    }
+}
+
+/** [lld] Use the runtime request and offer gates when ordinary CLR disposal or yield cannot implement the required close. */
+export class GatedBody {
+    readonly asyncRequest: boolean;
+    readonly unopened: uint32;
+    readonly fields: uint32[];
+    constructor(asyncRequest: boolean, unopened: uint32, fields: owned<uint32[]>) {
+        design();
+    }
+}
+
+export type Execution = Direct | ReadyTask | AsyncTask | IteratorBody | GatedBody;
+
 /** [lld] A finished member with C# expressions, blocks and variables. Native suspension storage is separate from the writer's temporary Frame. */
 export class Routine {
     readonly method: uint32;
@@ -24,9 +60,7 @@ export class Routine {
     sourceModule: uint32;
     receiver: uint32 | null;
     constructs: boolean;
-    asynchronous: boolean;
-    iterator: boolean;
-    resumable: boolean;
+    execution: Execution;
     fallible: boolean;
     result: Type;
     attributes: Attribute[];
@@ -40,7 +74,7 @@ export class Routine {
     blocks: Block[];
     current: uint32;
 
-    add(this: mut<Routine>, item: owned<Statement>): void {
+    add(this: mut<Routine>, item: owned<Statement>, site: Line): void {
         design();
     }
 

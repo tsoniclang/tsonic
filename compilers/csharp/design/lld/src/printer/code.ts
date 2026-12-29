@@ -1,27 +1,29 @@
 import { design } from "../../design.js";
 import { MachineUnit } from "../tree/expression.js";
 import { type Symbols } from "./types.js";
+import type { Routine } from "../tree/routine.js";
 import type { Type } from "../tree/type.js";
 import { type Expression, Invoke, type Operand, Reference } from "../tree/expression.js";
 
-export function operand(symbols: Symbols, value: Operand): string {
+/** [lld] Constants have no containing routine. A Child operand always has one. */
+export function operand(symbols: Symbols, row: Routine | null, value: Operand): string {
     design();
 }
 
-export function projection(symbols: Symbols, base: string, value: Reference): string {
+export function projection(symbols: Symbols, row: Routine | null, base: string, value: Reference): string {
     design();
 }
 
-export function invocation(symbols: Symbols, value: Invoke, entry: string): string {
+export function invocation(symbols: Symbols, row: Routine, value: Invoke, entry: string): string {
     design();
 }
 
-export function machine(symbols: Symbols, value: MachineUnit, site: string, kept: boolean): string {
+export function machine(symbols: Symbols, row: Routine, value: MachineUnit, site: string, kept: boolean): string {
     design();
 }
 
-/** [lld] Render composed native operands from the active routine in Symbols, parenthesizing by precedence and associativity. */
-export function expression(symbols: Symbols, value: Expression, site: string): string {
+/** [lld] Render composed native operands by index in the supplied routine, parenthesizing by precedence and associativity. */
+export function expression(symbols: Symbols, row: Routine, value: Expression, site: string): string {
     design();
 }
 

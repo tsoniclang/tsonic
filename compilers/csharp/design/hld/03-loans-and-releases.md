@@ -214,7 +214,7 @@ Use explicit pending transfer storage only as specified in part 3a.
 Use `facts.contents` and the selected end and copy obligations. A managed
 indirection can require an independent copy without needing an end. A
 CLR array or string needs no physical release. A retained native resource
-does. `Homes.retained` contributes only those physical duties to
+does. `retained(homes)` contributes only those physical duties to
 `body.cleanup`. Never prune the resulting semantic work or reconstruct
 ends by following fields. The collector does not call language hooks.
 

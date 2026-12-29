@@ -13,7 +13,7 @@ export class CSharpSelection {
     }
 }
 
-/** [lld] Select once against the owning assembly. Refuse unsupported device demands before Supply at the first selected site. */
+/** [lld] Call selectExports once against the owning assembly. Refuse unsupported device demands before Supply at the first selected site. */
 export function selectProgram(assembly: mut<Assembly>, options: CSharpOptions): CSharpSelection | Refusal {
     design();
 }

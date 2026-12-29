@@ -1,9 +1,10 @@
 import { design } from "../../../design.js";
 import { type Selection } from "@program/targets/control/select";
-import type { Program } from "@program/rows/program";
+import type { Assembly, Program } from "@program/rows/program";
 import { Refusal } from "@program/targets/refusal";
 import type { CSharpOptions } from "../options.js";
 
+/** [lld] Append a project module and public name as an ordered choice. This does not start selection. */
 export function selectName(
     program: Program,
     options: mut<CSharpOptions>,
@@ -13,6 +14,7 @@ export function selectName(
     design();
 }
 
-export function selectExports(program: Program, options: CSharpOptions): Selection | Refusal {
+/** [lld] The sole call to select(assembly, options.entries). Convert a selection issue at its original choice or demand site. */
+export function selectExports(assembly: mut<Assembly>, options: CSharpOptions): Selection | Refusal {
     design();
 }

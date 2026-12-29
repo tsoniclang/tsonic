@@ -1,7 +1,7 @@
 # C# writer
 
 Use the [common outline and direction of calls](../../../shared/design/hld/writers.md#common-writer-outline).
-[Forty shared answers](answers.md) maps the published fields to C# choices.
+[Forty shared answers](answers.md) map the published fields to C# choices.
 [File inventory and size](inventory.md) covers `src`. The [declarations](../lld/src/emit/body.ts)
 give the signatures, with a separate function per [statement](../lld/src/emit/statements/statement.ts)
 and [expression](../lld/src/emit/expressions/expression.ts). Use the same names in all four writers.
@@ -11,8 +11,15 @@ limit of four times each source function, including attributed helpers.
 
 ## Entry points
 
-`emitCSharp` hands the owning assembly to `selectProgram` once. Pass the
-successful selection and that assembly's program to `emitProject`.
+The library function `emitCSharp` and the command `CSharp.emit` each
+enter `selectProgram` once with the owning assembly. Its `selectExports`
+call is the only use of shared `select`. The command imports
+`selectName` from `selection/public/exports`. `command/native.local` uses
+`selection.selected.facts.demand` for the selected provider identities.
+End the module lookup loan before selection. After selection borrow
+`assembly.program` and lend it together with
+the same selection to `emitProject`. Never call `emitCSharp` to select
+again from the command.
 Resolve unsupported demands before Supply, link the native ABI and reserve
 names by selected identity. A missing required answer withholds the selection.
 No target file opens verifier instructions, including for layout, public
@@ -52,8 +59,11 @@ signatures, diagnostics, native callback selection or printing.
    files. Events are fields on those rows. `eventAt` addresses the named
    point and `outcomesAt` selects its waiting and closing context. These
    are the five reads. Never use a verifier position as a key.
-4. The compile-time `Frame` holds one building `Routine`, its native homes,
-   cleanup projection and current context. `Source` lends the closed inputs.
+4. The compile-time `Frame` holds one building `Routine`, its native homes
+   and current context. After `Homes` chooses the representations,
+   `Source` owns the immutable cleanup projection and lends the closed
+   inputs. This lets the writer mutate the routine while reading an
+   ordered suffix or residual departure without aliasing its own state.
    The writer chooses the native block before visiting a conditional
    child. `Frame.value` appends an expression and site. A `Child` refers to
    an earlier expression in this routine. `Frame.keep` emits a typed
@@ -61,12 +71,15 @@ signatures, diagnostics, native callback selection or printing.
    would otherwise move a read or call. Keep a location as a location.
    An expression with observable evaluation has one consumer unless saved.
    A native block owns the ordered indices of its declarations, statements
-   and compound children. No second body traversal for pretty printing.
+   and compound children. A `LocalFunction` names an already reserved
+   routine placed in that block. A single placement excludes that routine
+   from module-level printing. No second body traversal for pretty printing.
 5. Record every CLR field needed as a location when constructing native
    references, including nested writes, byrefs and ends. Resolve CLR
    property attributes after the requirements of every routine are known.
    Render native blocks with `printer/control.control` and expressions with
-   `printer/code.expression`. Use parentheses for the exact precedence and
+   `printer/code.expression`. Lend the current native routine for child
+   indices. No reference to a routine survives a printing call. Use parentheses for the exact precedence and
    association, preserve sites and print authored spelling on every use.
    A printer receives no selected body. A source map never participates
    in choosing control flow.

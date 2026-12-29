@@ -6,12 +6,10 @@ import type { Tree, RootCalls } from "../tree/tree.js";
 import type { Routine } from "../tree/routine.js";
 
 export class Symbols {
-    routine: borrow<Routine, tree> | null;
     readonly executor: ExecutorInputs;
     readonly root: RootCalls | null;
     readonly runtime: boolean;
     readonly hidden: Set<string>;
-    readonly immediate: Set<uint32>;
     scope: Set<string>;
     nullable: Set<uint32>;
     stackProducts: Set<uint32>;

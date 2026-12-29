@@ -23,7 +23,7 @@ dependency or the fields read even when the signature stays the same.
 | `emit/types` | 5 | — | `dispatch`, `environment`, `interface`, `struct`, `variant` | — | — |
 | `emit/values` | 7 | — | `array`, `constant`, `number`, `place`, `text`, `union`, `view` | — | — |
 | `layout` | 11 | `carrier`, `class`, `plain`, `platform`, `union` | `address`, `layout`, `loan`, `shape`, `size`, `view` | — | — |
-| `printer` | 20 | `callback`, `collections`, `foreign`, `indexed`, `native`, `numbers`, `plain`, `struct` | `attribute`, `code`, `control`, `loan`, `module`, `projection`, `publication`, `statement`, `symbol`, `types` | — | — |
+| `printer` | 20 | `callback`, `collections`, `foreign`, `indexed`, `numbers`, `plain` | `attribute`, `code`, `control`, `loan`, `module`, `native`, `projection`, `publication`, `statement`, `struct`, `symbol`, `types` | — | — |
 | `printer/machine` | 4 | `machine`, `word` | — | — | — |
 | `printer/runtime` | 7 | `reports`, `simd` | `async`, `executor`, `frame`, `operations`, `work` | — | — |
 | `project` | 4 | `files`, `messages`, `start` | `emission` | — | — |
@@ -60,8 +60,8 @@ design, measured against the same denominator.
 
 | Disposition | Files | Lines | Share |
 | --- | ---: | ---: | ---: |
-| Keep | 35 | 4,585 | 19.2% |
-| Revise | 58 | 12,032 | 50.4% |
+| Keep | 33 | 3,718 | 15.6% |
+| Revise | 60 | 12,899 | 54.0% |
 | Move | 7 | 1,452 | 6.1% |
 | Retire | 32 | 5,823 | 24.4% |
 | Baseline | 132 | 23,892 | 100% |

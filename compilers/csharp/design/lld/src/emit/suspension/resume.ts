@@ -1,7 +1,13 @@
 import { design } from "../../../design.js";
 import type { Frame } from "../frame/frame.js";
+import type { Execution, Routine } from "../../tree/routine.js";
 import type { Source } from "../frame/source.js";
 import type { Suspension, Resumption, Delivery } from "@program/targets/control/events";
+
+/** [lld] Select the CLR execution form from the body contract and the native protection and yield sites. Never search another definition for a completion proof. */
+export function execution(source: Source, routine: Routine): Execution {
+    design();
+}
 
 /** [lld] Use native await or yield when legal. Take an immediate producer inline only under its supplied contract. Keep a required turn and cancellation opportunity. */
 export function suspend(frame: mut<Frame>, source: Source, wait: Suspension, value: uint32): uint32 {
