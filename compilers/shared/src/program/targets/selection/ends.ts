@@ -8,7 +8,7 @@ import type { TypeId, TypeRow } from "../../../types/rows/type-rows.js";
 import type { BodyList } from "../../rows/body-list.js";
 import type { Program } from "../../rows/program.js";
 import type { Outside } from "../../types/outside.js";
-import type { TypeContents } from "../../types/type-contents.js";
+import { copiedHandle, type TypeContents } from "../../types/type-contents.js";
 import type { Dispatch } from "./dispatch.js";
 
 function proven(program: Program, bodies: BodyList, dispatch: Dispatch, outside: Outside): Uint32Vector {
@@ -28,11 +28,14 @@ function proven(program: Program, bodies: BodyList, dispatch: Dispatch, outside:
     let empty = zeros(program.types.count());
     for (let i: uint32 = 0; i < program.types.count(); i += 1) {
         const type = new Id<TypeRow>(i);
-        // A block has no remaining live slots when its own release runs.
-        if (program.types.kind(type).same(kindBlock)) {
+        if (program.types.open(type)) {
+            continue;
+        }
+        // A block is empty on release. A copied handle never owns the payload.
+        if (program.types.kind(type).same(kindBlock) || copiedHandle(program, type)) {
             empty.replace(i, 1);
         }
-        if (program.types.open(type) || !program.types.kind(type).same(kindCallable) || outside.gives(type)) {
+        if (!program.types.kind(type).same(kindCallable) || outside.gives(type)) {
             continue;
         }
         if (suppliers.at(dispatch.nodes.value(type)) === 1) {

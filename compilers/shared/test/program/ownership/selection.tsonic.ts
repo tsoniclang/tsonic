@@ -81,6 +81,11 @@ export function chosenTicket(): boolean {
     if (result.contents.group(task) !== null || result.contents.containsLoan(ticket)) {
         return false;
     }
+    const frame = result.driver.frame;
+    if (frame === null || frame.position !== 1) {
+        return false;
+    }
+    let registered = false;
     let called: uint32 = 0;
     let ends: uint32 = 0;
     for (let i: uint32 = 0; i < rowCount(result.demand); i += 1) {
@@ -94,6 +99,20 @@ export function chosenTicket(): boolean {
         }
         const at = row.operation;
         const body = row.body;
+        if (id.position === 4) {
+            if (
+                registered ||
+                row.reason !== "External" ||
+                body === null ||
+                body !== frame.position ||
+                at === null ||
+                at.position !== 0
+            ) {
+                return false;
+            }
+            registered = true;
+            continue;
+        }
         if (row.reason !== "External" || id.position !== called || body === null || body !== 0 || at === null) {
             return false;
         }
@@ -110,7 +129,7 @@ export function chosenTicket(): boolean {
         }
         called += 1;
     }
-    return called === 4 && ends === 2 && result.kernels.launches.count() === 0;
+    return registered && called === 4 && ends === 6 && result.kernels.launches.count() === 0;
 }
 
 export function selectedHook(): boolean {

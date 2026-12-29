@@ -137,7 +137,8 @@ export class WritableCore implements WritableSink, StreamCompletion, Clone {
             {
                 let guard = state.value.lock();
                 if (failure !== null) {
-                    guard.value.errorText = chooseError(guard.value.errorText, failure);
+                    const chosen = chooseError(guard.value.errorText, failure);
+                    guard.value.errorText = move(chosen);
                 } else if (responsible && !settled && guard.value.errorText === null) {
                     guard.value.errorText = prematureCloseMessage();
                 }
