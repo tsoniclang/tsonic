@@ -62,6 +62,11 @@ export class Departures {
         design();
     }
 
+    /** [lld] Use Reachability for entry. An excluded occurrence has no reachable event, even at an empty phase. */
+    entered(node: Occurrence): boolean {
+        design();
+    }
+
     /** [lld]
      * Publish one event at each exact recorded point. Keep the original site
      * even for a local failure in a total function. For a bound preserve its
