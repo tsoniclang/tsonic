@@ -54,3 +54,12 @@ export function traversalElement(
 ): uint32 {
     design();
 }
+
+/** [lld] Evaluate the traversal source once. For a suspended, unchanged read descriptor with no address requirement reserve a value save. Other byref saves keep their location. */
+export function traversalSource(
+    frame: mut<Frame>,
+    source: Source,
+    loop: Traversal<Use, Suspension, ItemDelivery>,
+): uint32 {
+    design();
+}
