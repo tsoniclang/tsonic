@@ -399,6 +399,7 @@ export const portable = [
     "signatures/headers/specialize.ts",
     "signatures/relations/releases.ts",
     "signatures/types/results.ts",
+    "signatures/relations/operator-bounds.ts",
     "signatures/relations/shape-bounds.ts",
     "signatures/relations/shapes.ts",
     "signatures/inputs/static.ts",
