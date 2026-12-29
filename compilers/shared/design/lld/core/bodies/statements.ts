@@ -595,8 +595,10 @@ export class Protected implements ImplicitlyCopyable {
 export class ReturnValue<U> {
     /** [lld] Absent for a void return. */
     readonly value: origins<U | null, value>;
+    /** [lld] Departure after evaluating and installing the result, including a bare return. */
+    readonly leave: Point;
 
-    constructor(value: owned<U | null>) {
+    constructor(value: owned<U | null>, leave: Point) {
         design();
     }
 }
@@ -605,8 +607,10 @@ export class ReturnValue<U> {
 export class ThrowValue<U> {
     /** [lld] Failure payload consumed by this throw. */
     readonly error: origins<U, error>;
+    /** [lld] Departure at the error's handoff. */
+    readonly leave: Point;
 
-    constructor(error: owned<U>) {
+    constructor(error: owned<U>, leave: Point) {
         design();
     }
 }
@@ -615,8 +619,10 @@ export class ThrowValue<U> {
 export class BreakLoop implements ImplicitlyCopyable {
     /** [lld] Resolved target including a written label. */
     readonly loop: StatementRef;
+    /** [lld] Departure of this break, separate from the destination's onBreak. */
+    readonly leave: Point;
 
-    constructor(loop: StatementRef) {
+    constructor(loop: StatementRef, leave: Point) {
         design();
     }
 }
@@ -625,14 +631,23 @@ export class BreakLoop implements ImplicitlyCopyable {
 export class ContinueLoop implements ImplicitlyCopyable {
     /** [lld] Target whose continue point controls the next step. */
     readonly loop: StatementRef;
+    /** [lld] Departure of this continue, separate from the destination's onContinue. */
+    readonly leave: Point;
 
-    constructor(loop: StatementRef) {
+    constructor(loop: StatementRef, leave: Point) {
         design();
     }
 }
 
 /** [lld] Leave the current activation on a close path. */
-export class CloseBody implements ImplicitlyCopyable {}
+export class CloseBody implements ImplicitlyCopyable {
+    /** [lld] Departure of the explicit close. */
+    readonly leave: Point;
+
+    constructor(leave: Point) {
+        design();
+    }
+}
 
 /** [lld] Yield one item, including the body of a delegated producer traversal. */
 export class Offer<U, W> {

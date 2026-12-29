@@ -25,7 +25,8 @@ export function guard(frame: mut<Frame>, rows: TypedRows, id: ExpressionId, loop
 /** [lld]
  * Use the proof loop selected by the crossed levels to name the enclosing
  * statement. Continue reaches the step or test and break reaches its exit.
+ * Return the Leave of the jump itself, including a jump with no cleanup.
  */
-export function jump(frame: mut<Frame>, node: NodeId, breaking: boolean, passed: uint32): void {
+export function jump(frame: mut<Frame>, node: NodeId, breaking: boolean, passed: uint32): Point {
     design();
 }

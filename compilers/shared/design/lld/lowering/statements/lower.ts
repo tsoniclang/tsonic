@@ -103,7 +103,10 @@ export function arrowsOf(rows: TypedRows, first: uint32): Arrows {
  * Record Protect at Enter of that region, before any child runs. Its
  * Complete point is the continuation after the handler and finalizer.
  * Each explicit departure owns its reason, even if it has no cleanup.
- * The exit operation and payload take share one Leave. Await and Yield
+ * Keep the Leave emitted at the departure on the exiting statement.
+ * Use the result of jump for break and continue. Keep the same rule
+ * for synthesized returns. Where there is a payload its take and the
+ * exit operation share one Leave. Await and Yield
  * link to the suspension point of the very Wait or Offer that owns them.
  * If the operand of return, throw or yield never returns, retain only
  * its evaluation at the written position. Use Evaluate with no transfer,
