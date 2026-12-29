@@ -1,7 +1,7 @@
 ---
 title: "Operators and precedence"
 description: "Precedence determines which operands belong to an operator. Parentheses make a different grouping explicit."
-spec: ["LANGUAGE.md", "VALUES.md", "GENERICS.md", "lld/02-functions.md"]
+spec: ["LANGUAGE.md", "VALUES.md", "GENERICS.md"]
 ---
 
 ## Read an expression

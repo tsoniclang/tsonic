@@ -1,6 +1,7 @@
+import { roleTaskUncaught, roleFailureHost, roleFailureClaim } from "../../source/facts.js";
 import { Asked } from "../../signatures/descriptions/described.js";
 import { Selected } from "../../typing/rows/targets.js";
-import { Driver, EntryPoints } from "../rows/driver.js";
+import { Driver, DriverBodies, EntryPoints } from "../rows/driver.js";
 import { Arena } from "../../base/identity/arena.js";
 import { Id } from "../../base/identity/id.js";
 import { Uint32Vector } from "../../base/identity/uint32-vector.js";
@@ -325,7 +326,7 @@ export function reserveExports(
     return move(entries);
 }
 
-// Resolve the five project inputs through the export tables. None of
+// Resolve the project inputs through the export tables. None of
 // these registrations adds a public library entry.
 function driverFile(bindings: Bindings, key: ModuleKey): borrow<SyntaxFile, bindings> {
     const syntax = bindings.syntax();
@@ -396,6 +397,7 @@ function launchInput(bindings: Bindings, headers: Headers, id: DeclarationId): T
 
 export class DriverBindings {
     private start: InstanceId | null;
+    private install: InstanceId | null;
     private executor: TypeId | null;
     private uncaught: ExternalId | null;
     private host: ExternalId | null;
@@ -403,6 +405,7 @@ export class DriverBindings {
 
     constructor() {
         this.start = null;
+        this.install = null;
         this.executor = null;
         this.uncaught = null;
         this.host = null;
@@ -465,6 +468,13 @@ export class DriverBindings {
             return false;
         }
         const id = group.first;
+        if (input.slot === "install") {
+            if (!headers.canInstall(demand.bindings, id)) {
+                return false;
+            }
+            this.install = demand.reserveDefinition(headers, id, reports);
+            return this.install !== null;
+        }
         const header = headers.at(id);
         if (
             !is<CallableHeader>(header) ||
@@ -475,9 +485,9 @@ export class DriverBindings {
             return false;
         }
         const role =
-            input.slot === "uncaught" ? "task.uncaught" : input.slot === "host" ? "failure.host" : "failure.claim";
+            input.slot === "uncaught" ? roleTaskUncaught : input.slot === "host" ? roleFailureHost : roleFailureClaim;
         const runtime = headers.rules(header.external).effects.runtime;
-        if (runtime === null || runtime !== role) {
+        if (!role.same(runtime)) {
             return false;
         }
         const target = new Selected(id, null, noArguments, header, null);
@@ -539,7 +549,8 @@ export class DriverBindings {
     }
 
     points(main: InstanceId | null): EntryPoints {
-        return new EntryPoints(main, new Driver(this.start, this.executor, this.uncaught, this.host, this.claim));
+        const bodies = new DriverBodies(this.start, this.install);
+        return new EntryPoints(main, new Driver(bodies, this.executor, this.uncaught, this.host, this.claim));
     }
 }
 

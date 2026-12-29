@@ -29,7 +29,7 @@ import {
     type Taken,
     TargetStep,
 } from "../core/storage/place.js";
-import { Run } from "../core/storage/run.js";
+import { Run, type BodyPool } from "../core/storage/run.js";
 import { ModuleConstantKey } from "../core/storage/key.js";
 import { isResult, isTemporary, Slot, type SlotId } from "../core/storage/slot.js";
 import { Split } from "../core/operations/split.js";
@@ -107,7 +107,7 @@ function call(fields: SharedFields, map: Relocation, op: Call, rows: mut<BodyRow
         throw new Error("A required expression must have a value");
     }
     const type = rows.slots.at(result).type;
-    const steps = new Run<Step>(0, 0);
+    const steps = new Run<Step, BodyPool>(0, 0);
     if (is<Id<ModuleConstantKey>>(value)) {
         return new Copy(result, rows.places.add(new Place(value, steps, type)));
     }

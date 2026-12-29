@@ -109,7 +109,7 @@ The folders have one order, and a folder imports only from earlier ones. No file
 | emit | `Program` |
 | project | `Program` |
 
-`Program` denotes P0 read through P24 “Files”. Enforce its closed list down to members and construction. Only selection readers supply checked answers. Part 8 rejects replacement proofs and routes.
+`Program` denotes P0 read through the shared import boundary. Enforce its closed list down to members and construction. Only selection readers supply checked answers. Part 8 rejects replacement proofs and routes.
 
 `tree` and `printer` do not know the language Tsonic. They could print any JavaScript that the tree can express.
 
@@ -297,7 +297,7 @@ Build layout-specific representation copies and release helpers as trees once pe
 
 ## 8. Selection
 
-Use the part 24 selection directly. Borrow its LoanFlow and resolve
+Use the writer interface selection directly. Borrow its LoanFlow and resolve
 slot numbers through that flow. For each Owned demand of an interface
 delivery, require the table if the concrete value needs release.
 Keep that decision separate from the presence of borrowed deliveries.

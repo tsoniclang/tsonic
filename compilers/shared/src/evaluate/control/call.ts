@@ -1,5 +1,5 @@
 import { Id } from "../../base/identity/id.js";
-import { cloneOf, MachineTarget, ErrorAction, Message, NativeError } from "../../core/operations/machine.js";
+import { cloneOf, MachineTarget, ErrorAction, errorMessage, errorNativeError } from "../../core/operations/machine.js";
 import { type Call, EvaluationTarget, SlotTarget, ValueTarget } from "../../core/operations/call.js";
 import { CallableConstant, type ConstantId } from "../../core/storage/constant.js";
 import type { BodyForm } from "../../core/bodies/function.js";
@@ -273,10 +273,10 @@ export function call(
     }
     if (is<MachineTarget>(operation.target)) {
         const action = operation.target.operation;
-        if (!is<ErrorAction>(action) || is<NativeError>(action.action)) {
+        if (!is<ErrorAction>(action) || errorNativeError.same(action.action)) {
             return new Prohibited(machine.keepTrail(source), false, null);
         }
-        const error = is<Message>(action.action)
+        const error = errorMessage.same(action.action)
             ? told(machine, code, operation)
             : created(machine, source, code, operation);
         complete(machine, source, operation, error);

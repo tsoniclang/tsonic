@@ -13,7 +13,7 @@ import { InstanceKey } from "../../../src/core/storage/key.js";
 import { OperationRow } from "../../../src/core/operations/operation.js";
 import { Origin, roleWritten } from "../../../src/core/storage/origin.js";
 import type { Taken } from "../../../src/core/storage/place.js";
-import { Run } from "../../../src/core/storage/run.js";
+import { Run, type BodyPool } from "../../../src/core/storage/run.js";
 import type { Slot } from "../../../src/core/storage/slot.js";
 import { Keys } from "../../../src/instances/keys.js";
 import type { Declaration } from "../../../src/names/declarations/declaration.js";
@@ -79,11 +79,11 @@ function closes(target: Target, early: boolean): boolean {
     let operations = new IdList<OperationRow>();
     operations.append(
         rows.operations.add(
-            new OperationRow(new Origin(node, roleWritten), new Call(null, target, new Run<Taken>(0, 0))),
+            new OperationRow(new Origin(node, roleWritten), new Call(null, target, new Run<Taken, BodyPool>(0, 0))),
         ),
     );
     const root = rows.block(operations);
-    const none = new Run<Slot>(0, 0);
+    const none = new Run<Slot, BodyPool>(0, 0);
     const body = new Body(move(rows), none, none, null, root);
     try {
         settled(body, early);

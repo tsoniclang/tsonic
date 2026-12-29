@@ -4,11 +4,12 @@ Tsonic is a strict language in the syntax of TypeScript. One frontend decides wh
 
 ## One place for each statement
 
-These pages are the only specification of the language and the only design of what all targets share. They change with every change of the language or the compiler: first the page, then the code, in the same pull request.
+These pages specify the language. The [shared design](../../compilers/shared/design/HLD.md) specifies the compiler that all targets use. They change with every change of the language or the compiler: first the page, then the code, in the same pull request.
 
 | What | Where | Must not |
 | --- | --- | --- |
-| rules of the language, shared design | here | |
+| rules of the language | here | |
+| shared compiler | `compilers/shared/design` | repeat a language rule |
 | what only one target decides: forms of values, output, reading its libraries | `compilers/<target>/design` for the target | repeat a rule from here. It refers to it. |
 | what one of our libraries offers | the repository of the library | |
 | explanation with examples, for users | the [handbook](../handbook/README.md), the [guides](../README.md) and the website | state a rule that is not here |
@@ -28,8 +29,8 @@ A statement stands on one page, and other pages refer to it. If two pages differ
 ## Compiler
 
 - [High-level design](../../compilers/shared/design/HLD.md)
-- [Low-level design, by part](../../compilers/shared/design/legacy/lld/README.md)
-- Target access covers [attributes](../../compilers/shared/design/legacy/lld/target-access/27-attributes.md), [one index](../../compilers/shared/design/legacy/lld/target-access/28-access.md), [vectors](../../compilers/shared/design/legacy/lld/target-access/29-simd.md) and [storage and addresses](../../compilers/shared/design/legacy/lld/target-access/30-memory.md).
+- [Low-level design by source file](../../compilers/shared/design/lld)
+- Target access covers [attributes](../handbook/compile-time/attributes.md), [one index](../handbook/collections/unchecked.md), [vectors](../../libs/packages/simd/design/LLD.md) and [storage and addresses](../../libs/packages/memory/design/LLD.md).
 
 ## Evidence
 
@@ -118,7 +119,7 @@ Each owner is the page of that name. The case IDs name rows of [Required observa
 | 6 | Fix ordinary selections at definition; fulfill dependent requirements at specialization | Generics | B06, B07, C02 |
 | 7 | Closed constant forms; explicit requests for arbitrary compile-time computation | Generics | B03, C04, C06, D04 |
 | 8 | No escaping error or suspension in drop; no general termination proof | Resources | E03, C07 |
-| 9 | The compiler is written in its own language and compiles itself reproducibly | [Self build](../../compilers/shared/design/legacy/lld/10-self-build.md) | |
+| 9 | The compiler is written in its own language and compiles itself reproducibly | [Self build](../guide/rebuild.md) | |
 | 10 | Portable module resolution; no observable startup through native files | Language, Boundaries | A03, A05, F03, F05 |
 
 Use the rule pages for meaning, not this index or an example's incidental

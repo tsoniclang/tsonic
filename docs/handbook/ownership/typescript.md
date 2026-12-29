@@ -1,7 +1,7 @@
 ---
 title: "TypeScript habits and their Tsonic form"
 description: "The same object can appear in several places in a TypeScript program. In Tsonic first decide who owns the value and which operations only need access to it."
-spec: ["OWNERSHIP.md", "lld/03-ownership.md", "lld/06-closures.md", "lld/09-concurrency.md", "lld/17-arrays.md", "lld/20-records-and-patterns.md"]
+spec: ["OWNERSHIP.md", "RESOURCES.md", "VALUES.md", "LANGUAGE.md"]
 ---
 
 ## Put one item in two lists

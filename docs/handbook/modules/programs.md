@@ -1,7 +1,7 @@
 ---
 title: "Programs and libraries"
 description: "Choose where execution begins. A program starts in main. A library gives functions to another program."
-spec: ["lld/13-modules.md", "lld/15-iteration-and-async.md", "lld/21-command.md"]
+spec: ["LANGUAGE.md", "RESOURCES.md", "../../cli/command/design/21-command.md"]
 ---
 
 ## Choose an entry file

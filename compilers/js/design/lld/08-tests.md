@@ -16,7 +16,7 @@ Keep tests under their subject. Group generated code under `output/` and complet
 | test/architecture/native.test.mjs | approved files and shrinking list of unapproved native files, including tests | generated output outside the repository |
 | test/output/emit/lowering.test.mjs | signed lowering forms, checks, native calls and private representations | |
 | test/output/printer/output.test.mjs, with `output/` | the printer: generated trees, names including names of typed arrays the emitter never uses, parentheses, numbers, texts | |
-| test/runtime/runtime.test.mjs | exact error texts of P0 “Language faults” and immutable delivery | |
+| test/runtime/runtime.test.mjs | exact error texts of the language fault rules and immutable delivery | |
 | test/selection/project.test.mjs, with `support/build.mjs` | published entries, links, manifest and messages | |
 | test/output/emit/body.test.mjs, test/runtime/numbers/number.test.mjs, test/output/layout/layout.test.mjs, test/output/emit/operations/callee.test.mjs, with `support/` | verified test bodies covering statements, numbers, places of loans, calls | |
 | test/output/emit/control/scope.test.mjs, test/output/emit/releases/release.test.mjs, test/output/emit/releases/order.test.mjs | random bodies: what each way out releases, and in which order | |
@@ -39,7 +39,7 @@ Keep tests under their subject. Group generated code under `output/` and complet
 | test/programs/cases/async.test.mjs | tasks and async sequences as native promises and generators: what is refused, what is observed, and the order of releases | |
 | test/programs/cases/static.test.mjs | sizes and static arguments arrive as numbers, without a call at run time | |
 | test/programs/cases/cases.test.mjs, test/programs/cases/written.test.mjs, test/output/evaluate/evaluate.test.mjs, with `output/evaluate/` | the cases of the frontend, generic functions against written types, the interpreter against the output | |
-| test/output/emit/control/combinations.test.mjs | the complete product of holders and control paths of part 12. A worker receives paths and inputs, loads the emitted synchronous entries of the thread column, and returns the calls in order | rules of ownership and calculation of the expected traces |
+| test/output/emit/control/combinations.test.mjs | the complete product of holders and control paths of the shared test plan. A worker receives paths and inputs, loads the emitted synchronous entries of the thread column, and returns the calls in order | rules of ownership and calculation of the expected traces |
 | test/output/emit/control/pairs.test.mjs | programs of the frontend in which a failed release, or the error of a type parameter, leads to a handler or a finalizer, and bodies with several results that nobody gets: each gives what the model of the language in the frontend gives, and the same as its twin | |
 | test/output/emit/releases/given-away.test.mjs | programs of the frontend in which a value is given away and its place filled again: each object is released exactly once | |
 | test/output/emit/frame/bodies.test.mjs | random bodies of the frontend with values that have to be finished: each one that is accepted gives what the judge of the frontend says, for every input. COUNT and SEED choose others | |
@@ -188,7 +188,7 @@ The tests of whole programs use the same sources for observations of the emitted
 
 The application tests call `tests/programs/applications/run.mjs` of the frontend. The files in `test/programs/applications/` keep the client for checking the emitted project and the launcher. Its other programs are in the corpus, under `functions/control/program-exits`, `arrays/paths-in-programs`, `constants/requests/program-initializers` and `generics/instances/program-bodies`.
 
-The corpus and generated tests of [part 12](../../../shared/design/legacy/lld/12-cases.md#programs-generated-sets-and-commands) own the programs, the inputs and the expected results. Run the sets for bodies, conditions, values given away, known arms, pairs, numeric bounds and unions through the same adapter as the corpus. The files in the target select the sample and report counts. In a program with a native boundary, `record` appends to a list private to the emitted module. Both `drain` and `notes` leave a fresh empty list, returning the sum or the previous list. A check of the JavaScript shape, the task or sequence protocol, use of a worker or the emitted source can share a program with a language test.
+The corpus and generated tests of [the generated cases](../../../shared/test/cases/generated) own the programs, the inputs and the expected results. Run the sets for bodies, conditions, values given away, known arms, pairs, numeric bounds and unions through the same adapter as the corpus. The files in the target select the sample and report counts. In a program with a native boundary, `record` appends to a list private to the emitted module. Both `drain` and `notes` leave a fresh empty list, returning the sum or the previous list. A check of the JavaScript shape, the task or sequence protocol, use of a worker or the emitted source can share a program with a language test.
 
 ### Random programs
 
@@ -199,25 +199,25 @@ The corpus and generated tests of [part 12](../../../shared/design/legacy/lld/12
   input with `parsed` from the printed JavaScript.
 - Use source fixtures for results, passing modes, numeric conversions, module constants and closures in `test/support` and `test/selection/project.test.mjs`. Publish through shared. In `test/output/layout/inspect.ts` read the layout of a checked source. Name observed types with an unselected signature so the query itself cannot expose those types to an outside caller. Only the independent JS printer tests construct a target tree directly.
 
-Compare every P0 operation and built-in for identity, order and absence. Use the evaluator within P0 “Execution”. Include signed zero, parse whitespace, both half formats, literal `$&` and splitting with captures.
+Compare every P0 operation and built-in for identity, order and absence. Use the evaluator within the checked execution rules. Include signed zero, parse whitespace, both half formats, literal `$&` and splitting with captures.
 
-`test/output/emit/releases/nested-releases.test.mjs` takes the first 80 seeds of the [shared release comparisons](../../../shared/design/legacy/lld/12-cases.md#programs-generated-sets-and-commands). `test/output/emit/releases/chains.test.mjs` runs all 18 long chains in both success and failure and the first 24 seeds of the trees. The boundary operation `started` reads one item and returns the same iterator. Its `return()` runs the failing finalizer when the owner releases it. The output tree tests use the same sequence of random choices as the shared release trees.
+`test/output/emit/releases/nested-releases.test.mjs` takes the first 80 seeds of the [shared release comparisons](../../../shared/test/cases/generated). `test/output/emit/releases/chains.test.mjs` runs all 18 long chains in both success and failure and the first 24 seeds of the trees. The boundary operation `started` reads one item and returns the same iterator. Its `return()` runs the failing finalizer when the owner releases it. The output tree tests use the same sequence of random choices as the shared release trees.
 
-`test/programs/cases/generic-forms.test.mjs` runs seeds 1 through 37 of the [four forms](../../../shared/design/legacy/lld/12-cases.md#programs-generated-sets-and-commands). Each accepted form runs in its own emitted module. This includes 144 calls, with four additional programs checked for the expected refusal.
+`test/programs/cases/generic-forms.test.mjs` runs seeds 1 through 37 of the [four forms](../../../shared/test/cases/generated/forms). Each accepted form runs in its own emitted module. This includes 144 calls, with four additional programs checked for the expected refusal.
 
 ## 3. Shared cases
 
-Apply the [package gates](../../../shared/design/legacy/lld/details/package-gates.md)
+Apply the [package gates](../../../shared/design/hld/packages.md#moving-an-operation-to-a-library)
 to the distributed packages, renamed packages and an independent package
 with the same compiler and writer. Exercise all fifteen compare-exchange
-pairs from [part 26 §6](../../../shared/design/legacy/lld/26-public-contracts.md#6-atomic-operations).
+pairs from [atomic order pairs](../../../../docs/language/LANGUAGE.md#atomic-access).
 Combine operations with failure, suspension and cleanup. Check each success
 and its adjacent refusal or failure. Change each recorded observation in
 turn and require the comparison to detect the change.
 
 Separate failures of argument two and the callee. Check a single end in the owner. Compare early generator return and exhaustion. For `if(c) break; else continue;` change only the emitted destination with equal empty work. The independent trace must fail.
 
-Allow only P0 “Where targets may differ”. Test separate rounding, power, Node lifetime, disposal, iterator collisions and refusal sites. Mutate a native rejection before delivering await and require the later message. Check `Background` rejection and result-end failure after main, with and without a listener.
+Allow only the permitted target differences. Test separate rounding, power, Node lifetime, disposal, iterator collisions and refusal sites. Mutate a native rejection before delivering await and require the later message. Check `Background` rejection and result-end failure after main, with and without a listener.
 
 Check `JS_ATTR` at an aliased marker. Request g twice across choice forms and require `Repeated` at 1. Check two applications sharing one link. Reject a missing star re-export before output. Verify live Node member replacement.
 
@@ -233,7 +233,7 @@ Try both field arrival orders, replacement and refill in a constructor. Fail bef
 
 Test all Advance forms empty, early and exhausted, including slices, supplementary scalar, nullable item, failed next, finally reading a retained item and ordinary Indexed controls. Count copied bytes, elements and owner ends in text and list growth. Fail before and after Replace. Assert the old then the installed value and exact ends on each path. Cover waits, aliases and both arms. Require linear work only with `canGive`. Check ordinary copies otherwise.
 
-The [shared adapter contract](../../../shared/design/legacy/lld/12-cases.md#the-adapter-of-a-target) applies to all four forms. `test/support/adapter.mjs` owns the following operations.
+The [shared adapter contract](../../../shared/test/cases/runner.mjs) applies to all four forms. `test/support/adapter.mjs` owns the following operations.
 
 - Select the named entries of a checked library in its root module. Write the actual JavaScript output and its runtime. Use the shared call runner for modules that Node loads. Await the native promise once, including a failed outcome. The same operation serves generated bodies and source tests.
 - Link the declaration `later` of the fixture to a queued completion. It cannot finish in the call. There is no test of the order of two independent completions. An application runs in a fresh Node process with the given arguments. The runner gets the exit code and both streams.
@@ -243,16 +243,16 @@ The [shared adapter contract](../../../shared/design/legacy/lld/12-cases.md#the-
 - Compile the shared two-arrows case. Both host launches receive null in place of the device function. Check the host path with no device.
 - The command tests supply the invocations of the invented and actual targets to the [shared steps](../../../../cli/command/design/21-command.md#10-tests). They own the launcher, files of the platform, controls of Node, installation and execution of the result. The steps own comparisons of folders, findings and recovery.
 
-**Reference libraries.** `collectUses(root, clients)` in `test/support/uses.mjs` takes an absolute library root and the texts of its clients. It runs the shared [reader of declarations](../../../shared/design/legacy/lld/12-cases.md#declarations-used-by-a-library-client) with the compiler of the adjacent frontend checkout (`TSONIC_ROOT` can name another). One process builds the reader once. For each client it checks an application using `collect` and `accepted` of `build/project.mjs` with the library’s own sources and rules. Any failure stops the comparison. The result is the set of uses. The reference library owns the inventory, its expected gaps and the comparison.
+**Reference libraries.** `collectUses(root, clients)` in `test/support/uses.mjs` takes an absolute library root and the texts of its clients. It runs the shared [reader of declarations](../../../shared/test/cases/uses.tsonic.ts) with the compiler of the adjacent frontend checkout (`TSONIC_ROOT` can name another). One process builds the reader once. For each client it checks an application using `collect` and `accepted` of `build/project.mjs` with the library’s own sources and rules. Any failure stops the comparison. The result is the set of uses. The reference library owns the inventory, its expected gaps and the comparison.
 Allow 1,200 s for the full collection, which took 499.8 s under load for 300 complete `node:` client programs.
 
-**Cases of the language.** `test/programs/cases/cases.test.mjs` runs the cases with calls of `test/cases` in the frontend ([design](../../../shared/design/legacy/lld/12-cases.md)). It reads the files beside the installed `@tsonic/host`. Another test runs the calls once more [with a text of `code` added](../../../shared/design/legacy/lld/details/12-case-format.md#a-case-with-a-text-added) to each project: every ninth case, and all with `STEP=1`. A third test tries exporting functions of accepted inline sources, including those without calls. It emits what the frontend still accepts and parses the result. An empty list has nothing to emit. If overloads share an export name, it retries each entry separately by id. After `JS_EXPORT` it also tries the entries separately and skips the ones that cannot be called from outside. For a private body that exposes the loss of a pending task when opened, a separate test checks `JS_ASYNC01`, the exact site and any related site both alone and with the other entries. It emits and parses every other entry separately. Any unexpected diagnostic fails the test.
+**Cases of the language.** `test/programs/cases/cases.test.mjs` runs the cases with calls of `test/cases` in the frontend ([design](../../../shared/test/cases)). It reads the files beside the installed `@tsonic/host`. Another test runs the calls once more [with a text of `code` added](../../../shared/test/cases/added.mjs) to each project: every ninth case, and all with `STEP=1`. A third test tries exporting functions of accepted inline sources, including those without calls. It emits what the frontend still accepts and parses the result. An empty list has nothing to emit. If overloads share an export name, it retries each entry separately by id. After `JS_EXPORT` it also tries the entries separately and skips the ones that cannot be called from outside. For a private body that exposes the loss of a pending task when opened, a separate test checks `JS_ASYNC01`, the exact site and any related site both alone and with the other entries. It emits and parses every other entry separately. Any unexpected diagnostic fails the test.
 
 `test/programs/cases/written.test.mjs` runs each generic function of the cases with chosen types, and the same function with these types written into its body. Both have to give the same result or the same error. The types are `int32`, the numeric types of a bound that has some, the shapes that the body asks about, a union with each of them, and a type whose release throws, which the template cannot know: `Task<void>`, or an ordinary cloneable class with a failing release if the bound asks for `Clone`. The shared module `test/programs/cases/generated/written.mjs` makes the two programs and the inputs. For a bound with fields it takes records with these fields, also with one more and with one whose release throws, for `Indexed` a list, and for an interface each class of the source that names it. A function is left out if its bound depends on another type parameter or names an interface that no class of the source has, or if no simple value exists for an input, and a choice if the frontend refuses the written body, for example because the answer of a test is known there.
 
 ### Evidence for the backend
 
-Run every shared rule and the common check of the forms reached from calls in [part 12](../../../shared/design/legacy/lld/12-cases.md#evidence-for-a-rule-a-form-and-a-target). After the actual answers agree, give the shared check the names of all cases run as written. The check derives its own set of required forms and follows only the entries in those calls. The adapter does not sample the corpus. The exact pending list must be empty before release.
+Run every shared rule and the common check of the forms reached from calls in [the evidence check](../../../shared/test/cases/evidence/check.mjs). After the actual answers agree, give the shared check the names of all cases run as written. The check derives its own set of required forms and follows only the entries in those calls. The adapter does not sample the corpus. The exact pending list must be empty before release.
 
 ## 4. Native runs
 
@@ -266,7 +266,7 @@ Enforce the [module map and limits](01-output.md#modules) both ways. Check subje
 
 - The list of [part 1](01-output.md#1-directory-structure) and the disk agree in both directions, except in the folders that the list leaves open.
 - The other files of the tests are named in section 1, and no page names a test that is gone.
-- Enforce each module’s public imports and P24 “Files” through aliases, relative, type-only and literal dynamic imports, re-exports, generated files and transitive dependencies. Check members, constructors and unused declarations. Accept a reader per group. Reject the checker hidden by a re-export, unlisted public or private symbols, private construction, invented proofs or rows, mutation, raw tables, new ownership, reach or loop searches, missing answers defaulted to false and any second route choice including matching work lists.
+- Enforce each module’s public imports and the shared import boundary through aliases, relative, type-only and literal dynamic imports, re-exports, generated files and transitive dependencies. Check members, constructors and unused declarations. Accept a reader per group. Reject the checker hidden by a re-export, unlisted public or private symbols, private construction, invented proofs or rows, mutation, raw tables, new ownership, reach or loop searches, missing answers defaulted to false and any second route choice including matching work lists.
 - No written file has more than 1,050 lines, also in `test`.
 - Resolve test imports too. `formats()` gives the platform module. Installed tests use built files. Chain tests read entry numbers from the manifest.
 
@@ -292,15 +292,15 @@ The shared release tests exercise long chains in both field orders through
 
 ### Time against JavaScript written by hand
 
-Apply the [shared cost limits](../../../shared/design/legacy/lld/12-cases.md#cost-on-each-target).
+Apply the [shared cost limits](../../../shared/design/hld/verification.md#cost-on-each-target).
 Check the results of `@tsonic/simd` on JavaScript without a time limit.
 Node has no native vector instructions for this API.
 
-`test/cost/pairs.mjs` builds the five [shared cost inputs](../../../shared/design/legacy/lld/12-cases.md#cost-on-each-target)
+`test/cost/pairs.mjs` builds the five [shared cost inputs](../../../../tests/cost)
 as libraries with the installed JavaScript command. For each group the file `hand.js` implements the same
 algorithms in JavaScript. The basic operations include 64-bit chains, the list group includes heapsort and
 matrix multiplication, and the growth group appends text to a local or a field. The other operations include
-map removal, a caught exception and shared references. The waits group takes its sources and clock declaration from shared part 12. Keep the generator and five nested calls.
+map removal, a caught exception and shared references. The waits group takes its sources and clock declaration from the shared test plan. Keep the generator and five nested calls.
 Compare immediate and periodic async sequences, a synchronous sequence with a waiting body, delegation, recursive traversal, consumption through a parameter and a field, and a break followed by a fresh sequence.
 Use native `function*`, `async function*`, `yield*` and the corresponding JS loops. Bind `tick` to one `setImmediate` turn on both sides. In addition to the sums, check 0, 98 and 65 turns at 100,000 inputs for `asyncReady`, `asyncWaiting` and `bodyWaiting`. Use the ordinary limit except for `tree` below.
 Use the same integer widths, checked failures, UTF-8 byte counts and inputs on both sides.

@@ -1,7 +1,7 @@
 ---
 title: "Async functions and tasks"
 description: "Use async to start a calculation that can wait. Use await when you need its result."
-spec: ["lld/09-concurrency.md", "lld/15-iteration-and-async.md", "RESOURCES.md"]
+spec: ["RESOURCES.md"]
 ---
 
 ## Wait for a result

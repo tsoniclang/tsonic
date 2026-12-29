@@ -1,7 +1,7 @@
 ---
 title: "Copies and copy permissions"
 description: "A type determines whether assignment can copy its value. A class can opt into automatic copies or require the caller to write `clone`."
-spec: ["OWNERSHIP.md", "lld/03-ownership.md", "lld/17-arrays.md"]
+spec: ["OWNERSHIP.md", "VALUES.md"]
 ---
 
 ## Change a copy independently

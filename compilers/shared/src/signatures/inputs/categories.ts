@@ -25,6 +25,9 @@ import {
     Released,
     RuntimeRole,
     subjectType,
+    roleGpuAt,
+    rolePointer,
+    roleSimdPacked,
 } from "../../source/facts.js";
 import { DeviceClass } from "../../source/external.js";
 import type { Item } from "../../source/items.js";
@@ -57,7 +60,7 @@ export class ClassRule implements ImplicitlyCopyable {
     readonly finish: boolean;
 
     readonly device: DeviceClass | null;
-    readonly runtime: string | null;
+    readonly runtime: RuntimeRole | null;
 
     readonly nativeError: boolean;
 
@@ -88,7 +91,7 @@ function stated(syntax: Syntax, node: NodeId): boolean {
 // What is stated about the class as a whole.
 class Stated {
     nativeError: boolean;
-    runtime: string | null;
+    runtime: RuntimeRole | null;
     feature: string | null;
     device: boolean;
     encoded: boolean;
@@ -122,7 +125,7 @@ class Stated {
             } else if (is<NativeError>(fact)) {
                 this.nativeError = true;
             } else if (is<RuntimeRole>(fact)) {
-                this.runtime = fact.key;
+                this.runtime = fact;
             } else if (is<Category>(fact)) {
                 this.category = fact;
             } else if (is<Identity>(fact)) {
@@ -254,8 +257,8 @@ export function checkClass(
         const grant = types.nominalCapability(type);
         const owned = category.same(categoryOwner);
         const handle = category.same(categoryHandle);
-        const key = facts.runtime ?? "";
-        if (key === "gpu.at") {
+        const key = facts.runtime;
+        if (roleGpuAt.same(key)) {
             if (
                 count !== 0 ||
                 !category.same(categoryValue) ||
@@ -266,7 +269,7 @@ export function checkClass(
             ) {
                 fits = false;
             }
-        } else if (key === "pointer.Pointer") {
+        } else if (rolePointer.same(key)) {
             for (let i: uint32 = 0; i < item.count(); i += 1) {
                 const fact = item.at(i).fact;
                 if (is<Crossing>(fact) && (fact.possible ?? true)) {
@@ -283,7 +286,7 @@ export function checkClass(
             ) {
                 fits = false;
             }
-        } else if (key === "simd.Packed") {
+        } else if (roleSimdPacked.same(key)) {
             const extent = types.bounds.binderDomain(owner, 1);
             if (
                 count !== 2 ||
@@ -406,7 +409,7 @@ export function addressField(bindings: Bindings, types: Types, element: TypeId):
         return false;
     }
     const rule = ruleOf(bindings, types.nominalOwner(address));
-    return rule !== null && (rule.runtime ?? "") === "pointer.Pointer";
+    return rule !== null && rolePointer.same(rule.runtime);
 }
 
 function copiedField(types: Types, type: TypeId): boolean {

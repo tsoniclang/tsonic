@@ -6,22 +6,22 @@ import {
     validMachineShape,
     validWord,
     Storage,
-    Allocate,
-    Capacity,
-    Put,
-    Read,
-    Edit,
-    Take,
-    End,
-    Transfer,
-    Slide,
-    Free,
+    storageAllocate,
+    storageCapacity,
+    storagePut,
+    storageRead,
+    storageEdit,
+    storageTake,
+    storageEnd,
+    storageTransfer,
+    storageSlide,
+    storageFree,
     Interior,
-    Enclose,
-    Open,
-    Exclusive,
-    Access,
-    Inspect,
+    interiorEnclose,
+    interiorOpen,
+    interiorExclusive,
+    interiorAccess,
+    interiorInspect,
     Atomic,
     Init,
     Load,
@@ -30,34 +30,34 @@ import {
     CompareExchange,
     FetchAdd,
     ListAction,
-    Len,
-    Push,
-    Insert,
-    Append,
-    AppendOwned,
-    Pop,
-    Remove,
-    Swap,
-    Clear,
-    Reserve,
+    listLen,
+    listPush,
+    listInsert,
+    listAppend,
+    listAppendOwned,
+    listPop,
+    listRemove,
+    listSwap,
+    listClear,
+    listReserve,
     Resize,
     SliceAction,
-    Part,
-    PartToChange,
+    slicePart,
+    slicePartToChange,
     ScalarUnit,
-    CharCode,
-    Code8,
-    Code16,
-    FromCode,
+    scalarCharCode,
+    scalarCode8,
+    scalarCode16,
+    scalarFromCode,
     ErrorAction,
-    Error,
-    NativeError,
+    errorError,
+    errorNativeError,
 } from "../../src/core/operations/machine.js";
 import type { ExternalKey, InstanceKey } from "../../src/core/storage/key.js";
 import { rootScope } from "../../src/core/storage/marks.js";
 import { Slot, temporarySlot } from "../../src/core/storage/slot.js";
 import { is, move, type owned, type uint32 } from "../../src/platform/core.js";
-import { Driver, validDriverIds } from "../../src/program/rows/driver.js";
+import { Driver, DriverBodies, noDriver, validDriverIds } from "../../src/program/rows/driver.js";
 import { AboveMinimum, None, Required, Residual, Stated, Unknown, validEvidence } from "../../src/source/conditions.js";
 import { MemoryOrder, acquire, acquireRelease, relaxed, release, sequential } from "../../src/types/builtins/orders.js";
 import {
@@ -70,7 +70,7 @@ import {
     kindWord,
 } from "../../src/types/domains/domains.js";
 import { Types } from "../../src/types/formation/formation.js";
-import { Block, Carrier, UnsafeCell, Word } from "../../src/types/rows/carrier.js";
+import { carrierBlock, Carrier, carrierUnsafeCell, carrierWord } from "../../src/types/rows/carrier.js";
 import {
     mutablePassing,
     ownedPassing,
@@ -95,13 +95,13 @@ export function internedCarriers(): boolean {
     const storage = types.carrier(block);
     const interior = types.carrier(cell);
     const atomic = types.carrier(word);
-    if (storage === null || !is<Block>(storage.kind) || !storage.element.same(item)) {
+    if (storage === null || !carrierBlock.same(storage.kind) || !storage.element.same(item)) {
         return false;
     }
-    if (interior === null || !is<UnsafeCell>(interior.kind) || !interior.element.same(item)) {
+    if (interior === null || !carrierUnsafeCell.same(interior.kind) || !interior.element.same(item)) {
         return false;
     }
-    if (atomic === null || !is<Word>(atomic.kind) || !atomic.element.same(item)) {
+    if (atomic === null || !carrierWord.same(atomic.kind) || !atomic.element.same(item)) {
         return false;
     }
     let nested = new IdList<TypeRow>();
@@ -109,7 +109,10 @@ export function internedCarriers(): boolean {
     const container = types.library(kindBlock, nested);
     const shape = types.carrier(container);
     return (
-        shape !== null && is<Block>(shape.kind) && shape.element.same(cell) && types.argument(container, 0).same(cell)
+        shape !== null &&
+        carrierBlock.same(shape.kind) &&
+        shape.element.same(cell) &&
+        types.argument(container, 0).same(cell)
     );
 }
 
@@ -132,20 +135,20 @@ export const foreignType = new Id<TypeRow>(13);
 
 export function fixtureCarrier(type: TypeId): Carrier | null {
     if (type.same(blockInt32)) {
-        return new Carrier(new Block(), int32Type);
+        return new Carrier(carrierBlock, int32Type);
     }
     if (type.same(cellInt32)) {
-        return new Carrier(new UnsafeCell(), int32Type);
+        return new Carrier(carrierUnsafeCell, int32Type);
     }
     if (type.same(wordInt32)) {
-        return new Carrier(new Word(), int32Type);
+        return new Carrier(carrierWord, int32Type);
     }
     return null;
 }
 
 export function fixtureDriver(): Driver {
     return new Driver(
-        new Id<InstanceKey>(0),
+        new DriverBodies(new Id<InstanceKey>(0), null),
         foreignType,
         new Id<ExternalKey>(0),
         new Id<ExternalKey>(1),
@@ -184,7 +187,7 @@ export function machineFixture(index: uint32): MachineFixture | null {
     let inputs = new ParameterList();
     if (index === 0) {
         inputs.append(uint32Type, ownedPassing);
-        const target = new MachineTarget(new Storage(new Allocate()), blockInt32, null);
+        const target = new MachineTarget(new Storage(storageAllocate), blockInt32);
         return new MachineFixture(
             target,
             move(inputs),
@@ -193,7 +196,7 @@ export function machineFixture(index: uint32): MachineFixture | null {
     }
     if (index === 1) {
         inputs.append(blockInt32, readPassing);
-        const target = new MachineTarget(new Storage(new Capacity()), blockInt32, null);
+        const target = new MachineTarget(new Storage(storageCapacity), blockInt32);
         return new MachineFixture(
             target,
             move(inputs),
@@ -204,13 +207,13 @@ export function machineFixture(index: uint32): MachineFixture | null {
         inputs.append(blockInt32, mutablePassing);
         inputs.append(uint32Type, ownedPassing);
         inputs.append(int32Type, ownedPassing);
-        const target = new MachineTarget(new Storage(new Put()), blockInt32, null);
+        const target = new MachineTarget(new Storage(storagePut), blockInt32);
         return new MachineFixture(target, move(inputs), null);
     }
     if (index === 3) {
         inputs.append(blockInt32, readPassing);
         inputs.append(uint32Type, ownedPassing);
-        const target = new MachineTarget(new Storage(new Read()), blockInt32, null);
+        const target = new MachineTarget(new Storage(storageRead), blockInt32);
         return new MachineFixture(
             target,
             move(inputs),
@@ -220,7 +223,7 @@ export function machineFixture(index: uint32): MachineFixture | null {
     if (index === 4) {
         inputs.append(blockInt32, mutablePassing);
         inputs.append(uint32Type, ownedPassing);
-        const target = new MachineTarget(new Storage(new Edit()), blockInt32, null);
+        const target = new MachineTarget(new Storage(storageEdit), blockInt32);
         return new MachineFixture(
             target,
             move(inputs),
@@ -230,7 +233,7 @@ export function machineFixture(index: uint32): MachineFixture | null {
     if (index === 5) {
         inputs.append(blockInt32, mutablePassing);
         inputs.append(uint32Type, ownedPassing);
-        const target = new MachineTarget(new Storage(new Take()), blockInt32, null);
+        const target = new MachineTarget(new Storage(storageTake), blockInt32);
         return new MachineFixture(
             target,
             move(inputs),
@@ -240,7 +243,7 @@ export function machineFixture(index: uint32): MachineFixture | null {
     if (index === 6) {
         inputs.append(blockInt32, mutablePassing);
         inputs.append(uint32Type, ownedPassing);
-        const target = new MachineTarget(new Storage(new End()), blockInt32, null);
+        const target = new MachineTarget(new Storage(storageEnd), blockInt32);
         return new MachineFixture(target, move(inputs), null);
     }
     if (index === 7) {
@@ -249,7 +252,7 @@ export function machineFixture(index: uint32): MachineFixture | null {
         inputs.append(blockInt32, mutablePassing);
         inputs.append(uint32Type, ownedPassing);
         inputs.append(uint32Type, ownedPassing);
-        const target = new MachineTarget(new Storage(new Transfer()), blockInt32, null);
+        const target = new MachineTarget(new Storage(storageTransfer), blockInt32);
         return new MachineFixture(target, move(inputs), null);
     }
     if (index === 8) {
@@ -257,17 +260,17 @@ export function machineFixture(index: uint32): MachineFixture | null {
         inputs.append(uint32Type, ownedPassing);
         inputs.append(uint32Type, ownedPassing);
         inputs.append(uint32Type, ownedPassing);
-        const target = new MachineTarget(new Storage(new Slide()), blockInt32, null);
+        const target = new MachineTarget(new Storage(storageSlide), blockInt32);
         return new MachineFixture(target, move(inputs), null);
     }
     if (index === 9) {
         inputs.append(blockInt32, ownedPassing);
-        const target = new MachineTarget(new Storage(new Free()), blockInt32, null);
+        const target = new MachineTarget(new Storage(storageFree), blockInt32);
         return new MachineFixture(target, move(inputs), null);
     }
     if (index === 10) {
         inputs.append(int32Type, ownedPassing);
-        const target = new MachineTarget(new Interior(new Enclose()), cellInt32, null);
+        const target = new MachineTarget(new Interior(interiorEnclose), cellInt32);
         return new MachineFixture(
             target,
             move(inputs),
@@ -276,7 +279,7 @@ export function machineFixture(index: uint32): MachineFixture | null {
     }
     if (index === 11) {
         inputs.append(cellInt32, ownedPassing);
-        const target = new MachineTarget(new Interior(new Open()), cellInt32, null);
+        const target = new MachineTarget(new Interior(interiorOpen), cellInt32);
         return new MachineFixture(
             target,
             move(inputs),
@@ -285,7 +288,7 @@ export function machineFixture(index: uint32): MachineFixture | null {
     }
     if (index === 12) {
         inputs.append(cellInt32, mutablePassing);
-        const target = new MachineTarget(new Interior(new Exclusive()), cellInt32, null);
+        const target = new MachineTarget(new Interior(interiorExclusive), cellInt32);
         return new MachineFixture(
             target,
             move(inputs),
@@ -294,7 +297,7 @@ export function machineFixture(index: uint32): MachineFixture | null {
     }
     if (index === 13) {
         inputs.append(cellInt32, readPassing);
-        const target = new MachineTarget(new Interior(new Access()), cellInt32, null);
+        const target = new MachineTarget(new Interior(interiorAccess), cellInt32);
         return new MachineFixture(
             target,
             move(inputs),
@@ -303,7 +306,7 @@ export function machineFixture(index: uint32): MachineFixture | null {
     }
     if (index === 14) {
         inputs.append(cellInt32, readPassing);
-        const target = new MachineTarget(new Interior(new Inspect()), cellInt32, null);
+        const target = new MachineTarget(new Interior(interiorInspect), cellInt32);
         return new MachineFixture(
             target,
             move(inputs),
@@ -312,7 +315,7 @@ export function machineFixture(index: uint32): MachineFixture | null {
     }
     if (index === 15) {
         inputs.append(int32Type, ownedPassing);
-        const target = new MachineTarget(new Atomic(new Init(), null, null), wordInt32, null);
+        const target = new MachineTarget(new Atomic(new Init()), wordInt32);
         return new MachineFixture(
             target,
             move(inputs),
@@ -321,7 +324,7 @@ export function machineFixture(index: uint32): MachineFixture | null {
     }
     if (index === 16) {
         inputs.append(wordInt32, readPassing);
-        const target = new MachineTarget(new Atomic(new Load(), acquire, null), wordInt32, null);
+        const target = new MachineTarget(new Atomic(new Load(acquire)), wordInt32);
         return new MachineFixture(
             target,
             move(inputs),
@@ -331,13 +334,13 @@ export function machineFixture(index: uint32): MachineFixture | null {
     if (index === 17) {
         inputs.append(wordInt32, readPassing);
         inputs.append(int32Type, ownedPassing);
-        const target = new MachineTarget(new Atomic(new Store(), release, null), wordInt32, null);
+        const target = new MachineTarget(new Atomic(new Store(release)), wordInt32);
         return new MachineFixture(target, move(inputs), null);
     }
     if (index === 18) {
         inputs.append(wordInt32, readPassing);
         inputs.append(int32Type, ownedPassing);
-        const target = new MachineTarget(new Atomic(new Exchange(), sequential, null), wordInt32, null);
+        const target = new MachineTarget(new Atomic(new Exchange(sequential)), wordInt32);
         return new MachineFixture(
             target,
             move(inputs),
@@ -348,7 +351,7 @@ export function machineFixture(index: uint32): MachineFixture | null {
         inputs.append(wordInt32, readPassing);
         inputs.append(int32Type, ownedPassing);
         inputs.append(int32Type, ownedPassing);
-        const target = new MachineTarget(new Atomic(new CompareExchange(), acquireRelease, acquire), wordInt32, null);
+        const target = new MachineTarget(new Atomic(new CompareExchange(acquireRelease, acquire)), wordInt32);
         return new MachineFixture(
             target,
             move(inputs),
@@ -358,7 +361,7 @@ export function machineFixture(index: uint32): MachineFixture | null {
     if (index === 20) {
         inputs.append(wordInt32, readPassing);
         inputs.append(int32Type, ownedPassing);
-        const target = new MachineTarget(new Atomic(new FetchAdd(), relaxed, null), wordInt32, null);
+        const target = new MachineTarget(new Atomic(new FetchAdd(relaxed)), wordInt32);
         return new MachineFixture(
             target,
             move(inputs),
@@ -367,7 +370,7 @@ export function machineFixture(index: uint32): MachineFixture | null {
     }
     if (index === 21) {
         inputs.append(listInt32, readPassing);
-        const target = new MachineTarget(new ListAction(new Len(), null), listInt32, null);
+        const target = new MachineTarget(new ListAction(listLen), listInt32);
         return new MachineFixture(
             target,
             move(inputs),
@@ -377,33 +380,33 @@ export function machineFixture(index: uint32): MachineFixture | null {
     if (index === 22) {
         inputs.append(listInt32, mutablePassing);
         inputs.append(int32Type, ownedPassing);
-        const target = new MachineTarget(new ListAction(new Push(), null), listInt32, null);
+        const target = new MachineTarget(new ListAction(listPush), listInt32);
         return new MachineFixture(target, move(inputs), null);
     }
     if (index === 23) {
         inputs.append(listInt32, mutablePassing);
         inputs.append(uint32Type, ownedPassing);
         inputs.append(int32Type, ownedPassing);
-        const target = new MachineTarget(new ListAction(new Insert(), null), listInt32, null);
+        const target = new MachineTarget(new ListAction(listInsert), listInt32);
         return new MachineFixture(target, move(inputs), null);
     }
     if (index === 24) {
         inputs.append(listInt32, mutablePassing);
         inputs.append(uint32Type, ownedPassing);
         inputs.append(listInt32, readPassing);
-        const target = new MachineTarget(new ListAction(new Append(), null), listInt32, null);
+        const target = new MachineTarget(new ListAction(listAppend), listInt32);
         return new MachineFixture(target, move(inputs), null);
     }
     if (index === 25) {
         inputs.append(listInt32, mutablePassing);
         inputs.append(uint32Type, ownedPassing);
         inputs.append(listInt32, ownedPassing);
-        const target = new MachineTarget(new ListAction(new AppendOwned(), null), listInt32, null);
+        const target = new MachineTarget(new ListAction(listAppendOwned), listInt32);
         return new MachineFixture(target, move(inputs), null);
     }
     if (index === 26) {
         inputs.append(listInt32, mutablePassing);
-        const target = new MachineTarget(new ListAction(new Pop(), null), listInt32, null);
+        const target = new MachineTarget(new ListAction(listPop), listInt32);
         return new MachineFixture(
             target,
             move(inputs),
@@ -413,7 +416,7 @@ export function machineFixture(index: uint32): MachineFixture | null {
     if (index === 27) {
         inputs.append(listInt32, mutablePassing);
         inputs.append(uint32Type, ownedPassing);
-        const target = new MachineTarget(new ListAction(new Remove(), null), listInt32, null);
+        const target = new MachineTarget(new ListAction(listRemove), listInt32);
         return new MachineFixture(
             target,
             move(inputs),
@@ -424,32 +427,32 @@ export function machineFixture(index: uint32): MachineFixture | null {
         inputs.append(listInt32, mutablePassing);
         inputs.append(uint32Type, ownedPassing);
         inputs.append(uint32Type, ownedPassing);
-        const target = new MachineTarget(new ListAction(new Swap(), null), listInt32, null);
+        const target = new MachineTarget(new ListAction(listSwap), listInt32);
         return new MachineFixture(target, move(inputs), null);
     }
     if (index === 29) {
         inputs.append(listInt32, mutablePassing);
-        const target = new MachineTarget(new ListAction(new Clear(), null), listInt32, null);
+        const target = new MachineTarget(new ListAction(listClear), listInt32);
         return new MachineFixture(target, move(inputs), null);
     }
     if (index === 30) {
         inputs.append(listInt32, mutablePassing);
         inputs.append(uint32Type, ownedPassing);
-        const target = new MachineTarget(new ListAction(new Reserve(), null), listInt32, null);
+        const target = new MachineTarget(new ListAction(listReserve), listInt32);
         return new MachineFixture(target, move(inputs), null);
     }
     if (index === 31) {
         inputs.append(listInt32, mutablePassing);
         inputs.append(uint32Type, ownedPassing);
         inputs.append(int32Type, readPassing);
-        const target = new MachineTarget(new ListAction(new Resize(), null), listInt32, null);
+        const target = new MachineTarget(new ListAction(new Resize(null)), listInt32);
         return new MachineFixture(target, move(inputs), null);
     }
     if (index === 32) {
         inputs.append(listInt32, readPassing);
         inputs.append(uint32Type, ownedPassing);
         inputs.append(uint32Type, ownedPassing);
-        const target = new MachineTarget(new SliceAction(new Part()), listInt32, null);
+        const target = new MachineTarget(new SliceAction(slicePart), listInt32);
         return new MachineFixture(
             target,
             move(inputs),
@@ -460,7 +463,7 @@ export function machineFixture(index: uint32): MachineFixture | null {
         inputs.append(listInt32, mutablePassing);
         inputs.append(uint32Type, ownedPassing);
         inputs.append(uint32Type, ownedPassing);
-        const target = new MachineTarget(new SliceAction(new PartToChange()), listInt32, null);
+        const target = new MachineTarget(new SliceAction(slicePartToChange), listInt32);
         return new MachineFixture(
             target,
             move(inputs),
@@ -469,7 +472,7 @@ export function machineFixture(index: uint32): MachineFixture | null {
     }
     if (index === 34) {
         inputs.append(charType, readPassing);
-        const target = new MachineTarget(new ScalarUnit(new CharCode()), charType, null);
+        const target = new MachineTarget(new ScalarUnit(scalarCharCode), charType);
         return new MachineFixture(
             target,
             move(inputs),
@@ -478,7 +481,7 @@ export function machineFixture(index: uint32): MachineFixture | null {
     }
     if (index === 35) {
         inputs.append(charType, readPassing);
-        const target = new MachineTarget(new ScalarUnit(new Code8()), charType, null);
+        const target = new MachineTarget(new ScalarUnit(scalarCode8), charType);
         return new MachineFixture(
             target,
             move(inputs),
@@ -487,7 +490,7 @@ export function machineFixture(index: uint32): MachineFixture | null {
     }
     if (index === 36) {
         inputs.append(charType, readPassing);
-        const target = new MachineTarget(new ScalarUnit(new Code16()), charType, null);
+        const target = new MachineTarget(new ScalarUnit(scalarCode16), charType);
         return new MachineFixture(
             target,
             move(inputs),
@@ -496,7 +499,7 @@ export function machineFixture(index: uint32): MachineFixture | null {
     }
     if (index === 37) {
         inputs.append(uint32Type, ownedPassing);
-        const target = new MachineTarget(new ScalarUnit(new FromCode()), uint32Type, null);
+        const target = new MachineTarget(new ScalarUnit(scalarFromCode), uint32Type);
         return new MachineFixture(
             target,
             move(inputs),
@@ -505,7 +508,7 @@ export function machineFixture(index: uint32): MachineFixture | null {
     }
     if (index === 38) {
         inputs.append(textType, ownedPassing);
-        const target = new MachineTarget(new ErrorAction(new Error()), errorType, null);
+        const target = new MachineTarget(new ErrorAction(errorError), errorType);
         return new MachineFixture(
             target,
             move(inputs),
@@ -514,7 +517,7 @@ export function machineFixture(index: uint32): MachineFixture | null {
     }
     if (index === 39) {
         inputs.append(foreignType, ownedPassing);
-        const target = new MachineTarget(new ErrorAction(new NativeError()), errorType, null);
+        const target = new MachineTarget(new ErrorAction(errorNativeError), errorType);
         return new MachineFixture(
             target,
             move(inputs),
@@ -524,7 +527,7 @@ export function machineFixture(index: uint32): MachineFixture | null {
     if (index === 40) {
         inputs.append(int32Type, mutablePassing);
         inputs.append(int32Type, ownedPassing);
-        const target = new MachineTarget(new ReplaceValue(), int32Type, int32Type);
+        const target = new MachineTarget(new ReplaceValue(int32Type), int32Type);
         return new MachineFixture(
             target,
             move(inputs),
@@ -544,50 +547,46 @@ export function validFixture(index: uint32): boolean {
     if (validMachineShape(target, carrier, 0) || validMachineShape(target, carrier, 6)) {
         return false;
     }
-    const wrong = new MachineTarget(target.operation, target.type, uint32Type);
-    if (!is<ReplaceValue>(target.operation) && validMachineShape(wrong, carrier, example.inputs.types().count())) {
-        return false;
+    if (is<ReplaceValue>(target.operation)) {
+        return target.operation.view !== null && target.operation.view.same(int32Type);
     }
     return true;
 }
 
 export function validPair(success: uint32, failure: uint32): boolean {
-    const op = new Atomic(new CompareExchange(), new MemoryOrder(success), new MemoryOrder(failure));
-    return validMachineShape(new MachineTarget(op, wordInt32, null), fixtureCarrier(wordInt32), 3);
+    const op = new Atomic(new CompareExchange(new MemoryOrder(success), new MemoryOrder(failure)));
+    return validMachineShape(new MachineTarget(op, wordInt32), fixtureCarrier(wordInt32), 3);
 }
 
 function word(action: Atomic, count: uint32): boolean {
-    return validMachineShape(new MachineTarget(action, wordInt32, null), fixtureCarrier(wordInt32), count);
+    return validMachineShape(new MachineTarget(action, wordInt32), fixtureCarrier(wordInt32), count);
 }
 
 export function refuseMalformed(): boolean {
-    if (word(new Atomic(new Init(), relaxed, null), 1) || word(new Atomic(new Load(), null, null), 1)) {
+    if (word(new Atomic(new Init()), 2) || word(new Atomic(new Load(wordInt32)), 1)) {
         return false;
     }
-    if (word(new Atomic(new Load(), release, null), 1) || word(new Atomic(new Store(), acquire, null), 2)) {
+    if (word(new Atomic(new Load(release)), 1) || word(new Atomic(new Store(acquire)), 2)) {
         return false;
     }
-    if (
-        word(new Atomic(new CompareExchange(), sequential, null), 3) ||
-        word(new Atomic(new Exchange(), release, relaxed), 2)
-    ) {
+    if (word(new Atomic(new CompareExchange(sequential, wordInt32)), 3) || word(new Atomic(new Exchange(release)), 3)) {
         return false;
     }
-    const add = new Atomic(new FetchAdd(), relaxed, null);
+    const add = new Atomic(new FetchAdd(relaxed));
     if (validWord(add, kindBoolean, false) || validWord(add, kindString, false)) {
         return false;
     }
-    if (validMachineShape(new MachineTarget(add, cellInt32, null), fixtureCarrier(cellInt32), 2)) {
+    if (validMachineShape(new MachineTarget(add, cellInt32), fixtureCarrier(cellInt32), 2)) {
         return false;
     }
     const clone = new Id<InstanceKey>(1);
-    if (validMachineShape(new MachineTarget(new ListAction(new Len(), clone), listInt32, null), null, 1)) {
+    if (validMachineShape(new MachineTarget(new ListAction(listLen), listInt32), null, 3)) {
         return false;
     }
-    if (!validMachineShape(new MachineTarget(new ListAction(new Resize(), clone), listInt32, null), null, 3)) {
+    if (!validMachineShape(new MachineTarget(new ListAction(new Resize(clone)), listInt32), null, 3)) {
         return false;
     }
-    const part = new MachineTarget(new SliceAction(new Part()), listInt32, null);
+    const part = new MachineTarget(new SliceAction(slicePart), listInt32);
     return validMachineShape(part, null, 1) && validMachineShape(part, null, 2) && !validMachineShape(part, null, 4);
 }
 
@@ -603,7 +602,7 @@ export function validDriverAndConditions(): boolean {
     if (validDriverIds(driver, 1, 2, 14) || validDriverIds(driver, 1, 3, 13)) {
         return false;
     }
-    if (!validDriverIds(new Driver(null, null, null, null, null), 0, 0, 0)) {
+    if (!validDriverIds(noDriver, 0, 0, 0)) {
         return false;
     }
     return (

@@ -42,7 +42,7 @@ import {
     type StartId,
     type Waiting,
 } from "./release.js";
-import type { Run } from "../storage/run.js";
+import type { Run, VerifiedPool } from "../storage/run.js";
 import type { Proof } from "./ways.js";
 
 export class ConversionDetails implements ImplicitlyCopyable {
@@ -60,12 +60,12 @@ export class ConversionDetails implements ImplicitlyCopyable {
 export class Conversion implements ImplicitlyCopyable {
     readonly from: TypeId;
     readonly to: TypeId;
-    readonly possible: Run<TypeRow>;
+    readonly possible: Run<TypeRow, VerifiedPool>;
     readonly payload: TypeId | null;
     readonly absent: boolean;
     readonly access: PassingMode;
 
-    constructor(from: TypeId, to: TypeId, possible: Run<TypeRow>, details: ConversionDetails) {
+    constructor(from: TypeId, to: TypeId, possible: Run<TypeRow, VerifiedPool>, details: ConversionDetails) {
         this.from = from;
         this.to = to;
         this.possible = possible;
@@ -113,10 +113,15 @@ export type Recipient = PlaceId | SlotId | Callee | Thread | None;
 export class UseDetails implements ImplicitlyCopyable {
     readonly recipient: Recipient;
     readonly access: PassingMode;
-    readonly support: Run<Support>;
-    readonly until: Run<Start>;
+    readonly support: Run<Support, VerifiedPool>;
+    readonly until: Run<Start, VerifiedPool>;
 
-    constructor(recipient: Recipient, access: PassingMode, support: Run<Support>, until: Run<Start>) {
+    constructor(
+        recipient: Recipient,
+        access: PassingMode,
+        support: Run<Support, VerifiedPool>,
+        until: Run<Start, VerifiedPool>,
+    ) {
         this.recipient = recipient;
         this.access = access;
         this.support = support;
@@ -131,8 +136,8 @@ export class Use implements ImplicitlyCopyable {
     readonly subject: Subject;
     readonly recipient: Recipient;
     readonly access: PassingMode;
-    readonly support: Run<Support>;
-    readonly until: Run<Start>;
+    readonly support: Run<Support, VerifiedPool>;
+    readonly until: Run<Start, VerifiedPool>;
 
     constructor(site: OperationId | ActionId, order: uint32, action: UseAction, subject: Subject, details: UseDetails) {
         this.site = site;
@@ -170,10 +175,10 @@ export type PrefixSource = Direct | Arm;
 
 export class Prefix implements ImplicitlyCopyable {
     readonly step: OperationId;
-    readonly sources: Run<PrefixSource>;
+    readonly sources: Run<PrefixSource, VerifiedPool>;
     readonly canGive: boolean;
 
-    constructor(step: OperationId, sources: Run<PrefixSource>, canGive: boolean) {
+    constructor(step: OperationId, sources: Run<PrefixSource, VerifiedPool>, canGive: boolean) {
         this.step = step;
         this.sources = sources;
         this.canGive = canGive;
@@ -210,17 +215,17 @@ export class Outcome implements ImplicitlyCopyable {
 
 export class OperationFacts implements ImplicitlyCopyable {
     readonly outcome: Outcome;
-    readonly starts: Run<Start>;
-    readonly live: Run<LivePlace>;
-    readonly continuations: Run<Waiting>;
-    readonly uses: Run<Use>;
+    readonly starts: Run<Start, VerifiedPool>;
+    readonly live: Run<LivePlace, VerifiedPool>;
+    readonly continuations: Run<Waiting, VerifiedPool>;
+    readonly uses: Run<Use, VerifiedPool>;
 
     constructor(
         outcome: Outcome,
-        starts: Run<Start>,
-        live: Run<LivePlace>,
-        continuations: Run<Waiting>,
-        uses: Run<Use>,
+        starts: Run<Start, VerifiedPool>,
+        live: Run<LivePlace, VerifiedPool>,
+        continuations: Run<Waiting, VerifiedPool>,
+        uses: Run<Use, VerifiedPool>,
     ) {
         this.outcome = outcome;
         this.starts = starts;
@@ -295,7 +300,7 @@ export class Facts {
     readonly effect: Effect;
     paths: FailurePaths | null;
     readonly fails: boolean;
-    pool: Pool;
+    pool: Pool<VerifiedPool>;
     ends: FunctionEnds;
     blocks: Arena<Block>;
     starts: Arena<Start>;
@@ -322,20 +327,20 @@ export class Facts {
     prefixes: Arena<Prefix>;
     sources: Arena<PrefixSource>;
     operations: Table<OperationRow, OperationFacts>;
-    boundaries: Table<ScopeMark, Run<Start>>;
+    boundaries: Table<ScopeMark, Run<Start, VerifiedPool>>;
     answers: Table<Start, Answer>;
     arrivals: Table<Route, Context>;
-    spans: Table<Start, Run<ScopeExit>>;
+    spans: Table<Start, Run<ScopeExit, VerifiedPool>>;
     replaced: Table<Start, ReplacementId | null>;
-    actionUses: Table<Action, Run<Use>>;
+    actionUses: Table<Action, Run<Use, VerifiedPool>>;
     conversion: Table<OperationRow, Id<Conversion> | null>;
-    prefix: Table<OperationRow, Run<Prefix>>;
+    prefix: Table<OperationRow, Run<Prefix, VerifiedPool>>;
 
     constructor(effect: Effect) {
         this.effect = effect;
         this.paths = null;
         this.fails = !effect.same(neverFails);
-        this.pool = new Pool();
+        this.pool = new Pool<VerifiedPool>();
         this.ends = new FunctionEnds();
         this.blocks = new Arena<Block>();
         this.starts = new Arena<Start>();
@@ -360,14 +365,14 @@ export class Facts {
         this.prefixes = new Arena<Prefix>();
         this.sources = new Arena<PrefixSource>();
         this.operations = new Table<OperationRow, OperationFacts>();
-        this.boundaries = new Table<ScopeMark, Run<Start>>();
+        this.boundaries = new Table<ScopeMark, Run<Start, VerifiedPool>>();
         this.answers = new Table<Start, Answer>();
         this.arrivals = new Table<Route, Context>();
-        this.spans = new Table<Start, Run<ScopeExit>>();
+        this.spans = new Table<Start, Run<ScopeExit, VerifiedPool>>();
         this.replaced = new Table<Start, ReplacementId | null>();
-        this.actionUses = new Table<Action, Run<Use>>();
+        this.actionUses = new Table<Action, Run<Use, VerifiedPool>>();
         this.conversion = new Table<OperationRow, Id<Conversion> | null>();
-        this.prefix = new Table<OperationRow, Run<Prefix>>();
+        this.prefix = new Table<OperationRow, Run<Prefix, VerifiedPool>>();
     }
 }
 
@@ -375,7 +380,7 @@ export class Facts {
 export class Verified {
     readonly body: Body;
     readonly facts: Facts;
-    private readonly conditions: Run<Flag>;
+    private readonly conditions: Run<Flag, VerifiedPool>;
 
     constructor(body: owned<Body>, facts: owned<Facts>) {
         this.body = move(body);
@@ -388,7 +393,7 @@ export class Verified {
         this.facts = move(rows);
     }
 
-    at<T>(run: Run<T>, position: uint32): Id<T> {
+    at<T>(run: Run<T, VerifiedPool>, position: uint32): Id<T> {
         return this.facts.pool.at(run, position);
     }
     block(id: Id<Block>): Block {
@@ -516,7 +521,7 @@ export class Verified {
     effect(): Effect {
         return this.facts.effect;
     }
-    flags(): Run<Flag> {
+    flags(): Run<Flag, VerifiedPool> {
         return this.conditions;
     }
     reached(id: OperationId): boolean {
@@ -529,10 +534,10 @@ export class Verified {
         return this.facts.operations.at(id).outcome.completes;
     }
 
-    starts(id: OperationId): Run<Start> {
+    starts(id: OperationId): Run<Start, VerifiedPool> {
         return this.facts.operations.at(id).starts;
     }
-    boundaries(id: ScopeId): Run<Start> {
+    boundaries(id: ScopeId): Run<Start, VerifiedPool> {
         return this.facts.boundaries.at(id);
     }
     answer(id: StartId): Answer {
@@ -541,20 +546,20 @@ export class Verified {
     arrival(id: RouteId): Context {
         return this.facts.arrivals.at(id);
     }
-    exits(id: StartId): Run<ScopeExit> {
+    exits(id: StartId): Run<ScopeExit, VerifiedPool> {
         return this.facts.spans.at(id);
     }
-    continuations(id: OperationId): Run<Waiting> {
+    continuations(id: OperationId): Run<Waiting, VerifiedPool> {
         return this.facts.operations.at(id).continuations;
     }
-    live(id: OperationId): Run<LivePlace> {
+    live(id: OperationId): Run<LivePlace, VerifiedPool> {
         return this.facts.operations.at(id).live;
     }
-    prefix(write: OperationId): Run<Prefix> {
+    prefix(write: OperationId): Run<Prefix, VerifiedPool> {
         return this.facts.prefix.at(write);
     }
 
-    uses(site: OperationId | ActionId): Run<Use> {
+    uses(site: OperationId | ActionId): Run<Use, VerifiedPool> {
         return is<Id<Action>>(site) ? this.facts.actionUses.at(site) : this.facts.operations.at(site).uses;
     }
 

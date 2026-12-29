@@ -1,7 +1,7 @@
 ---
 title: "Automatic cleanup with @drop"
 description: "Give a class one action to run when its value ends. The compiler runs that action on every ordinary way out, including errors."
-spec: ["RESOURCES.md", "lld/03-ownership.md", "lld/08-failure.md", "lld/09-concurrency.md"]
+spec: ["RESOURCES.md", "OWNERSHIP.md"]
 ---
 
 ## Return a permit

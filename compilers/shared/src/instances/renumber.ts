@@ -66,7 +66,7 @@ import {
     type Taken,
 } from "../core/storage/place.js";
 import type { Pool } from "../core/storage/pool.js";
-import type { Run } from "../core/storage/run.js";
+import type { Run, BodyPool } from "../core/storage/run.js";
 import { Slot, type SlotId } from "../core/storage/slot.js";
 import { Split } from "../core/operations/split.js";
 import { Borrow, Copy, Move, Pin, type Transfer, Unpin, Write } from "../core/operations/transfer.js";
@@ -162,7 +162,7 @@ export class Renumbering {
         return renumbered(this.scopes, id);
     }
 
-    private run<Row>(pool: mut<Pool>, numbers: Uint32Vector, run: Run<Row>): Run<Row> {
+    private run<Row>(pool: mut<Pool<BodyPool>>, numbers: Uint32Vector, run: Run<Row, BodyPool>): Run<Row, BodyPool> {
         let ids = new IdList<Row>();
         for (let i: uint32 = 0; i < run.count; i += 1) {
             ids.append(renumbered(numbers, this.rows.pool.at(run, i)));
@@ -170,7 +170,7 @@ export class Renumbering {
         return pool.run(ids);
     }
 
-    slotsOf(pool: mut<Pool>, run: Run<Slot>): Run<Slot> {
+    slotsOf(pool: mut<Pool<BodyPool>>, run: Run<Slot, BodyPool>): Run<Slot, BodyPool> {
         return this.run(pool, this.slots, run);
     }
 
@@ -195,7 +195,7 @@ export class Renumbering {
         return this.list(result, this.kept.list(id, part));
     }
 
-    step(pool: mut<Pool>, row: Step): Step {
+    step(pool: mut<Pool<BodyPool>>, row: Step): Step {
         if (is<ElementStep>(row)) {
             const check =
                 row.bound === null ? null : renumbered(this.operations, new Id<OperationRow>(row.bound)).position;
@@ -207,7 +207,7 @@ export class Renumbering {
         return row;
     }
 
-    placed(pool: mut<Pool>, row: Place): Place {
+    placed(pool: mut<Pool<BodyPool>>, row: Place): Place {
         const root = row.root;
         return new Place(is<Id<Slot>>(root) ? this.slot(root) : root, this.run(pool, this.steps, row.steps), row.type);
     }
@@ -241,7 +241,7 @@ export class Renumbering {
         return new Write(this.place(op.place), this.value(op.value), op.view);
     }
 
-    private compute(pool: mut<Pool>, op: Compute): Compute {
+    private compute(pool: mut<Pool<BodyPool>>, op: Compute): Compute {
         if (is<Bound>(op)) {
             return new Bound(this.operand(op.index), this.operand(op.length), op.comparison, op.fails, op.acknowledged);
         }
@@ -275,7 +275,7 @@ export class Renumbering {
         return new Test(result, this.place(op.place), pool.copyRun(this.rows.pool, op.arms), op.shape, op.view);
     }
 
-    private build(pool: mut<Pool>, op: Build): Build {
+    private build(pool: mut<Pool<BodyPool>>, op: Build): Build {
         if (is<Complete>(op)) {
             return new Complete(this.slot(op.object));
         }
@@ -304,7 +304,7 @@ export class Renumbering {
         return new ClosureBuild(result, op.body, this.run(pool, this.captures, op.captures), op.exclusive);
     }
 
-    private parts(pool: mut<Pool>, op: Parts): Parts {
+    private parts(pool: mut<Pool<BodyPool>>, op: Parts): Parts {
         if (is<Unpack>(op)) {
             return new Unpack(this.slot(op.value), this.run(pool, this.slots, op.parts));
         }
@@ -327,7 +327,7 @@ export class Renumbering {
         );
     }
 
-    private call(pool: mut<Pool>, op: Call): Call {
+    private call(pool: mut<Pool<BodyPool>>, op: Call): Call {
         const target = op.target;
         const chosen: Target = is<ValueTarget>(target)
             ? new ValueTarget(this.value(target.callee), target.known, target.exclusive)

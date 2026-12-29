@@ -1,5 +1,5 @@
 import type { Outside } from "../../../src/program/types/outside.js";
-import { Run } from "../../../src/core/storage/run.js";
+import { Run, type ProgramPool } from "../../../src/core/storage/run.js";
 import { Id } from "../../../src/base/identity/id.js";
 import { IdList } from "../../../src/base/identity/list.js";
 import { zeros } from "../../../src/base/identity/uint32-vector.js";
@@ -86,7 +86,7 @@ export function nativeEnds(): boolean {
     let item = new IdList<TypeRow>();
     item.append(plain);
     const list = types.library(kindList, item);
-    const parts = new Run<CleanupPart>(0, 0);
+    const parts = new Run<CleanupPart, ProgramPool>(0, 0);
     rows.addCleanup(new Cleanup(plain, null, parts));
     rows.addCleanup(new Cleanup(list, null, parts));
     rows.addCleanup(new Cleanup(tickets, null, parts));
@@ -147,10 +147,10 @@ function graph(expose: boolean, storage: boolean): boolean {
     rows.addName(new Id<Declaration>(0), "Ticket", source);
     const parts = expose
         ? rows.pool.single(rows.fields.add(new Field(null, "values", matrix, ownedPassing)))
-        : new Run<Field>(0, 0);
+        : new Run<Field, ProgramPool>(0, 0);
     rows.addClass(new ClassLayout(source, t.ticket, "Ticket", form, parts));
     rows.addEvidence(t.ticket, false, false);
-    rows.addCleanup(new Cleanup(t.ticket, null, new Run<CleanupPart>(0, 0)));
+    rows.addCleanup(new Cleanup(t.ticket, null, new Run<CleanupPart, ProgramPool>(0, 0)));
     addRun(types, t, rows, new Verified(ticketBody(), ticketFacts()));
     const program = ticketSites(move(types), move(rows));
     const selected = choose(program);

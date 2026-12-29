@@ -201,7 +201,7 @@ For `xs = [...xs, f()]` index the supplying append by operation id. When it can 
 
 JS list owners have private outer storage. Construction creates it, a list copy duplicates it, moves transfer it, and native boundaries copy or transfer the storage. Element claims can still be shared. P0 rules out live views at Replace. If storage can be shared, take one private copy and retain that storage until shared again. Permission alone does not prove uniqueness.
 
-Respect P0 “Capacity and cost”. Use engine array growth and geometric byte capacity on reuse. For a fresh controlled literal beginning with its only spread, allocate exactly prefix count plus supplied extra. Keep any other copy, count check, claim and end at its specified step. Publish at `Install`.
+Respect the capacity and cost requirements. Use engine array growth and geometric byte capacity on reuse. For a fresh controlled literal beginning with its only spread, allocate exactly prefix count plus supplied extra. Keep any other copy, count check, claim and end at its specified step. Publish at `Install`.
 
 On failure or close before Replace keep the old value and end prepared inputs on their route. Only the matching copy and disposal can be elided. Never repeat a completed store or release after a failure.
 
@@ -227,7 +227,7 @@ Once materialized, a `Slice<T>` is one object `{ data, start, count }` in every 
 
 - A descriptor keeps one ABI across locals, fields and calls. J3 measures the cost of this choice.
 
-- For `checkPart` follow the check order of `Part` and `PartToChange` in P0 “Operations”. `Split` checks its one cut and creates both descriptors. Use P0 “Language faults” for the exact messages.
+- For `checkPart` follow the check order of `Part` and `PartToChange` in the operation rules. `Split` checks its one cut and creates both descriptors. Use the language fault rules for the exact messages.
 - Pass a slice descriptor for reading. A change loan that can replace a slot uses part 3.
 - **An element of a slice** has the address `part.data` and `part.start + i`. So a loan for change of an element works as for an array.
 - An expression of an element uses the slice twice. So a temporary that is the beginning of such a place gets a variable.
@@ -260,7 +260,7 @@ For `Join` evaluate parts in order and concatenate their spellings. Empty
 input gives the empty string. Use unpadded decimal integers and lowercase
 truth values. Choose `showDouble`, `showSingle`, `showHalf` or `showBFloat`
 by the source format. Use the shortest rounding decimal and the fixed
-and exponent thresholds of [P0](../../../shared/design/legacy/lld/program/checked-program.md#results).
+and exponent thresholds of [the number rules](../../../../docs/language/VALUES.md#from-token-to-number).
 Preserve negative zero and spell nonfinite values exactly.
 
 ## 8. Library values

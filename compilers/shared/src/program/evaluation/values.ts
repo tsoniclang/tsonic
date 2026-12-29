@@ -9,7 +9,7 @@ import {
     FilledConstant,
 } from "../../core/storage/constant.js";
 import type { Cleanup, Field } from "../../core/storage/layout.js";
-import type { Run } from "../../core/storage/run.js";
+import type { Run, ProgramPool } from "../../core/storage/run.js";
 import type { ConstantRows } from "../../evaluate/state/source.js";
 import type { Bindings } from "../../names/resolution/scopes.js";
 import { type borrow, Error, is, type mut, type uint32 } from "../../platform/core.js";
@@ -35,7 +35,7 @@ export class Writer implements ConstantRows {
     types(): borrow<Types> {
         return this.table;
     }
-    fieldsOf(type: TypeId): Run<Field> | null {
+    fieldsOf(type: TypeId): Run<Field, ProgramPool> | null {
         return this.rows.fieldsOf(type);
     }
     shared(type: TypeId): boolean {
@@ -44,7 +44,7 @@ export class Writer implements ConstantRows {
     cleanup(type: TypeId): Cleanup | null {
         return this.rows.cleanup(type);
     }
-    field(run: Run<Field>, position: uint32): Field {
+    field(run: Run<Field, ProgramPool>, position: uint32): Field {
         return this.rows.fields.at(this.rows.pool.at(run, position));
     }
 
@@ -54,10 +54,10 @@ export class Writer implements ConstantRows {
     addChange(this: mut<Writer>, row: ChangedElement): Id<ChangedElement> {
         return this.rows.changes.add(row);
     }
-    components(this: mut<Writer>, ids: IdList<Constant>): Run<Constant> {
+    components(this: mut<Writer>, ids: IdList<Constant>): Run<Constant, ProgramPool> {
         return this.rows.pool.run(ids);
     }
-    changes(this: mut<Writer>, ids: IdList<ChangedElement>): Run<ChangedElement> {
+    changes(this: mut<Writer>, ids: IdList<ChangedElement>): Run<ChangedElement, ProgramPool> {
         return this.rows.pool.run(ids);
     }
 }

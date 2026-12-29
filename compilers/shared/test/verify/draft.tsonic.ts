@@ -45,7 +45,7 @@ import {
     type Taken,
     TargetStep,
 } from "../../src/core/storage/place.js";
-import { Run } from "../../src/core/storage/run.js";
+import { Run, type BodyPool } from "../../src/core/storage/run.js";
 import { localSlot, Slot, type SlotId, SlotName } from "../../src/core/storage/slot.js";
 import { Borrow, Copy, Move, Pin, Unpin, Write } from "../../src/core/operations/transfer.js";
 import { domainInt32 } from "../../src/names/declarations/standard.js";
@@ -268,7 +268,7 @@ export function arithmetic(draft: mut<Draft>, result: uint32, left: uint32, righ
 export function tests(draft: mut<Draft>, result: uint32): void {
     const from = current(draft);
     const view = draft.builder.rows.places.at(from).type;
-    draft.add(new Test(slotAt(result), from, new Run<TypeRow>(0, 0), null, view));
+    draft.add(new Test(slotAt(result), from, new Run<TypeRow, BodyPool>(0, 0), null, view));
 }
 
 export function pass(draft: mut<Draft>, slot: uint32): void {

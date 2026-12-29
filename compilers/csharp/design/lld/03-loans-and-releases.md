@@ -24,7 +24,7 @@ or counter and a resultSlot the pending delivery. Use PassingMode Own for a valu
 Read or Change for a loan. The receiver input, when present, is first.
 
 A place consists of a root slot or module constant and the ordered steps
-from part 0, Slots and places. Start at the storage of the
+from the slots and places. Start at the storage of the
 root. Use the selected typed field. Follow a reference-class link
 at the declared boundary. `ElementStep` uses the already evaluated index
 and element stride. Keep `ElementStep.bound` as the id of that projection's
@@ -139,7 +139,7 @@ the copied bits of n. For a loan observing the backing on use, carry the
 actual location under the rules above. A scalar arm descriptor may carry
 bits where the same proof holds. No pointer to a returned temporary.
 
-For a read of a number or boolean, shared part 3, Places and transfers
+For a read of a number or boolean, the ownership model, Places and transfers
 in a checked body, prepares a copy, a constant or a computed value when no result
 origin names this parameter. Pass those bits by value. Read the closed
 result binding, counting parameters after the receiver. Use the same
@@ -213,7 +213,7 @@ See [part 3a](03a-departures.md) for the exact route and release cases.
 
 ## 7. Releases
 
-Use part 0, Control, releases and failure and part 24, Structure.
+Use the control, release and failure rules and the control structure.
 Dispatch `cleanup(type)` on the duty's actual type.
 
 | EndKind | Native work |
@@ -233,7 +233,7 @@ physical end nor applies to the next occupant.
 
 ### Regions, flags and exits
 
-Read part 0, The complete way out. Give part 24 `project` the same
+Read the exit and cleanup plan. Give the writer interface `project` the same
 Selection as Releasing, the body number and storage needs by type,
 place, remaining set or action, including undelivered results. A body
 list alone lacks the proof about selected environments. Protect each returned [first,after) and its exits.
@@ -378,7 +378,7 @@ continuation, Install and Lose all belong to the caller. If only
 `pair.a` is initialized or `pair.b` moved, follow the supplied part
 steps. Never call the whole Pair end for a part.
 
-Key `Messages.cs` by check in [part 0, Language faults](../../../shared/design/legacy/lld/program/checked-program.md#language-faults).
+Key `Messages.cs` by check in [the failure rules](../../../../docs/language/RESOURCES.md#failure-and-control-flow).
 Use the fixed text verbatim. Each failing check records its checked body and operation,
 source path and one-based line and column. Keep these ids even for
 a hidden source line. Use the operation's own origin before placement.
@@ -399,7 +399,7 @@ and rethrow. Fault holds the range directly. Export the full string only
 at the public boundary. No finalizer is needed.
 Resource exhaustion terminates as in part 2.
 
-Capture a foreign message once at part 0 delivery using a nonthrowing
+Capture a foreign message once at the checked program delivery using a nonthrowing
 exception filter and an invocation local for a direct call. For a task
 use delivery at await, never the earlier observation. Apply the Foreign
 results surrogate rule then. Read Message once. Preserve an empty
@@ -468,7 +468,7 @@ prefix. Leave that prefix live. End the uncommitted temporary on its
 own route. A returned element of Pop or Remove, including a discarded
 result, follows the checked result exit.
 
-Use the part 24 pattern partition from part 4. Move each named position,
+Use the writer interface pattern partition from part 4. Move each named position,
 skipped group and tail once. Visit intervals with a null destination in reverse.
 Drain the clipped ranges and relinquish the empty shell at UnpackList.
 A hidden skipped owner ends separately on its own exit.
@@ -492,7 +492,7 @@ slots backwards. Clear completed frames
 to let the collector reclaim them. Preserve the pending error and use
 the checked replacement rule after each failure. Space follows depth.
 The CLR call stack stays bounded. A task or sequence close remains a
-call under part 0, Control, releases and failure.
+call under the control, release and failure rules.
 
 ### Stack use during exception propagation
 

@@ -1,7 +1,7 @@
 ---
 title: "Arrow functions and function types"
 description: "An arrow makes a function value. Write the inputs before `=>` and give an expression or a block for the result."
-spec: ["lld/06-closures.md", "lld/20-records-and-patterns.md", "lld/05-generics.md"]
+spec: ["OWNERSHIP.md", "LANGUAGE.md", "GENERICS.md"]
 ---
 
 ## Return an expression

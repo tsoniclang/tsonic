@@ -39,7 +39,7 @@ import {
     RunEnd,
     type Support,
 } from "../../src/core/bodies/release.js";
-import { Run } from "../../src/core/storage/run.js";
+import { Run, type BodyPool, type VerifiedPool } from "../../src/core/storage/run.js";
 import { localSlot, resultSlot, Slot, temporarySlot } from "../../src/core/storage/slot.js";
 import { Borrow, Copy, Pin, Unpin, Write } from "../../src/core/operations/transfer.js";
 import {
@@ -218,18 +218,27 @@ export function block(writer: mut<Writer>): uint32 {
 function action(facts: mut<Facts>, mark: Id<ScopeMark>, place: Id<Place>, plain: boolean): void {
     const step = facts.releases.add(new Release(place, type(), always, plain));
     const never = new Impossible(facts.proofs.add(new ResolvedEffect()));
-    facts.actions.add(new Action(mark, new RunEnd(step), null, never, new Run<FlagChange>(0, 0)));
+    facts.actions.add(new Action(mark, new RunEnd(step), null, never, new Run<FlagChange, VerifiedPool>(0, 0)));
 }
 
 export function release(writer: mut<Writer>, owner: uint32, plain: boolean): void {
     action(writer.facts, new Id<ScopeMark>(0), placeAt(owner), plain);
 }
 
-function operands(facts: mut<Facts>, at: Id<OperationRow> | Id<Action>, rows: List<OperandUse>): Run<Use> {
+function operands(
+    facts: mut<Facts>,
+    at: Id<OperationRow> | Id<Action>,
+    rows: List<OperandUse>,
+): Run<Use, VerifiedPool> {
     let ids = new IdList<Use>();
     for (let i: uint32 = 0; i < rowCount(rows); i += 1) {
         const input = rowAt(rows, i);
-        const details = new UseDetails(input.recipient, input.access, new Run<Support>(0, 0), new Run<Start>(0, 0));
+        const details = new UseDetails(
+            input.recipient,
+            input.access,
+            new Run<Support, VerifiedPool>(0, 0),
+            new Run<Start, VerifiedPool>(0, 0),
+        );
         ids.append(facts.uses.add(new Use(at, i, input.action, input.subject, details)));
     }
     return facts.pool.run(ids);
@@ -243,17 +252,23 @@ function code(writer: owned<Writer>, root: uint32): Verified {
     writer.rows = move(noRows);
     let facts = move(writer.facts);
     writer.facts = move(noFacts);
-    const body = new Body(move(rows), new Run<Slot>(0, 0), new Run<Slot>(0, 0), null, block);
+    const body = new Body(move(rows), new Run<Slot, BodyPool>(0, 0), new Run<Slot, BodyPool>(0, 0), null, block);
     for (let i: uint32 = 0; i < body.rows.operations.count(); i += 1) {
         const id = new Id<OperationRow>(i);
         const uses = operands(facts, id, orderedUses(body, id));
-        let starts = new Run<Start>(0, 0);
+        let starts = new Run<Start, VerifiedPool>(0, 0);
         if (writer.hooks.at(i) !== 0) {
             starts = replacement(facts, id);
         }
         const result = new Outcome(true, false, true);
         facts.operations.append(
-            new OperationFacts(result, starts, new Run<LivePlace>(0, 0), new Run<Waiting>(0, 0), uses),
+            new OperationFacts(
+                result,
+                starts,
+                new Run<LivePlace, VerifiedPool>(0, 0),
+                new Run<Waiting, VerifiedPool>(0, 0),
+                uses,
+            ),
         );
     }
     for (let j: uint32 = 0; j < facts.actions.count(); j += 1) {
@@ -265,7 +280,7 @@ function code(writer: owned<Writer>, root: uint32): Verified {
     return new Verified(move(body), move(facts));
 }
 
-function replacement(facts: mut<Facts>, id: Id<OperationRow>): Run<Start> {
+function replacement(facts: mut<Facts>, id: Id<OperationRow>): Run<Start, VerifiedPool> {
     // An excluded context has no replacement. Keep it first to test that the
     // reader still checks every possible context of this Write.
     let starts = new IdList<Start>();
@@ -389,7 +404,7 @@ export function deadTest(reversed: boolean): boolean {
     const second = slot(w, true, false);
     const subject = place(w, input);
     const tested = place(w, first);
-    const test = new Test(slotAt(first), placeAt(subject), new Run<TypeRow>(0, 0), null, type());
+    const test = new Test(slotAt(first), placeAt(subject), new Run<TypeRow, BodyPool>(0, 0), null, type());
     const invert = new Not(slotAt(second), placeAt(tested));
     const one = reversed ? add(w, invert, false) : add(w, test, false);
     const two = reversed ? add(w, test, false) : add(w, invert, false);

@@ -1,7 +1,7 @@
 ---
 title: "One change at a time"
 description: "Several readers can share a place. A writer needs exclusive access to the part it changes until the last use of that access."
-spec: ["OWNERSHIP.md", "lld/02-functions.md", "lld/03-ownership.md", "lld/04-unions.md"]
+spec: ["OWNERSHIP.md", "LANGUAGE.md", "VALUES.md"]
 ---
 
 ## Change two fields

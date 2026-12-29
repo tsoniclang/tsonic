@@ -1,7 +1,7 @@
 ---
 title: "Maps"
 description: "A map associates a key with a value. Use one to look up a price by name, keep a running total for each day or collect several entries under one heading."
-spec: ["lld/18-text-and-maps.md", "OWNERSHIP.md", "RESOURCES.md"]
+spec: ["VALUES.md", "OWNERSHIP.md", "RESOURCES.md"]
 ---
 
 ## Add and find an entry

@@ -1,7 +1,7 @@
 # Text, patterns, failure and evaluation data
 
-This implements sections 2 and 7 of the package surface in part 16,
-the results in library-results and the public contracts of part 26.
+This implements sections 2 and 7 of the package surface in the library contract,
+the results in library-results and the public contracts of the public contract.
 The common package imports its dependencies explicitly. The prelude
 for clients exports the text receivers, pattern vocabulary, collections,
 and index. Read error.message directly. Import exchange separately from common:ownership.
@@ -44,7 +44,7 @@ on JavaScript. Use Clone for explicit duplication. A dynamic clone
 retains its owner. An explicit clone of a literal takes the prepared
 data into a new owner. No search duplicates a program or its tables.
 
-A generator cannot retain borrowed inputs under part 9. Return an
+A generator cannot retain borrowed inputs under the concurrency contract. Return an
 iterable holding the loan of RegExp and the immutable input string.
 Its iterate hook creates an independent cursor with a next hook.
 Use the same query for find and each advance. Copy the group names
@@ -76,7 +76,7 @@ belong to the platform. Unknown owns the selected scalar or a retained
 host identity. Keep absence as a separate case. Never infer an object's
 contents by reflection. The wrapper is bound to its thread.
 
-Part 22 defines the graph vocabulary. Only an evaluation request
+The syntax tree interface defines the graph vocabulary. Only an evaluation request
 supplies a graph. Private constructors take ownership of child nodes
 and arrays. Type references copy and compare by closed type identity.
 Public lists remain read-only through their node. No graph path calls
@@ -144,7 +144,7 @@ the checked primitive directly. A union cannot stand in for a tag.
 The previous value originates in the receiver.
 
 The public graph is exactly the type, function and expression vocabulary
-of part 22 §2. Keep LaterType and LaterExpression private. TypeReference
+of the syntax tree interface. Keep LaterType and LaterExpression private. TypeReference
 compares the closed type. ClassType compares the declaration and exposes
 its ordered, possibly absent argument references. Only evaluation
 supplies those two private identities. A quoted function contains an

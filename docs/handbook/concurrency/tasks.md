@@ -1,7 +1,7 @@
 ---
 title: "Starting several tasks"
 description: "Start independent operations together. Decide where to take each result and what to do with unfinished work."
-spec: ["lld/09-concurrency.md", "RESOURCES.md"]
+spec: ["RESOURCES.md"]
 ---
 
 ## Start both before waiting

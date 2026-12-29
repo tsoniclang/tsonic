@@ -1,7 +1,7 @@
 ---
 title: "Regular expressions"
 description: "A regular expression is a pattern for finding text. Start with a yes or no test, then ask for the matching text and the parts you need."
-spec: ["lld/19-regular-expressions.md", "lld/18-text-and-maps.md"]
+spec: ["LANGUAGE.md", "VALUES.md"]
 ---
 
 ## Check the shape of a ticket

@@ -1,7 +1,7 @@
 ---
 title: "Programs that wait"
 description: "Make the program wait for its work by giving main a Task<void> result. Handle failures before the program ends."
-spec: ["lld/15-iteration-and-async.md", "lld/09-concurrency.md", "lld/13-modules.md"]
+spec: ["RESOURCES.md", "LANGUAGE.md"]
 ---
 
 ## Wait in main

@@ -1,43 +1,30 @@
-// The map decides the permitted edges between modules. The parts decide which module owns each file.
+// The skeleton owns file membership. The HLD names the files exposed to other modules.
 import assert from "node:assert/strict";
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { posix } from "node:path";
 import { frontend } from "./structure.ts";
 
-interface Module {
-    uses: Set<string>;
-    publicFiles: Set<string>;
-    files: Set<string>;
-    parts: Set<string>;
-}
-
-function words(value: string): string[] {
-    return value === "—" ? [] : value.split(" ");
-}
-
-function readMap(): Map<string, Module> {
-    const map = new Map<string, Module>();
-    const text = readFileSync("design/legacy/lld/README.md", "utf8");
-    const start = text.indexOf("| Folder | Owns | May import | Public files | Private files | Parts | Tests |");
+function readMap(): Map<string, Set<string>> {
+    const map = new Map<string, Set<string>>();
+    const text = readFileSync("design/hld/modules.md", "utf8");
+    const start = text.indexOf("| Module | Responsibility | Public files | Tests |");
     assert.ok(start >= 0, "Missing compiler module map");
     for (const row of text.slice(start).split("\n\n")[0]!.split("\n").slice(2)) {
-        const [folder, owns, imports, exposed, local, parts, tests] = row.slice(2, -2).split(" | ");
-        assert.ok(folder && owns && imports && exposed && local && parts && tests, row);
+        const [folder, owns, exposed, tests] = row.slice(2, -2).split(" | ");
+        assert.ok(folder && owns && exposed && tests, row);
         assert.ok(!map.has(folder), "Duplicate module " + folder);
         assert.ok(statSync("test/" + tests).isDirectory(), tests);
-        const uses = new Set(words(imports).map(name => folder.split("/")[0] + "/" + name));
-        const paths = (names: string) => words(names).map(name => posix.join(folder, name + ".ts"));
-        const publicFiles = new Set(paths(exposed));
-        const files = new Set([...publicFiles, ...paths(local)]);
-        assert.equal(files.size, words(exposed).length + words(local).length, folder + " has duplicate files");
-        map.set(folder, { uses, publicFiles, files, parts: new Set(words(parts)) });
+        const names = exposed === "—" ? [] : exposed.split(" ");
+        const paths = new Set(names.map(name => posix.join(folder, name + ".ts")));
+        assert.equal(paths.size, names.length, folder + " has duplicate files");
+        map.set(folder, paths);
     }
     return map;
 }
 
 const modules = readMap();
 
-function ordered(graph: ReadonlyMap<string, ReadonlySet<string>>): void {
+export function checkModuleOrder(graph: ReadonlyMap<string, ReadonlySet<string>>): void {
     const done = new Set<string>(),
         active = new Set<string>();
     function walk(name: string): void {
@@ -79,7 +66,7 @@ function subject(folder: string, files: Set<string>, limit = 20): void {
     }
 }
 
-// Only files directly in the same folder count. The numbered chapters are one document.
+// Only files directly in the same folder count.
 export function checkFolders(roots: string[]): void {
     const byFolder = new Map<string, Set<string>>();
     for (const root of roots) {
@@ -98,46 +85,42 @@ export function checkFolders(roots: string[]): void {
         }
     }
     for (const [folder, files] of byFolder) {
-        subject(folder, files, folder === "design/legacy/lld" ? 30 : 20);
+        subject(folder, files);
     }
     subject("tests/programs/comparisons/libraries", new Set(["one.json", "one.LICENSE"]), 1);
     assert.throws(() => subject("test", new Set(["a.test.mjs"])), /needs a subject/);
 }
 
 // Every file is counted, even when no entry imports it.
-export function checkMap(owners: ReadonlyMap<string, string>): void {
+export function checkMap(files: readonly string[]): void {
     const directories = new Set<string>();
-    const listed = new Set<string>();
+    const byModule = new Map<string, Set<string>>();
+    for (const file of files) {
+        const folder = posix.dirname(file);
+        const group = byModule.get(folder) ?? new Set<string>();
+        group.add(file);
+        byModule.set(folder, group);
+    }
+    assert.deepEqual(new Set(byModule.keys()), new Set(modules.keys()), "skeleton and module map");
     const order = readFileSync("design/HLD.md", "utf8").split("## 2. Folders")[1]!.split("Beside")[0]!;
     assert.deepEqual(
         [...order.matchAll(/^\| ([a-z]+) \|/gm)].map(row => row[1]),
         frontend.folders,
     );
-    for (const [folder, mod] of modules) {
-        assert.ok(mod.files.size, "Empty module " + folder);
-        subject(folder, mod.files);
-        if (folder !== ".") {
-            directories.add(folder);
+    for (const [folder, exposed] of modules) {
+        const group = byModule.get(folder)!;
+        subject(folder, group);
+        for (const file of exposed) {
+            assert.ok(group.has(file), "Missing public file " + file);
         }
-        if (folder.includes("/")) {
-            directories.add(posix.dirname(folder));
+        for (let parent = folder; parent !== "."; parent = posix.dirname(parent)) {
+            directories.add(parent);
         }
-        const parts = new Set<string>();
-        for (const file of mod.files) {
-            assert.equal(posix.dirname(file), folder, file);
-            const part = owners.get(file);
-            assert.ok(part, "No part owns " + file);
-            parts.add(part);
-            listed.add(file);
-        }
-        assert.deepEqual(parts, mod.parts, "Wrong parts for " + folder);
     }
     const actual = readdirSync("src", { recursive: true, withFileTypes: true })
         .filter(row => row.isDirectory())
         .map(row => posix.join(row.parentPath.replaceAll("\\", "/"), row.name).slice(4));
     assert.deepEqual(new Set(actual), directories);
-    assert.deepEqual(new Set(owners.keys()), listed);
-    ordered(new Map([...modules].map(([name, mod]) => [name, mod.uses])));
 }
 
 export function checkImport(source: string, target: string): void {
@@ -146,26 +129,16 @@ export function checkImport(source: string, target: string): void {
     if (from === to) {
         return;
     }
-    const subject = modules.get(from),
-        destination = modules.get(to);
-    assert.ok(subject && destination, source + " imports an unknown module " + target);
-    const sameLayer = from.split("/")[0] === to.split("/")[0];
-    if (sameLayer) {
-        assert.ok(subject.uses.has(to), from + " cannot import " + to);
-    }
-    assert.ok(destination.publicFiles.has(target), source + " imports private " + target);
+    const destination = modules.get(to);
+    assert.ok(modules.has(from) && destination, source + " imports an unknown module " + target);
+    assert.ok(destination.has(target), source + " imports private " + target);
 }
 
-export function checkBoundaries(owners: ReadonlyMap<string, string>): void {
-    const omitted = new Map(owners);
-    omitted.delete("core/storage/slot.ts");
-    assert.throws(() => checkMap(omitted), /No part owns core\/storage\/slot.ts/);
-    assert.throws(() => checkMap(new Map(owners).set("core/storage/unlisted.ts", "00")), assert.AssertionError);
+export function checkBoundaries(): void {
     assert.throws(() => checkImport("typing/choices/operands.ts", "typing/calls/candidates.ts"), /private/);
-    assert.throws(() => checkImport("typing/calls/application.ts", "typing/choices/operands.ts"), /cannot import/);
     assert.throws(
         () =>
-            ordered(
+            checkModuleOrder(
                 new Map([
                     ["one", new Set(["two"])],
                     ["two", new Set(["one"])],

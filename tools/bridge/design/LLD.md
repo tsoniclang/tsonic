@@ -36,7 +36,7 @@ Use little-endian fixed widths without record padding. Retain floating bits. Wri
 
 A failure uses the checked kind ordinal, the checked native-code alternative and payload, then message and origin text. Preserve the native kind even when a code is absent. Resolve its shape once for the build. Never convert a message to a kind.
 
-Service-owned values have typed slot and turn. Claim a live lease under the table lock and call only after unlocking. Retire before close, cancel registrations and release the owner after the last lease. Exhausted turns never wrap. A poll number may be borrowed only during an active poll lease. Never adopt a local descriptor from a remote number. Retire unpublished resources on error or abandonment, including nested results. Only the narrowly approved range, export and import sites of part 16 section 5 may use unsafe operations. Proofs cover representability, initialization, one live allocation, stability, disjoint exclusive output and return-bounded lifetime.
+Service-owned values have typed slot and turn. Claim a live lease under the table lock and call only after unlocking. Retire before close, cancel registrations and release the owner after the last lease. Exhausted turns never wrap. A poll number may be borrowed only during an active poll lease. Never adopt a local descriptor from a remote number. Retire unpublished resources on error or abandonment, including nested results. Only the narrowly approved range, export and import sites of the library contract may use unsafe operations. Proofs cover representability, initialization, one live allocation, stability, disjoint exclusive output and return-bounded lifetime.
 
 ## Cases
 

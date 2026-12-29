@@ -50,7 +50,7 @@ import type { Initializers } from "../templates/initializers.js";
 import type { Intact } from "../rows/intact.js";
 import { decides, Needs, outlook, running } from "../templates/needs.js";
 import type { Evaluations } from "./outcomes.js";
-import { Asked, OnlyCalls, Reached, requestsIn } from "./private.js";
+import { Asked, groupOnlyCalls, Reached, requestsIn } from "./private.js";
 import { ask, check, generic, Question, request } from "../applications/translation.js";
 import type { Waiting } from "../search/waiting.js";
 import { followMember, headersOf, unread, Walk } from "../search/walk.js";
@@ -414,7 +414,7 @@ export class Order {
         }
         const headers = tasks.view();
         const applied = requestsIn(bindings, headers, helpers);
-        return new Reached(move(constants), move(helpers), applied, move(waiting), new OnlyCalls());
+        return new Reached(move(constants), move(helpers), applied, move(waiting), groupOnlyCalls);
     }
 
     // What the texts of one round of `code` can run. Null after a finding.

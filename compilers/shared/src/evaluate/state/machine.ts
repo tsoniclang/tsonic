@@ -20,7 +20,7 @@ import {
     type StartId,
     Possible,
 } from "../../core/bodies/release.js";
-import type { Run } from "../../core/storage/run.js";
+import type { Run, VerifiedPool } from "../../core/storage/run.js";
 import type { Verified } from "../../core/bodies/verified.js";
 import { Raising } from "../../core/bodies/ways.js";
 import { type borrow, Error, is, move, type mut, type uint32 } from "../../platform/core.js";
@@ -178,7 +178,7 @@ export class Machine {
         this.flags.pass(frame, site);
     }
 
-    private candidates(code: Verified, at: Site): Run<Start> {
+    private candidates(code: Verified, at: Site): Run<Start, VerifiedPool> {
         if (is<Edge>(at)) {
             return code.starts(at.operation);
         }

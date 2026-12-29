@@ -6,7 +6,7 @@ import { Body, BodyRows } from "../../../src/core/bodies/body.js";
 import { OperationRow } from "../../../src/core/operations/operation.js";
 import { NamedElement, OtherElements, Unpack, UnpackList } from "../../../src/core/operations/parts.js";
 import { Origin, roleWritten } from "../../../src/core/storage/origin.js";
-import { Run } from "../../../src/core/storage/run.js";
+import { Run, type BodyPool } from "../../../src/core/storage/run.js";
 import type { Slot } from "../../../src/core/storage/slot.js";
 import { move, type uint32 } from "../../../src/platform/core.js";
 import { pattern } from "../../../src/program/reads/pattern.js";
@@ -22,7 +22,7 @@ function example(named: boolean, tail: boolean, skipped: boolean): Body {
     const others = new OtherElements(skipped ? new Id<Slot>(4) : null, tail ? new Id<Slot>(5) : null);
     const list = new UnpackList(new Id<Slot>(0), new Id<Slot>(1), named ? 3 : 0, rows.pool.run(names), others);
     const origin = new Origin(new Id<Node>(0), roleWritten);
-    const empty = new Run<Slot>(0, 0);
+    const empty = new Run<Slot, BodyPool>(0, 0);
     let code = new IdList<OperationRow>();
     code.append(rows.operations.add(new OperationRow(origin, list)));
     code.append(rows.operations.add(new OperationRow(origin, new Unpack(new Id<Slot>(0), empty))));

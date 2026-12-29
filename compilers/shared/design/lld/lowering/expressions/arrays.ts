@@ -1,5 +1,5 @@
 /** [lld]
- * Owns: Array and list construction, counts, index snapshots, checks, element steps and map entry lookup
+ * Owns: Array and list construction, counts, index snapshots, checks and element steps
  * Excludes: Proof of bounds
  */
 

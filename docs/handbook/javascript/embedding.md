@@ -1,7 +1,7 @@
 ---
 title: "Call from the host"
 description: "Select functions for a JavaScript application, load their modules through the manifest and pass arguments with the expected types."
-spec: ["lld/13-modules.md", "lld/21-command.md", "lld/09-concurrency.md", "BOUNDARIES.md"]
+spec: ["LANGUAGE.md", "../../cli/command/design/21-command.md", "RESOURCES.md", "BOUNDARIES.md"]
 ---
 
 ## Choose the functions JavaScript will call

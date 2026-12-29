@@ -1,7 +1,7 @@
 ---
 title: "Returning a borrow"
 description: "A borrowed result gives the caller access to storage that already exists. Write `borrow<T>` to read the place or `mut<T>` to change it."
-spec: ["OWNERSHIP.md", "lld/03-ownership.md", "lld/04-unions.md", "lld/18-text-and-maps.md"]
+spec: ["OWNERSHIP.md", "VALUES.md"]
 ---
 
 ## Read part of an input

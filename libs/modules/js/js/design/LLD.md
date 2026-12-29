@@ -2,7 +2,7 @@
 
 [Public interface](HLD.md) · [Implemented declarations](../docs/scope.md)
 
-What a library is, and which contents this one has, is in the specification of Tsonic, [part 16](https://github.com/tsoniclang/tsonic/blob/main/compilers/shared/design/lld/16-our-libraries.md). This page has only what belongs to this library.
+What a library is, and which contents this one has, is in the specification of Tsonic, [the library rules](../../../../../docs/handbook/modules/writing-libraries.md). This page has only what belongs to this library.
 
 ## 1. Rules
 
@@ -116,7 +116,7 @@ Typed JSON belongs to the separate package `@tsonic/json`.
 
 ## 4. Regular expressions
 
-They belong to the language: `/…/`, `RegExp` and `Match`. The rules are in part 19 of the design of the compiler. This library has nothing for them.
+They belong to the language: `/…/`, `RegExp` and `Match`. The rules are in the regular expression contract. This library has nothing for them.
 
 ## 5. Date
 

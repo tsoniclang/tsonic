@@ -1,7 +1,7 @@
 ---
 title: "Export a function"
 description: "Select a function for a Rust caller and find its public name in the build manifest."
-spec: ["lld/21-command.md", "lld/13-modules.md", "BOUNDARIES.md"]
+spec: ["../../cli/command/design/21-command.md", "LANGUAGE.md", "BOUNDARIES.md"]
 ---
 
 ## Write an exported function

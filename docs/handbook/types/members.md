@@ -1,7 +1,7 @@
 ---
 title: "Private members, read-only fields and class constants"
 description: "Use `private` to limit who can name a member. Use `readonly` to keep a field fixed after construction, and `static readonly` for a constant shared by the class."
-spec: ["LANGUAGE.md", "lld/13-modules.md", "lld/07-evaluation.md", "OWNERSHIP.md"]
+spec: ["LANGUAGE.md", "GENERICS.md", "OWNERSHIP.md"]
 ---
 
 ## Keep a field private

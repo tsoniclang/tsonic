@@ -1,4 +1,5 @@
 // Temporaries that are lent in one arm of a choice, while the loan is used behind it.
+import { endsWith, join, split } from "common:text";
 import { print } from "./console.js";
 
 class Named {

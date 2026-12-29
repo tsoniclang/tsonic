@@ -1,7 +1,7 @@
 ---
 title: "Interfaces"
 description: "An interface lists operations a caller can rely on. A class declares which interfaces it implements and supplies the methods."
-spec: ["GENERICS.md", "LANGUAGE.md", "lld/05-generics.md"]
+spec: ["GENERICS.md", "LANGUAGE.md"]
 ---
 
 ## Declare a requirement

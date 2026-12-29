@@ -95,10 +95,6 @@ export function origin(bindings: Bindings, step: Step): Span {
     design();
 }
 
-export function optional(step: Step): boolean {
-    design();
-}
-
 export class Found implements ImplicitlyCopyable {
     readonly constants: uint32;
     readonly helpers: uint32;

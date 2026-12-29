@@ -1,7 +1,7 @@
 ---
 title: "Classes with identity"
 description: "Use `@reference` when two instances with equal fields still represent different things. The instance has an identity and one owner."
-spec: ["OWNERSHIP.md", "lld/03-ownership.md", "lld/09-concurrency.md"]
+spec: ["OWNERSHIP.md", "RESOURCES.md"]
 ---
 
 ## Compare two instances

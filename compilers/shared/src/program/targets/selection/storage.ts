@@ -31,21 +31,21 @@ import {
 } from "../../../platform/core.js";
 import { rowAt, rowCount } from "../../../platform/list.js";
 import {
-    Append,
-    AppendOwned,
-    Clear,
-    Insert,
-    Len,
+    listAppend,
+    listAppendOwned,
+    listClear,
+    listInsert,
+    listLen,
     ListAction,
     MachineTarget,
-    Part,
-    Pop,
-    Push,
-    Remove,
-    Reserve,
+    slicePart,
+    listPop,
+    listPush,
+    listRemove,
+    listReserve,
     Resize,
     SliceAction,
-    Swap,
+    listSwap,
 } from "../../../core/operations/machine.js";
 import { kindList } from "../../../types/domains/domains.js";
 import type { LoanFlow } from "../../loans/flow.js";
@@ -189,25 +189,25 @@ class Groups {
 function receiver(target: MachineTarget): uint32 {
     const op = target.operation;
     if (is<SliceAction>(op)) {
-        return is<Part>(op.action) ? readProjection : changeProjection;
+        return slicePart.same(op.action) ? readProjection : changeProjection;
     }
     if (!is<ListAction>(op)) {
         return unknown;
     }
     const action = op.action;
-    if (is<Len | Swap>(action)) {
+    if (listLen.same(action) || listSwap.same(action)) {
         return 0;
     }
-    if (is<Reserve>(action)) {
+    if (listReserve.same(action)) {
         return capacity;
     }
-    if (is<Push | Insert>(action)) {
+    if (listPush.same(action) || listInsert.same(action)) {
         return lengthChange;
     }
-    if (is<Append | AppendOwned>(action)) {
+    if (listAppend.same(action) || listAppendOwned.same(action)) {
         return lengthChange | capacity;
     }
-    if (is<Pop | Remove | Clear | Resize>(action)) {
+    if (listPop.same(action) || listRemove.same(action) || listClear.same(action) || is<Resize>(action)) {
         return lengthChange | removal;
     }
     return unknown;

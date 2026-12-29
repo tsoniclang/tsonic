@@ -31,7 +31,7 @@ See [values](02-values.md), [loans](03-loans-and-releases.md), [suspensions](05-
 
 ## 2. Operations
 
-Dispatch part 0, Steps of an operation, on each reached row. Match exhaustively.
+Dispatch the operation steps, on each reached row. Match exhaustively.
 
 | Checked form | Source example | Shared fact | Rust or condition |
 |---|---|---|---|
@@ -79,7 +79,7 @@ Dispatch part 0, Steps of an operation, on each reached row. Match exhaustively.
 
 ## 3. Instances
 
-Use the closed signature and form from part 0, Components of the program tables. Ordinary enters the Rust function directly. Task enters the eager wrapper. Sequence and AsyncSequence package a synchronous or waiting producer. Constructor(receiver) uses part 2's result storage. Closures have only the first four forms. Do not recognize a form from the return type.
+Use the closed signature and form from the program tables. Ordinary enters the Rust function directly. Task enters the eager wrapper. Sequence and AsyncSequence package a synchronous or waiting producer. Constructor(receiver) uses part 2's result storage. Closures have only the first four forms. Do not recognize a form from the return type.
 
 Emit one function per closed instance. A missing slot name gets an id-based binding. Preserve every input position, including an ignored one with end work. Use this body's own ids even if another instance shares a native helper.
 
@@ -87,7 +87,7 @@ Test `made()` before reading an instance declaration. A made copy has only its c
 
 ## 4. Order of reading
 
-Read `nesting(verified, Late)` once for mixed Rust evaluation (part 24, Files). For every ordered use read `at(site)`. Only `here` allows nesting. Only `original` permits the source of that implicit copy through `via`. At a text Compare use each directly granted original with an empty via as a read through the existing loan binding. Keep claims on the other inputs. Retain conversions. Null keeps the temporary, as in `const n=xs.count; change(xs); use(n)`.
+Read `nesting(verified, Late)` once for mixed Rust evaluation (the import restrictions). For every ordered use read `at(site)`. Only `here` allows nesting. Only `original` permits the source of that implicit copy through `via`. At a text Compare use each directly granted original with an empty via as a read through the existing loan binding. Keep claims on the other inputs. Retain conversions. Null keeps the temporary, as in `const n=xs.count; change(xs); use(n)`.
 
 Three places need care:
 
@@ -177,11 +177,11 @@ This example needs exclusive access during each call. It has no escaping callbac
 
 - Read borrows `&Function_1`. Change borrows the slot for replacement. Only the owning handle has an end.
 - Build environment fields from Capture.value in order. Capture.source provides provenance only. For `let f=move(()=>n); n=9` transfer the prepared old n. Use the closure owner's module. Keep fields addressable while active, with part 3's storage for partial moves and replacements.
-- Use local capture storage only with part 24 `inside` and a stable Rust lifetime through every use. Otherwise allocate. In `for(const n of rows) last=()=>n` preserve both environments until Install. End captures last first and free storage, queuing recursive ends on the current stack.
+- Use local capture storage only with the writer interface `inside` and a stable Rust lifetime through every use. Otherwise allocate. In `for(const n of rows) last=()=>n` preserve both environments until Install. End captures last first and free storage, queuing recursive ends on the current stack.
 
 ### Row 3. Functions without an environment
 
-For an ordinary private arrow use shared part 24 §2 `Selection.environmentFree(type)`. When proved, emit a Rust `fn` type alias.
+For an ordinary private arrow use the writer interface `Selection.environmentFree(type)`. When proved, emit a Rust `fn` type alias.
 Write the function item or the zero-capture arrow's routine directly. Only an infallible entry in a fallible table needs an adapter
 that returns `Ok`. A static of this pointer type has a constant Rust initializer even for the zero-capture adapter. Use the same
 physical type when naming it and reading it. Neither lazy construction nor a fixed wrapper is needed for the pointer. Preserve the
@@ -215,7 +215,7 @@ Cover the stored constructor, execution, cleanup and mixed producers in `test/ou
 
 ### R2. Private call tables
 
-Use shared part 24 §2 `Selection.failures` once for this selection.
+Use the writer interface `Selection.failures` once for this selection.
 Read `value(type)` for an arrow, `requirement(id)` for a method and
 `body(number)` for an ordinary entry, including a closure. Use the same
 body number for the routine, returns, direct calls, adapters, hook calls,
@@ -291,10 +291,10 @@ accept references for borrowed receivers. An owned slot takes `self: Box<Self>` 
 | Operation | Rust |
 | --- | --- |
 | `Choose` | `if`, `else`; `if c { a } else { b }` as a value if both sides are short expressions |
-| ordered tests granted by part 24 §5 | one `match` with the selected place as subject |
+| ordered tests granted by the writer interface | one `match` with the selected place as subject |
 | remaining `Choose` linked by a final `Choose` in the `no` block | Follow the tests iteratively. Emit one labelled block of successive `if` statements. A taken arm that finishes locally leaves this block. Keep the false edge and preparation for the next test after that `if`. |
 | Test | evaluate the place even for an always true or false match |
-| ordinary Loop | For the body guard granted by part 24 §5 use `while test { … }`. Otherwise use `loop { … }`. |
+| ordinary Loop | For the body guard granted by the writer interface use `while test { … }`. Otherwise use `loop { … }`. |
 | `Loop` with a step | Put the step last in the loop. When a body continue must reach that step, label the body and use `break 'next`. A continue in the step goes directly to the loop head. |
 | `do … while (c)` | the same, with the test in the step |
 | `Leave` of a loop | `break`, `continue`, with the label if it is not the innermost one: `break 'loop_2` |
@@ -318,7 +318,7 @@ For a chain assigning `x`, emit `'choice0: { if a { x = 1; break 'choice0; } let
 
 ## 9. Loops over values
 
-Read `request(loop)` once. Null uses section 8 including numeric and user Indexed loops. Keep count and reached at calls. Otherwise emit the named Advance per part 0, Traversal. Prepare source and support once. These examples abbreviate the actual Borrow and Write sites.
+Read `request(loop)` once. Null uses section 8 including numeric and user Indexed loops. Keep count and reached at calls. Otherwise emit the named Advance per the traversal rules. Prepare source and support once. These examples abbreviate the actual Borrow and Write sites.
 
     // Element on a slice. The slice already includes the base offset.
     for (i, element) in source.iter().enumerate() {
@@ -362,7 +362,7 @@ Initialize the round on request, including exhaustion. Where initialization or w
 | Operation | Output |
 | --- | --- |
 | Unpack | Take a generated struct apart with its field pattern. Include unnamed destinations. A foreign layout uses its supplied fields. Free empty storage. |
-| UnpackList | Use an array pattern for a complete fixed array. For a dynamic count, gaps, a tail or remaining duties use an owning iterator. Follow part 24's clipped partition and destinations, including empty gaps. Keep unclaimed positions for EndRemaining. No automatic drop of observable residue. |
+| UnpackList | Use an array pattern for a complete fixed array. For a dynamic count, gaps, a tail or remaining duties use an owning iterator. Follow the writer interface's clipped partition and destinations, including empty gaps. Keep unclaimed positions for EndRemaining. No automatic drop of observable residue. |
 | Split | take the loan and perform the indicated check. Use split_at or split_at_mut. On failure neither output exists. |
 | `SharedStep` in a place | a `match` over the arms ([part 2](02-values.md#4-absence-and-unions)) |
 | `Test` with several arms | [part 2](02-values.md#4-absence-and-unions) |
@@ -376,8 +376,8 @@ For `const [a,,c,...tail]=move(xs)` and length two, Rust `let mut it=xs.into_ite
 ## 11. Errors
 
 - NeverFails uses the direct native result. ReleaseFailureOnly and WrittenFailurePossible use Result at the escaping body boundary. Use `fails(operation)` separately for direct errors. A failed end can be the only route to a handler.
-- Emit the first failed check's Failure with the operation origin and exact message from part 0, Language faults.
-- Apply part 0, Foreign results, at delivery to program code. Preserve the text through transfers. Keep origin and close state separate.
+- Emit the first failed check's Failure with the operation origin and exact message from the language faults.
+- Apply the foreign results, at delivery to program code. Preserve the text through transfers. Keep origin and close state separate.
 
 **A written `try` with a handler** is the form of [part 3](03-loans-and-releases.md#7-releases), and what the handler does stands where the releases stand there:
 
@@ -392,7 +392,7 @@ For `const [a,,c,...tail]=move(xs)` and length two, Rust `let mut it=xs.into_ite
         count = 0;
     }
 
-Use part 0, The complete way out, via part 24's projection. Read starts for each operation and boundaries for each scope. Bind the optional body error home when needed. EnterBody, Empty, Edge, Replace, Shorten, Suspend and FailedEnd index the start together with waiting and closing. For Edge use completed, failed, closed, left, yes, no or ended exactly at its corresponding event. ReturnExit, ThrowExit, BreakExit and ContinueExit use left. Impossible emits no code for any proof (Unreachable, ExcludedArm, ResolvedEffect, ProvedCheck, NoSuchOutcome).
+Use the exit and cleanup plan, via the writer interface's projection. Read starts for each operation and boundaries for each scope. Bind the optional body error home when needed. EnterBody, Empty, Edge, Replace, Shorten, Suspend and FailedEnd index the start together with waiting and closing. For Edge use completed, failed, closed, left, yes, no or ended exactly at its corresponding event. ReturnExit, ThrowExit, BreakExit and ContinueExit use left. Impossible emits no code for any proof (Unreachable, ExcludedArm, ResolvedEffect, ProvedCheck, NoSuchOutcome).
 
 1. EnterBody enters the root block, empty or not. Select the Start by site and actual waiting and closing contexts. An impossible answer has its supplied proof. A missing answer stops emission. On a nonempty block take the last completed edge once. Only an empty block uses Empty.
 2. Read the possible route, then each ActionId. Apply the changes under the entry snapshot of guards. Select takes one arm before the shared suffix. Work and failure follow part 3. On failed work take that FailedEnd with the active context. Never also run the old success suffix.

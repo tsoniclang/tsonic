@@ -12,7 +12,14 @@ import { type List } from "../platform/list.js";
 
 export { type BoundedInput, boundFresh, boundReceiver } from "./facts.js";
 import type { Item } from "./items.js";
-import { type CallbackExecutor, type BoundedInput, type AllowedValue, type Write, Writes } from "./facts.js";
+import {
+    type CallbackExecutor,
+    type BoundedInput,
+    type AllowedValue,
+    type Write,
+    Writes,
+    type RuntimeRole,
+} from "./facts.js";
 
 export function systemContract(item: Item): boolean {
     design();
@@ -158,13 +165,13 @@ export class Failures implements ImplicitlyCopyable {
 
 export class OperationPlatform implements ImplicitlyCopyable {
     readonly device: DeviceOperation | null;
-    readonly runtime: string | null;
+    readonly runtime: RuntimeRole | null;
     readonly noResultCalls: boolean;
     readonly needsExecutor: boolean;
 
     constructor(
         device: DeviceOperation | null,
-        runtime: string | null,
+        runtime: RuntimeRole | null,
         noResultCalls: boolean,
         needsExecutor: boolean,
     ) {
@@ -183,7 +190,7 @@ export class OperationRule implements ImplicitlyCopyable {
     readonly unsupported: string | null;
 
     readonly device: DeviceOperation | null;
-    readonly runtime: string | null;
+    readonly runtime: RuntimeRole | null;
     readonly foreign: ForeignLink | null;
     readonly fixed: boolean;
     readonly noResultCalls: boolean;

@@ -1,7 +1,7 @@
 ---
 title: "Generic interfaces"
 description: "Give an interface a type parameter when its operation stays the same and the data changes. Supply the argument on the class that implements it."
-spec: ["GENERICS.md", "lld/05-generics.md", "OWNERSHIP.md"]
+spec: ["GENERICS.md", "OWNERSHIP.md"]
 ---
 
 ## Fix the result type

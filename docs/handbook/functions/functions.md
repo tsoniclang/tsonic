@@ -1,7 +1,7 @@
 ---
 title: "Functions and results"
 description: "A function names a calculation or a sequence of steps. Its parameters say what the caller supplies, and its result type says what comes back."
-spec: ["LANGUAGE.md", "lld/02-functions.md", "lld/20-records-and-patterns.md"]
+spec: ["LANGUAGE.md"]
 ---
 
 ## Define and call a function

@@ -5,7 +5,7 @@ import type { Verified } from "./verified.js";
 import { type ImplicitlyCopyable, move, type owned } from "../../platform/core.js";
 import type { ModuleId } from "../../source/project.js";
 import type { TypeId, TypeRow } from "../../types/rows/type-rows.js";
-import type { Run } from "../storage/run.js";
+import type { Run, ProgramPool } from "../storage/run.js";
 import type { CallSignature, Definition } from "../storage/signature.js";
 
 // What kind of function a body is. The two answers do not depend on each other.
@@ -46,9 +46,9 @@ export function constructorForm(receiver: SlotId): BodyForm {
 // The class of a method or a constructor, and the type arguments of the function itself.
 export class Application implements ImplicitlyCopyable {
     readonly owner: TypeId | null;
-    readonly actuals: Run<TypeRow>;
+    readonly actuals: Run<TypeRow, ProgramPool>;
 
-    constructor(owner: TypeId | null, actuals: Run<TypeRow>) {
+    constructor(owner: TypeId | null, actuals: Run<TypeRow, ProgramPool>) {
         this.owner = owner;
         this.actuals = actuals;
     }

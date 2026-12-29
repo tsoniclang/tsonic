@@ -13,7 +13,7 @@ import {
 import { Id } from "../../base/identity/id.js";
 import { ModuleConstantKey } from "../../core/storage/key.js";
 import { Place, type Step, type Taken } from "../../core/storage/place.js";
-import { Run } from "../../core/storage/run.js";
+import { Run, type BodyPool } from "../../core/storage/run.js";
 import { Error, is, type mut, type uint32 } from "../../platform/core.js";
 import { appendRow, createList, type List, popRow, rowCount } from "../../platform/list.js";
 import {
@@ -176,7 +176,7 @@ class Expressions {
                 this.put(slot ? stored(frame, row.node, row.type, value, mode) : value);
                 return true;
             }
-            const place = frame.builder.rows.places.add(new Place(key, new Run<Step>(0, 0), row.type));
+            const place = frame.builder.rows.places.add(new Place(key, new Run<Step, BodyPool>(0, 0), row.type));
             this.put(read(frame, row.node, place, visit.mode ?? readPassing));
             return true;
         }

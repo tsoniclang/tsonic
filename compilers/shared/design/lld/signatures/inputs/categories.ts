@@ -10,7 +10,7 @@ import type { DeclarationId } from "../../names/declarations/declaration.js";
 import type { Bindings } from "../../names/resolution/scopes.js";
 import type { ThreadCapability } from "../../names/declarations/standard.js";
 import { type ImplicitlyCopyable, type mut, type uint32 } from "../../platform/core.js";
-import { Category, Released } from "../../source/facts.js";
+import { Category, Released, type RuntimeRole } from "../../source/facts.js";
 import { DeviceClass } from "../../source/external.js";
 import type { Item } from "../../source/items.js";
 import type { NodeId } from "../../syntax/nodes/node.js";
@@ -26,7 +26,7 @@ export class ClassRule implements ImplicitlyCopyable {
     readonly finish: boolean;
 
     readonly device: DeviceClass | null;
-    readonly runtime: string | null;
+    readonly runtime: RuntimeRole | null;
 
     readonly nativeError: boolean;
 
@@ -44,7 +44,7 @@ export class ClassRule implements ImplicitlyCopyable {
 
 class Stated {
     nativeError: boolean;
-    runtime: string | null;
+    runtime: RuntimeRole | null;
     feature: string | null;
     device: boolean;
     encoded: boolean;

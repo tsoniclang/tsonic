@@ -1,7 +1,7 @@
 ---
 title: "Build a query from an arrow function"
 description: "Write one condition to filter a list of products and to prepare a query for the same rows in a database."
-spec: ["lld/22-ast.md", "lld/23-code.md", "lld/07-evaluation.md"]
+spec: ["LANGUAGE.md", "GENERICS.md"]
 ---
 
 ## Write a condition for the shop

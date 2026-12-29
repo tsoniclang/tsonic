@@ -30,7 +30,7 @@ import { lentSlots, SlotAccess, SlotNumbers } from "./slot-access.js";
 import { PairIndex } from "../../base/identity/pair-index.js";
 import { Pool } from "../../core/storage/pool.js";
 export { Original } from "./read-rule.js";
-import type { Run } from "../../core/storage/run.js";
+import type { Run, ReadPool } from "../../core/storage/run.js";
 import { Begin } from "../../core/operations/build.js";
 import { suspends } from "../../core/bodies/walk.js";
 
@@ -145,12 +145,12 @@ function replaces(code: Verified, id: OperationId): boolean {
 class Results {
     private links: PairIndex;
     private answers: List<At>;
-    pool: Pool;
+    pool: Pool<ReadPool>;
 
     constructor() {
         this.links = new PairIndex();
         this.answers = createList<At>();
-        this.pool = new Pool();
+        this.pool = new Pool<ReadPool>();
     }
 
     set(this: mut<Results>, id: OperationId, order: uint32, answer: At): void {
@@ -484,7 +484,7 @@ export class Nesting {
     at(site: Site): At | null {
         return this.answers.at(site);
     }
-    via(run: Run<OperationRow>, index: uint32): OperationId {
+    via(run: Run<OperationRow, ReadPool>, index: uint32): OperationId {
         return this.answers.pool.at(run, index);
     }
     spares(id: OperationId): boolean {

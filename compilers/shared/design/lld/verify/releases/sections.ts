@@ -17,7 +17,7 @@ import {
 import type { Facts } from "../../core/bodies/verified.js";
 import type { SlotId } from "../../core/storage/slot.js";
 import type { ScopeId } from "../../core/storage/marks.js";
-import type { Run } from "../../core/storage/run.js";
+import type { Run, VerifiedPool } from "../../core/storage/run.js";
 import { type ImplicitlyCopyable, type mut, type uint32 } from "../../platform/core.js";
 import { Departure, Replacement } from "../places/journal.js";
 import { type ListId } from "../places/lists.js";
@@ -102,7 +102,13 @@ export class Intervals {
         design();
     }
 
-    spans(facts: mut<Facts>, routes: Routes, route: uint32, start: StartId, chain: Chain): Run<ScopeExit> {
+    spans(
+        facts: mut<Facts>,
+        routes: Routes,
+        route: uint32,
+        start: StartId,
+        chain: Chain,
+    ): Run<ScopeExit, VerifiedPool> {
         design();
     }
 }

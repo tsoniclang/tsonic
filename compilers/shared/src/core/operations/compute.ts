@@ -12,7 +12,7 @@ import type { OpenOperation } from "../../types/builtins/open-numbers.js";
 import type { NumericDomain } from "../../names/declarations/standard.js";
 import type { NumericOperator } from "../../syntax/tokens/operators.js";
 import type { Operand, PlaceId } from "../storage/place.js";
-import type { Run } from "../storage/run.js";
+import type { Run, BodyPool } from "../storage/run.js";
 import type { SlotId } from "../storage/slot.js";
 
 // `fails` says whether the operation can fail with what is known about its operands. The decision is in types/builtins/faults.
@@ -164,12 +164,12 @@ export class Bound implements ImplicitlyCopyable {
 export class Test implements ImplicitlyCopyable {
     readonly result: SlotId;
     readonly place: PlaceId;
-    readonly arms: Run<TypeRow>;
+    readonly arms: Run<TypeRow, BodyPool>;
     readonly shape: TypeId | null;
     // What the checker knows of the type in the place. Only verify reads it.
     readonly view: TypeId;
 
-    constructor(result: SlotId, place: PlaceId, arms: Run<TypeRow>, shape: TypeId | null, view: TypeId) {
+    constructor(result: SlotId, place: PlaceId, arms: Run<TypeRow, BodyPool>, shape: TypeId | null, view: TypeId) {
         this.shape = shape;
         this.view = view;
         this.result = result;

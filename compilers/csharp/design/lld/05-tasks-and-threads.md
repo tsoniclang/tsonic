@@ -64,7 +64,7 @@ Never retain an interior byref between segments.
 
 ## 3. Tasks
 
-Use CLR async for a body that may wait. Use part 24, Tasks and sequences
+Use CLR async for a body that may wait. Use the task and sequence queries
 for any direct end requiring a unique maker and frame body. Without that
 proof dispatch through the job. A public task owns its outcome.
 
@@ -97,7 +97,7 @@ proof dispatch through the job. A public task owns its outcome.
 Use FrameDelivery for a parked operation. Consume exactly one registration and apply that start's changes once.
 Use the original edge directly if ready. Never run Suspend merely to
 read its delivery table. Only Produce with waits can suspend at Advance.
-For `await f(n)` use part 24 §6 once per program. Pass the checked
+For `await f(n)` use the writer interface once per program. Pass the checked
 body and Await id to `ready(program, bodies).at(body, wait)`. Its call
 id and callee are the sole completion proof. A missing answer keeps the
 wait. The .NET runner resumes an already completed child inline, including
@@ -163,7 +163,7 @@ Use the `Closed` signal only to reach the checked close in part 3. The release o
 is a language event. Garbage collection and an eventual cancellation request
 cannot implement it.
 
-Use part 0, The complete way out and Where targets may differ.
+Use the exit plan and allowed target differences.
 Serialize arrival, resumption, claim and close on the owning dispatcher.
 A posted answer can remain unread. Close can still win until resumption
 takes it. Invalidate that registration before dispatching close. A
@@ -228,7 +228,7 @@ closes it. Detach before a possibly failing close.
 
 Before first request use the `Start.closed` route, including on failure.
 `it.Dispose()` ends pending inputs exactly once without starting the body.
-Use the actual cursor state for progress as in part 24 §3, State.
+Use the actual cursor state for progress as in the storage facts.
 A request transfers the unopened parameters once.
 
 A move transfers the cursor holding the actual registration. For
@@ -394,7 +394,7 @@ its synchronous main directly. A library accepts the caller executor
 where required. A managed wrapper must preserve the same closed type,
 ownership and entry effects. Never install a second executor.
 Return Environment.ExitCode on success and report an unhandled error
-as in shared part 0. Send a failure with no caller to the selected
+as in the checked program. Send a failure with no caller to the selected
 uncaught entry. Retain its original site and single claim.
 
 ## 12. Tests

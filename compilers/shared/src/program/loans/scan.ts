@@ -1,11 +1,11 @@
 import {
-    Len,
+    listLen,
     ListAction,
     MachineTarget,
     projection,
     ReplaceValue,
     Storage,
-    Transfer,
+    storageTransfer,
 } from "../../core/operations/machine.js";
 import { Id } from "../../base/identity/id.js";
 import { PairIndex } from "../../base/identity/pair-index.js";
@@ -204,7 +204,7 @@ function scanCall(table: mut<LoanTable>, at: LoanBody, call: Call, outside: Outs
     }
     const access = elementUse(target);
     if (is<Storage>(action)) {
-        if (is<Transfer>(action.action)) {
+        if (storageTransfer.same(action.action)) {
             const other = at.taken(call, 2);
             const source = at.loan(other);
             if (source !== null) {
@@ -214,7 +214,7 @@ function scanCall(table: mut<LoanTable>, at: LoanBody, call: Call, outside: Outs
         } else if (access === null) {
             return;
         }
-    } else if (!is<ListAction>(action) || is<Len>(action.action)) {
+    } else if (!is<ListAction>(action) || listLen.same(action.action)) {
         return;
     }
     table.changed.replace(receiver, 1);

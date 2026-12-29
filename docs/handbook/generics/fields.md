@@ -1,7 +1,7 @@
 ---
 title: "Public fields as a bound"
 description: "A record type used as a bound describes the public fields a function needs. A caller may supply additional fields."
-spec: ["lld/20-records-and-patterns.md", "GENERICS.md", "lld/05-generics.md"]
+spec: ["LANGUAGE.md", "GENERICS.md"]
 ---
 
 ## Read a field from several record types

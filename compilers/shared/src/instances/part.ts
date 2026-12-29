@@ -1,4 +1,14 @@
-import { Atomic, cloneOf, ListAction, MachineTarget, Resize } from "../core/operations/machine.js";
+import {
+    Atomic,
+    cloneOf,
+    ListAction,
+    MachineTarget,
+    Resize,
+    Init,
+    CompareExchange,
+    ReplaceValue,
+    successOrder,
+} from "../core/operations/machine.js";
 import type { Arena } from "../base/identity/arena.js";
 import { Id } from "../base/identity/id.js";
 import { IdList } from "../base/identity/list.js";
@@ -28,7 +38,7 @@ import {
 import type { OperationRow } from "../core/operations/operation.js";
 import type { Origin } from "../core/storage/origin.js";
 import { type MemberField, type Place, type Step, stepType } from "../core/storage/place.js";
-import type { Run } from "../core/storage/run.js";
+import type { Run, DirectRows } from "../core/storage/run.js";
 import type { Slot } from "../core/storage/slot.js";
 import { Borrow, Write } from "../core/operations/transfer.js";
 import { Ways } from "../core/bodies/ways.js";
@@ -140,23 +150,27 @@ export class References {
                 appendRow(this.externals, new ExternalUse(target, row.origin));
             } else if (is<MachineTarget>(target)) {
                 this.type(target.type);
-                if (target.view !== null) {
-                    this.type(target.view);
+                const action = target.operation;
+                if (is<ReplaceValue>(action) && action.view !== null) {
+                    this.type(action.view);
                 }
                 const clone = cloneOf(target.operation);
                 if (clone !== null) {
                     appendRow(this.calls, new BodyUse(clone, row.origin));
                 }
-                const action = target.operation;
                 if (is<ListAction>(action) && is<Resize>(action.action) && clone === null) {
                     appendRow(this.copies, new CopyUse(target.type, true, row.origin));
                 }
                 if (is<Atomic>(action)) {
-                    if (is<Id<TypeRow>>(action.order)) {
-                        this.type(action.order);
+                    const atomic = action.action;
+                    if (!is<Init>(atomic)) {
+                        const order = successOrder(atomic);
+                        if (is<Id<TypeRow>>(order)) {
+                            this.type(order);
+                        }
                     }
-                    if (is<Id<TypeRow>>(action.failure)) {
-                        this.type(action.failure);
+                    if (is<CompareExchange>(atomic) && is<Id<TypeRow>>(atomic.failure)) {
+                        this.type(atomic.failure);
                     }
                 }
             }
@@ -256,7 +270,12 @@ export class References {
     }
 
     // `marks` has a one for each constant of the range that a body names.
-    named(this: mut<References>, constants: Arena<Constant>, run: Run<Constant>, marks: Uint32Vector): void {
+    named(
+        this: mut<References>,
+        constants: Arena<Constant>,
+        run: Run<Constant, DirectRows>,
+        marks: Uint32Vector,
+    ): void {
         for (let i: uint32 = 0; i < run.count; i += 1) {
             if (marks.at(i) === 0) {
                 continue;
@@ -334,7 +353,7 @@ export class Selection {
         codes: C,
         closures: IdList<ClosureKey>,
         constants: Arena<Constant>,
-        range: Run<Constant>,
+        range: Run<Constant, DirectRows>,
     ): Part {
         let left = createList<Code>();
         let arrows = new IdList<ClosureKey>();

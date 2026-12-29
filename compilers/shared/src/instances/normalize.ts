@@ -4,7 +4,7 @@ import type { BodyRows } from "../core/bodies/body.js";
 import { InterfaceBuild, Widen } from "../core/operations/build.js";
 import { Test } from "../core/operations/compute.js";
 import { ArmStep, Place, SharedStep, type Step, stepType } from "../core/storage/place.js";
-import { Run } from "../core/storage/run.js";
+import { Run, type BodyPool } from "../core/storage/run.js";
 import type { Slot } from "../core/storage/slot.js";
 import { Write } from "../core/operations/transfer.js";
 import { type borrow, Error, is, type mut, type uint32 } from "../platform/core.js";
@@ -81,7 +81,7 @@ export function widen(map: Relocation, row: Widen, rows: mut<BodyRows>): Widen |
     if (!from.same(to)) {
         return new Widen(row.result, from, to, value);
     }
-    const target = rows.places.add(new Place(row.result, new Run<Step>(0, 0), to));
+    const target = rows.places.add(new Place(row.result, new Run<Step, BodyPool>(0, 0), to));
     return new Write(target, value, null);
 }
 
@@ -92,5 +92,5 @@ export function build(map: Relocation, row: InterfaceBuild, rows: mut<BodyRows>)
         return new InterfaceBuild(row.result, delivery, row.value, row.access);
     }
     const type = rows.slots.at(row.result).type;
-    return new Write(rows.places.add(new Place(row.result, new Run<Step>(0, 0), type)), row.value, null);
+    return new Write(rows.places.add(new Place(row.result, new Run<Step, BodyPool>(0, 0), type)), row.value, null);
 }

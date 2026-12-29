@@ -1,6 +1,6 @@
 # 16. Platform files under the public contracts
 
-Part 16 §8 and the writer contract govern these bindings. Each public
+The library contract and the writer contract govern these bindings. Each public
 declaration selects its native implementation by an explicit relative
 import from src/native. Keep all eleven C# provider files together
 there. Import their actual CLR names without a compiler naming rule. Use ordinary references and
@@ -38,7 +38,7 @@ or GC reachability test decides a language end.
   Run each job outside the monitor. The ets job owns completion,
   including failure. Each job receives fresh executor evidence. Thread
   slots survive between jobs. Only the worker's outer finally retires
-  them on exit. Shared part 9 requires a scoped group to join every
+  them on exit. The concurrency contract requires a scoped group to join every
   worker and propagate the first failed join in registration order,
   replacing any body failure. Catch a body exception inside scope before
   joining. CLR exception filters run before finally blocks. A caller
@@ -113,7 +113,7 @@ On publication link an owned void job to the preceding publication.
 Seal admission before draining. Clear the lookup and run all jobs in
 reverse publication order. Detach each job before invoking it. After
 all jobs have run, propagate the last escaping failure, which replaces
-any earlier job or cleanup failure under shared part 8. The executor
+any earlier job or cleanup failure under the failure model. The executor
 ends before thread retirement. The outermost owner of a dedicated
 thread retires its thread slots in finally, before join returns, even on
 a job failure. A launch, callback, or pooled job does not end its thread.
@@ -133,7 +133,7 @@ an unentered owner. The ets driver owns the broker pair, notifications
 and idle accounting. Common executor/timer.ts alone owns registration,
 references, deadlines and revocation. There is no native timer module.
 
-For hidden class contents under shared part 14, state both Allocation
+For hidden class contents under the external contract, state both Allocation
 positions as stored. Both reservation positions are pending through
 publication or abandonment. Pointer carries only an address. Its type
 argument is absent from the handle, with raw rights and lifetime proved

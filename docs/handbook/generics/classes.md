@@ -1,7 +1,7 @@
 ---
 title: "Generic classes"
 description: "A generic class uses its type parameters in fields, constructors and methods. Choose the arguments when you name the class type or create an instance."
-spec: ["GENERICS.md", "OWNERSHIP.md", "lld/05-generics.md"]
+spec: ["GENERICS.md", "OWNERSHIP.md"]
 ---
 
 ## Choose the item type

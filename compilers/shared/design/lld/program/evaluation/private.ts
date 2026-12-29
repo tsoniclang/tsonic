@@ -10,7 +10,7 @@ import type { InstanceId } from "../../core/storage/key.js";
 import type { Reports } from "../../diagnostics/reports.js";
 import type { Declaration, DeclarationId } from "../../names/declarations/declaration.js";
 import type { Bindings } from "../../names/resolution/scopes.js";
-import { type mut, type owned, type uint32 } from "../../platform/core.js";
+import { type mut, type owned, type uint32, type ImplicitlyCopyable } from "../../platform/core.js";
 import { type List } from "../../platform/list.js";
 import type { Headers } from "../../signatures/contracts/completed.js";
 import type { NodeId } from "../../syntax/nodes/node.js";
@@ -34,23 +34,34 @@ export class Asked {
     }
 }
 
-export type Extent = OnlyCalls | CallsAndClaims;
-export class OnlyCalls {}
-export class CallsAndClaims {}
+class GroupExtent implements ImplicitlyCopyable {
+    private readonly label: string;
+    constructor(label: string) {
+        this.label = label;
+    }
+    same(other: GroupExtent): boolean {
+        design();
+    }
+}
+
+export type { GroupExtent };
+
+export const groupOnlyCalls = new GroupExtent("OnlyCalls");
+export const groupCallsAndClaims = new GroupExtent("CallsAndClaims");
 
 export class Reached {
     readonly constants: IdList<Declaration>;
     readonly helpers: IdList<Declaration>;
     readonly applied: boolean;
     readonly waiting: List<Waiting>;
-    readonly extent: Extent;
+    readonly extent: GroupExtent;
 
     constructor(
         constants: owned<IdList<Declaration>>,
         helpers: owned<IdList<Declaration>>,
         applied: boolean,
         waiting: owned<List<Waiting>>,
-        extent: owned<Extent>,
+        extent: owned<GroupExtent>,
     ) {
         design();
     }

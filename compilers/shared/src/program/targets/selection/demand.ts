@@ -1,5 +1,12 @@
+import { roleTaskSuspend } from "../../../source/facts.js";
 import { Jobs } from "./jobs.js";
-import { cloneOf, ErrorAction, MachineTarget, NativeError } from "../../../core/operations/machine.js";
+import {
+    cloneOf,
+    ErrorAction,
+    MachineTarget,
+    errorNativeError,
+    ReplaceValue,
+} from "../../../core/operations/machine.js";
 import { Id } from "../../../base/identity/id.js";
 import { IdList } from "../../../base/identity/list.js";
 import { PairIndex } from "../../../base/identity/pair-index.js";
@@ -176,12 +183,14 @@ export class Discovery {
     private index: Index;
     private operands: Operands;
     private subjects: PairIndex | null;
+    private install: InstanceId | null;
 
     jobs: Jobs;
     requests: Requests;
 
     constructor(rows: mut<List<Demand>>, context: Context) {
         this.jobs = new Jobs();
+        this.install = null;
         this.requests = new Requests();
         const program: borrow<Program> = context.program;
         this.subjects = program.attributes.count() === 0 ? null : new PairIndex();
@@ -309,9 +318,9 @@ export class Discovery {
         }
         const target = op.target;
         if (is<MachineTarget>(target)) {
-            this.operandTypes(target.type, target.view, at);
             const action = target.operation;
-            if (is<ErrorAction>(action) && is<NativeError>(action.action)) {
+            this.operandTypes(target.type, is<ReplaceValue>(action) ? action.view : null, at);
+            if (is<ErrorAction>(action) && errorNativeError.same(action.action)) {
                 const driver = context.program.driverRoots;
                 this.required(driver.host, "host", at);
                 this.required(driver.claim, "claim", at);
@@ -473,9 +482,21 @@ export class Discovery {
             this.signature(context, context.program.closure(id).signature, here);
             this.body(context, context.bodies.closure(id), here, row.reason === "DeviceCode");
         } else if (is<Id<ExternalKey>>(id)) {
-            this.subject(context.program.external(id).origin);
-            this.signature(context, context.program.external(id).signature, use);
-            this.application(context, context.program.external(id).application, use);
+            const external = context.program.external(id);
+            this.subject(external.origin);
+            this.signature(context, external.signature, use);
+            this.application(context, external.application, use);
+            // An external can also be reached as a function value, without a direct call.
+            if (roleTaskSuspend.same(external.rules.effects.runtime)) {
+                const install = context.program.driverRoots.install;
+                if (install === null) {
+                    this.requests.missing("install", use);
+                } else {
+                    this.install = install;
+                    this.instance(context, install, use);
+                    this.put(context.program.instance(install).signature.result, end, use);
+                }
+            }
         } else if (is<Id<TypeRow>>(id)) {
             const ending = row.reason === "End";
             this.type(context, id, use, ending);
@@ -502,7 +523,7 @@ export class Discovery {
         }
     }
     selected(context: Context, entries: List<Entry>): DemandIndex {
-        let index = new DemandIndex(context.program, context.bodies, entries, this.rows);
+        let index = new DemandIndex(context.program, context.bodies, entries, this.rows, this.install);
         this.jobs.install(index);
         return move(index);
     }

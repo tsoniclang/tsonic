@@ -1,7 +1,7 @@
 ---
 title: "Replace and split with patterns"
 description: "A pattern can change one occurrence or all of them. A function can choose different text for each occurrence."
-spec: ["lld/19-regular-expressions.md", "lld/18-text-and-maps.md"]
+spec: ["LANGUAGE.md", "VALUES.md"]
 ---
 
 ## Replace the first occurrence or every occurrence

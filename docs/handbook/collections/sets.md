@@ -1,7 +1,7 @@
 ---
 title: "Sets"
 description: "A set keeps each key once. Use a set to answer whether a name has already appeared or to collect unique items in arrival order."
-spec: ["lld/18-text-and-maps.md", "OWNERSHIP.md"]
+spec: ["VALUES.md", "OWNERSHIP.md"]
 ---
 
 ## Record a first visit

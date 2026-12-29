@@ -49,7 +49,7 @@ import type { InstanceKey } from "../../../src/core/storage/key.js";
 import { LoopMark, rootScope, ScopeMark } from "../../../src/core/storage/marks.js";
 import { Origin, roleWritten } from "../../../src/core/storage/origin.js";
 import { Place, type Step } from "../../../src/core/storage/place.js";
-import { Run } from "../../../src/core/storage/run.js";
+import { Run, type BodyPool, type VerifiedPool } from "../../../src/core/storage/run.js";
 import { InputSlot, localSlot, Slot } from "../../../src/core/storage/slot.js";
 import { request } from "../../../src/evaluate/control/call.js";
 import { run } from "../../../src/evaluate/control/run.js";
@@ -105,7 +105,7 @@ function replace(f: mut<Facts>, t: TicketTypes, boundary: mut<IdList<Start>>): I
     const at = new Id<OperationRow>(0);
     const place = new Id<Place>(0);
     const impossible = new Impossible(f.proofs.add(new NoSuchOutcome()));
-    const changes = new Run<FlagChange>(0, 0);
+    const changes = new Run<FlagChange, VerifiedPool>(0, 0);
     const install = f.actions.add(new Action(rootScope(), new Install(at, slot(1), place), null, impossible, changes));
     const reason = new Raising(slot(2));
     const failure = route(f, new FailedEnd(new Id<Action>(1)), reason, install, new CallerError(slot(2)));
@@ -126,7 +126,7 @@ function checked(t: TicketTypes, hook: boolean): Verified {
     const input = rows.slots.add(new Slot(new InputSlot(0), t.ticket, hook ? readPassing : ownedPassing, null, root));
     rows.slots.add(new Slot(localSlot, t.ticket, ownedPassing, null, root));
     rows.slots.add(new Slot(localSlot, t.error, ownedPassing, null, root));
-    const place = rows.places.add(new Place(input, new Run<Step>(0, 0), t.ticket));
+    const place = rows.places.add(new Place(input, new Run<Step, BodyPool>(0, 0), t.ticket));
     const origin = new Origin(new Id<Node>(0), roleWritten);
     const n = new Id<Constant>(0);
     const test = new Bound(n, n, below, true, false);
@@ -134,7 +134,7 @@ function checked(t: TicketTypes, hook: boolean): Verified {
     const op = rows.operations.add(new OperationRow(origin, hook ? test : write));
     const block = rows.pool.single(op);
     const inputs = rows.pool.single(input);
-    let body = new Body(move(rows), inputs, new Run<Slot>(0, 0), null, new Block(block.first, 1));
+    let body = new Body(move(rows), inputs, new Run<Slot, BodyPool>(0, 0), null, new Block(block.first, 1));
     body.error = slot(2);
     let f = new Facts(writtenFailurePossible);
     const first = f.blocks.add(body.root);
@@ -151,9 +151,9 @@ function checked(t: TicketTypes, hook: boolean): Verified {
         new OperationFacts(
             new Outcome(true, hook, !hook),
             starts,
-            new Run<LivePlace>(0, 0),
-            new Run<Waiting>(0, 0),
-            new Run<Use>(0, 0),
+            new Run<LivePlace, VerifiedPool>(0, 0),
+            new Run<Waiting, VerifiedPool>(0, 0),
+            new Run<Use, VerifiedPool>(0, 0),
         ),
     );
     return new Verified(move(body), move(f));
