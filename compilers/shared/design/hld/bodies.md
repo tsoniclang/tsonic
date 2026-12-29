@@ -4,6 +4,8 @@
 
 [One page for all four writers](body-page.md) · [Examples and output limits](body-examples.md) · [Change, tests and work order](body-change.md)
 
+**A writer chooses only how to express the answer in its language.** Shared states what happens, when and in what order, the type of each result, who owns it, what must end and what can fail. The answer lives on the node, use, binding or cleanup. Never derive it from syntax, the shape of the tree, neighboring nodes or a second walk. If two writers must decide the same semantic question, give the answer one shared owner before either writer proceeds.
+
 ## 1. One body and its proof
 
 Typing builds the tree. Lowering records the correspondence as it produces the operations used for verification. A typed node can have several evaluations. For example, two arms can evaluate the same projection. Give each occurrence its own children and proof sites. Preserve a single evaluation shared by two users as a binding and two reads.
@@ -47,6 +49,10 @@ Use closed alternatives and typed references throughout. An external without a b
 ### Decisions, arguments and construction
 
 A switch evaluates its subject once. Its ordered keys are boolean tests of that binding. Evaluate even the final exhaustive test when it has effects. A final empty-key arm is the default. For labels sharing the default body, refer to the same child from the miss. Without a default, keep the supplied miss or impossible exit. Put the Test point on the evaluating child. The corresponding Child and Use have that exact decision point. For example, the second key of arm three and its guard have distinct points, even with empty successors. Resolving a compile-time choice keeps only the selected child and any required evaluation of the test. Never discard an effect merely because the result is known.
+
+For `sink(a(), is<T>(effect()) ? x : y)`, suppose closure decides true but the call inside the test must run. The second input is Prefix with the surviving evaluation of `effect()` and the result `x`. Keep the prefix in that operand even if its result is unused. Failure of `a()` skips it. Failure of `effect()` ends the caller's acquired prefix as required and skips `x`. Preserve the original support, failure sites and end points. An empty prefix collapses to the chosen result. For statement choices keep required evaluations in the original sequence and scope.
+
+Use Field when a projection has one selected position. For `u.x` with different positions on two members, use the same SharedField for the typed projection and the selected path. Keep the member types and actual positions in checked order. Closing to a single position requires the substitution's field decision. No target recovers a position by matching a name.
 
 A numeric update in a closed body has the chosen operation. For an open operation, concatenation, overloaded combination or conditional assignment, bind the selected place once and preserve its original access and activation. Read the old value before the right side. Use the selected expression and store, or a branch whose writing arm alone evaluates and stores the new value. A saved location cannot introduce an earlier exclusive loan. The [language](../../../../docs/language/LANGUAGE.md#forms-that-are-not-here) excludes optional chains, assignment expressions and value-producing increments.
 

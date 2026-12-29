@@ -18,6 +18,7 @@ import type {
     StatementRef,
 } from "../../../core/bodies/structure.js";
 import type { ConstantId } from "../../../core/storage/constant.js";
+import type { SharedField } from "../../../core/bodies/expressions.js";
 import type { ModuleConstantId } from "../../../core/storage/key.js";
 import type { SourceSite } from "../../rows/program.js";
 
@@ -43,32 +44,6 @@ export class SavedIndex implements ImplicitlyCopyable {
     readonly bound: uint32 | null;
 
     constructor(index: BindingRef | ConstantId, type: TypeId, bound: uint32 | null) {
-        design();
-    }
-}
-
-/** [lld] Map one alternative of a shared field to its layout. */
-export class Member implements ImplicitlyCopyable {
-    /** [lld] Closed member of the union. */
-    readonly type: TypeId;
-    /** [lld] Field position, absent for a member without physical storage. */
-    readonly field: uint32 | null;
-
-    constructor(type: TypeId, field: uint32 | null) {
-        design();
-    }
-}
-
-/** [lld] Project the same field from different closed alternatives. */
-export class SharedField {
-    /** [lld] Common field spelling. */
-    readonly name: string;
-    /** [lld] Selected projection type. */
-    readonly type: TypeId;
-    /** [lld] Layout position for each closed member. */
-    readonly members: List<Member>;
-
-    constructor(name: string, type: TypeId, members: owned<List<Member>>) {
         design();
     }
 }

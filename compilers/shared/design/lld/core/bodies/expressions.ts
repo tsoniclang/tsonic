@@ -42,6 +42,32 @@ export class Field implements ImplicitlyCopyable {
     }
 }
 
+/** [lld] Map one alternative of a shared field to its layout. */
+export class Member implements ImplicitlyCopyable {
+    /** [lld] Closed member of the union. */
+    readonly type: TypeId;
+    /** [lld] Field position, absent for a member without physical storage. */
+    readonly field: uint32 | null;
+
+    constructor(type: TypeId, field: uint32 | null) {
+        design();
+    }
+}
+
+/** [lld] Project the same field from different closed alternatives. */
+export class SharedField {
+    /** [lld] Common field spelling. */
+    readonly name: string;
+    /** [lld] Selected projection type. */
+    readonly type: TypeId;
+    /** [lld] Layout position for each closed member. */
+    readonly members: List<Member>;
+
+    constructor(name: string, type: TypeId, members: owned<List<Member>>) {
+        design();
+    }
+}
+
 /** [lld] Select the payload of the checked alternative. */
 export class ArmValue implements ImplicitlyCopyable {
     /** [lld] Type of the active arm. */
@@ -72,9 +98,9 @@ export class Projection<U> {
     /** [lld] Source of the selected component. */
     readonly base: origins<U, base>;
     /** [lld] Chosen projection with any computed selector. */
-    readonly part: origins<Field | ArmValue | Element<U> | ThroughLoan, part>;
+    readonly part: origins<Field | SharedField | ArmValue | Element<U> | ThroughLoan, part>;
 
-    constructor(base: owned<U>, part: owned<Field | ArmValue | Element<U> | ThroughLoan>) {
+    constructor(base: owned<U>, part: owned<Field | SharedField | ArmValue | Element<U> | ThroughLoan>) {
         design();
     }
 }
@@ -141,6 +167,18 @@ export class Compare<U> {
     readonly right: origins<U, right>;
 
     constructor(left: owned<U>, relation: Relation, subject: CompareSubject, right: owned<U>) {
+        design();
+    }
+}
+
+/** [lld] Preserve required evaluations of a folded choice at the original operand position. */
+export class Prefix<U> {
+    /** [lld] Nonempty ordered uses. Each can fail or incur a duty before the next use. */
+    readonly effects: List<U>;
+    /** [lld] Evaluated only on normal completion of the entire prefix. */
+    readonly result: origins<U, result>;
+
+    constructor(effects: owned<List<U>>, result: owned<U>) {
         design();
     }
 }
@@ -339,6 +377,7 @@ export type ExpressionKind<U, C, W> =
     | Scalar<U>
     | Negate<U>
     | Compare<U>
+    | Prefix<U>
     | Conditional<U>
     | ShortCircuit<U>
     | Coalesce<U>
