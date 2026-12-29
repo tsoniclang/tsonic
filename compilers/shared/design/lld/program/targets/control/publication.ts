@@ -6,48 +6,12 @@
 
 import { design } from "../../../design.js";
 import type { StorageUses } from "../selection/storage.js";
-import type { ExpressionRef } from "../../../core/bodies/structure.js";
 import type { ReadyTasks } from "../selection/ready.js";
 import type { Suppliers } from "../selection/suppliers.js";
 import type { TaskFields } from "../selection/task-fields.js";
 import type { SelectionIssue } from "../selection/facts.js";
-import type { Invocation, SelectedBody } from "./bodies.js";
+import type { SelectedBody } from "./bodies.js";
 import type { Observations } from "./observations.js";
-
-/** [lld]
- * At the recorded invoke point resolve the selected target and signature,
- * including a direct or known supplier, interface slot, function value or
- * machine operation. Respect the domain's closed choices, executor demand,
- * acknowledgement and local failure. For a device call translate the
- * chosen instance through SelectedKernels.deviceNumber, preserving its
- * distinct binding even if its code is shared. Separate argument and post-handoff
- * failures. A missing contract or unresolved target prevents publication.
- * Publish requiresExecutor from the same edge used by Invocations. Use
- * the concrete closure entry only for the actual directCallOnly callee
- * binding. Callable.known alone cannot bypass the uniform value entry.
- * A writer preserves the chosen entry across a wait and supplies exactly
- * its selected executor input.
- *
- * Resolve callback-bearing formal inputs against the selected supplier graph once.
- * Translate each invocation to its number in this domain and preserve the two
- * executor requirements separately. Use an empty set for a proved absence,
- * including a noncallback formal. Keep an unknown set null. A receiver has its
- * own child and never shifts a published formal by one. Read retainsTask from
- * selected demand at the producer, including indirect and provider calls.
- * A direct await needs no separate root, even when the callee takes an
- * executor and can suspend. Keeping the result pending across another
- * await does. Neither executor demand nor Suspension.immediate decides
- * retention. Do not infer retention from adjacency or task type.
- * A successful invocation can return a task whose independent admission
- * is refused. Keep its local failure answer unchanged. The package leaves
- * no live registration. Preserve the error after cleanup on the task for
- * delivery through the observing wait, including after forwarding.
- * Only a background statement reports refusal through the driver report
- * slot. The explicit task.background operation propagates it to its caller.
- */
-export function invocation(view: Observations, expression: ExpressionRef, suppliers: Suppliers): Invocation | null {
-    design();
-}
 
 /** [lld]
  * Before exposing a body, reject any lost or multiply assigned observable

@@ -93,42 +93,28 @@ import {
     ScopeRef,
     StatementRef,
 } from "../../../core/bodies/structure.js";
-import {
-    Call,
-    EvaluationTarget,
-    SlotTarget,
-    type Target as ProofTarget,
-    ValueTarget,
-} from "../../../core/operations/call.js";
-import { MachineTarget } from "../../../core/operations/machine.js";
+import { type Target as ProofTarget } from "../../../core/operations/call.js";
 import { Advance, Choose as Decision } from "../../../core/operations/control.js";
-import type { OperationId } from "../../../core/operations/operation.js";
-import type { BodyId, ClosureKey, ExternalId, ExternalKey, InstanceKey } from "../../../core/storage/key.js";
-import { roleAcknowledged, roleImplicitCopy, roleResult } from "../../../core/storage/origin.js";
-import type { CallSignature } from "../../../core/storage/signature.js";
+import type { BodyId, ClosureKey, InstanceKey } from "../../../core/storage/key.js";
+import { roleImplicitCopy, roleResult } from "../../../core/storage/origin.js";
 import { type borrow, is, move, type owned, type uint32 } from "../../../platform/core.js";
 import { appendRow, createList, type List, popRow, rowAt, rowCount } from "../../../platform/list.js";
 import type { TypeId } from "../../../types/rows/type-rows.js";
 import { siteOf } from "../../rows/program.js";
-import { type Dispatch, valueType } from "../selection/dispatch.js";
 import { SelectionIssue } from "../selection/facts.js";
 import type { StorageUses } from "../selection/storage.js";
 import type { KernelLinks } from "../selection/kernel-links.js";
 import type { Suppliers } from "../selection/suppliers.js";
 import type { TaskFields } from "../selection/task-fields.js";
 import { bindPlan } from "./plans.js";
-import { callbacks, retainsTask } from "./callbacks.js";
 import { taskLoss } from "./delivery.js";
 import type { ReadyTasks } from "../selection/ready.js";
 import {
     AsyncSequence,
     BodyIdentity,
-    Callable,
-    CallEffects,
     ConstructorBody,
     Definition,
     Device,
-    DispatchSlot,
     Execution,
     Executor,
     Expression,
@@ -148,12 +134,12 @@ import {
     InputHome,
     Signature,
     Statement,
-    type Target,
     Task,
 } from "./bodies.js";
 import { Departures } from "./departures.js";
 import type { ItemDelivery, Suspension, Use } from "./events.js";
 import type { Observations } from "./observations.js";
+import { invocation } from "./invocations.js";
 
 type SourceExpression = ExpressionKind<Child, ProofTarget, Pause> | OpenScalar | OpenQuotation;
 type ClosedExpression = ExpressionKind<Use, Invocation, Suspension>;
@@ -722,11 +708,6 @@ function expression(
     return null;
 }
 
-function bodyId(view: Observations, number: uint32): BodyId {
-    const instances = view.selected.bodies.instances;
-    return number < instances ? new Id<InstanceKey>(number) : new Id<ClosureKey>(number - instances);
-}
-
 function definition(view: Observations, id: BodyId): Definition {
     let actuals = createList<TypeId>();
     if (is<Id<ClosureKey>>(id)) {
@@ -816,141 +797,6 @@ function signature(view: Observations, id: BodyId, homes: owned<List<InputHome>>
     return new Signature(convention, move(inputs), move(captures), move(implicit));
 }
 
-function requirement(view: Observations, call: Call): TypeId | null {
-    const body: borrow<Body> = view.code.body;
-    if (call.inputs.count === 0) {
-        return null;
-    }
-    return valueType(view.program, body, body.taken(body.at(call.inputs, 0)));
-}
-
-function contract(view: Observations, call: Call): CallSignature | TypeId | null {
-    const target = call.target;
-    if (is<Id<InstanceKey>>(target)) {
-        return view.program.instance(target).signature;
-    }
-    if (is<Id<ExternalKey>>(target)) {
-        return view.program.external(target).signature;
-    }
-    if (is<ValueTarget>(target)) {
-        return valueType(view.program, view.code.body, target.callee);
-    }
-    if (is<SlotTarget>(target)) {
-        const type = requirement(view, call);
-        if (type !== null) {
-            return view.program.requirement(view.program.requirementAt(type, target.position)).signature;
-        }
-    }
-    return is<MachineTarget>(target) ? target.type : null;
-}
-
-function destination(view: Observations, call: Call): Target | null {
-    const target = call.target;
-    if (is<Id<InstanceKey> | Id<ExternalKey> | MachineTarget>(target)) {
-        return target;
-    }
-    if (is<ValueTarget>(target)) {
-        const known = target.known;
-        if (is<EvaluationTarget>(known)) {
-            return null;
-        }
-        return new Callable(known, target.exclusive);
-    }
-    if (!is<SlotTarget>(target)) {
-        return null;
-    }
-    const type = requirement(view, call);
-    if (type === null) {
-        return null;
-    }
-    const required = view.program.requirementAt(type, target.position);
-    const dispatch: borrow<Dispatch> = view.selected.dispatch;
-    const to = dispatch.nodes.requirement(required);
-    let suppliers = createList<BodyId | ExternalId>();
-    for (let i: uint32 = 0; i < dispatch.count(); i += 1) {
-        if (dispatch.target(i) === to) {
-            const number = dispatch.source(i);
-            if (number >= view.selected.bodies.count) {
-                return null;
-            }
-            appendRow<BodyId | ExternalId>(suppliers, bodyId(view, number));
-        }
-    }
-    return new DispatchSlot(target.position, move(suppliers));
-}
-
-function executor(view: Observations, call: Call): boolean {
-    if (is<Device>(view.domain)) {
-        return false;
-    }
-    const target = call.target;
-    if (is<Id<InstanceKey>>(target)) {
-        return view.selected.needsExecutor(view.selected.bodies.instance(target));
-    }
-    if (is<Id<ExternalKey>>(target)) {
-        return view.program.external(target).rules.effects.needsExecutor;
-    }
-    if (is<ValueTarget>(target)) {
-        const closure = view.selected.dispatch.directClosure(view.number, target);
-        if (closure !== null) {
-            return view.selected.needsExecutor(view.selected.bodies.closure(closure));
-        }
-        const type = valueType(view.program, view.code.body, target.callee);
-        return type !== null && view.selected.needsExecutorValue(type);
-    }
-    if (is<SlotTarget>(target)) {
-        const type = requirement(view, call);
-        return (
-            type !== null && view.selected.needsExecutorRequirement(view.program.requirementAt(type, target.position))
-        );
-    }
-    return false;
-}
-
-function device(view: Observations, id: OperationId): uint32 | null {
-    if (!is<Device>(view.domain)) {
-        return null;
-    }
-    const original = view.selected.kernels.devices.at(view.selectedNumber);
-    const current = rowAt(view.program.kernels.devices, original.position);
-    const destination = current.calls.lookup(id.position, 0);
-    return destination === null ? null : view.selected.kernels.deviceNumber(destination);
-}
-
-export function invocation(view: Observations, expression: ExpressionRef, suppliers: Suppliers): Invocation | null {
-    const tree = view.code.body.structure();
-    if (expression.owner.serial !== tree.owner.serial || expression.position >= rowCount(tree.expressions)) {
-        return null;
-    }
-    const row = rowAt(tree.expressions, expression.position);
-    const node: borrow<SourceExpression> = row.kind;
-    if (!is<InvocationNode<Child, ProofTarget>>(node) || view.points.count(node.invoke) !== 1) {
-        return null;
-    }
-    const id = view.points.operation(node.invoke, 0);
-    const proof = view.code.body.row(id);
-    const op = proof.operation;
-    if (!is<Call>(op)) {
-        return null;
-    }
-    const call = view.selected.index.call(view.number, id, op);
-    const contractAt = contract(view, call);
-    const target = destination(view, call);
-    if (target === null || contractAt === null) {
-        return null;
-    }
-    const fails = view.selected.failures.operation(view.program, view.number, id);
-    const acknowledged = proof.origin.role.same(roleAcknowledged);
-    const effects = new CallEffects(
-        fails,
-        executor(view, call),
-        acknowledged,
-        retainsTask(view, node.invoke),
-        callbacks(view, suppliers, node.invoke),
-    );
-    return new Invocation(move(effects), move(target), view.domain, contractAt, device(view, id));
-}
-
 function kernel(
     view: Observations,
     links: KernelLinks,
@@ -984,7 +830,7 @@ export function publishBody(
     storage: StorageUses,
 ): SelectedBody | SelectionIssue {
     const tree = view.code.body.structure();
-    const id = bodyId(view, view.number);
+    const id = view.selected.bodies.identity(view.number);
     const name = definition(view, id);
     if (!view.points.valid) {
         return new SelectionIssue(null, "Unmatched body operands at selection", name.site, null);
