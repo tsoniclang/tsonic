@@ -264,6 +264,18 @@ export class InitialFlag implements ImplicitlyCopyable {
     }
 }
 
+/** [lld] Pair the end's source location with the beginning of its protected interval. */
+export class EndSite implements ImplicitlyCopyable {
+    /** [lld] Supply OrderedEnd.site. */
+    readonly site: SourceSite;
+    /** [lld] Supply OrderedEnd.activeFrom. */
+    readonly activeFrom: Point | null;
+
+    constructor(site: SourceSite, activeFrom: Point | null) {
+        design();
+    }
+}
+
 /** [lld] One end in a proved order. A false condition skips both the end and its changes. */
 export class OrderedEnd {
     /** [lld] Selected end of this live value, part or storage. */
@@ -274,6 +286,12 @@ export class OrderedEnd {
     readonly before: List<Change>;
     /** [lld] Original location of the end. */
     readonly site: SourceSite;
+    /** [lld]
+     * Completed acquisition after which every remaining exit of this scope
+     * owes this end. Exclude acquisition failure. Null if no single completed
+     * acquisition dominates those exits. Never infer the interval from sites.
+     */
+    readonly activeFrom: Point | null;
     /** [lld] This end can replace the pending error. Later ends must still run. */
     readonly fails: boolean;
 
@@ -281,7 +299,7 @@ export class OrderedEnd {
         work: owned<End>,
         condition: Guard | null,
         before: owned<List<Change>>,
-        site: SourceSite,
+        location: EndSite,
         fails: boolean,
     ) {
         design();

@@ -2,7 +2,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { api, inspect, platform, syntax } from "./compiler.mjs";
 import ts from "typescript";
-import { componentModule, modulePath, tree } from "./tree.mjs";
+import { componentModule, modulePath, platformSibling, tree } from "./tree.mjs";
 import { describe, enclosing, issue } from "./contract.mjs";
 
 const root = process.cwd();
@@ -62,7 +62,7 @@ function commonNames(design, prelude) {
 }
 
 function commonModules(components, add, maps, ambients) {
-    const directory = resolve(root, "libs/common/src");
+    const directory = resolve(components[0]?.repository ?? root, "libs/common/src");
     // Standalone repositories can check designs without the compiler libraries.
     if (!existsSync(directory)) {
         return;
@@ -136,13 +136,24 @@ function inputs(components, environment) {
         }
     };
     const command = components.some(c => c.name === "command");
+    const platformFiles = components.find(c => c.name === "shared")?.design.parsed;
     for (const { name, design } of components) {
         const requests = new Set();
+        const siblings = new Map();
         for (const [file, unit] of design.parsed) {
             add(name, file, unit.text);
             for (const { request } of syntax(unit).paths) {
                 requests.add(request);
+                const sibling = platformSibling(name, file, request, path => design.parsed.has(path));
+                if (sibling && platformFiles?.has(sibling)) {
+                    siblings.set(modulePath(file, request), sibling);
+                }
             }
+        }
+        for (const [path, sibling] of siblings) {
+            const request = "@" + sibling.slice(0, -3);
+            add(name, path, 'export * from "' + request + '";');
+            requests.add(request);
         }
         ambient(name);
         if (name === "shared") {

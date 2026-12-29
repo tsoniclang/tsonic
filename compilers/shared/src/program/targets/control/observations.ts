@@ -6,11 +6,13 @@ import {
     Call as Invoke,
     type ExpressionKind,
     Member,
+    Projection,
+    Read,
     SharedField,
     TypeTest,
 } from "../../../core/bodies/expressions.js";
 import { Fillers, wholeSlot } from "../../../core/bodies/fillers.js";
-import type { Child, Pause, OpenScalar, OpenQuotation } from "../../../core/bodies/links.js";
+import { type Child, type Pause, OpenScalar, OpenQuotation } from "../../../core/bodies/links.js";
 import {
     Conditional,
     type Frame,
@@ -27,6 +29,7 @@ import {
     type BodyStamp,
     ExpressionRef,
     SelectPlace,
+    type Phase,
     Point,
     ScopeRef,
     StatementRef,
@@ -41,6 +44,7 @@ import {
     useEnd,
     useLend,
     usePut,
+    useRead,
     useTake,
     type Verified,
 } from "../../../core/bodies/verified.js";
@@ -61,7 +65,7 @@ import {
 import { isLocal, isResult, Slot, type SlotId, SlotUse, constantSlot } from "../../../core/storage/slot.js";
 import { type borrow, Error, is, move, type mut, type origins, type uint32 } from "../../../platform/core.js";
 import { appendRow, createList, editRow, type List, rowAt, rowCount } from "../../../platform/list.js";
-import { readPassing } from "../../../types/rows/type-rows.js";
+import { readPassing, type TypeId } from "../../../types/rows/type-rows.js";
 import { type Program, siteOf } from "../../rows/program.js";
 import type { Facts } from "../selection/facts.js";
 import type { KernelLinks } from "../selection/kernel-links.js";
@@ -347,7 +351,7 @@ function frameStorage(code: Verified, frame: Frame, states: mut<List<State>>): v
     }
 }
 
-function access(code: Verified, use: ProofUse): Access {
+function access(code: Verified, use: ProofUse, program: Program, type: TypeId): Access | null {
     if (use.action.same(usePut) || use.action.same(useChange)) {
         return new SelectOnly();
     }
@@ -358,7 +362,13 @@ function access(code: Verified, use: ProofUse): Access {
     if (is<Id<Slot>>(subject) && !code.body.slot(subject).content.owned()) {
         return new Lend();
     }
-    return use.action.same(useTake) ? new MoveValue() : new CopyValue();
+    if (use.action.same(useTake)) {
+        return new MoveValue();
+    }
+    if (use.action.same(useRead)) {
+        return program.implicit(type) ? new CopyValue() : new Lend();
+    }
+    return null;
 }
 
 function component(view: Observations, step: Step): Component {
@@ -418,6 +428,78 @@ function deliveries(code: Verified, frame: Frame): List<Delivery> {
     return move(rows);
 }
 
+function modeOf(program: Program, code: Verified, points: PointUses, makers: Fillers, child: Child): Access | null {
+    const tree = code.body.structure();
+    const ref = child.expression;
+    const take = child.take;
+    const parent = take.node;
+    if (
+        is<StatementRef>(parent) &&
+        is<SelectPlace>(rowAt(rowAt(tree.statements, parent.position).site.phases, take.phase))
+    ) {
+        return new SelectOnly();
+    }
+    if (
+        is<ExpressionRef>(parent) &&
+        is<SelectPlace>(rowAt(rowAt(tree.expressions, parent.position).site.phases, take.phase))
+    ) {
+        return new SelectOnly();
+    }
+    const expression = rowAt(tree.expressions, ref.position);
+    const ids = points.takes(ref);
+    if (ids.count() !== 0) {
+        const use = code.use(ids.at(0));
+        const subject = use.subject;
+        if (is<Id<Slot>>(subject)) {
+            const maker = makers.only(subject);
+            if (is<Copy>(maker)) {
+                return new CopyValue();
+            }
+            if (is<Move>(maker)) {
+                return new MoveValue();
+            }
+        }
+        return access(code, use, program, expression.type);
+    }
+    if (!child.mode.owned()) {
+        return new Lend();
+    }
+    const at = points.observed(ref);
+    const kind: borrow<ExpressionKind<Child, Target, Pause> | OpenScalar | OpenQuotation> = expression.kind;
+    const load = is<Read>(kind) || is<Projection<Child>>(kind);
+    if (load) {
+        const phases: borrow<List<Phase>> = expression.site.phases;
+        for (let j: uint32 = 0; j <= at.phase; j += 1) {
+            const index = at.phase - j;
+            if (j !== 0 && !is<Acquire>(rowAt(phases, index))) {
+                continue;
+            }
+            const point = new Point(ref, index);
+            for (let i: uint32 = 0; i < points.count(point); i += 1) {
+                const op = code.body.row(points.operation(point, i)).operation;
+                if (is<Copy>(op)) {
+                    return new CopyValue();
+                }
+                if (is<Move>(op)) {
+                    return new MoveValue();
+                }
+                if (is<Borrow>(op)) {
+                    return new Lend();
+                }
+            }
+        }
+    }
+    if (program.implicit(expression.type)) {
+        return new CopyValue();
+    }
+    // An owned result can be delivered directly into its destination,
+    // including at resume. A place still needs a verified load.
+    if (load || is<OpenScalar>(kind) || is<OpenQuotation>(kind)) {
+        return null;
+    }
+    return new MoveValue();
+}
+
 export class Observations {
     readonly program: borrow<Program, program>;
     readonly selected: borrow<Facts, selected>;
@@ -427,6 +509,8 @@ export class Observations {
     readonly owner: BodyStamp;
     readonly code: borrow<Verified, program>;
     readonly points: PointUses;
+    readonly unresolved: ExpressionRef | null;
+    private readonly modes: List<Access>;
     private readonly homes: Homes;
     private readonly states: List<State>;
     private readonly makers: origins<Fillers, program>;
@@ -447,9 +531,27 @@ export class Observations {
         this.domain = domain;
         this.owner = owner;
         this.code = code;
-        this.points = new PointUses(code);
+        const points = new PointUses(code);
+        const makers = new Fillers(code.body);
+        const tree = code.body.structure();
+        let modes = createList<Access>();
+        let unresolved: ExpressionRef | null = null;
+        if (points.valid) {
+            for (let i: uint32 = 0; i < rowCount(tree.expressions); i += 1) {
+                const ref = new ExpressionRef(tree.owner, i);
+                const action = modeOf(program, code, points, makers, points.edge(ref));
+                if (action === null) {
+                    unresolved = ref;
+                    break;
+                }
+                appendRow<Access>(modes, action);
+            }
+        }
+        this.unresolved = unresolved;
+        this.modes = move(modes);
+        this.points = move(points);
         this.homes = new Homes(code);
-        this.makers = new Fillers(code.body);
+        this.makers = move(makers);
         this.outline = new Outline(code.body);
         this.states = storageFacts(code, selected, number, this.points);
     }
@@ -616,54 +718,6 @@ export class Observations {
         return new ExpressionRef(this.owner, id.position);
     }
 
-    private modeOf(child: Child): Access {
-        const tree = this.code.body.structure();
-        const ref = child.expression;
-        const take = child.take;
-        const parent = take.node;
-        if (
-            is<StatementRef>(parent) &&
-            is<SelectPlace>(rowAt(rowAt(tree.statements, parent.position).site.phases, take.phase))
-        ) {
-            return new SelectOnly();
-        }
-        if (
-            is<ExpressionRef>(parent) &&
-            is<SelectPlace>(rowAt(rowAt(tree.expressions, parent.position).site.phases, take.phase))
-        ) {
-            return new SelectOnly();
-        }
-        const ids = this.points.takes(ref);
-        if (ids.count() !== 0) {
-            const use = this.code.use(ids.at(0));
-            const subject = use.subject;
-            if (is<Id<Slot>>(subject)) {
-                const maker = this.makers.only(subject);
-                if (is<Copy>(maker)) {
-                    return new CopyValue();
-                }
-                if (is<Move>(maker)) {
-                    return new MoveValue();
-                }
-            }
-            return access(this.code, use);
-        }
-        if (!child.mode.owned()) {
-            return new Lend();
-        }
-        const at = this.points.observed(ref);
-        for (let i: uint32 = 0; i < this.points.count(at); i += 1) {
-            const op = this.code.body.row(this.points.operation(at, i)).operation;
-            if (is<Move>(op)) {
-                return new MoveValue();
-            }
-            if (is<Borrow>(op)) {
-                return new Lend();
-            }
-        }
-        return new CopyValue();
-    }
-
     private finalUse(key: Id<ProofUse>): boolean {
         const use = this.code.use(key);
         const site = use.site;
@@ -789,7 +843,7 @@ export class Observations {
         let save: BindingRef | null = null;
         let backing: PlaceId | null = null;
         let last = keys.count() !== 0;
-        const action = this.modeOf(child);
+        const action = rowAt(this.modes, ref.position);
         let mode = child.mode;
         let activation: Activation | null = null;
         for (let i: uint32 = 0; i < keys.count(); i += 1) {
