@@ -1,18 +1,18 @@
-import type { OpenScalar, OpenQuotation } from "../core/bodies/links.js";
-import type { Target } from "../core/operations/call.js";
-import type { Pause } from "../core/bodies/links.js";
-import type { ExpressionKind } from "../core/bodies/expressions.js";
-import type { borrow } from "../platform/core.js";
+import type { OpenScalar, OpenQuotation } from "../../core/bodies/links.js";
+import type { Target } from "../../core/operations/call.js";
+import type { Pause } from "../../core/bodies/links.js";
+import type { ExpressionKind } from "../../core/bodies/expressions.js";
+import type { borrow } from "../../platform/core.js";
 import { Retained } from "./retained.js";
-import { FunctionValue, Literal } from "../core/bodies/expressions.js";
-import type { Child } from "../core/bodies/links.js";
-import { Choose as Switch } from "../core/bodies/statements.js";
-import { ExpressionRef, StatementRef } from "../core/bodies/structure.js";
-import { type List, rowAt, rowCount } from "../platform/list.js";
-import { Id } from "../base/identity/id.js";
-import { IdList } from "../base/identity/list.js";
-import { type Uint32Vector, zeros } from "../base/identity/uint32-vector.js";
-import type { Body, BodyRows } from "../core/bodies/body.js";
+import { FunctionValue, Literal } from "../../core/bodies/expressions.js";
+import type { Child } from "../../core/bodies/links.js";
+import { Choose as Switch } from "../../core/bodies/statements.js";
+import { ExpressionRef, StatementRef } from "../../core/bodies/structure.js";
+import { type List, rowAt, rowCount } from "../../platform/list.js";
+import { Id } from "../../base/identity/id.js";
+import { IdList } from "../../base/identity/list.js";
+import { type Uint32Vector, zeros } from "../../base/identity/uint32-vector.js";
+import type { Body, BodyRows } from "../../core/bodies/body.js";
 import {
     ArrayBuild,
     type Build,
@@ -22,8 +22,8 @@ import {
     InterfaceBuild,
     Join,
     Widen,
-} from "../core/operations/build.js";
-import { Call, ValueTarget } from "../core/operations/call.js";
+} from "../../core/operations/build.js";
+import { Call, ValueTarget } from "../../core/operations/call.js";
 import {
     Arithmetic,
     Bound,
@@ -34,8 +34,8 @@ import {
     OpenCompute,
     Test,
     Unary,
-} from "../core/operations/compute.js";
-import type { Constant, ConstantId } from "../core/storage/constant.js";
+} from "../../core/operations/compute.js";
+import type { Constant, ConstantId } from "../../core/storage/constant.js";
 import {
     Background,
     Advance,
@@ -52,18 +52,18 @@ import {
     Scope,
     ThrowExit,
     Yield,
-} from "../core/operations/control.js";
-import { resultOf } from "../core/bodies/inputs.js";
-import { ClosureKey } from "../core/storage/key.js";
-import { rootScope } from "../core/storage/marks.js";
-import type { Operation, OperationRow } from "../core/operations/operation.js";
-import { type Parts, partsOf, Unpack } from "../core/operations/parts.js";
-import { ElementStep, type Operand, type PlaceId, SharedStep, type Step, type Taken } from "../core/storage/place.js";
-import type { Run, BodyPool } from "../core/storage/run.js";
-import { Slot, type SlotId } from "../core/storage/slot.js";
-import { Split } from "../core/operations/split.js";
-import { Borrow, Copy, Move, Pin, type Transfer, Unpin } from "../core/operations/transfer.js";
-import { is, type mut, type uint32 } from "../platform/core.js";
+} from "../../core/operations/control.js";
+import { resultOf } from "../../core/bodies/inputs.js";
+import { ClosureKey } from "../../core/storage/key.js";
+import { rootScope } from "../../core/storage/marks.js";
+import type { Operation, OperationRow } from "../../core/operations/operation.js";
+import { type Parts, partsOf, Unpack } from "../../core/operations/parts.js";
+import { ElementStep, type Operand, type PlaceId, SharedStep, type Step, type Taken } from "../../core/storage/place.js";
+import type { Run, BodyPool } from "../../core/storage/run.js";
+import { Slot, type SlotId } from "../../core/storage/slot.js";
+import { Split } from "../../core/operations/split.js";
+import { Borrow, Copy, Move, Pin, type Transfer, Unpin } from "../../core/operations/transfer.js";
+import { is, type mut, type uint32 } from "../../platform/core.js";
 import type { Kept } from "./kept.js";
 
 // What the operations of a body that are left name. Each vector has a one for a row that is used.

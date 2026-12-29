@@ -48,7 +48,7 @@ import { kindUnion } from "../types/domains/domains.js";
 import { NumericConversion, NumericOperation } from "../types/domains/operators.js";
 import type { TypeId } from "../types/rows/type-rows.js";
 import { type Occurrences, Specialization } from "./occurrences.js";
-import { Renumbering } from "./renumber.js";
+import { Renumbering } from "./retention/renumber.js";
 
 function translated(ids: Occurrences, type: TypeId): TypeId {
     const change: borrow<Specialization | Renumbering> = ids.change;

@@ -58,7 +58,7 @@ import {
 import { Error, is, move, type uint32 } from "../platform/core.js";
 import { appendRow, createList, type List, rowAt, rowCount } from "../platform/list.js";
 import type { Occurrences } from "./occurrences.js";
-import { Renumbering } from "./renumber.js";
+import { Renumbering } from "./retention/renumber.js";
 
 function optional(ids: Occurrences, value: Child | null): Child | null {
     return value === null ? null : ids.child(value);
