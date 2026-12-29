@@ -1,3 +1,6 @@
+import { record, drain } from "observations";
+export { record, drain };
+
 // Public operations which use the function types of the calling program.
 function cors(): (n: int32, next: owned<() => void>) => void {
     return (n: int32, next: owned<() => void>): void => {
@@ -34,6 +37,3 @@ function later(call: owned<() => void>): () => string {
         return "called";
     });
 }
-
-export declare function record(n: int32): void;
-export declare function drain(): int32;

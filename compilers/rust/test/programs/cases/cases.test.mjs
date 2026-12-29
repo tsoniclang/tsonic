@@ -54,7 +54,7 @@ test("native storage survives and releases partial objects", async () => {
     for (const [name, source] of [
         ["ordinary", pair()],
         ["addressed", pair("this.read();", "read(): int32 { return this.value; }")],
-        ["hook", pair("", "@drop end(this: mut<this>): void {}")],
+        ["hook", ['import { drop } from "lang:classes";', ...pair("", "@drop end(this: mut<this>): void {}")]],
         ["record", read("{ name: `ten${divisor}`, value: 10 / divisor }")],
     ]) {
         const calls = [
