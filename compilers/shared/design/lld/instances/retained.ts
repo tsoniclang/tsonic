@@ -11,13 +11,17 @@
  * Width zero can mean an unvisited arm, a removed answer, a silenced handler, or an erased proof transfer.
  * Only a recorded decision selects an arm. A removed transfer cannot erase its producer's effects. Compute the
  * live prefix of each evaluated list, including failed prefixes, from the linked sites and the selected edges.
+ * Take direct operands from core/bodies/children. Use the same child order during selection and verification.
+ * Only an alternative with a recorded choice needs a narrower walk. A statement with unvisited proof work
+ * still survives when one of its children ran before failure. A wholly unvisited suffix cannot add a demand.
  * No dependence on the order in which a lowering visitor allocated its child rows.
  */
 
 import { design } from "../design.js";
-import type { mut, uint32 } from "../platform/core.js";
+import type { borrow, mut, owned, uint32 } from "../platform/core.js";
 import type { Uint32Vector } from "../base/identity/uint32-vector.js";
-import type { Structure } from "../core/bodies/links.js";
+import type { List } from "../platform/list.js";
+import type { Child, Structure } from "../core/bodies/links.js";
 import type {
     BodyStamp,
     BindingRef,
@@ -34,6 +38,32 @@ export function checked(owner: BodyStamp, id: Occurrence | BindingRef | ScopeRef
     design();
 }
 
+/** [lld] One reached group of labels. A null destination requires a fresh impossible empty sequence. */
+export class Labels {
+    /** [lld] Reached tests in evaluation order. An empty list denotes the final default. */
+    readonly keys: List<Child>;
+    /** [lld] Test reached only after a key matches. Null when the match suffices. */
+    readonly guard: Child | null;
+    /** [lld] Original live destination. Null when only the label effects remain. */
+    readonly body: StatementRef | null;
+
+    constructor(keys: owned<List<Child>>, guard: Child | null, body: StatementRef | null) {
+        design();
+    }
+}
+
+/** [lld] Retained arms and the one shared miss, computed once from the original decision points. */
+export class Cases {
+    /** [lld] Surviving label groups, including effectful failures, in source order. */
+    readonly arms: List<Labels>;
+    /** [lld] Destination after all tests fail, shared with the default when present. */
+    readonly miss: StatementRef | null;
+
+    constructor(arms: owned<List<Labels>>, miss: StatementRef | null) {
+        design();
+    }
+}
+
 /**
  * [lld] Private to one trimming pass. Own only marks and selected edges. Reuse the same marks for storage and
  * structure, then discard them. Check the source stamp and the bounds of each family before indexing.
@@ -41,6 +71,20 @@ export function checked(owner: BodyStamp, id: Occurrence | BindingRef | ScopeRef
 export class Retained {
     /** [lld] Associate the final decisions with their typed children, including a selected empty alternative. */
     constructor(source: Structure, kept: Kept) {
+        design();
+    }
+
+    /**
+     * [lld] Walk keys up to the first sure match and guards only after possible matches. A false test with
+     * effects stays in place. Preserve an otherwise pure false guard if earlier keys still have effects.
+     * End the search on an unconditional match. Keep a default shared by a live label and miss only once.
+     */
+    cases(id: StatementRef): borrow<Cases, this> {
+        design();
+    }
+
+    /** [lld] True only when at least one retained predicate needs the group-local literal false. */
+    needsFalse(): boolean {
         design();
     }
 

@@ -10,7 +10,7 @@
 
 import type { BodyRows } from "../core/bodies/body.js";
 import type { Call, Construct, ExpressionKind, Projection } from "../core/bodies/expressions.js";
-import type { Child, ExpressionRow, OpenScalar, Pause } from "../core/bodies/links.js";
+import type { Child, ExpressionRow, OpenQuotation, OpenScalar, Pause } from "../core/bodies/links.js";
 import type { ExpressionRef } from "../core/bodies/structure.js";
 import type { Target } from "../core/operations/call.js";
 import { design } from "../design.js";
@@ -34,13 +34,16 @@ export function expressions(ids: Occurrences, rows: BodyRows): List<ExpressionRo
  * values. Keep module roots distinct from local bindings. Preserve capture order. Close a type test with the
  * normalized arm list chosen for its own test, including collapsed unions and shapes. Map numeric conversions
  * and deliveries. When an identity conversion became a transfer, keep that transfer without a conversion effect.
+ * Preserve an operand-free Fill. Its row type supplies both element type and extent.
+ * A private OpenQuotation maps by Relocation.quotation just as the Quoted proof does. Tidy keeps that
+ * position and coverage bars a quotation from publication. Neither row issues a second query.
  * A trimming pass alone may retain OpenScalar. A closed substitution must choose its exact operation.
  */
 function expression(
     ids: Occurrences,
     rows: BodyRows,
     id: ExpressionRef,
-): ExpressionKind<Child, Target, Pause> | OpenScalar {
+): ExpressionKind<Child, Target, Pause> | OpenScalar | OpenQuotation {
     design();
 }
 

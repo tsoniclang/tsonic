@@ -15,7 +15,17 @@ import type { Cleanup } from "./cleanup.js";
  * Retain no operations, proof arena, borrowed selection or projected result.
  */
 export class CleanupPlan {
-    /** [lld] Take the checked unfiltered duties, including guard dependencies, without retaining Departures. */
+    /** [lld]
+     * Take the checked unfiltered duties without retaining Departures. At this
+     * private boundary Entry.failure gives the terminal decision (PassOn or
+     * Handler) with all work removed, or null for a nonfailure. Preserve it
+     * independently of the first effective scope in a returned projection.
+     * The binder shares suffixes and numbers local successors before their
+     * predecessors. Entry.success may refer to any outward entry. Only a
+     * physical duty's own changes belong to that ReleaseStorage. Changes
+     * required independently of the duty stay on their entry or transfer.
+     * Prove the unfiltered orders using the same rule as project.
+     */
     constructor(all: owned<Cleanup>, bindingCount: uint32) {
         design();
     }
