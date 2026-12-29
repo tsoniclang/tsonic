@@ -26,10 +26,13 @@ import type { CallSignature } from "../../../core/storage/signature.js";
 import type { MachineTarget } from "../../../core/operations/machine.js";
 import type { SourceSite } from "../../rows/program.js";
 import {
+    ContinueHere,
+    type Departure,
     type Event,
     Impossible,
     type ItemDelivery,
     type Location,
+    Normal,
     type Outcome,
     Outcomes,
     Path,
@@ -588,8 +591,8 @@ export class SelectedBody {
         return this.rows.cleanup.project(retained);
     }
 
-    emission(): Emission {
-        return new Emission(this.owner, this.number, this.rows);
+    emission(cleanup: Cleanup): Emission {
+        return new Emission(this.owner, this.number, this.rows, cleanup);
     }
 }
 
@@ -655,10 +658,40 @@ export const writtenSignal = new Disposition(8);
 export const nativeSignal = new Disposition(16);
 export const impossibleSignal = new Disposition(24);
 
-function supplied(row: Outcomes): uint32 {
+// Verification restricts completed to the next sibling or the enclosing
+// block's structured successor. Even a work-free jump has its own left edge.
+function sequential(event: Event, row: Outcomes, cleanup: Cleanup): boolean {
+    const done: borrow<Outcome | null> = row.completed;
+    if (is<ContinueHere>(done)) {
+        return true;
+    }
+    if (
+        !is<Path>(done) ||
+        event.resumesWaiting ||
+        done.fault !== null ||
+        row.completesReceiver ||
+        row.conditionalReceiver ||
+        row.delivered !== null
+    ) {
+        return false;
+    }
+    const transfer: borrow<Departure> = done.transfer;
+    return (
+        is<Normal>(transfer.pending.reason) &&
+        transfer.pending.payload === null &&
+        is<Point>(transfer.arrival) &&
+        rowCount(transfer.continuation) === 0 &&
+        is<Arrive>(cleanup.first(transfer.entry))
+    );
+}
+
+function supplied(event: Event, row: Outcomes, cleanup: Cleanup): uint32 {
     let bits: uint32 = 0;
     if (row.completed !== null) {
         bits = bits | signalCompleted.bit;
+        if (sequential(event, row, cleanup)) {
+            bits = bits | (signalCompleted.bit << nativeSignal.shift);
+        }
     }
     if (row.failed !== null) {
         bits = bits | signalFailed.bit;
@@ -720,7 +753,10 @@ export class Emission {
     private readonly phases: Uint32Vector;
     private masks: Uint32Vector;
 
-    constructor(owner: BodyStamp, number: uint32, rows: SelectedRows) {
+    constructor(owner: BodyStamp, number: uint32, rows: SelectedRows, cleanup: Cleanup) {
+        if (cleanup.owner.serial !== owner.serial) {
+            throw new Error("Foreign emission cleanup");
+        }
         this.owner = owner;
         this.number = number;
         const n = rowCount(rows.statements);
@@ -740,10 +776,10 @@ export class Emission {
                 }
                 const choices: borrow<Outcomes | List<Outcomes>> = event.outcomes;
                 if (is<Outcomes>(choices)) {
-                    masks.append(supplied(choices));
+                    masks.append(supplied(event, choices, cleanup));
                 } else {
                     for (let k: uint32 = 0; k < rowCount(choices); k += 1) {
-                        masks.append(supplied(rowAt(choices, k)));
+                        masks.append(supplied(event, rowAt(choices, k), cleanup));
                     }
                 }
             }

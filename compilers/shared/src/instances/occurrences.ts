@@ -35,8 +35,8 @@ import type { OperationId, OperationRow } from "../core/operations/operation.js"
 import { Error, is, move, type borrow, type ImplicitlyCopyable, type mut, type uint32 } from "../platform/core.js";
 import { appendRow, createList, editRow, type List, rowAt, rowCount } from "../platform/list.js";
 import type { Relocation } from "./relocate.js";
-import { Renumbering } from "./renumber.js";
-import { checked, type Retained } from "./retained.js";
+import { Renumbering } from "./retention/renumber.js";
+import { checked, type Retained } from "./retention/retained.js";
 import type { SharedFields } from "./shared-fields.js";
 
 export class Specialization {

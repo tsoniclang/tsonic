@@ -55,7 +55,7 @@ import {
 import { appendRow, createList, editRow, type List, popRow, rowAt, rowCount } from "../platform/list.js";
 import type { TypeId, TypeRow } from "../types/rows/type-rows.js";
 import { Answer, type Answers, Branch, type States } from "./answers.js";
-import { Kept } from "./kept.js";
+import { Kept } from "./retention/kept.js";
 import { Members, Union } from "./members.js";
 import { type Question, surelyFalse, surelyTrue, truthOf, undecided, unwritten } from "./question.js";
 

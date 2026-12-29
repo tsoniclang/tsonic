@@ -93,6 +93,10 @@ export function invocation(view: Observations, expression: ExpressionRef, suppli
  * An acquisition that moves a value before the parent's observation must
  * remain visible even when no temporary is needed. Reject a lost or
  * repeated acquisition. Never substitute observation or handoff for it.
+ * Publish ArmInstalls on Conditional, ShortCircuit and Coalesce.
+ * Require the two named writes, when present, to be distinct Install
+ * events of this expression for the corresponding predicate answers.
+ * Preserve null for a missing result slot or a nonreturning arm.
  * Check FieldGroup.parts against the matched Unpack outputs in order
  * and translate all of them to selected bindings, including a replaced
  * field with no initializer. A lent spread has no outputs. A surviving

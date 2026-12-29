@@ -69,6 +69,16 @@ test("a writer can query one selection and use the four reads of its selected bo
     `);
 });
 
+test("the closure identity supplies its environment without a body number", () => {
+    check(`
+        import type { ClosureId } from "@core/storage/key";
+        import type { Selection } from "@program/targets/control/select";
+        function fields(selection: Selection, id: ClosureId) {
+            return selection.environment(id);
+        }
+    `);
+});
+
 test("only the writer record permits marking handled signals", () => {
     const read = `
         import type {Event} from "@program/targets/control/events";
@@ -76,7 +86,7 @@ test("only the writer record permits marking handled signals", () => {
         import type {StatementRef} from "@core/bodies/structure";
         import {Emission, SelectedBody, signalCompleted, signalReplacement, writtenSignal} from "@program/targets/control/bodies";
         function emit(body:SelectedBody,event:Event,group:NativeGroup,cleanup:Cleanup,id:StatementRef) {
-            const record:Emission=body.emission();
+            const record:Emission=body.emission(cleanup);
             const row = event.at(group.representative);
             const answer = signalCompleted.outcome(row);
             const replacing = signalReplacement.replacing();

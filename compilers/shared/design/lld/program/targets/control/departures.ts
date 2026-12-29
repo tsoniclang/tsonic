@@ -21,6 +21,10 @@ import type { Observations } from "./observations.js";
  * and signal. Preserve the pending reason, payload and rights at each nesting
  * level, innermost first. Resolve each destination from its linked occurrence,
  * including an empty block, step, loop exit, handler, finalizer and caller.
+ * An empty arm of the cursor's null test belongs to the choice at
+ * that test. Link it to the incoming answer as for every empty choice.
+ * The present arm rejoins the test's completion before delivery.
+ * Only the end of a round goes to the traversal's continue point.
  * At the Leave of an explicit return or throw escaping a finalizer,
  * exclude displaced waits from the new transfer. Preserve cleanup of
  * displaced payloads, guards, failed ends and the surviving destination.
@@ -119,8 +123,11 @@ export class Departures {
 
     /** [lld]
      * Publish one event at each exact recorded point. Use Reachability.phases
-     * independently of occurrence entry. A synthesized local completion
-     * is Impossible if its source or next phase is excluded. Keep explicit
+     * independently of occurrence entry. At a phase without a checked
+     * start synthesize ContinueHere only between reached phases of this
+     * occurrence, skipping private proof work. With no such successor
+     * leave completed absent. Exclusion of a neighboring phase proves
+     * nothing about a completion at this phase. Keep explicit
      * checked signals, including failure paths at a nonreturning call.
      * A reachable Test on a decided choice has both outcomes. Publish Impossible on the
      * excluded side and the verified outcome and cleanup on the selected side. Never

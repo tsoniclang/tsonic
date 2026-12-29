@@ -4,6 +4,7 @@ import { Builder } from "../../src/core/bodies/builder.js";
 import {
     CallPoints,
     Call as CallExpression,
+    ArmInstalls,
     Coalesce,
     Element,
     Literal,
@@ -253,7 +254,7 @@ export function copied(fault: uint32): boolean {
         builder.append(ops, site, new Write(destination, value, null), no);
         const leftChild = new Child(first, ownedPassing, test, test);
         const rightChild = new Child(last, ownedPassing, yes, null);
-        builder.endExpression(a, new ShortCircuit<Child>(leftChild, false, rightChild));
+        builder.endExpression(a, new ShortCircuit<Child>(leftChild, false, rightChild, new ArmInstalls(yes, no)));
     }
     const al = builder.loan(type, readPassing, scope);
     const first = builder.place(ac);
@@ -788,7 +789,7 @@ export function coalesced(fault: uint32): boolean {
         decision,
     );
     const b = new Child(right, ownedPassing, complete, null);
-    builder.endExpression(coalesce, new Coalesce<Child>(a, b, null));
+    builder.endExpression(coalesce, new Coalesce<Child>(a, b, null, new ArmInstalls(null, null)));
     const finish = builder.point(new Complete());
     builder.endStatement(statement, new Evaluate<Child>(new Child(coalesce, ownedPassing, finish, null)));
     let children = createList<StatementRef>();

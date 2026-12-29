@@ -127,8 +127,8 @@ export function nativeGroups(cleanup: Cleanup, event: Event): List<NativeGroup> 
     return cleanup.nativeGroups(event);
 }
 
-export function openEmission(body: SelectedBody): Emission {
-    return body.emission();
+export function openEmission(body: SelectedBody, cleanup: Cleanup): Emission {
+    return body.emission(cleanup);
 }
 
 function emissionSignal(name: string): Signal {

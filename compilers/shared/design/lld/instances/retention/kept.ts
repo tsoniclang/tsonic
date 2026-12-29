@@ -3,13 +3,13 @@
  * Excludes: Deciding what is kept
  */
 
-import { design } from "../design.js";
-import { IdList } from "../base/identity/list.js";
-import type { Ways } from "../core/bodies/ways.js";
-import type { Body } from "../core/bodies/body.js";
-import type { OperationId, OperationRow } from "../core/operations/operation.js";
-import { type mut, type uint32 } from "../platform/core.js";
-import { type List } from "../platform/list.js";
+import { design } from "../../design.js";
+import { IdList } from "../../base/identity/list.js";
+import type { Ways } from "../../core/bodies/ways.js";
+import type { Body } from "../../core/bodies/body.js";
+import type { OperationId, OperationRow } from "../../core/operations/operation.js";
+import { type mut, type uint32 } from "../../platform/core.js";
+import { type List } from "../../platform/list.js";
 
 export class Kept {
     expanded: boolean;
