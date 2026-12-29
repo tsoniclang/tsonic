@@ -1,6 +1,7 @@
 /** [lld] Represent the location and rights already selected for an operand. A native address holds an evaluated base and key. */
 import { design } from "../../../design.js";
 import type { mut } from "@platform/core";
+import type { TypeId } from "@types/rows/type-rows";
 import type { Use } from "@program/targets/control/events";
 import type { Frame } from "../frame/frame.js";
 import type { Source } from "../frame/source.js";
@@ -22,7 +23,12 @@ export function observe(frame: mut<Frame>, source: Source, use: Use, value: Stor
     design();
 }
 
-/** [lld] At a non-null Use.save call declare for the supplied home once, preserving a cell or a key where requested. Return a value read for owned storage, the original base and key for an address. The saved home controls its representation. Load a computed element into a direct read or value slot. Keep both coordinates in a keyed loan slot, and preserve the slot of a saved cell. */
+/** [lld] Adapt a complete value from its current representation to an owned home or final destination once. Preserve addresses and nonreturning expressions, and hold the input before inspecting multiple alternatives. */
+export function represented(frame: mut<Frame>, source: Source, from: TypeId, target: TypeId, value: Stored): Stored {
+    design();
+}
+
+/** [lld] At a non-null Use.save call declare for the supplied home once, preserving a cell or a key where requested. Return a value read for owned storage, the original base and key for an address. The saved home controls its representation. Widen to the selected owner type here, before any later operand can fail. Load a computed element into a direct read or value slot. Keep both coordinates in a keyed loan slot, and preserve the slot of a saved cell. */
 export function save(frame: mut<Frame>, source: Source, use: Use, value: Stored): Stored {
     design();
 }

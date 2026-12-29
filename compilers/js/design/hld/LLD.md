@@ -65,6 +65,8 @@ For a keyed mutable loan use an existing address unchanged. A closed contents-on
 
 For an owned inline cell or atomic word keep the address from the start of its lifetime. Use the same native read-key decision as the input convention. This storage is necessary even for a read, since a loan to the interior can observe a change. The owner, its captures and all projections use that one address. This decision applies to native storage independently of whether a source-level mutable loan can replace the entire binding.
 
+The selected saved owner can already have the receiving type. At Use.save prepare that binding’s representation before evaluating any later operand. A failed argument ends the saved value at its own type, including the tag of a wider union. A successful delivery starts from that same saved type, so the arm is tagged only once. Keep a loan’s base and key unchanged. A value without a save is converted directly from its expression type.
+
 When Lend names its own newly produced owner as both the selected whole place and the save, initialize that owner from the child before observing its location. For a loan into an existing place observe the place first and save the resulting loan. In both cases emit the observation completion once.
 
 Use JS reference identity only for its certified representation. A replaceable location uses base and key. A stable object input may use the object itself when its calling convention permits. An addressable local uses one cell shared by closures and all aliases. A scalar read loan may use its value when stable and address and escape are both unnecessary. On a returned or identity-sensitive loan keep the backing and coordinates. The native key convention does not change a read into ownership.

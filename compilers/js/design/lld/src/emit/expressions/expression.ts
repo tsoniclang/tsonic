@@ -239,7 +239,7 @@ function callInput(frame: mut<Frame>, source: Source, invocation: Invocation, us
     design();
 }
 
-/** [lld] Deliver the already observed operand to the closed target type after its use or transfer convention. Adapt an arm to a tagged union at that operand, retaining a single evaluation and the selected location ABI. A never expression has no value to convert. */
+/** [lld] Deliver the already observed operand to the closed target type after its use or transfer convention. Use represented from the selected saved owner type when present or the expression type otherwise. Preserve a single evaluation and the selected location ABI. A never expression has no value to convert. */
 export function writeAs(frame: mut<Frame>, source: Source, use: Use, target: TypeId, value: Stored): Stored {
     design();
 }
