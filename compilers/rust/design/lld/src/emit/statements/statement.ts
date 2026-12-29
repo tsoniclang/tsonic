@@ -36,7 +36,7 @@ export function writeStatement(frame: mut<Frame>, page: Source, id: StatementRef
     design();
 }
 
-/** [lld] Emit the selected form. The public wrapper records ordinary native flow only after commitment. */
+/** [lld] Emit the selected form. Each operation records only its own signals at commitment. */
 function dispatch(frame: mut<Frame>, page: Source, id: StatementRef): void {
     design();
 }

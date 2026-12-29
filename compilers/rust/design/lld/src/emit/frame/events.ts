@@ -11,7 +11,15 @@ import type { NativeGroup } from "@program/targets/control/cleanup";
 import type { Source } from "./source.js";
 import type { List } from "@platform/list";
 import type { Disposition, Signal, SelectedBody } from "@program/targets/control/bodies";
-import type { Event, FinalizeAt, Outcome, Outcomes, Resumption, Suspension } from "@program/targets/control/events";
+import type {
+    Event,
+    FinalizeAt,
+    Outcome,
+    Outcomes,
+    Pending,
+    Resumption,
+    Suspension,
+} from "@program/targets/control/events";
 
 /** [lld] Read the indicated statement or expression and its events at point.phase. The point must name this exact event and owner. */
 export function eventAt(body: SelectedBody, point: Point): borrow<Event, body> {
@@ -65,5 +73,10 @@ export function writtenExit(frame: mut<Frame>, page: Source, events: List<Event>
 
 /** [lld] Register the native shortening operation in every group only when no group needs projected replacement work. */
 export function nativeReplacement(frame: mut<Frame>, page: Source, event: Event): boolean {
+    design();
+}
+
+/** [lld] Only a constructor's own receiver stays in its home while its pending return crosses a finalizer. */
+export function returningReceiver(body: SelectedBody, pending: Pending): boolean {
     design();
 }

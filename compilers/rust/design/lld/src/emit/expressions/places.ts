@@ -41,7 +41,18 @@ export function observe(frame: mut<Frame>, page: Source, use: Use, value: Expres
     design();
 }
 
+/** [lld] Construct one let. Supply the native binding type where the initializer requires coercion or lacks a type. */
+export function bindValue(
+    frame: mut<Frame>,
+    page: Source,
+    id: BindingRef,
+    value: ExpressionId,
+    authored: boolean,
+): void {
+    design();
+}
+
 /** [lld] Install the observed result once in its preselected home before any following child that can invalidate it. */
-export function save(frame: mut<Frame>, id: BindingRef, value: ExpressionId): ExpressionId {
+export function save(frame: mut<Frame>, page: Source, id: BindingRef, value: ExpressionId): ExpressionId {
     design();
 }

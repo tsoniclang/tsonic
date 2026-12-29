@@ -46,7 +46,7 @@ export function projectCleanup(body: SelectedBody, retained: List<BindingRef>): 
     design();
 }
 
-/** [lld] Initialize the projected local booleans at the owning Sequence entry or once at fresh routine entry for a region without an enter point. */
+/** [lld] Declare each projected boolean on region entry, including fresh routine entry. Write its initial value only for initialRead. */
 export function enterRegion(frame: mut<Frame>, region: Region | null): void {
     design();
 }

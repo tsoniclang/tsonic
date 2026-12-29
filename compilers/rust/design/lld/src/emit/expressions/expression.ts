@@ -26,6 +26,7 @@ import type {
     Start,
     Wait,
 } from "@core/bodies/expressions";
+import type { Arm } from "@core/bodies/statements";
 import type { ExpressionRef, Point } from "@core/bodies/structure";
 import type { mut } from "@platform/core";
 import type { Invocation } from "@program/targets/control/bodies";
@@ -56,7 +57,7 @@ export function writeExpression(frame: mut<Frame>, page: Source, use: Use): Expr
     design();
 }
 
-/** [lld] Emit the selected form. The public wrapper records ordinary native flow only after commitment. */
+/** [lld] Emit the selected form. Each operation records only its own signals at commitment. */
 function dispatch(frame: mut<Frame>, page: Source, use: Use): ExpressionId | null {
     design();
 }
@@ -111,8 +112,13 @@ function writePrefix(frame: mut<Frame>, page: Source, id: ExpressionRef, node: P
     design();
 }
 
+/** [lld] Evaluate the first key or nest the next in its miss. Complete nested keys before the supplied joint decision. */
+export function writeKeys(frame: mut<Frame>, page: Source, item: Arm<Use>, index: uint32): ExpressionId {
+    design();
+}
+
 /** [lld] Write the selected operand and installation in the same Rust block. */
-function arm(frame: mut<Frame>, page: Source, use: Use, install: Point | null): ExpressionId {
+function arm(frame: mut<Frame>, page: Source, use: Use, install: Point | null, result: ExpressionRef): ExpressionId {
     design();
 }
 
