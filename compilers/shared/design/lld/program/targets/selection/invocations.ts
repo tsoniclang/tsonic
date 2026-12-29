@@ -3,6 +3,11 @@
  * In the selected executor graph, connect asynchronous work, retained roots and
  * background transfers to the invocation of both checked frame inputs, poll and end.
  * Use ordinary value edges to callers. Leave wake and callback release independent.
+ * For an invocation of a function value, choose the executor edge once
+ * for propagation and publication. A known local closure invoked through
+ * its directCallOnly binding uses the concrete body, including after
+ * suspension. Every other value call uses its closed callable type, even
+ * with a unique supplier. Keep release and callback obligations separate.
  * For each closed task or sequence type, the release shares the executor demand
  * of its selected producers, including cleanup before the first suspension.
  * Propagate that demand through the owned cleanup parts of containers even
