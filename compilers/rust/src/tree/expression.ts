@@ -248,26 +248,6 @@ export class Launch implements ImplicitlyCopyable {
     }
 }
 
-export class PatternValue implements ImplicitlyCopyable {
-    readonly index: uint32;
-    constructor(index: uint32) {
-        this.index = index;
-    }
-}
-
-export class Rewrite implements ImplicitlyCopyable {
-    readonly inputs: Run<Expression>;
-    readonly all: boolean;
-    readonly fails: boolean;
-    readonly form: ArrowForm;
-    constructor(inputs: Run<Expression>, all: boolean, fails: boolean, form: ArrowForm) {
-        this.form = form;
-        this.inputs = inputs;
-        this.all = all;
-        this.fails = fails;
-    }
-}
-
 export class Global implements ImplicitlyCopyable {
     readonly index: uint32;
     readonly local: boolean;
@@ -313,8 +293,6 @@ export type Expression =
     | Lent
     | Global
     | Adapt
-    | Rewrite
-    | PatternValue
     | Launch
     | Common
     | Dispatch

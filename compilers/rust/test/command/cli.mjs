@@ -4,6 +4,7 @@ import { spawnSync } from "node:child_process";
 import { cpSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { libraries } from "../programs/applications/packages.mjs";
 import { buildCommand } from "../../build/bootstrap.mjs";
 
 // All tests in this file share one staged command. Register its lifetime at file scope.
@@ -40,7 +41,7 @@ export function commandResult(command, cwd, action, status, env = process.env) {
 }
 
 export function supplyRuntime(dir) {
-    const libs = process.env.TSONIC_LIBS ?? fileURLToPath(new URL("../../../../libs", import.meta.url));
+    const libs = fileURLToPath(libraries);
     const packages = join(dir, "node_modules/@tsonic");
     cpSync(join(libs, "common"), join(packages, "common"), { recursive: true });
     const platform = join(packages, "platform-rust");

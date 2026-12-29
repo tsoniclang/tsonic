@@ -1,3 +1,4 @@
+import { emitText } from "./source.mjs";
 import assert from "node:assert/strict";
 import test from "node:test";
 import * as api from "@tsonic/rust";
@@ -157,7 +158,7 @@ export function optional(x: mut<A | null>): void {
 });
 
 test("empty array views use aligned empty slices for both access modes", () => {
-    const { project, diagnostic } = emit(`
+    const { project, diagnostic } = emitText(`
 export function size(data: int32[0]): uint32 { return data.slice(0).len(); }
 export function change(data: mut<int32[0]>): uint32 {
     let part: mut<Slice<int32>> = data.slice(0);
@@ -258,10 +259,10 @@ function nativeReader(result, body) {
     const entry = `import { unit } from "./units";
 ${body}`;
     api.addModule(source, "project", "main.ts", Buffer.from(entry));
-    api.addModule(source, "project", "units.ts", Buffer.from(declaration));
+    api.mapModule(source, "project", "./units", "native", "units");
     api.addRoot(source, "project", "main.ts");
-    api.nameItems(source, "project", "units.ts", declaration);
-    api.nameItem(source, "unit", "native#unit");
+    api.describeModule(source, "native", "units", "units", declaration);
+    api.declareItem(source, "native#unit", "unit", "unit", declaration);
     api.stateFact(source, "native#unit", "whole", 0, "fails", "no");
     api.stateFact(source, "native#unit", "whole", 0, "reenters", "no");
     api.stateRequires(source, "native#unit", "whole", 0, "nothing", null);
@@ -352,8 +353,8 @@ test("a local text lends through widening only for an implicit stable copy", () 
         ["x", false],
         ["x.clone()", true],
     ]) {
-        const { project, diagnostic } = emit(`
-function measure(text: string | null): uint32 { return text === null ? 0 : text.byteCount; }
+        const { project, diagnostic } = emitText(`
+function measure(text: string | null): uint32 { return text === null ? 0 : text.byteCount(); }
 export function run(): uint32 { let x = "foo"; return measure(${argument}); }`);
         assert.equal(diagnostic, null);
         const text = project.files.find(file => file.path.endsWith("m0.rs")).text;
@@ -364,9 +365,9 @@ export function run(): uint32 { let x = "foo"; return measure(${argument}); }`);
 });
 
 test("a reading input widens the text address without claiming its owner", () => {
-    const { project, diagnostic } = emit(`
+    const { project, diagnostic } = emitText(`
 type Field = { text: string };
-function measure(text: string | null): uint32 { return text === null ? 0 : text.byteCount; }
+function measure(text: string | null): uint32 { return text === null ? 0 : text.byteCount(); }
 export function run(field: Field): uint32 { return measure(field.text); }`);
     assert.equal(diagnostic, null);
     const text = project.files.map(file => file.text).join("\n");

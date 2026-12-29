@@ -311,3 +311,13 @@ impl<T: TryReleaseWith<E>, E> TryReleaseWith<E> for crate::Block<T> {
         self.into_inner().try_release_with(executor)
     }
 }
+
+/// An uncalled native closure owns the same release as an invoked one.
+/// Only a consuming arrow removes the function, immediately before its call.
+pub struct Held<F>(Owned<F>);
+
+impl<F: TryRelease> Held<F> {
+    pub fn new(function: F) -> Self { Self(Owned::new(function, TryRelease::try_release)) }
+    pub fn function(&self) -> &F { self.0.get() }
+    pub fn take(mut self) -> F { self.0.value.take().unwrap() }
+}

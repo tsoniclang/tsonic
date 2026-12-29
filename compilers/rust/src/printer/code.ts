@@ -32,8 +32,6 @@ import {
     Lent,
     Global,
     Adapt,
-    Rewrite,
-    PatternValue,
     Launch,
     Common,
     Dispatch,
@@ -70,7 +68,7 @@ import {
 } from "../tree/expression.js";
 import { Character, Literal } from "../tree/literal.js";
 import type { Tree } from "../tree/tree.js";
-import { binding, globalName, pattern, patternValue, routinePath } from "./names.js";
+import { binding, globalName, pattern, routinePath } from "./names.js";
 import { byteStep, character, quote, textValue } from "./words.js";
 import { numberText } from "./numbers.js";
 import type { Writer } from "./writer.js";
@@ -136,10 +134,6 @@ export function plain(out: mut<Writer>, tree: Tree, id: Id<Expression>, propagat
         out.text("{ let byte = ");
         expression(out, tree, row.offset);
         byteStep(out, binding(tree, row.text), row);
-    } else if (is<Rewrite>(row)) {
-        rewrite(out, tree, row, propagate);
-    } else if (is<PatternValue>(row)) {
-        patternValue(out, row.index);
     } else if (is<Launch>(row)) {
         launch(out, tree, row, propagate);
     } else if (is<Common>(row)) {
@@ -629,43 +623,33 @@ function callResult(out: mut<Writer>, fails: boolean | null, propagate: boolean)
         out.text("?");
     }
 }
-function indirect(out: mut<Writer>, tree: Tree, row: Indirect | Rewrite, propagate: boolean): void {
+function indirect(out: mut<Writer>, tree: Tree, row: Indirect, propagate: boolean): void {
     const enclosing = out.access;
-    const form = is<Rewrite>(row) ? row.form : row.form;
+    const form = row.form;
     const typed = form !== null && form.typed;
-    if (is<Rewrite>(row)) {
-        out.text("{ let function = by");
-    } else {
-        const raw = rawPlace(tree, row.callee);
-        out.text(raw ? "{ let function = unsafe { &" : "{ let function = &");
-        if (form !== null && form.consumes) {
-            out.text("mut ");
-        }
-        plain(out, tree, row.callee, true);
-        if (raw) {
-            out.text(" }");
-        }
+    const raw = rawPlace(tree, row.callee);
+    out.text(raw ? "{ let function = unsafe { &" : "{ let function = &");
+    if (form !== null && form.consumes) {
+        out.text("mut ");
+    }
+    plain(out, tree, row.callee, true);
+    if (raw) {
+        out.text(" }");
     }
     out.text("; ");
     beginInvocation(out, form);
     if (!typed) {
         out.access = true;
     }
-    if (is<Rewrite>(row)) {
-        out.text(typed ? "found" : ", found");
-    } else {
-        for (let i: uint32 = 0; i < row.inputs.count; i += 1) {
-            if (!typed || i !== 0) {
-                out.text(", ");
-            }
-            expression(out, tree, tree.expressions.item(row.inputs, i));
+    for (let i: uint32 = 0; i < row.inputs.count; i += 1) {
+        if (!typed || i !== 0) {
+            out.text(", ");
         }
+        expression(out, tree, tree.expressions.item(row.inputs, i));
     }
     out.text(typed ? ") }" : ") } }");
     out.access = enclosing;
-    if (is<Indirect>(row)) {
-        callResult(out, row.fails, propagate);
-    }
+    callResult(out, row.fails, propagate);
 }
 function dispatch(out: mut<Writer>, tree: Tree, row: Dispatch, propagate: boolean): void {
     const owner = row.owner;
@@ -720,24 +704,6 @@ function common(out: mut<Writer>, tree: Tree, row: Common): void {
         out.text("_ => unreachable!()");
     }
     out.text(lent ? " }))" : " } })");
-}
-function rewrite(out: mut<Writer>, tree: Tree, row: Rewrite, propagate: boolean): void {
-    out.text("{ let text = ");
-    expression(out, tree, tree.expressions.item(row.inputs, 0));
-    out.text("; let pattern = ");
-    expression(out, tree, tree.expressions.item(row.inputs, 1));
-    out.text("; let by = ");
-    expression(out, tree, tree.expressions.item(row.inputs, 2));
-    out.text("; tsonic_runtime::pattern::rewrite(text, pattern, ");
-    out.text(row.all ? "true" : "false");
-    out.text(row.form.plain ? ", |found| Ok(" : ", |found| ");
-    indirect(out, tree, row, false);
-    out.text(row.form.plain ? ")) }" : ") }");
-    if (!row.fails) {
-        out.text('.expect("verified infallible replacement")');
-    } else if (propagate) {
-        out.text("?");
-    }
 }
 function adapt(out: mut<Writer>, tree: Tree, row: Adapt): void {
     const name = row.form;

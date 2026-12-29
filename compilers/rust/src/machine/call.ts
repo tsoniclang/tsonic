@@ -25,11 +25,12 @@ import { is, type borrow, type mut, type uint32 } from "@platform/core";
 import type { Program } from "@program/rows/program";
 import { placeText } from "../emit/frame/link.js";
 import type { Ending } from "../emit/releases/ending.js";
-import { Forms } from "../emit/types/typing.js";
+import { optionalLoan } from "../emit/adapters/conversion.js";
+import { contentType, Forms } from "../emit/types/typing.js";
 import { lift } from "../emit/values/union.js";
 import { callerLoan, pointer } from "../layout/loan.js";
 import { pointerClass } from "../layout/class.js";
-import { Address, type Expression, NativeField } from "../tree/expression.js";
+import { Adapt, Address, type Expression, NativeField } from "../tree/expression.js";
 import type { Run } from "../tree/run.js";
 import { Assign, Evaluate, type Statement } from "../tree/statement.js";
 import type { Tree } from "../tree/tree.js";
@@ -134,7 +135,14 @@ export function machineCall(
     if (is<Interior>(op) && interiorInspect.same(op.action)) {
         const output = ending.code.body.slot(slot);
         if (!pointer(program, output.type, output.content, ending.frame.layout)) {
-            return new Assign(ending.frame.name(slot), tree.dereference(result));
+            const forms = new Forms(program, ending.frame.layout);
+            const represented = contentType(tree, forms, output.type, output.content, false);
+            const read = tree.dereference(result);
+            if (represented !== null && optionalLoan(tree, represented)) {
+                const loan = tree.expressions.add(new Address(read, false, true));
+                return new Assign(ending.frame.name(slot), tree.expressions.add(new Adapt(loan, "option-read")));
+            }
+            return new Assign(ending.frame.name(slot), read);
         }
     }
     if (is<ListAction>(op) && listPop.same(op.action)) {
