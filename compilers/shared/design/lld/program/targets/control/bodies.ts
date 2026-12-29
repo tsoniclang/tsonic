@@ -191,6 +191,8 @@ export class Invocation {
     readonly target: Target;
     /** [lld] Domain of the invocation. */
     readonly domain: Domain;
+    /** [lld] Dense selected device destination of a direct device call. Absent for host and native operations. */
+    readonly device: uint32 | null;
     /** [lld] Existing direct signature or callable type as supplied by the program. */
     readonly signature: CallSignature | TypeId;
     /** [lld] Whether this call may fail locally. */
@@ -200,7 +202,13 @@ export class Invocation {
     /** [lld] Whether this operation has explicit acknowledgement. */
     readonly acknowledged: boolean;
 
-    constructor(effects: CallEffects, target: owned<Target>, domain: Domain, signature: CallSignature | TypeId) {
+    constructor(
+        effects: CallEffects,
+        target: owned<Target>,
+        domain: Domain,
+        signature: CallSignature | TypeId,
+        device: uint32 | null,
+    ) {
         design();
     }
 }
@@ -279,7 +287,12 @@ export class Lifetime implements ImplicitlyCopyable {
 
 /** [lld] State the representation obligations of a binding. The native layout remains a writer decision. */
 export class Storage {
-    /** [lld] The backing must have a stable address for the checked accesses. */
+    /** [lld]
+     * The backing must have a stable address for the checked accesses. If
+     * the loan itself is saved, returned, captured, compared for identity or
+     * backs another loan, require addressRequired or escapes. This includes
+     * a traversal item lent for reading, even for an implicitly copied scalar.
+     */
     readonly addressRequired: boolean;
     /** [lld] Aliases must observe the same mutable cell. Capturing a value alone does not require one. */
     readonly sharedCell: boolean;
@@ -372,7 +385,9 @@ export class BodyIdentity implements ImplicitlyCopyable {
     readonly id: BodyId;
     /** [lld] Supply `SelectedBody.domain` at construction. */
     readonly domain: Domain;
-    constructor(owner: BodyStamp, id: BodyId, domain: Domain) {
+    /** [lld] Number in the selected execution domain. */
+    readonly number: uint32;
+    constructor(owner: BodyStamp, id: BodyId, domain: Domain, number: uint32) {
         design();
     }
 }
@@ -402,6 +417,8 @@ export class SelectedBody {
     readonly id: BodyId;
     /** [lld] Selected execution domain. */
     readonly domain: Domain;
+    /** [lld] Lookup key in this domain. For Device it indexes the exact selected binding and site. */
+    readonly number: uint32;
     /** [lld] Declaration and its actual arguments. */
     readonly definition: Definition;
     /** [lld] Entry and suspension convention. */

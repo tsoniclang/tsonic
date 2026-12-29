@@ -13,6 +13,7 @@ import type { TypeId } from "../../types/rows/type-rows.js";
 import type { Frame } from "../frame/frame.js";
 
 /** [lld] Record a ThrowValue with the evaluated error and the exact Leave point. */
+/** [lld] Attach the error child at the same point as the throw and close its statement. */
 export function thrown(frame: mut<Frame>, rows: TypedRows, node: NodeId, action: Throw): void {
     design();
 }

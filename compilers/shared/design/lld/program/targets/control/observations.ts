@@ -32,6 +32,8 @@ export class Observations {
     readonly selected: borrow<Facts, selected>;
     /** [lld] BodyList number shared by the host and device selections. */
     readonly number: uint32;
+    /** [lld] BodyList number on Host, dense SelectedKernels.devices position on Device. */
+    readonly selectedNumber: uint32;
     /** [lld] Use only the supplier and permission decisions of this domain. */
     readonly domain: Domain;
     /** [lld] Stamp every published reference with this fresh selection owner. */
@@ -41,8 +43,8 @@ export class Observations {
     /** [lld] Index that body's links once for uses, outcomes and suspension. */
     readonly points: PointUses;
 
-    /** [lld] Index scopes and slots and compute last support on each path before lending any answer. */
-    constructor(program: Program, selected: Facts, number: uint32, domain: Domain, owner: BodyStamp) {
+    /** [lld] Resolve the selected number to the proof body. Index scopes, slots and last support before lending any answer. */
+    constructor(program: Program, selected: Facts, selectedNumber: uint32, domain: Domain, owner: BodyStamp) {
         design();
     }
 
@@ -110,7 +112,9 @@ export class Observations {
      * Use selected capture edges and reaching writes to distinguish capture,
      * later mutation and escape. Require a shared cell when distinct aliases
      * must observe the same writes. Set suspended from actual live frame
-     * cases, including their supporting owners and selectors.
+     * cases, including their supporting owners and selectors. Follow the
+     * identity of a lent item through saved loans, returned loans, captures,
+     * identity comparisons and reborrows. A copied value alone exposes no address.
      */
     bindings(): List<Binding> {
         design();
