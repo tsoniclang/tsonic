@@ -81,7 +81,7 @@ export function driverClose(reading: Reading, frame: Frame, wait: Suspension, ac
                 return false;
             }
             const failure: borrow<Departure | null> = step.failure;
-            if (failure !== null && !passThrough(reading, failure)) {
+            if (failure !== null && !passThrough(reading, frame, failure)) {
                 return false;
             }
             child = true;

@@ -277,12 +277,6 @@ export class Code {
     // Everything of a function after its name. A function of a struct has `self` first.
     routine(this: mut<Code>, routine: Routine, method: Method | null, nested: Capturing | null): void {
         const mark = this.text.names.enter();
-        const generic = routine.generic;
-        if (generic !== null) {
-            this.text.out.text("[");
-            this.parameter(generic);
-            this.text.out.text("]");
-        }
         this.text.out.text("(");
         if (method !== null) {
             this.text.names.receiver(true);

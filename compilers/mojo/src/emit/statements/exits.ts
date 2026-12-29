@@ -1,4 +1,9 @@
+import { projection, MachineTarget } from "@core/operations/machine";
+import { ownedPassing, PassingMode } from "@types/rows/type-rows";
+import { type ExpressionKind, Call } from "@core/bodies/expressions";
 import {
+    type Suspension,
+    type Use,
     MeasuredLength,
     TestOnly,
     EntryKey,
@@ -16,12 +21,17 @@ import {
     type Pending,
     type Arrival,
 } from "@program/targets/control/events";
-import { Task } from "@program/targets/control/bodies";
+import { type Target, type Invocation, Task } from "@program/targets/control/bodies";
+import { heldAs, exposed, holding, type Frame } from "../frame/frame.js";
+import { CallSignature } from "@core/storage/signature";
+import { contentType } from "../types/typing.js";
+import { Id } from "@base/identity/id";
+import type { ExternalKey } from "@core/storage/key";
+import { OrderedStart, PassOn, Handler as NativeHandler, NoWork } from "@program/targets/control/cleanup";
 import { eagerAnswer, finishStep } from "../suspension/resume.js";
 import { counted } from "../adapters/view.js";
 import { save } from "../expressions/places.js";
 import type { Installation } from "../statements/stores.js";
-import { PassOn, Handler as NativeHandler, NoWork } from "@program/targets/control/cleanup";
 import { followed, movedOut } from "../slots/moved.js";
 import type { Reading } from "../frame/source.js";
 import type { Fault } from "@types/domains/operators";
@@ -49,8 +59,6 @@ import { applyChanges, checkedValue } from "../cleanup/ends.js";
 import { enterCleanup } from "../cleanup/entries.js";
 import { eventAt, outcomesAt } from "../frame/events.js";
 import { reference, take, type ExpressionId } from "../frame/expression.js";
-import { valueType } from "../types/typing.js";
-import type { Frame } from "../frame/frame.js";
 
 export function depart(
     reading: Reading,
@@ -152,7 +160,7 @@ export function leaving(reading: Reading, frame: mut<Frame>, id: StatementRef, v
         if (transfer !== null && is<Path>(transfer)) {
             const payload = transfer.transfer.pending.payload;
             if (payload !== null && value !== null) {
-                const direct = rowCount(event.changes) === 0 && passThrough(reading, transfer.transfer);
+                const direct = rowCount(event.changes) === 0 && passThrough(reading, frame, transfer.transfer);
                 const held = direct ? value : frame.temporary(value, !transfer.transfer.pending.mode.owned());
                 frame.bind(payload, held);
             }
@@ -189,18 +197,43 @@ export function callResult(
     if (!is<ExpressionRef>(node)) {
         throw new Error("Call event outside expression");
     }
-    const type = reading.body.expression(node).type;
+    const expression = reading.body.expression(node);
+    const type = expression.type;
+    const call: borrow<ExpressionKind<Use, Invocation, Suspension>> = expression.kind;
+    if (!is<Call<Use, Invocation>>(call)) {
+        throw new Error("Missing call at its invocation");
+    }
+    const signature = call.target.signature;
+    const target: borrow<Target> = call.target.target;
+    let mode = ownedPassing;
+    if (is<MachineTarget>(target)) {
+        mode = projection(target) ?? ownedPassing;
+    } else if (is<CallSignature>(signature)) {
+        mode = signature.content;
+    } else {
+        mode = new PassingMode(reading.program.types.resultBinding(signature).access);
+    }
+    const held = heldAs(frame.link, type, mode);
     const kind = frame.link.program.types.kind(type);
     const returns = !kind.same(kindVoid) && !kind.same(kindNever);
     const event = eventAt(reading.body, point);
     const outcomes = outcomesAt(event, frame.context);
     const failure: borrow<Outcome | null> = outcomes.failed;
     let result = value;
-    if (fails && failure !== null && is<Path>(failure) && !passThrough(reading, failure.transfer) && value !== null) {
-        const actual = value;
+    if (value !== null && (is<MachineTarget>(target) || is<Id<ExternalKey>>(target))) {
+        result = holding(frame.link, value, held);
+    }
+    if (
+        fails &&
+        failure !== null &&
+        is<Path>(failure) &&
+        !passThrough(reading, frame, failure.transfer) &&
+        result !== null
+    ) {
+        const actual = result;
         const name = frame.link.tree.bindings.add(new Binding(null));
         if (returns) {
-            const form = valueType(frame.link, type);
+            const form = contentType(frame.link, type, mode);
             frame.statement(new Variable(name, form, null));
             result = reference(frame.link.tree, name);
         } else {
@@ -212,9 +245,9 @@ export function callResult(
         } else {
             frame.statement(new Assign(result, actual));
         }
-        const call = frame.end();
+        const nativeCall = frame.end();
         const handler = onFailure(reading, frame, failure.transfer, null);
-        frame.statement(new Protect(call, handler, null));
+        frame.statement(new Protect(nativeCall, handler, null));
     } else if (!returns && value !== null) {
         frame.statement(new Evaluate(value, true));
         result = null;
@@ -223,12 +256,12 @@ export function callResult(
         result !== null &&
         outcomes.completed !== null &&
         is<Path>(outcomes.completed) &&
-        !passThrough(reading, outcomes.completed.transfer)
+        !passThrough(reading, frame, outcomes.completed.transfer)
     ) {
         result = frame.temporary(result, false);
     }
     complete(reading, frame, point);
-    return result;
+    return result === null ? null : exposed(frame.link, result, held);
 }
 
 export function checkAt(reading: Reading, frame: mut<Frame>, point: Point, base: ExpressionId): ExpressionId | null {
@@ -262,7 +295,7 @@ export function checkAt(reading: Reading, frame: mut<Frame>, point: Point, base:
             place,
         );
         const failed: borrow<Outcome | null> = outcomesAt(event, frame.context).failed;
-        if (failed !== null && is<Path>(failed) && !passThrough(reading, failed.transfer)) {
+        if (failed !== null && is<Path>(failed) && !passThrough(reading, frame, failed.transfer)) {
             frame.begin();
             frame.statement(new Evaluate(checkValue, true));
             const body = frame.end();
@@ -276,7 +309,7 @@ export function checkAt(reading: Reading, frame: mut<Frame>, point: Point, base:
     return null;
 }
 
-export function passThrough(reading: Reading, departure: Departure): boolean {
+export function passThrough(reading: Reading, frame: Frame, departure: Departure): boolean {
     if (rowCount(departure.changes) !== 0) {
         return false;
     }
@@ -287,8 +320,15 @@ export function passThrough(reading: Reading, departure: Departure): boolean {
     let key = departure.entry;
     while (true) {
         const entry = rowAt(reading.cleanup.entries, key.position);
+        const terminal = frame.terminal;
+        const scope = entry.scope;
+        const delegated =
+            is<OrderedStart>(entry.start) &&
+            terminal !== null &&
+            scope !== null &&
+            terminal.position === scope.position;
         if (
-            !is<NoWork>(entry.start) ||
+            (!delegated && !is<NoWork>(entry.start)) ||
             entry.install !== null ||
             rowCount(entry.sample) !== 0 ||
             rowCount(entry.changes) !== 0

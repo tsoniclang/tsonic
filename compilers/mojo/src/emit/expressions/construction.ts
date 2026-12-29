@@ -50,7 +50,8 @@ export function appendRange(
             appended = runtimeCall2(frame.link, runtimeAppendlist, base, value);
         }
     } else if (range.whole) {
-        appended = method1(frame.link.tree, base, "extend", value);
+        const view = viewed(frame.link, type, value);
+        appended = method1(frame.link.tree, base, "extend", view);
     } else {
         const view = viewed(frame.link, type, value);
         appended = runtimeCall2(frame.link, runtimeAppendcopied, base, view);

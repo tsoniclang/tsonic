@@ -1,3 +1,6 @@
+import { runtimeTailof, runtimeFirstpart, runtimeSecondpart, runtimeCheckindex } from "../../runtime/catalog.js";
+import { viewed } from "../adapters/view.js";
+import { holding, heldAs, type Frame } from "../frame/frame.js";
 import { Task, ConstructorBody, type Invocation } from "@program/targets/control/bodies";
 import { armOut } from "../values/arm.js";
 import { enterCleanup, enterScope, finishScope } from "../cleanup/entries.js";
@@ -49,7 +52,6 @@ import {
 } from "@core/bodies/statements";
 import { deviceSplit } from "../adapters/slice.js";
 import { needsFrame } from "../../selection/frames.js";
-import { runtimeFirstpart, runtimeSecondpart, runtimeCheckindex } from "../../runtime/catalog.js";
 import type { Block } from "../../tree/block.js";
 import { Subscript } from "../../tree/expression.js";
 import { absent } from "../../tree/literal.js";
@@ -72,7 +74,6 @@ import { arithmetic } from "../values/number.js";
 import { request } from "./iteration.js";
 import { replace } from "./stores.js";
 import type { StatementRef } from "@core/bodies/structure";
-import type { Frame } from "../frame/frame.js";
 
 export function writeStatement(reading: Reading, frame: mut<Frame>, id: StatementRef): void {
     const node: borrow<StatementKind<Use, Suspension, ItemDelivery>> = reading.body.statement(id).kind;
@@ -146,7 +147,11 @@ function writeSequence(reading: Reading, frame: mut<Frame>, id: StatementRef, no
         const edge: borrow<Outcome | null> = answers.left === null ? answers.completed : answers.left;
         applyChanges(frame, exit.changes);
         const root = id.position === reading.body.root.position;
-        if (
+        if (exit.resumesWaiting) {
+            if (edge !== null && is<Path>(edge)) {
+                enterCleanup(reading, frame, edge.transfer, null);
+            }
+        } else if (
             root &&
             !needsFrame(reading.body) &&
             !is<Task>(reading.body.form) &&
@@ -216,7 +221,9 @@ function writeDestructure(reading: Reading, frame: mut<Frame>, id: StatementRef,
         if (binding !== null) {
             let item = base;
             if (part.rest) {
-                item = runtimeCall2(frame.link, runtimeSecondpart, base, index);
+                const view = viewed(frame.link, type, base);
+                const target = reading.body.binding(binding);
+                item = runtimeCall2(frame.link, target.mode.owned() ? runtimeTailof : runtimeSecondpart, view, index);
             } else if (field !== null) {
                 item = projectField(frame, type, field, base);
             } else {
@@ -252,7 +259,10 @@ function writeStore(reading: Reading, frame: mut<Frame>, id: StatementRef, node:
     const place = required(reading, frame, node.place);
     const condition = node.condition;
     if (condition === null) {
-        const value = required(reading, frame, node.value);
+        const observed = required(reading, frame, node.value);
+        const type = reading.body.expression(node.value.expression).type;
+        const held = heldAs(frame.link, type, node.value.mode);
+        const value = holding(frame.link, observed, held);
         if (!replace(reading, frame, node.replace, place, value)) {
             complete(reading, frame, node.install);
         }
@@ -484,7 +494,13 @@ function writeProtected(reading: Reading, frame: mut<Frame>, id: StatementRef, n
 
 function writeReturnValue(reading: Reading, frame: mut<Frame>, id: StatementRef, node: ReturnValue<Use>): void {
     const result: borrow<Use | null> = node.value;
-    const value = result === null ? null : required(reading, frame, result);
+    let value: ExpressionId | null = null;
+    if (result !== null) {
+        const observed = required(reading, frame, result);
+        const output = reading.body.signature.result;
+        const held = heldAs(frame.link, output.type, output.mode);
+        value = holding(frame.link, observed, held);
+    }
     if (!leaving(reading, frame, id, value)) {
         if (needsFrame(reading.body)) {
             finishStep(frame, value);

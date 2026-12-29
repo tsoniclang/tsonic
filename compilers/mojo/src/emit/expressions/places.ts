@@ -1,3 +1,4 @@
+import { heldAs, holding, type Frame } from "../frame/frame.js";
 import type { Reading } from "../frame/source.js";
 import { is, type uint32, type mut } from "@platform/core";
 import { rowAt, rowCount } from "@platform/list";
@@ -18,11 +19,10 @@ import { fieldName, fieldAt } from "../../layout/class.js";
 import { plainType } from "../../layout/shape.js";
 import { Subscript } from "../../tree/expression.js";
 import { Assign, Evaluate, Variable } from "../../tree/statement.js";
-import { runtimeBox, runtimeLend, runtimeLendmut } from "../../runtime/catalog.js";
+import { runtimeBox } from "../../runtime/catalog.js";
 import { contentType } from "../types/typing.js";
 import { constantOperand } from "../values/constant.js";
 import { armOut } from "../values/arm.js";
-import { runtimeCall } from "../adapters/apply.js";
 import { movedOut, onward } from "../slots/moved.js";
 import {
     reference,
@@ -36,7 +36,6 @@ import {
     invoke1,
     type ExpressionId,
 } from "../frame/expression.js";
-import type { Frame } from "../frame/frame.js";
 import { BindingRef } from "@core/bodies/structure";
 
 export function selectPlace(reading: Reading, frame: mut<Frame>, place: Location, value: ExpressionId): ExpressionId {
@@ -77,14 +76,8 @@ export function observe(reading: Reading, frame: mut<Frame>, use: Use, value: Ex
     const node = reading.body.expression(use.expression);
     const type = node.type;
     const access = use.access;
-    if (is<SelectOnly>(access)) {
+    if (is<SelectOnly>(access) || is<Lend>(access)) {
         return value;
-    }
-    if (is<Lend>(access)) {
-        if (use.save === null || reading.body.binding(use.save).mode.owned()) {
-            return value;
-        }
-        return runtimeCall(frame.link, use.mode.mutable() ? runtimeLendmut : runtimeLend, value);
     }
     if (node.place === null) {
         return onward(frame.link, type, value);
@@ -114,13 +107,14 @@ export function save(reading: Reading, frame: mut<Frame>, id: BindingRef, value:
         frame.bind(id, value);
         return value;
     }
-    let given = value;
+    const held = heldAs(frame.link, binding.type, binding.mode);
+    let given = holding(frame.link, value, held);
     if (binding.storage.sharedCell) {
         const raw = contentType(frame.link, binding.type, binding.mode);
         const box = frame.link.runtime(runtimeBox);
         const container = frame.link.typeOf1(box, raw);
         const make = typeValue(frame.link.tree, container);
-        given = invoke1(frame.link.tree, make, value);
+        given = invoke1(frame.link.tree, make, given);
     }
     const field = form.field;
     if (form.guarded) {

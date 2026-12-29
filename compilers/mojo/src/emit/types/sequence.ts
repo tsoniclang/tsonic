@@ -14,23 +14,20 @@ import {
     runtimeNextnative,
     runtimeNextitem,
     runtimeNextitemlooped,
-    runtimeRequests,
     runtimeUnreached,
-    runtimeWalking,
 } from "../../runtime/catalog.js";
 import { receiver } from "../../tree/expression.js";
 import { intrinsicOptional } from "../../tree/intrinsic.js";
-import { copyNever, ElementTrait, Method, StructField, StructForm, StructItem } from "../../tree/item.js";
+import { copyNever, Method, StructField, StructItem } from "../../tree/item.js";
 import { operatorEqual } from "../../tree/operator.js";
 import { Routine } from "../../tree/routine.js";
 import { Evaluate, If, Return, type Statement } from "../../tree/statement.js";
 import { type Parameter, conventionEnd, Outcome, type Type } from "../../tree/type.js";
-import { applied, applied2, runtimeCall, runtimeCalls } from "../adapters/apply.js";
+import { applied, applied2, runtimeCall } from "../adapters/apply.js";
 import { structForm } from "../releases/ending.js";
-import { binary, type ExpressionId, integer, invoke0, member, reference, take } from "../frame/expression.js";
-import { Consumer } from "./traversal.js";
+import { binary, type ExpressionId, integer, invoke0, member, reference } from "../frame/expression.js";
 import type { Link } from "../frame/link.js";
-import { frameTypeAt, frameInput, frameParameter, valueType } from "./typing.js";
+import { frameTypeAt, frameParameter, valueType } from "./typing.js";
 
 const addressName = "at";
 
@@ -122,20 +119,6 @@ function leave(link: mut<Link>, type: Id<Type>): Method {
     return new Method("leave", conventionEnd, null, new Routine(parameters, result, link.tree.block(rows), true, null));
 }
 
-// Every producer uses the same request and close protocol.
-function consume(link: mut<Link>): Method {
-    let parameters = new IdList<Parameter>();
-    const consumer = new Consumer(link, parameters);
-    let body = new IdList<Statement>();
-    const self = link.tree.addExpression(receiver);
-    const args = consumer.arguments(take(link.tree, self));
-    const call = runtimeCalls(link, runtimeRequests, args);
-    body.append(link.tree.addStatement(new Evaluate(call, true)));
-    const block = link.tree.block(body);
-    const routine = consumer.routine(link, parameters, block);
-    return new Method("consume", conventionEnd, null, routine);
-}
-
 // The struct of a sequence holds only the address of its frame.
 export function writeSequence(link: mut<Link>, type: TypeId): void {
     const binding = link.struct(type);
@@ -150,18 +133,7 @@ export function writeSequence(link: mut<Link>, type: TypeId): void {
     methods.append(link.tree.methods.add(next));
     const release = branching(link, type, "release", null);
     methods.append(link.tree.methods.add(release));
-    let form = structForm(link, type, copyNever);
-    const rows = link.names.frames.of(type);
-    if (rowCount(rows) > 0 || link.names.frames.nativeSource(type)) {
-        const element = link.program.types.argument(type, 0);
-        const item = valueType(link, element);
-        const method = consume(link);
-        methods.append(link.tree.methods.add(method));
-        const loan = link.layout.releaseLooped(type);
-        const input = frameInput(link, loan);
-        const bound = new ElementTrait(link.runtime(runtimeWalking), item, "T", input.type);
-        form = new StructForm(false, false, copyNever, form.end, bound);
-    }
+    const form = structForm(link, type, copyNever);
     const all = link.tree.fields.run(fields);
     const functions = link.tree.methods.run(methods);
     link.item(new StructItem(binding, form, all, functions, null));

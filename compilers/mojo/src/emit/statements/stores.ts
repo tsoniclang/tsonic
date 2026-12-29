@@ -55,7 +55,7 @@ export function replace(
             const input = work.source;
             if (is<BindingRef>(input)) {
                 const type = reading.body.binding(input).type;
-                if (frame.link.layout.releasing.has(type)) {
+                if (reading.body.binding(input).mode.owned() && frame.link.layout.releasing.has(type)) {
                     const incoming = followed(frame.link.tree, value) ? value : frame.temporary(value, false);
                     given = movedOut(frame.link, type, incoming);
                     empty = true;

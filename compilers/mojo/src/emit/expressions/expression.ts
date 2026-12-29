@@ -1,3 +1,14 @@
+import { exposed, heldAs, holding, type Frame } from "../frame/frame.js";
+import { onlyArm } from "../../layout/union.js";
+import {
+    MoveValue,
+    Path,
+    SelectOnly,
+    CopyValue,
+    Lend,
+    type Suspension,
+    type Use,
+} from "@program/targets/control/events";
 import {
     take,
     binary,
@@ -11,7 +22,6 @@ import {
 } from "../frame/expression.js";
 import { activeCase, awaitTask } from "../suspension/resume.js";
 import { eventAt, outcomesAt } from "../frame/events.js";
-import { Path, SelectOnly, CopyValue, Lend, type Suspension, type Use } from "@program/targets/control/events";
 import { deviceLoan, deviceRead, division } from "../adapters/checks.js";
 import { PreparedCall, prepareCall, handoff, invoke } from "./calls.js";
 import { Device, type Target, type Submissions, Forward, type Invocation } from "@program/targets/control/bodies";
@@ -81,7 +91,6 @@ import { test, widen } from "../values/union.js";
 import { view } from "../values/view.js";
 import { installField, appendRange, installGroup } from "./construction.js";
 import { observe, save, projectField } from "./places.js";
-import type { Frame } from "../frame/frame.js";
 
 export function writeUse(reading: Reading, frame: mut<Frame>, use: Use): ExpressionId | null {
     const node = reading.body.expression(use.expression);
@@ -102,9 +111,7 @@ export function writeUse(reading: Reading, frame: mut<Frame>, use: Use): Express
     let result = observed;
     if (saved !== null) {
         result = save(reading, frame, saved, observed);
-        if (is<Lend>(use.access) && !reading.body.binding(saved).mode.owned()) {
-            result = load(frame.link.tree, result, use.mode.mutable());
-        } else if (use.mode.owned() && reading.body.binding(saved).mode.owned()) {
+        if (use.mode.owned() && reading.body.binding(saved).mode.owned()) {
             result = movedOut(frame.link, node.type, result);
         }
     }
@@ -200,13 +207,24 @@ function writeProjection(
     const type = reading.body.expression(node.base.expression).type;
     const part: borrow<Field | SharedField | ArmValue | Element<Use> | ThroughLoan> = node.part;
     if (is<Field>(part)) {
-        return projectField(frame, type, part.position, base);
+        const value = projectField(frame, type, part.position, base);
+        const kind = reading.program.types.kind(type);
+        if (kind.same(kindList) || kind.same(kindArray) || (use !== null && is<SelectOnly>(use.access))) {
+            return value;
+        }
+        const field = fieldAt(reading.program, type, part.position);
+        const held = heldAs(frame.link, field.type, field.content);
+        return exposed(frame.link, value, held);
     }
     if (is<SharedField>(part)) {
         const name = fieldName(frame.link.program, type, part.name);
         return member(frame.link.tree, base, name);
     }
     if (is<ArmValue>(part)) {
+        if (use !== null && !is<MoveValue>(use.access) && onlyArm(reading.program, type) !== null) {
+            const arm = method0(frame.link.tree, base, "value");
+            return frame.link.layout.boxes.has(part.type) ? method0(frame.link.tree, arm, "at") : arm;
+        }
         return armOut(frame.link, type, part.type, base);
     }
     if (is<Element<Use>>(part)) {
@@ -567,7 +585,9 @@ function recordField(
 ): void {
     const row = fieldAt(frame.link.program, type, field.position);
     const name = fieldName(frame.link.program, type, row.name);
-    fields.append(named(frame.link.tree, name, value));
+    const held = heldAs(frame.link, row.type, row.content);
+    const given = holding(frame.link, value, held);
+    fields.append(named(frame.link.tree, name, given));
 }
 function joinPlace(reading: Reading, frame: mut<Frame>, id: ExpressionRef): ExpressionId | null {
     const type = reading.body.expression(id).type;

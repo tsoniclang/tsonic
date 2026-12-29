@@ -33,11 +33,11 @@ export function writeOrdered(
         throw new Error("Missing ordered cleanup region");
     }
     const failure: borrow<Departure | null> = entry.onFailure;
-    if (failure !== null && !passThrough(reading, failure)) {
+    if (failure !== null && !passThrough(reading, frame, failure)) {
         frame.begin();
     }
     suffix(reading, frame, region.form, start.index, installation);
-    if (failure !== null && !passThrough(reading, failure)) {
+    if (failure !== null && !passThrough(reading, frame, failure)) {
         const body = frame.end();
         const handler = onFailure(reading, frame, failure, installation);
         frame.statement(new Protect(body, handler, null));
@@ -121,7 +121,7 @@ export function terminalScope(reading: Reading, frame: Frame): ScopeRef | null {
             continue;
         }
         const failure: borrow<Departure | null> = entry.onFailure;
-        if (failure !== null && !passThrough(reading, failure)) {
+        if (failure !== null && !passThrough(reading, frame, failure)) {
             return null;
         }
     }

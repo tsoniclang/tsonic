@@ -168,7 +168,7 @@ export function awaitTask(reading: Reading, frame: mut<Frame>, wait: Suspension,
     const error: borrow<Outcome | null> = outcomesAt(eventAt(reading.body, wait.resume), active.context).failed;
     const completed: borrow<Outcome | null> = outcomesAt(eventAt(reading.body, wait.resume), active.context).completed;
     if (
-        (error === null || !is<Path>(error) || passThrough(reading, error.transfer)) &&
+        (error === null || !is<Path>(error) || passThrough(reading, frame, error.transfer)) &&
         (completed === null || !is<Path>(completed))
     ) {
         resume(reading, frame, wait, active, new ValueDelivery());
@@ -177,7 +177,7 @@ export function awaitTask(reading: Reading, frame: mut<Frame>, wait: Suspension,
     const result = frame.link.tree.bindings.add(new Binding(null));
     frame.statement(new Variable(result, form, null));
     const value = reference(frame.link.tree, result);
-    if (error !== null && is<Path>(error) && !passThrough(reading, error.transfer)) {
+    if (error !== null && is<Path>(error) && !passThrough(reading, frame, error.transfer)) {
         frame.begin();
         frame.statement(new Assign(value, received));
         const body = frame.end();

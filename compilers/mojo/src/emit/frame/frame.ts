@@ -1,3 +1,4 @@
+import { load, integer, binary, type ExpressionId, member, method0, reference } from "./expression.js";
 import { type ScopeRef, StatementRef, type BindingRef, type Point } from "@core/bodies/structure";
 import {
     Error,
@@ -11,7 +12,6 @@ import {
 } from "@platform/core";
 import { If, type Statement, Variable, Inferred } from "../../tree/statement.js";
 import { operatorOr, operatorEqual } from "../../tree/operator.js";
-import { integer, binary, type ExpressionId, member, method0, reference } from "./expression.js";
 import { Id } from "@base/identity/id";
 import { IdList } from "@base/identity/list";
 import { PairIndex } from "@base/identity/pair-index";
@@ -149,7 +149,11 @@ export class Frame {
         if (row.storage.sharedCell) {
             value = method0(this.link.tree, value, "at");
         }
-        return value;
+        if (this.aliases.at(id.position) !== 0) {
+            return value;
+        }
+        const held = heldAs(this.link, row.type, row.mode);
+        return exposed(this.link, value, held);
     }
     destination(this: mut<Frame>, point: Point, context: uint32): uint32 {
         const tag: uint32 = is<StatementRef>(point.node) ? 0 : 1;
@@ -259,4 +263,11 @@ export function holding(link: mut<Link>, value: ExpressionId, held: Held): Expre
         return row.pointer;
     }
     return runtimeCall(link, change ? runtimeLendmut : runtimeLend, value);
+}
+
+export function exposed(link: mut<Link>, value: ExpressionId, held: Held): ExpressionId {
+    if (held.same(heldValue)) {
+        return value;
+    }
+    return load(link.tree, value, held.same(heldChange));
 }

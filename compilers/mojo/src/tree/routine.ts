@@ -29,8 +29,6 @@ export class RoutineLabels implements ImplicitlyCopyable {
 }
 
 export class Routine implements ImplicitlyCopyable {
-    // One type parameter constrained by the signature of the item consumer.
-    generic: Parameter | null;
     readonly parameters: Run<Parameter>;
     readonly outcome: Outcome;
     readonly body: Block;
@@ -45,7 +43,6 @@ export class Routine implements ImplicitlyCopyable {
         inlined: boolean,
         labels: RoutineLabels | null,
     ) {
-        this.generic = null;
         this.labels = labels;
         this.parameters = parameters;
         this.outcome = outcome;

@@ -50,7 +50,7 @@ export function writeStep(reading: Reading, frame: mut<Frame>, at: StepRef, inst
     }
     applyChanges(frame, step.before);
     const failure: borrow<Departure | null> = step.failure;
-    if (failure !== null && !passThrough(reading, failure)) {
+    if (failure !== null && !passThrough(reading, frame, failure)) {
         frame.begin();
     }
     const work: borrow<Work> = step.work;
@@ -63,7 +63,7 @@ export function writeStep(reading: Reading, frame: mut<Frame>, at: StepRef, inst
     } else {
         writeEnd(reading, frame, work, step.site, installation);
     }
-    if (failure !== null && !passThrough(reading, failure)) {
+    if (failure !== null && !passThrough(reading, frame, failure)) {
         const body = frame.end();
         const handler = onFailure(reading, frame, failure, installation);
         frame.statement(new Protect(body, handler, null));

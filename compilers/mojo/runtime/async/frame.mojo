@@ -268,6 +268,18 @@ def runframe[F: Suspended](home: FrameRef, loop: F.StepInput):
     head.answered = True
 
 
+def _close_open[F: Suspended](at: Address, loop: F.StepInput) raises Failure:
+    ref head = headat(at)
+    ref frame = placeat[F](at)
+    try:
+        if head.resume_close:
+            if frame.step(loop) != stepends:
+                abort("a defect of the compiler: a pause during close")
+        head.end_child()
+    finally:
+        frame.close(loop)
+
+
 def closeframe[F: Suspended](home: FrameRef, loop: F.Executor) raises Failure:
     """One frame. An ended task may own a result. An open producer handles IfReady in its closed step."""
     var at = home.unsafe_origin_cast[MutUntrackedOrigin]()
@@ -278,23 +290,11 @@ def closeframe[F: Suspended](home: FrameRef, loop: F.Executor) raises Failure:
             if head.answered:
                 frame.drop(loop)
         else:
-            try:
-                if head.resume_close:
-                    var found: Step
-                    comptime if F.StepInput == NoneType:
-                        var empty: NoneType = None
-                        found = frame.step(rebind[F.StepInput](empty))
-                    else:
-                        found = frame.step(rebind[F.StepInput](loop))
-                    if found != stepends:
-                        abort("a defect of the compiler: a pause during close")
-                head.end_child()
-            finally:
-                comptime if F.StepInput == NoneType:
-                    var empty: NoneType = None
-                    frame.close(rebind[F.StepInput](empty))
-                else:
-                    frame.close(rebind[F.StepInput](loop))
+            comptime if F.StepInput == NoneType:
+                var empty: NoneType = None
+                _close_open[F](at, rebind[F.StepInput](empty))
+            else:
+                _close_open[F](at, rebind[F.StepInput](loop))
     finally:
         # A refused retained start keeps just its outer allocation for the failure.
         if not head.rejecting:
