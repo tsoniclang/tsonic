@@ -217,3 +217,11 @@ Only `runtime/storage/machine.rs` may contain these operations. Each block conta
 | Inspect | one shared dereference of `get()` | The raw author excludes writers for the entire grant tied to this cell. Other readers may coexist. |
 
 For an empty range or a slide with equal starts do no access. After a move the source outside the destination consists of holes. Allocate with the checked slice constructor, use the stored capacity and `MaybeUninit::write` for Put. End uses Take then an ordinary end. Use `new`, `into_inner` and `get_mut` for Enclose, Open and Exclusive. The storage helper exposes no raw pointer to the caller.
+
+## Preserving a scalar suffix in a list update
+
+Each accepted scalar fill is the checked two-input list push. The call lowerer carries its operands in the
+machine Instruction. At that same step save the second operand in the prefix slot, using the first operand
+only to identify the original list. Reuse the saved value once at the selected write. Keep the ordering
+and alternative markers of the verified prefix. Check a spread from a returned slice followed by a
+conditional scalar, a field update with a spread, and a departure during preparation.

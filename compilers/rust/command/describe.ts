@@ -4,7 +4,7 @@ import { Question, Use } from "@command/project/question";
 import { mismatch } from "../reader/cargo";
 import { dependency } from "../reader/tool";
 import { Reader, applicationModules, installedSource, standard } from "../reader/describe";
-import { Fact, InputShape, Item, Library, Omission } from "../reader/links";
+import { Binding, Fact, Forward, InputShape, Item, Library, Omission } from "../reader/links";
 import { handbook } from "./project";
 
 function state(answer: mut<Answer>, id: string, fact: Fact): void {
@@ -365,7 +365,44 @@ class Sources {
         return move(unavailable);
     }
 
-    write(question: Question, answer: mut<Answer>): void {
+    private bindForward(request: Request, row: Forward, id: string, reader: mut<Reader>, answer: mut<Answer>): boolean {
+        const source: borrow<Library | null> = request.library;
+        const at = this.index(request.folder, row.module);
+        if (source === null || !source.nativeFile || at === null) {
+            return false;
+        }
+        const home: borrow<Library | null> = this.queue[at].library;
+        if (home === null) {
+            return false;
+        }
+        const alias = source.instance + "::" + row.exposed;
+        for (const item of home.items) {
+            const shape = item.binding;
+            if (item.id !== id || shape === null || shape.form !== "class") {
+                continue;
+            }
+            const owner = new Binding(alias, null, row.name, "class", 0);
+            if (!reader.forwardBinding(owner.id, item.id)) {
+                return false;
+            }
+            answer.binding(owner.id, null, owner.name, owner.form, owner.arity);
+            for (const method of home.items) {
+                const candidate = method.binding;
+                if (method.owner !== id || candidate === null || !method.reason.isEmpty()) {
+                    continue;
+                }
+                const key = alias + "::" + method.path;
+                const member = new Binding(key, row.name, candidate.name, candidate.form, candidate.arity);
+                if (reader.forwardBinding(member.id, method.id)) {
+                    answer.binding(member.id, member.owner, member.name, member.form, member.arity);
+                }
+            }
+            return true;
+        }
+        return false;
+    }
+
+    write(question: Question, reader: mut<Reader>, answer: mut<Answer>): void {
         const omissions = this.omitted();
         for (const request of this.queue) {
             const lib: borrow<Library | null> = request.library;
@@ -383,7 +420,7 @@ class Sources {
             }
             for (const item of lib.items) {
                 const shape = item.binding;
-                if (shape !== null) {
+                if (lib.nativeFile && shape !== null) {
                     answer.binding(shape.id, shape.owner, shape.name, shape.form, shape.arity);
                 }
                 if (!item.owner.isEmpty() && omissions.containsKey(item.owner)) {
@@ -415,7 +452,8 @@ class Sources {
                 if (omissions.containsKey(id)) {
                     continue;
                 }
-                if (row.exported) {
+                // An ordinary export shadows a file binding during name resolution.
+                if (row.exported && !this.bindForward(request, row, id, reader, answer)) {
                     answer.pass(row.name, id);
                 }
                 if (row.local) {
@@ -480,6 +518,6 @@ export function describe(reader: mut<Reader>, question: Question, answer: mut<An
         return;
     }
     if (sources.read(reader, answer)) {
-        sources.write(question, answer);
+        sources.write(question, reader, answer);
     }
 }

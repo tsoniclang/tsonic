@@ -63,3 +63,38 @@ libc="0.2"
     assert.match(rust, /std::net::Ipv6Addr/);
     assert.equal(run("cargo", "run", "--locked", "--quiet", "--offline"), "");
 });
+
+test("the public runtime forward binds the platform handle and its selected Clone method", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "rust forwarded owner "));
+    const write = (name, text) => writeFileSync(join(dir, name), text);
+    const run = (tool, ...args) => execFileSync(tool, args, { cwd: dir, timeout: 180000, encoding: "utf8" });
+    mkdirSync(join(dir, "src"));
+    cpSync(runtime, join(dir, "node_modules/@tsonic/rust/runtime"), { recursive: true });
+    supplyRuntime(dir);
+    write("tsonic.json", JSON.stringify({ targets: { rust: { exports: { "src/main.ts": ["duplicate"] } } } }));
+    write(
+        "src/main.ts",
+        `import { Handle } from "platform:interop";
+export function duplicate(value: Handle): Handle { return value.clone(); }
+`,
+    );
+    write(
+        "Cargo.toml",
+        `[package]
+name="forwarded"
+version="0.1.0"
+edition="2024"
+[lib]
+path="out/rust/lib.rs"
+[dependencies]
+tsonic_runtime={path="node_modules/@tsonic/rust/runtime"}
+platform_rust={path="node_modules/@tsonic/platform-rust"}
+libc="0.2"
+`,
+    );
+    run("cargo", "generate-lockfile", "--offline");
+    run(process.execPath, await executable(), "build");
+    const root = readFileSync(join(dir, "out/rust/lib.rs"), "utf8");
+    assert.match(root, / as core::clone::Clone>::clone\(/);
+    run("cargo", "check", "--lib", "--locked", "--offline", "-j2");
+});

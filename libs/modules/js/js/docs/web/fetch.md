@@ -312,9 +312,9 @@ to a redirected secure origin, including a connection that fails immediately.
 
 **Manual hops.** Keep the public request and its mode. A public
 `no-cors` request requires follow mode under [Fetch](https://fetch.spec.whatwg.org/#main-fetch).
-For that combination only, use Node's server-side `cors` on the internal
-manual hop. This can change the Node-generated Sec-Fetch-Mode field. The
-original method and header restrictions have already been applied. Do not
+Keep that mode on each internal manual hop so that the receiving
+server observes the requested Sec-Fetch-Mode on both the initial
+request and each redirect. Do not
 alter a caller's manual or error policy. Preserve the explicit referrer and
 policy when overriding redirect. Apply the last recognized Referrer-Policy
 value to the next URL. Never restore a referrer stripped on an earlier hop.

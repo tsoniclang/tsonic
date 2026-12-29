@@ -15,6 +15,7 @@ import { nativeWebSocketCreate } from "../../../src/websocket/host.js";
 
 const refused = { message: "ERR_TLS_UNAVAILABLE: TLS is not part of the library" };
 const requests = [];
+const modes = [];
 const uploads = [];
 const onRedirect = Promise.withResolvers();
 
@@ -64,6 +65,9 @@ const external = "http://" + (await listen(other)) + "/check";
 const plain = createServer((request, response) => {
     if (["/first", "/again", "/body"].includes(request.url)) {
         return upload(request, response);
+    }
+    if (request.url === "/repeat" || request.url === "/check") {
+        modes.push([request.url, request.headers["sec-fetch-mode"]]);
     }
     if (request.url === "/waiting") {
         onRedirect.resolve();
@@ -132,7 +136,12 @@ try {
     const checked = await run(base + "/repeat", { integrity });
     assert.equal(await checked.response.text(), "plain");
     await assert.rejects(run(base + "/repeat", { integrity: "sha256-aGVsbG8=" }), /integrity mismatch/);
+    const firstHop = modes.length;
     const opaque = await run(base + "/repeat", { mode: "no-cors" });
+    assert.deepEqual(modes.slice(firstHop), [
+        ["/repeat", "no-cors"],
+        ["/check", "no-cors"],
+    ]);
     assert.equal(await opaque.response.text(), "plain");
     assert.equal(opaque.redirected, true);
     await assert.rejects(run(base + "/second", { mode: "no-cors" }), refused);

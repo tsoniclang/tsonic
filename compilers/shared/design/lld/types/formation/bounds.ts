@@ -4,6 +4,8 @@
  * right type and result as type identities. The binder supplies the left type. Compare after
  * substitution. Equal requirements share one proof. Distinct right types can coexist.
  * Do not derive a scalar set, a copy right, a storage fact or a thread guarantee from this row.
+ * Record unconditional class declarations separately from trust. A checked declaration
+ * still needs the structural proof. A conditional promise still needs its premises.
  * Excludes: collecting source claims
  */
 
@@ -158,6 +160,14 @@ export class TypeBounds {
     }
 
     threadBoundClass(owner: DeclarationId): boolean {
+        design();
+    }
+
+    stateThread(this: mut<TypeBounds>, owner: DeclarationId, capability: ThreadCapability): void {
+        design();
+    }
+
+    statesThread(owner: DeclarationId, capability: ThreadCapability): boolean {
         design();
     }
 
