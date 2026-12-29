@@ -11,12 +11,11 @@ using System.Threading.Tasks;
 namespace Tsonic.Runtime;
 
 static class Probe {
-    sealed class Reports : StringWriter {
-        internal readonly CountdownEvent published = new(3);
-        public override void WriteLine(string format, object arg0) {
-            base.WriteLine(format, arg0);
-            published.Signal();
-        }
+    static readonly CountdownEvent published = new(3);
+    static void Report(Fault failure)
+    {
+        if (failure.Message != "release") { throw new Exception("unexpected failure", failure); }
+        published.Signal();
     }
 
     static int retired;
@@ -51,12 +50,12 @@ static class Probe {
         int status = Environment.ExitCode;
         var original = new Fault("worker");
         int ends = 0;
-        var handle = Dedicated<int,Mark>.Start(() => throw original, () => { ends++; throw new Fault("cleanup"); });
+        var handle = Dedicated<int,Mark>.Start(() => throw original, () => { ends++; throw new Fault("cleanup"); }, Report);
         try { handle.Join(); throw new Exception("success"); }
         catch (Fault error) when (error == original) {}
         handle.Dispose();
         if (retired != 0 || ends != 1) throw new Exception("worker failure");
-        var lost = Dedicated<int,Mark>.Start(() => 42, () => throw original);
+        var lost = Dedicated<int,Mark>.Start(() => 42, () => throw original, Report);
         try { lost.Join(); throw new Exception("success"); }
         catch (Fault error) when (error == original) {}
         if (retired != 1) throw new Exception("abandoned result");
@@ -73,7 +72,7 @@ static class Probe {
             running.Set();
             if (!proceed.Wait(5000)) throw new Exception("blocked release");
             return 42;
-        }, () => {});
+        }, () => {}, Report);
         if (!running.Wait(5000)) throw new Exception("start");
         bool outside = false;
         check = () => outside = Task.Run(handle.Dispose).Wait(5000);
@@ -90,15 +89,15 @@ static class Probe {
         using var proceed = new ManualResetEventSlim();
         var baseline = retired;
         int ends = 0;
-        Loop.Run(() => {
+        {
             var job = Entry<int,Mark>.Start<Job<int,Mark>>(() => {
                 running.Set();
                 if (!proceed.Wait(5000)) throw new Exception("waited for worker");
                 return 42;
-            }, () => ends++, Job<int,Mark>.Queue);
+            }, () => ends++, (run, cancel) => Job<int,Mark>.Queue(run, cancel, Report));
             if (!running.Wait(5000)) throw new Exception("pool");
             job.End();
-        });
+        }
         proceed.Set();
         if (!SpinWait.SpinUntil(() => Volatile.Read(ref retired) == baseline + 1, 5000) || ends != 1)
             throw new Exception("late result");
@@ -107,16 +106,10 @@ static class Probe {
     static void Main() {
         Refused();
         Failed();
-        var original = Console.Error;
-        var messages = new Reports();
-        Console.SetError(messages);
-        try {
-            Detached(true);
-            Detached(false);
-            Pooled();
-            if (!messages.published.Wait(5000) || messages.ToString().Split("Error: release").Length != 4)
-                throw new Exception("result release");
-        } finally { Console.SetError(original); }
+        Detached(true);
+        Detached(false);
+        Pooled();
+        if (!published.Wait(5000)) { throw new Exception("result release"); }
     }
 }`,
     );

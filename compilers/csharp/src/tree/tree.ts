@@ -1,3 +1,4 @@
+import type { ImplicitlyCopyable } from "@platform/core";
 import type { Adapter, Transport } from "./binding.js";
 import type { Deprecation } from "./attribute.js";
 import type { Operand } from "./expression.js";
@@ -58,7 +59,42 @@ export class Data {
     }
 }
 
+export class RootCalls implements ImplicitlyCopyable {
+    readonly body: uint32;
+    readonly executor: string;
+    readonly answer: Type;
+    readonly present: uint32;
+    readonly rights: string;
+    readonly stop: uint32;
+    readonly cancel: uint32;
+    readonly wake: uint32;
+    readonly notify: uint32;
+
+    constructor(
+        body: uint32,
+        executor: string,
+        answer: Type,
+        present: uint32,
+        rights: string,
+        stop: uint32,
+        cancel: uint32,
+        wake: uint32,
+        notify: uint32,
+    ) {
+        this.body = body;
+        this.executor = executor;
+        this.answer = answer;
+        this.present = present;
+        this.rights = rights;
+        this.stop = stop;
+        this.cancel = cancel;
+        this.wake = wake;
+        this.notify = notify;
+    }
+}
+
 export class Tree {
+    root: RootCalls | null;
     hosts: Map<uint32, Transport>;
     adapters: Adapter[];
     notes: Deprecation[];
@@ -69,6 +105,7 @@ export class Tree {
     methods: Routine[];
     dispatches: Dispatch[];
     constructor() {
+        this.root = null;
         this.hosts = new Map<uint32, Transport>();
         this.adapters = [];
         this.notes = [];
