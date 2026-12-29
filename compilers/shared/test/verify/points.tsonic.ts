@@ -368,7 +368,7 @@ export function conditional(fault: uint32): boolean {
     const condition = new StoreCondition(old, fault === 4, test, fault !== 1);
     const lhs = new Child(place, ownedPassing, selected, null);
     const rhs = new Child(value, ownedPassing, activate, null);
-    builder.endStatement(statement, new Store<Child>(lhs, rhs, activate, install, condition));
+    builder.endStatement(statement, new Store<Child>(lhs, rhs, activate, install, condition, null));
     let children = createList<StatementRef>();
     appendRow(children, statement);
     const end = builder.point(new Complete());

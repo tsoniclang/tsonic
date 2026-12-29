@@ -19,8 +19,8 @@ function compile(text) {
         [...result.diagnostics].map(row => [row.code, row.site.start]),
         [],
     );
-    assert.ok(result.program, result.limit?.dimension ?? result.issue);
-    return result.program;
+    assert.ok(result.assembly.program, result.limit?.dimension ?? result.issue);
+    return result.assembly.program;
 }
 
 test("an owned conversion includes only incoming alternatives", () => {

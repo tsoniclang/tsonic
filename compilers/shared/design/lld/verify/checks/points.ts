@@ -42,6 +42,9 @@ import type { Verified } from "../../core/bodies/verified.js";
  * Match every destructuring binding to the unpacked slot at acquisition,
  * including count, skipped elements and the optional tail in source order.
  * At a pattern check require a strict bound before the next pattern step.
+ * Match a compound store's old observation to the selected place and
+ * its saved binding to the first read. Accept a loan of the observed
+ * copy only when its source is that whole copy.
  * At a conditional store match the observed value to the decision. Require
  * the right child and installation on the writing arm alone, including
  * inside its nested scopes, using the same destination. The retaining

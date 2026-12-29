@@ -13,8 +13,13 @@ export class LentPlace implements ImplicitlyCopyable {
     readonly body: uint32;
     readonly place: PlaceId;
     readonly steps: uint32;
+    /** [lld]
+     * Carry PlaceStart.whole with the number of remaining steps. Narrowing
+     * to a union arm preserves the referent even with a nonempty path.
+     */
+    readonly whole: boolean;
 
-    constructor(body: uint32, place: PlaceId, steps: uint32) {
+    constructor(body: uint32, place: PlaceId, start: PlaceStart) {
         design();
     }
 }

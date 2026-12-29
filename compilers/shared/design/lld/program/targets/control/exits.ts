@@ -4,7 +4,8 @@
  */
 
 import { design } from "../../../design.js";
-import { type ActionId, type RemainingPartsId } from "../../../core/bodies/release.js";
+import type { Uint32Vector } from "../../../base/identity/uint32-vector.js";
+import { type ActionId, type RemainingPartsId, type StartId } from "../../../core/bodies/release.js";
 import type { Verified } from "../../../core/bodies/verified.js";
 import { type PlaceId } from "../../../core/storage/place.js";
 import { type uint32 } from "../../../platform/core.js";
@@ -44,4 +45,20 @@ export class Actions {
     reads(flag: uint32): boolean {
         design();
     }
+}
+
+/** [lld]
+ * Compare verified cleanup paths by effect. Distinct ends may prove the
+ * same ordered release of the same place. Compare scope boundaries,
+ * guards and changes, both successor paths and the residual work and
+ * destination on failed cleanup. Refuse sharing on uncertain equality.
+ */
+export function sameExit(
+    code: Verified,
+    failed: Uint32Vector,
+    changed: Uint32Vector,
+    left: StartId,
+    right: StartId,
+): boolean {
+    design();
 }

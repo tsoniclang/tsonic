@@ -17,7 +17,11 @@ import type { Frame } from "../frame/frame.js";
  * the old observation and its exact copy binding, right child, checked or wrapping compute, replacement
  * and install. For open arithmetic, text extension and an operator call bind
  * the selected location once and store the OpenScalar, Interpolate or Call
- * through it. A StoreCondition observes the one selected destination.
+ * through it. Store.previous records the selected place's copy or
+ * loan and the exact binding that the first child reads. For a copy
+ * passed by read, that binding is the loan of the copy. A later
+ * operand may change the destination or fail before installation.
+ * A StoreCondition observes the one selected destination.
  * Its decision owns Choose. Only the writing arm evaluates the value,
  * replaces the old occupant and installs the new one. Never advance exclusive activation or
  * repeat a selector, its check or the old read. A destination that

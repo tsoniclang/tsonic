@@ -29,8 +29,8 @@ function candidate(source) {
     client.addRoot(project, "app", "entry.ts");
     const result = client.checkSource(project);
     assert.deepEqual(result.diagnostics, []);
-    assert.ok(result.program);
-    return result.program;
+    assert.ok(result.assembly.program);
+    return result.assembly.program;
 }
 
 function damage(program, name, change) {
@@ -423,4 +423,39 @@ test("P1 validates every step from the type of its parent", () => {
             prior.type = path.type;
         });
     }
+});
+
+test("a coalesced literal decides presence with the corresponding boolean constant", () => {
+    for (const [type, fallback] of [
+        ["boolean", "true"],
+        ["int32", "0"],
+    ]) {
+        const program = candidate(`export function run(): ${type} { return null ?? ${fallback}; }`);
+        damage(program, "run", rows => {
+            const choice = rows.operations.rows.find(row => row.operation.value.test).operation.value;
+            const literals = rows.state.value.expressions.filter(row => row.kind.value.constant);
+            assert.equal(literals.length, 2);
+            // true has the wrong truth value. Integer zero has the right bits but the wrong type.
+            choice.test.value = structuredClone(literals[1].kind.value.constant);
+        });
+    }
+});
+
+test("a spread can widen a field only at its own projection", () => {
+    const program = candidate(`
+        type Record = { id: int32, nick: string | null };
+        export function run(): string {
+            const input = { id: 1, nick: "b" };
+            const output: Record = { ...input };
+            return output.nick ?? "-";
+        }
+    `);
+    damage(program, "run", rows => {
+        const conversion = rows.operations.rows.findIndex(row => row.operation.value.from && row.operation.value.to);
+        assert.ok(conversion >= 0);
+        const tree = rows.state.value;
+        const field = tree.expressions[tree.links[conversion].point.node.value.position].kind.value.part.value;
+        assert.equal(field.position, 1);
+        field.position = 0;
+    });
 });

@@ -1,5 +1,6 @@
 import { Id } from "../../base/identity/id.js";
 import { PairIndex } from "../../base/identity/pair-index.js";
+import { expressionInputs } from "../../core/bodies/children.js";
 import { wholeSlot } from "../../core/bodies/fillers.js";
 import type { Constant } from "../../core/storage/constant.js";
 import { Unpack, UnpackList } from "../../core/operations/parts.js";
@@ -564,6 +565,18 @@ function storePoints(tree: Structure, id: StatementRef, store: Store<Child>): bo
     ) {
         return false;
     }
+    const previous = store.previous;
+    if (previous !== null) {
+        const old = previous.old;
+        return (
+            store.condition === null &&
+            binding(tree, previous.saved) &&
+            (is<Observe>(phase(tree, old)) || is<Acquire>(phase(tree, old))) &&
+            (owns(tree, id, old)
+                ? select.phase < old.phase && old.phase < take.phase
+                : owns(tree, store.value.expression, old))
+        );
+    }
     const condition = store.condition;
     return (
         condition === null ||
@@ -575,6 +588,59 @@ function storePoints(tree: Structure, id: StatementRef, store: Store<Child>): bo
             condition.old.phase < condition.decision.phase &&
             condition.decision.phase < take.phase)
     );
+}
+
+function previousOperand(code: Verified, points: PointUses, store: Store<Child>): boolean {
+    const previous = store.previous;
+    if (previous === null) {
+        return true;
+    }
+    const tree = code.body.structure();
+    const old = previous.old;
+    if (points.count(old) !== 1 || points.count(store.install) > 1) {
+        return false;
+    }
+    const observed = code.body.row(points.operation(old, 0)).operation;
+    let place: PlaceId;
+    let result: SlotId;
+    if (is<Copy>(observed) && is<Observe>(phase(tree, old))) {
+        place = observed.place;
+        result = observed.result;
+    } else if (is<Borrow>(observed) && is<Acquire>(phase(tree, old))) {
+        place = observed.place;
+        result = observed.result;
+    } else {
+        return false;
+    }
+    if (points.count(store.install) === 1) {
+        const write = code.body.row(points.operation(store.install, 0)).operation;
+        if (!is<Write>(write) || !write.place.same(place)) {
+            return false;
+        }
+    }
+    const inputs = expressionInputs(rowAt(tree.expressions, store.value.expression.position));
+    if (rowCount(inputs) === 0) {
+        return false;
+    }
+    const read = rowAt(tree.expressions, rowAt(inputs, 0).expression.position);
+    const slot = rowAt(tree.bindings, previous.saved.position).slot;
+    if (!is<Read>(read.kind) || !is<BindingRef>(read.kind.root) || !acquired(tree, read.kind.root, slot)) {
+        return false;
+    }
+    if (slot.same(result)) {
+        return true;
+    }
+    // The operator may take its implicit copy through a read loan.
+    const at = new Point(old.node, old.phase + 1);
+    if (!is<Copy>(observed) || !is<Acquire>(phase(tree, at)) || points.count(at) !== 1) {
+        return false;
+    }
+    const loan = code.body.row(points.operation(at, 0)).operation;
+    if (!is<Borrow>(loan) || !loan.access.read() || !loan.result.same(slot)) {
+        return false;
+    }
+    const source = wholeSlot(code.body, loan.place);
+    return source !== null && source.same(observed.result);
 }
 
 function replacement(code: Verified, points: PointUses, store: Store<Child>, writing: mut<Uint32Vector>): boolean {
@@ -891,7 +957,10 @@ function checks(code: Verified, points: PointUses, writing: mut<Uint32Vector>): 
             }
         } else if (is<Destructure<Child>>(kind) && !pattern(code, points, kind, deliveries)) {
             return false;
-        } else if (is<Store<Child>>(kind) && !replacement(code, points, kind, writing)) {
+        } else if (
+            is<Store<Child>>(kind) &&
+            (!previousOperand(code, points, kind) || !replacement(code, points, kind, writing))
+        ) {
             return false;
         }
     }
