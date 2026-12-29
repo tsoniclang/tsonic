@@ -3,7 +3,7 @@ import type { Body } from "@core/bodies/body";
 import { neverFails } from "@core/bodies/verified";
 import { type uint32, type owned, type borrow, type mut, move, invalidRange, isUint32 } from "@platform/core";
 import { type List, appendRow, createList } from "@platform/list";
-import { failurePlan, type FailurePlan } from "@program/targets/selection/failure";
+import { roleFailureHost } from "@source/facts";
 import type { Program } from "@program/rows/program";
 import { textOfType } from "@program/types/type-text";
 import type { PassingMode, TypeId, TypeRow } from "@types/rows/type-rows";
@@ -142,7 +142,7 @@ export class Shape {
         this.family = family(program.types.kind(type));
         this.label = textOfType(program, type);
         this.open = program.types.open(type);
-        this.implicit = !this.open && program.types.kind(type).same(kindNominal) && program.rows.implicit(type);
+        this.implicit = !this.open && program.types.kind(type).same(kindNominal) && program.implicit(type);
         this.parts = move(parts);
         this.extent = extent;
     }
@@ -250,43 +250,33 @@ export function checkedAliases(program: Program): List<NamedShape> {
     return move(result);
 }
 
-export class FailureKind {
-    readonly name: string;
-    readonly id: uint32;
+export class CheckedRole {
+    readonly key: string;
+    readonly inputs: List<uint32>;
+    readonly result: uint32;
 
-    constructor(name: string, id: uint32) {
-        this.name = name;
-        this.id = id;
+    constructor(key: string, inputs: owned<List<uint32>>, result: uint32) {
+        this.key = key;
+        this.inputs = move(inputs);
+        this.result = result;
     }
 }
 
-export class CheckedFailure {
-    readonly factory: uint32;
-    readonly report: uint32;
-    readonly detail: uint32;
-    readonly kinds: List<FailureKind>;
-
-    constructor(plan: FailurePlan) {
-        this.factory = plan.factory.position;
-        this.report = plan.report.position;
-        this.detail = plan.detail.position;
-        let kinds = createList<FailureKind>();
-        for (let i: uint32 = 0; i < plan.count(); i += 1) {
-            appendRow(kinds, new FailureKind(plan.name(i), plan.kind(i).position));
+// A driver slot never shifts a public entry position.
+export function checkedRoles(program: Program): List<CheckedRole> {
+    let roles = createList<CheckedRole>();
+    const id = program.driverRoots.host;
+    if (id !== null) {
+        const external = program.external(id);
+        if (!roleFailureHost.same(external.rules.effects.runtime)) {
+            invalidRange("Unverified failure host");
         }
-        this.kinds = move(kinds);
+        const signature = external.signature;
+        let inputs = createList<uint32>();
+        for (let i: uint32 = 0; i < signature.inputs.count; i += 1) {
+            appendRow(inputs, program.input(program.at(signature.inputs, i)).type.position);
+        }
+        appendRow(roles, new CheckedRole(roleFailureHost.key, move(inputs), signature.result.position));
     }
-}
-
-export function checkedFailure(
-    program: Program,
-    instance: string,
-    module: string,
-    factory: string,
-): CheckedFailure | null {
-    const plan = failurePlan(program, instance, module, factory);
-    if (plan === null) {
-        return null;
-    }
-    return new CheckedFailure(plan);
+    return move(roles);
 }

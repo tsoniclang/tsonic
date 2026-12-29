@@ -125,7 +125,7 @@ function body(type, context, fixed) {
     return [
         "const length = reader.count();",
         "let values: " + type.label + " = [];",
-        "for (let i: uint32 = 0; i < length; i += 1) values.add(" + value + ");",
+        "for (let i: uint32 = 0; i < length; i += 1) values.push(" + value + ");",
         "return move(values);",
     ];
 }

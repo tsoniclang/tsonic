@@ -44,14 +44,14 @@ function include(files, path, bytes) {
     files.set(path, bytes);
 }
 
-function dependency(files, path, source, fault) {
+function dependency(files, path, source) {
     const root = realpathSync(source);
     for (const entry of readdirSync(root, { recursive: true })) {
         const status = lstatSync(child(root, entry));
         if (status.isDirectory()) {
             continue;
         }
-        const content = entry === "fault.rs" && fault ? fault : file(root, entry);
+        const content = file(root, entry);
         include(files, path + "/" + entry, content);
     }
 }
@@ -64,20 +64,15 @@ function supplier(author, output, manifest, generated) {
     if (!Array.isArray(modules) || !modules.includes(entry) || new Set(modules).size !== modules.length) {
         throw Error("Incomplete or repeated Rust file selection");
     }
-    let fault = null;
     for (const module of modules) {
         let text = file(source, module);
         if (module === "fault.rs") {
-            fault = text;
-            continue;
+            throw Error("Unexpected generated failure module");
         }
         if (module === entry) {
             text = Buffer.concat([text, Buffer.from('\n#[path = "bridge/host.rs"] mod ts0_bridge;\n')]);
         }
         include(files, output + "/" + module, text);
-    }
-    if (generated.facts.restore && !fault) {
-        throw Error("Missing selected failure module");
     }
     for (const [path, contents] of generated.files) {
         if (path.startsWith("rust/")) {
@@ -87,7 +82,7 @@ function supplier(author, output, manifest, generated) {
     for (const name of ["Cargo.toml", "Cargo.lock"]) {
         include(files, name, file(author, name));
     }
-    return { files, fault };
+    return files;
 }
 
 // Build preparation is separate from the author's explicit Cargo invocation.
@@ -116,13 +111,13 @@ export function prepareLibrary(directory, destination, settings) {
     if (result.issues.length || options.development) {
         throw Error("Cannot pack a development selection");
     }
-    const { files, fault } = supplier(author, output, manifest, result);
-    dependency(files, runtime, child(author, runtime), fault);
-    if (!files.has(runtime + "/Cargo.toml") || (fault && !files.has(runtime + "/fault.rs"))) {
+    const files = supplier(author, output, manifest, result);
+    dependency(files, runtime, child(author, runtime));
+    if (!files.has(runtime + "/Cargo.toml") || !files.has(runtime + "/fault.rs")) {
         throw Error("Incomplete staged runtime");
     }
     for (const path of dependencies) {
-        dependency(files, path, child(author, path), null);
+        dependency(files, path, child(author, path));
     }
     for (const path of files.keys()) {
         child(root, path);

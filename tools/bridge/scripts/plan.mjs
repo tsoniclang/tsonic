@@ -16,7 +16,7 @@ export function detachedSource(detached) {
     return {
         operations: detached.operations,
         aliases: detached.aliases ?? [],
-        failurePlan: detached.failurePlan,
+        roles: detached.roles,
         shape: id => shapes.get(id),
     };
 }
@@ -146,16 +146,6 @@ function describe(key, entry, binding, read, symbols) {
     return { key, parts, name, symbol, inputs, result, fails: binding.fails, call: "crate::" + binding.symbol };
 }
 
-function selectedFailure(plan, options, read, operations) {
-    if (plan == null) {
-        if (options.failure || operations.some(row => row.fallible)) {
-            throw Error("Missing checked failure plan");
-        }
-        return null;
-    }
-    return { plan, report: read(plan.report, "failure report"), detail: read(plan.detail, "failure detail") };
-}
-
 function checkThreads(threads, bindings) {
     if (threads === undefined) {
         return;
@@ -215,7 +205,8 @@ export function plan(source, manifest, options, lower) {
     if (!options.development && issues.length) {
         throw Error(issues.join("\n"));
     }
-    const failure = selectedFailure(source.failurePlan, options, read, operations);
+    const required = operations.some(row => row.fallible) || resources.size !== 0;
+    const failure = { roles: source.roles, read, required };
     for (const owner of resources.values()) {
         if (!operations.some(row => row.key === owner.retire)) {
             throw Error(owner.retire + " missing retirement");
