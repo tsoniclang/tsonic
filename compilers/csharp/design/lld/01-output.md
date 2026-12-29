@@ -96,6 +96,8 @@ Check this list against the checkout in both directions. [Part 8](08-tests.md#1-
         publication.ts
         runtime/
           async.ts
+          executor.ts
+          frame.ts
           operations.ts
           reports.ts
           work.ts
@@ -136,8 +138,11 @@ Check this list against the checkout in both directions. [Part 8](08-tests.md#1-
         publication.ts
         raw.ts
         runtime/
+          executor.ts
+          frame.ts
           operations.ts
           reports.ts
+        signature.ts
       tree/
         attribute.ts
         binding.ts
@@ -156,7 +161,6 @@ Check this list against the checkout in both directions. [Part 8](08-tests.md#1-
         Background.cs
         Closed.cs
         Imports.cs
-        Loop.cs
         Native.cs
         Outcome.cs
         Publication.cs
@@ -179,10 +183,12 @@ Check this list against the checkout in both directions. [Part 8](08-tests.md#1-
         SmallFloat.cs
       sharing/
         Bounded.cs
+        Entry.cs
       storage/
         Binding.cs
         Block.cs
         Capacity.cs
+        Endpoint.cs
         Foreign.cs
         Handles.cs
         Interior.cs
@@ -284,6 +290,7 @@ Check this list against the checkout in both directions. [Part 8](08-tests.md#1-
         rules.ts
         structure.test.mjs
       programs/
+        applications.test.mjs
         cases/
           Machine.cs.in
           cases.test.mjs
