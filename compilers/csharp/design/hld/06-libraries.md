@@ -603,3 +603,9 @@ nested or by-reference delegate forms unavailable. A mutable struct method
 uses an explicit exclusive receiver and possible replacement on both exits.
 
 Continue with [native ownership, signatures and target bindings](06-bindings.md).
+
+### Returning a public read
+
+The CLR forwarder reads a returned reference into a local while the
+argument leases are live. Convert that value directly, including text
+and small records. Only an owned result transfers a duty to the caller.

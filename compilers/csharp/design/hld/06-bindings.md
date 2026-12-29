@@ -498,3 +498,10 @@ worker only under the published transfer and loan evidence.
 | CallRule.overlapping | `visit(cb)` | Concurrent permission | Allow concurrency only under the supplied overlap permission. |
 | CallRule.refusal | `visit(cb)` | Sourced limitation | Report the supplied limitation at the provider use. |
 | CallRule.kernel | `launch(kernel)` | Device role, access and feature | Reject device demand with CSHARP_LINK. |
+
+### Local names of described types
+
+Keep the exported CLR spelling for imports, aliases and explicit bindings.
+Use a unique legal local name from the assembly index in a type head and
+every signature mentioning that type. A reference points to the same
+identity under that local name. This also covers exported keywords.

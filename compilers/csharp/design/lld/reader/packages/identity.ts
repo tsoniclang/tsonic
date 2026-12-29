@@ -35,6 +35,10 @@ export class TypeNames {
         design();
     }
 
+    local(space: string, path: string): string {
+        design();
+    }
+
     name(space: string, path: string): string {
         design();
     }
@@ -45,6 +49,9 @@ export class Spellings {
         design();
     }
     unmanaged(path: string): string {
+        design();
+    }
+    local(path: string): string {
         design();
     }
     name(path: string): string {
