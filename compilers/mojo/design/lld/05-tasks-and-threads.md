@@ -36,7 +36,7 @@ Enumerate selected executable work with nextReached. Keep structural walks separ
 | `runtime/async/frame` | `Base`, `Keep`, one step and the close of a frame, `Task`, `AsyncSequence` | |
 | `runtime/async/callback` | the end of a callback and the owning block of a typed call | the meaning of a call |
 | `emit/adapters/driver`, `entry` | selected start, caller and receiver executor arguments | discovering execution services |
-| `emit/adapters/runtime`, `emit/control/suspend` | registration, typed answers and transfer | package operations |
+| `emit/adapters/runtime`, `emit/adapters/subscription`, `emit/control/suspend` | registration, typed answers and transfer | package operations |
 | `runtime/async/task` | typed result and revocation state | worker policy |
 | `project/start` | the start of the program | |
 

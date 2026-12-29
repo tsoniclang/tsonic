@@ -43,11 +43,18 @@ The test in `test/architecture/dependencies.test.mjs` reads the Runtime files ta
 
 ## Runtime files
 
-| Runtime file under `src/runtime` | Why a platform call alone does not suffice, and what belongs elsewhere |
+| Runtime file under `runtime` | Why a platform call alone does not suffice, and what belongs elsewhere |
 |---|---|
 | `fault.mojo` | Language failure carries source position, notification and original error through cleanup. Native Error alone loses these fields. |
 | `async/callback.mojo` | A native receiver owns a typed callable. Invocation and consumption have separate effects and grants. |
 | `async/frame.mojo` | Step, close, pending delivery and typed child storage follow the emitted continuation. A system future cannot supply the programmed cleanup edges. |
+| `async/inbox.mojo` | Provide the native lock and condition for worker notification. |
+| `async/pool.mojo` | Preserve transferred job ownership, thread-local state and join on every outcome. |
+| `async/epoll.mojo` | Legacy Linux wait binding pending removal with the last local loop client. |
+| `async/events.mojo` | Legacy event delivery pending removal with the last local loop client. |
+| `async/kqueue.mojo` | Legacy Darwin wait binding pending removal with the last local loop client. |
+| `async/loop.mojo` | Legacy test executor pending removal with its last client. The package owns scheduling. |
+| `async/poller.mojo` | Legacy readiness translation pending removal with the local wait bindings. |
 | `async/producer.mojo` | Maps synchronous visitor returns and early stops to a producer close, including a failing end. |
 | `async/task.mojo` | Keep a single typed outcome and a revocable continuation until transfer or close. |
 | `collections/list.mojo` | UInt32 size limits, transfer of partially moved contents and reverse fallible ends remain after direct native operations. |
