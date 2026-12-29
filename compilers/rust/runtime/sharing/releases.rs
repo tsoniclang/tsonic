@@ -4,6 +4,10 @@ pub trait Release {
     fn release(self);
 }
 
+impl<T: Release> Release for std::cell::UnsafeCell<T> {
+    fn release(self) { self.into_inner().release(); }
+}
+
 impl<T: Release> Release for Option<T> {
     fn release(self) {
         if let Some(item) = self { item.release(); }
@@ -31,6 +35,13 @@ mod tests {
 
     impl Release for Log {
         fn release(self) { self.1.borrow_mut().push(self.0); }
+    }
+
+    #[test]
+    fn cell_releases_its_only_owner() {
+        let seen = Rc::new(RefCell::new(Vec::new()));
+        std::cell::UnsafeCell::new(Log(3, seen.clone())).release();
+        assert_eq!(*seen.borrow(), [3]);
     }
 
     #[test]
@@ -69,6 +80,10 @@ pub(crate) fn finish<T: TryRelease>(items: impl Iterator<Item = T>) -> Result<()
     pending
 }
 
+impl<T: TryRelease> TryRelease for std::cell::UnsafeCell<T> {
+    fn try_release(self) -> Result<(), Failure> { self.into_inner().try_release() }
+}
+
 impl<T: TryRelease> TryRelease for Option<T> {
     fn try_release(self) -> Result<(), Failure> {
         self.map_or(Ok(()), T::try_release)
@@ -97,6 +112,14 @@ mod failures {
             self.0.borrow_mut().push(self.1);
             Err(Failure::new(Text::literal("cleanup"), self.1))
         }
+    }
+
+    #[test]
+    fn cell_propagates_payload_failure_once() {
+        let trace = RefCell::new(vec![]);
+        let cell = std::cell::UnsafeCell::new(Item(&trace, "cell"));
+        assert!(cell.try_release().is_err());
+        assert_eq!(*trace.borrow(), ["cell"]);
     }
 
     #[test]

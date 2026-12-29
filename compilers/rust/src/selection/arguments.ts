@@ -104,7 +104,7 @@ function cloneable(program: Program, layout: Layout, type: TypeId, id: string, b
     return conditional;
 }
 
-function satisfies(program: Program, layout: Layout, type: TypeId, trait: string, bounds: Bounds): boolean {
+export function satisfies(program: Program, layout: Layout, type: TypeId, trait: string, bounds: Bounds): boolean {
     const kind = program.types.kind(type);
     if (kind.same(kindStaticValue)) {
         return false;

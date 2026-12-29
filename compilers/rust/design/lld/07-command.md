@@ -512,3 +512,8 @@ Exercise the input boundaries with explicit file and language imports,
 a unit member, scalar limits and cleanup, native Send and refused bounds,
 whole and widened variants, consecutive field writes and a disjoint call.
 Build and run the affected installed clients with the same writer.
+
+For an external declared with the caller executor, Rustdoc includes one additional final `&` input before the result.
+Validate that physical slot in the command. Supply conversions only for declared inputs and the result. The native
+adapter already appends the selected executor reference once. For example, the reservation call has two source
+inputs and three Rust inputs. A missing or mutable final executor does not match that binding.

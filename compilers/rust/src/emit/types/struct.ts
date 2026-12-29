@@ -36,7 +36,7 @@ import { trait } from "./interface.js";
 import { kindRecord, kindInterface, kindCallable, kindList } from "@types/domains/domains";
 import { tagged } from "../../layout/union.js";
 import { variant } from "./variant.js";
-import { Forms, valueType, contentType, nativeArgument } from "./typing.js";
+import { Forms, valueType, contentType, nativeArgument, rustPath } from "./typing.js";
 
 function promise(tree: mut<Tree>, forms: Forms, type: TypeId, row: mut<Struct>, capability: ThreadCapability): boolean {
     const program: borrow<Program> = forms.program;
@@ -110,7 +110,8 @@ function declarations(tree: mut<Tree>, program: Program, forms: Layout, structs:
                 }
                 args.append(tree.types.add(arg));
             }
-            let alias = new NativeAlias(forms.structs.name(type), path, tree.types.run(args));
+            const spelling = rustPath(tree, path);
+            let alias = new NativeAlias(forms.structs.name(type), spelling, tree.types.run(args));
             alias.scoped = forms.environments.group(type);
             tree.items.add(alias);
             continue;
