@@ -266,6 +266,7 @@ export type Expression =
     | Fallible
     | IfValue
     | TailValue
+    | Absurd
     | Excluded
     | Truth
     | Instruction
@@ -592,6 +593,14 @@ export class Separated implements ImplicitlyCopyable {
 /** [lld] A Rust boolean literal. */
 /** [lld] A required Rust expression position that shared proves unreachable. */
 export class Excluded implements ImplicitlyCopyable {}
+
+/** [lld] Eliminate the impossible successful value of a call that returns never. */
+export class Absurd implements ImplicitlyCopyable {
+    readonly value: Id<Expression>;
+    constructor(value: Id<Expression>) {
+        design();
+    }
+}
 
 export class Truth implements ImplicitlyCopyable {
     readonly value: boolean;

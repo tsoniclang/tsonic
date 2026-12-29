@@ -55,6 +55,8 @@ A constructor reserves separate typed homes for its receiver fields. Use the sup
 
 For a captured binding, homes receives the environment binding before allocating the contiguous body homes. Use a Member of that environment as the home itself. A shared invocation receives a shared environment, an exclusive invocation reborrows it mutably and a consuming invocation receives the value. Record indirect invocations at the call using the selected callable type and ArrowForm. Enum storage alone creates no explicit end. The selected visible work plus physical resources propagated by Releasing determine which local ends to project.
 
+Use one native home for the assembled receiver, declared outside the statement that first assigns it. Route subsequent accesses to that home. The assembly point comes from the active outcome. A sibling arm starts with its own incoming homes. Reuse the receiver for return and cleanup. Record the actual field home as the destination of an initial write, including when a second write precedes completion. Use the selected incoming state for a join that can have both representations.
+
 ### Lifetimes of Rust fields
 
 Keep the shared loan facts for all source obligations. For the Rust type parameter use the selected field representation. A mutable reference, slice, read trait object, borrowed closure environment or stored address needs a lifetime. A scalar read or a plain function pointer stored by value has no Rust reference. Read variants use their selected arm representations. Propagate lifetime use to containers through the published TypeContents.named graph, omitting signature-only parts. The aggregate declaration, nested type, inherent implementation and any release implementation use that single layout answer. A record of two read parts that are represented as a number and a function pointer has no lifetime parameter.
@@ -105,9 +107,17 @@ Use Statement.reachable and Expression.reachable at entry. Omit an unreachable s
 
 Each cast converts from its input expression type to the cast expression's own type. In a union remap, include only members also present in that destination, with absence represented separately. Emit a diverging remainder if the source included excluded arms. Construct Some only for the actual payload of an optional. A later conversion belongs to the later consumer. Use the stored binding mode for a read of a local, the result use for the cast and the selected signature for each argument at handoff. A read view already holds the selected payload representation, so matching the view must not introduce a second layer of references. Moving a narrowed place chooses the owning source and target tags. Borrowing an owned union matches its address and copies only read scalar payloads. Type tests and projections inspect the same stored representation. Where a narrowed argument is a single arm, wrap it once in the union named by the receiving parameter.
 
+A SharedField member without a field index is excluded by the shared check. Emit patterns only for indexed members. A partial match needs a diverging default. An absent ArmPath names no payload. Lend the containing optional place when the right requests change there. Keep the absence value for a read of the arm.
+
+Use the binding type as the consumer of its initial value, just as for subsequent stores. A native empty array or list and an array filled with absence require an explicit element type when the initializer supplies none. The same demand that prints an enum owns its published variant metadata. Never describe a representation the crate lacks.
+
 ### Native places, inputs and checks
 
 The outer Use owns the requested access. The intermediate base of a Projection can have Read mode even when the final payload has Mut mode. Evaluate the base and all selectors in order, then use the granted Location and its saved selectors for the writable place. Select a writable arm through a mutable match on the original owner. A consuming projection may move the payload. The representation of a stored field comes from the field declaration, independent of its current use.
+
+For Simultaneous.children record the common grant at handoff on the native arguments. Only granted loans into the same Rust root can share get_disjoint_mut. Its argument order follows those operands. Keep equal outer indices together until their first differing index. The fixed shape of an element comes from the type of its containing array, independently of whether a bounds check was necessary.
+
+For a reference class compare live references with core::ptr::eq. Materialize a fresh object in a distinct local before borrowing it so that Rust cannot promote identical literals to the same static address. Both inputs retain source order and ownership. For a loan to a trait object preserve the concrete reference for coercion and record it as a reference at its next consumer.
 
 Store.previous names an earlier observation for an operator call. At previous.old put the prior contents or their required address in previous.saved, according to that binding's mode. Do this on the writing arm, before evaluating the right side. Supply the installed value in the destination type. Use the declared type and passing mode of each formal parameter at handoff, including a literal or temporary that has no source place. Preserve already supplied references and distinguish them from values saved before a delayed loan.
 
@@ -138,6 +148,8 @@ Emit a common Rust block for each shared suffix. A branch to a later join is a b
 For a failure use Path.transfer.entry and the projected Entry.failure. EnterCleanup enters exactly the indicated entry and scope. Handler binds the failure at the named catch. Preserve the original site. An absent outcome denotes no such signal, Impossible has no executable edge, ContinueHere enters next, and Path takes its departure.
 
 At arrive deliver to the designated Point, CatchAt, FinalizeAt or Finish. Preserve Waiting.pending, resume and enclosing close points during a finalizer. If it completes normally, restore the surviving continuation. When it transfers, follow the supplied displaced-payload end and new destination. Use return, break or continue directly only when they cross exactly this work.
+
+Use the handler body key to associate a catch label with its error home before writing the protected block. CatchAt and the enclosing handler select that same label even when a source catch omits its parameter and the arriving failure has a hidden binding. At a call returning never, route errors normally and eliminate the successful Infallible value by an empty Rust match. There is no unit fallthrough to a following child or handler.
 
 A handler needs a normal branch past the catch only when its protected sequence has a completed fallthrough in the current context. An empty completed outcome gives no such branch even at a reachable event. Follow only the public fallthrough. A protected body with no waiting route needs no dispatch. A pending return cannot remain local to the branch that enters a finalizer. At FinalizeAt break from the labelled body with the route and a Rust `Result<Option<T>, Failure>`. A return moves its prepared home into `Ok(Some(value))`, other control transfers carry `Ok(None)`, and failure carries `Err(error)`. Infer T from the return arms or use unit when none carries a value. Run the finalizer once. Match the route and payload together to bind the original pending home within its continuation. Forward it to the next supplied arrival in order. A departure of the finalizer itself supersedes that continuation through its own selected path.
 
@@ -205,6 +217,8 @@ Hold each closed source function to the [shared charge](../../../shared/design/h
 Evaluate each part once in order. Convert a floating point part with the runtime number_text::show for its selected width. This preserves signed zero and the specified shortest decimal representation. Reserve UTF-8 bytes from the length of the resulting text and the original text parts, or the fixed bound for a character, integer or boolean. Use checked addition. A raw numeric value never supplies a string slice.
 
 ### Native test client
+
+The native client consumes an exported Owned task with its safe transfer method before waiting. Keep the same unsafe-code prohibition in the client as in the generated crate.
 
 The boundary client owns its provider declarations. Use the actual selected callable types of the external signatures, including nested and returned functions. The fixture can refer to those types by name in the client module. Invoke the generated safe call method and consume owned arguments with TryRelease. Do not keep an erased code pointer table or a second representation for callbacks. A provider is present only when its declaration is linked. The Rust compilation check uses the complete emitted crate and its declared client modules, without changing any generated function.
 

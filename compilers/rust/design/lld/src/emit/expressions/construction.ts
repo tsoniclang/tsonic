@@ -16,6 +16,11 @@ import type { Use } from "@program/targets/control/events";
 export function completeReceiver(frame: mut<Frame>, page: Source, receiver: BindingRef): ExpressionId {
     design();
 }
+/** [lld] At the selected completion, assign the assembled receiver once before entering the continuation. */
+export function assembleReceiver(frame: mut<Frame>, page: Source): void {
+    design();
+}
+
 /** [lld] Install at the selected position and phase. Publish this duty only when the field has been acquired. */
 export function installField(
     frame: mut<Frame>,

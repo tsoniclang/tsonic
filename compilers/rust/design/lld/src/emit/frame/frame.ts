@@ -53,6 +53,8 @@ export class Frame {
     readonly storage: List<Home>;
     /** [lld] Selected waiting and closing context for this native arm. */
     context: uint32;
+    /** [lld] The current native path has assembled the selected constructor receiver. */
+    assembled: boolean;
     /** [lld] Stack of guard snapshots by entry and native binding. */
     sample: PairIndex;
     /** [lld] Finalizer labels and continuations in registration order. */
@@ -130,8 +132,8 @@ export class Frame {
     fresh(this: mut<Frame>): Id<Binding> {
         design();
     }
-    /** [lld] Stable name for a handler without a source variable. */
-    handler(this: mut<Frame>, index: uint32): Id<Binding> {
+    /** [lld] Register or reuse the catch home by body key. A catch without a source name receives a native temporary. */
+    handler(this: mut<Frame>, index: uint32, error: BindingRef | null): Id<Binding> {
         design();
     }
 }
