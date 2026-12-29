@@ -32,7 +32,7 @@ export class Observations {
     readonly selected: borrow<Facts, selected>;
     /** [lld] BodyList number shared by the host and device selections. */
     readonly number: uint32;
-    /** [lld] BodyList number on Host, dense SelectedKernels.devices position on Device. */
+    /** [lld] Host number including bound helpers, or dense SelectedKernels.devices position on Device. */
     readonly selectedNumber: uint32;
     /** [lld] Use only the supplier and permission decisions of this domain. */
     readonly domain: Domain;

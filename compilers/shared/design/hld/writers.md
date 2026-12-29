@@ -137,6 +137,9 @@ remains reusable when its full key still matches.
    before native discovery. Bind once. The same selected declarations feed
    verification, constant evaluation, emission and linking.
 2. Obtain the assembly and its immutable program from the [frontend](../../../../docs/guide/frontend.md).
+   The command passes that same assembly to `Target.emit` as `mut<Assembly>`
+   in every target. Only shared selection advances its stamp source. Keep the
+   program read-only and take any lasting program loan after selection.
    A writer can read selected declarations and layouts. For a body it
    uses only the [typed interface](bodies.md#2-interface), including for
    generated code, kernels, waits and producers. The shared compiler alone
