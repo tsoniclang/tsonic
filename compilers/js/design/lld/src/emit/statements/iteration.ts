@@ -4,7 +4,7 @@ import { design } from "../../../design.js";
 import type { mut } from "@platform/core";
 import type { Frame } from "../frame/frame.js";
 import type { Source } from "../frame/source.js";
-import type { Traversal } from "@core/bodies/statements";
+import type { Cursor, Traversal } from "@core/bodies/statements";
 import type { ItemDelivery, Suspension, Use } from "@program/targets/control/events";
 import type { Stored } from "../frame/address.js";
 
@@ -22,7 +22,7 @@ export function nativeElements(frame: Frame, source: Source, loop: Walk, shape: 
     design();
 }
 
-/** [lld] Use an explicit producer request for a retained producer or for work at the request or its suspension. */
+/** [lld] Use an explicit request for every cursor, for a retained producer or for work at a producer request or its suspension. These requests own their normal exhaustion inside the loop. */
 export function controlledRequest(frame: Frame, source: Source, loop: Walk): boolean {
     design();
 }
@@ -44,6 +44,11 @@ export function exhaust(frame: mut<Frame>, source: Source, loop: Walk): void {
 
 /** [lld] Arrange the explicit close child or equivalent native close on its designated exits. Preserve order and failure priority. */
 export function close(frame: mut<Frame>, source: Source, loop: Walk): void {
+    design();
+}
+
+/** [lld] Evaluate the supplied cursor advance once. Save its whole result and key, complete the named request, then test for null. Exhaust and break on null. Deliver the payload only on the other path. Never repeat exhaustion after the loop. */
+export function advanceCursor(frame: mut<Frame>, source: Source, loop: Walk, cursor: Cursor<Use>): void {
     design();
 }
 
