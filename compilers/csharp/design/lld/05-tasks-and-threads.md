@@ -276,7 +276,8 @@ Prefer a synchronous CLR iterator for `yield x` when `yield return x;`,
 request and disposal implement every verified outcome. The [probe](../measurements.md#16-synchronous-producer-choice)
 measured a runtime async wait per item at 11.54 times native cost.
 A yield inside a catch, finally or try with catch cannot use that form.
-Inspect the regions that would actually be emitted. In a try with only
+Inspect the regions that would actually be emitted, including the catch
+that isolates a replacing cleanup from outer filters. In a try with only
 finally, disposal must execute exactly the checked closed route, including
 any failed end, pending result and bypass of surrounding handlers. If
 ordinary disposal cannot implement that route, use the same gated producer
