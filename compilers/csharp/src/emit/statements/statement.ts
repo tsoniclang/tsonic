@@ -230,7 +230,7 @@ export function writeDeclare(frame: mut<Frame>, source: Source, id: StatementRef
         const binding = source.body.binding(node.binding);
         if (
             initial !== null &&
-            (binding.storage.suspended || binding.storage.captured) &&
+            (binding.storage.suspended || binding.storage.captured || binding.storage.storedLoan) &&
             !frame.routine.variables[home].mode.isEmpty() &&
             (initial.save === null || initial.save.position !== node.binding.position)
         ) {

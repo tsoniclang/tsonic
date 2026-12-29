@@ -278,9 +278,15 @@ export function writeProjection(
         if (!node.base.mode.owned()) {
             frame.requests.required.requireField(owner.position, part.position);
         }
-        const storage = fieldStorage(source.layout, fieldAt(source.program, owner, part.position));
+        const field = fieldAt(source.program, owner, part.position);
+        const storage = fieldStorage(source.layout, field);
         frame.type = storage;
-        return fieldOf(frame, receiver, part.position);
+        const value = fieldOf(frame, receiver, part.position);
+        const result = source.body.expression(id).type;
+        if (field.type.position !== result.position && tagged(source.program, result)) {
+            return deliverValue(frame, source, field.type, result, value);
+        }
+        return value;
     }
     if (is<Element<Use>>(part)) {
         const index = writeUse(frame, source, part.selector);
@@ -751,9 +757,6 @@ export function writeArgument(frame: mut<Frame>, source: Source, node: Call<Use,
     const type = is<CallSignature>(signature)
         ? source.program.input(source.program.at(signature.inputs, signature.receiver ? index + 1 : index)).type
         : source.program.types.parameterType(signature, index);
-    if (use.mode.owned()) {
-        return writeInto(frame, source, use, type);
-    }
     const callee: borrow<Use | null> = node.callee;
     let direct = false;
     if (callee !== null) {
@@ -783,10 +786,13 @@ export function writeArgument(frame: mut<Frame>, source: Source, node: Call<Use,
         if (storedInput(body, id, formal)) {
             return writeStoredLoan(frame, source, use);
         }
-        if (formal.view) {
+        if (!use.mode.owned() && formal.view) {
             const original = writeUse(frame, source, use);
             return frame.routine.expressionTypes[original].block ? sliceOf(frame, original) : original;
         }
+    }
+    if (use.mode.owned()) {
+        return writeInto(frame, source, use, type);
     }
     const value = writeUse(frame, source, use);
     if (use.mode.read() && tagged(source.program, type)) {
@@ -827,7 +833,12 @@ export function writeStoredLoan(frame: mut<Frame>, source: Source, use: Use): ui
         const signature = kind.target.signature;
         temporary = use.place === null && is<CallSignature>(signature) && signature.content.owned();
     }
-    if (is<CopyValue>(use.access) || (whole === null && !named && temporary)) {
+    let independent = false;
+    if (is<Reference>(row) && !row.constant && native.scalar && use.mode.read()) {
+        const input = frame.routine.variables[row.slot];
+        independent = !input.localStorage && input.mode.isEmpty() && input.backing.isEmpty();
+    }
+    if (independent || is<CopyValue>(use.access) || (whole === null && !named && temporary)) {
         const initial = frame.add(new Syntax(["global::Tsonic.Runtime.Loan.Snapshot(", ")"], [value]));
         frame.type = outer;
         return initial;

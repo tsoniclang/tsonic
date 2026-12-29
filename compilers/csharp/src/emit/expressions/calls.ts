@@ -10,7 +10,7 @@ import { Path, type Event } from "@program/targets/control/events";
 import { Try, Assign, Declare, Evaluate, Raise } from "../../tree/statement.js";
 import { Reference } from "../../tree/expression.js";
 import { emitGroup } from "../frame/events.js";
-import { lend, resultType } from "../../layout/loan.js";
+import { resultType } from "../../layout/loan.js";
 import { BindingRef } from "@core/bodies/structure";
 import type { Target } from "@program/targets/control/bodies";
 import { Id } from "@base/identity/id";
@@ -26,7 +26,7 @@ import type { Frame } from "../frame/frame.js";
 import type { Source } from "../frame/source.js";
 import { Read, type Call, type ExpressionKind } from "@core/bodies/expressions";
 import { type Invocation, Forward, Submissions, Callable, Host } from "@program/targets/control/bodies";
-import { type Location, type Use, Suspension } from "@program/targets/control/events";
+import { type Use, Suspension } from "@program/targets/control/events";
 
 export function handoff(frame: mut<Frame>, source: Source, call: Call<Use, Invocation>, values: uint32[]): void {
     completeAt(frame, source, call.handoff);
@@ -100,16 +100,16 @@ export function invoke(
         const value = values[first + i];
         const type = frame.routine.expressionTypes[value];
         code.arguments.push(new Child(value));
-        const place: borrow<Location | null> = use.place;
-        const byref = place !== null && is<BindingRef>(place.root) && lend(use, source.body.binding(place.root));
         code.modes.push(
-            type.address || type.view || (use.mode.read() && (!byref || !type.interior || type.union))
+            type.address || type.view || (use.mode.read() && (!type.interior || type.union))
                 ? ""
                 : mode(use.mode, type.interior),
         );
     }
     const signature = invocation.signature;
-    if (is<CallSignature>(signature) && signature.content.read() && frame.type.union) {
+    if (is<CallSignature>(signature) && is<Id<ExternalKey>>(target)) {
+        frame.type = resultType(frame.type, signature.content.read(), signature.content.owned(), true);
+    } else if (is<CallSignature>(signature) && signature.content.read() && frame.type.union) {
         frame.type = resultType(frame.type, true, false, false);
     }
     const value = frame.add(move(code));
@@ -129,7 +129,13 @@ export function invoke(
         }
     }
     const result = protectedValue(frame, source, event, value, reference);
-    return finishValue(frame, source, call.invoke, result, reference);
+    const ready = finishValue(frame, source, call.invoke, result, reference);
+    if (is<Id<ExternalKey>>(target) && type.address && !frame.storedResult) {
+        frame.type = type;
+        frame.type.address = false;
+        return frame.add(new Syntax(["", ".Value"], [ready]));
+    }
+    return ready;
 }
 
 export function protectedValue(

@@ -142,6 +142,18 @@ export function coalesce(frame: mut<Frame>, source: Source, node: Coalesce<Use>,
     if (acquire !== null) {
         completeAt(frame, source, acquire);
     }
+    if (stopped && outputType.keyword === "void") {
+        const done = frame.add(new DefaultValue());
+        const install = node.installs.yes;
+        if (install !== null) {
+            completeAt(frame, source, install);
+        }
+        frame.routine.leave();
+        frame.emit(new If(condition, empty, null));
+        frame.routine.appendPrefix(present);
+        frame.performed = done;
+        return done;
+    }
     const extracted = borrowed
         ? unionRead(frame, source, left, held)
         : original.position === result.position

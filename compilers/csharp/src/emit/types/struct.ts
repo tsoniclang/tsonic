@@ -59,11 +59,6 @@ export function fieldStorage(layout: Layout, field: Field): Type {
         value = new Type("global::Tsonic.Runtime.UnionLoan");
     }
     value.borrowed = field.content.read() && value.keyword === "global::Tsonic.Runtime.Binding";
-    value.address =
-        !(field.content.read() && value.scalar) &&
-        !value.borrowed &&
-        !descriptor &&
-        !value.view &&
-        !field.content.owned();
+    value.address = !value.borrowed && !descriptor && !value.view && !field.content.owned();
     return value;
 }

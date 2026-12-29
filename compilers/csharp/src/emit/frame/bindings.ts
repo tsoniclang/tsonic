@@ -306,6 +306,10 @@ function reserveLocal(body: SelectedBody, layout: mut<Layout>, row: Routine, id:
     }
     let names: string[] = [row.variables[id.position].name];
     for (let i: uint32 = 0; i < rowCount(op.captures); i += 1) {
+        const capture = nested.binding(rowAt(nested.signature.captures, i));
+        if (capture.storage.storedLoan) {
+            return null;
+        }
         const name = capturedName(body, row, rowAt(op.captures, i));
         if (name === null) {
             return null;
