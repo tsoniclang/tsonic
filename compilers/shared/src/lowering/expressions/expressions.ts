@@ -55,11 +55,11 @@ import {
 import { Fill, leading, Snapshot, spreadInput } from "./arrays.js";
 import { retained } from "./coalesce.js";
 import { indexed, named, pathKind, projected, rootOf, Segment } from "../places/places.js";
-import { deliver, read } from "../places/transfers.js";
+import { deliver } from "../places/transfers.js";
 import { Tested as TestedOperand, Fork, predicate } from "../values/conditions.js";
 import type { Frame } from "../frame/frame.js";
 import { partsOf } from "../calls/joining.js";
-import { converts, test, tested, widen, widenArm } from "../places/unions.js";
+import { converts, test, widen, widenArm } from "../places/unions.js";
 import { constant } from "../values/values.js";
 import {
     Arm,

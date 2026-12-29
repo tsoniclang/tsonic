@@ -380,7 +380,7 @@ export class Occurrences {
             this.plan.numbered.at(this.columns.slot(this.source.owner, take)) === 0 &&
             is<Install>(rowAt(siteOf(this.source, take.node).phases, take.phase))
         ) {
-            // A decided true label can still have an observable predicate.
+            // A decided loop or label can still have an observable predicate.
             // Its original choice was resolved even when Test must remain.
             const slot = this.columns.slot(this.source.owner, test);
             if (this.plan.counts.at(slot) === 1 && change.kept.chosen(this.plan.old(slot, 0)) !== null) {

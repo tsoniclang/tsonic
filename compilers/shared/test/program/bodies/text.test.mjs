@@ -89,6 +89,24 @@ function fixture(serial, base) {
     return { read: () => bodyText(api, body), body, row, plan, reads, point, id, end, api };
 }
 
+test("an arm's label points retain the owning statement and phase across renumbering", () => {
+    function choice(base, phase) {
+        const { row, id, point, read } = fixture(1, base);
+        const arm = {
+            keys: [],
+            guard: null,
+            body: id(base + 1),
+            constants: [{ position: 2 }],
+            labelPoints: [{ node: point.node, phase }],
+        };
+        row.kind = { tag: "Choose", value: { subject: null, arms: [arm], miss: null } };
+        return read();
+    }
+    const expected = choice(0, 2);
+    assert.equal(choice(40, 2), expected);
+    assert.notEqual(choice(0, 1), expected);
+});
+
 function spread(serial, base) {
     const { read, id, api, body, end } = fixture(serial, base);
     const point = n => ({ node: { tag: "ExpressionRef", value: id(base + n) }, phase: 0 });
