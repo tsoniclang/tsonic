@@ -161,6 +161,10 @@ export class Observations {
      * truth value. Complete that transfer, including the evaluation
      * scope's ends, before following the separate decision when present.
      * Save only the value or selectors required at the observation.
+     * A direct Read of a retained binding consumes the value already
+     * in that home. Never save that same binding again on its incoming
+     * edge, even when later operands have effects. A new load into a
+     * distinct slot still needs the interval proof.
      * Use the operation that actually consumes the observed result.
      * A parent may read a whole temporary before its handoff phase,
      * without a separate take. Match that read to the unique producer

@@ -141,7 +141,11 @@ export class PointUses {
     /** [lld]
      * Preserve the selected place before a load or conversion. Null denotes
      * a produced value without one common source place. At Store use
-     * the installed destination. For an update through a temporary change
+     * the installed destination for the selected place child alone.
+     * A Store.previous observation prepares the retained operand. Its
+     * load does not supply a place to the expression computing the new
+     * value, even when the observation belongs to that expression.
+     * For an update through a temporary change
      * loan, select its original place including the saved indices. Require
      * the observation and installation to use that same loan. Keep the
      * acquired place of a mutable argument through handoff.
