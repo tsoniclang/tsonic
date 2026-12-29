@@ -44,10 +44,20 @@ import type { CleanupPlan } from "./projection.js";
  * Reject conflicting owners. Only a scope without a Sequence has null
  * Region.enter. Keep this separate from acquisition of individual ends.
  *
- * Preserve the first completed acquisition across a later whole store
- * only for an occupied destination when every reachable replacement
- * context installs that store on success and on any failed end. A move of
- * the owner or a part, or uncertain occupancy, breaks the proof.
+ * Prove the interval per activation of the owning scope. Exits before
+ * successful acquisition, including failure of the initializer, owe
+ * nothing for that binding. Every later exit, including a failure or
+ * protected transfer, must owe the same unconditional whole end once.
+ * Count a failed end's residual as part of its exit, never as a new exit.
+ *
+ * A replacement preserves the original start when the old owner remains
+ * live during destination and value evaluation and every reachable
+ * replacement starts occupied. Use the checked installation for that
+ * write. Both success and failure of the old end must install the new
+ * owner once before control can leave or observe a vacancy. The old end
+ * consumes its value, not the scope's duty to end the current occupant.
+ * Neither a second initialization nor a later refill repairs an interval
+ * broken by a take of the owner or a part, or by uncertain occupancy.
  *
  * Use the same guard groups as transfer comparison. Bind each checked
  * start's guard writes once to its unique first entry,
@@ -74,7 +84,7 @@ import type { CleanupPlan } from "./projection.js";
  * surviving context. Keep distinct incoming reasons and payloads as data.
  * Certify Enter only for a whole owner occupied at body entry whose
  * verified uses preserve it and whose scope exits all owe its unconditional
- * end. A failed end resumes the existing exit after the consumed duty.
+ * end.
  * Mark a declaration completion as the start of an active interval only
  * when the binding has that unique initialization and remains owned until
  * its scope ends. A move, ownership gap or partial departure forbids the mark.
