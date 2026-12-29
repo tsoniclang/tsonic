@@ -75,7 +75,7 @@ export function emitMachine(
     const carrier = source.program.types.carrier(target.type);
     const owner = carrier === null ? null : carrierValue(source.layout.shapes, carrier);
     if (method.owner === "Interior" && method.name === "Value") {
-        return frame.add(new Syntax(["", ".cell"], [values[0]]));
+        return frame.add(new Syntax(["", ".Value"], [values[0]]));
     }
     let code = new MachineUnit(
         method,

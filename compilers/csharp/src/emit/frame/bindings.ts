@@ -102,9 +102,7 @@ export class Homes {
                 this.issue = internal("binding representation", row.site);
                 return;
             }
-            const actual = listHome(layout, row, type);
-            let local = parameter(actual, row.mode, row.scope.position, actual.scalar && !row.storage.addressRequired);
-            local.captured = row.storage.captured;
+            let local = bindingSlot(layout, row, type);
             const name = row.name;
             if (name !== null && !name.isEmpty()) {
                 local.name = distinct(className(name), routine.taken);
@@ -154,7 +152,9 @@ export class Homes {
         const form = body.form;
         const receiver = is<ConstructorBody>(form) ? form.receiver : signature.receiver;
         if (receiver !== null) {
-            routine.receiver = this.local(receiver);
+            const receiverSlot = this.local(receiver);
+            routine.receiver = receiverSlot;
+            routine.variables[receiverSlot].localStorage = false;
             routine.explicitReceiver = true;
             const origins = layout.shapes.program.types.binding(signature.result.origins);
             for (let i: uint32 = 0; i < origins.count(); i += 1) {
@@ -177,10 +177,13 @@ export class Homes {
                 routine.variables[slot] = formal;
                 layout.requests.runtime.addresses = true;
             }
+            routine.variables[slot].localStorage = false;
             routine.inputs.push(slot);
         }
         for (let i: uint32 = 0; i < rowCount(signature.captures); i += 1) {
-            routine.captures.push(this.local(rowAt(signature.captures, i)));
+            const slot = this.local(rowAt(signature.captures, i));
+            routine.variables[slot].localStorage = false;
+            routine.captures.push(slot);
         }
     }
 
@@ -327,4 +330,12 @@ export function storedInput(input: Binding, type: Type): boolean {
                 type.keyword === "global::Tsonic.Runtime.UnionLoan")
         )
     );
+}
+
+export function bindingSlot(layout: Layout, row: Binding, type: Type): Variable {
+    const actual = listHome(layout, row, type);
+    let local = parameter(actual, row.mode, row.scope.position, actual.scalar && !row.storage.addressRequired);
+    local.captured = row.storage.captured;
+    local.localStorage = row.mode.owned();
+    return local;
 }

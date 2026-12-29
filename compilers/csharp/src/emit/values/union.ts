@@ -4,7 +4,7 @@ import { kindNever } from "@types/domains/domains";
 import { optionalPayload } from "@program/types/type-contents";
 import { armType } from "../../layout/shape.js";
 import { absence } from "../../layout/union.js";
-import { writeUse, writeInto } from "../expressions/expression.js";
+import { writeUse, writeInto, stableHome } from "../expressions/expression.js";
 import { discard } from "../statements/statement.js";
 import { Declare, Assign, If } from "../../tree/statement.js";
 import { Conditional, Syntax, Reference, type Expression, Literal, TextLiteral } from "../../tree/expression.js";
@@ -131,16 +131,21 @@ export function unionRead(frame: mut<Frame>, source: Source, use: Use, value: ui
     const outer = frame.type;
     frame.type = new Type("global::Tsonic.Runtime.UnionLoan");
     frame.requests.runtime.addresses = true;
-    const item: borrow<Expression> = frame.routine.expressions[value];
+    const original: borrow<Expression> = frame.routine.expressions[value];
     let result: uint32;
     if (absence(source.program, id)) {
-        if (!is<Literal | Reference | DefaultValue>(item)) {
+        if (!is<Literal | Reference | DefaultValue>(original)) {
             discard(frame, value);
         }
         result = frame.add(new Syntax(["default(global::Tsonic.Runtime.UnionLoan)"], []));
     } else {
         const whole = tagged(source.program, id);
         const tag = armTag(source.program, id);
+        if (is<Reference>(original) && !original.constant && !native.scalar && !native.indirect) {
+            const slot: uint32 = original.slot;
+            stableHome(frame, slot);
+        }
+        const item: borrow<Expression> = frame.routine.expressions[value];
         if (is<Reference>(item) && (item.constant || !frame.routine.variables[item.slot].backing.isEmpty())) {
             let descriptor = new Reference(item.slot);
             descriptor.constant = item.constant;

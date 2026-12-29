@@ -1,21 +1,24 @@
+import { writeUse, writeStoredLoan } from "../expressions/expression.js";
+import { unionRead } from "../values/union.js";
+import { armType } from "../../layout/shape.js";
+import { bindingSlot } from "../frame/bindings.js";
 import type { BodyList } from "@program/rows/body-list";
 import type { Expression } from "../../tree/expression.js";
 import { Id } from "@base/identity/id";
 import type { InstanceKey, ClosureKey } from "@core/storage/key";
-import { rowCount } from "@platform/list";
+import { rowCount, rowAt } from "@platform/list";
 import { Declare } from "../../tree/statement.js";
 import { Environment, Reference } from "../../tree/expression.js";
 import type { Frame } from "../frame/frame.js";
 import type { Source } from "../frame/source.js";
 import type { FunctionValue } from "@core/bodies/expressions";
 import type { Use } from "@program/targets/control/events";
-import type { Forward } from "@program/targets/control/bodies";
+import { type Forward, Host } from "@program/targets/control/bodies";
 
 export function environment(
     frame: mut<Frame>,
     source: Source,
     node: FunctionValue<Use>,
-    captures: uint32[],
     forward: Forward | null,
 ): uint32 {
     const id = node.functionId;
@@ -29,8 +32,24 @@ export function environment(
                 ? bodies.instance(id)
                 : id.position;
     let result = new Environment(method, null);
+    if (rowCount(node.captures) === 0) {
+        return frame.add(move(result));
+    }
+    const nested = source.layout.shapes.selected.body(method, new Host());
     for (let i: uint32 = 0; i < rowCount(node.captures); i += 1) {
-        const value = captures[i];
+        const binding = nested.binding(rowAt(nested.signature.captures, i));
+        const formal = bindingSlot(source.layout, binding, armType(source.layout.shapes, binding.type));
+        const use = rowAt(node.captures, i);
+        let value: uint32;
+        if (!formal.mode.isEmpty()) {
+            value = writeStoredLoan(frame, source, use);
+        } else {
+            const observed = writeUse(frame, source, use);
+            value =
+                formal.type.keyword === "global::Tsonic.Runtime.UnionLoan"
+                    ? unionRead(frame, source, use, observed)
+                    : observed;
+        }
         const item: borrow<Expression> = frame.routine.expressions[value];
         const slot = is<Reference>(item) && !item.constant ? item.slot : null;
         let home: uint32;

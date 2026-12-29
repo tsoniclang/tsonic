@@ -1,5 +1,5 @@
 import { distinct } from "../../tree/item.js";
-import { Lend, Deref, type Location } from "@program/targets/control/events";
+import { Deref, type Location } from "@program/targets/control/events";
 import type { Expression } from "../../tree/expression.js";
 import { completeAt, completedAt, enterCleanup } from "../cleanup/entries.js";
 import { Id } from "@base/identity/id";
@@ -221,8 +221,16 @@ export function writeProjection(
     node: Projection<Use>,
     writable: boolean,
 ): uint32 {
-    const receiver = writeReceiver(frame, source, node.base, writable || node.base.mode.mutable(), false);
+    const base = writeReceiver(frame, source, node.base, writable || node.base.mode.mutable(), false);
     const part: borrow<Field | SharedField | ArmValue | Element<Use> | ThroughLoan> = node.part;
+    let receiver = base;
+    if (frame.routine.expressionTypes[base].address && is<Field | SharedField | ArmValue | Element<Use>>(part)) {
+        const outer = frame.type;
+        frame.type = frame.routine.expressionTypes[base];
+        frame.type.address = false;
+        receiver = frame.add(new Syntax(["", ".Value"], [base]));
+        frame.type = outer;
+    }
     if (is<Field>(part)) {
         const owner = source.body.expression(node.base.expression).type;
         if (!node.base.mode.owned()) {
@@ -483,13 +491,7 @@ export function writeFunctionValue(
     node: FunctionValue<Use>,
     forward: Forward | null,
 ): uint32 {
-    let captures: uint32[] = [];
-    for (let i: uint32 = 0; i < rowCount(node.captures); i += 1) {
-        const use = rowAt(node.captures, i);
-        const value = is<Lend>(use.access) ? writeStoredLoan(frame, source, use) : writeUse(frame, source, use);
-        captures.push(value);
-    }
-    return environment(frame, source, node, captures, forward);
+    return environment(frame, source, node, forward);
 }
 
 export function writeCall(
@@ -638,6 +640,12 @@ export function writeStoredLoan(frame: mut<Frame>, source: Source, use: Use): ui
     frame.requests.runtime.addresses = true;
     const row: borrow<Expression> = frame.routine.expressions[value];
     const whole: borrow<Location | null> = use.wholeBacking;
+    const kind: borrow<ExpressionKind<Use, Invocation, Suspension>> = source.body.expression(use.expression).kind;
+    if (whole === null && !is<Reference>(row) && is<Construct<Use> | Fill | Literal | FunctionValue<Use>>(kind)) {
+        const initial = frame.add(new Syntax(["global::Tsonic.Runtime.Loan.Snapshot(", ")"], [value]));
+        frame.type = outer;
+        return initial;
+    }
     let selected = value;
     if (whole !== null) {
         selected = location(frame, source, whole);
@@ -649,23 +657,23 @@ export function writeStoredLoan(frame: mut<Frame>, source: Source, use: Use): ui
     const place: borrow<Location | null> = use.place;
     if (whole !== null && is<BindingRef>(whole.root)) {
         const home = frame.homes.local(whole.root);
-        stableHome(frame, source, home);
+        stableHome(frame, home);
     } else if (rowCount(use.support) === 1 && rowAt(use.support, 0).reborrow) {
         const root = rowAt(use.support, 0).backing.root;
         if (is<BindingRef>(root)) {
             const home = frame.homes.local(root);
-            stableHome(frame, source, home);
+            stableHome(frame, home);
         }
     } else if (place !== null && is<BindingRef>(place.root)) {
         const home = frame.homes.local(place.root);
-        stableHome(frame, source, home);
+        stableHome(frame, home);
     }
     frame.type = native;
     frame.type.address = true;
     const item: borrow<Expression> = frame.routine.expressions[selected];
     if (is<Reference>(item) && !item.constant) {
         const slot: uint32 = item.slot;
-        stableHome(frame, source, slot);
+        stableHome(frame, slot);
         const backing = frame.routine.variables[slot].backing;
         if (!backing.isEmpty()) {
             const loan = frame.add(new Syntax([backing], []));
@@ -678,9 +686,10 @@ export function writeStoredLoan(frame: mut<Frame>, source: Source, use: Use): ui
     return result;
 }
 
-export function stableHome(frame: mut<Frame>, source: Source, slot: uint32): void {
+export function stableHome(frame: mut<Frame>, slot: uint32): void {
     const local = frame.routine.variables[slot];
     if (
+        !local.localStorage ||
         !local.backing.isEmpty() ||
         !local.mode.isEmpty() ||
         local.type.address ||
@@ -688,12 +697,6 @@ export function stableHome(frame: mut<Frame>, source: Source, slot: uint32): voi
         local.type.view
     ) {
         return;
-    }
-    if (slot < rowCount(source.body.bindings)) {
-        const binding = source.body.binding(new BindingRef(source.body.owner, slot));
-        if (binding.declaration === null || !binding.mode.owned()) {
-            return;
-        }
     }
     const backing = distinct(local.name, frame.routine.taken);
     frame.routine.variables[slot].backing = backing;
