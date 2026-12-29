@@ -3,6 +3,7 @@
  * Excludes: Calling a verifier walker or recovering loops from instruction order.
  */
 
+import type { ExpressionId } from "../frame/expression.js";
 import type { FinalRoute, ReturnSlot, Frame } from "../frame/frame.js";
 import type { StatementRef } from "@core/bodies/structure";
 import type { Block } from "../../tree/block.js";
@@ -30,7 +31,7 @@ import type {
 } from "@core/bodies/statements";
 import type { Reading } from "../frame/source.js";
 import { design } from "../../../design.js";
-import type { mut } from "@platform/core";
+import type { mut, uint32 } from "@platform/core";
 import type { ItemDelivery, Suspension, Use } from "@program/targets/control/events";
 
 /** [lld] Read body.statement(id). Omit a statement only when its shared entry is unreachable in every context. For a reachable statement retain its source span and dispatch its closed kind once. Descend only through named statement children and expression uses. After writing a reachable form, account for its inline native sequencing and decisions with inlinePhases. A skipped form gets no credit. */
@@ -42,7 +43,7 @@ function writeStatementForm(reading: Reading, frame: mut<Frame>, id: StatementRe
     design();
 }
 
-/** [lld] Enter the exact scope and emit its children in order. Only the root may transfer an uninterrupted ordered suffix to native finalizers. Open those intervals at Enter before the first child or at the supplied completion of a direct child and close them around fallthrough as well as early exits. Follow fallthrough.left when the scope is exited, otherwise its completed edge. A missing edge has no continuation. When Event.resumesWaiting is true the native finally resumes its pending departure. Apply changes and the indicated cleanup once without reissuing the waiting return or raise. Only a normal root exit completes a suspended step implicitly. On a native void or constructor fallthrough run the selected cleanup and let Mojo return implicitly. The out receiver is already the constructed result. An unchanged native finalizer completion has no extra work. Its explicit suspended counterpart restores its waiting transfer outside the native suite. On a resuming finalizer emit the effective completed entry chain with finishWaiting. Only the actual arrival is implicit in a native finally. If an ordinary nonvoid root has no outgoing fallthrough and the native block ends with an if without an else, close that native syntactic path with unreached. Do not infer exhaustiveness from the number of arms. Account for the actual outgoing signal at the scope exit, including a native return or transferred cleanup. */
+/** [lld] Enter the exact scope and emit its children in order. Only the root may transfer an uninterrupted ordered suffix to native finalizers. Open those intervals at Enter before the first child or at the supplied completion of a direct child and close them around fallthrough as well as early exits. Follow fallthrough.left when the scope is exited, otherwise its completed edge. A missing edge has no continuation. When Event.resumesWaiting is true the native finally resumes its pending departure. Apply changes and the indicated cleanup once without reissuing the waiting return or raise. Only a normal root exit completes a suspended step implicitly. On a native void or constructor fallthrough run the selected cleanup and let Mojo return implicitly. The out receiver is already the constructed result. An unchanged native finalizer completion has no extra work. Its explicit suspended counterpart restores its waiting transfer outside the native suite. On a resuming finalizer emit the effective completed entry chain with finishWaiting. Only the actual arrival is implicit in a native finally. If an ordinary nonvoid root has no outgoing fallthrough and the native block ends with an if without an else, close that native syntactic path with unreached. Do not infer exhaustiveness from the number of arms. Account for the actual outgoing signal at the scope exit, including a native return or transferred cleanup. Use finishWaiting for a selected lexical finalizer with grouped completion work even if the scope must first end locals. Leave other lexical sequences in that suite on their own paths. */
 function writeSequence(reading: Reading, frame: mut<Frame>, id: StatementRef, node: Sequence): void {
     design();
 }
@@ -87,7 +88,7 @@ function writeBranch(reading: Reading, frame: mut<Frame>, id: StatementRef, node
     design();
 }
 
-/** [lld] Bind the subject once. For a single direct named subject compared only to pure labels without guards, bind its selected save to the name. For unguarded arms with supplied label constants use native short-circuit equality in a single if chain. Keep a final default or miss once. Otherwise evaluate the supplied Boolean predicates and guards in arm order. Skip an unreachable key or guard evaluation without erasing earlier tests. Keep required prefixes and emit one shared default body when miss names it. */
+/** [lld] Bind the subject once. For a single direct named subject compared only to pure labels without guards, bind its selected save to the name. For unguarded arms with supplied label constants use native short-circuit equality in a single if chain. Keep a final default or miss once. Otherwise evaluate the supplied Boolean predicates and guards in arm order. Skip an unreachable key or guard evaluation without erasing earlier tests. Keep required prefixes and emit one shared default body when miss names it. Account for the subject and any guard at their own operations. Use labelChain only on the constant path. */
 function writeChoose(reading: Reading, frame: mut<Frame>, id: StatementRef, node: Choose<Use>): void {
     design();
 }
@@ -162,5 +163,10 @@ function finalStep(reading: Reading, frame: mut<Frame>, id: StatementRef, route:
 
 /** [lld] Deliver the false outcome to the selected loop leave. A direct native break suffices when there is no checked transfer. */
 function testLoop(reading: Reading, frame: mut<Frame>, test: Use, id: StatementRef): void {
+    design();
+}
+
+/** [lld] Read the Choose at id. At each emitted constant arm call emission.labels(body, cleanup, id, at) once with the original zero-based arm position. The default, miss, dynamic keys and guard receive no label credit. Reuse the evaluated subject throughout the equality chain. */
+function labelChain(reading: Reading, frame: mut<Frame>, id: StatementRef, subject: ExpressionId, at: uint32): void {
     design();
 }
