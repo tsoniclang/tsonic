@@ -110,7 +110,7 @@ test("C# readers cannot rebuild an answer from action lists or change shared evi
                 ["src/project/emission.ts", 'import { route } from "../emit/control/path.js";'],
                 [
                     "src/emit/control/path.ts",
-                    'import { Verified as V } from "@core/bodies/verified"; ' +
+                    'import { SelectedBody as V } from "@program/targets/control/bodies"; ' +
                         'import type { Program } from "@program/rows/program"; ' +
                         "export function route(p: Program, v: V) { " +
                         body +
@@ -118,12 +118,13 @@ test("C# readers cannot rebuild an answer from action lists or change shared evi
                 ],
             ]),
         );
-    assert.throws(() => check("return v.facts.lists.at(0) === v.facts.lists.at(1);"), /Verified.facts/);
+    assert.throws(() => check("return v.facts;"), /SelectedBody[.]facts/);
+    assert.throws(() => check("return v.rows;"), /SelectedBody[.]rows/);
     assert.throws(() => check("const program = p; return program.rows;"), /Program.rows/);
-    assert.throws(() => check("return new V();"), /construct.*Verified/);
+    assert.throws(() => check("return new V();"), /construct.*SelectedBody/);
     assert.throws(() => check("p.main = null;"), /write/);
-    assert.throws(() => check("return v.reached(0) ?? false;"), /required/);
-    check("return v.reached(0);");
+    assert.throws(() => check("return v.canSuspend ?? false;"), /required/);
+    check("return v.canSuspend;");
 });
 
 test("the files are the ones in the design", async () => {
