@@ -196,7 +196,7 @@ Use an opaque handle for direct link tests and
 | structure | section 5 | reads files |
 | printer | [part 1, section 10](01-output.md#10-tests) | printed text is parsed and evaluated |
 | runtime | each file of the runtime at its limits, the catalog, the texts of the failures | directly in Node, with two threads where a file needs them |
-| bodies | what `layout` and `emit` make of single operations; order, releases and loans | small and random programs as data, compared with interpreters ([part 4](04-functions.md#14-tests), [part 3](03-loans-and-releases.md#11-tests)) |
+| bodies | typed statement and expression emission, order, releases and loans | small and random programs as data, compared with interpreters ([part 4](04-functions.md#14-tests), [part 3](03-loans-and-releases.md#11-tests)) |
 | whole programs | results, errors, order of releases, messages | the command, and its output in Node |
 | models | programs of the shared compiler whose releases a model of the language predicts | below |
 | cases | the results of the shared cases | section 3 |
@@ -236,7 +236,7 @@ The corpus and generated tests of [the generated cases](../../../shared/test/cas
   input with `parsed` from the printed JavaScript.
 - Use source fixtures for results, passing modes, numeric conversions, module constants and closures in `test/support` and `test/selection/project.test.mjs`. Publish through shared. In `test/output/layout/inspect.ts` read the layout of a checked source. Name observed types with an unselected signature so the query itself cannot expose those types to an outside caller. Only the independent JS printer tests construct a target tree directly.
 
-Compare every P0 operation and built-in for identity, order and absence. Use the evaluator within the checked execution rules. Include signed zero, parse whitespace, both half formats, literal `$&` and splitting with captures.
+Compare every typed form and built-in for identity, order and absence. Use the evaluator within the checked execution rules. Include signed zero, parse whitespace, both half formats, literal `$&` and splitting with captures.
 
 `test/output/emit/releases/nested-releases.test.mjs` takes the first 80 seeds of the [shared release comparisons](../../../shared/test/cases/generated). `test/output/emit/releases/chains.test.mjs` runs all 18 long chains in both success and failure and the first 24 seeds of the trees. The boundary operation `started` reads one item and returns the same iterator. Its `return()` runs the failing finalizer when the owner releases it. The output tree tests use the same sequence of random choices as the shared release trees.
 
@@ -300,6 +300,8 @@ Node runs the text of the output as it is, so there is one way to build a progra
 Read the emitted source against each representation in parts 1–5 and 10. Pair every eligible case with one that must keep the general form. Check dependency decisions against [part 6](06-libraries.md#dependencies-and-library-calls).
 
 Enforce the [module map and limits](01-output.md#modules) both ways. Check subject names, repeated first words, test locations, cycles, 1,050 lines per file and 20 units per folder. Put each test in its subject folder.
+
+The shared architecture check covers every target source tree, the CLI and the public exports of shared. Reject OperationId, SlotId, BlockId, verified bodies, step readers and program/reads including indirect re-exports. Exercise [every body entry](LLD.md#every-executable-definition), including a hook-only dependency, generated copy, nested closure, two host variants of one helper and a device-only definition that must have no JS body.
 
 Keep the test locations in section 1 while transferring assertions to the new module owners. A historical directory name cannot authorize a second backend. Exercise every statement and expression kind through shared selection. Reject reads of verification instructions, restoration of control from ids, an extra body visit, local loan propagation, and generation that depends on a missing answer. Enforce 120 lines and five inputs per function. Include direct dispatch and incompatible deliveries without prototype mutation. Check the five reads, an empty storage retention set, one cleanup projection, every supported signal and a handler reachable solely by a failed end.
 - The list of [part 1](01-output.md#1-directory-structure) and the disk agree in both directions, except in the folders that the list leaves open.

@@ -139,7 +139,7 @@ One `Tree` per output module. It owns all rows of that module and is dropped aft
 
 | File | Types |
 | --- | --- |
-| run.ts, rows.ts | `Run`, and `Rows<Row>`: all rows of one type with the pool for lists of them |
+| run.ts, rows.ts | `Run` and `Rows<Row>` hold one row type and runs of it. Reserve and complete a lexical function expression once at its creation mark |
 | block.ts | `Block`: the statements of a block. A function body belongs to an expression, so a block does not name the type of its statements; otherwise the files would import each other. |
 | binding.ts | `Binding { wanted: string \| null }`, `Label` |
 | operator.ts | `UnaryOperator`, `BinaryOperator`: named constants with text and strength |
@@ -292,7 +292,7 @@ A made copy has an ordinary instance id. Use `made()` before requesting any decl
 
 | File | Owns | Excludes |
 | --- | --- | --- |
-| selection/failure.ts | validate the selected driver identities and their emitted exports | finding service demand or registering roots |
+| selection/failure.ts | validate the selected driver identities, emitted exports and required device capabilities before emission | finding service demand or registering roots |
 | selection/request.ts | collect choices and index the shared demand by JavaScript binding | selecting entries and following dependencies |
 | selection/options.ts | JS binding descriptors, profile and test setting | meaning of the program |
 | selection/diagnostic.ts | codes, refusal with `siteOf(program, origin)`, internal errors | program validity |
@@ -391,8 +391,8 @@ A module that uses such a function imports it itself. The module that declares i
 
 | Query of `Links` | Answer |
 | --- | --- |
-| `modules.at(file)` | `OutputModule { module, path, functions, constants }`: what to define, in the order of the program |
-| `instance(from, id)`, `constant(from, id)` | `ImportLink { specifier, name }`, or null if it is in the module `from` |
+| `modules.at(file)` | `OutputModule { module, path, functions, constants }`: selected host numbers and constants to define, in program order with bound variants distinct |
+| `host(from, number)`, `constant(from, id)` | `ImportLink { specifier, name }`, or null if it is in the module `from` |
 | `functions.at(application)` | validated FunctionLink at that application’s `Supply` position |
 | `exports(file)` | rows `ExportLink { target, name }`. A target in the module becomes an `Export`. A function of another module becomes a `Reexport` of its `ImportLink`. |
 

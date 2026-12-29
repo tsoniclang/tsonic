@@ -15,9 +15,9 @@ Use [the shared size rule](../../../shared/design/hld/body-examples.md#4-size-te
 | 5. Closure changing a variable | 9 / 9 / 174 | 9 / 9 / 169 | 9 | 1.00× |
 | 5 · add | 3 / 3 / 73 | 3 / 3 / 75 | 3 | 1.00× |
 | 6. Switch | 7 / 7 / 160 | 7 / 7 / 145 | 7 | 1.00× |
-| 7. Destructure with rest | 6 / 6 / 185 | 6 / 6 / 133 | 6 | 1.00× |
+| 7. Destructure with rest | 5 / 5 / 140 | 5 / 5 / 102 | 5 | 1.00× |
 | 8. Spread | 3 / 3 / 81 | 3 / 3 / 56 | 3 | 1.00× |
-| 9. An await inside a loop | 8 / 8 / 214 | 8 / 8 / 209 | 8 | 1.00× |
+| 9. An await inside a loop | 8 / 8 / 221 | 8 / 8 / 209 | 8 | 1.00× |
 | 10. Generator | 5 / 5 / 121 | 5 / 5 / 88 | 5 | 1.00× |
 | 11. A class with a fallible end | 22 / 22 / 423 | 26 / 26 / 448 | 26 | 1.18× |
 | 11 · pending | 7 / 7 / 124 | 7 / 7 / 125 | 7 | 1.00× |
@@ -285,11 +285,10 @@ function direction(n) {
 
 ## 7. Destructure with rest
 
-Use the dense, fixed length int32 source with a list rest. The selected first position is in bounds. No default, separate dynamic check or end intervenes. Rest is independent native array storage. A dynamic PatternCheck between extractions would require separate statements at those positions.
+Move the [owned source](../../../../docs/handbook/functions/destructuring.md) into the pattern. The rest owns a new list and moves to the caller. Use the dense, fixed length int32 source with a list rest. The selected first position is in bounds. No default, separate dynamic check or end intervenes. Rest is independent native array storage. A dynamic PatternCheck between extractions would require separate statements at those positions.
 
 ```ts
-function remainder(a: int32, b: int32, c: int32): int32[] {
-    const stock: int32[3] = [a, b, c];
+function remainder(stock: owned<int32[3]>): int32[] {
     const [first, ...tail] = move(stock);
     record(first);
     return move(tail);
@@ -297,8 +296,7 @@ function remainder(a: int32, b: int32, c: int32): int32[] {
 ```
 
 ```js
-function remainder(a, b, c) {
-    const stock = [a, b, c];
+function remainder(stock) {
     const [first, ...tail] = stock;
     record(first);
     return tail;
@@ -326,7 +324,7 @@ function extend(xs, last) {
 The selected readAt supplies the current request. Each iteration awaits exactly once. A ready result owes the native turn. No independent task root, inline resume or cancellation adapter is required. The activation keeps count, i and total. Rejection skips the update, step and all later requests.
 
 ```ts
-async function sumReadings(count: uint32): Task<int32> {
+async function sumReadings(count: owned<uint32>): Task<int32> {
     let total = 0;
     for (let i: uint32 = 0; i < count; i += 1) {
         const value = await readAt(i);
@@ -349,7 +347,7 @@ async function sumReadings(count) {
 
 ## 10. Generator
 
-A stable ordinary array and integer offers require no cleanup on unopened or paused close. The first request enters the body. Each subsequent request resumes after the current yield. No synthetic first request or step object is emitted.
+The [generator input](../../../../docs/handbook/concurrency/sequences.md#give-the-generator-its-inputs) is owned. Its item is a copied integer. A stable ordinary array and integer offers require no cleanup on unopened or paused close. The first request enters the body. Each subsequent request resumes after the current yield. No synthetic first request or step object is emitted.
 
 ```ts
 function* positives(xs: owned<int32[]>): Sequence<int32> {

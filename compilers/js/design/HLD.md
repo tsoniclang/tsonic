@@ -122,7 +122,7 @@ What the backend cannot translate ends with a code, a message and the place in t
 | Code | When | Owner |
 | --- | --- | --- |
 | JS_EXPORT | unsafe dynamic import, hidden tag or no public result end | selection/exports, selection/entries |
-| JS_PROVIDER | missing, duplicate or incompatible binding, public field mismatch, unsupported owner copy or end | `selection/library`, `selection/owners`, `command/links` |
+| JS_PROVIDER | missing, duplicate or incompatible binding, public field mismatch, unsupported owner copy or end, required device code or raw address | `selection/library`, `selection/owners`, `selection/failure`, `command/links` |
 | JS_ASYNC01, JS_ASYNC02 | unsupported task handling or promise assimilation | selection/async |
 | JS_ATTR | unsupported marker at its use | `selection` |
 | JS_LIMIT | more than 384 nested body blocks including closures (successive alternatives share one level), or 256 nested aggregate or filled constants | `emit/statements/statement`, `emit/values/constant` |

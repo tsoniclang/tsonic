@@ -1,6 +1,6 @@
 # JavaScript compiler low-level design
 
-The [common outline](../../../shared/design/hld/writers.md) fixes the names. The [file inventory and size](inventory.md) compares the implementation with the proposed tree. The [skeleton](../lld/) is the declaration surface of that tree. The body contract is [shared typed bodies](../../../shared/design/hld/bodies.md), including the additions at `96ed04d5c6`.
+The [common outline](https://github.com/tsoniclang/tsonic/blob/9befefcc987f39861d2527aa9e301b850a92c8f4/compilers/shared/design/hld/writers.md#common-writer-outline) fixes the names. The [file inventory and size](inventory.md) compares the implementation with the proposed tree. The [skeleton](../lld/) is the declaration surface of that tree. The body contract is [shared typed bodies](../../../shared/design/hld/bodies.md), including the [host and launch answers](https://github.com/tsoniclang/tsonic/blob/872e5e5a864581a22d1e518e384a54e0218b6708/compilers/shared/design/lld/program/targets/control/bodies.ts) at `872e5e5a86` and the common outline at `9befefcc98`.
 
 ## Selection and layout
 
@@ -8,6 +8,36 @@ The [common outline](../../../shared/design/hld/writers.md) fixes the names. The
 2. Resolve selected identities through the original program and `selection.facts`. Resolve each native export once at its declared ABI. The five-input limit changes the compiler caller from six positional arguments to `linkFunction(options, id, form, libraryExport(specifier, access, name))`. The descriptor is the existing LibraryExport. Validate access when constructing it, then validate the form and arity at binding. Move the command, build caller and fixtures together. No second accepted shape.
 3. Native layout uses types, field positions, selected contents, external exposure, selected storage uses, suppliers and loan facts. Use private JS classes only where ordinary construction, all admitted copies, deliveries and calling conventions preserve the required representation. Otherwise use plain values and free functions. Keep field names and key companions collision free. A missing optional optimization permits ordinary copying. A missing required program fact prevents emission.
 4. Schedule each selected definition by domain and number. A closure has its own signature, bindings and body. Its creation expression visits only the named captures. Validate the requested device capability before emission. JavaScript has no device code generator. Never substitute host semantics for a device access.
+
+## Every executable definition
+
+`emit/module.emitModule` owns module assembly. `emit/body.writeBody` is the sole entry for a program body. It uses `layout.selection`, a selected number and the domain. Every row below uses the same binding, statement, expression, event and cleanup reads. There is no path from the CLI, provider, printer or helper generation to a different program reader.
+
+| Definition | Writer and placement |
+| --- | --- |
+| Function | `emitModule → writeBody` fills a FunctionItem for the selected host number. |
+| Method | `emitModule → writeBody` fills a declared Method or the equivalent free function with its receiver. |
+| Constructor | `emitModule → writeBody` uses ConstructorBody.receiver for the private class maker or plain-data function. |
+| Closure | `writeFunctionValue → closure` records the capture expressions. `emitModule → writeBody` fills its reserved Arrow or Anonymous once, with its own stamp and signature. |
+| Generator | `emitModule → writeBody` writes SequenceBody or AsyncSequence, `writeOffer` writes each suspension and `closeUnopened` handles actual initial duties. |
+| Async function | `emitModule → writeBody` writes Task using `writeWait` and `resume` at the selected points. |
+| Kernel and device helpers | `selection/failure.checkDevice` refuses required device emission with JS_PROVIDER at its first demand site before module output. Host variants use `writeBody`. [Part 6](06-libraries.md#kernels) covers unavailable devices without a CPU fallback. |
+| Class hook | `emitModule → writeBody` writes the selected method or free function even if `writeEnd` is its only caller. |
+| Module constant with code | `emitModule → writeBody` writes the selected executable initializer or referenced routine. `writeConstant` writes the resulting constant binding and pure data from constant rows only. |
+| Generated copy | `emitModule → writeBody` writes the made instance. `copied` handles native representation copies and calls the selected routine when required. |
+| Adapter with a program body | `emitModule → writeBody` writes its selected body. `writeHelpers` emits only target ABI glue and references that binding. |
+
+### Identity and depth
+
+Use `Facts.bodies.instance` or `closure` for an ordinary host. Use `Facts.kernels.hostNumber` for each selected host environment. `Expression.kernel` selects `Forward.number` on a helper or function value and `Submissions.launches` by formal on a submitting call. A null position is ordinary. Keep each concrete host binding distinct in OutputModule.functions, private links and emission. Reserve each ES binding before its callees so recursion reuses the binding. A closed declaration alone cannot identify all of its host variants. The public entry keeps its published id.
+
+Use `Facts.kernels.deviceNumber` for a selected launch and `Invocation.device` for a direct device call. A device capture is fixed by `body.binding(body.signature.captures[i]).supplier`. JavaScript needs no device environment or body scan to omit device-only code. Evaluate actual host captures and arguments before supplying the unavailable kernel handle. A raw device operation required on the host is a located refusal.
+
+### Native closure placement
+
+At a lexical creation, evaluate captures left to right. Record references to the exact native homes or saved snapshots and their companion keys in capture order. Reserve one native expression at the creation mark. `Link` keeps that expression, the selected closure number, enclosing depth and native capture coordinates until `emitModule` takes the request. This record contains no source children or control decisions. For a referenced named function use its ordinary ES binding directly.
+
+For each request `writeBody` starts with the inherited depth and maps the new signature's capture positions to those native coordinates. Fill the reserved expression once. Nested requests use the same ordering. A loop executing that expression creates a new environment each time. The native expression must be complete before reading or printing it. A missing or twice-filled expression is an internal writer error. Neither a callback into statements from an expression nor another pass over the parent is needed.
 
 ## Entering a body
 

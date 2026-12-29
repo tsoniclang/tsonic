@@ -39,7 +39,8 @@ export class Frame {
     /** [lld] Exact active waiting and closing case, saved across nested regions. */
     context: Context;
     labels: PairIndex;
-    tallest: uint32;
+    /** [lld] Actual nesting at the current child, including the depth of an enclosing closure creation. */
+    depth: uint32;
     executor: Id<Binding> | null;
 
     /** [lld] Enter an empty native block with the prepared homes and cleanup. */

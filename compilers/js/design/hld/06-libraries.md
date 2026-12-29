@@ -488,7 +488,7 @@ Check the manifest and every package and dependency edge in the lock, including 
 
 ## Kernels
 
-Read `Facts.kernels.deviceNumber` and `Invocation.device` in their own domains. Host and device bodies keep distinct identities. Read kernel inputs at receiver-inclusive positions. Device-exclusive bodies have no JS function. Preserve ordinary host uses, actual capture evaluations, releases, checks and argument order. As in the device contract, emit the host even with launches. Pass null for the kernel argument. The JS provider returns null from `await Gpu.first()` and an empty list from `await Gpu.all()`. A device launch needs a device the provider never gives. Never run the kernel on the CPU.
+Use `Expression.kernel` for a Forward or a submission per formal. Read `Facts.kernels.hostNumber`, `Facts.kernels.deviceNumber` and `Invocation.device` in their own domains. Keep the fixed device capture supplier from `Binding.supplier`. Host and device bodies keep distinct identities. Read kernel inputs at receiver-inclusive positions. Before module emission `selection/failure.checkDevice` reports JS_PROVIDER at the original demand site if a provider requires actual device output or a raw address. Device-exclusive bodies have no JS function. A host launch with ordinary unavailable-device behavior requires no such code. Preserve ordinary host uses, actual capture evaluations, releases, checks and argument order. As in the device contract, emit the host even with launches. Pass null for the kernel argument. The JS provider returns null from `await Gpu.first()` and an empty list from `await Gpu.all()`. A device launch needs a device the provider never gives. Never run the kernel on the CPU.
 
 ## Local Node declarations
 

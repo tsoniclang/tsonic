@@ -53,7 +53,8 @@ export class Links {
         design();
     }
 
-    instance(from: ModuleId, id: InstanceId): ImportLink | null {
+    /** [lld] Resolve a private host reference including any Forward specialization by its selected number. */
+    host(from: ModuleId, number: uint32): ImportLink | null {
         design();
     }
 

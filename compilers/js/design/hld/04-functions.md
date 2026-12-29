@@ -45,7 +45,7 @@ Dispatch once by the supplied kind. The [expression](../lld/src/emit/expressions
 
 ## 3. Instances
 
-Use one binding per selected instance. Keep its public contract at the boundary and `SelectedBody.signature` and `form` inside. Ordinary gives a function, Task an async function, Sequence a generator and AsyncSequence an async generator. [Part 5](05-tasks-and-threads.md#2-the-frame) gives the exact exceptions. A closure has a separate definition.
+Use one ES binding per selected host number including each bound variant of a helper. Keep its public contract at the boundary and `SelectedBody.signature` and `form` inside. Ordinary gives a function, Task an async function, Sequence a generator and AsyncSequence an async generator. [Part 5](05-tasks-and-threads.md#2-the-frame) gives the exact exceptions. A closure has a separate definition.
 
 **Constructor receiver.** For native classes follow [private classes](02-values.md#private-classes). Plain data uses an ordinary function with the declared inputs. Keep one owned receiver across internal catches and pending returns. Initialize only the supplied positions and deliver that same object on success.
 

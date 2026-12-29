@@ -1,6 +1,6 @@
 # JavaScript writer file inventory
 
-Paths are relative to `compilers/js/src`. Append `.ts` to each basename. The [declarations](../lld/src/) specify the final tree. The [common outline](../../../shared/design/hld/writers.md) gives the names used across languages.
+Paths are relative to `compilers/js/src`. Append `.ts` to each basename. The [declarations](../lld/src/) specify the final tree. The [common outline](https://github.com/tsoniclang/tsonic/blob/9befefcc987f39861d2527aa9e301b850a92c8f4/compilers/shared/design/hld/writers.md#common-writer-outline) gives the names used across languages.
 
 ## Destination tree
 
@@ -24,7 +24,7 @@ Stay means the source file can stay unchanged. Change includes callers whose sig
 | `project` | 6 | `files`, `start` | `declarations`, `emission`, `manifest`, `types` | — | — |
 | `runtime` | 2 | `catalog`, `files` | — | — | — |
 | `selection` | 13 | `conversion`, `exports`, `native`, `options` | `async`, `diagnostic`, `entries`, `failure`, `library`, `links`, `modules`, `owners`, `request` | — | — |
-| `tree` | 14 | `binding`, `block`, `intrinsic`, `literal`, `mark`, `operator`, `precedence`, `routine`, `rows`, `run`, `tree` | `expression`, `module`, `statement` | — | — |
+| `tree` | 14 | `binding`, `block`, `intrinsic`, `literal`, `mark`, `operator`, `precedence`, `routine`, `run` | `expression`, `module`, `rows`, `statement`, `tree` | — | — |
 
 ## Old paths
 
@@ -53,13 +53,13 @@ Count physical LF lines of the 112 TypeScript files in `compilers/js/src` at `f8
 
 | Disposition | Files | Current lines and share |
 | --- | ---: | ---: |
-| Stay | 31 | 3,005 (14.6%) |
-| Change | 44 | 10,631 (51.6%) |
+| Stay | 29 | 2,849 (13.8%) |
+| Change | 46 | 10,787 (52.4%) |
 | Relocate | 4 | 988 (4.8%) |
 | Retire | 33 | 5,969 (29.0%) |
 | Total | 112 | 20,593 (100.0%) |
 
-The changed files include the table writer, view names, plain object builders, copier and corresponding tree and printer files. Ordinary data tables remove prototype initialization and prototype-copy syntax.
+The changed files include the table writer, view names, plain object builders, copier and corresponding tree and printer files. Tree and Rows accept one reserved expression per nested function, completed before printing. Ordinary data tables remove prototype initialization and prototype-copy syntax.
 
 The retired count is the size of the files removed outright. The change and relocation rows include native logic that remains. They do not predict how many lines a diff will mark. The shared [early estimate](../../../shared/design/hld/body-change.md#1-size-of-the-change) counted individual obsolete mechanisms before the replacement files had names.
 

@@ -6,7 +6,7 @@ import type { DeliveryId, ExternalId, InstanceId, ModuleConstantId } from "@core
 import { Refusal } from "@program/targets/refusal";
 import type { Program, SourceSite } from "@program/rows/program";
 import type { TypeId } from "@types/rows/type-rows";
-import { type borrow, type mut, type uint32 } from "@platform/core";
+import { type borrow, type mut, type owned, type uint32 } from "@platform/core";
 import type { RuntimeFunction } from "../../runtime/catalog.js";
 import type { RuntimeFiles } from "../../runtime/files.js";
 import { type LibraryExport } from "../../selection/library.js";
@@ -22,6 +22,23 @@ type ItemId = InstanceId | ModuleConstantId;
 /** [lld] Use the selected declaration or constant site for the start of a module item. */
 export function itemSite(program: Program, item: ItemId): SourceSite {
     design();
+}
+
+/** [lld] A native function expression whose separately selected body still needs writing. */
+export class ClosureSite {
+    /** [lld] Selected host number for writeBody. */
+    readonly number: uint32;
+    /** [lld] Reserved native expression bearing its creation mark. */
+    readonly expression: Id<Expression>;
+    /** [lld] Depth at the enclosing creation, before entering the nested root. */
+    readonly depth: uint32;
+    /** [lld] Evaluated native values or bases followed by required keys, in signature order. */
+    readonly captures: IdList<Expression>;
+
+    /** [lld] Keep only native references and the body number. */
+    constructor(number: uint32, expression: Id<Expression>, depth: uint32, captures: owned<IdList<Expression>>) {
+        design();
+    }
 }
 
 export class Link {
@@ -86,7 +103,8 @@ export class Link {
         design();
     }
 
-    site(this: mut<Link>): Id<Binding> {
+    /** [lld] Identify the source module of the actual fault, even across a borrowed mark. */
+    site(this: mut<Link>, origin: SourceSite): Id<Binding> {
         design();
     }
 
@@ -94,7 +112,23 @@ export class Link {
         design();
     }
 
-    instance(this: mut<Link>, program: Program, id: InstanceId): Id<Binding> {
+    /** [lld] Queue the native function expression at its actual creation site after all capture observations. */
+    requestClosure(this: mut<Link>, site: owned<ClosureSite>): void {
+        design();
+    }
+
+    /** [lld] Select the next unfilled native function. Expose its inherited depth and captures until it is complete. */
+    nextClosure(this: mut<Link>): uint32 | null {
+        design();
+    }
+
+    /** [lld] The current lexical creation, absent for an ordinary definition. */
+    creation(): borrow<ClosureSite, this> | null {
+        design();
+    }
+
+    /** [lld] Return the stable ES name for the exact selected host number. */
+    host(this: mut<Link>, program: Program, number: uint32): Id<Binding> {
         design();
     }
 

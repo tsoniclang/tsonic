@@ -24,12 +24,12 @@ import type {
 import type { ExpressionRef } from "@core/bodies/structure";
 import type { mut } from "@platform/core";
 import type { Suspension, Use } from "@program/targets/control/events";
-import type { Invocation } from "@program/targets/control/bodies";
+import type { Forward, Invocation, Submissions } from "@program/targets/control/bodies";
 import type { Stored } from "../values/place.js";
 import type { Frame } from "../frame/frame.js";
 import type { Source } from "../frame/source.js";
 
-/** [lld] Read body.expression(id) once at the visit. Dispatch by its closed kind. Keep the parent site and pending context across each child. */
+/** [lld] Read body.expression(id) once at the visit. Dispatch by its closed kind, passing Expression.kernel to the call or function value. Keep the parent site and pending context across each child. */
 export function writeExpression(frame: mut<Frame>, source: Source, id: ExpressionRef): Stored {
     design();
 }
@@ -125,12 +125,19 @@ export function writeFunctionValue(
     source: Source,
     id: ExpressionRef,
     node: FunctionValue<Use>,
+    forward: Forward | null,
 ): Stored {
     design();
 }
 
 /** [lld] Evaluate callee, receiver and inputs once in order. Keep a failed argument inside its own region, then handoff and invoke. */
-export function writeCall(frame: mut<Frame>, source: Source, id: ExpressionRef, node: Call<Use, Invocation>): Stored {
+export function writeCall(
+    frame: mut<Frame>,
+    source: Source,
+    id: ExpressionRef,
+    node: Call<Use, Invocation>,
+    kernel: Forward | Submissions | null,
+): Stored {
     design();
 }
 

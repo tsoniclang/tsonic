@@ -15,6 +15,16 @@ export class Rows<Row extends ImplicitlyCopyable> {
     add(this: mut<Rows<Row>>, row: Row): Id<Row> {
         design();
     }
+    /** [lld] Reserve a stable position, unreadable until completed. */
+    reserve(this: mut<Rows<Row>>): Id<Row> {
+        design();
+    }
+
+    /** [lld] Fill an outstanding reservation exactly once. Reject a foreign or already complete position. */
+    complete(this: mut<Rows<Row>>, id: Id<Row>, row: Row): void {
+        design();
+    }
+
     at(id: Id<Row>): origins<Row, this> {
         design();
     }
