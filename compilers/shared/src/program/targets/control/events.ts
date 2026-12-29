@@ -500,11 +500,13 @@ export class EventSite implements ImplicitlyCopyable {
     readonly phase: Phase;
     readonly site: SourceSite;
     readonly reachable: boolean;
-    constructor(point: Point, phase: Phase, site: SourceSite, reachable: boolean) {
+    readonly resumesWaiting: boolean;
+    constructor(point: Point, phase: Phase, site: SourceSite, reachable: boolean, resumesWaiting: boolean) {
         this.point = point;
         this.phase = phase;
         this.site = site;
         this.reachable = reachable;
+        this.resumesWaiting = resumesWaiting;
     }
 }
 
@@ -513,6 +515,7 @@ export class Event {
     readonly phase: Phase;
     readonly site: SourceSite;
     readonly reachable: boolean;
+    readonly resumesWaiting: boolean;
     readonly check: Fault | BoundCheck | null;
     readonly changes: List<Change>;
     readonly outcomes: Outcomes | List<Outcomes>;
@@ -529,6 +532,7 @@ export class Event {
         this.phase = source.phase;
         this.site = source.site;
         this.reachable = source.reachable;
+        this.resumesWaiting = source.resumesWaiting;
         this.check = move(check);
         this.changes = move(changes);
         this.outcomes = move(outcomes);

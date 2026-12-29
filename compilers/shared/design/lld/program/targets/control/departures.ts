@@ -29,9 +29,11 @@ import type { Observations } from "./observations.js";
  * Resolve all arrivals and saved continuations through the named signal
  * owner. Sequence fallthrough presents the final outcome, including entry
  * to a finalizer. No public continuation can refer to ProofOnly.
- * Share a local completion across waits only for equal work, changes,
+ * Share a local completion or traversal exhaustion only for equal work, changes,
  * crossed scopes and destinations. The surrounding waits are unchanged.
  * Keep distinct resumptions at the boundary of a completing finalizer.
+ * Set Event.resumesWaiting only on its reachable fallthrough when each
+ * completion resumes the corresponding pending transfer without extra work.
  * Reserve entry keys before following failed ends or saved continuations.
  * Use SignalOwners before partitioning. Each observable start has one
  * named point per path and context. Never overwrite a start carrying work.
@@ -147,6 +149,11 @@ export class Departures {
 
     /** [lld] On success continue through the scope entries of a verified invisible completion. */
     onward(start: StartId): EntryKey | null {
+        design();
+    }
+
+    /** [lld] The entry owns the changes when a continued start has no independent event. */
+    continued(start: StartId): boolean {
         design();
     }
 }

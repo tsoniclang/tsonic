@@ -1,4 +1,10 @@
-import { type Uint32Vector, zeros } from "../../../base/identity/uint32-vector.js";
+import { Uint32Vector, zeros } from "../../../base/identity/uint32-vector.js";
+import { Compare as Comparison, Read } from "../../../core/bodies/expressions.js";
+import type { Child } from "../../../core/bodies/links.js";
+import { Choose } from "../../../core/bodies/statements.js";
+import { BindingRef } from "../../../core/bodies/structure.js";
+import type { PointUses } from "../../../core/bodies/uses.js";
+import { rowAt, rowCount } from "../../../platform/list.js";
 import { ClosureBuild } from "../../../core/operations/build.js";
 import { resultOf } from "../../../core/bodies/inputs.js";
 import { Id } from "../../../base/identity/id.js";
@@ -11,7 +17,7 @@ import { Scope } from "../../../core/operations/control.js";
 import type { Operation, OperationId, OperationRow } from "../../../core/operations/operation.js";
 import { Borrow, Copy, Move, Pin, Unpin, Write } from "../../../core/operations/transfer.js";
 import type { Block } from "../../../core/storage/block.js";
-import { ArmStep, ElementStep, FieldStep, type Place, type PlaceId } from "../../../core/storage/place.js";
+import { ArmStep, ElementStep, FieldStep, TargetStep, Place, type PlaceId } from "../../../core/storage/place.js";
 import { type Slot, type SlotId, isLocal, isTemporary } from "../../../core/storage/slot.js";
 import { is, move, type uint32 } from "../../../platform/core.js";
 import type { TypeId } from "../../../types/rows/type-rows.js";
@@ -323,4 +329,108 @@ export function directCalls(code: Verified, makers: Fillers): Uint32Vector {
         marks.replace(i, direct ? 1 : 0);
     }
     return move(marks);
+}
+
+// The retained loan is private to one acquisition. A second use outside
+// the predicates, even one attached to cleanup, still needs that home.
+function consumers(code: Verified): Uint32Vector {
+    let counts = zeros(code.body.slotCount());
+    for (let i: uint32 = 0; i < code.useCount(); i += 1) {
+        const use = code.use(new Id<Use>(i));
+        if (!use.action.same(usePut)) {
+            const slot = slotOf(code, use.subject);
+            if (slot !== null) {
+                const previous = counts.at(slot.position);
+                counts.replace(slot.position, previous + 1);
+            }
+        }
+    }
+    return move(counts);
+}
+
+function original(code: Verified, points: PointUses, child: Child): PlaceId | null {
+    const tree = code.body.structure();
+    const row = rowAt(tree.expressions, child.expression.position);
+    const place = points.place(child.expression);
+    if (!is<Read>(row.kind) || place === null) {
+        return null;
+    }
+    const root = row.kind.root;
+    const path = code.body.place(place);
+    const slot = path.root;
+    if (!is<BindingRef>(root) || !is<Id<Slot>>(slot) || !slot.same(rowAt(tree.bindings, root.position).slot)) {
+        return null;
+    }
+    const steps = path.steps;
+    if (steps.count === 0 || (steps.count === 1 && is<TargetStep>(code.body.step(code.body.at(steps, 0))))) {
+        return place;
+    }
+    return null;
+}
+
+function predicates(code: Verified, choice: Choose<Child>, held: SlotId): Uint32Vector | null {
+    const tree = code.body.structure();
+    let reads = new Uint32Vector(rowCount(choice.arms));
+    for (let i: uint32 = 0; i < rowCount(choice.arms); i += 1) {
+        const arm = rowAt(choice.arms, i);
+        if (arm.guard !== null || (rowCount(arm.keys) !== 0 && arm.constants === null)) {
+            return null;
+        }
+        for (let k: uint32 = 0; k < rowCount(arm.keys); k += 1) {
+            const key = rowAt(arm.keys, k).expression;
+            const test = rowAt(tree.expressions, key.position);
+            if (!is<Comparison<Child>>(test.kind)) {
+                return null;
+            }
+            const left = test.kind.left.expression;
+            const value = rowAt(tree.expressions, left.position);
+            if (!is<Read>(value.kind)) {
+                return null;
+            }
+            const root = value.kind.root;
+            if (!is<BindingRef>(root) || !rowAt(tree.bindings, root.position).slot.same(held)) {
+                return null;
+            }
+            reads.append(left.position);
+        }
+    }
+    return move(reads);
+}
+
+export function directSubjects(code: Verified, points: PointUses): Uint32Vector {
+    const tree = code.body.structure();
+    let sources = zeros(rowCount(tree.expressions));
+    let counts: Uint32Vector | null = null;
+    if (points.valid) {
+        for (let i: uint32 = 0; i < rowCount(tree.statements); i += 1) {
+            const choice = rowAt(tree.statements, i);
+            if (!is<Choose<Child>>(choice.kind)) {
+                continue;
+            }
+            const place = original(code, points, choice.kind.subject);
+            const take = choice.kind.subject.take;
+            if (place === null || points.count(take) !== 1) {
+                continue;
+            }
+            const op = code.body.row(points.operation(take, 0)).operation;
+            const held = is<Write>(op) ? wholeSlot(code.body, op.place) : null;
+            if (held === null || !isTemporary(code.body.slot(held))) {
+                continue;
+            }
+            const reads = predicates(code, choice.kind, held);
+            if (reads === null) {
+                continue;
+            }
+            if (counts === null) {
+                counts = consumers(code);
+            }
+            if (counts.at(held.position) === reads.count()) {
+                sources.replace(choice.kind.subject.expression.position, place.position + 1);
+                for (let j: uint32 = 0; j < reads.count(); j += 1) {
+                    sources.replace(reads.at(j), place.position + 1);
+                }
+            }
+        }
+    }
+    return move(sources);
 }
