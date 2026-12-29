@@ -12,6 +12,7 @@ import {
     ByFlag,
     Conditional,
     EndRemaining,
+    EnterBody,
     FirstStore,
     Lose,
     ifReady,
@@ -756,10 +757,19 @@ export class Publication {
             }
             this.rights.start(t.point, t.start);
             const site = this.facts.starts.at(t.start).site;
+            if (is<EnterBody>(site)) {
+                const receiver = this.records.scopes.receiver;
+                if (receiver !== null && this.records.subjects.fieldCount(this.records.subjects.slot(receiver)) === 0) {
+                    this.facts.receiverCompletions.insert(t.start.position, 0, 1);
+                }
+            }
             if (!is<Edge>(site) || !site.way.same(wayCompleted)) {
                 continue;
             }
             const op = this.records.body.row(site.operation).operation;
+            if (is<Write>(op) && this.records.receiverAt(op.place) !== null && this.work.completesReceiver(t.point)) {
+                this.facts.receiverCompletions.insert(t.start.position, 0, 1);
+            }
             if (is<Pin>(op)) {
                 this.pins.insert(op.result.position, 0, 1);
             }

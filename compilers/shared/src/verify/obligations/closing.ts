@@ -117,7 +117,7 @@ export class Closing {
     // The result was needed up to this point. False if none waits.
     abandon(ledger: mut<Ledger>, blame: mut<Blame>, held: mut<Lending>, slot: SlotId): boolean {
         const returned = this.waiting.of(slot);
-        if (returned === null || this.scopes.builds) {
+        if (returned === null || this.scopes.receiver !== null) {
             return false;
         }
         blame.waited(ledger, held, slot, returned);
@@ -129,7 +129,7 @@ export class Closing {
 
     // The release of the result is the last use of its loans.
     lose(ledger: mut<Ledger>, blame: mut<Blame>, held: mut<Lending>, slot: SlotId, edge: Edge): void {
-        if (this.scopes.builds) {
+        if (this.scopes.receiver !== null) {
             return;
         }
         const type = this.body.rows.slots.at(slot).type;

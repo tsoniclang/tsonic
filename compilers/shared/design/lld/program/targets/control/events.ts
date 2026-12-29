@@ -6,7 +6,7 @@
  */
 
 import { design } from "../../../design.js";
-import type { ImplicitlyCopyable, owned, uint32 } from "../../../platform/core.js";
+import type { borrow, ImplicitlyCopyable, owned, uint32 } from "../../../platform/core.js";
 import type { List } from "../../../platform/list.js";
 import type { PassingMode, TypeId } from "../../../types/rows/type-rows.js";
 import type { Fault } from "../../../types/domains/operators.js";
@@ -349,9 +349,8 @@ export class Waiting {
 }
 
 /** [lld]
- * Match contexts across events by value, comparing the full ordered
- * waiting and closing chains, including each protect, pending transfer,
- * resume list and saved closing chain. An index is local to one event.
+ * The ordered waiting and closing chains of one checked transfer.
+ * Event.index owns matching across events. An index is local to one event.
  */
 export class Context {
     /** [lld] Suspended protected transfers, innermost first. */
@@ -677,6 +676,31 @@ export class Event {
         outcomes: owned<Outcomes | List<Outcomes>>,
         giveTo: StatementRef | null,
     ) {
+        design();
+    }
+
+    /** [lld]
+     * Resolve an active context when no checked index is supplied. A
+     * single published answer applies directly and has index zero. For
+     * several rows require exactly one match of both ordered chains.
+     * Compare each protecting point, pending reason including any loop,
+     * payload and passing mode, resume destinations including catch
+     * bindings, and saved closing points. Compare stamped references by
+     * owner, kind and position, points also by phase. Reject a missing
+     * or ambiguous match. Only an explicit index can distinguish entries
+     * with equal visible contexts. Writers never reconstruct equality.
+     */
+    index(active: Context): uint32 {
+        design();
+    }
+
+    /** [lld]
+     * Read the checked answer at this event's index in constant time.
+     * Use a supplied index directly, including Resumption.context at its
+     * suspension event. Otherwise use this event's index(active). Reject
+     * an out-of-range index, including nonzero for a single answer.
+     */
+    at(index: uint32): borrow<Outcomes, this> {
         design();
     }
 }

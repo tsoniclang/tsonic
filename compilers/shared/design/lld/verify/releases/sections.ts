@@ -46,6 +46,14 @@ export class WorkAt {
         design();
     }
 
+    /** [lld]
+     * Require an observation for this completed receiver write. At a shared point
+     * some incoming visit must have lacked the field and every visit must now be whole.
+     */
+    completesReceiver(point: uint32): boolean {
+        design();
+    }
+
     replacement(points: Points, point: uint32): Replacement {
         design();
     }

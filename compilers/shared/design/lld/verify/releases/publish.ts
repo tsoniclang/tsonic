@@ -33,6 +33,11 @@ export class Publication {
         design();
     }
 
+    /** [lld]
+     * Bind the fieldless receiver at body entry. For each completed direct receiver
+     * write take the proof from its own settled point. Neither evaluation failures
+     * nor replacement starts carry that proof.
+     */
     run(this: mut<Publication>, survivors: Survivors, outcomes: List<Outcome>): boolean {
         design();
     }
