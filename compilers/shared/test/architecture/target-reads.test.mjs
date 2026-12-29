@@ -83,6 +83,42 @@ test("selection answers calls and release work without a second derivation", () 
     );
 });
 
+test("callable suppliers and widening pairs keep the dispatch node numbers private", () => {
+    const reader = `
+        import type { Dispatch, CallableLink } from "@program/targets/selection/dispatch";
+        import type { Selection } from "@program/targets/control/select";
+        function use(s: Selection) {
+            const d: Dispatch = s.facts.dispatch;
+            const link: CallableLink | null = d.callable(0);
+            return [d.count(), link?.type, link?.supplier, d.callableCount(), d.supplierType(0), d.seenType(0)];
+        }
+    `;
+    check(reader);
+    for (const member of ["source(0)", "target(0)", "nodes", "directClosure(0)", "supplies(0)"]) {
+        assert.throws(() => check(reader.replace("d.count()", "d." + member)), /Dispatch\./);
+    }
+    assert.throws(() => check(reader + "new Dispatch();"), /cannot construct Dispatch/);
+    assert.throws(() => check(reader + "new CallableLink();"), /cannot construct CallableLink/);
+});
+
+test("writers can match external demands and use selected pattern and store operands", () => {
+    const reader = `
+        import { Supply } from "@program/targets/supply";
+        import type { PatternDelivery, StoreOperand } from "@core/bodies/statements";
+        function use(program, used, ids, delivery: PatternDelivery, operand: StoreOperand) {
+            const supply = new Supply(program, used, ids);
+            return [supply.at(0), supply.repeated(0), delivery.binding, delivery.staged, delivery.acquire,
+                operand.saved, operand.old];
+        }
+    `;
+    check(reader);
+    assert.throws(() => check(reader.replace("supply.at", "supply.index")), /Supply.index/);
+    assert.throws(() => check(reader + "new PatternDelivery();"), /cannot construct PatternDelivery/);
+    assert.throws(() => check(reader + "new StoreOperand();"), /cannot construct StoreOperand/);
+    assert.throws(() => check('import {Transfer} from "@program/targets/control/events";'), /unlisted/);
+    assert.throws(() => check('import {Refusal} from "@program/rows/program";'), /unlisted/);
+});
+
 test("even a declared operand reader cannot receive a private body", () => {
     for (const path of [
         "core/bodies/body",
@@ -499,7 +535,8 @@ test("kernel identities are closed and a writer cannot address a loan node", () 
         }`,
     );
     assert.throws(() => reader("return s.facts.kernels.layoutNumber(0);"), /SelectedKernels.layoutNumber/);
-    assert.throws(() => reader("return s.facts.kernels.additionalHosts();"), /SelectedKernels.additionalHosts/);
+    reader("return s.facts.kernels.additionalHosts();");
+    assert.throws(() => reader("return s.facts.kernels.includeHost(0,0,0);"), /SelectedKernels.includeHost/);
     assert.throws(() => reader("s.facts.kernels.hosts=s.facts.kernels.devices;"), /write to SelectedKernels.hosts/);
     assert.throws(() => reader("return s.facts.loans.nodes;"), /LoanFlow.nodes/);
     assert.throws(() => reader("s.facts.kernels.includeDevice(1);"), /SelectedKernels.includeDevice/);
@@ -606,7 +643,11 @@ test("the binding exposes list requirements independently of lasting backing", (
     check(reader);
     assert.throws(() => check(reader.replace("needs.readInput", "needs.group")), /StorageNeeds.group/);
     assert.throws(() => check(reader.replace("storage.requiresBacking", "storage.requiresBacking=false")), /write/);
-    assert.throws(() => check(reader.replace("contents.hasExplicitHook", "contents.owned")), /TypeContents.owned/);
+    check(reader.replace("contents.hasExplicitHook(b.type)", "contents.owned()"));
+    assert.throws(
+        () => check(reader.replace("contents.hasExplicitHook", "contents.ownedEdges")),
+        /TypeContents.ownedEdges/,
+    );
     assert.throws(() => check('import {storage} from "@program/targets/selection/storage";'), /unlisted/);
 });
 

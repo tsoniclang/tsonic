@@ -167,6 +167,8 @@ remains reusable when its full key still matches.
    replacements, failed ends, close and residual work. Preserve the same
    exits and first-fault locations through native representation choices.
 
+Use `facts.dispatch.callable(i)` for each link below `count()` to obtain the callable type and its selected body number or external identity. Skip other destinations. Use `callableCount()`, `supplierType(i)` and `seenType(i)` for the distinct direct widening pairs. Shared owns dispatch node numbers. Use `facts.kernels.additionalHosts()` for the extra host numbers, `facts.contents.owned()` to propagate native storage requirements through ownership, and `Supply.at` and `Supply.repeated` to match selected external demands to supplied links.
+
 ## Common writer outline
 
 Use this outline below each compiler's `src/emit`. The [five reads](bodies.md#2-interface) are the complete body interface. Names in the right column are functions. A row with several functions groups closely related operations. The names apply to JavaScript, Mojo, Rust and C# wherever the work is the same. Native tree building, type layout, ABI, adapters, runtime, names and printing remain local to the target.

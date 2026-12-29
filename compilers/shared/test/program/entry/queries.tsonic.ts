@@ -45,7 +45,7 @@ import {
     Selection,
     SelectionIssue,
 } from "../../../src/program/targets/control/select.js";
-import { project, type Retained } from "../../../src/program/targets/control/releases.js";
+import { Actions, type Retained } from "../../../src/program/targets/control/exits.js";
 import { Releasing } from "../../../src/program/targets/releasing.js";
 import { Callers } from "../../../src/program/targets/callers.js";
 import { Frames } from "../../../src/program/targets/control/frames.js";
@@ -328,8 +328,8 @@ export function selectedEnd(program: Program, selection: Selection, instance: ui
         appendRow<Retained>(kept, type);
     }
     const releasing = new Releasing(program, selection.facts, own);
-    const conservative = project(program, selection.facts.bodies, instance, kept);
-    const selected = project(program, selection.facts, instance, kept);
+    const conservative = new Actions(program, code, kept, null);
+    const selected = new Actions(program, code, kept, selection.facts);
     let result = createList<boolean>();
     appendRow(result, selection.facts.environmentFree(type));
     appendRow(result, releasing.has(type));

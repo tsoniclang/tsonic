@@ -72,7 +72,12 @@ export class Walk implements ImplicitlyCopyable {
         design();
     }
 
-    /** [lld] Install the delivered value in its own binding before entering the body. */
+    /** [lld]
+     * Install the delivered value in its own binding before entering the body.
+     * After a cursor has ruled out exhaustion, projecting the present arm
+     * implements this delivery. Keep the loan or move of that arm at ProofOnly
+     * and the single write at Deliver. There is no separate source operand.
+     */
     item(frame: mut<Frame>, rows: TypedRows, action: Iteration): Point {
         design();
     }
