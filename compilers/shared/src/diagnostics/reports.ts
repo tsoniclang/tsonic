@@ -67,6 +67,7 @@ export class TrialFindings {
 }
 
 export class Reports {
+    inspecting: boolean;
     private bytes: Counter | null;
     private nodes: Counter;
     private priorNodes: uint32 | null;
@@ -149,6 +150,7 @@ export class Reports {
     }
 
     constructor(limits: ProjectLimits, work: owned<Counter>) {
+        this.inspecting = false;
         this.priorNodes = null;
         this.refusal = null;
         this.waiting = false;

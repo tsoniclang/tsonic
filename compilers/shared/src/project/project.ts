@@ -14,11 +14,13 @@ export class Progress {
     problems: Problems | null;
     reports: Reports | null;
     collection: Collection;
+    inspecting: boolean;
 
     constructor() {
         this.problems = new Problems();
         this.reports = null;
         this.collection = new Collection();
+        this.inspecting = false;
     }
 
     advance(this: mut<Progress>, input: mut<ProjectInput>, last: boolean): void {
@@ -32,6 +34,7 @@ export class Progress {
             }
             this.reports = new Reports(limits, new Counter(budgetWork, limits.analysis.work));
         }
+        this.reports.inspecting = this.inspecting;
         this.collection.advance(input, this.problems, last, this.reports);
     }
 
@@ -62,6 +65,12 @@ export class SourceProject {
         this.input = new ProjectInput(application);
         this.progress = createList<Progress>();
         appendRow(this.progress, new Progress());
+    }
+
+    observe(this: mut<SourceProject>): void {
+        if (rowCount(this.progress) !== 0) {
+            editRow(this.progress, 0).inspecting = true;
+        }
     }
 
     wanted(this: mut<SourceProject>): Wanted {

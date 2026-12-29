@@ -36,6 +36,7 @@ import {
     tokenVoid,
     tokenWord,
 } from "./terminals.js";
+import { appendRow, popRow, rowAt, rowCount, type List } from "../../platform/list.js";
 import { Error, is, move, type ImplicitlyCopyable, type mut, type owned, type uint32 } from "../../platform/core.js";
 import { unitLength } from "../../platform/strings.js";
 import { Uint32Vector } from "../../base/identity/uint32-vector.js";
@@ -103,7 +104,19 @@ export function identifierText(name: SourceText): boolean {
     return offset !== 0;
 }
 
+export class Lexeme implements ImplicitlyCopyable {
+    readonly kind: string;
+    readonly span: Span;
+    readonly lineBefore: boolean;
+    constructor(kind: string, span: Span, lineBefore: boolean) {
+        this.kind = kind;
+        this.span = span;
+        this.lineBefore = lineBefore;
+    }
+}
+
 export class Scanner {
+    lexemes: List<Lexeme> | null;
     private readonly key: ModuleKey;
     private readonly source: SourceText;
     private cursor: mut<SourceCursor>;
@@ -124,6 +137,7 @@ export class Scanner {
         this.source = source;
         this.cursor = cursor;
         this.current = null;
+        this.lexemes = null;
         this.tokenStart = 0;
         this.breakBefore = false;
         this.angleFloor = 0;
@@ -231,11 +245,36 @@ export class Scanner {
     }
 
     restore(this: mut<Scanner>, saved: Bookmark): void {
+        if (this.lexemes !== null) {
+            // The bookmark still owns its current token. Its final kind may change in context.
+            while (rowCount(this.lexemes) !== 0) {
+                const last = rowCount(this.lexemes) - 1;
+                if (rowAt(this.lexemes, last).span.start() < saved.start) {
+                    break;
+                }
+                popRow(this.lexemes);
+            }
+        }
         this.cursor.restore(saved.cursor);
         this.current = saved.token;
         this.tokenStart = saved.start;
         this.breakBefore = saved.lineBefore;
         this.braces = saved.braces;
+    }
+
+    private record(this: mut<Scanner>, kind: string, before: boolean): void {
+        if (this.lexemes !== null) {
+            const token = new Lexeme(kind, this.span(), before);
+            appendRow(this.lexemes, token);
+        }
+    }
+
+    finishTokens(this: mut<Scanner>): void {
+        if (this.lexemes !== null && this.current !== null) {
+            const kind = this.kind().diagnosticName();
+            const before = this.breakBefore;
+            this.record(kind, before);
+        }
     }
 
     // Counts the current token when the scanner goes on from it.
@@ -244,6 +283,10 @@ export class Scanner {
             return;
         }
         const kind = this.kind();
+        if (this.lexemes !== null) {
+            const before = this.breakBefore;
+            this.record(kind.diagnosticName(), before);
+        }
         if (kind.same(tokenLBrace)) {
             this.braces += 1;
         }
@@ -357,12 +400,20 @@ export class Scanner {
                 const next = this.peek();
                 if (next !== null && next === 0x2f) {
                     this.restOfLine();
+                    if (this.lexemes !== null) {
+                        const before = this.breakBefore;
+                        this.record("LineComment", before);
+                    }
                     continue;
                 }
                 if (next !== null && next === 0x2a) {
+                    const before = this.breakBefore;
                     this.cursor.read();
                     if (!this.blockComment()) {
                         return issueSYN01;
+                    }
+                    if (this.lexemes !== null) {
+                        this.record("BlockComment", before);
                     }
                     continue;
                 }

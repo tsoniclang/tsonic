@@ -589,6 +589,8 @@
         "compilers/shared/bootstrap/declarations.mjs",
         "compilers/shared/bootstrap/emit.mjs",
         "compilers/shared/bootstrap/host.d.ts",
+        "compilers/shared/bootstrap/inspection.d.ts",
+        "compilers/shared/bootstrap/inspection.mjs",
         "compilers/shared/bootstrap/integrity.mjs",
         "compilers/shared/bootstrap/load.mjs",
         "compilers/shared/bootstrap/lock.json",
