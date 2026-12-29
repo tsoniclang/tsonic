@@ -15,7 +15,7 @@ export function resume(frame: mut<Frame>, source: Source, waiting: Suspension, a
     design();
 }
 
-/** [lld] Select the case of this suspension by its active waiting and closing context. */
+/** [lld] Select the case of this suspension by Resumption.context matching the index supplied by Event.index. */
 export function activeCase(frame: Frame, source: Source, waiting: Suspension): uint32 {
     design();
 }

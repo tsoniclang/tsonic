@@ -37,7 +37,7 @@ export function writeExpression(frame: mut<Frame>, source: Source, id: Expressio
     design();
 }
 
-/** [lld] Visit the expression once at this child position. Preserve the acquired result across a Read or Projection Acquire transfer before observation. Observe a fresh task call with no retained root on acquisition before subsequent work, without observing copies of an existing handle. Observe with the supplied access and activation, preserving selectors, saves and handoff. Materialize before any change or non-silent completion of the observation. SelectOnly never fetches the occupant. A never operand has only its evaluation and failure, with no produced home or key. */
+/** [lld] Visit the expression once at this child position. Preserve the acquired result across the supplied Read.acquire or Projection.acquire transfer before observation. Observe a fresh task call with no retained root on acquisition before subsequent work, without observing copies of an existing handle. Observe with the supplied access and activation, preserving selectors, saves and handoff. Materialize before any change or non-silent completion of the observation. SelectOnly never fetches the occupant. A never operand has only its evaluation and failure, with no produced home or key. */
 export function writeUse(frame: mut<Frame>, source: Source, use: Use): Stored {
     design();
 }

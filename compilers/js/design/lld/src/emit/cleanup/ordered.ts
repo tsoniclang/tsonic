@@ -5,7 +5,7 @@ import { design } from "../../../design.js";
 import type { mut, uint32 } from "@platform/core";
 import type { Frame } from "../frame/frame.js";
 import type { Source } from "../frame/source.js";
-import type { Cleanup, Ordered, OrderedStart } from "@program/targets/control/cleanup";
+import type { Ordered, OrderedStart } from "@program/targets/control/cleanup";
 
 /** [lld] Write the suffix from start.index up to the exclusive native limit. Honor sampled conditions and before changes. Use nested finalizers to run remaining ends on failure and follow onFailure only after the suffix. */
 export function writeOrdered(
@@ -18,8 +18,8 @@ export function writeOrdered(
     design();
 }
 
-/** [lld] Select native layout for ordered regions. Reject native nesting when explicit successor or onFailure work must follow an end. Read no statements or transfer sites to establish lifetime. */
-export function nativeLimits(cleanup: Cleanup): Uint32Vector {
+/** [lld] Select native layout for ordered regions. Reject native nesting when explicit successor, finalizer selection or onFailure work must follow an end. Read no statements or transfer sites to establish lifetime. */
+export function nativeLimits(source: Source): Uint32Vector {
     design();
 }
 

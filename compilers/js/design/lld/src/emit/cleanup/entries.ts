@@ -14,7 +14,7 @@ export function projectCleanup(body: SelectedBody): Cleanup {
     design();
 }
 
-/** [lld] Start at Cleanup.first for a departure or replacement, including failed work. Follow only resolved Entry.success from there. Arrive has no entry work. For each projected entry sample its guards before any changes. Apply Entry.changes exactly once even at NoWork and on a continuation or failed end. No event or departure owns a separate change. Dispatch NoWork, OrderedStart or StepRef directly. Continue with success or the specified failure replacement, including a local store named by EntryKey with its prepared installation. */
+/** [lld] Start at Cleanup.first for a departure or replacement, including failed work. Follow only resolved Entry.success from there. Arrive has no entry work. Set a required FinalizeAt selector after the final successful action. A failed action selects its own arrival. For each projected entry sample its guards before any changes. Apply Entry.changes exactly once even at NoWork and on a continuation or failed end. No event or departure owns a separate change. Dispatch NoWork, OrderedStart or StepRef directly. Continue with success or the specified failure replacement, including a local store named by EntryKey with its prepared installation. */
 export function enterCleanup(
     frame: mut<Frame>,
     source: Source,

@@ -105,6 +105,11 @@ export function writeTraversal(
     design();
 }
 
+/** [lld] Enter a single native finally. Emit the sole row directly or a flat ordered set of mutually exclusive blocks on the supplied entry index. Preserve loop jump targets and restore the enclosing active row. */
+function finalizerBlock(frame: mut<Frame>, source: Source, id: StatementRef): Block {
+    design();
+}
+
 /** [lld] Use native try, catch and finally when they carry the exact waiting context. Allocate the selected cell at catch entry when required. Bind the selected error and retain a pending payload when displacement has work. */
 export function writeProtected(frame: mut<Frame>, source: Source, id: StatementRef, node: Protected): void {
     design();

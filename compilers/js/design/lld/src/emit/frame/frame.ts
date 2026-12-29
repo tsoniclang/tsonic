@@ -13,7 +13,8 @@ import { Protect, type Statement } from "../../tree/statement.js";
 import { type ExpressionId } from "./expression.js";
 import type { Link } from "./link.js";
 import type { Homes } from "./bindings.js";
-import type { Context } from "@program/targets/control/events";
+import type { StatementRef } from "@core/bodies/structure";
+import type { Context, FinalizeAt } from "@program/targets/control/events";
 import type { SourceSite } from "@program/rows/program";
 
 export class FaultSite implements ImplicitlyCopyable {
@@ -35,8 +36,12 @@ export class Frame {
     link: mut<Link>;
     /** [lld] Stable native locations for this body only. */
     readonly homes: Homes;
-    /** [lld] Exact active waiting and closing case, saved across nested regions. */
-    context: Context;
+    /** [lld] Initial waiting and closing state of a fresh routine. */
+    readonly initial: Context;
+    /** [lld] Active finalizer and entry row during emission, restored after each nested finalizer. */
+    active: FinalizeAt | null;
+    /** [lld] Per-finalizer native selectors for entries with several destinations. */
+    selectors: PairIndex;
     /** [lld] Per scope, first ordered end handled by an open native finally, initially the end count. Ineligible scopes have no native suffix. */
     limits: Uint32Vector;
     labels: PairIndex;
@@ -55,6 +60,12 @@ export class Frame {
         design();
     }
 
+    /** [lld] Reserve one routine-local selector binding by finalizer statement identity. */
+    selector(this: mut<Frame>, body: StatementRef): Id<Binding> {
+        design();
+    }
+
+    /** [lld] Read the native executor supplied to this routine. */
     executorValue(this: mut<Frame>): ExpressionId {
         design();
     }

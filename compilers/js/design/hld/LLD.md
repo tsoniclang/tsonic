@@ -121,7 +121,7 @@ Allocate guard storage at fresh routine entry, visible on unopened and running p
 
 Start a departure or replacement with Cleanup.first(key). This includes residual work on a failed action and Ordered.onFailure. Arrive keeps the selected transfer without emitting local work. An EntryKey names the first effective entry in this projection. After each success follow Entry.success directly. Use these same answers when checking silent transfers, direct stores and identical installation on success and failure. The writer never searches for a first nonempty entry.
 
-At a Read or Projection with an Acquire point, finish that acquisition before the parent observes it. If the completed path performs work, preserve the acquired result through the transfer. Acquisition and the later Use.observe are distinct events. A move with a clearing change on its acquisition must leave the guard clear on both normal and exceptional exits.
+At a non-null Read.acquire or Projection.acquire, finish that acquisition before the parent observes it. If the completed path performs work, preserve the acquired result through the transfer. Acquisition and the later Use.observe are distinct events. A move with a clearing change on its acquisition must leave the guard clear on both normal and exceptional exits.
 
 At a type test the selected matching set can be empty after specialization. Evaluate the subject once and yield false in that case.
 
@@ -139,7 +139,9 @@ Two leaves may name the same pending home, even in nested blocks. When a return 
 
 At a reachable Sequence.fallthrough with Event.resumesWaiting, the native finally resumes its own waiting transfer without choosing a context row. Close the native ends opened by the sequence as usual.
 
-JavaScript carries pending transfers through a native finally. An event with several incoming contexts can use that single native continuation when every applicable path projects to no explicit JS action and carries the same delivery. A replacement may accompany this event only if every case supplies that event's immediate installation. Use the same directInstall decision as the store. This emits a single assignment on the authored path. A guarded action, another end, a changed guard or a transfer to further work requires a distinct case. Never select a representative for differing work. Sample and apply any retained changes only on their projected entries.
+A native finally preserves a pending return, throw or jump. Use FinalizeAt.context directly at the supplied finalizer’s Sequence.enter. One context needs no selector. For several, set one routine-local number for this finalizer after successful cleanup, including a silent route. A failing action uses its own arrival. A selector write is explicit work, so no native optimization may skip it. Within finally select one block by this number using conditional statements that leave loop targets intact. A nested finalizer has its own selector. Restore the outer row after emitting each nested body.
+
+Use Event.at for a supplied index, including Resumption.context at its suspension. Other events use Event.index with the exact entry context, or the empty context at routine start. Only shared compares the waiting and closing chains and decides that one outcome covers several paths. Emit explicit guard changes, installations, displacements and delivery in the selected row. Preserve the native continuation at a resumesWaiting fallthrough.
 
 An EndValue with no explicit hook and no active Releasing work has no native action. This includes an external owner released entirely by the platform. Do not open a protected interval or call a nullable release callback for it. Retain the supplied samples, changes, transfers and any following installation. This rule concerns only native work for this end. Never discard a visible end or shrink its control obligations.
 
@@ -193,3 +195,7 @@ The printer sees the JS tree, native bindings and marks. It has no access to sel
 ## Ticket test application
 
 Build the two Ticket assemblies with their own body stamps. In the client at `test/programs/applications/reading.ts` select the exported run through the normal request. Check external demand and module membership on the resulting selection. Follow the root Sequence to the protected Loop and its finalizer. The predicate, check, awaited call and final call are independent children with empty input lists. The wait consumes the task through its named Use. Read the observation, handoff, request case, available success and failure deliveries and the close path directly. Check that the failed wait enters the selected finalizer and names an entry in the same cleanup projection. Verify this for both the ordinary ticket and the ticket with a failing end. These assertions depend on child relationships and named signals, never on the numbering of lowered operations. The companion provider test runs both assemblies.
+
+## Self-hosted language checks
+
+Run the fourteen readings through the installed package export, including the installed broker. In the compiler test gate compare every refused language case between a build from the same sources made by the released compiler and the self-compiled JavaScript package. Compare full public outcomes, including diagnostic order, sites, related locations and type applications. Check the expected case answers as well. Keep the executable case run through the self-compiled package.

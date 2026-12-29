@@ -10,7 +10,7 @@ export function closeUnopened(frame: mut<Frame>, source: Source, initial: Suspen
     design();
 }
 
-/** [lld] Deliver close in the given context, including the outstanding request, held offer, active regions and selected residual failure. */
+/** [lld] Read Event.at(Resumption.context) and deliver close in the given context, including the outstanding request, held offer, active regions and selected residual failure. */
 export function closePaused(frame: mut<Frame>, source: Source, waiting: Suspension, active: Resumption): void {
     design();
 }
