@@ -56,11 +56,15 @@ export function operand(symbols: Symbols, value: Operand): string {
                 }
                 return `${value.type.keyword}.Adopt(new ${value.type.viewItem}[] { ${elements.join(", ")} })`;
             }
-            const init = value.fill ? `Filled(${extent}U, ${operand(symbols, value.items[0])})` : `Create(${extent}U)`;
+            const policy = symbols.executor.policy(value.type.policy);
+            const suffix = policy.isEmpty() ? "" : ", " + policy;
+            const init = value.fill
+                ? `Filled(${extent}U, ${operand(symbols, value.items[0])}${suffix})`
+                : `Create(${extent}U)`;
             let parts: string[] = [`${value.type.keyword}.${init}`];
             const start: uint32 = value.fill ? 1 : 0;
             for (let i: uint32 = 0; i < value.indices.len(); i += 1) {
-                parts.push(`.Initial(${value.indices[i]}U, ${operand(symbols, value.items[i + start])})`);
+                parts.push(`.Initial(${value.indices[i]}U, ${operand(symbols, value.items[i + start])}${suffix})`);
             }
             return parts.join("");
         }
@@ -219,7 +223,7 @@ export function machine(symbols: Symbols, value: MachineUnit, site: string, kept
     for (const arg of value.arguments) {
         args.push(field && is<Reference>(arg) ? retainedPlace(symbols, arg) : operand(symbols, arg));
     }
-    return machineCall(value, args, site, kept);
+    return machineCall(symbols.executor, value, args, site, kept);
 }
 
 export function expression(symbols: Symbols, value: Expression, site: string): string {
@@ -545,6 +549,9 @@ function collection(symbols: Symbols, value: CollectionCall, site: string): stri
     const op = value.indexed;
     if (op !== null) {
         let layout = new Indexed();
+        if (slot !== null) {
+            layout.policy = symbols.policies.get(slot) ?? "";
+        }
         layout.clrList = form === "list";
         layout.array = form === "array";
         layout.span = form === "read";
@@ -575,6 +582,18 @@ function collection(symbols: Symbols, value: CollectionCall, site: string): stri
     }
     if (!site.isEmpty()) {
         inputs.push(site);
+    }
+    if (
+        slot !== null &&
+        (value.method === "EndRange" ||
+            value.method === "DiscardAt" ||
+            value.method === "DiscardLast" ||
+            value.method === "ResizeOwned")
+    ) {
+        const policy = symbols.policies.get(slot);
+        if (policy !== null) {
+            inputs.push(policy);
+        }
     }
     if (value.method === "Items") {
         return `[${inputs.join(", ")}]`;

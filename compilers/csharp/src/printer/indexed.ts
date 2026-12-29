@@ -10,6 +10,7 @@ export class Indexed {
     absence: string;
     present: string;
     clone: string;
+    policy: string;
 
     constructor() {
         this.clrList = false;
@@ -20,6 +21,7 @@ export class Indexed {
         this.absence = "";
         this.present = "";
         this.clone = "";
+        this.policy = "";
     }
 
     count(value: string): string {
@@ -76,7 +78,7 @@ export function listAction(row: IndexedMethod, layout: Indexed, args: string[], 
         throw new Error("Expected growable storage");
     }
     if (row.name === "Clear") {
-        return target + ".Clear()";
+        return target + ".Clear(" + layout.policy + ")";
     }
     if (row.name === "Add") {
         return target + ".Add(" + args[1] + ")";
@@ -113,7 +115,8 @@ export function listAction(row: IndexedMethod, layout: Indexed, args: string[], 
             throw new Error("Missing closed resize clone");
         }
         const clone = row.clone === null ? "null" : layout.clone;
-        return target + ".ResizeFrom(" + args[1] + ", " + args[2] + ", " + clone + ")";
+        const suffix = layout.policy.isEmpty() ? "" : ", " + layout.policy;
+        return target + ".ResizeFrom(" + args[1] + ", " + args[2] + ", " + clone + suffix + ")";
     }
     if (row.clone !== null) {
         throw new Error("Selected clone requires a policy list");

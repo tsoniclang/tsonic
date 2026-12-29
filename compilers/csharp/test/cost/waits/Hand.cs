@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using System.Threading.Tasks;
+using Tsonic.Runtime;
 
 namespace Cost;
 
@@ -145,12 +146,36 @@ internal static partial class Measure
         return sum;
     }
 
-    private static long Complete(Task<long> task)
+    private static long Complete(Task<long> task) => task.GetAwaiter().GetResult();
+
+    private static Binding Waker(System.Threading.AutoResetEvent signal)
     {
-        while (!task.IsCompleted) Tsonic.Runtime.Loop.Current.Events.Next();
-        return task.GetAwaiter().GetResult();
+        System.Action notify = () => { signal.Set(); };
+        return Binding.Import(notify);
     }
 
-    private static async Task<long> Observe(
-        Tsonic.Runtime.Wait<long, Tsonic.Runtime.PlainItems<long>> wait) => await wait;
+    private static long Complete(Job<long, PlainItems<long>> job)
+    {
+        using var signal = new System.Threading.AutoResetEvent(false);
+        Root active = null!;
+        static void Invoke(Binding value) => value.Function<System.Action>()();
+        void Admit(Root root, bool independent)
+        {
+            active = root;
+            System.Action stop = root.End;
+            root.Install(Binding.Import(stop), Invoke, Waker(signal), Invoke);
+        }
+
+        var result = job.Publish(Admit, static value => value);
+        try
+        {
+            while (true)
+            {
+                bool? ready = active.Poll();
+                if (ready == true) { return result.GetAwaiter().GetResult(); }
+                if (ready == null && !signal.WaitOne(10000)) { throw new System.TimeoutException(); }
+            }
+        }
+        finally { active.End(); }
+    }
 }

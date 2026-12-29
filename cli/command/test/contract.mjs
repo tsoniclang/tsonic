@@ -30,6 +30,14 @@ const sources = {
 };
 
 export async function checkContract(command, folder) {
+    // The contract target is x. Give generated-source cases the same graph
+    // declarations as the real targets, with a manifest for this installation.
+    const schema = join(folder, "schema");
+    await write(schema, { "tsonic.json": JSON.stringify({ name: "common:", targets: ["x"] }) });
+    const source = fileURLToPath(new URL("../../../libs/common/src/", import.meta.url));
+    for (const name of ["ast.ts", "ast"]) {
+        await cp(join(source, name), join(schema, "src", name), { recursive: true });
+    }
     for (const file of (await readdir(contract)).filter(name => name.endsWith(".txt")).sort()) {
         const cases = casesOf(await readFile(join(contract, file), "utf8"));
         test("the cases of " + file, { concurrency: 6 }, async context => {

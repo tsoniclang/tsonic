@@ -257,8 +257,10 @@ internal abstract class PublishedCursor<T, Policy, P>
     private bool claimed;
     public P Current { get; private set; } = default!;
 
-    protected PublishedCursor(Source<T> input, Func<T, P> convert)
+    private readonly Policy policy;
+    protected PublishedCursor(Source<T> input, Func<T, P> convert, Policy policy)
     {
+        this.policy = policy;
         this.convert = convert;
         source = input;
     }
@@ -282,7 +284,7 @@ internal abstract class PublishedCursor<T, Policy, P>
     {
         if (!more) { Close(); return false; }
         try { Current = convert(item); }
-        finally { Policy.End(ref item); }
+        finally { policy.Release(ref item); }
         return true;
     }
 
@@ -296,8 +298,8 @@ internal abstract class PublishedCursor<T, Policy, P>
     }
 }
 
-internal sealed class PublishedValues<T, Policy, P>(Source<T> input, Func<T, P> convert)
-    : PublishedCursor<T, Policy, P>(input, convert), IEnumerable<P>, IEnumerator<P>
+internal sealed class PublishedValues<T, Policy, P>(Source<T> input, Func<T, P> convert, Policy policy = default)
+    : PublishedCursor<T, Policy, P>(input, convert, policy), IEnumerable<P>, IEnumerator<P>
     where T : struct where Policy : struct, ReleaseItem<T>
 {
     public IEnumerator<P> GetEnumerator() { Claim(); return this; }
@@ -325,7 +327,7 @@ internal sealed class PublishedAsyncValues<T, Policy, P>
     private TaskCompletionSource<bool>? pending;
     private bool polling;
 
-    internal PublishedAsyncValues(Source<T> input, Func<T, P> convert, Action<Root, bool> admit) : base(input, convert)
+    internal PublishedAsyncValues(Source<T> input, Func<T, P> convert, Action<Root, bool> admit, Policy policy = default) : base(input, convert, policy)
     {
         root = new Root(Poll, End);
         // Project owns the source until the view is successfully constructed.

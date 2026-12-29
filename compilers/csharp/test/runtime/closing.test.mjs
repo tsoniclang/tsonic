@@ -7,7 +7,7 @@ namespace Tsonic.Runtime;
 
 struct Item : ReleaseItem<int>
 {
-    public static void End(ref int id)
+    public void Release(ref int id)
     {
         Probe.trace += id;
         id = 0;
@@ -160,7 +160,7 @@ class Probe
     static int ends;
     struct Result : ReleaseItem<int>
     {
-        public static void End(ref int n)
+        public void Release(ref int n)
         {
             ++ends;
             if (n == 1) Start(2);
@@ -485,7 +485,7 @@ using System.Threading.Tasks;
 namespace Tsonic.Runtime;
 readonly struct Retire : ReleaseItem<int>
 {
-    public static void End(ref int n)
+    public void Release(ref int n)
     {
         Probe.Trace += n;
         if (n == 1) { throw new Fault("job"); }
@@ -577,6 +577,37 @@ class Probe
         if (value != 0 || Visited != 1) { throw new Exception("child was not consumed once"); }
         try { Work<Child>.Run(ref value); throw new Exception("missing caller accepted"); }
         catch (InvalidOperationException error) when (error.Message == "Release without its executor") {}
+    }
+}`,
+    );
+});
+
+test("an unread result uses the policy of the owning activation", () => {
+    run(
+        tasks,
+        `using System;
+using System.Threading.Tasks;
+namespace Tsonic.Runtime;
+readonly struct Retire(object owner) : ReleaseItem<int>
+{
+    public void Release(ref int value)
+    {
+        if (owner != Probe.Owner) { throw new Exception("wrong caller"); }
+        Probe.Trace += value;
+    }
+}
+class Probe
+{
+    internal static readonly object Owner = new();
+    internal static string Trace = "";
+    static void Main()
+    {
+        var task = new Execution<int, Retire>(new Retire(Owner)).Attach(Task.FromResult(1));
+        var moved = task.Take();
+        moved.End();
+        task.End();
+        new Execution<int, Retire>(new Retire(Owner)).Attach(Task.FromResult(2)).End();
+        if (Trace != "12") { throw new Exception(Trace); }
     }
 }`,
     );

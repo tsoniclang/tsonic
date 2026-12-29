@@ -43,6 +43,7 @@
         "demand": "common/src/executor/broker.ts#same"
     },
     "read": {
+        "targets": ["rust", "csharp", "mojo"],
         "inputs": [
             {
                 "name": "port",
@@ -74,6 +75,7 @@
         "behavior": "Write only the reported prefix, at most data.count bytes. Do not retain data or return its bytes."
     },
     "write": {
+        "targets": ["rust", "csharp", "mojo"],
         "inputs": [
             {
                 "name": "port",
@@ -103,6 +105,7 @@
         "demand": "common/src/io.ts#writePort"
     },
     "close": {
+        "targets": ["rust", "csharp", "mojo"],
         "inputs": [
             {
                 "name": "port",
@@ -120,6 +123,7 @@
         "demand": "common/src/stream/port.ts#close"
     },
     "standard": {
+        "targets": ["rust", "csharp", "mojo"],
         "inputs": [
             {
                 "name": "fd",
@@ -137,6 +141,7 @@
         "demand": "common/src/stream/port.ts#standard"
     },
     "waitReady": {
+        "targets": ["rust", "csharp", "mojo"],
         "inputs": [
             {
                 "name": "ports",
