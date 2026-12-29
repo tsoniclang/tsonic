@@ -351,7 +351,7 @@ packages. The instruction set supplies their ordinary failure routes.
 | `Pin` | `result: SlotId, place: PlaceId` | Read the path dependencies of place. Put a Read temporary of the type of place in result. It holds stability until Unpin or departure from its scope, which relinquishes the hold without ending its referent. No native pin is implied. | next |
 | `Unpin` | `pin: SlotId` | Take pin and end that hold. | next |
 | `Arithmetic` | `result: SlotId, operator: NumericOperator, domain: NumericDomain, policy: ArithmeticPolicy, left: Operand, right: Operand, fails: boolean` | Read left, read right, check operator in domain and policy if fails, give computed value. | next or failed at check |
-| `Unary` | `result: SlotId, operator: NumericOperator, domain: NumericDomain, policy: ArithmeticPolicy, operand: Operand, fails: boolean` | Read operand, check operator in domain and policy if fails, give value. | next or failed at check |
+| `Unary` | `result: SlotId, operator: NumericOperator, domain: NumericDomain, policy: ArithmeticPolicy, operand: Operand` | Read operand, give value. | next |
 | `Compare` | `result: SlotId, relation: Relation, subject: CompareSubject, left: Operand, right: Operand` | Read left then right at the given subject. Give comparison. Identity comparison reads identities. | next |
 | `Not` | `result: SlotId, operand: Operand` | Read operand, give its negation. | next |
 | `Convert` | `result: SlotId, from: NumericDomain, to: NumericDomain, rule: ConversionRule, policy: ArithmeticPolicy, operand: Operand, fails: boolean` | Read operand, check rule and policy if fails, give converted value. | next or failed at check |

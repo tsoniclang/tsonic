@@ -39,11 +39,11 @@ This part adds `throw`, `try`, `catch` and `finally`, and completes the checks o
 | `Compare` of two positions | always, because their texts can be different |
 | `Await` | A possible failure of the task execution. Keep this way unless the actual contract excludes it. |
 | `Bound` | if the field `fails` is true. Typing skips this operation for a known valid index. An open length keeps the failure edge. After substitution both operands can be known. A valid index clears the flag in the closed body, an invalid one gives INDEX01. |
-| `Arithmetic`, `Unary`, `Convert` | what `types/builtins/faults` says |
+| `Arithmetic`, `Convert` | what `types/builtins/faults` says |
 | `OpenCompute` | if the operation can fail for one member of the bound ([part 5](05-generics.md)) |
 | a release: of a value whose scope ends, of a temporary at the end of its statement, of a value that is replaced, of the elements that a list, a map or a set loses | if the release of its type can fail, see below |
 
-`Arithmetic`, `Unary` and `Convert` in core get a field `fails`. Typing decides it, because only typing knows the constant locals, and lowering copies it. Verify reads it. A target can leave out the test of a divisor if `fails` is false. The interpreter treats a fault of such an operation as a fault of the compiler.
+`Arithmetic` and `Convert` in core have a field `fails`. `Unary` has none, because no sign or complement can fail. Typing decides it, because only typing knows the constant locals, and lowering copies it. Verify reads it. A target can leave out the test of a divisor if `fails` is false. The interpreter treats a fault of such an operation as a fault of the compiler.
 
 | Operation | Cannot fail if |
 | --- | --- |
