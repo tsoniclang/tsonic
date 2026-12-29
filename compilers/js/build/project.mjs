@@ -126,7 +126,7 @@ export function accepted(api, project) {
     throw new Error(
         rows.length > 0
             ? rows.map(row => row.filter(part => part !== null).join(" ")).join("\n")
-            : JSON.stringify(issue ?? limit),
+            : JSON.stringify(issue ?? limit, (_, value) => (typeof value === "bigint" ? value.toString() : value)),
     );
 }
 
