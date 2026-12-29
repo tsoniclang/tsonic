@@ -280,9 +280,9 @@ export class Observations {
      * and the default effects of external inputs. Read the address fact
      * independently of replacement, including the original location of
      * a scalar lent to a keyed field.
-     * Publish StorageUses.storedLoan on loan inputs, including receivers.
-     * Read it for the supplying input's node, independently of whether
-     * this body captures the input binding or lets the loan escape.
+     * Publish StorageUses.storedLoan on every loan binding, including
+     * receivers, locals and saved results. Read it for the binding's own
+     * node independently of capture and escape. Exclude owning bindings.
      * Use occupancy evidence and exact live parts for conditional and partial.
      * Include the verified presence differences at shared finalizer entries.
      * A presence guard on the end of a whole binding proves conditional
