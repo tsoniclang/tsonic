@@ -19,7 +19,9 @@ import {
     restrictModule,
     shareModule,
     spelledMembers,
+    settingsSpan,
     useAmbient,
+    useSlash,
     wantedModules,
 } from "@index";
 import { List, rowAt, rowCount } from "@platform/list";
@@ -33,7 +35,7 @@ import { Libraries, Meaning, NoMeaning } from "../package/libraries";
 import { installedAt } from "../package/npm";
 import { Sources, isFile, mostBytes, shown } from "../package/sources";
 import { between, forward, staysInside } from "../settings/paths";
-import { Settings, settingsName } from "../settings/package";
+import { Settings, Slash, settingsName } from "../settings/package";
 import { Span } from "../settings/value";
 import type { Target } from "../target";
 import { Answer, Reply } from "./answer";
@@ -82,9 +84,9 @@ export class Collecting {
         }
         const folder = realpathSync(path);
         if (path !== folder) {
-            this.libraries.folders.add(path);
+            this.libraries.folders.push(path);
         }
-        this.libraries.folders.add(folder);
+        this.libraries.folders.push(folder);
         const specifier = request.specifier;
         const meaning = this.libraries.fromFolder(folder, false, specifier, target, this.findings);
         if (!this.findings.none()) {
@@ -97,7 +99,7 @@ export class Collecting {
         }
         const instance = this.libraries.packages[meaning.owner].instance;
         const module = meaning.module;
-        if (!this.added.has(`${instance} ${module}`)) {
+        if (!this.added.contains(`${instance} ${module}`)) {
             this.add(meaning.owner, module, meaning.file, target);
         }
         if (this.findings.none()) {
@@ -114,17 +116,17 @@ export class Collecting {
     files(): string[] {
         let files: string[] = [];
         for (const path of this.sources.files) {
-            files.add(path);
+            files.push(path);
         }
         for (const row of this.libraries.packages) {
-            files.add(join(row.folder, settingsName));
+            files.push(join(row.folder, settingsName));
         }
         return move(files);
     }
 
     // The number of modules with a source.
     modules(): uint32 {
-        return this.added.count;
+        return this.added.len();
     }
 
     // Answers until nothing is open.
@@ -135,14 +137,14 @@ export class Collecting {
             if (wanted.state === "stopped") {
                 return;
             }
-            let left: uint32[] = [];
+            let answered = false;
             for (let position: uint32 = 0; position < rowCount(wanted.rows); position += 1) {
                 // Every row is answered before the next question.
-                if (!this.answer(rowAt(wanted.rows, position), target)) {
-                    left.add(position);
+                if (this.answer(rowAt(wanted.rows, position), target)) {
+                    answered = true;
                 }
             }
-            if (left.count < rowCount(wanted.rows)) {
+            if (answered) {
                 continue;
             }
             if (!this.findings.none()) {
@@ -227,7 +229,7 @@ export class Collecting {
                 return null;
             }
         }
-        this.sources.files.add(path);
+        this.sources.files.push(path);
         return real;
     }
 
@@ -268,7 +270,7 @@ export class Collecting {
         target: T,
     ): void {
         const instance = this.libraries.packages[owner].instance;
-        if (!this.added.add(`${instance} ${module}`)) {
+        if (!this.added.insert(`${instance} ${module}`)) {
             return;
         }
         this.open(owner, instance);
@@ -279,7 +281,7 @@ export class Collecting {
         addModule(this.project, instance, module, target.input(move(content)));
         nameModule(this.project, module, this.libraries.packages[owner].physical(file.path), shown(file.path));
         const source: borrow<Package> = this.libraries.packages[owner];
-        const shared = source.library && source.settings.targets.names.count > 1 && !source.settings.uses.keeps(module);
+        const shared = source.library && source.settings.targets.names.len() > 1 && !source.settings.uses.keeps(module);
         const form = file.form;
         if (form === null) {
             if (file.own) {
@@ -301,19 +303,32 @@ export class Collecting {
         }
     }
 
-    // The ambient modules of a package come with its first module.
+    // Register the package profile once, before discovery of its first module.
     private open(this: mut<Collecting>, owner: uint32, instance: string): void {
-        if (!this.opened.add(owner)) {
+        if (!this.opened.insert(owner)) {
             return;
         }
         const settings: borrow<Settings> = this.libraries.packages[owner].settings;
-        const span = settings.uses.list;
-        if (span === null) {
-            return;
+        const span = settings.uses.profile.list;
+        if (span !== null) {
+            beginAutoImports(this.project, instance, settingsName, span.start, span.end);
+            for (const row of settings.uses.profile.autoImport) {
+                useAmbient(this.project, instance, row.text, settingsName, row.at.start, row.at.end);
+            }
         }
-        beginAutoImports(this.project, instance, settings.file.path, span.start, span.end);
-        for (const row of settings.uses.autoImport) {
-            useAmbient(this.project, instance, row.text, settings.file.path, row.at.start, row.at.end);
+        const slash: borrow<Slash | null> = settings.uses.profile.slash;
+        if (slash !== null) {
+            const module = slash.module.at;
+            const name = slash.exported.at;
+            useSlash(
+                this.project,
+                instance,
+                slash.module.text,
+                slash.exported.text,
+                settingsName,
+                settingsSpan(module.start, module.end),
+                settingsSpan(name.start, name.end),
+            );
         }
     }
 
@@ -328,18 +343,18 @@ export class Collecting {
             if (file && path === null) {
                 continue;
             }
-            uses.add(
+            uses.push(
                 new Use(row.instance, this.libraries.packages[owner].folder, row.specifier, path, listOf(row.names)),
             );
         }
         const members = listOf(spelledMembers(this.project));
         let libraries: Library[] = [];
-        for (let i: uint32 = 1; i < this.libraries.packages.count; i += 1) {
-            if (!this.opened.has(i)) {
+        for (let i: uint32 = 1; i < this.libraries.packages.len(); i += 1) {
+            if (!this.opened.contains(i)) {
                 continue;
             }
             const source: borrow<Package> = this.libraries.packages[i];
-            libraries.add(new Library(source.folder, source.instance));
+            libraries.push(new Library(source.folder, source.instance));
         }
         const root: borrow<Package> = this.libraries.packages[0];
         const question = new Question(root.folder, root.library, move(uses), move(members), move(libraries));
@@ -347,7 +362,7 @@ export class Collecting {
         if (!this.findings.none()) {
             return;
         }
-        for (let position: uint32 = 0; position < question.uses.count; position += 1) {
+        for (let position: uint32 = 0; position < question.uses.len(); position += 1) {
             const use: borrow<Use> = question.uses[position];
             const reply: borrow<Reply> = replies[replyFor(replies, position)];
             const reason = reply.reason;
@@ -374,7 +389,7 @@ function asked<T extends Target>(
 // The one reply for a row of the question.
 function replyFor(replies: Reply[], row: uint32): uint32 {
     let found: uint32 | null = null;
-    for (let position: uint32 = 0; position < replies.count; position += 1) {
+    for (let position: uint32 = 0; position < replies.len(); position += 1) {
         if (replies[position].row !== row) {
             continue;
         }
@@ -392,7 +407,7 @@ function replyFor(replies: Reply[], row: uint32): uint32 {
 function listOf(rows: List<string>): string[] {
     let result: string[] = [];
     for (let position: uint32 = 0; position < rowCount(rows); position += 1) {
-        result.add(rowAt(rows, position));
+        result.push(rowAt(rows, position));
     }
     return move(result);
 }

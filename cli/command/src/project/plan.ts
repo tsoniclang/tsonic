@@ -72,9 +72,9 @@ export class Plan implements Entries {
     entry(this: mut<Plan>, path: TextValue, name: string): void {
         const module = moduleIn(this.source, path.text);
         if (module === null) {
-            this.strays.add(path.at);
+            this.strays.push(path.at);
         } else {
-            this.entries.add(new Entry(module, path.at, name));
+            this.entries.push(new Entry(module, path.at, name));
         }
     }
 
@@ -91,7 +91,7 @@ export class Plan implements Entries {
     }
 
     driver(this: mut<Plan>, wrapper: string, slot: string, specifier: string, exported: string): void {
-        this.drivers.add(new DriverInput(wrapper, slot, specifier, exported));
+        this.drivers.push(new DriverInput(wrapper, slot, specifier, exported));
     }
 
     packagePaths(this: mut<Plan>, instance: string, folder: string, source: string): void {
@@ -99,7 +99,7 @@ export class Plan implements Entries {
     }
 
     private paths(instance: string): borrow<PackagePaths, this> {
-        if (!this.packages.has(instance)) {
+        if (!this.packages.containsKey(instance)) {
             throw new Error(`Unknown package instance ${instance}`);
         }
         return this.packages[instance];

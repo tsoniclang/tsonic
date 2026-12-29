@@ -40,14 +40,14 @@ export class ObjectValue {
     names(): string[] {
         let result: string[] = [];
         for (const entry of this.fields) {
-            result.add(entry.key);
+            result.push(entry.key);
         }
         return move(result);
     }
 
     // The text of a field. Empty without one.
     text(name: string): string {
-        if (!this.fields.has(name)) {
+        if (!this.fields.containsKey(name)) {
             return "";
         }
         const value: borrow<Value> = this.fields[name];
@@ -55,7 +55,7 @@ export class ObjectValue {
     }
 
     truth(name: string): boolean {
-        if (!this.fields.has(name)) {
+        if (!this.fields.containsKey(name)) {
             return false;
         }
         const value: borrow<Value> = this.fields[name];
@@ -63,7 +63,7 @@ export class ObjectValue {
     }
 
     object(name: string): borrow<ObjectValue | null, this> {
-        if (!this.fields.has(name)) {
+        if (!this.fields.containsKey(name)) {
             return null;
         }
         const value: borrow<Value> = this.fields[name];
@@ -72,7 +72,7 @@ export class ObjectValue {
 
     // The items of a list. None without one.
     list(name: string): borrow<Value[], this> {
-        if (!this.fields.has(name)) {
+        if (!this.fields.containsKey(name)) {
             return this.none;
         }
         const value: borrow<Value> = this.fields[name];
@@ -118,11 +118,11 @@ class Reader {
 
     constructor(text: string) {
         this.text = text;
-        this.at = text.start;
+        this.at = text.start();
     }
 
     private code(): uint32 {
-        return this.at.code ?? 0;
+        return this.at.code() ?? 0;
     }
 
     private next(this: mut<Reader>): void {
@@ -203,7 +203,7 @@ class Reader {
         let items: Value[] = [];
         while (!this.take(char("]").code)) {
             const value = this.value();
-            items.add(move(value));
+            items.push(move(value));
             if (!this.stands(char("]").code)) {
                 this.expect(char(",").code);
             }
@@ -220,14 +220,14 @@ class Reader {
                 this.next();
                 continue;
             }
-            parts.add(this.text.slice(from, this.at));
+            parts.push(this.text.slice(from, this.at));
             this.next();
             const code = this.code() === char("u").code ? this.wide() : escaped(this.code());
-            parts.add(string.fromCode(code) ?? "\u{fffd}");
+            parts.push(fromCode(code) ?? "\u{fffd}");
             this.next();
             from = this.at;
         }
-        parts.add(this.text.slice(from, this.at));
+        parts.push(this.text.slice(from, this.at));
         this.next();
         return parts.join("");
     }

@@ -43,7 +43,7 @@ class Selected {
     }
 
     require(this: mut<Selected>, real: string, symbol: string, linux: boolean): void {
-        if (!this.files.has(real)) {
+        if (!this.files.containsKey(real)) {
             const entries = definitions(readFileSync(real), linux);
             for (const previous of this.requested) {
                 if (entries.defines(previous.key)) {
@@ -55,7 +55,7 @@ class Selected {
         if (!this.files[real].callable(symbol)) {
             throw new Error(`No unique external function ${symbol} in ${real}.`);
         }
-        if (this.requested.has(symbol) && this.requested[symbol] === real) {
+        if (this.requested.containsKey(symbol) && this.requested[symbol] === real) {
             return;
         }
         for (const file of this.files) {
@@ -79,7 +79,7 @@ export class Archives {
     }
 
     register(this: mut<Archives>, owner: Package): void {
-        if (owner.settings.uses.archives.count !== 0) {
+        if (owner.settings.uses.archives.len() !== 0) {
             this.tables.set(owner.instance, new Table(owner));
         }
     }
@@ -92,7 +92,7 @@ export class Archives {
         symbol: string,
         used: mut<Set<string>>,
     ): string {
-        if (!this.tables.has(instance)) {
+        if (!this.tables.containsKey(instance)) {
             throw new Error(`The package ${instance} has no archive table.`);
         }
         const path = this.tables[instance].path(key, system);
@@ -104,8 +104,8 @@ export class Archives {
         if (!staysInside(forward(relative(folder, real)))) {
             throw new Error(`The archive ${path} leaves its package.`);
         }
-        used.add(path);
-        used.add(real);
+        used.insert(path);
+        used.insert(real);
         if (system === "linux") {
             this.linux.require(real, symbol, true);
         } else {

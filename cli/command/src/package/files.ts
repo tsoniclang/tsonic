@@ -138,7 +138,7 @@ export function modulesOf(owner: Package, target: string): string[] {
             const path = join(owner.sources(), local);
             if (isFolder(path)) {
                 if (name !== "node_modules" && !name.startsWith(".") && path !== written) {
-                    folders.add(local);
+                    folders.push(local);
                 }
                 continue;
             }
@@ -150,8 +150,8 @@ export function modulesOf(owner: Package, target: string): string[] {
                 continue;
             }
             const module = stand === null ? local : stand.module;
-            if (known.add(module)) {
-                modules.add(module);
+            if (known.insert(module)) {
+                modules.push(module);
             }
         }
     }
