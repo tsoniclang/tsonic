@@ -676,7 +676,7 @@ class Lists {
         groups: mut<Groups>,
         boundary: boolean,
         lasting: mut<Uint32Vector>,
-        owners: mut<Uint32Vector>,
+        locations: mut<Uint32Vector>,
         referents: mut<Referents>,
     ): void {
         const code: borrow<Verified> = this.code;
@@ -685,8 +685,8 @@ class Lists {
             const node = this.selected.loans.nodes.slot(this.number, slot);
             const row = code.body.slot(slot);
             const kind = this.program.types.kind(row.type);
-            if (kind.same(kindList) || kind.same(kindArray)) {
-                owners.replace(node, 1);
+            if (kind.same(kindList) || kind.same(kindArray) || kind.same(kindSlice)) {
+                locations.replace(node, needsBacking);
             }
             if (is<CaptureSlot>(row.role) && !row.content.owned()) {
                 referents.stored.replace(node, 1);
@@ -743,7 +743,7 @@ export function storage(program: Program, selected: Facts): StorageUses {
     let marks = zeros(nodes.count());
     let groups = new Groups(parents, marks);
     let referents = new Referents(program, selected);
-    let owners = zeros(nodes.count());
+    let locations = zeros(nodes.count());
     let lasting = zeros(nodes.count());
     for (let i: uint32 = 0; i < selected.bodies.count; i += 1) {
         if (selected.index.body(i)) {
@@ -752,7 +752,7 @@ export function storage(program: Program, selected: Facts): StorageUses {
                 groups,
                 entry || selected.indirectCaller(i),
                 lasting,
-                owners,
+                locations,
                 referents,
             );
         }
@@ -789,8 +789,8 @@ export function storage(program: Program, selected: Facts): StorageUses {
     loans.towardsOrigins(lasting, zeros(loans.edgeCount()));
     referents.close(loans, program);
     for (let i: uint32 = 0; i < nodes.count(); i += 1) {
-        const backing: uint32 = lasting.at(i) !== 0 && owners.at(i) !== 0 ? needsBacking : 0;
-        owners.replace(i, backing | referents.needs(i));
+        const backing: uint32 = lasting.at(i) !== 0 ? locations.at(i) : 0;
+        locations.replace(i, backing | referents.needs(i));
     }
-    return new StorageUses(move(parents), move(marks), move(inputs), move(owners));
+    return new StorageUses(move(parents), move(marks), move(inputs), move(locations));
 }

@@ -47,7 +47,7 @@ import {
 } from "./readings.mjs";
 import { include, measure, summary, totals } from "./counts.mjs";
 import { damageCases, missingAccess, rejectDamaged } from "./damage.mjs";
-import { storedExternal, storedFields, storedOrigins } from "./stored-loans.mjs";
+import { sliceBacking, storedExternal, storedFields, storedOrigins, storedProjection } from "./stored-loans.mjs";
 import { receiverCompletion, receiverReplacement, mixedReceivers } from "./receivers.mjs";
 import { checkTraversal, traversals } from "./traversal.mjs";
 
@@ -143,6 +143,8 @@ test("every admitted root publishes both cleanup projections in each reached dom
     await context.test("initialize guards without a lexical sequence", () => syntheticActivation(api));
     await context.test("carry writes through a moved closure home", () => captureWrites(api));
     await context.test("preserve whole replacement across union narrowing", () => narrowedAddress(api));
+    await context.test("retain the backing through each slice that supplies a surviving view", () => sliceBacking(api));
+    await context.test("keep the saved base of a loan projected into a closure", () => storedProjection(api));
     await context.test("distinguish storing a loan from replacing a referent", () => storedFields(api));
     await context.test("keep separate external origins through stored and returned loans", () => storedExternal(api));
     await context.test("trace stored loans through results, receivers and indirect calls", () => storedOrigins(api));

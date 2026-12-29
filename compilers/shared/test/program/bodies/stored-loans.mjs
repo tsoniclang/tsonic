@@ -173,3 +173,53 @@ export function storedExternal(api) {
         }
     }
 }
+
+export async function sliceBacking(api) {
+    for (const file of ["a-half-is-returned", "a-half-is-returned-for-change"]) {
+        const source = await readFile("test/cases/corpus/slices/split/loops/" + file + ".ts", "utf8");
+        const selected = example(api, source);
+        const rest = api.textBody(selected, "rest", null);
+        const input = fieldOf(rest, "xs");
+        assert.equal(input.requiresBacking, true, file);
+        assert.equal(input.storedLoan, false, file);
+        assert.equal(input.addressRequired, false, file);
+        assert.equal(fieldOf(rest, "high").requiresBacking, true, file);
+        assert.equal(fieldOf(api.textBody(selected, "run", null), "xs").requiresBacking, true, file);
+    }
+
+    const local = example(
+        api,
+        `
+        export function run(xs: Slice<int32>): int32 {
+            const [, high] = xs.split(1);
+            return high[0];
+        }
+    `,
+    );
+    const read = api.textBody(local, "run", null);
+    assert.equal(fieldOf(read, "xs").requiresBacking, false);
+    assert.equal(fieldOf(read, "high").requiresBacking, false);
+}
+
+export async function storedProjection(api) {
+    const source = await readFile(
+        "test/cases/corpus/loans/origins/loan-lifetimes/closure-with-part-of-returned-loan.ts",
+        "utf8",
+    );
+    const body = api.textBody(example(api, source, "f"), "f", null);
+    const projected = fieldOf(body, "p");
+    assert.equal(projected.captured, true);
+    const support = projected.support.find(item => item.reborrow && item.backing.path.length > 0);
+    assert.ok(support);
+    const saved = api.textBinding(body, support.backing.root.value.position);
+    assert.equal(saved.name, null);
+    assert.equal(saved.storage.storedLoan, true);
+    assert.equal(projected.storedLoan, true);
+    assert.equal(saved.storage.captured, false);
+    assert.equal(saved.storage.addressRequired, false);
+    assert.equal(saved.storage.escapes, false);
+    assert.equal(fieldOf(body, "r").storedLoan, false);
+
+    const read = example(api, source.replace("use(() => p.n)", "p.n"), "f");
+    assert.ok(api.textBody(read, "f", null).bindings.every(binding => !binding.storage.storedLoan));
+}
