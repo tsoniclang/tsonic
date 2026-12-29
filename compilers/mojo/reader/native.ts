@@ -168,7 +168,7 @@ function takes(input: DocInput, wanted: Expected): boolean {
 }
 
 // The module of a documented path /package/sub/module/Trait inside the linked native package.
-export function callbackOf(
+function callbackOf(
     row: DocFunction,
     input: DocInput,
     home: string,
@@ -196,6 +196,17 @@ export function callbackOf(
         return new CallbackLink(position, inside === "" ? root : `${root}.${inside}`, parameter.bound);
     }
     return null;
+}
+
+function consumingInput(row: DocFunction, input: DocInput, module: DocModule, name: string): boolean {
+    const path =
+        name === "Transfer" ? "/tsonic_runtime/task/Transfer" : `/${module.declared.split(".").join("/")}/Entry`;
+    for (const parameter of row.parameters) {
+        if (parameter.inferred && input.type === parameter.name && parameter.path === path) {
+            return true;
+        }
+    }
+    return false;
 }
 
 function kernelInput(row: DocFunction, input: DocInput): boolean {
@@ -266,6 +277,10 @@ function linked(row: DocFunction, declaration: Declaration, module: DocModule, h
         match.input = position;
         if (wanted.callback && wanted.type === "Kernel") {
             if (!kernelInput(row, input)) {
+                return null;
+            }
+        } else if (wanted.callback && (wanted.type === "Entry" || wanted.type === "Transfer")) {
+            if (!consumingInput(row, input, module, wanted.type)) {
                 return null;
             }
         } else if (wanted.callback) {
@@ -351,9 +366,8 @@ export function structOf(module: DocModule, name: string): borrow<DocStruct | nu
     return null;
 }
 
-// The link of a declaration, or what is wrong with its native file, as the end of a sentence that begins with the file. `home` is the module
-// in the output.
-export function implement(declaration: Declaration, module: DocModule, home: string): NativeLink | string {
+// The shared binding identifies exactly one row. Check it against each selected application.
+export function implement(declaration: Declaration, module: DocModule, position: uint32): NativeLink | string {
     for (const input of declaration.inputs) {
         if (input.type !== "") {
             continue;
@@ -375,30 +389,12 @@ export function implement(declaration: Declaration, module: DocModule, home: str
         return `has no struct ${declaration.owner}`;
     }
     const rows: borrow<DocFunction[]> = struct === null ? module.functions : struct.functions;
-    let known = false;
-    let match: NativeLink | null = null;
-    for (const row of rows) {
-        if (row.name !== declaration.name) {
-            continue;
-        }
-        known = true;
-        const link = linked(row, declaration, module, home);
-        if (link === null) {
-            continue;
-        }
-        // A second matching signature is ambiguous even if only one raises.
-        if (match !== null) {
-            return `has several implementations of ${declaration.text()}`;
-        }
-        match = move(link);
+    const match = linked(rows[position], declaration, module, module.path);
+    if (match === null) {
+        return `has another ${declaration.name}. The declaration needs ${declaration.text()}`;
     }
-    if (match !== null) {
-        if (match.raises && !declaration.fails) {
-            return `has ${declaration.name}, which raises, and the rules say that it cannot fail`;
-        }
-        return move(match);
+    if (match.raises && !declaration.fails) {
+        return `has ${declaration.name}, which raises, and the rules say that it cannot fail`;
     }
-    return known
-        ? `has another ${declaration.name}. The declaration needs ${declaration.text()}`
-        : `has no ${declaration.name}`;
+    return move(match);
 }

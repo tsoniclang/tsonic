@@ -90,7 +90,6 @@ export class DescribedModule {
     readonly instance: string;
     readonly module: string;
     readonly specifier: string;
-    readonly local: boolean;
     readonly identity: PackageIdentity;
     // The first declaration names a whole overload group for a forwarding module.
     first: Map<string, string>;
@@ -102,7 +101,6 @@ export class DescribedModule {
     omissions: DescribedOmission[];
 
     constructor(instance: string, module: string, identity: PackageIdentity, source: string) {
-        this.local = !source.isEmpty();
         this.specifier = source.isEmpty() ? module : source;
         this.instance = instance;
         this.module = module;
@@ -122,7 +120,7 @@ export class NotFound implements Copy {
     readonly reason: string;
     readonly missingStandard: boolean;
 
-    constructor(reason: string, missingStandard: boolean = false) {
+    constructor(reason: string, missingStandard: boolean) {
         this.reason = reason;
         this.missingStandard = missingStandard;
     }
@@ -133,7 +131,7 @@ function unreadable(name: string, message: string): NotFound {
     if (message.contains("error: unable to locate module 'std'")) {
         return new NotFound("Mojo could not find std. Run the command with pixi run.", true);
     }
-    return new NotFound(`Mojo cannot read ${name}. ${message}`);
+    return new NotFound(`Mojo cannot read ${name}. ${message}`, false);
 }
 
 // The identity of a package in the manifest.
@@ -151,7 +149,7 @@ export class PackageIdentity implements Copy {
 
 class Library {
     readonly identity: PackageIdentity;
-    readonly modules: DocModule[];
+    modules: DocModule[];
 
     constructor(identity: PackageIdentity, modules: owned<DocModule[]>) {
         this.identity = identity;
@@ -228,6 +226,7 @@ export class SourceRoot implements Copy {
 }
 
 export class Reader {
+    documents: Map<string, DocModule>;
     roots: Map<string, SourceRoot>;
     // Preserve each path as read. The shared writer owns the ordered set.
     inputs: string[];
@@ -237,11 +236,27 @@ export class Reader {
     packages: PackageIdentity[];
 
     constructor() {
+        this.documents = new Map<string, DocModule>();
         this.roots = new Map<string, SourceRoot>();
         this.inputs = [];
         this.links = [];
         this.handles = [];
         this.packages = [];
+    }
+}
+
+// Retain the original positions of the documented implementations without copying the whole library.
+function retain(
+    modules: Map<string, DescribedModule>,
+    library: mut<Library>,
+    documents: mut<Map<string, DocModule>>,
+): void {
+    while (library.modules.len() > 0) {
+        const row = library.modules.pop();
+        if (row !== null && modules.containsKey(row.path)) {
+            const path = row.path;
+            documents.set(path, move(row));
+        }
     }
 }
 
@@ -260,6 +275,16 @@ export class Descriptions {
         this.modules = new Map<string, DescribedModule>();
     }
 
+    // Installed packages are shared by many requests. Transfer their rows only after the last one.
+    finish(this: mut<Descriptions>, reader: mut<Reader>): void {
+        for (const path of reader.inputs) {
+            let library = this.libraries.remove(path);
+            if (library !== null && is<Library>(library)) {
+                retain(this.modules, library, reader.documents);
+            }
+        }
+    }
+
     read(this: mut<Descriptions>, specifier: string, names: string[], reader: mut<Reader>): string | NotFound {
         const found = find(specifier, this.folders);
         if (found === null) {
@@ -267,6 +292,7 @@ export class Descriptions {
                 this.folders.len() === 0
                     ? "There is no environment of pixi here."
                     : `No package in ${this.folders.join(", ")} has this name.`,
+                false,
             );
         }
         if (!this.libraries.containsKey(found.path)) {
@@ -288,7 +314,7 @@ export class Descriptions {
             return library;
         }
         if (!library.has(specifier)) {
-            return new NotFound(`The package ${found.path} has no module ${specifier}.`);
+            return new NotFound(`The package ${found.path} has no module ${specifier}.`, false);
         }
         const id = library.identity;
         const instance = id.version === "" ? id.name : `${id.name}@${id.version}`;
@@ -323,11 +349,11 @@ export class Descriptions {
         }
         const home = reader.roots[owner];
         if (home.path !== root) {
-            return new NotFound(`Two source roots for ${owner}`);
+            return new NotFound(`Two source roots for ${owner}`, false);
         }
         const end = specifier.findLast(".mojo");
         if (end === null) {
-            return new NotFound(`Missing Mojo suffix on ${specifier}`);
+            return new NotFound(`Missing Mojo suffix on ${specifier}`, false);
         }
         let module = home.name;
         const relative = specifier.slice(specifier.start(), end);
@@ -336,12 +362,12 @@ export class Descriptions {
                 continue;
             }
             if (part.isEmpty() || part.contains(".") || part.contains("`")) {
-                return new NotFound(`Invalid Mojo module component in ${specifier}`);
+                return new NotFound(`Invalid Mojo module component in ${specifier}`, false);
             }
             module = modulePath(module, part);
         }
         if (this.modules.containsKey(module)) {
-            return new NotFound(`${specifier} and ${this.modules[module].specifier} name the same Mojo module`);
+            return new NotFound(`${specifier} and ${this.modules[module].specifier} name the same Mojo module`, false);
         }
         reader.inputs.push(path);
         const instance = `file@${owner}`;
@@ -349,9 +375,9 @@ export class Descriptions {
             const identity = new PackageIdentity(instance, "", contentOf(path));
             const file = documentOf(this.folder, path, runtime(), false, module);
             if (file.len() !== 1) {
-                return new NotFound(`Mojo did not describe ${specifier} as a module`);
+                return new NotFound(`Mojo did not describe ${specifier} as a module`, false);
             }
-            const library = new Library(identity, move(file));
+            let library = new Library(identity, move(file));
             this.modules.set(module, new DescribedModule(instance, module, identity, specifier));
             for (const name of names) {
                 if (!sourceDeclaration(library.modules[0], name, this.modules[module], reader)) {
@@ -359,6 +385,7 @@ export class Descriptions {
                 }
                 this.modules[module].bindings.describe(library.modules[0], name, reader.links, reader.handles);
             }
+            retain(this.modules, library, reader.documents);
             return instance;
         } catch (error) {
             return unreadable(specifier, error.message);
