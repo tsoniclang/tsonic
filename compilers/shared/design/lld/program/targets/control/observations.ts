@@ -106,7 +106,17 @@ export class Observations {
      * take, a fresh owned result, including delivery on resumption, transfers
      * by MoveValue when the closed type has no implicit copy. A place read
      * needs proof of its access. Include transfers at acquisition before
-     * observation. A verified read of a noncopyable value lends its right.
+     * observation. The load of a place determines the access to its
+     * source. A take of a later result slot, including a return, does
+     * not transfer the original place. A verified read of a noncopyable
+     * value lends its right.
+     * Publish a move from a place only for an owned source with a
+     * verified consuming use at its own move. The use must discharge
+     * that value. Reject a module constant, loan, retained source or
+     * mismatched take as missing access. A last use alone grants no move.
+     * An owned field may be consumed without consuming its siblings.
+     * After decomposition, require the first source binding, layout
+     * position and consumed field slot to match the same Unpack.
      * Never infer a copy from missing evidence.
      * Save only
      * the value or selectors that the proof requires at the observation. The

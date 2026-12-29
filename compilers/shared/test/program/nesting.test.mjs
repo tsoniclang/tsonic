@@ -284,6 +284,22 @@ function second(x: int32, y: int32): int32 { if (y === 0) throw new Error("y"); 
     }
 });
 
+test("taking a return slot preserves the copy or move at the original read", () => {
+    const select = compile(`
+        class Point implements Copy { n: int32; constructor(n: int32) { this.n = n; } }
+        const point = new Point(2);
+        export function get(): Point { return point; }
+        export function fromLoan(p: Point): Point { return p; }
+        export function fromOwner(p: owned<Point>): Point { return move(p); }
+        export function fromArray(a: Point[], i: uint32): Point { return a[i]; }
+    `);
+    for (const name of ["get", "fromLoan", "fromArray", "fromOwner"]) {
+        const body = select(name);
+        const input = body.named("return")[0].value.value;
+        assert.equal(api.variantAccess(input.access), name === "fromOwner" ? "MoveValue" : "CopyValue", name);
+    }
+});
+
 test("a compound operator reads the previous value of its selected place before the right operand", () => {
     const body = compile(`
         class C {
