@@ -1,7 +1,7 @@
 ---
 title: "Records and classes in one union"
 description: "A record and a class can offer the same fields while keeping distinct types. Read shared fields directly and narrow the union for the rest."
-spec: ["lld/20-records-and-patterns.md", "lld/04-unions.md", "VALUES.md"]
+spec: ["LANGUAGE.md", "VALUES.md"]
 ---
 
 ## Read a public field

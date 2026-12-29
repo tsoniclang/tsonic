@@ -1,7 +1,7 @@
 ---
 title: "A file for one target"
 description: "Keep the same public names while choosing an implementation for one target. Importers keep using the same path."
-spec: ["lld/13-modules.md", "lld/21-command.md"]
+spec: ["LANGUAGE.md", "../../cli/command/design/21-command.md"]
 ---
 
 ## Select a file by its suffix

@@ -1,7 +1,7 @@
 ---
 title: "Functions from text"
 description: "A library that writes a CSV file needs different field reads for each kind of row. With `code` it can build a function from text and have the compiler check it."
-spec: ["lld/23-code.md", "lld/22-ast.md", "lld/07-evaluation.md"]
+spec: ["GENERICS.md", "LANGUAGE.md"]
 ---
 
 ## Start with one arrow

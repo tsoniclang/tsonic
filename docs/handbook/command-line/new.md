@@ -1,7 +1,7 @@
 ---
 title: "Starting a package with new"
 description: "Create an application or source library for the chosen target in the current folder. See which files the command writes and which existing files it leaves alone."
-spec: ["lld/21-command.md", "lld/13-modules.md"]
+spec: ["../../cli/command/design/21-command.md", "LANGUAGE.md"]
 ---
 
 ## Run the compiler in the project folder

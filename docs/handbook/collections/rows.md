@@ -1,7 +1,7 @@
 ---
 title: "Arrays of arrays"
 description: "Use one pair of brackets for each dimension. Read the sizes in the same order as the indexes, starting with the outside."
-spec: ["lld/17-arrays.md", "GENERICS.md"]
+spec: ["VALUES.md", "GENERICS.md"]
 ---
 
 ## Put three seats in each of two rows

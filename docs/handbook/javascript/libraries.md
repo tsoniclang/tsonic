@@ -1,7 +1,7 @@
 ---
 title: "Libraries and native files"
 description: "Use Tsonic libraries, read TypeScript declarations and supply an implementation in an ES module."
-spec: ["lld/13-modules.md", "lld/14-descriptions.md", "lld/16-our-libraries.md"]
+spec: ["LANGUAGE.md", "BOUNDARIES.md"]
 ---
 
 ## Install dependencies

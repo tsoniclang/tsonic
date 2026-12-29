@@ -2,7 +2,7 @@
 
 What the target `js` adds to the command line of the shared compiler.
 
-The command line is written in Tsonic in the folder `command` of the repository `tsonic`. [Part 21](../../../../cli/command/design/21-command.md) of its design has the commands, the settings, the rounds in which sources are found, and the interface `Target`. The rules for packages, files and names are in [part 13](../../../shared/design/legacy/lld/13-modules.md). This file says what this repository adds.
+The command line is written in Tsonic in the folder `command` of the repository `tsonic`. [Part 21](../../../../cli/command/design/21-command.md) of its design has the commands, the settings, the rounds in which sources are found, and the interface `Target`. The rules for packages, files and names are in [the module rules](../../../../docs/language/LANGUAGE.md#project-and-names). This file says what this repository adds.
 
 Report target-specific input paths to the [shared writer](../../../../cli/command/design/21-command.md#7-writing-the-output).
 Its single ordered set includes every installation path and the resolved
@@ -34,7 +34,7 @@ Pass `--test` to the emitter. Apply P0 `Bound` in both modes. Keep its failure e
 | --- | --- | --- |
 | `worker` | `false` | values can be posted to other threads ([part 5](05-tasks-and-threads.md#10-threads)) |
 | `exports` | none | `readExports` from the shared `settings/exports` reads one or more source files, each with a nonempty list of function names. Pass the choices to P24 for validation. Use the logical path `src/greet.ts` also when `src/greet.js.ts` is in force. |
-| `output` | see part 13 | |
+| `output` | see the module contract | |
 
     { "targets": { "js": { "exports": { "src/greet.ts": ["greet", "leave"] } } } }
 
@@ -99,7 +99,7 @@ The installation test packs the checkout with `dist`, `reader` and three native 
 The launcher script `tsonic` starts the native compiler in `@tsonic/javascript-linux-x64`
 or `@tsonic/javascript-darwin-arm64`. The [shared launcher](../../../../cli/command/design/21-command.md#12-installation-with-npm)
 owns selection, versions and host requirements. `bin/tsonic-js` is the private executable.
-The [compiler build](../../../shared/design/legacy/lld/10-self-build.md#native-commands) currently uses Mojo. The package builder of tsonic-mojo uses this target’s `commandSources` and substitutes its Mojo platform and `reader.mojo.ts` with the native operations in `reader.mojo`. The command on Node keeps calling `reader.mjs` directly.
+The [compiler build](../../../../docs/guide/rebuild.md) currently uses Mojo. The package builder of tsonic-mojo uses this target’s `commandSources` and substitutes its Mojo platform and `reader.mojo.ts` with the native operations in `reader.mojo`. The command on Node keeps calling `reader.mjs` directly.
 
 The native command finds `share/tsonic-js` beside the directory of its executable in the same way as tsonic-mojo. It contains the version, runtime, reader and its JavaScript dependencies. Both commands built on Mojo use the same input conversion and JSON reader from tsonic-mojo. The native host looks for direct dependencies up the chain of `node_modules` folders, resolves links, reads package metadata and computes relative paths. A command that needs neither JavaScript files nor npm types works without Node.
 
@@ -335,7 +335,7 @@ compiler. They introduce no JavaScript value or marker.
 
 ### 8.8. Native declarations in source
 
-Apply shared part 14 section 4. An authored Tsonic declaration carries
+Apply the external contract. An authored Tsonic declaration carries
 its contract in `attr(native({...}))` and its input facts in the final
 map keyed by written parameter name. A class states its capabilities in
 `implements`. The shared frontend binds each marker to its subject and

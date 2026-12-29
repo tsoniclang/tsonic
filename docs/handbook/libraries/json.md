@@ -1,7 +1,7 @@
 ---
 title: "Reading and writing JSON"
 description: "Install @tsonic/json to read a document into a Tsonic type and to turn a typed value back into text."
-spec: ["lld/16-our-libraries.md", "lld/20-records-and-patterns.md", "lld/13-modules.md"]
+spec: ["LANGUAGE.md"]
 ---
 
 ## Read an object

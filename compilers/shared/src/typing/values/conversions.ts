@@ -21,7 +21,7 @@ import { Conversion, type ExpressionId, OpenCalculation, type TypedExpression } 
 import { term } from "../places/findings.js";
 import { writtenNumber } from "./literals.js";
 
-export function conversion(rows: TypedRows, operation: NumericConversion, operand: ExpressionId): Conversion {
+function conversion(rows: TypedRows, operation: NumericConversion, operand: ExpressionId): Conversion {
     const known = rows.known.bits(rows.expressions, operand);
     return new Conversion(operation, operand, conversionFails(operation, known));
 }

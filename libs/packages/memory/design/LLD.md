@@ -2,7 +2,7 @@
 
 ## 1. Package and conditions
 
-[Storage and addresses](https://github.com/tsoniclang/tsonic/blob/main/compilers/shared/design/lld/target-access/30-memory.md)
+Storage and addresses
 defines the two constructors, the element bound and the conditions on use.
 Keep the public signatures and conditions on the declarations in `src/index.ts`.
 Only Plain elements are admitted. The caller must write every element before

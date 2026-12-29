@@ -1,7 +1,7 @@
 ---
 title: "Modules of the libraries"
 description: "Find a module by the job it does. These tables link to the names, arguments and return types in each package."
-spec: ["lld/16-our-libraries.md", "lld/13-modules.md", "lld/15-iteration-and-async.md"]
+spec: ["LANGUAGE.md", "RESOURCES.md"]
 ---
 
 ## Choose a Node module

@@ -32,7 +32,6 @@ export class Recording implements ImplicitlyCopyable {
 }
 
 export const everything = new Recording(true, true, null, false, false);
-export const nothing = new Recording(false, false, null, false, false);
 
 // A waiting continuation and a close have distinct extents. A local jump
 // can finish one while retaining the other. Zero is the body context.

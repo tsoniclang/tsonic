@@ -1,7 +1,7 @@
 ---
 title: "Inputs known at compile time"
 description: "Some operations need a value before the program starts. A known scalar, a static parameter and a required calculation can each supply one."
-spec: ["GENERICS.md", "lld/05-generics.md", "lld/07-evaluation.md", "lld/17-arrays.md"]
+spec: ["GENERICS.md", "VALUES.md"]
 ---
 
 ## Use an immutable local

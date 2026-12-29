@@ -1,7 +1,7 @@
 ---
 title: "A cache with a fixed size"
 description: "Keep two price lookups for later use. Update a saved price in place and replace the oldest entry when a third item arrives."
-spec: ["lld/17-arrays.md", "lld/05-generics.md", "lld/03-ownership.md", "lld/04-unions.md", "lld/20-records-and-patterns.md"]
+spec: ["VALUES.md", "GENERICS.md", "OWNERSHIP.md", "LANGUAGE.md"]
 ---
 
 ## Represent an empty slot

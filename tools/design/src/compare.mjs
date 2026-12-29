@@ -107,7 +107,7 @@ function headerText(node) {
 
 export function checkEntry(a, b, design, source) {
     if (!a) {
-        return b.required ? problem(3, b, "public declaration missing in design") : undefined;
+        return b?.required ? problem(3, b, "public declaration missing in design") : undefined;
     }
     if (!b) {
         return problem(3, a, "declaration missing in code");

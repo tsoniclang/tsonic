@@ -33,7 +33,6 @@ export class Recording implements ImplicitlyCopyable {
 }
 
 export const everything = new Recording(true, true, null, false, false);
-export const nothing = new Recording(false, false, null, false, false);
 
 export class ControlFrame implements ImplicitlyCopyable {
     readonly protect: OperationId | null;

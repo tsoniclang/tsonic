@@ -1,7 +1,7 @@
 ---
 title: "How an overload is chosen"
 description: "The compiler looks for a declaration that fits all the arguments. If more than one fits, it compares them one argument at a time."
-spec: ["GENERICS.md", "lld/05-generics.md", "lld/04-unions.md"]
+spec: ["GENERICS.md", "VALUES.md"]
 ---
 
 ## Prefer an exact match

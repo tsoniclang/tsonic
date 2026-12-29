@@ -1,7 +1,7 @@
 ---
 title: "Arrows that own their captures"
 description: "Wrap an arrow in `move` to give it its own values. Inputs that allow implicit copying are copied at creation. Other captures transfer ownership."
-spec: ["lld/06-closures.md", "OWNERSHIP.md"]
+spec: ["OWNERSHIP.md"]
 ---
 
 ## Keep the value at creation

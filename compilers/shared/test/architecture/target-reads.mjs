@@ -314,6 +314,7 @@ const constructible = words(
 // This gives no additional imports from the modules behind a selection.
 const fieldTypes = new Map([
     ["source/facts.BoundedInput", words("same")],
+    ["source/facts.CallbackExecutor", words("fresh")],
     ["program/rows/demand.UseSite", words("origin home source body operation")],
     ["program/targets/selection/demand.SelectedKernels", words("hosts launches devices")],
     [

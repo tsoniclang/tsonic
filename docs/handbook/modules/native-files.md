@@ -1,7 +1,7 @@
 ---
 title: "Writing a native file"
 description: "Connect a Tsonic application to a native implementation. Pass text, bytes and callbacks across the boundary without changing their ownership."
-spec: ["lld/13-modules.md", "lld/14-descriptions.md", "BOUNDARIES.md"]
+spec: ["LANGUAGE.md", "BOUNDARIES.md"]
 ---
 
 ## Choose where the code lives

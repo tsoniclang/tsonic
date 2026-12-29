@@ -1,6 +1,6 @@
-# 0. Interface for the four writers
+# Interface for the four writers
 
-[Program rows](checked-program.md) · [Queries and selection](../24-native-targets.md) · [Source contracts](../26-public-contracts.md)
+[Program rows](../lld/program/rows/program.ts) · [Queries and selection](../lld/program/targets/selection/selection.ts) · [Source contracts](../../test/cases/public-contracts.test.mjs)
 
 Use this interface for JavaScript, C#, Rust and Mojo. Program owns closed
 meaning and all possible routes. Selection owns the reachable subset and
@@ -14,10 +14,10 @@ matching the name of a type.
 ## Delivery
 
 1. Supply the target, ABI, supported systems and native reader to the
-   project. Resolve the active source edges under [part 13](../13-modules.md)
+   project. Resolve the active source edges under [module resolution](../../../../docs/language/LANGUAGE.md#project-and-names)
    before native discovery. Bind once. The same selected declarations feed
    verification, constant evaluation, emission and linking.
-2. Obtain the immutable `Program` under part 11. Index operations within
+2. Obtain the immutable `Program` from the [frontend](../../../../docs/guide/frontend.md). Index operations within
    each verified body. Read `Run<Row, Family>` only through its owner.
    Use `program.at` for ProgramPool, `body.at` for BodyPool and
    `verified.at` for VerifiedPool. For example, with `body = verified.body`
@@ -25,7 +25,7 @@ matching the name of a type.
    stores only its first offset and count. The family is a static type.
    No writer sees open instances, evaluates the slash factory or invents
    missing effects for a described function.
-3. Call `select(program, choices)` once per output. Part 24 owns that
+3. Call `select(program, choices)` once per output. The shared compiler owns that
    fixed point. Use `selection.bodies` for body numbers, `index` for
    membership, `demand` for home, reason and first site, `dispatch` for
    indirect suppliers, `outside` for crossing direction, `contents` for
@@ -42,7 +42,7 @@ matching the name of a type.
 ## Types and instructions
 
 The type row `Carrier(kind, element)` has one of three kinds. A Block owns
-the allocation of part 26. Include the element in storage, exposure and
+the allocation of typed storage. Include the element in storage, exposure and
 thread analysis, with any live slots managed by the checked caller of the
 raw operations. An UnsafeCell owns the contained element and excludes
 immutable-memory assumptions about that element. A Word requires the
@@ -72,16 +72,16 @@ and order arguments are absent from the operand run.
 
 | Family | Complete action set and writer obligations |
 | --- | --- |
-| Storage | Allocate, Capacity, Put, Read, Edit, Take, End, Transfer, Slide, Free. Use [part 26 §1](../26-public-contracts.md#1-typed-storage) for slot order and initialized ranges. A Read or Edit lends the real slot. Only End can run a user release. End selects the element end even without another use of T. |
+| Storage | Allocate, Capacity, Put, Read, Edit, Take, End, Transfer, Slide, Free. Use [the storage contract](../../../../libs/packages/memory/design/LLD.md) for slot order and initialized ranges. A Read or Edit lends the real slot. Only End can run a user release. End selects the element end even without another use of T. |
 | Interior | Enclose, Open, Exclusive, Access, Inspect. Enclose takes T. Open transfers it out and consumes the empty cell. All three projections have cell backing. Inspect lends for reading and requires exclusion of writers. Access permits interior writes and grants no thread permission. |
-| Atomic | Init, Load, Store, Exchange, CompareExchange, FetchAdd. Read `action.order` on every case except Init and `action.failure` only on CompareExchange. Validate the [matrix](../26-public-contracts.md#6-atomic-operations) against the closed width. Return the value before the update. |
+| Atomic | Init, Load, Store, Exchange, CompareExchange, FetchAdd. Read `action.order` on every case except Init and `action.failure` only on CompareExchange. Validate the [matrix](../../../../docs/language/LANGUAGE.md#atomic-access) against the closed width. Return the value before the update. |
 | ListAction | Len, Push, Insert, Append, AppendOwned, Pop, Remove, Swap, Clear, Reserve, Resize. Only Resize has `action.clone`, the optional selected instance. Compare the other methods with constants such as `listPush`. Len includes arrays and slices. Swap also accepts their writable views. Reserve consumes an additional count. |
 | SliceAction | Part, PartToChange. The two Halves obligations use the existing two-destination Split operation, with its actual read or change rights. Never return a hidden pair. |
 | ScalarUnit | CharCode, Code8, Code16, FromCode. Preserve early range refusal for a known scalar and the checked conversion edge for a variable. |
 | ErrorAction | Error, NativeError, Message. Build a normal error from the message or preserve the selected native identity and payload through conversion, including a single claim and its original site. Message reads the error of the target and gives a new owned string. Its type is Error, the error is its one read input, and it cannot fail. |
 | ReplaceValue | Swap whole values and their carried origins without intermediate cleanup or failure. No overlapping read of the replacement after transfer. |
 
-The [instruction steps](checked-program.md#steps-of-built-in-calls) own
+The [machine operations](../lld/core/operations/machine.ts) define
 the exact list, slice, scalar and transfer behavior. Validate action,
 operand count, types, modes, hidden origins, result, direct effects and
 absent fields before delivery. Runtime checks follow input evaluation.
@@ -101,12 +101,12 @@ a call to a method called clone.
 | Explicit clone | A direct or interface call for a hook or a checked structural body. Plain representation duplication alone uses Copy. Follow the ordinary failure edge and prefix cleanup. |
 | Imported receiver and order overloads | One selected instance, slot call or external, with receiver first. No extension lookup, tag decoding or overload choice during emission. |
 | `x.value`, `x[k]` on a user class | Call the chosen read or change method once into a loan slot. TargetStep denotes the referent. Reuse that loan for the entire update. No payload step, repeated call or projected move. |
-| User iteration, including Map and Set | Scope over the source and cursor, loop with one ordinary advance call and absence test, fresh item binding and ordered part 0 departures. ResultOrigin carries the substituted backing. No entry type, key/value step or special Advance variant. |
+| User iteration, including Map and Set | Scope over the source and cursor, loop with one ordinary advance call and absence test, fresh item binding and ordered departures. ResultOrigin carries the substituted backing. No entry type, key/value step or special Advance variant. |
 | Map lookup, membership, replacement, ordering | Ordinary search body, branches, addresses and results. No Find, presence query or target hash contract. |
 | Checked arithmetic and extent wrappers | Reachable library body using scalar operations and explicit checks or an acknowledged bound with its test check. No lexical policy propagation or privileged index type. |
 | Text methods, positions, regex, reflection records and unknown values | Ordinary classes, records, constants, calls and selected native boundaries. Slash produces constant data. An AST request is discharged before executable publication. No pattern constant, position walk, table generator or dynamic-value switch in a writer. |
 | Rc, Arc, Weak, Mutex, MutexGuard, Condvar and Cell | Ordinary constructor, field, call, transfer and cleanup rows. The chosen library body determines synchronization. No guard slot, special grant, lock rule, count upgrade or choice of Rc versus Arc by exposure. |
-| MustNotSuspend | Part 26 discharges the prohibition before delivery. Frame and close queries already account for live backing. No runtime branch. |
+| MustNotSuspend | The verifier discharges the prohibition before delivery. Frame and close queries already account for live backing. No runtime branch. |
 
 These rules retire the former built-in families, special runtime-list
 entries, `SharedOwners`, `Nesting.presence`, `textWalks`, `ExclusiveGuard`
@@ -126,7 +126,7 @@ retention, callback multiplicity, thread, caller executor, requirements
 and failure phases are obligations. Preserve a nonreturning operation as
 terminal. `Fresh` and `Receiver` are the only special bounded input forms.
 For a region handoff use the selected Suppliers and the exact loan ends
-under [bounded inputs](checked-program.md#bounded-inputs).
+under [bounded inputs](../../../../docs/guide/frontend.md#limits).
 
 Keep each checked `RuntimeRole` on the operation or class. Compare it with a named role using `same`, for example `roleTaskSuspend.same(effects.runtime)`. Read its `key` only when producing external text.
 
@@ -138,13 +138,13 @@ existing numeric, layout, effect and device rules of the cited chapters.
 
 | Old request | Disposition |
 | --- | --- |
-| `gpu.at`, `gpu.launch` | Device coordinate or checked launch in the part 25 plan. |
-| `simd.Packed`, `simd.pack`, `simd.lanes`, `simd.load`, `simd.store`, `simd.gather` | Part 29 vector layout or instruction with known vector width and element type. |
-| `memory.list`, `memory.array` | Part 30 unfilled storage and fill proof. |
-| `pointer.Pointer`, `pointer.address`, `pointer.copyPrefix`, `pointer.cast`, `pointer.read`, `pointer.write`, `pointer.offset` | Part 30 raw address layout and exact native operations. No raw address on JS. |
-| `task.suspend`, `task.uncaught` | Register a revocable continuation or route an unhandled task failure on the calling executor under part 9. |
-| `failure.host`, `failure.claim` | Preserve native identity and exclusive offer state under part 8. |
-| `target.linux` | Part 13 system selection. A fixed build gets a constant. Multi-system output gets the selected system test at the checked branch. |
+| `gpu.at`, `gpu.launch` | Device coordinate or checked launch in the kernel plan. |
+| `simd.Packed`, `simd.pack`, `simd.lanes`, `simd.load`, `simd.store`, `simd.gather` | Native vector layout or instruction with known vector width and element type. |
+| `memory.list`, `memory.array` | Unfilled storage and fill proof. |
+| `pointer.Pointer`, `pointer.address`, `pointer.copyPrefix`, `pointer.cast`, `pointer.read`, `pointer.write`, `pointer.offset` | Raw address layout and exact native operations. No raw address on JS. |
+| `task.suspend`, `task.uncaught` | Register a revocable continuation or route an unhandled task failure on the calling executor under the task rules. |
+| `failure.host`, `failure.claim` | Preserve native identity and exclusive offer state under the failure rules. |
+| `target.linux` | Target system selection. A fixed build gets a constant. Multi-system output gets the selected system test at the checked branch. |
 | `thread.handle`, `thread.spawn`, `thread.join` | Ordinary job APIs. The external contract carries ownership, including pending results. |
 | `io.endpoint`, `io.lease`, `io.adopt`, `io.acquire`, `io.file`, `io.descriptor`, `io.standard`, `io.close` | Ordinary registration, owner and native calls. No descriptor lifetime logic in selection. |
 | `task.spawn`, `task.background`, `task.microtask`, `loop.idle`, `timer.start`, `diagnostics.stack` | Execution services in their package. A background statement still transfers its task through the language Background operation. |
@@ -166,7 +166,7 @@ signatures. A failed settlement stops construction. The next demand
 starts after these layouts and may rely on their facts.
 
 ```text
-Driver = (start: InstanceId?, uncaught: ExternalId?,
+Driver = (start: InstanceId?, install: InstanceId?, uncaught: ExternalId?,
           host: ExternalId?, claim: ExternalId?, executor: TypeId?)
 Selection.driver = Driver
 ```
@@ -181,12 +181,12 @@ its outstanding work on the caller executor. For a library, enter through
 the actual exported signature with the caller executor, without a second
 application start. A purely synchronous program without background work
 enters main directly. Both `task.suspend` overloads use their own
-checked external id and `executor: "caller"` effect. The call consumes
-the registration and installs its stop function on the current frame.
+checked external id and `executor: "caller"` effect. Both use the
+[same installation function](#suspension-on-the-owner).
 `uncaught` consumes a pending
 failure without a caller. `host` preserves the host payload in the
 language error. `claim` changes the offered state once through exclusive
-access. Part 9 owns completion, revocation and late delivery. Part 8
+access. The task contract owns completion, revocation and late delivery. The failure contract
 owns conversion, first-failure identity and final reporting. Every present
 entry is a checked target of the corresponding operation. A missing
 required entry fails selection. There is no list of package method names
@@ -241,6 +241,48 @@ its own executor. Keep this distinct from `startsTask` and thread affinity.
 The driver package owns waiting, ports, timers, idle accounting, shutdown
 and listeners. Its ordinary call edges select only the implementation
 actually used. No hidden second event loop.
+
+### Suspension on the owner
+
+The project registers the slot `install` by module identity and exported
+declaration. It names one ordinary synchronous function with a body,
+no receiver, no type or quoted inputs and this closed signature.
+
+```ts
+type Deliver = (error: owned<Error | null>) => void;
+type Register = (resume: owned<Deliver>) => void;
+type Action = () => void;
+type Question = () => boolean;
+
+export function install(
+    register: owned<Register>,
+    detach: owned<Action>,
+    question: owned<Question | null>,
+    deliver: owned<Deliver>,
+): origins<Action, never>
+```
+
+Validate every supplied registration. Demand `install` at the first
+selected `task.suspend` external, including a callable constant. Report a
+missing binding there. Include its body, dependencies, stop closure and
+ends in the same selection. Account for the native delivery callback
+entering the package and the returned stop crossing back to its caller.
+A normal call to the package function alone does not select the driver
+slot. No package name, method search or second scheduler is involved.
+
+Use `selection.driver.install` as an instance id. Pass the caller executor
+when its body requires it. Supply null for a missing question. Invoke
+once and keep the returned stop action on the waiting frame. The adapter
+keeps the typed result and continuation. The package owns registration,
+turns, the live question and detachment. A signal can arrive during registration,
+but delivery runs on a later owner turn. A throwing registration retires
+even a staged signal and drops the other callbacks without invoking them.
+On the first outcome detach once before delivery. A failed detach replaces
+the outcome. End duplicate and late payloads. On close invalidate the
+continuation before invoking stop, including after a queued signal.
+During detach a reentrant close cannot detach twice or resume the
+invalidated continuation. End stop without invoking it after delivery.
+Each installation has its own stop right.
 
 ## Representation obligations
 

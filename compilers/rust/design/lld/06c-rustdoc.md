@@ -156,7 +156,7 @@ consuming method and a returned iterator, with and without a close action.
 
 Copy alone does not attest the representation. For a complete public
 record with unconditional Copy, check the declared storage recursively
-under part 14, Native value storage. Accept scalars with an exact native
+under the rules for native value storage. Accept scalars with an exact native
 representation, fixed arrays of admitted elements, nested proven records
 and checked raw address fields. Do not claim Plain for a stripped layout,
 a hidden field, a loan, a reference-counted handle or an element that
@@ -257,7 +257,7 @@ method has no exact form.
 
 ## 12. Loans carried by a returned type parameter
 
-Shared parts 5 and 14 require the sources of a value result and its
+The generic and external contracts require the sources of a value result and its
 escape facts to agree, even before the arguments of its type are
 known. A returned type parameter may carry a loan. Success inside
 Result and presence inside Option preserve that parameter. A returned

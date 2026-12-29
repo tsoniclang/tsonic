@@ -2,7 +2,7 @@
 
 ## 1. Task
 
-[Part 0](../../shared/design/legacy/lld/program/checked-program.md) (P0) defines meaning. [Part 24](../../shared/design/legacy/lld/24-native-targets.md) (P24) defines what this target may ask. The writer takes their immutable rows and selection to ES modules for Node. Missing required answers are internal errors.
+[The checked program](../../shared/design/HLD.md#5-core-program) (P0) defines meaning. [The target interface](../../shared/design/hld/writers.md) (P24) defines what this target may ask. The writer takes their immutable rows and selection to ES modules for Node. Missing required answers are internal errors.
 
 **Native forms.** Use the platform directly where it implements the checked behavior. Otherwise state which observable difference needs the extra code. For wrapping `n+1` on int32, `(n+1)|0` restores the width. For a flat text result used immediately, `a+b` needs no helper. Diagnose a missing native capability at the operation that needs it.
 
@@ -114,7 +114,7 @@ The [tests](lld/08-tests.md) are part 8, and the [source maps](lld/09-source-map
 
 ## 5. Limits and refusals
 
-Follow P0 “Where targets may differ”. Use separate arithmetic and native power (part 4), Node scheduling and native iterator queues (part 5). Before first request, execute `Start.closed` even on exceptional loss. Guard only producers with observable input ends.
+Follow the permitted target differences. Use separate arithmetic and native power (part 4), Node scheduling and native iterator queues (part 5). Before first request, execute `Start.closed` even on exceptional loss. Guard only producers with observable input ends.
 
 What the backend cannot translate ends with a code, a message and the place in the source. An internal error is a defect of the compiler and never the answer to a correct program.
 
@@ -137,7 +137,7 @@ Parts 1–5 implement the vocabulary of P0 and P24. Part 6 covers the separate p
 
 ## 7. Target access
 
-Use attributes by subject and position (part 1). Use the given access tests (part 4). Keep source evaluation order when laying out records. Emit the host program and omit device code (shared part 25). Device discovery returns null or an empty list. Report a required raw address at the provider use (part 6).
+Use attributes by subject and position (part 1). Use the given access tests (part 4). Keep source evaluation order when laying out records. Emit the host program and omit device code (the device contract). Device discovery returns null or an empty list. Report a required raw address at the provider use (part 6).
 
 The shared frontend checks authored native declarations and reader facts.
 The JavaScript target links the selected external operation by checked id.
@@ -146,7 +146,7 @@ the source with its attributes and verifies that same source on installation.
 
 ## 8. Writer boundary
 
-Follow [the writer interface](../../shared/design/legacy/lld/program/writers.md).
+Follow [the writer interface](../../shared/design/hld/writers.md).
 [Part 10](lld/10-machine.md) owns the JavaScript instructions for `MachineTarget`.
 Only a project with a `launch` input admits a private driver module. Use the
 selected start or call a synchronous main directly. A package supplies ordinary data, methods, callbacks and cleanup. A declared name

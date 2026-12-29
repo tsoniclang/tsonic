@@ -1,7 +1,7 @@
 ---
 title: "Break, continue and loop labels"
 description: "Use `break` to leave a loop and `continue` to skip the rest of a round. A label lets either instruction reach an outer loop."
-spec: ["lld/02-functions.md", "lld/03-ownership.md", "lld/20-records-and-patterns.md"]
+spec: ["LANGUAGE.md", "OWNERSHIP.md"]
 ---
 
 ## Stop at the first match

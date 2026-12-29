@@ -1,7 +1,7 @@
 ---
 title: "Compiler errors"
 description: "Find a code in the tables and check the marked place in the source. Start with the first error because later ones can follow from it."
-spec: ["LANGUAGE.md", "lld/11-interface.md", "lld/21-command.md"]
+spec: ["LANGUAGE.md", "../../compilers/shared/design/HLD.md", "../../cli/command/design/21-command.md"]
 ---
 
 ## Read the first error

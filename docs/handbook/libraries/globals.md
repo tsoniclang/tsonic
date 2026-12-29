@@ -1,7 +1,7 @@
 ---
 title: "Dates, URLs and timers"
 description: "Use the JavaScript globals library for calculations, dates and web addresses. Choose between a timer callback and a wait in an async function."
-spec: ["lld/16-our-libraries.md", "lld/09-concurrency.md", "lld/15-iteration-and-async.md"]
+spec: ["LANGUAGE.md", "RESOURCES.md"]
 ---
 
 ## Import a global name

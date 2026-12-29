@@ -1,7 +1,7 @@
 ---
 title: "Unions and narrowing"
 description: "A union lists the types a value can have. Test the value to find out which operations are available at a particular point."
-spec: ["VALUES.md", "lld/04-unions.md", "lld/20-records-and-patterns.md"]
+spec: ["VALUES.md", "LANGUAGE.md"]
 ---
 
 ## Accept either of two types

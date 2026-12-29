@@ -1,7 +1,7 @@
 ---
 title: "Limits on programs and compilation"
 description: "Use these limits to interpret a compiler report or choose a representation. A limit on compiler work applies to one build. It places no corresponding limit on calls in the finished program."
-spec: ["VALUES.md", "lld/07-evaluation.md", "lld/11-interface.md", "lld/19-regular-expressions.md", "lld/21-command.md"]
+spec: ["VALUES.md", "GENERICS.md", "../../compilers/shared/design/HLD.md", "LANGUAGE.md", "../../cli/command/design/21-command.md"]
 ---
 
 ## Select a range

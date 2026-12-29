@@ -58,6 +58,11 @@ export class Outside {
                 this.begin(program, program.instance(id).signature, types);
             }
         }
+        // The adapter supplies a native delivery callback and owns the returned stop action.
+        const install = selected === null ? program.driverRoots.install : selected.install;
+        if (install !== null) {
+            this.begin(program, program.instance(install).signature, types);
+        }
         this.graph.spread(this.marks);
         this.retention(program);
     }
