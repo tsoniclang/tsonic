@@ -1,3 +1,4 @@
+import type { DriverSource } from "../../source/project.js";
 import type { IdList } from "../../base/identity/list.js";
 import type { Declaration, DeclarationId } from "../../names/declarations/declaration.js";
 import type { Activations } from "./activations.js";
@@ -80,10 +81,10 @@ export class Bodies {
     // The functions and applications that were found wrong. Another group says nothing more about them.
     private wrong: Keys;
 
-    constructor() {
+    constructor(driver: DriverSource | null) {
         this.pending = new Pending();
         this.hidden = new Arena<Constant>();
-        this.templates = new Templates();
+        this.templates = new Templates(driver);
         this.bonds = new Bonds();
         this.evaluated = createList<Applied>();
         this.wrong = new Keys();
