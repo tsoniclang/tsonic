@@ -1,9 +1,10 @@
 import type { Builder } from "../../core/bodies/builder.js";
-import type { ExpressionKind } from "../../core/bodies/expressions.js";
+import { type ExpressionKind, Prefix } from "../../core/bodies/expressions.js";
 import { Child, type OpenQuotation, type OpenScalar, Pause } from "../../core/bodies/links.js";
-import type { StatementKind } from "../../core/bodies/statements.js";
+import { Evaluate, type StatementKind } from "../../core/bodies/statements.js";
 import {
     Check,
+    Complete,
     Close,
     type ExpressionRef,
     type Point,
@@ -15,7 +16,7 @@ import type { Target } from "../../core/operations/call.js";
 import type { Origin } from "../../core/storage/origin.js";
 import { Error, type ImplicitlyCopyable, move, type mut, type owned, type uint32 } from "../../platform/core.js";
 import { appendRow, createList, editRow, type List, popRow, rowAt, rowCount } from "../../platform/list.js";
-import type { PassingMode, TypeId } from "../../types/rows/type-rows.js";
+import { ownedPassing, type PassingMode, type TypeId } from "../../types/rows/type-rows.js";
 
 // The consumer supplies the take point after preparing its inputs.
 class Result implements ImplicitlyCopyable {
@@ -98,6 +99,53 @@ export class Occurrences {
         this.expression(builder, origin, type);
         const call = this.top();
         appendRow(editRow(this.stack, call).values, input);
+    }
+
+    remaining(): uint32 {
+        const current = rowAt(this.stack, this.top());
+        return rowCount(current.values) - current.input;
+    }
+
+    interrupted(this: mut<Occurrences>, builder: mut<Builder>, origin: Origin, neverType: TypeId): void {
+        const count = this.remaining();
+        if (count > 1) {
+            const top = this.top();
+            let parent = editRow(this.stack, top);
+            let inputs = createList<Result>();
+            while (parent.input < rowCount(parent.values)) {
+                appendRow(inputs, rowAt(parent.values, parent.input));
+                parent.input += 1;
+            }
+            this.expression(builder, origin, neverType);
+            const prefix = this.top();
+            editRow(this.stack, prefix).values = move(inputs);
+            this.stopExpression(builder, ownedPassing);
+        }
+        const value = this.child(builder.point(new Complete()));
+        this.endStatement(builder, new Evaluate<Child>(value));
+    }
+
+    stopExpression(this: mut<Occurrences>, builder: mut<Builder>, mode: PassingMode): void {
+        const count = this.remaining();
+        if (count === 0) {
+            throw new Error("Interrupted evaluation has no input");
+        }
+        const take = builder.point(new Complete());
+        const effects = this.children(count - 1, take);
+        const result = this.child(take);
+        this.endExpression(builder, new Prefix<Child>(move(effects), result), mode, null);
+    }
+
+    testEffect(this: mut<Occurrences>, builder: mut<Builder>, origin: Origin): void {
+        if (this.remaining() !== 1) {
+            throw new Error("Expected the test alone");
+        }
+        const top = this.top();
+        const input = popRow(editRow(this.stack, top).values);
+        this.statement(builder, origin);
+        const point = builder.point(new Complete());
+        const value = new Child(input.expression, input.mode, point, null);
+        this.endStatement(builder, new Evaluate<Child>(value));
     }
 
     decision(): Point {

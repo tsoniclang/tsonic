@@ -443,7 +443,7 @@ export class Selection {
                     }
                 }
                 if (fallback === null) {
-                    throw new Error("Missing false constant for a folded switch");
+                    throw new Error("Missing false constant for a folded predicate");
                 }
             }
             const body = trim(codes.body(i), row.kept, row.uses, stamps, fallback);

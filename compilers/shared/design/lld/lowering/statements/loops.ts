@@ -15,7 +15,8 @@ import type { Frame } from "../frame/frame.js";
  * Evaluate the loop test at its declared position. Link the exit choice
  * to the test child even when the continuing proof block is empty.
  */
-export function guard(frame: mut<Frame>, rows: TypedRows, id: ExpressionId, loop: LoopId): void {
+/** [lld] Return false if the test cannot complete. In this case its evaluation replaces the decision. */
+export function guard(frame: mut<Frame>, rows: TypedRows, id: ExpressionId, loop: LoopId): boolean {
     design();
 }
 

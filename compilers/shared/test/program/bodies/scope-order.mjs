@@ -2,8 +2,7 @@ import assert from "node:assert/strict";
 import { build } from "../../cases/current.mjs";
 import { projectOf } from "../../cases/read.mjs";
 import { fileClass } from "./damage.mjs";
-import { selectedFlow } from "./selected-flow.mjs";
-import { verifiedFlow } from "./verified-flow.mjs";
+import { execution } from "./execution.mjs";
 
 const visit =
     fileClass +
@@ -21,109 +20,22 @@ function checked(api) {
     return result.assembly;
 }
 
-// The native boundary requests one item and returns the paused generator.
-// Both the hook and the generator run under the chosen walker. The script
-// supplies the trivial File constructor and observes the external handoff.
-function hookScript(run, n) {
-    const log = [];
-    const script = {
-        log,
-        inputs: [n],
-        pauseOnOffer: true,
-
-        invoke(name, args) {
-            if (name === "constructor") {
-                return { fields: args };
-            }
-            assert.equal(name, "pending");
-            log.push("pending");
-            return {
-                start: () => {
-                    let first = true;
-                    return run(name, {
-                        ...script,
-                        inputs: [],
-                        receiver: undefined,
-                        request() {
-                            if (first) {
-                                first = false;
-                                return true;
-                            }
-                            return false;
-                        },
-                    });
-                },
-            };
-        },
-        external(id, args) {
-            assert.equal(args.length, 1);
-            log.push("started");
-            const generator = args[0].start();
-            assert.equal(typeof generator.close, "function");
-            return generator;
-        },
-        end(value, type, hook) {
-            if (value.fields) {
-                log.push("end file");
-                const result = run("close", { ...script, receiver: value, inputs: [value] }, hook);
-                return result.raised ? result : null;
-            }
-            assert.equal(typeof value.close, "function");
-            log.push("end items");
-            return value.close();
-        },
-    };
-    return script;
-}
-
-export function fileExecution(api, assembly, selection) {
-    const { instances, constants } = assembly.program.rows;
-    const names = instances.facts.map(x => x.name);
-    const literal = id => {
-        const v = constants.rows[id.position].value.value;
-        return typeof v === "string" ? v : v.bits.word3;
-    };
-    function run(name, script, hook) {
-        if (selection === null) {
-            const index = names.indexOf(name);
-            assert.ok(index >= 0);
-            return verifiedFlow(api, instances.facts[index].code, names, literal, script);
-        }
-        let body;
-        if (hook !== undefined) {
-            assert.equal(api.variantTarget(hook), "Instance");
-            body = api.textInstance(selection, hook.value);
-            assert.equal(body.definition.name, name);
-        } else if (name === "close") {
-            body = api.textMethod(selection, name, "entry");
-        } else {
-            body = api.textBody(selection, name, "entry");
-        }
-        return selectedFlow(api, body, names, literal, script);
-    }
-    return {
-        visit(n) {
-            const script = hookScript(run, n);
-            const result = run("visit", script);
-            return { log: script.log, result };
-        },
-        end(n, hook) {
-            const script = hookScript(run, n);
-            return script.end({ fields: [n] }, null, hook);
-        },
-    };
-}
-
 export function compareScope(api, n) {
     const assembly = checked(api);
     const expected =
         n === 2
             ? { log: ["end file", "pending", "started", "offer 1", "end items"], result: { raised: "close" } }
             : { log: ["end file"], result: { returned: n } };
-    const verified = fileExecution(api, assembly, null).visit(n);
+    const entry = assembly.program.rows.entries.rows.find(row => row.name === "visit").instance;
+    function visit(selection) {
+        const log = [];
+        const result = execution(api, assembly, selection).call(entry, [n], undefined, log);
+        return { log, result };
+    }
+    const verified = visit(null);
     assert.deepEqual(verified, expected, "verified scope exit");
     const selection = api.textSelection(assembly, "visit");
-    const selected = fileExecution(api, assembly, selection).visit(n);
+    const selected = visit(selection);
     assert.deepEqual(selected, expected, "selected scope exit");
 }
 

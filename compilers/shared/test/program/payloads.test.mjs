@@ -230,3 +230,36 @@ test("a conditional place owns an indexed result and a distinct selector in each
         "export function run(a: int32[], b: int32[], left: boolean, i: uint32): int32 { return (left ? a : b)[i]; }";
     assert.equal(read(source, api.projectedChoice), true);
 });
+
+test("the first non-returning argument ends evaluation before handoff", () => {
+    const declarations = `function stop(): never { throw new Error("end"); }
+        function next(): int32 { return 1; }
+        function take(a: int32, b: int32, c: int32): int32 { return a; }`;
+    for (const [inputs, calls, effects] of [
+        ["stop(), next(), next()", 1, 0],
+        ["next(), stop(), next()", 2, 1],
+        ["next(), next(), stop()", 3, 2],
+    ]) {
+        const source = declarations + ` export function run(): int32 { return take(${inputs}); }`;
+        const trace = read(source, api.interruptedInputs);
+        assert.equal(trace.split("call ").length - 1, calls);
+        assert.equal(trace.replaceAll("call ", ""), "effect ".repeat(effects) + "stop ");
+    }
+});
+
+test("a specialized loop retains its false predicate when the body is unreachable", () => {
+    read(
+        `function f<T>(x: T): int32 { while (!has<{ v: int32 }>(x)) { return 4; } return x.v; }
+        export function run(): int32 { return f(1) * 10 + f({ v: 2 }); }`,
+        () => {},
+    );
+});
+
+test("a never projection or interrupted comparison cannot control a branch", () => {
+    read(
+        `function stop(): never { throw new Error("end"); }
+        export function test(x: { value: never }): void { if (x.value) {} }
+        export function run(): int32 { return stop() > 0 ? 1 : 2; }`,
+        () => {},
+    );
+});

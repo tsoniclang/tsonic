@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 
 // Read only the public tree and projected cleanup. A failing child leaves
 // through its own invocation. It never reaches the parent's handoff.
-export function runSelected(api, body, targets, inputs, calls) {
+export function runSelected(api, body, inputs, calls) {
     const bindings = new Map(body.signature.parameters.map((ref, i) => [ref.position, inputs[i]]));
     const cleanup = api.textCleanup(body);
     function local(root) {
@@ -37,7 +37,7 @@ export function runSelected(api, body, targets, inputs, calls) {
             for (const end of form.value.ends.slice(work.start.value.index)) {
                 assert.equal(end.condition, null);
                 assert.equal(api.variantWork(end.work), "EndValue");
-                const error = calls.end(local(end.work.value.value.root), "caller", end.work.value.hook);
+                const error = calls.end(local(end.work.value.value.root), end.work.value.type, end.work.value.hook);
                 if (error !== null) {
                     assert.ok(end.fails);
                     replacement = error;
@@ -61,7 +61,6 @@ export function runSelected(api, body, targets, inputs, calls) {
         }
         assert.equal(kind, "Call");
         assert.equal(api.variantTarget(op.target.target), "Instance");
-        const name = targets.get(op.target.target.value.position);
         const args = [];
         for (const child of op.inputs) {
             const result = expression(child);
@@ -78,7 +77,7 @@ export function runSelected(api, body, targets, inputs, calls) {
         assert.equal(api.phaseName(node.events[op.handoff.phase].phase), "Handoff");
         const invoke = node.events[op.invoke.phase];
         assert.equal(api.phaseName(invoke.phase), "Invoke");
-        const result = calls.invoke(name, args);
+        const result = calls.invoke(op.target.target.value, args);
         return "raised" in result ? failed(invoke, result) : result;
     }
 
