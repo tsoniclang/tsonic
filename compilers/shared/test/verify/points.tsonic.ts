@@ -2,6 +2,7 @@ import { Id } from "../../src/base/identity/id.js";
 import { IdList } from "../../src/base/identity/list.js";
 import { Builder } from "../../src/core/bodies/builder.js";
 import {
+    CallPoints,
     Call as CallExpression,
     Coalesce,
     Element,
@@ -122,7 +123,10 @@ export function checked(fault: uint32): boolean {
     const point = fault === 4 ? builder.point(new ProofOnly()) : invoke;
     let ops = new IdList<OperationRow>();
     const id = builder.append(ops, site, new Call(null, target, given), point);
-    builder.endExpression(call, new CallExpression<Child, Target>(target, null, null, move(inputs), handoff, invoke));
+    builder.endExpression(
+        call,
+        new CallExpression<Child, Target>(target, null, null, move(inputs), new CallPoints(handoff, invoke)),
+    );
     const taken = builder.point(new Complete());
     builder.endStatement(statement, new Evaluate<Child>(new Child(call, ownedPassing, taken, null)));
     let children = createList<StatementRef>();
@@ -266,7 +270,10 @@ export function copied(fault: uint32): boolean {
     argumentsList.append(builder.rows.taken.add(two));
     const given = builder.rows.pool.run(argumentsList);
     const id = builder.append(ops, site, new Call(null, target, given), invoke);
-    builder.endExpression(call, new CallExpression<Child, Target>(target, null, null, move(inputs), handoff, invoke));
+    builder.endExpression(
+        call,
+        new CallExpression<Child, Target>(target, null, null, move(inputs), new CallPoints(handoff, invoke)),
+    );
     const taken = builder.point(new Complete());
     builder.endStatement(statement, new Evaluate<Child>(new Child(call, ownedPassing, taken, null)));
     let children = createList<StatementRef>();
@@ -544,7 +551,10 @@ export function inserted(fault: uint32): boolean {
     appendRow(inputs, new Child(base, mutablePassing, handoff, null));
     appendRow(inputs, new Child(selector, ownedPassing, handoff, null));
     appendRow(inputs, new Child(value, ownedPassing, handoff, null));
-    builder.endExpression(call, new CallExpression<Child, Target>(target, null, null, move(inputs), handoff, invoke));
+    builder.endExpression(
+        call,
+        new CallExpression<Child, Target>(target, null, null, move(inputs), new CallPoints(handoff, invoke)),
+    );
     const taken = builder.point(new Complete());
     builder.endStatement(statement, new Evaluate<Child>(new Child(call, ownedPassing, taken, null)));
     let children = createList<StatementRef>();
@@ -632,7 +642,7 @@ function produced(builder: mut<Builder>, ops: mut<IdList<OperationRow>>, slot: S
     builder.append(ops, site, new Call(slot, target, args), invoke);
     builder.endExpression(
         call,
-        new CallExpression<Child, Target>(target, null, null, createList<Child>(), handoff, invoke),
+        new CallExpression<Child, Target>(target, null, null, createList<Child>(), new CallPoints(handoff, invoke)),
     );
     return call;
 }
@@ -663,7 +673,10 @@ export function orderedArguments(reverse: boolean, early: boolean): boolean {
     let inputs = createList<Child>();
     appendRow(inputs, new Child(reverse ? b : a, ownedPassing, early ? invoke : handoff, null));
     appendRow(inputs, new Child(reverse ? a : b, ownedPassing, handoff, null));
-    builder.endExpression(call, new CallExpression<Child, Target>(target, null, null, move(inputs), handoff, invoke));
+    builder.endExpression(
+        call,
+        new CallExpression<Child, Target>(target, null, null, move(inputs), new CallPoints(handoff, invoke)),
+    );
     const done = builder.point(new Complete());
     builder.endStatement(statement, new Evaluate<Child>(new Child(call, ownedPassing, done, null)));
     let children = createList<StatementRef>();

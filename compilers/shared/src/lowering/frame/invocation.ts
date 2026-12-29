@@ -1,4 +1,4 @@
-import { Call as CallExpression } from "../../core/bodies/expressions.js";
+import { CallPoints, Call as CallExpression } from "../../core/bodies/expressions.js";
 import { Handoff, Invoke as InvokePhase, type Point } from "../../core/bodies/structure.js";
 import { Call, type Target, ValueTarget } from "../../core/operations/call.js";
 import type { Origin } from "../../core/storage/origin.js";
@@ -26,7 +26,13 @@ export class Invoked implements ImplicitlyCopyable {
         const callee = is<ValueTarget>(this.target) ? frame.occurrences.child(this.handoff) : null;
         const self = receiver ? frame.occurrences.child(this.handoff) : null;
         const inputs = frame.occurrences.children(receiver ? count - 1 : count, this.handoff);
-        return new CallExpression<Child, Target>(this.target, callee, self, move(inputs), this.handoff, this.invoke);
+        return new CallExpression<Child, Target>(
+            this.target,
+            callee,
+            self,
+            move(inputs),
+            new CallPoints(this.handoff, this.invoke),
+        );
     }
 }
 

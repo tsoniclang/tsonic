@@ -1,7 +1,7 @@
 import { Choose } from "../operations/control.js";
 import { IdList } from "../../base/identity/list.js";
 import { Uint32Vector } from "../../base/identity/uint32-vector.js";
-import { Error, is, type mut, type owned, type uint32, move } from "../../platform/core.js";
+import { Error, is, type ImplicitlyCopyable, type mut, type owned, type uint32, move } from "../../platform/core.js";
 import {
     appendRow,
     createList,
@@ -175,6 +175,20 @@ class Decision {
     }
 }
 
+export class LocalDeclaration implements ImplicitlyCopyable {
+    readonly name: SlotName | null;
+    readonly scope: ScopeId;
+    readonly mutable: boolean;
+    readonly declaration: StatementRef;
+
+    constructor(name: SlotName | null, scope: ScopeId, mutable: boolean, declaration: StatementRef) {
+        this.name = name;
+        this.scope = scope;
+        this.mutable = mutable;
+        this.declaration = declaration;
+    }
+}
+
 // Input order and block order are independent of when lowering needs a new slot.
 export class Builder {
     rows: BodyRows;
@@ -329,16 +343,11 @@ export class Builder {
         return id;
     }
 
-    local(
-        this: mut<Builder>,
-        type: TypeId,
-        content: PassingMode,
-        name: SlotName | null,
-        scope: ScopeId,
-        mutable: boolean,
-        declaration: StatementRef,
-    ): SlotId {
-        return this.allocate(new Slot(mutable ? localSlot : constantSlot, type, content, name, scope), declaration);
+    local(this: mut<Builder>, type: TypeId, content: PassingMode, local: LocalDeclaration): SlotId {
+        return this.allocate(
+            new Slot(local.mutable ? localSlot : constantSlot, type, content, local.name, local.scope),
+            local.declaration,
+        );
     }
 
     // For the value of the returns in one finalizer, or outside of all.

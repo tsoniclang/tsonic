@@ -256,6 +256,16 @@ export class FunctionValue<U> {
     }
 }
 
+export class CallPoints implements ImplicitlyCopyable {
+    readonly handoff: Point;
+    readonly invoke: Point;
+
+    constructor(handoff: Point, invoke: Point) {
+        this.handoff = handoff;
+        this.invoke = invoke;
+    }
+}
+
 export class Call<U, C> {
     readonly target: origins<C, target>;
     readonly callee: origins<U | null, callee>;
@@ -269,15 +279,14 @@ export class Call<U, C> {
         callee: owned<U | null>,
         receiver: owned<U | null>,
         inputs: owned<List<U>>,
-        handoff: Point,
-        invoke: Point,
+        points: CallPoints,
     ) {
         this.target = move(target);
         this.callee = move(callee);
         this.receiver = move(receiver);
         this.inputs = move(inputs);
-        this.handoff = handoff;
-        this.invoke = invoke;
+        this.handoff = points.handoff;
+        this.invoke = points.invoke;
     }
 }
 

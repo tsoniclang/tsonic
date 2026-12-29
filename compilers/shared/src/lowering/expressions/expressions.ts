@@ -107,7 +107,7 @@ import { buildRecord, type Spread, takeFields } from "./records.js";
 import { deliver, read } from "../places/transfers.js";
 import { argumentsOf, invoke, invokeValue, required } from "../calls/calls.js";
 import { createError } from "../frame/errors.js";
-import { Fork, predicate } from "../values/conditions.js";
+import { Tested as TestedOperand, Fork, predicate } from "../values/conditions.js";
 import type { Frame } from "../frame/frame.js";
 import { join, partsOf } from "../calls/joining.js";
 import { show } from "../calls/interfaces.js";
@@ -625,8 +625,8 @@ class Expressions {
         const branch = visit.statement && is<Choice>(choice) && !is<Present>(rows.expressions.at(choice.yes).meaning);
         const fork =
             branch && is<Choice>(choice)
-                ? new Fork(test, decision, null, choice.yes, choice.no, mode)
-                : Fork.begin(frame, row, choice, test, decision, mode);
+                ? new Fork(new TestedOperand(test, decision), null, choice.yes, choice.no, mode)
+                : Fork.begin(frame, row, choice, new TestedOperand(test, decision), mode);
         // An impossible present arm cannot supply a value. Keep the test
         // with an empty positive successor and evaluate only the fallback.
         if (is<Choice>(choice)) {
