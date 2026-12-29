@@ -97,7 +97,7 @@ import {
     Update,
     Yielding,
 } from "../../typing/rows/statements.js";
-import { expect, unpack } from "./patterns.js";
+import { expect, PatternBindings, unpack } from "./patterns.js";
 import { Arrows, enclosed } from "../expressions/closures.js";
 import { begin } from "../frame/construction.js";
 import { assign } from "./assignment.js";
@@ -124,8 +124,9 @@ function closeSequence(frame: mut<Frame>, scope: ScopeId, enter: Point, fallthro
 }
 
 function sequence(frame: mut<Frame>, rows: TypedRows, group: Sequence): void {
+    let names: PatternBindings | null = group.open ? new PatternBindings(rows, group) : null;
     for (let i: uint32 = 0; i < group.count; i += 1) {
-        statement(frame, rows, rows.child(group, i));
+        step(frame, rows, rows.child(group, i), names);
         if (frame.stopped()) {
             return;
         }
@@ -577,14 +578,26 @@ function resultStatement(frame: mut<Frame>, origin: Origin, action: Return, resu
 }
 
 function statement(frame: mut<Frame>, rows: TypedRows, id: StatementId): void {
+    let names: PatternBindings | null = null;
+    step(frame, rows, id, names);
+}
+
+function step(frame: mut<Frame>, rows: TypedRows, id: StatementId, names: mut<PatternBindings | null>): void {
     const row = rows.statements.at(id);
     if (!frame.admit(row.node)) {
         return;
     }
     const action = row.action;
+    if (names !== null && is<Declaration>(action)) {
+        const input = names.input(action.local);
+        if (input !== null) {
+            frame.bindPart(action.local, input);
+            return;
+        }
+    }
     frame.occurrences.statement(frame.builder, new Origin(row.node, roleWritten));
     if (is<Expecting>(action)) {
-        expect(frame, row.node, action);
+        expect(frame, rows, row.node, action, names);
     } else if (is<Sequence>(action) && action.open) {
         const enter = frame.builder.point(new Enter());
         frame.beginPattern();
@@ -596,7 +609,10 @@ function statement(frame: mut<Frame>, rows: TypedRows, id: StatementId): void {
             closeSequence(frame, scope, enter, fallthrough);
         }
     } else if (is<Unpacking | UnpackingList>(action)) {
-        unpack(frame, rows, row.node, action);
+        if (names === null) {
+            throw new Error("Unpacking outside a pattern");
+        }
+        unpack(frame, rows, row.node, action, names);
     } else if (is<Splitting>(action)) {
         split(frame, rows, row.node, action);
     } else if (is<Sequence>(action)) {
