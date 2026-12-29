@@ -17,6 +17,7 @@ import { BodyList } from "../../rows/body-list.js";
 import type { DemandIndex } from "../../rows/demand.js";
 import type { Program } from "../../rows/program.js";
 import type { Outside } from "../../types/outside.js";
+import type { TypeContents } from "../../types/type-contents.js";
 import { type Dispatch, type Nodes, valueType } from "./dispatch.js";
 import type { SelectedEnds } from "./ends.js";
 
@@ -45,15 +46,13 @@ function premise(program: Program, nodes: Nodes, rows: Body, row: Call): uint32 
 // An implication has one or two premises. Process each premise once, even
 // for recursive callers. Several implications can establish the same fact.
 class Implications {
-    readonly ends: borrow<SelectedEnds, ends>;
     private uses: Graph;
     private missing: Uint32Vector;
     private results: Uint32Vector;
     private known: Uint32Vector;
     private work: Uint32Vector;
 
-    constructor(count: uint32, ends: SelectedEnds) {
-        this.ends = ends;
+    constructor(count: uint32) {
         this.uses = new Graph(count);
         this.missing = new Uint32Vector(0xffff_ffff);
         this.results = new Uint32Vector(0xffff_ffff);
@@ -153,9 +152,7 @@ function trace(premises: Premises, number: uint32, code: Verified, base: uint32,
         const step = paths.steps.at(new Id<FailureStep>(i));
         const other = step.also;
         if (is<Id<TypeRow>>(other)) {
-            if (proof.ends.throws(other)) {
-                proof.imply(base + step.from, null, base + step.to);
-            }
+            proof.imply(base + step.from, premises.nodes.release(other), base + step.to);
             continue;
         }
         const also = other === null ? null : is<Id<OperationRow>>(other) ? premises.at(number, other) : base + other;
@@ -231,16 +228,57 @@ function suppliers(program: Program, dispatch: Dispatch, outside: Outside, proof
     }
 }
 
+// A hook can itself end a value. Keep the hook body, the release of its
+// owner and each escape through cleanup in the same least fixed point.
+function releases(
+    program: Program,
+    nodes: Nodes,
+    contents: TypeContents,
+    ends: SelectedEnds,
+    proof: mut<Implications>,
+): void {
+    const ownedParts: borrow<Graph> = contents.owned();
+    for (let i: uint32 = 0; i < program.types.count(); i += 1) {
+        const type = new Id<TypeRow>(i);
+        if (ends.environmentFree(type)) {
+            continue;
+        }
+        const release = nodes.release(type);
+        if (contents.directFailure(type)) {
+            const hook = contents.fallibleHook(type);
+            if (hook !== null) {
+                proof.imply(hook.position, null, release);
+            } else {
+                proof.mark(release);
+            }
+        }
+        for (let edge = ownedParts.first(i); edge !== 0; edge = ownedParts.next(edge)) {
+            const owner = new Id<TypeRow>(ownedParts.target(edge));
+            if (!ends.environmentFree(owner)) {
+                proof.imply(release, null, nodes.release(owner));
+            }
+        }
+    }
+}
+
 export class Failures {
     private readonly premises: Premises;
     private readonly marks: Uint32Vector;
 
-    constructor(program: Program, index: DemandIndex, dispatch: Dispatch, outside: Outside, ends: SelectedEnds) {
+    constructor(
+        program: Program,
+        index: DemandIndex,
+        dispatch: Dispatch,
+        outside: Outside,
+        contents: TypeContents,
+        ends: SelectedEnds,
+    ) {
         const bodies = new BodyList(program);
         const nodes = dispatch.nodes;
-        let proof = new Implications(size(program, bodies, index, nodes.count), ends);
+        let proof = new Implications(size(program, bodies, index, nodes.count));
         proof.mark(nodes.native);
         suppliers(program, dispatch, outside, proof);
+        releases(program, nodes, contents, ends, proof);
         let premises = new Premises(nodes);
         bodiesOf(program, premises, bodies, index, proof);
         this.premises = move(premises);
@@ -249,6 +287,9 @@ export class Failures {
 
     body(number: uint32): boolean {
         return this.marks.at(number) !== 0;
+    }
+    release(type: TypeId): boolean {
+        return this.marks.at(this.premises.nodes.release(type)) !== 0;
     }
     value(type: TypeId): boolean {
         return this.marks.at(this.premises.nodes.value(type)) !== 0;

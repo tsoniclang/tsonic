@@ -5,7 +5,7 @@ import { Uint32Vector, zeros } from "../../base/identity/uint32-vector.js";
 import { neverFails } from "../../core/bodies/verified.js";
 import { type Call, elementUse } from "../../core/operations/call.js";
 import { ClosureBuild } from "../../core/operations/build.js";
-import type { ClosureId, DeliveryId, DeliveryKey } from "../../core/storage/key.js";
+import type { ClosureId, DeliveryId, DeliveryKey, InstanceId, InstanceKey } from "../../core/storage/key.js";
 import { AggregateConstant, type ConstantId, storedType } from "../../core/storage/constant.js";
 import { type ClassLayout, type InterfaceLayout, type Requirement } from "../../core/storage/layout.js";
 import type { CallSignature } from "../../core/storage/signature.js";
@@ -359,7 +359,7 @@ class Duties {
             if (program.instance(hook).code.effect().same(neverFails)) {
                 continue;
             }
-            this.hooks.replace(i, 1);
+            this.hooks.replace(i, hook.position + 1);
             this.failures.replace(i, 1);
         }
         // Keep the local seeds before unselected implementations or captures can contribute.
@@ -445,6 +445,10 @@ export class TypeContents {
     }
     visible(type: TypeId): boolean {
         return this.duties.visible.at(type.position) !== 0;
+    }
+    fallibleHook(type: TypeId): InstanceId | null {
+        const hook = this.duties.hooks.at(type.position);
+        return hook === 0 ? null : new Id<InstanceKey>(hook - 1);
     }
     hookThrows(type: TypeId): boolean {
         return this.duties.hooks.at(type.position) !== 0;
