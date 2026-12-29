@@ -14,7 +14,7 @@ export function qualified(doc: Document, table: uint32, row: uint32): string {
 }
 
 export class TypeNames {
-    readonly unmanaged: Set<string>;
+    unmanaged: Set<string>;
     constructor() {
         design();
     }
