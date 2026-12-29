@@ -129,6 +129,21 @@ function selectedRoutes(api, body) {
     assert.deepEqual(handler.error, protectedStatement.handler.error);
     const finalizerRow = statement(protectedStatement.finalizer);
     const finalizer = finalizerRow.kind.value;
+    // Enter using the destination index, then resolve each later event
+    // against that active chain. The two normal arrivals resume at the
+    // same point but owe different continuations.
+    const enter = finalizerRow.events[finalizer.enter.phase];
+    const finish = finalizerRow.events[finalizer.fallthrough.phase];
+    const indices = new Set();
+    for (const [i, row] of contexts(finalizerRow, finalizer.enter).entries()) {
+        const active = api.eventAt(enter, i).context;
+        assert.deepEqual(active, row.context);
+        assert.equal(api.eventIndex(enter, active), i);
+        const index = api.eventIndex(finish, active);
+        assert.deepEqual(api.eventAt(finish, index).context, active);
+        indices.add(index);
+    }
+    assert.equal(indices.size, contexts(finalizerRow, finalizer.fallthrough).length);
     const normal = contexts(finalizerRow, finalizer.fallthrough)
         .map(row => row.context.waiting[0])
         .filter(wait => api.variantReason(wait.pending.reason) === "Normal");
