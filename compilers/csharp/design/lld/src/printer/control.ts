@@ -78,3 +78,8 @@ function delayedHandler(stack: mut<Piece[]>, symbols: Symbols, row: Routine, pre
 function caughtReader(stack: mut<Piece[]>, symbols: Symbols, row: Routine, prefix: string, guard: Try): void {
     design();
 }
+
+/** [lld] Place separate handlers after the same protected operation. Use a Closed catch for residual cancellation work and a Fault catch for the language failure. Emit neither for an empty transfer. */
+function catches(stack: mut<Piece[]>, symbols: Symbols, row: Routine, prefix: string, guard: Try): void {
+    design();
+}
