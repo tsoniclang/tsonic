@@ -1,7 +1,8 @@
 import { Literal } from "../../core/bodies/expressions.js";
 
 import { type Point, Acquire as AcquirePhase, Complete as CompletePhase } from "../../core/bodies/structure.js";
-import { transfer } from "../places/transfers.js";
+import { unary } from "../frame/invocation.js";
+import { transfer, viewed } from "../places/transfers.js";
 import { IdList } from "../../base/identity/list.js";
 import { Capture, ClosureBuild } from "../../core/operations/build.js";
 import type { ClosureId } from "../../core/storage/key.js";
@@ -186,18 +187,30 @@ export function close(frame: mut<Frame>, rows: TypedRows, id: ExpressionId, arro
         const form = source.meaning;
         const origin = new Origin(arrow.arrow, roleWritten);
         frame.occurrences.expression(frame.builder, origin, source.type);
+        const target = is<Transfer>(form) && !form.moving ? frame.targets.copy(source.type) : null;
+        if (target !== null) {
+            frame.occurrences.expression(frame.builder, origin, source.type);
+        }
         const leaf = is<Transfer>(form) ? form.operand : capture.source;
         const place = captured(frame, rows, leaf, origin);
         const kind = pathKind(frame, rows, leaf);
         const scope = frame.scope();
         const value = frame.builder.loan(source.type, capture.access, scope);
         const stored = frame.builder.rows.places.at(place).type;
-        if (is<Transfer>(form)) {
-            transfer(frame, origin, place, value, form.moving);
+        if (target !== null) {
+            const input = viewed(frame, arrow.arrow, place, readPassing, source.type);
+            frame.occurrences.endExpression(frame.builder, move(kind), readPassing, null);
+            const cloned = unary(frame, origin, target, value, input);
+            const call = cloned.expression(frame, 1, false);
+            frame.occurrences.endExpression(frame.builder, move(call), capture.access, null);
         } else {
-            frame.emit(origin, new Borrow(value, place, capture.access, stored), new AcquirePhase());
+            if (is<Transfer>(form)) {
+                transfer(frame, origin, place, value, form.moving);
+            } else {
+                frame.emit(origin, new Borrow(value, place, capture.access, stored), new AcquirePhase());
+            }
+            frame.occurrences.endExpression(frame.builder, move(kind), capture.access, null);
         }
-        frame.occurrences.endExpression(frame.builder, move(kind), capture.access, null);
         captures.append(
             frame.builder.rows.captures.add(new Capture(value, place, new Origin(capture.use, roleWritten))),
         );

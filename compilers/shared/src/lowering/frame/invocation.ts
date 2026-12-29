@@ -44,3 +44,18 @@ export function invocation(
     }
     return new Invoked(result, target, handoff, invoke);
 }
+
+export function unary(
+    frame: mut<Frame>,
+    origin: Origin,
+    target: Target,
+    result: SlotId | null,
+    input: Taken | null,
+): Invoked {
+    if (input === null) {
+        return invocation(frame, origin, target, null, null);
+    }
+    const given = frame.builder.rows.taken.add(input);
+    const args = frame.builder.rows.pool.single(given);
+    return invocation(frame, origin, target, result, args);
+}

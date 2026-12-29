@@ -88,6 +88,18 @@ export class Occurrences {
         return id;
     }
 
+    wrap(this: mut<Occurrences>, builder: mut<Builder>, origin: Origin, type: TypeId): void {
+        const top = this.top();
+        const parent = rowAt(this.stack, top);
+        if (parent.input >= rowCount(parent.values)) {
+            throw new Error("Missing implicit call argument");
+        }
+        const input = popRow(editRow(this.stack, top).values);
+        this.expression(builder, origin, type);
+        const call = this.top();
+        appendRow(editRow(this.stack, call).values, input);
+    }
+
     decision(): Point {
         const current = rowAt(this.stack, this.top());
         const point = rowAt(current.values, current.input).decision;
