@@ -118,7 +118,11 @@ export class Invocations {
         this.starts = zeros(nodes.count);
         this.executor = zeros(nodes.count);
         this.deliveries(scope.dispatch);
-        this.unknowns(program, scope.outside);
+        // Native reachability includes every retained callback. A platform release does
+        // not inherit the caller executor of unrelated work retained by the host.
+        if (!scope.callerDemand) {
+            this.unknowns(program, scope.outside);
+        }
         this.build(program, bodies, selected, walks);
         this.externals(program, new CallContents(program, scope.parts), selected, scope.callerDemand);
     }

@@ -274,7 +274,7 @@ allow("program/reads/pattern", "pattern Pattern Interval");
 allow("program/reads/nesting", "late ordered Site At Original Nesting Reads nesting");
 allow(
     "program/types/type-contents",
-    `TypeContents TypeEdge PartPath activeType optionalPayload bindingType releasedElement
+    `TypeContents TypeEdge PartPath activeType optionalPayload bindingType releasedElement copiedHandle
     FieldPart ArmPart ArgumentPart DeliveryPart InputPart ResultPart ImplementationPart CapturePart`,
 );
 allow("program/loans/flow", "LoanFlow");
@@ -344,7 +344,7 @@ const fields = new Map([
         "Program",
         words(`main driverRoots packed addressCount address at entry alias attributes kernels aliases site position name types modules module instances instance closure closures entries
         constant constants component value values delivery deliveries externals external input field fieldsOf classForm classLayout recordLayout
-        interfaceLayout requirement requirementAt part cleanup copies threadPromise sendable shareable callableOnce threadQualified threadBound`),
+        interfaceLayout requirement requirementAt part cleanup copies implicit threadPromise sendable shareable callableOnce threadQualified threadBound`),
     ],
     [
         "Verified",
