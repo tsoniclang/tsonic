@@ -8,6 +8,8 @@ import type { ExpressionRef } from "../../../core/bodies/structure.js";
 import type { uint32 } from "../../../platform/core.js";
 import type { Departures } from "./departures.js";
 import type { ReadyTasks } from "../selection/ready.js";
+import type { Suppliers } from "../selection/suppliers.js";
+import type { TaskFields } from "../selection/task-fields.js";
 import type { SelectionIssue } from "../selection/facts.js";
 import type { Invocation, SelectedBody } from "./bodies.js";
 import type { CleanupPlan } from "./projection.js";
@@ -58,7 +60,7 @@ export function bindPlan(exits: Departures, bindingCount: uint32): CleanupPlan |
  * A direct await needs no separate root. Keeping the result pending across
  * another await does. Do not infer retention from adjacency or task type.
  */
-export function invocation(view: Observations, expression: ExpressionRef): Invocation | null {
+export function invocation(view: Observations, expression: ExpressionRef, suppliers: Suppliers): Invocation | null {
     design();
 }
 
@@ -73,6 +75,21 @@ export function invocation(view: Observations, expression: ExpressionRef): Invoc
  * in Departures. Transfer the complete ordered binding table once, without
  * duplicating its rows for lookup or storage planning.
  *
+ * For a host with kernel bindings, index the selected launches by host
+ * instance, linked call and input once. Publish a Submissions table only at
+ * a submitting call. Map each formal through the same input correspondence
+ * as Invocation.suppliers. Preserve position zero and null ordinary inputs.
+ * Resolve a bound host callee or function value through the selected host
+ * instance's choices and hostNumber. Put Forward on the expression that
+ * selects the helper, never on an unrelated use of the same declaration.
+ * An unresolved required destination or conflicting choice stops publication.
+ *
+ * On a device resolve each function capture from this instance's binding
+ * environment at the original capture position. Publish its CallbackSupplier
+ * on that Binding before any use, even for a nested environment. Keep distinct
+ * supplier environments separate. No writer follows proof slots or searches
+ * for the first invocation. Capture and call answers must agree.
+ *
  * For the first certain ordinary loss follow possible selected starts and
  * their ordered work, including displacement of an owned pending result.
  * Exclude close and raising departures and skip unproved guarded releases.
@@ -86,6 +103,11 @@ export function invocation(view: Observations, expression: ExpressionRef): Invoc
  * nested reference before ownership passes to SelectedBody. Locate a mismatch
  * at its demand and related failing site. Return no partially populated rows.
  */
-export function publishBody(view: Observations, ready: ReadyTasks): SelectedBody | SelectionIssue {
+export function publishBody(
+    view: Observations,
+    ready: ReadyTasks,
+    suppliers: Suppliers,
+    fields: TaskFields,
+): SelectedBody | SelectionIssue {
     design();
 }

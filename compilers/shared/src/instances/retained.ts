@@ -27,6 +27,7 @@ import {
     Protected,
     Sequence,
     Split,
+    Store,
     Traversal,
 } from "../core/bodies/statements.js";
 import type { OperationRow } from "../core/operations/operation.js";
@@ -193,19 +194,20 @@ export class Retained {
             if (is<ExpressionRef>(node)) {
                 checked(this.owner, node, values.count());
                 mark(values, node.position, state);
-                const answer = kept.chosen(id);
-                if (answer !== null) {
-                    if (this.decisions.insert(node.position, point.phase, this.answers.count()) !== null) {
-                        throw new Error("Two choices at one evaluation point");
-                    }
-                    this.answers.append(answer ? 1 : 0);
-                }
             } else {
                 checked(this.owner, node, blocks.count());
                 mark(blocks, node.position, state);
                 if (!kept.handles(id)) {
                     this.quiet.replace(node.position, 1);
                 }
+            }
+            const answer = kept.chosen(id);
+            if (answer !== null) {
+                const key = this.key(node);
+                if (this.decisions.insert(key, point.phase, this.answers.count()) !== null) {
+                    throw new Error("Two choices at one evaluation point");
+                }
+                this.answers.append(answer ? 1 : 0);
             }
         }
     }
@@ -313,7 +315,7 @@ export class Retained {
         } else {
             // Its effects, earlier alternatives or a guard require this test at its original position.
             const test = child.decision;
-            const index = test === null ? null : this.decisions.lookup(child.expression.position, test.phase);
+            const index = test === null ? null : this.decisions.lookup(this.key(test.node), test.phase);
             if (index === null) {
                 throw new Error("Missing decision on a retained label");
             }
@@ -396,6 +398,14 @@ export class Retained {
     ): void {
         const row = rowAt(source.statements, id.position);
         const op: borrow<StatementKind<Child, Pause, Point>> = row.kind;
+        if (is<Store<Child>>(op) && op.condition !== null) {
+            const condition = op.condition;
+            const answer = this.choice(condition.decision);
+            if (answer !== null && answer !== condition.when) {
+                this.use(op.place, waiting);
+                return;
+            }
+        }
         if (!is<Branch<Child> | Choose<Child>>(op)) {
             let inputs = statementInputs(row);
             while (rowCount(inputs) !== 0) {
@@ -481,13 +491,15 @@ export class Retained {
         return this.scopes.at(id.position) !== 0;
     }
 
-    choice(test: Point): boolean | null {
-        const node = test.node;
-        if (!is<ExpressionRef>(node)) {
-            throw new Error("A decision must be on its evaluating child");
+    private key(node: Occurrence): uint32 {
+        if (is<ExpressionRef>(node)) {
+            return checked(this.owner, node, this.expressions.count());
         }
-        checked(this.owner, node, this.expressions.count());
-        const result = this.decisions.lookup(node.position, test.phase);
+        return this.expressions.count() + checked(this.owner, node, this.statements.count());
+    }
+
+    choice(test: Point): boolean | null {
+        const result = this.decisions.lookup(this.key(test.node), test.phase);
         if (result === null) {
             return null;
         }
