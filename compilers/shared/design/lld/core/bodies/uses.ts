@@ -4,7 +4,7 @@
  * Indexes the verified operands by their recorded occurrences. The verifier owns support and duration.
  */
 
-export { observedPresence, sameNode } from "./operands.js";
+export { observedPresence } from "./operands.js";
 
 import { design } from "../../design.js";
 import type { Id } from "../../base/identity/id.js";
@@ -145,12 +145,29 @@ export class PointUses {
     /** [lld]
      * Preserve the selected place before a load or conversion. Null denotes
      * a produced value without one common source place. At Store use
-     * the installed destination. For an update through a temporary change
+     * the installed destination for the selected place child alone.
+     * When a conditional store has no installation because the right
+     * operand cannot return, take the place from its own old Copy or
+     * presence test. Verify the same selection if both events exist.
+     * A Store.previous observation prepares the retained operand. Its
+     * load does not supply a place to the expression computing the new
+     * value, even when the observation belongs to that expression.
+     * For an update through a temporary change
      * loan, select its original place including the saved indices. Require
      * the observation and installation to use that same loan. Keep the
      * acquired place of a mutable argument through handoff.
      */
     place(child: ExpressionRef): PlaceId | null {
+        design();
+    }
+
+    /** [lld]
+     * Resolve a checked write through a private change loan to the
+     * original selection, with its stable indices. Only the exact
+     * dereference validated for that store can be replaced. Return
+     * every other place unchanged.
+     */
+    destination(place: PlaceId): PlaceId {
         design();
     }
 
