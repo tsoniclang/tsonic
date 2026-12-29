@@ -32,6 +32,9 @@ undelivered value.
 
 A copy of a native handle does not own the payload. Keep hidden stored arguments in the escape, finish, suspension and thread checks. Ending a copy runs no release, loan read or cleanup hook on its payload. A call that takes a stored owner out transfers its ordinary cleanup duty to the result.
 
+A closed class publishes the Send and Sync capabilities it explicitly
+declares and proves, including unconditional trusted promises. A class
+with the same fields and no declaration needs a separate demand.
 Publish the closed proofs for explicit Send and Sync bounds of native
 applications and for every checked capture in a transferred or shared
 callable. Publish precisely the capability required at the capture.
