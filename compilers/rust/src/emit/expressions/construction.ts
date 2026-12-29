@@ -1,3 +1,4 @@
+import { array } from "../values/array.js";
 import { IdList } from "@base/identity/list";
 import { type uint32 } from "@platform/core";
 import { kindArray, kindList } from "@types/domains/domains";
@@ -21,12 +22,12 @@ export function completeReceiver(frame: mut<Frame>, receiver: BindingRef): Expre
     if (kind.same(kindList)) return frame.local(receiver);
     if (kind.same(kindArray)) {
         let elements = new IdList<Expression>();
-        const length = frame.link.program.types.extent(type);
+        const length = frame.link.program.types.size(frame.link.program.types.extent(type));
         for (let i: uint32 = 0; i < length; i += 1) {
             const part = frame.part(receiver, i);
             elements.append(frame.link.tree.read(part));
         }
-        return frame.expression(new Vector(frame.link.tree.expressions.run(elements), true));
+        return array(frame, type, elements);
     }
     const fields = frame.link.program.fieldsOf(type);
     let initializers = new IdList<Named>();
@@ -68,7 +69,7 @@ export function appendRange(
 ): void {
     const at = eventAt(frame.body, range.install);
     const target = frame.local(receiver);
-    frame.statement(new Grow(target, value, range.remaining));
+    frame.statement(new Grow(target, value, !range.source.mode.owned()));
     applyChanges(frame, at.changes);
 }
 

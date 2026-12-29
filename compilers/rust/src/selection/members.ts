@@ -4,7 +4,7 @@ import type { ClosureKey, InstanceKey } from "@core/storage/key";
 import { is, move, type borrow, type mut, type uint32 } from "@platform/core";
 import { rowAt, rowCount } from "@platform/list";
 import type { Program } from "@program/rows/program";
-import type { Selection } from "@program/targets/selection/selection";
+import type { Selection } from "@program/targets/control/select";
 import { StructNames } from "../layout/class.js";
 import { environmentName } from "../layout/environment.js";
 import { viewName } from "../layout/view.js";
@@ -74,8 +74,8 @@ export function structNames(program: Program, selected: Selected | null): Struct
         if (!program.types.kind(type).same(kindRecord) || program.classLayout(type) !== null) {
             continue;
         }
-        const alias = selected.selection.names.alias(type);
-        const name = alias === null ? concat("Record_", selected.selection.names.code(type)) : alias.name;
+        const alias = selected.selection.facts.names.alias(type);
+        const name = alias === null ? concat("Record_", selected.selection.facts.names.code(type)) : alias.name;
         reserveType(words, name);
         names.add(type, words.claim("", name));
     }
@@ -122,9 +122,9 @@ export function itemNames(program: Program, output: Selected, modules: OutputMod
     const selection: borrow<Selection> = output.selection;
     const structs = structNames(program, output);
     let words = new RustNames();
-    let names = new RoutineNames(selection.bodies.instances, program.closures());
-    for (let i: uint32 = 0; i < rowCount(selection.demand); i += 1) {
-        const row = rowAt(selection.demand, i);
+    let names = new RoutineNames(selection.facts.bodies.instances, program.closures());
+    for (let i: uint32 = 0; i < rowCount(selection.facts.demand); i += 1) {
+        const row = rowAt(selection.facts.demand, i);
         const id = row.subject;
         if (row.reason !== "Code") {
             continue;
@@ -140,8 +140,8 @@ export function itemNames(program: Program, output: Selected, modules: OutputMod
         const instance: borrow<Instance> = program.instance(id);
         reserve(words, instance, owner(program, instance, structs), functionName(id), modules.name(row.home));
     }
-    for (let i: uint32 = 0; i < rowCount(selection.demand); i += 1) {
-        const row = rowAt(selection.demand, i);
+    for (let i: uint32 = 0; i < rowCount(selection.facts.demand); i += 1) {
+        const row = rowAt(selection.facts.demand, i);
         const id = row.subject;
         if (row.reason !== "Code" || !is<Id<InstanceKey>>(id)) {
             continue;

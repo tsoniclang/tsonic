@@ -231,18 +231,10 @@ export function store(out: mut<Writer>, tree: Tree, row: Store): void {
 }
 
 export function grow(out: mut<Writer>, tree: Tree, row: Grow): void {
-    out.text("{ let suffix = ");
+    expression(out, tree, row.target);
+    out.text(row.borrowed ? ".extend_from_slice(" : ".extend(");
     expression(out, tree, row.suffix);
-    out.text("; ");
-    expression(out, tree, row.target);
-    out.text(".reserve(suffix.len()");
-    if (row.remaining !== 0) {
-        out.text(" + ");
-        out.text(decimal(row.remaining));
-    }
-    out.text("); ");
-    expression(out, tree, row.target);
-    out.text(".extend(suffix); }");
+    out.text(");");
 }
 
 export function evaluate(out: mut<Writer>, tree: Tree, row: Evaluate): void {

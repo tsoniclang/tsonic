@@ -28,6 +28,7 @@ import {
     IndexGuard,
     PinnedFrame,
     Grow,
+    ReserveList,
     Group,
     CatchError,
     Installed,
@@ -59,7 +60,6 @@ import {
     Declare,
     Evaluate,
     Jump,
-    ReadNext,
     Repeat,
     Return,
     type Statement,
@@ -147,8 +147,18 @@ export function statement(out: mut<Writer>, tree: Tree, row: Statement): void {
     if (is<Grow>(row)) {
         return grow(out, tree, row);
     }
-    if (is<ReadNext>(row)) {
-        return readNext(out, tree, row);
+    if (is<ReserveList>(row)) {
+        out.text("let mut ");
+        out.text(binding(tree, row.target));
+        out.text(" = Vec::with_capacity((");
+        expression(out, tree, row.source);
+        out.text(").len()");
+        if (row.additional !== 0) {
+            out.text(" + ");
+            out.text(decimal(row.additional));
+        }
+        out.text(");");
+        return;
     }
     if (is<Group>(row)) {
         return sequence(out, tree, row.body);
@@ -278,35 +288,16 @@ function guarded(out: mut<Writer>, tree: Tree, row: Guarded): void {
     out.text(manual ? " });" : " };");
 }
 
-function readNext(out: mut<Writer>, tree: Tree, row: ReadNext): void {
-    out.text("let Some(");
-    const index = row.index;
-    if (index !== null) out.text("(ts0_at, ");
-    out.text(binding(tree, row.target));
-    if (index !== null) out.text(")");
-    out.text(") = ts0_iter");
-    out.text(decimal(row.request));
-    out.text(".next() else ");
-    block(out, tree, row.exhausted);
-    out.text(";");
-    if (index !== null) {
-        out.line();
-        out.text("let ");
-        out.text(binding(tree, index));
-        out.text(" = ts0_at as u32;");
-    }
-    if (row.copy) {
-        out.line();
-        out.text("let ");
-        out.text(binding(tree, row.target));
-        out.text(" = *");
-        out.text(binding(tree, row.target));
-        out.text(";");
-    }
-}
-
 function repeat(out: mut<Writer>, tree: Tree, row: Repeat): void {
     opening(out, tree, row);
+    const scan = row.traversal;
+    if (scan !== null && (scan.changing || scan.index !== null)) {
+        sequence(out, tree, row.body);
+        out.depth -= 1;
+        out.line();
+        out.text("}");
+        return;
+    }
     const test = row.head.test;
     if (test !== null) {
         if (row.head.prepare.count !== 0) {

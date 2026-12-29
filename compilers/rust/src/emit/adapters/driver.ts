@@ -1,4 +1,4 @@
-import type { Selection } from "@program/targets/selection/selection";
+import type { Selection } from "@program/targets/control/select";
 import type { InstanceId } from "@core/storage/key";
 import { type mut, type uint32, type borrow } from "@platform/core";
 import type { Refusal } from "@program/targets/refusal";
@@ -14,9 +14,9 @@ import { type Forms, valueType } from "../types/typing.js";
 
 function selectedCall(forms: Forms, id: InstanceId): DriverCall {
     const selected: borrow<Selection> = forms.layout.selection;
-    const body = selected.bodies.instance(id);
+    const body = selected.facts.bodies.instance(id);
     const name = routinePath(forms.layout.routines.at(id));
-    return new DriverCall(name, bodyExecutor(selected, body), selected.failures.body(body));
+    return new DriverCall(name, bodyExecutor(selected, body), selected.facts.failures.body(body));
 }
 
 function action(tree: mut<Tree>, forms: Forms, type: TypeId, construct: boolean): DriverAction {
@@ -44,7 +44,7 @@ function right(tree: mut<Tree>, forms: Forms, result: TypeId, position: uint32):
 
 // Use the entries selected by the shared program even when the only user is a function value.
 export function driverCalls(tree: mut<Tree>, forms: Forms): Refusal | null {
-    const driver = forms.layout.selection.driver;
+    const driver = forms.layout.selection.facts.driver;
     const executor = driver.executor;
     const frame = driver.frame;
     const install = driver.install;
@@ -55,7 +55,7 @@ export function driverCalls(tree: mut<Tree>, forms: Forms): Refusal | null {
     let subscription: InstallCall | null = null;
     let stop: DriverAction | null = null;
     if (frame !== null) {
-        if (forms.program.main === null && forms.layout.selection.outside.taskRoot()) {
+        if (forms.program.main === null && forms.layout.selection.facts.outside.taskRoot()) {
             tree.usage.invoke("crate::tsonic_driver::independent");
         }
         const result = forms.program.instance(frame).signature.result;

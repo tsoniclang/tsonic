@@ -5,7 +5,7 @@ import type { ClosureKey, InstanceKey } from "@core/storage/key";
 import { is, move, type mut, type owned, type uint32 } from "@platform/core";
 import { appendRow, createList, editRow, type List, rowAt, rowCount } from "@platform/list";
 import type { Program } from "@program/rows/program";
-import type { Selection } from "@program/targets/selection/selection";
+import type { Selection } from "@program/targets/control/select";
 import type { ModuleId } from "@source/project";
 import { findUnits, sliceUnits, startsAt, unitLength } from "@platform/strings";
 import type { Link } from "./links.js";
@@ -100,8 +100,8 @@ export class OutputModules {
         this.files = createList<OutputModule>();
         this.positions = zeros(program.modules());
         let words = move(roots);
-        for (let i: uint32 = 0; i < rowCount(selection.demand); i += 1) {
-            const row = rowAt(selection.demand, i);
+        for (let i: uint32 = 0; i < rowCount(selection.facts.demand); i += 1) {
+            const row = rowAt(selection.facts.demand, i);
             if (row.reason !== "Code") {
                 continue;
             }

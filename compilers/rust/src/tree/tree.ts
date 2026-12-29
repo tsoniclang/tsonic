@@ -43,7 +43,6 @@ import {
     Handled,
     Jump,
     Pair,
-    ReadNext,
     localJump,
     type Pause,
     repeatLoop,
@@ -350,8 +349,6 @@ export class Tree {
             const repeated = loop && !this.exitsLoop(row.handler);
             this.assigned(row.error, repeated);
         } else if (is<Assign>(row)) {
-            this.assigned(row.target, loop);
-        } else if (is<ReadNext>(row)) {
             this.assigned(row.target, loop);
         } else if (is<Delivery>(row)) {
             this.assigned(row.target, loop);

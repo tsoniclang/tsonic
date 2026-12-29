@@ -17,7 +17,7 @@ import { is, type borrow, type mut, type uint32 } from "@platform/core";
 import type { Program } from "@program/rows/program";
 import { Refusal, siteOf } from "@program/targets/refusal";
 import { constantAccess, type Link, type Links } from "../../selection/links.js";
-import { arrowPath, externalName, externalWalk } from "../../selection/names.js";
+import { arrowPath, externalName } from "../../selection/names.js";
 import { Binding } from "../../tree/binding.js";
 import { placeText } from "../frame/link.js";
 import {
@@ -33,7 +33,7 @@ import {
     NativeResult,
     Variable,
 } from "../../tree/expression.js";
-import { Convention, Effects, Routine, requestsOnly, walkOnly } from "../../tree/routine.js";
+import { Convention, Effects, Routine } from "../../tree/routine.js";
 import { Declare, Assign, Return, type Statement } from "../../tree/statement.js";
 import type { Tree } from "../../tree/tree.js";
 import { type ArrowForm, Parameter, Type } from "../../tree/type.js";
@@ -113,24 +113,6 @@ export function foreign(
     const converted = convert(tree, forms, raw, conversion, output);
     if (converted === null) {
         return new Refusal("RUST_LINK", "Result conversion does not match the declared Rust return type", site);
-    }
-    const entries = forms.layout.rounds.nativeEntries(id.position);
-    if (entries !== requestsOnly) {
-        const direct = nativeWalk(tree, converted);
-        if (direct === null || result.inner === null) {
-            return internal("native traversal", site);
-        }
-        const fails = external.rules.effects.mayFail;
-        let walk = new IdList<Statement>();
-        walk.append(tree.addStatement(new Return(direct, fails, false)));
-        const block = tree.block(walk);
-        const type = new Type("native-walk", result.inner, null, null);
-        tree.items.add(
-            new Routine(externalWalk(id), inputs, type, block, nativeEffects(fails, premise !== null, true)),
-        );
-        if (entries === walkOnly) {
-            return null;
-        }
     }
     let call = converted;
     if (link.waits) {
@@ -217,15 +199,6 @@ function resultConversion(result: string): string | null {
     }
     const element = rowAt(split, 0);
     return !constant && element === "string" ? "copy-string" : element;
-}
-
-function nativeWalk(tree: mut<Tree>, value: Id<Expression>): Id<Expression> | null {
-    const row = tree.expressions.at(value);
-    if (!is<Converted>(row)) {
-        return null;
-    }
-    const form = row.container === "iterator-result" ? "walk-result" : "walk";
-    return tree.expressions.add(new Converted(row.source, row.local, form, row.body, row.close));
 }
 
 function receiverJob(program: Program, id: ExternalId): boolean {

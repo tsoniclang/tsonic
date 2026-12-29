@@ -1,16 +1,16 @@
+import { Host } from "@program/targets/control/bodies";
+import { type ClosureKey, type DeliveryKey } from "@core/storage/key";
+import { rowCount, rowAt } from "@platform/list";
 import { PairIndex } from "@base/identity/pair-index";
 import { Id } from "@base/identity/id";
 import { zeros, type Uint32Vector } from "@base/identity/uint32-vector";
-import { ClosureBuild, Widen } from "@core/operations/build";
-import { Stays } from "@program/targets/control/stays";
 import { pointer } from "./loan.js";
 import type { ClosureId } from "@core/storage/key";
 
-import type { Selection } from "@program/targets/selection/selection";
+import type { Selection } from "@program/targets/control/select";
 
 import { kindCallable, kindInterface, kindTask, steps } from "@types/domains/domains";
 import type { TypeId } from "@types/rows/type-rows";
-import type { Body } from "@core/bodies/body";
 import type { Program } from "@program/rows/program";
 
 import { is, type mut, type borrow, type uint32 } from "@platform/core";
@@ -32,8 +32,8 @@ function ordinary(program: Program, type: TypeId): boolean {
 export function functionStorage(program: Program, selected: Selection, type: TypeId): boolean {
     return (
         program.callableOnce(type) ||
-        !selected.environmentFree(type) ||
-        selected.outside.crosses(type) ||
+        !selected.facts.environmentFree(type) ||
+        selected.facts.outside.crosses(type) ||
         !ordinary(program, type)
     );
 }
@@ -90,43 +90,41 @@ export class Environments {
         this.suppliers = new PairIndex();
         this.views = new PairIndex();
         this.variants = new PairIndex();
-        this.inline = zeros(selected.bodies.count);
+        this.inline = zeros(selected.facts.bodies.count);
         this.mutable = zeros(program.types.count());
         this.borrowed = zeros(program.types.count());
-        this.adapted = zeros(selected.bodies.count);
-        // One arrow can have both a stored producer and a local one
-        // whose capture changes. They must agree on the receiver.
-        for (let i: uint32 = 0; i < selected.bodies.count; i += 1) {
-            if (!selected.index.body(i)) {
+        this.adapted = zeros(selected.facts.bodies.count);
+        const host = new Host();
+        for (let i: uint32 = 0; i < rowCount(selected.facts.demand); i += 1) {
+            const key = rowAt(selected.facts.demand, i).subject;
+            if (is<Id<DeliveryKey>>(key)) {
+                const delivery = program.delivery(key);
+                const type = delivery.seen;
+                const source = delivery.concrete;
+                if (!type.same(source) && program.types.kind(source).same(kindInterface))
+                    this.views.insert(type.position, source.position, 1);
                 continue;
             }
-            const code = selected.bodies.code(program, i);
-            const stays = new Stays(code);
-            for (let id = code.nextReached(0); id !== null; id = code.nextReached(id.position + 1)) {
-                const op = code.body.row(id).operation;
-                if (is<Widen>(op) && !op.from.same(op.to)) {
-                    const to = program.types.kind(op.to);
-                    const from = program.types.kind(op.from);
-                    if (to.same(kindCallable) && from.same(kindCallable)) {
-                        this.suppliers.insert(op.to.position, op.from.position, 1);
-                    }
-                    if (to.same(kindInterface) && from.same(kindInterface)) {
-                        this.views.insert(op.to.position, op.from.position, 1);
-                    }
+            if (!is<Id<ClosureKey>>(key)) continue;
+            const number = selected.facts.bodies.closure(key);
+            if (!selected.facts.index.body(number)) continue;
+            const body = selected.body(number, host);
+            const captures = body.signature.captures;
+            if (rowCount(captures) === 0) continue;
+            const type = program.closure(key).type;
+            this.variants.insert(type.position, key.position, 1);
+            for (let j: uint32 = 0; j < rowCount(captures); j += 1) {
+                const capture = body.binding(rowAt(captures, j));
+                if (capture.mutable || capture.mode.mutable() || capture.storage.changedAfterCapture) {
+                    this.mutable.replace(type.position, 1);
+                    this.workers.insert(number, 1, 1);
                 }
-                if (is<ClosureBuild>(op) && op.captures.count !== 0) {
-                    const instance = program.closure(op.body);
-                    const type = instance.type;
-                    const body = selected.bodies.closure(op.body);
-                    this.variants.insert(type.position, op.body.position, 1);
-                    if (op.exclusive && !program.callableOnce(type)) {
-                        this.mutable.replace(type.position, 1);
-                        this.workers.insert(body, 1, 1);
-                    }
-                    if (selected.contents.group(type) === null && stays.inside(program, id)) {
-                        this.inline.replace(body, 1);
-                    }
-                    this.loans(program, selected, op.body);
+                if (
+                    pointer(program, capture.type, capture.mode, null) ||
+                    selected.facts.contents.containsLoan(capture.type)
+                ) {
+                    this.scope(number, true);
+                    this.borrowed.replace(type.position, 1);
                 }
             }
         }
@@ -139,18 +137,6 @@ export class Environments {
             }
             if (this.borrowed.at(from) !== 0) {
                 this.borrowed.replace(to, 1);
-            }
-        }
-    }
-
-    private loans(this: mut<Environments>, program: Program, selected: Selection, id: ClosureId): void {
-        const code: borrow<Body> = program.closure(id).code.body;
-        for (let i: uint32 = 0; i < code.captures.count; i += 1) {
-            const slot = code.slot(code.at(code.captures, i));
-            if (pointer(program, slot.type, slot.content, null) || selected.contents.containsLoan(slot.type)) {
-                this.scope(selected.bodies.closure(id), true);
-                this.borrowed.replace(program.closure(id).type.position, 1);
-                return;
             }
         }
     }

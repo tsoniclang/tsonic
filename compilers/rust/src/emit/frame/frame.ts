@@ -1,3 +1,4 @@
+import { type Traversal } from "../../tree/statement.js";
 import { move, is, Error } from "@platform/core";
 import { rowCount, rowAt } from "@platform/list";
 import { IdList } from "@base/identity/list";
@@ -44,7 +45,7 @@ export class Frame {
     result: ExpressionId | null;
     environment: Id<Binding> | null;
     cursor: Id<Binding> | null;
-    iterator: ExpressionId | null;
+    iterator: Traversal | null;
     closing: Block | null;
     delivery: Id<Binding> | null;
     private points: PairIndex;

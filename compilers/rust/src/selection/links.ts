@@ -7,7 +7,7 @@ import { rustParts, rustStarts } from "./identifiers.js";
 import { kindTask } from "@types/domains/domains";
 import type { Program } from "@program/rows/program";
 import type { External } from "@program/rows/boundary";
-import type { Selection } from "@program/targets/selection/selection";
+import type { Selection } from "@program/targets/control/select";
 import type { TypeId, TypeRow } from "@types/rows/type-rows";
 import { internal } from "./diagnostic.js";
 import { Supply } from "@program/targets/supply";
@@ -125,8 +125,8 @@ export class Providers {
     constructor(selection: Selection) {
         this.externals = new IdList<ExternalKey>();
         this.origins = createList<Origin>();
-        for (let i: uint32 = 0; i < rowCount(selection.demand); i += 1) {
-            const row = rowAt(selection.demand, i);
+        for (let i: uint32 = 0; i < rowCount(selection.facts.demand); i += 1) {
+            const row = rowAt(selection.facts.demand, i);
             const id = row.subject;
             if (is<Id<ExternalKey>>(id) && row.reason === "External") {
                 this.externals.append(id);
@@ -142,8 +142,8 @@ export class Providers {
                 return new Refusal("RUST_LINK", reason, siteOf(program, rowAt(this.origins, i)));
             }
         }
-        for (let i: uint32 = 0; i < rowCount(selection.demand); i += 1) {
-            const use = rowAt(selection.demand, i);
+        for (let i: uint32 = 0; i < rowCount(selection.facts.demand); i += 1) {
+            const use = rowAt(selection.facts.demand, i);
             const id = use.subject;
             if (use.reason === "Type" && is<Id<TypeRow>>(id) && id.position === type.position) {
                 return new Refusal("RUST_LINK", reason, siteOf(program, use.origin));
@@ -361,8 +361,8 @@ function checked(program: Program, external: External, links: Links, link: Link 
 
 // A device instance carries the host launch site in checked demand.
 export function pendingKernel(program: Program, selection: Selection): Refusal | null {
-    for (let i: uint32 = 0; i < rowCount(selection.demand); i += 1) {
-        const row = rowAt(selection.demand, i);
+    for (let i: uint32 = 0; i < rowCount(selection.facts.demand); i += 1) {
+        const row = rowAt(selection.facts.demand, i);
         if (row.reason === "Placement" || row.reason === "Device" || row.reason === "DeviceCode") {
             return new Refusal(
                 "RUST_LINK",
@@ -403,19 +403,4 @@ export function resolveLinks(program: Program, providers: Providers, links: Link
         appendRow<Link | null>(result, link);
     }
     return move(result);
-}
-
-export function iteratorSites(rows: List<Link | null>, links: Links, providers: Providers): List<uint32> {
-    let sites = createList<uint32>();
-    for (let i: uint32 = 0; i < rowCount(rows); i += 1) {
-        const row = rowAt(rows, i);
-        if (row === null || row.waits) {
-            continue;
-        }
-        const begin = findUnits(links.conversion(row, row.count - 1), "iterator(", 0);
-        if (begin !== null && begin === 0) {
-            appendRow(sites, providers.externals.at(i).position);
-        }
-    }
-    return move(sites);
 }

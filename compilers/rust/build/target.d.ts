@@ -43,7 +43,7 @@ export type RustEmission =
 export function createOptions(): RustOptions;
 export function selectNamedEntry(options: RustOptions, root: number, name: string): void;
 export function selectEntry(options: RustOptions, entry: number): void;
-export function emitRust(program: Program, options: RustOptions): RustEmission;
+export function emitRust(assembly: Assembly, options: RustOptions): RustEmission;
 
 export interface ExternalInput {
     readonly convention: "value" | "&" | "&mut";

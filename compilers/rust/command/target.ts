@@ -145,7 +145,7 @@ export class Rust implements Target {
         this.reader.files.insert(joinPath(plan.folder, "Cargo.toml"));
         this.reader.files.insert(joinPath(plan.folder, "node_modules/@tsonic/rust/runtime/Cargo.toml"));
         let bindings = new Bindings();
-        let selected = bindings.prepare(this.reader, assembly.program, options, output);
+        let selected = bindings.prepare(this.reader, assembly, options, output);
         if (selected === null || output.failure !== null || output.refusals.len() > 0) {
             return;
         }

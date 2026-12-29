@@ -1,3 +1,8 @@
+import { ReserveList, PushItem } from "../../tree/statement.js";
+import { Variable } from "../../tree/expression.js";
+import { test, widen } from "../values/union.js";
+import { view } from "../values/view.js";
+import { zeroArray } from "../values/array.js";
 import { Id } from "@base/identity/id";
 import { IdList } from "@base/identity/list";
 import { Error, is, type uint32 } from "@platform/core";
@@ -158,14 +163,7 @@ function writeProjection(frame: mut<Frame>, id: ExpressionRef, node: Projection<
 
 function writeTypeTest(frame: mut<Frame>, id: ExpressionRef, node: TypeTest<Use>): ExpressionId | null {
     const value = operand(frame, node.value);
-    const type = frame.body.expression(node.value.expression).type;
-    const forms = new Forms(frame.link.program, frame.link.layout);
-    let tags = new IdList<VariantPath>();
-    for (let i: uint32 = 0; i < rowCount(node.types); i += 1) {
-        const arm = tag(frame.link.tree, forms, type, rowAt(node.types, i), node.value.mode.read());
-        tags.append(frame.link.tree.tags.add(arm));
-    }
-    return frame.expression(new Matches(value, frame.link.tree.tags.run(tags)));
+    return test(frame, node, value);
 }
 
 function writeCast(frame: mut<Frame>, id: ExpressionRef, node: Cast<Use>): ExpressionId | null {
@@ -177,14 +175,8 @@ function writeCast(frame: mut<Frame>, id: ExpressionRef, node: Cast<Use>): Expre
         const result = convert(frame.link.tree, numeric, value, place, hasCheck(frame, id));
         return result === null ? null : checkedValue(frame, id, result);
     }
-    const target = expression.type;
-    const type = frame.body.expression(node.value.expression).type;
-    const forms = new Forms(frame.link.program, frame.link.layout);
-    if (!type.same(target) && frame.link.program.types.kind(target).same(kindUnion))
-        return pack(frame.link.tree, forms, target, type, value);
-    if (!type.same(target) && frame.link.program.types.kind(type).same(kindUnion))
-        return selectArm(frame.link.tree, forms, new ArmSource(type, value, node.value.mode.read(), false), target);
-    return value;
+    if (node.delivery !== null) return view(frame, node, value);
+    return widen(frame, node, value, expression.type);
 }
 
 function writeScalar(frame: mut<Frame>, id: ExpressionRef, node: Scalar<Use>): ExpressionId | null {
@@ -243,11 +235,7 @@ function writeCoalesce(frame: mut<Frame>, id: ExpressionRef, node: Coalesce<Use>
 function writeConstruct(frame: mut<Frame>, id: ExpressionRef, node: Construct<Use>): ExpressionId | null {
     const type = frame.body.expression(id).type;
     const kind = frame.link.program.types.kind(type);
-    if (kind.same(kindList)) {
-        const empty = new IdList<Expression>();
-        const start = frame.expression(new Vector(frame.link.tree.expressions.run(empty), false));
-        frame.statement(new Hold(frame.name(node.receiver), start));
-    }
+    if (kind.same(kindList)) return listLiteral(frame, node);
     for (let i: uint32 = 0; i < rowCount(node.parts); i += 1) {
         const part = rowAt(node.parts, i);
         if (is<FieldInput<Use>>(part)) {
@@ -272,12 +260,7 @@ function writeConstruct(frame: mut<Frame>, id: ExpressionRef, node: Construct<Us
 }
 
 function writeFill(frame: mut<Frame>, id: ExpressionRef, node: Fill): ExpressionId | null {
-    return zeros(
-        frame.link.tree,
-        new Forms(frame.link.program, frame.link.layout),
-        frame.body.expression(id).type,
-        null,
-    );
+    return zeroArray(frame, node, frame.body.expression(id).type);
 }
 
 function writeInterpolate(frame: mut<Frame>, id: ExpressionRef, node: Interpolate<Use>): ExpressionId | null {
@@ -377,4 +360,41 @@ function hasCheck(frame: Frame, id: ExpressionRef): boolean {
         if (event.reachable && event.check !== null) return true;
     }
     return false;
+}
+
+function listLiteral(frame: mut<Frame>, node: Construct<Use>): ExpressionId {
+    let prefix = new IdList<Expression>();
+    let open = false;
+    const receiver = frame.name(node.receiver);
+    for (let i: uint32 = 0; i < rowCount(node.parts); i += 1) {
+        const part = rowAt(node.parts, i);
+        if (is<FieldInput<Use>>(part)) {
+            const value = operand(frame, part.value);
+            if (open) installField(frame, node.receiver, part, value);
+            else {
+                const saved = frame.fresh();
+                frame.statement(new Hold(saved, value));
+                prefix.append(frame.link.tree.read(saved));
+                applyChanges(frame, eventAt(frame.body, part.install).changes);
+            }
+        } else if (is<AppendRange<Use>>(part)) {
+            const value = operand(frame, part.source);
+            let source = value;
+            if (!open) {
+                if (!is<Variable>(frame.link.tree.expressions.at(value)) && part.source.place === null) {
+                    const saved = frame.fresh();
+                    frame.statement(new Hold(saved, value));
+                    source = frame.link.tree.read(saved);
+                }
+                frame.statement(new ReserveList(receiver, source, prefix.count() + part.remaining));
+                const target = frame.local(node.receiver);
+                for (let j: uint32 = 0; j < prefix.count(); j += 1) frame.statement(new PushItem(target, prefix.at(j)));
+                open = true;
+            }
+            appendRange(frame, node.receiver, part, source);
+        } else throw new Error("A list receiver has a record field group");
+    }
+    applyChanges(frame, eventAt(frame.body, node.complete).changes);
+    if (open) return frame.local(node.receiver);
+    return frame.expression(new Vector(frame.link.tree.expressions.run(prefix), false));
 }

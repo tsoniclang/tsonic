@@ -1,3 +1,4 @@
+import { binding } from "./names.js";
 import type { mut } from "@platform/core";
 import { decimal } from "../platform/format.js";
 import type { Jump, Repeat } from "../tree/statement.js";
@@ -14,18 +15,69 @@ export function jump(out: mut<Writer>, row: Jump): void {
 
 export function opening(out: mut<Writer>, tree: Tree, row: Repeat): void {
     const scan = row.traversal;
-    if (scan !== null) {
-        out.text("let mut ts0_iter");
-        out.text(decimal(scan.request));
-        out.text(" = ");
-        expression(out, tree, scan.iterator);
-        out.text(";");
+    const key = decimal(row.label);
+    if (scan !== null && scan.changing) {
+        out.text("let mut ts0_index");
+        out.text(key);
+        out.text(" = 0usize;");
         out.line();
     }
     if (row.head.outer) {
         out.text("'outer");
-        out.text(decimal(row.label));
+        out.text(key);
         out.text(": ");
+    }
+    if (scan !== null) {
+        const index = scan.index;
+        const item = binding(tree, scan.item);
+        if (scan.changing) {
+            out.text("while ts0_index");
+            out.text(key);
+            out.text(" < (");
+            expression(out, tree, scan.iterator);
+            out.text(").len() {");
+            out.depth += 1;
+            out.line();
+            if (index !== null) {
+                out.text("let ");
+                out.text(binding(tree, index));
+                out.text(" = ts0_index");
+                out.text(key);
+                out.text(" as u32;");
+                out.line();
+            }
+            out.text("let ");
+            out.text(item);
+            out.text(scan.copy ? " = (" : " = &(");
+            expression(out, tree, scan.iterator);
+            out.text(")[ts0_index");
+            out.text(key);
+            out.text("];");
+            out.line();
+            out.text("ts0_index");
+            out.text(key);
+            out.text(" += 1;");
+            out.line();
+        } else {
+            out.text("for ");
+            if (index !== null) out.text("(ts0_at, ");
+            if (scan.copy) out.text("&");
+            out.text(item);
+            if (index !== null) out.text(")");
+            out.text(" in ");
+            expression(out, tree, scan.iterator);
+            out.text(" ");
+            if (index !== null) {
+                out.text("{");
+                out.depth += 1;
+                out.line();
+                out.text("let ");
+                out.text(binding(tree, index));
+                out.text(" = ts0_at as u32;");
+                out.line();
+            }
+        }
+        return;
     }
     out.text(row.head.test === null ? "loop " : "while ");
 }

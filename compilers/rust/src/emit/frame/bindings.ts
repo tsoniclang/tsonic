@@ -1,3 +1,6 @@
+import { is } from "@platform/core";
+import { AsyncSequence, SequenceBody } from "@program/targets/control/bodies";
+import { needsFrame } from "../routine.js";
 import { rowAt, rowCount, appendRow, createList } from "@platform/list";
 import { move } from "@platform/core";
 import { Forms, contentType } from "../types/typing.js";
@@ -34,17 +37,11 @@ export function homes(link: mut<Link>, body: SelectedBody): List<Home> {
         const id = new BindingRef(body.owner, i);
         const row = binding(body, id);
         const store = row.storage;
-        const field = store.suspended ? next : null;
+        const field = store.suspended && needsFrame(body) && is<SequenceBody | AsyncSequence>(body.form) ? next : null;
         if (field !== null) next += 1;
         const type = contentType(link.tree, forms, row.type, row.mode, false);
         const item = type === null ? null : link.tree.types.add(type);
-        const explicitEnd =
-            row.mode.owned() &&
-            (link.layout.ends(row.type) ||
-                store.partial ||
-                store.requiresBacking ||
-                store.sharedCell ||
-                store.suspended);
+        const explicitEnd = row.mode.owned() && link.layout.ends(row.type);
         const word = row.name;
         const name = word === null ? null : new LocalName(word, row.declaration === null, true);
         const home = link.tree.bindings.add(new Name(null, name, store.conditional && explicitEnd, null));

@@ -31,7 +31,7 @@ import type { Tree } from "../../tree/tree.js";
 export function armPath(tree: mut<Tree>, forms: Forms, union: TypeId, arm: TypeId, loan: boolean): string {
     const path = loan ? loanPath(union) : unionPath(union);
     tree.usage.name(path);
-    return concat(concat(path, "::"), partName(forms.program, forms.layout.selection.names, arm));
+    return concat(concat(path, "::"), partName(forms.program, forms.layout.selection.facts.names, arm));
 }
 
 export function pack(tree: mut<Tree>, forms: Forms, union: TypeId, arm: TypeId, value: Id<Expression>): Id<Expression> {

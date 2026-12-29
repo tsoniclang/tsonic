@@ -92,7 +92,7 @@ function environments(tree: mut<Tree>, forms: Forms, type: TypeId): void {
             continue;
         }
         const id = new Id<ClosureKey>(names.rightAt(i));
-        const body = layout.selection.bodies.closure(id);
+        const body = layout.selection.facts.bodies.closure(id);
         if (!records.stored(body) || records.independent(type, body)) {
             continue;
         }

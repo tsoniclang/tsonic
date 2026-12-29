@@ -162,8 +162,8 @@ export function zeros(tree: mut<Tree>, forms: Forms, type: TypeId, row: FilledCo
 }
 
 export function globals(tree: mut<Tree>, forms: Forms): Refusal | null {
-    for (let i: uint32 = 0; i < rowCount(forms.layout.selection.demand); i += 1) {
-        const demand = rowAt(forms.layout.selection.demand, i);
+    for (let i: uint32 = 0; i < rowCount(forms.layout.selection.facts.demand); i += 1) {
+        const demand = rowAt(forms.layout.selection.facts.demand, i);
         const subject = demand.subject;
         if (!is<Id<ModuleConstantKey>>(subject) || demand.reason !== "Constant") {
             continue;

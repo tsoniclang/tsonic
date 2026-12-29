@@ -69,7 +69,7 @@ function method(
     }
     const instance = forms.program.instance(id);
     const path = routinePath(forms.layout.routines.at(id));
-    const body = forms.layout.selection.bodies.instance(id);
+    const body = forms.layout.selection.facts.bodies.instance(id);
     const forwards = bodyExecutor(forms.layout.selection, body);
     if (forwards && !receives) {
         return null;

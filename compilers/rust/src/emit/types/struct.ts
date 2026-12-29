@@ -1,3 +1,5 @@
+import { rowCount } from "@platform/list";
+import { Host } from "@program/targets/control/bodies";
 import { environment } from "./environment.js";
 import { Id } from "@base/identity/id";
 import type { ClosureKey } from "@core/storage/key";
@@ -94,8 +96,9 @@ function declarations(tree: mut<Tree>, program: Program, forms: Layout, structs:
     for (let i: uint32 = 0; i < program.closures(); i += 1) {
         const id = new Id<ClosureKey>(i);
         if (
-            forms.selection.index.body(forms.selection.bodies.closure(id)) &&
-            program.closure(id).code.body.captures.count !== 0 &&
+            forms.selection.facts.index.body(forms.selection.facts.bodies.closure(id)) &&
+            rowCount(forms.selection.body(forms.selection.facts.bodies.closure(id), new Host()).signature.captures) !==
+                0 &&
             !environment(tree, typesOf, id)
         ) {
             return internal("capture representation or cleanup", siteOf(program, program.closure(id).origin));
@@ -141,7 +144,7 @@ function structure(tree: mut<Tree>, typesOf: Forms, type: TypeId, exposed: boole
         copies,
         identity(program, type),
         access,
-        forms.selection.contents.finish(type),
+        forms.selection.facts.contents.finish(type),
         tree.fields.count() - fields.count,
     );
     form.lifetime = forms.carriesLoan(type);
@@ -177,7 +180,7 @@ function releaseMethod(
         let inputs = new IdList<Expression>();
         const native = layout.drops(program, type);
         inputs.append(native ? receiver : tree.expressions.add(new Address(receiver, true, true)));
-        const target = layout.selection.bodies.instance(hook);
+        const target = layout.selection.facts.bodies.instance(hook);
         if (bodyExecutor(layout.selection, target)) {
             if (executor === null) {
                 return internal("release executor", site);
@@ -188,7 +191,7 @@ function releaseMethod(
         const call = tree.expressions.add(new Invoke(layout.routines.at(hook), run, false));
         body.append(
             tree.addStatement(
-                layout.selection.failures.body(target) ? new Attempt(call, true, false) : new Evaluate(call),
+                layout.selection.facts.failures.body(target) ? new Attempt(call, true, false) : new Evaluate(call),
             ),
         );
         if (native) {

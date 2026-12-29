@@ -194,10 +194,8 @@ function writeStore(frame: mut<Frame>, id: StatementRef, node: Store<Use>): void
 
 function writeUpdate(frame: mut<Frame>, id: StatementRef, node: Update<Use>): void {
     const place = operand(frame, node.place);
-    const temporary = frame.fresh();
-    frame.statement(new Hold(temporary, place));
     point(frame, node.old);
-    const old = frame.link.tree.read(temporary);
+    const old = place;
     const right = operand(frame, node.right);
     const event = eventAt(frame.body, node.compute);
     const op = arithmetic(node.operation);
@@ -239,9 +237,7 @@ function writeChoose(frame: mut<Frame>, id: StatementRef, node: Choose<Use>): vo
             native = false;
     }
     if (!native) {
-        const temporary = frame.fresh();
-        frame.statement(new Hold(temporary, subject));
-        const value = frame.link.tree.read(temporary);
+        const value = subject;
         selectionArm(frame, value, node, 0);
         return;
     }
@@ -307,7 +303,7 @@ function writeTraversal(frame: mut<Frame>, id: StatementRef, node: Traversal<Use
     const none = empty(frame);
     const head = new LoopHead(none, null, frame.link.tree.outer(id.position), false);
     const iter = frame.iterator;
-    const scan = iter === null ? null : new Iterator(id.position, iter);
+    const scan = iter;
     frame.link.tree.directLoop = parent;
     frame.statement(new Repeat(id.position, body, none, scan, head));
     close(frame, node);

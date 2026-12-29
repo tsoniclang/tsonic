@@ -97,25 +97,23 @@ export class Branch implements ImplicitlyCopyable {
     }
 }
 
+/** [lld] Native for or indexed iteration over the selected source. */
 export class Traversal implements ImplicitlyCopyable {
-    readonly request: uint32;
     readonly iterator: Id<Expression>;
-    constructor(request: uint32, iterator: Id<Expression>) {
-        design();
-    }
-}
-
-export class ReadNext implements ImplicitlyCopyable {
-    readonly request: uint32;
-    readonly target: Id<Binding>;
+    readonly item: Id<Binding>;
     readonly index: Id<Binding> | null;
     readonly copy: boolean;
-    readonly exhausted: Block;
-    constructor(request: uint32, target: Id<Binding>, index: Id<Binding> | null, exhausted: Block, copy: boolean) {
+    readonly changing: boolean;
+    constructor(
+        iterator: Id<Expression>,
+        item: Id<Binding>,
+        index: Id<Binding> | null,
+        copy: boolean,
+        changing: boolean,
+    ) {
         design();
     }
 }
-
 export class LoopHead implements ImplicitlyCopyable {
     readonly prepare: Block;
     readonly test: Id<Expression> | null;
@@ -342,13 +340,12 @@ export class Group implements ImplicitlyCopyable {
 }
 
 /** [lld] In-place growth for the exact Store authorized by Event.giveTo. Both expressions have already been evaluated. */
+/** [lld] Extend the reserved list by moving or copying the range. */
 export class Grow implements ImplicitlyCopyable {
-    /** [lld] Native place selected before the right side. */
     readonly target: Id<Expression>;
-    /** [lld] Acquired suffix, evaluated once. */
     readonly suffix: Id<Expression>;
-    readonly remaining: uint32;
-    constructor(target: Id<Expression>, suffix: Id<Expression>, remaining: uint32) {
+    readonly borrowed: boolean;
+    constructor(target: Id<Expression>, suffix: Id<Expression>, borrowed: boolean) {
         design();
     }
 }
@@ -413,6 +410,7 @@ export type Statement =
     | Depart
     | PinnedFrame
     | Grow
+    | ReserveList
     | JoinBlock
     | JoinExit
     | Offer
@@ -446,7 +444,6 @@ export type Statement =
     | Return
     | Branch
     | Repeat
-    | ReadNext
     | Jump;
 
 export class Pause implements ImplicitlyCopyable {
@@ -585,6 +582,15 @@ export class Bisect implements ImplicitlyCopyable {
     readonly right: Id<Binding>;
     readonly mutable: boolean;
     constructor(value: Id<Expression>, index: Id<Expression>, left: Id<Binding>, right: Id<Binding>, mutable: boolean) {
+        design();
+    }
+}
+/** [lld] Allocate the whole known list once, after earlier values are prepared. */
+export class ReserveList implements ImplicitlyCopyable {
+    readonly target: Id<Binding>;
+    readonly source: Id<Expression>;
+    readonly additional: uint32;
+    constructor(target: Id<Binding>, source: Id<Expression>, additional: uint32) {
         design();
     }
 }

@@ -105,29 +105,25 @@ export class Branch implements ImplicitlyCopyable {
 
 // One iterator per activation. Its request is inside the round's scope.
 export class Traversal implements ImplicitlyCopyable {
-    readonly request: uint32;
     readonly iterator: Id<Expression>;
-    constructor(request: uint32, iterator: Id<Expression>) {
-        this.request = request;
-        this.iterator = iterator;
-    }
-}
-
-export class ReadNext implements ImplicitlyCopyable {
-    readonly request: uint32;
-    readonly target: Id<Binding>;
+    readonly item: Id<Binding>;
     readonly index: Id<Binding> | null;
     readonly copy: boolean;
-    readonly exhausted: Block;
-    constructor(request: uint32, target: Id<Binding>, index: Id<Binding> | null, exhausted: Block, copy: boolean) {
-        this.request = request;
-        this.target = target;
+    readonly changing: boolean;
+    constructor(
+        iterator: Id<Expression>,
+        item: Id<Binding>,
+        index: Id<Binding> | null,
+        copy: boolean,
+        changing: boolean,
+    ) {
+        this.iterator = iterator;
+        this.item = item;
         this.index = index;
         this.copy = copy;
-        this.exhausted = exhausted;
+        this.changing = changing;
     }
 }
-
 export class LoopHead implements ImplicitlyCopyable {
     readonly prepare: Block;
     readonly test: Id<Expression> | null;
@@ -397,13 +393,14 @@ export class Group implements ImplicitlyCopyable {
 export class Grow implements ImplicitlyCopyable {
     readonly target: Id<Expression>;
     readonly suffix: Id<Expression>;
-    readonly remaining: uint32;
-    constructor(target: Id<Expression>, suffix: Id<Expression>, remaining: uint32) {
+    readonly borrowed: boolean;
+    constructor(target: Id<Expression>, suffix: Id<Expression>, borrowed: boolean) {
         this.target = target;
         this.suffix = suffix;
-        this.remaining = remaining;
+        this.borrowed = borrowed;
     }
 }
+
 export const pinTask: uint32 = 2;
 export const pinSequence: uint32 = 3;
 export const pinAsyncSequence: uint32 = 4;
@@ -438,6 +435,7 @@ export type Statement =
     | Choice
     | PinnedFrame
     | Grow
+    | ReserveList
     | Offer
     | Request
     | CatchError
@@ -469,7 +467,6 @@ export type Statement =
     | Return
     | Branch
     | Repeat
-    | ReadNext
     | Jump;
 
 // A waiting id is the discriminant of the labelled block's result.
@@ -658,5 +655,15 @@ export class Bisect implements ImplicitlyCopyable {
         this.left = left;
         this.right = right;
         this.mutable = mutable;
+    }
+}
+export class ReserveList implements ImplicitlyCopyable {
+    readonly target: Id<Binding>;
+    readonly source: Id<Expression>;
+    readonly additional: uint32;
+    constructor(target: Id<Binding>, source: Id<Expression>, additional: uint32) {
+        this.target = target;
+        this.source = source;
+        this.additional = additional;
     }
 }

@@ -82,7 +82,7 @@ export function schedule(
 // An erased environment or interface may require a Step implementation
 // for its payload, even when the concrete owner could descend on its own.
 function erasedOwner(program: Program, layout: Layout, type: TypeId): boolean {
-    const parents = layout.selection.contents.owned();
+    const parents = layout.selection.facts.contents.owned();
     for (let at = parents.first(type.position); at !== 0; at = parents.next(at)) {
         const owner = new Id<TypeRow>(parents.target(at));
         const kind = program.types.kind(owner);

@@ -28,7 +28,7 @@ export function variant(tree: mut<Tree>, program: Program, union: TypeId, layout
         if (lent === null) {
             return false;
         }
-        const name = partName(program, layout.selection.names, arm);
+        const name = partName(program, layout.selection.facts.names, arm);
         loans.append(tree.variants.add(new Variant(name, lent, false, false, false)));
         // A known arm can leave another hook outside the linked program.
         const release = layout.ends(arm);

@@ -2,7 +2,7 @@ import { Error, is, type uint32 } from "@platform/core";
 import { rowAt, rowCount } from "@platform/list";
 import { Cursor, Elements, Producer, Scalars } from "@core/bodies/statements";
 import { Path, MoveValue, CopyValue } from "@program/targets/control/events";
-import { Evaluate, Request, RequestExits, ReadNext, Hold, exitLoop } from "../../tree/statement.js";
+import { Evaluate, Request, RequestExits, Traversal as NativeLoop, Hold, exitLoop } from "../../tree/statement.js";
 import { Method } from "../../tree/expression.js";
 import { operand, writeUse } from "../expressions/expression.js";
 import { eventAt, outcomesAt } from "../frame/events.js";
@@ -21,15 +21,16 @@ export function request(frame: mut<Frame>, loop: Traversal<Use, Suspension, Item
     const target = frame.name(loop.item);
     const request = eventAt(frame.body, loop.request);
     applyChanges(frame, request.changes);
-    frame.begin();
-    exhaust(frame, loop);
-    const exhausted = frame.end();
+
     if (is<Cursor<Use>>(kind)) {
         const next = operand(frame, kind.advance);
         frame.statement(new Hold(target, next));
         return;
     }
     if (is<Producer>(kind)) {
+        frame.begin();
+        exhaust(frame, loop);
+        const exhausted = frame.end();
         const home = frame.cursor;
         if (home === null) throw new Error("Missing Rust producer");
         const waiting = loop.waiting;
@@ -53,25 +54,22 @@ export function request(frame: mut<Frame>, loop: Traversal<Use, Suspension, Item
         return;
     }
     const access = loop.deliver.access;
-    const method = is<Scalars>(kind)
-        ? "chars"
-        : is<MoveValue>(access)
-          ? "into_iter"
-          : frame.body.binding(loop.item).mode.mutable()
-            ? "iter_mut"
-            : "iter";
-    const iter = frame.expression(new Method(source, method));
-    frame.iterator = is<Elements>(kind) && kind.index !== null ? frame.expression(new Method(iter, "enumerate")) : iter;
     const index = is<Elements>(kind) ? kind.index : null;
-    frame.statement(
-        new ReadNext(
-            frame.currentLoop,
-            target,
-            index === null ? null : frame.name(index),
-            exhausted,
-            is<CopyValue>(access),
-        ),
-    );
+    const scalar = is<Scalars>(kind);
+    const changing = !scalar && !loop.deliver.sourceUnchanged;
+    const copy = is<CopyValue>(access) && !scalar;
+    let iter = source;
+    if (scalar) iter = frame.expression(new Method(source, "chars"));
+    else if (!changing && index !== null) {
+        const method = is<MoveValue>(access)
+            ? "into_iter"
+            : frame.body.binding(loop.item).mode.mutable()
+              ? "iter_mut"
+              : "iter";
+        const collection = frame.expression(new Method(source, method));
+        iter = frame.expression(new Method(collection, "enumerate"));
+    }
+    frame.iterator = new NativeLoop(iter, target, index === null ? null : frame.name(index), copy, changing);
 }
 
 export function deliver(frame: mut<Frame>, loop: Traversal<Use, Suspension, ItemDelivery>, item: ExpressionId): void {

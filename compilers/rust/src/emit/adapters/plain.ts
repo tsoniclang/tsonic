@@ -1,4 +1,4 @@
-import type { Selection } from "@program/targets/selection/selection";
+import type { Selection } from "@program/targets/control/select";
 import { bodyExecutor, externalExecutor, valueExecutor } from "../../layout/driver.js";
 import { Arity } from "../../tree/type.js";
 import type { BodyForm } from "@core/bodies/function";
@@ -32,7 +32,7 @@ export function plain(forms: Forms, row: CallableConstant): FunctionValue {
     if (is<Id<InstanceKey>>(target)) {
         const instance: borrow<Instance> = program.instance(target);
         const path = routinePath(forms.layout.routines.at(target));
-        const body = selection.bodies.instance(target);
+        const body = selection.facts.bodies.instance(target);
         direct.independent = forms.layout.environments.independent(row.type, body);
         const arity = new Arity(count, receives, bodyExecutor(selection, body));
         return new FunctionValue(arrowPath(row.type), path, arity, invocationEffect(forms, instance, body), direct);
@@ -54,7 +54,7 @@ function effect(forms: Forms, form: BodyForm, number: uint32, result: TypeId): T
     }
     const selected: borrow<Selection> = forms.layout.selection;
     if (!form.waits) {
-        return selected.failures.body(number);
+        return selected.facts.failures.body(number);
     }
     const output = forms.program.types.argument(result, 0);
     return new TaskStart(forms.layout.releasePolicy(output), bodyExecutor(selected, number));

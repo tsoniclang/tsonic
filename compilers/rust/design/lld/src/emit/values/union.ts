@@ -4,13 +4,14 @@
  */
 
 import { design } from "../../../design.js";
+import type { TypeId } from "@types/rows/type-rows";
 import type { mut } from "@platform/core";
 import type { ExpressionId, Frame } from "../frame/frame.js";
 import type { Use } from "@program/targets/control/events";
 import type { TypeTest, Cast } from "@core/bodies/expressions";
 
 /** [lld] Change the closed representation once at the supplied delivery. */
-export function widen(frame: mut<Frame>, row: Cast<Use>, value: ExpressionId): ExpressionId {
+export function widen(frame: mut<Frame>, row: Cast<Use>, value: ExpressionId, target: TypeId): ExpressionId | null {
     design();
 }
 

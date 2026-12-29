@@ -1,3 +1,4 @@
+import { jobAt } from "../operations/job.js";
 import { Id } from "@base/identity/id";
 import { rowCount, rowAt } from "@platform/list";
 import { is, type uint32 } from "@platform/core";
@@ -33,7 +34,10 @@ export function prepareCall(
     const dest = callee === null ? frame.expression(new Truth(false)) : operand(frame, callee);
     const receiver = call.receiver;
     if (receiver !== null) values.append(operand(frame, receiver));
-    for (let i: uint32 = 0; i < rowCount(call.inputs); i += 1) values.append(operand(frame, rowAt(call.inputs, i)));
+    for (let i: uint32 = 0; i < rowCount(call.inputs); i += 1) {
+        const value = operand(frame, rowAt(call.inputs, i));
+        values.append(jobAt(frame, call.target, i, value));
+    }
     return dest;
 }
 
