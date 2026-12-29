@@ -182,7 +182,7 @@ export function writeStoredLoan(frame: mut<Frame>, source: Source, use: Use): ui
 }
 
 /** [lld] Give an owned local used as a long-lived address one stable managed home. Reuse a prior one. Parameters and caller loans keep their existing representation. */
-export function stableHome(frame: mut<Frame>, source: Source, slot: uint32): void {
+export function stableHome(frame: mut<Frame>, slot: uint32): void {
     design();
 }
 

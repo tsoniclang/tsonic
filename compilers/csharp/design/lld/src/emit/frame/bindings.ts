@@ -80,3 +80,8 @@ function capturedName(body: SelectedBody, row: Routine, use: Use): string | null
 export function storedInput(input: Binding, type: Type): boolean {
     design();
 }
+
+/** [lld] Assign one native representation for a selected binding at both its declaration and its delivery boundary. */
+export function bindingSlot(layout: Layout, row: Binding, type: Type): Variable {
+    design();
+}

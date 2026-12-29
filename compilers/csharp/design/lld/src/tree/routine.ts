@@ -132,6 +132,8 @@ export class Variable implements ImplicitlyCopyable {
     optional: string;
     readonly mode: string;
     captured: boolean;
+    /** [lld] A declaration emitted in the routine can host a cell. Never promote an incoming reference or the receiver this way. */
+    localStorage: boolean;
     /** [lld] Native name of the stable Loan for a captured owner that needs a shared cell. Empty for a lexical capture. */
     backing: string;
     readonly scope: uint32;

@@ -948,3 +948,34 @@ before a range operation. Act on this span, preserving its length
 and the requested bounds. A list block and the managed view
 already own their range operations. An ordinary array supplies a
 view of the same elements. Do not copy an array to adapt a borrow.
+
+### Reference storage at a delivery boundary
+
+A capture's observation belongs to the enclosing routine. Its
+representation belongs to the selected nested binding. Compute
+that binding's native variable by `bindingSlot`, also used for
+the nested declaration. The capture expression and its field
+therefore agree for scalar reads, addresses, union loans and
+owners. In particular a scalar read with no address requirement
+stores the scalar even when the observation is a lend.
+`environment` requests each capture in order after selecting
+the body. No second collection of operands is required.
+
+Determine eligibility for a stable home while allocating each
+binding. Only a declared or synthesized local can receive a
+cell at its declaration. Inputs, the receiver and captures
+retain the caller's representation. Never turn a native slot
+number into a binding reference. Use this same rule for
+`UnionLoan` and for a loan of an ordinary value. A fresh
+constructor or aggregate with no prior place is itself the
+initial value of the loan cell. It is evaluated exactly once.
+A getter can project an address within an existing stable home,
+but cannot return a reference to `new T()` or to an ordinary
+CLR local.
+
+Projecting a member or an element uses the referent of a
+`Loan<T>`. Read `Value` once at that boundary when the base
+still represents the descriptor, including a selected base with
+no separate location. Leave the descriptor itself intact when
+replacing a loan field. The native interior carrier also names
+its exposed field `Value`.
