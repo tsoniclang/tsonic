@@ -34,6 +34,7 @@ pub fn register(
     poll: impl Fn() -> Result<i32, Failure> + 'static,
     end: impl Fn() -> Result<(), Failure> + 'static,
     _independent: bool,
+    _: &Executor,
 ) -> Result<i32, Failure> {
     let ticket = NEXT.fetch_add(1, Ordering::Relaxed);
     assert!(ticket > 0);

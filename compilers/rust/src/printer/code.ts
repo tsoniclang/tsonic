@@ -907,6 +907,9 @@ function callback(out: mut<Writer>, tree: Tree, row: Callback): void {
     if (row.held) {
         out.text(")");
     }
+    if (row.retainExecutor) {
+        out.text("; let ts0_executor = ts0_executor.clone()");
+    }
     out.text("; move |");
     for (let i: uint32 = 0; i < row.inputs.count; i += 1) {
         if (i !== 0) {
@@ -914,7 +917,11 @@ function callback(out: mut<Writer>, tree: Tree, row: Callback): void {
         }
         out.text(binding(tree, tree.bindings.item(row.inputs, i)));
     }
-    out.text("| -> Result<_, tsonic_runtime::Failure> { Ok(");
+    out.text("| -> Result<_, tsonic_runtime::Failure> { ");
+    if (row.retainExecutor) {
+        out.text("let ts0_executor = &ts0_executor; ");
+    }
+    out.text("Ok(");
     expression(out, tree, row.result);
     out.text(") } }");
 }

@@ -338,6 +338,7 @@ function argumentsOf(
         }
         let side = new Side(input.type, type, true, !lendsInput(program, signature, i), null);
         side.executor = external.rules.input(i).executor;
+        side.retained = external.rules.input(i).retained;
         // A by-value native parameter may receive a read loan of a Copy
         // handle. The source call retains its grant until this call ends.
         const conversion = links.conversion(link, i);

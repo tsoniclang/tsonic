@@ -166,6 +166,7 @@ function outgoing(tree: mut<Tree>, value: Id<Expression>, form: string, type: Ty
 }
 
 export class Side implements ImplicitlyCopyable {
+    retained: boolean;
     executor: CallbackExecutor | null;
     readonly id: TypeId;
     readonly type: Type;
@@ -173,6 +174,7 @@ export class Side implements ImplicitlyCopyable {
     readonly temporary: boolean;
     readonly close: string | null;
     constructor(id: TypeId, type: Type, input: boolean, temporary: boolean, close: string | null) {
+        this.retained = false;
         this.executor = null;
         this.close = close;
         this.temporary = temporary;
@@ -319,7 +321,7 @@ export function convert(
 ): Id<Expression> | null {
     if (side.input && (text === "Fn" || text === "FnOnce" || text === "FnMut")) {
         const direct = createList<string>();
-        return callback(tree, forms, side.id, new CallbackInput(value, side.type.name !== "&", direct, side.executor));
+        return callback(tree, forms, side.id, new CallbackInput(value, side.type.name !== "&", direct, side.executor, side.retained));
     }
     if (
         text === "raw-address" ||
@@ -354,7 +356,7 @@ export function convert(
         return null;
     }
     if (side.input && (spelling === "Fn" || spelling === "FnOnce" || spelling === "FnMut")) {
-        return callback(tree, forms, side.id, new CallbackInput(value, side.type.name !== "&", items, side.executor));
+        return callback(tree, forms, side.id, new CallbackInput(value, side.type.name !== "&", items, side.executor, side.retained));
     }
     if (spelling === "tuple" || spelling === "range") {
         return product(tree, forms, value, side, new Parts(items, spelling === "range"));
@@ -586,5 +588,7 @@ function callback(tree: mut<Tree>, forms: Forms, type: TypeId, input: CallbackIn
         return null;
     }
     const bindings = tree.bindings.run(names);
-    return tree.expressions.add(new Callback(input.source, local, bindings, result, held));
+    let action = new Callback(input.source, local, bindings, result, held);
+    action.retainExecutor = input.retained && needs && source === null;
+    return tree.expressions.add(action);
 }

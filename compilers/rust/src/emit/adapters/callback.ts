@@ -14,13 +14,16 @@ export class CallbackInput {
     readonly conversions: borrow<List<string>, conversions>;
 
     readonly executor: CallbackExecutor | null;
+    readonly retained: boolean;
 
     constructor(
         source: Id<Expression>,
         ownedValue: boolean,
         conversions: List<string>,
         executor: CallbackExecutor | null,
+        retained: boolean,
     ) {
+        this.retained = retained;
         this.executor = executor;
         this.source = source;
         this.owned = ownedValue;
