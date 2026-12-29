@@ -384,6 +384,42 @@ test("a text extension keeps its old read distinct from an ordinary store", () =
     assert.deepEqual(first.value.root.value, saved);
 });
 
+test("a computed address supplies the same saved root to the store and the displaced owner’s end", () => {
+    for (const nested of [false, true]) {
+        const body = compile(`
+            import { Block, edit } from "lang:storage";
+            import { unsafe } from "lang:unsafe";
+            class Item {
+                n: int32;
+                constructor(n: int32) { this.n = n; }
+                @drop end(this: mut<Item>): void { this.n = 0; }
+            }
+            type Row = { key: int32; value: Item };
+            type Outer = { row: Row };
+            export function run(data: mut<Block<${nested ? "Outer" : "Row"}>>, at: uint32, value: owned<Item>): void {
+                unsafe(() => edit(data, at))${nested ? ".row" : ""}.value = move(value);
+            }`)();
+        const store = body.named("store")[0].value;
+        const place = store.place.place;
+        let base = body.expression(store.place).value.base;
+        if (nested) {
+            base = body.expression(base).value.base;
+        }
+        assert.equal(body.expression(base).name, "call");
+        assert.equal(body.named("call").length, 1);
+        assert.equal(api.variantAccess(base.access), "SelectOnly");
+        assert.deepEqual(base.save, place.root.value);
+        assert.equal(base.observe.node.value.position, body.expression(base).position);
+        const end = api
+            .cleanupOf(body.sample, true)
+            .generals.flatMap(plan => plan.steps)
+            .filter(step => api.variantStep(step) === "Action" && api.variantWork(step.value.work) === "EndValue")
+            .map(step => step.value.work.value.value)
+            .find(location => location.root.value.position === base.save.position);
+        assert.deepEqual(end, place);
+    }
+});
+
 test("required list elements enter staging before either authored binding is acquired", () => {
     const body = compile(`
         class Item {
