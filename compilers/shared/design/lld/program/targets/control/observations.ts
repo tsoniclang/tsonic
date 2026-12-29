@@ -203,7 +203,14 @@ export class Observations {
      * or the newly issued loan. A loan of an existing place introduces no such save.
      * A result needed by cleanup or a replacement needs storage even when discarded or handed
      * off immediately. If no structural delivery supplies it, save the actual temporary filled
-     * by its producer at observation. An operand may finish a computation
+     * by its producer at observation. For a discarded result, use the
+     * point that fills this home on success, before following any
+     * cleanup on its completion. No installation occurs on failure.
+     * Evaluate discards its value. A Prefix discards each effect and
+     * passes the use of its result through to the enclosing consumer.
+     * The role in the parent decides this, independently of the presence
+     * of an Observe phase or a cleanup entry. Keep a consumed value's
+     * distinct observation. An operand may finish a computation
      * after its first observation. Name the unique result that reaches
      * the installation. Do not save a constructor's own receiver a second time.
      * A computed address selected through one or more projections

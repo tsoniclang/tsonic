@@ -5,7 +5,11 @@ import { checkAccess } from "./access.mjs";
 
 const client = {
     readingSelection: (_, root) => root,
-    readingBody: () => ({}),
+    readingBody: () => ({ initial: null }),
+    textCleanup: () => "none",
+    textFullCleanup: () => "all",
+    openEmission: (body, projection) => ({ body, projection }),
+    checkEmission: record => assert.ok(record.projection === "none" || record.projection === "all"),
 };
 
 test("every read keeps its own proof access and a background handoff keeps its task", () => {
@@ -76,8 +80,10 @@ function body(stamp, device = false) {
 
 test("percentages exclude empty scopes and local stores and keep the two projections separate", () => {
     const total = totals();
+    const checked = [];
     const application = {
         ...client,
+        checkEmission: record => checked.push(record.projection),
         libraryEntries: () => null,
         readings(_, entry) {
             assert.equal(entry, null);
@@ -94,6 +100,7 @@ test("percentages exclude empty scopes and local stores and keep the two project
         },
     };
     include(total, measure(application, {}, false));
+    assert.deepEqual(checked, ["none", "all", "none", "all"]);
     include(total, measure(library, {}, true));
     assert.deepEqual(roots, [0, 1]);
     const result = summary(total);
