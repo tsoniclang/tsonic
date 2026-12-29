@@ -242,7 +242,8 @@ class Parts {
         if (kind.same(kindUnion) || kind.same(kindRecord)) {
             for (let i: uint32 = 0; i < program.types.partCount(type); i += 1) {
                 const path: PartPath = kind.same(kindUnion) ? new ArmPart(i) : new FieldPart(i);
-                this.add(type, new TypeEdge(path, program.types.part(type, i), ownedPassing, true, false));
+                const access = kind.same(kindRecord) ? program.types.fieldAccess(type, i) : ownedPassing;
+                this.add(type, new TypeEdge(path, program.types.part(type, i), access, true, false));
             }
             return;
         }

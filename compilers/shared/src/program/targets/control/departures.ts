@@ -1,3 +1,4 @@
+import { Reachability } from "./reachability.js";
 import { Id } from "../../../base/identity/id.js";
 import { zeros, Uint32Vector } from "../../../base/identity/uint32-vector.js";
 import { Edge, wayFailed } from "../../../core/bodies/edge.js";
@@ -574,6 +575,7 @@ export class Departures {
     private readonly ready: borrow<ReadyTasks, ready>;
     private readonly outline: Destinations;
     private readonly starts: Starts;
+    private readonly reachability: Reachability;
     private readonly entries: Uint32Vector;
     private readonly growth: Growth;
     private readonly deliveries: Deliveries;
@@ -656,6 +658,7 @@ export class Departures {
         this.outline = new Destinations(code, move(blocks), move(landings));
         this.entries = move(entries);
         this.starts = move(starts);
+        this.reachability = new Reachability(view);
         this.canSuspend = canSuspend;
         this.growth = new Growth(code, view.owner);
         this.deliveries = new Deliveries(view);
@@ -846,6 +849,10 @@ export class Departures {
         return move(rows);
     }
 
+    entered(node: Occurrence): boolean {
+        return this.reachability.entered(node);
+    }
+
     events(node: Occurrence): List<Event> {
         const view: borrow<Observations> = this.view;
         const here = site(view, node);
@@ -853,7 +860,7 @@ export class Departures {
         let rows = createList<Event>();
         for (let i: uint32 = 0; i < rowCount(here.phases); i += 1) {
             const at = new Point(node, i);
-            const reachable = visible(view, at) || view.points.count(at) === 0;
+            const reachable = view.points.count(at) === 0 ? this.entered(node) : visible(view, at);
             const resumes =
                 reachable && resumesWaiting(view.code, this.outline.landings, this.actions, at, this.starts.at(at));
             const source = new EventSite(view.point(at), rowAt(here.phases, i), origin, reachable, resumes);

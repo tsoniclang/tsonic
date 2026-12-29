@@ -94,6 +94,12 @@ export class TypeEdge implements ImplicitlyCopyable {
     readonly support: boolean;
     readonly signature: boolean;
     readonly exposure: boolean;
+    /** [lld]
+     * Use each field's declared content, including structural records whose
+     * closed layout comes from Types.fieldAccess. A read or mutable field
+     * supplies support and cannot own or inline its referent. Union arms
+     * carry their value by ownership.
+     */
     readonly access: PassingMode | null;
 
     constructor(path: PartPath, type: TypeId, access: PassingMode | null, inline: boolean, signature: boolean) {
