@@ -56,7 +56,7 @@ function writeDestructure(reading: Reading, frame: mut<Frame>, id: StatementRef,
     design();
 }
 
-/** [lld] Evaluate the stored limit at this point between defaults and acquisitions. Check the fixed zero-based index at check before any following part. */
+/** [lld] Evaluate the stored limit at this point between defaults and acquisitions. Check the fixed zero-based index at check before any following part. When delivery is present, transfer delivery.staged to delivery.binding only after a successful check. Apply delivery.acquire after initialization. A failed check leaves the authored binding vacant. */
 function writePatternCheck(reading: Reading, frame: mut<Frame>, id: StatementRef, node: PatternCheck<Use>): void {
     design();
 }

@@ -3,6 +3,7 @@
  * Excludes: Inferring an end from native reachability.
  */
 
+import type { Installation } from "../statements/stores.js";
 import type { Reading } from "../frame/source.js";
 import { design } from "../../../design.js";
 import type { mut } from "@platform/core";
@@ -15,7 +16,13 @@ import type { ConstantId } from "@core/storage/constant";
 import type { ExpressionId } from "../frame/expression.js";
 
 /** [lld] End a value at its supplied location, a removed interval from high to low after shortening, an unclaimed offer or explicit physical storage. Keep the original site. An owned native struct release includes its selected hook and its fields. Use the prepared reference during replacement. Take a guarded occupant once. The active outstanding child lives in Head.inner. At its end the runtime close chain has already consumed it. Head.end_child consumes and raises the saved error there to select the remaining failure cleanup. */
-export function writeEnd(reading: Reading, frame: mut<Frame>, end: End, site: SourceSite): void {
+export function writeEnd(
+    reading: Reading,
+    frame: mut<Frame>,
+    end: End,
+    site: SourceSite,
+    installation: Installation | null,
+): void {
     design();
 }
 

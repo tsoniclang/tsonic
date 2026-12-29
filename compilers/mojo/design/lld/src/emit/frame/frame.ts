@@ -21,7 +21,6 @@ import type { PassingMode, TypeId } from "@types/rows/type-rows";
 import type { Binding } from "../../tree/binding.js";
 import type { Tree } from "../../tree/tree.js";
 import type { Type } from "../../tree/type.js";
-import type { SourceSite } from "@program/rows/program";
 
 /** [lld] One host or device activation. Each generated frame owns its output independently. */
 export class Frame {
@@ -32,13 +31,6 @@ export class Frame {
     /** [lld] Preselected representation in binding order. This writer state is used even when no native activation is emitted. */
     readonly storage: List<Home>;
 
-    /** [lld] Prepared destination and source while the selected replacement entry runs. Restore on exit. */
-    installPlace: ExpressionId | null;
-    /** [lld] Shared prepared reference whose dereference is the active native destination. */
-    installPointer: uint32 | null;
-    /** [lld] Installation fills a vacant native slot after a consuming release. */
-    installEmpty: boolean;
-    installValue: ExpressionId | null;
     /** [lld] Selected waiting and closing context for this native arm. */
     context: uint32;
     /** [lld] Begin an empty root block and reserve names for shared cleanup and resume joins. */
@@ -87,21 +79,6 @@ export class Frame {
 
     /** [lld] During the paused close, Resumption.outstanding denotes the child already consumed by the runtime close chain. */
     outstanding: BindingRef | null;
-
-    /** [lld] Current operation span for runtime diagnostics. */
-    site: SourceSite;
-
-    /** [lld] Literal device diagnostic text when available. */
-    deviceLiteral: string | null;
-
-    /** [lld] Native bounds predicate for the selected place. */
-    valid: ExpressionId | null;
-
-    /** [lld] Prepared callable of the current invocation. */
-    prepared: ExpressionId | null;
-
-    /** [lld] Error value bound by the active exception handler. */
-    failure: ExpressionId | null;
 
     /** [lld] Allocate a unique output name once per binding. */
     name(this: mut<Frame>, id: BindingRef): Id<Binding> {

@@ -39,7 +39,12 @@ export function writeUse(reading: Reading, frame: mut<Frame>, use: Use): Express
 }
 
 /** [lld] Read body.expression(id) and dispatch its selected kind, carrying the exact type, site and events. Never visit another operand to predict placement. */
-export function writeExpression(reading: Reading, frame: mut<Frame>, id: ExpressionRef): ExpressionId | null {
+export function writeExpression(
+    reading: Reading,
+    frame: mut<Frame>,
+    id: ExpressionRef,
+    use: Use | null,
+): ExpressionId | null {
     design();
 }
 
@@ -53,12 +58,13 @@ function writeRead(frame: mut<Frame>, id: ExpressionRef, node: Read): Expression
     design();
 }
 
-/** [lld] Visit the base before its chosen field, shared member, arm, through-loan or checked selector. Do not repeat an effectful index. */
+/** [lld] Visit the base before its chosen field, shared member, arm, through-loan or checked selector. Do not repeat an effectful index. A device bound check returns its predicate to this projection. Use deviceRead for a selected value and deviceLoan for an address or destination so an invalid access never forms an out-of-bounds address. */
 function writeProjection(
     reading: Reading,
     frame: mut<Frame>,
     id: ExpressionRef,
     node: Projection<Use>,
+    use: Use | null,
 ): ExpressionId | null {
     design();
 }

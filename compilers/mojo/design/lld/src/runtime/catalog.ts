@@ -207,8 +207,6 @@ export const runtimeMakeframe = new RuntimeName(frameFile, "makeframe", false);
 export const runtimeBeginsequence = new RuntimeName(frameFile, "beginsequence", false);
 export const runtimeRunframe = new RuntimeName(frameFile, "runframe", false);
 export const runtimeCloseframe = new RuntimeName(frameFile, "closeframe", false);
-/** [lld] In async/frame.mojo, waits(mut head, state, turnRequired = False) returns False on immediate readiness only when the caller may resume inline. A required turn links the parent even for an answered child. Otherwise pollframe would observe that answer with no waiter and skip the parent. */
-export const runtimeWaits = new RuntimeName(frameFile, "waits", false);
 export const runtimeAsks = new RuntimeName(frameFile, "asks", false);
 export const runtimeRoot = new RuntimeName(frameFile, "Root", false);
 export const runtimeRootrights = new RuntimeName(frameFile, "rootrights", false);
@@ -223,7 +221,7 @@ export const runtimeTakeitem = new RuntimeName(frameFile, "takeitem", false);
 /** [lld] start_task[F: Suspended, //, T: Movable](var frame: F, number: UInt32, loop: F.StepInput) -> Task[T]. Take a fully initialized activation, place it at its stable address through makeframe, install the dispatch number and run the eager first step through runframe. Return sole task ownership even on a captured step failure. Never run before the last guarded input is installed. */
 export const runtimeStartTask = new RuntimeName(frameFile, "start_task", false);
 
-/** [lld] Task.attach(deinit self, mut head, state, loop, close) -> Step. Use Head.inner for the one outstanding Child. Consume the task through takeover, thereby revoking its former wait. Publish the inner address before linking its parent through waits with a required turn. Return stepwaits. The optional inline case retains the conditional wait. There is no parallel child slot.
+/** [lld] Task.attach(deinit self, mut head, state, loop, close) -> Bool. Use Head.inner for the one outstanding Child. Consume the task through takeover, thereby revoking its former wait. Publish the inner address before calling waits. Return the readiness decision directly. Only an unanswered child suspends the parent. There is no parallel child slot.
  * Base.completed(mut self, var value: T) -> Step fills the sole result slot before returning stepends. Delivery consumes that slot, or close drops it. Head.end_child(mut self) raises and consumes a saved child failure at its selected close point. The chain already consumed the child itself.
  */
 export const runtimeTask = new RuntimeName(frameFile, "Task", false);

@@ -3,6 +3,7 @@
  * Excludes: Reading an ordinary class by spelling to infer a machine operation.
  */
 
+import type { SourceSite } from "@program/rows/program";
 import type { Call } from "@core/bodies/expressions";
 import type { Use } from "@program/targets/control/events";
 import { design } from "../../../design.js";
@@ -31,6 +32,7 @@ export function machineCall(
     node: Call<Use, Invocation>,
     values: IdList<Expression>,
     target: MachineTarget,
+    site: SourceSite,
 ): ExpressionId | null {
     design();
 }

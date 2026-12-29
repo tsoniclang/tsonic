@@ -10,7 +10,7 @@ import type { Frame } from "../frame/frame.js";
 import type { Suspension, Resumption, Delivery } from "@program/targets/control/events";
 import type { ExpressionId } from "../frame/expression.js";
 
-/** [lld] Store the live bindings, backing coordinates, pending child or offer and the active context before arming notification. Respect required turns and cancellation on ready delivery. */
+/** [lld] Store the live bindings, backing coordinates, pending child or offer and the active context before arming notification. Resume inline for an answered child. Retain the selected cancellation route for pending delivery. */
 export function suspend(reading: Reading, frame: mut<Frame>, wait: Suspension, active: Resumption): void {
     design();
 }
@@ -31,7 +31,7 @@ export function initialClose(reading: Reading, frame: mut<Frame>, initial: Suspe
     design();
 }
 
-/** [lld] Transfer the selected task into Head.inner. Register waits once. If turnRequired, Task.attach suspends once regardless of readiness. When the pending event has changes or a departure, bind the signal before those effects and return it afterwards. Otherwise suspend only while pending. Resume at the supplied delivery. */
+/** [lld] Transfer the selected task into Head.inner. Register waits once. Task.attach registers an unanswered child. Only that branch runs pending effects and returns stepwaits. An answered child delivers inline. Resume at the supplied delivery. */
 export function awaitTask(reading: Reading, frame: mut<Frame>, wait: Suspension, task: ExpressionId): ExpressionId {
     design();
 }

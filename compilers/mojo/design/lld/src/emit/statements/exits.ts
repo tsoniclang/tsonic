@@ -3,6 +3,7 @@
  * Excludes: Replaying guard changes or pending work on arrival.
  */
 
+import type { Installation } from "../statements/stores.js";
 import type { Reading } from "../frame/source.js";
 import { design } from "../../../design.js";
 import type { mut } from "@platform/core";
@@ -13,12 +14,24 @@ import type { Handler } from "../../tree/statement.js";
 import type { ExpressionId } from "../frame/expression.js";
 
 /** [lld] Save the pending payload and destination. Pass the full departure to enterCleanup before applying any changes. Keep the enclosing context across a caught failure. */
-export function depart(reading: Reading, frame: mut<Frame>, exit: Departure): void {
+export function depart(
+    reading: Reading,
+    frame: mut<Frame>,
+    exit: Departure,
+    installation: Installation | null,
+    failure: ExpressionId | null,
+): void {
     design();
 }
 
 /** [lld] Deliver the surviving transfer to its named continuation, handler, finalizer or Finish. An installation already executed cannot recur here. */
-export function arrive(reading: Reading, frame: mut<Frame>, arrival: Arrival, pending: Pending): void {
+export function arrive(
+    reading: Reading,
+    frame: mut<Frame>,
+    arrival: Arrival,
+    pending: Pending,
+    failure: ExpressionId | null,
+): void {
     design();
 }
 
@@ -42,8 +55,13 @@ export function leaving(reading: Reading, frame: mut<Frame>, id: StatementRef, v
     design();
 }
 
-/** [lld] Use the native handler binding for the active failure through cleanup and arrival. Nested handlers restore the enclosing error on exit. The shared payload identity may recur at a deeper handler and must never overwrite a lexical error name. Use the supplied payload for an authored raise outside a generated handler. */
-export function onFailure(reading: Reading, frame: mut<Frame>, departure: Departure): Handler {
+/** [lld] Use the native handler binding for the active failure through cleanup and arrival. Nested handlers restore the enclosing error on exit. Pass the lexical error operand through depart to arrive. The shared payload identity may recur at a deeper handler and must never overwrite a lexical error name. Use the supplied payload for an authored raise outside a generated handler. */
+export function onFailure(
+    reading: Reading,
+    frame: mut<Frame>,
+    departure: Departure,
+    installation: Installation | null,
+): Handler {
     design();
 }
 
@@ -59,6 +77,6 @@ export function callResult(
 }
 
 /** [lld] Emit the supplied bound or fault policy at its event. */
-export function checkAt(reading: Reading, frame: mut<Frame>, point: Point): void {
+export function checkAt(reading: Reading, frame: mut<Frame>, point: Point): ExpressionId | null {
     design();
 }

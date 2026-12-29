@@ -3,6 +3,7 @@
  * Excludes: Expanding paths into copies or shipping an action interpreter.
  */
 
+import type { Installation } from "../statements/stores.js";
 import type { Reading } from "../frame/source.js";
 import { design } from "../../../design.js";
 import type { mut } from "@platform/core";
@@ -15,6 +16,6 @@ export function writeGeneral(reading: Reading, frame: mut<Frame>, plan: GeneralR
 }
 
 /** [lld] Select by plan and position. Test the entry snapshot. For an action consume before changes, then work, branching to success or the exact residual failed departure including Install. */
-export function writeStep(reading: Reading, frame: mut<Frame>, at: StepRef): void {
+export function writeStep(reading: Reading, frame: mut<Frame>, at: StepRef, installation: Installation | null): void {
     design();
 }

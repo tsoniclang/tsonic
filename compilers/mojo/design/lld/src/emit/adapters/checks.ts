@@ -25,7 +25,7 @@ export function noted(link: mut<Link>, origin: SourceSite, code: uint32, message
 }
 
 /** [lld] Read the checked index and length once. Apply the selected policy and device failure convention. */
-export function deviceBound(reading: Reading, frame: mut<Frame>, check: BoundCheck, site: SourceSite): void {
+export function deviceBound(reading: Reading, frame: mut<Frame>, check: BoundCheck, site: SourceSite): ExpressionId {
     design();
 }
 

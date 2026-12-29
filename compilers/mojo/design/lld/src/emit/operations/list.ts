@@ -3,6 +3,7 @@
  * Excludes: Finding a preceding build or a following assignment.
  */
 
+import type { SourceSite } from "@program/rows/program";
 import type { Call } from "@core/bodies/expressions";
 import type { Use } from "@program/targets/control/events";
 import { design } from "../../../design.js";
@@ -31,6 +32,11 @@ export function part(frame: mut<Frame>, call: Call<Use, Invocation>, values: IdL
 }
 
 /** [lld] Preserve argument order and supply the runtime span only when required. */
-export function plainCall(frame: mut<Frame>, values: IdList<Expression>, name: RuntimeName): ExpressionId {
+export function plainCall(
+    frame: mut<Frame>,
+    values: IdList<Expression>,
+    name: RuntimeName,
+    site: SourceSite,
+): ExpressionId {
     design();
 }

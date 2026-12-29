@@ -3,6 +3,7 @@
  * Excludes: Creating a pair object or repeating the boundary.
  */
 
+import type { SourceSite } from "@program/rows/program";
 import type { Reading } from "../frame/source.js";
 import { design } from "../../../design.js";
 import type { mut } from "@platform/core";
@@ -15,7 +16,12 @@ import type { TypeId } from "@types/rows/type-rows";
 import type { Split } from "@core/bodies/statements";
 
 /** [lld] Project the supplied device extent with the selected read or change rights. */
-export function devicePart(frame: mut<Frame>, type: TypeId, values: IdList<Expression>): ExpressionId {
+export function devicePart(
+    frame: mut<Frame>,
+    type: TypeId,
+    values: IdList<Expression>,
+    site: SourceSite,
+): ExpressionId {
     design();
 }
 

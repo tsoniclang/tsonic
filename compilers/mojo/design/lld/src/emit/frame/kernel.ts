@@ -7,7 +7,6 @@ import { design } from "../../../design.js";
 import type { PairIndex } from "@base/identity/pair-index";
 import type { mut, uint32 } from "@platform/core";
 import type { SourceSite, Program } from "@program/rows/program";
-import type { Invocation } from "@program/targets/control/bodies";
 import type { Id } from "@base/identity/id";
 import type { Uint32Vector } from "@base/identity/uint32-vector";
 import type { List } from "@platform/list";
@@ -27,10 +26,6 @@ export class KernelOutput {
     }
     /** [lld] Keep the original span for each device failure report. */
     allocation(this: mut<KernelOutput>, site: SourceSite): uint32 {
-        design();
-    }
-    /** [lld] Request a typed helper for Invocation.device. Only a selected device edge supplies that number. */
-    routine(call: Invocation): uint32 {
         design();
     }
     /** [lld] Use the selected device position without a host input. */
