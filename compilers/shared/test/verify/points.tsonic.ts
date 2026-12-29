@@ -3,6 +3,7 @@ import { IdList } from "../../src/base/identity/list.js";
 import { Builder } from "../../src/core/bodies/builder.js";
 import {
     Call as CallExpression,
+    Coalesce,
     Element,
     Literal,
     Projection,
@@ -45,7 +46,7 @@ import {
     Verified,
 } from "../../src/core/bodies/verified.js";
 import { Call, type Target } from "../../src/core/operations/call.js";
-import { Arithmetic, Bound, below, through } from "../../src/core/operations/compute.js";
+import { Arithmetic, Bound, Test as Presence, below, through } from "../../src/core/operations/compute.js";
 import { ListAction, listInsert, listLen, listPop, MachineTarget } from "../../src/core/operations/machine.js";
 import { Choose } from "../../src/core/operations/control.js";
 import type { OperationId, OperationRow } from "../../src/core/operations/operation.js";
@@ -616,6 +617,132 @@ export function decisionInput(fault: uint32): boolean {
     return validPoints(verified);
 }
 
+function produced(builder: mut<Builder>, ops: mut<IdList<OperationRow>>, slot: SlotId, index: uint32): ExpressionRef {
+    const site = new Origin(new Id<Node>(index), roleWritten);
+    const call = builder.expression(site, new Id<TypeRow>(0));
+    const handoff = builder.point(new Handoff());
+    const invoke = builder.point(new Invoke());
+    const target = new Id<InstanceKey>(index);
+    const args = builder.rows.pool.run(new IdList<Taken>());
+    builder.append(ops, site, new Call(slot, target, args), invoke);
+    builder.endExpression(
+        call,
+        new CallExpression<Child, Target>(target, null, null, createList<Child>(), handoff, invoke),
+    );
+    return call;
+}
+
+export function orderedArguments(reverse: boolean, early: boolean): boolean {
+    let stamps = new BodyStamps();
+    let builder = new Builder(stamps.next());
+    const site = new Origin(new Id<Node>(0), roleWritten);
+    const type = new Id<TypeRow>(0);
+    const scope = builder.root;
+    const root = builder.statement(site);
+    const enter = builder.point(new Enter());
+    const statement = builder.statement(site);
+    const call = builder.expression(site, type);
+    const first = builder.temporary(type, scope);
+    const second = builder.temporary(type, scope);
+    let ops = new IdList<OperationRow>();
+    const a = produced(builder, ops, first, 1);
+    const b = produced(builder, ops, second, 2);
+    const handoff = builder.point(new Handoff());
+    const invoke = builder.point(new Invoke());
+    const target = new Id<InstanceKey>(0);
+    let args = new IdList<Taken>();
+    args.append(builder.rows.taken.add(first));
+    args.append(builder.rows.taken.add(second));
+    const given = builder.rows.pool.run(args);
+    const id = builder.append(ops, site, new Call(null, target, given), invoke);
+    let inputs = createList<Child>();
+    appendRow(inputs, new Child(reverse ? b : a, ownedPassing, early ? invoke : handoff, null));
+    appendRow(inputs, new Child(reverse ? a : b, ownedPassing, handoff, null));
+    builder.endExpression(call, new CallExpression<Child, Target>(target, null, null, move(inputs), handoff, invoke));
+    const done = builder.point(new Complete());
+    builder.endStatement(statement, new Evaluate<Child>(new Child(call, ownedPassing, done, null)));
+    let children = createList<StatementRef>();
+    appendRow(children, statement);
+    const end = builder.point(new Complete());
+    const owner = builder.scopeRef(scope);
+    builder.endStatement(root, new Sequence(owner, move(children), enter, end));
+    const block = builder.rows.block(ops);
+    let facts = new Facts(neverFails);
+    reached(facts, new IdList<Use>());
+    reached(facts, new IdList<Use>());
+    const details = new UseDetails(
+        new Callee(),
+        ownedPassing,
+        new Run<Support, VerifiedPool>(0, 0),
+        new Run<Start, VerifiedPool>(0, 0),
+    );
+    let uses = new IdList<Use>();
+    uses.append(facts.uses.add(new Use(id, 0, useTake, first, details)));
+    uses.append(facts.uses.add(new Use(id, 1, useTake, second, details)));
+    reached(facts, uses);
+    const verified = new Verified(move(builder).finish(block, null), move(facts));
+    const points = new PointUses(verified);
+    return points.valid;
+}
+
+export function coalesced(fault: uint32): boolean {
+    let stamps = new BodyStamps();
+    let builder = new Builder(stamps.next());
+    const site = new Origin(new Id<Node>(1), roleWritten);
+    const type = new Id<TypeRow>(0);
+    const source = builder.input(type, ownedPassing, new SlotName("value", site));
+    const other = builder.input(type, ownedPassing, new SlotName("other", site));
+    const scope = builder.root;
+    const held = builder.loan(type, readPassing, scope);
+    const result = builder.temporary(type, scope);
+    const root = builder.statement(site);
+    const enter = builder.point(new Enter());
+    const statement = builder.statement(site);
+    const coalesce = builder.expression(site, type);
+    const left = builder.expression(site, type);
+    let ops = new IdList<OperationRow>();
+    const acquire = builder.point(new Acquire());
+    const from = builder.place(fault === 1 ? other : source);
+    builder.append(ops, site, new Borrow(held, from, readPassing, type), acquire);
+    const observe = builder.point(new Observe());
+    const step = builder.rows.steps.add(new TargetStep(type));
+    const path = builder.rows.pool.single(step);
+    const target = builder.rows.places.add(new Place(fault === 2 ? other : held, path, type));
+    const arms = builder.rows.pool.single(type);
+    const place = fault === 3 ? builder.place(held) : target;
+    const presence = new Presence(result, place, arms, null, type);
+    if (fault === 4) {
+        builder.append(ops, site, presence, observe);
+    }
+    const decision = builder.decision();
+    const binding = builder.binding(source);
+    builder.endExpression(left, new Read(binding));
+    const question = builder.point(new Observe());
+    if (fault !== 4) {
+        builder.append(ops, site, presence, question);
+    }
+    const right = builder.expression(site, type);
+    builder.point(new Observe());
+    builder.endExpression(right, new Literal(new Id<Constant>(0)));
+    const complete = builder.point(new Complete());
+    const empty = builder.rows.block(new IdList<OperationRow>());
+    const test = builder.place(fault === 5 ? other : result);
+    const id = builder.append(ops, site, new Choose(test, empty, empty), decision);
+    const a = new Child(left, fault === 6 ? mutablePassing : readPassing, decision, decision);
+    const b = new Child(right, ownedPassing, complete, null);
+    builder.endExpression(coalesce, new Coalesce<Child>(a, b));
+    const finish = builder.point(new Complete());
+    builder.endStatement(statement, new Evaluate<Child>(new Child(coalesce, ownedPassing, finish, null)));
+    let children = createList<StatementRef>();
+    appendRow(children, statement);
+    const end = builder.point(new Complete());
+    const owner = builder.scopeRef(scope);
+    builder.endStatement(root, new Sequence(owner, move(children), enter, end));
+    const block = builder.rows.block(ops);
+    const verified = new Verified(move(builder).finish(block, null), observedFacts(id, test));
+    return validPoints(verified);
+}
+
 export function oldValue(fault: uint32): boolean {
     let stamps = new BodyStamps();
     let builder = new Builder(stamps.next());
@@ -643,9 +770,9 @@ export function oldValue(fault: uint32): boolean {
     builder.endExpression(right, new Literal(literal));
     const compute = builder.point(new Observe());
     const sum = builder.temporary(type, scope);
-    const operand = builder.place(observed);
+    const operand = builder.place(fault === 5 ? unrelated : observed);
     const add = new NumericOperation(opAdd, domainInt32, modeWrapping);
-    builder.append(ops, site, new Arithmetic(sum, add, operand, literal, false), compute);
+    const computation = builder.append(ops, site, new Arithmetic(sum, add, operand, literal, false), compute);
     const a = new Child(left, ownedPassing, old, null);
     const b = new Child(right, ownedPassing, compute, null);
     builder.endExpression(scalar, new Scalar<Child>(a, add, b));
@@ -659,7 +786,17 @@ export function oldValue(fault: uint32): boolean {
     const block = builder.rows.block(ops);
     const used = fault === 3 ? operand : from;
     let facts = observedFacts(id, used);
-    reached(facts, new IdList<Use>());
+    const details = new UseDetails(
+        new None(),
+        readPassing,
+        new Run<Support, VerifiedPool>(0, 0),
+        new Run<Start, VerifiedPool>(0, 0),
+    );
+    let uses = new IdList<Use>();
+    uses.append(facts.uses.add(new Use(computation, 0, useRead, operand, details)));
+    const rightValue = fault === 6 ? new Id<Constant>(1) : literal;
+    uses.append(facts.uses.add(new Use(computation, 1, useRead, rightValue, details)));
+    reached(facts, uses);
     const verified = new Verified(move(builder).finish(block, null), move(facts));
     return validPoints(verified);
 }
