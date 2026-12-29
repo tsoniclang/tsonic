@@ -1,3 +1,4 @@
+import type { BodyStamps } from "../core/bodies/structure.js";
 import type { Arena } from "../base/identity/arena.js";
 import { Id } from "../base/identity/id.js";
 import { IdList } from "../base/identity/list.js";
@@ -197,29 +198,13 @@ export class Template {
         this.range = range;
     }
 
-    // Uses the verified bodies up. What verification found out about them does not hold for an instance.
-    static of(
-        types: Types,
-        input: owned<GroupCode>,
-        constants: Arena<Constant>,
-        range: Range,
-        reports: mut<Reports>,
-    ): Template | null {
-        let closures = new IdList<ClosureKey>();
-        for (let i: uint32 = 1; i < input.count(); i += 1) {
-            closures.append(new Id<ClosureKey>(range.closures + i - 1));
-        }
-        const codes = new Proved(move(input));
-        let question = new Unasked();
-        const selection = select(question, codes, closures, constants, reports);
-        if (selection === null) {
-            return null;
-        }
-        return new Template(types, selection.part(codes, closures, constants, range.constants), constants, range);
-    }
-
     // What an instance contains. Null if it is the whole template, or if the work is refused.
-    part<Q extends Question>(question: mut<Q>, constants: Arena<Constant>, reports: mut<Reports>): Part | null {
+    part<Q extends Question>(
+        question: mut<Q>,
+        constants: Arena<Constant>,
+        reports: mut<Reports>,
+        stamps: mut<BodyStamps>,
+    ): Part | null {
         if (!this.undecided) {
             return null;
         }
@@ -228,6 +213,27 @@ export class Template {
         if (selection === null || !selection.changed) {
             return null;
         }
-        return selection.part(whole, whole.closures, constants, this.range.constants);
+        return selection.part(whole, whole.closures, constants, this.range.constants, stamps);
     }
+}
+
+// Uses the verified bodies up. What verification found out about them does not hold for an instance.
+export function templatePart(
+    input: owned<GroupCode>,
+    constants: Arena<Constant>,
+    range: Range,
+    reports: mut<Reports>,
+    stamps: mut<BodyStamps>,
+): Part | null {
+    let closures = new IdList<ClosureKey>();
+    for (let i: uint32 = 1; i < input.count(); i += 1) {
+        closures.append(new Id<ClosureKey>(range.closures + i - 1));
+    }
+    const codes = new Proved(move(input));
+    let question = new Unasked();
+    const selection = select(question, codes, closures, constants, reports);
+    if (selection === null) {
+        return null;
+    }
+    return selection.part(codes, closures, constants, range.constants, stamps);
 }

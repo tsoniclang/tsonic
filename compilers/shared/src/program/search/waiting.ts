@@ -17,8 +17,7 @@ import type { TypedRows } from "../../typing/rows/body.js";
 import { Required, type TypedExpression } from "../../typing/rows/expressions.js";
 import { Followed } from "../applications/demand.js";
 import { Applied } from "../templates/requests.js";
-import { Search } from "./search.js";
-import type { Templates } from "../templates/templates.js";
+import { Search, type SearchInputs } from "./search.js";
 import { generic } from "../applications/translation.js";
 import { appliedText } from "../types/type-text.js";
 
@@ -168,7 +167,7 @@ export class Roots {
 export function waitingIn(
     roots: Roots,
     headers: mut<Headers>,
-    templates: mut<Templates>,
+    inputs: mut<SearchInputs>,
     progress: mut<Progress>,
     reports: mut<Reports>,
 ): List<Waiting> {
@@ -192,7 +191,7 @@ export function waitingIn(
     let resume = createList<uint32>();
     let index: uint32 = 0;
     while (true) {
-        const position = index < previous ? rowAt(progress.pending, index) : search.next(headers, templates, reports);
+        const position = index < previous ? rowAt(progress.pending, index) : search.next(headers, inputs, reports);
         if (index < previous) {
             index += 1;
         }
@@ -214,7 +213,7 @@ export function waitingIn(
             continue;
         }
         search.demand.asker = position;
-        const requests = search.requests(headers, templates, application, null, reports);
+        const requests = search.requests(headers, inputs, application, null, reports);
         if (requests === null) {
             if (headers.editTypes().calculations.defer()) {
                 reports.resume();
@@ -238,10 +237,10 @@ export function waitingIn(
     // The search has checked them. One with a finding is not there.
     for (let i = first; i < bindings.count(); i += 1) {
         const id = bindings.declarationAt(i);
-        if (!bindings.hasRequests(id) || !templates.sources.has(id) || generic(bindings, headers, id)) {
+        if (!bindings.hasRequests(id) || !inputs.templates.sources.has(id) || generic(bindings, headers, id)) {
             continue;
         }
-        progress.texts.direct(id, templates.sources.at(id).rows());
+        progress.texts.direct(id, inputs.templates.sources.at(id).rows());
     }
     return rowCount(sizes) !== 0 || headers.types().calculations.waiting() ? ordered(sizes) : progress.takeTexts();
 }

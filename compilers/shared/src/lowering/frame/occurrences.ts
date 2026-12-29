@@ -1,0 +1,183 @@
+import type { Builder } from "../../core/bodies/builder.js";
+import type { ExpressionKind } from "../../core/bodies/expressions.js";
+import { Child, type OpenQuotation, type OpenScalar, Pause } from "../../core/bodies/links.js";
+import type { StatementKind } from "../../core/bodies/statements.js";
+import {
+    Check,
+    Close,
+    type ExpressionRef,
+    type Point,
+    Resume,
+    type StatementRef,
+    Suspend,
+} from "../../core/bodies/structure.js";
+import type { Target } from "../../core/operations/call.js";
+import type { Origin } from "../../core/storage/origin.js";
+import { Error, type ImplicitlyCopyable, move, type mut, type owned, type uint32 } from "../../platform/core.js";
+import { appendRow, createList, editRow, type List, popRow, rowAt, rowCount } from "../../platform/list.js";
+import type { PassingMode, TypeId } from "../../types/rows/type-rows.js";
+
+// The consumer supplies the take point after preparing its inputs.
+class Result implements ImplicitlyCopyable {
+    readonly expression: ExpressionRef;
+    readonly mode: PassingMode;
+    readonly decision: Point | null;
+
+    constructor(expression: ExpressionRef, mode: PassingMode, decision: Point | null) {
+        this.expression = expression;
+        this.mode = mode;
+        this.decision = decision;
+    }
+}
+
+class Open {
+    readonly statement: StatementRef;
+    readonly expression: ExpressionRef | null;
+    values: List<Result>;
+    branches: List<StatementRef>;
+    bounds: Point | null;
+    input: uint32;
+    step: uint32;
+
+    constructor(statement: StatementRef, expression: ExpressionRef | null) {
+        this.statement = statement;
+        this.expression = expression;
+        this.values = createList<Result>();
+        this.branches = createList<StatementRef>();
+        this.bounds = null;
+        this.input = 0;
+        this.step = 0;
+    }
+
+    check(): void {
+        if (this.input !== rowCount(this.values) || this.step !== rowCount(this.branches)) {
+            throw new Error("Unattached children of a lowered occurrence");
+        }
+    }
+}
+
+export class Occurrences {
+    private stack: List<Open>;
+
+    constructor() {
+        this.stack = createList<Open>();
+    }
+
+    private top(): uint32 {
+        const count = rowCount(this.stack);
+        if (count === 0) {
+            throw new Error("No open typed occurrence");
+        }
+        return count - 1;
+    }
+
+    statement(this: mut<Occurrences>, builder: mut<Builder>, origin: Origin): StatementRef {
+        const id = builder.statement(origin);
+        appendRow(this.stack, new Open(id, null));
+        return id;
+    }
+
+    enclosing(): StatementRef {
+        return rowAt(this.stack, this.top()).statement;
+    }
+
+    expression(this: mut<Occurrences>, builder: mut<Builder>, origin: Origin, type: TypeId): ExpressionRef {
+        const statement = this.enclosing();
+        const id = builder.expression(origin, type);
+        appendRow(this.stack, new Open(statement, id));
+        return id;
+    }
+
+    decision(): Point {
+        const current = rowAt(this.stack, this.top());
+        const point = rowAt(current.values, current.input).decision;
+        if (point === null) {
+            throw new Error("A selecting test needs a decision");
+        }
+        return point;
+    }
+
+    bounds(this: mut<Occurrences>, builder: mut<Builder>): Point {
+        const top = this.top();
+        let current = editRow(this.stack, top);
+        const existing = current.bounds;
+        if (existing !== null) {
+            return existing;
+        }
+        const check = builder.point(new Check());
+        current.bounds = check;
+        return check;
+    }
+
+    child(this: mut<Occurrences>, take: Point): Child {
+        const top = this.top();
+        let current = editRow(this.stack, top);
+        const value = rowAt(current.values, current.input);
+        current.input += 1;
+        return new Child(value.expression, value.mode, take, value.decision);
+    }
+
+    children(this: mut<Occurrences>, count: uint32, take: Point): List<Child> {
+        let values = createList<Child>();
+        for (let i: uint32 = 0; i < count; i += 1) {
+            appendRow(values, this.child(take));
+        }
+        return move(values);
+    }
+
+    branch(this: mut<Occurrences>): StatementRef {
+        const top = this.top();
+        let current = editRow(this.stack, top);
+        const id = rowAt(current.branches, current.step);
+        current.step += 1;
+        return id;
+    }
+
+    sequence(this: mut<Occurrences>): List<StatementRef> {
+        const top = this.top();
+        let current = editRow(this.stack, top);
+        let children = createList<StatementRef>();
+        while (current.step < rowCount(current.branches)) {
+            appendRow(children, rowAt(current.branches, current.step));
+            current.step += 1;
+        }
+        return move(children);
+    }
+
+    endExpression(
+        this: mut<Occurrences>,
+        builder: mut<Builder>,
+        kind: owned<ExpressionKind<Child, Target, Pause> | OpenScalar | OpenQuotation>,
+        mode: PassingMode,
+        decision: Point | null,
+    ): void {
+        const current = popRow(this.stack);
+        current.check();
+        const id = current.expression;
+        if (id === null) {
+            throw new Error("Expected an open expression");
+        }
+        builder.endExpression(id, move(kind));
+        const parent = this.top();
+        appendRow(editRow(this.stack, parent).values, new Result(id, mode, decision));
+    }
+
+    endStatement(this: mut<Occurrences>, builder: mut<Builder>, kind: owned<StatementKind<Child, Pause, Point>>): void {
+        const current = popRow(this.stack);
+        current.check();
+        if (current.expression !== null) {
+            throw new Error("Expected an open statement");
+        }
+        builder.endStatement(current.statement, move(kind));
+        if (rowCount(this.stack) !== 0) {
+            const parent = this.top();
+            appendRow(editRow(this.stack, parent).branches, current.statement);
+        }
+    }
+}
+
+export function pause(builder: mut<Builder>): Pause {
+    const suspend = builder.point(new Suspend());
+    const resume = builder.point(new Resume());
+    return new Pause(suspend, resume, builder.point(new Close()));
+}

@@ -1,3 +1,4 @@
+import { proofRows, proofOperation, proofBody } from "../lowering/proof.tsonic.js";
 import { Id } from "../../src/base/identity/id.js";
 import { type List, rowAt, rowCount } from "../../src/platform/list.js";
 import { type TypeRow, type TypeId } from "../../src/types/rows/type-rows.js";
@@ -8,7 +9,7 @@ import { base } from "../../src/program/reads/slot-access.js";
 import { IdList } from "../../src/base/identity/list.js";
 import { Arena } from "../../src/base/identity/arena.js";
 import { Block } from "../../src/core/storage/block.js";
-import { Body, BodyRows } from "../../src/core/bodies/body.js";
+import { BodyRows } from "../../src/core/bodies/body.js";
 import { Call } from "../../src/core/operations/call.js";
 import type { InstanceKey } from "../../src/core/storage/key.js";
 import { below, Bound, Compare, Not, Test } from "../../src/core/operations/compute.js";
@@ -67,7 +68,7 @@ export class Writer {
     blocks: Arena<Block>;
 
     constructor() {
-        this.rows = new BodyRows();
+        this.rows = proofRows();
         this.facts = new Facts(neverFails);
         this.hooks = new Uint32Vector(0xffff_ffff);
         this.rows.scopes.add(new ScopeMark());
@@ -98,7 +99,7 @@ function blockAt(writer: Writer, position: uint32): Block {
 
 function add(writer: mut<Writer>, operation: Operation, hook: boolean): uint32 {
     writer.hooks.append(hook ? 1 : 0);
-    return writer.rows.operations.add(new OperationRow(new Origin(new Id<Node>(0), roleWritten), operation)).position;
+    return proofOperation(writer.rows, new OperationRow(new Origin(new Id<Node>(0), roleWritten), operation)).position;
 }
 
 export function createWriter(): Writer {
@@ -246,13 +247,13 @@ function operands(
 
 function code(writer: owned<Writer>, root: uint32): Verified {
     const block = blockAt(writer, root);
-    const noRows = new BodyRows();
+    const noRows = new BodyRows(writer.rows.owner);
     const noFacts = new Facts(neverFails);
     const rows = move(writer.rows);
     writer.rows = move(noRows);
     let facts = move(writer.facts);
     writer.facts = move(noFacts);
-    const body = new Body(move(rows), new Run<Slot, BodyPool>(0, 0), new Run<Slot, BodyPool>(0, 0), null, block);
+    const body = proofBody(move(rows), new Run<Slot, BodyPool>(0, 0), new Run<Slot, BodyPool>(0, 0), null, block);
     for (let i: uint32 = 0; i < body.rows.operations.count(); i += 1) {
         const id = new Id<OperationRow>(i);
         const uses = operands(facts, id, orderedUses(body, id));
@@ -350,7 +351,7 @@ export function following(writer: owned<Writer>, root: uint32, position: uint32,
 function implicit(writer: mut<Writer>, to: uint32, source: uint32): uint32 {
     const origin = new Origin(new Id<Node>(0), roleImplicitCopy);
     writer.hooks.append(0);
-    return writer.rows.operations.add(new OperationRow(origin, new Copy(slotAt(to), placeAt(source)))).position;
+    return proofOperation(writer.rows, new OperationRow(origin, new Copy(slotAt(to), placeAt(source)))).position;
 }
 
 export function observation(explicit: boolean, change: boolean, borrowInput: boolean): boolean {

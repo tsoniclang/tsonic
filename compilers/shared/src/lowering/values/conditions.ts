@@ -1,3 +1,4 @@
+import type { Point } from "../../core/bodies/structure.js";
 import type { Block } from "../../core/storage/block.js";
 import { Choose } from "../../core/operations/control.js";
 import { Origin, roleCondition, roleResult } from "../../core/storage/origin.js";
@@ -25,6 +26,7 @@ export function predicate(frame: mut<Frame>, rows: TypedRows, id: ExpressionId, 
 
 export class Fork implements ImplicitlyCopyable {
     readonly test: Operand;
+    readonly decision: Point;
     readonly slot: SlotId | null;
     readonly mode: PassingMode;
     readonly yes: ExpressionId | null;
@@ -32,6 +34,7 @@ export class Fork implements ImplicitlyCopyable {
 
     constructor(
         test: Operand,
+        decision: Point,
         slot: SlotId | null,
         yes: ExpressionId | null,
         no: ExpressionId | null,
@@ -39,6 +42,7 @@ export class Fork implements ImplicitlyCopyable {
     ) {
         this.mode = mode;
         this.test = test;
+        this.decision = decision;
         this.slot = slot;
         this.yes = yes;
         this.no = no;
@@ -49,16 +53,17 @@ export class Fork implements ImplicitlyCopyable {
         row: TypedExpression,
         source: Choice | ShortCircuit,
         test: Operand,
+        decision: Point,
         mode: PassingMode,
     ): Fork {
         const result = resultOfExpression(frame, row.type, mode);
         if (is<Choice>(source)) {
-            return new Fork(test, result, source.yes, source.no, mode);
+            return new Fork(test, decision, result, source.yes, source.no, mode);
         }
         if (source.decisive) {
-            return new Fork(test, result, null, source.right, mode);
+            return new Fork(test, decision, result, null, source.right, mode);
         }
-        return new Fork(test, result, source.right, null, mode);
+        return new Fork(test, decision, result, source.right, null, mode);
     }
 
     arm(frame: mut<Frame>, row: TypedExpression, value: Taken | null): Block {
@@ -67,7 +72,7 @@ export class Fork implements ImplicitlyCopyable {
     }
 
     finish(frame: mut<Frame>, row: TypedExpression, yes: Block, no: Block): SlotId | null {
-        frame.emit(new Origin(row.node, roleCondition), new Choose(this.test, yes, no));
+        frame.emitAt(new Origin(row.node, roleCondition), new Choose(this.test, yes, no), this.decision);
         return this.slot;
     }
 }

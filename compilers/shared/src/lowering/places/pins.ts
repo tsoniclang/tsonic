@@ -1,3 +1,4 @@
+import { ProofOnly as ProofOnlyPhase, SelectPlace as SelectPlacePhase } from "../../core/bodies/structure.js";
 import type { Arena } from "../../base/identity/arena.js";
 import { Id } from "../../base/identity/id.js";
 import type { IdList } from "../../base/identity/list.js";
@@ -43,13 +44,13 @@ export function hold(frame: mut<Frame>, node: NodeId, place: PlaceId): SlotId {
     const type = frame.builder.rows.places.at(place).type;
     const scope = frame.scope();
     const slot = frame.builder.loan(type, readPassing, scope);
-    frame.emit(new Origin(node, roleWritten), new Pin(slot, place));
+    frame.emit(new Origin(node, roleWritten), new Pin(slot, place), new SelectPlacePhase());
     return slot;
 }
 
 export function unpin(frame: mut<Frame>, node: NodeId, slot: SlotId | null): void {
     if (slot !== null) {
-        frame.emit(new Origin(node, roleWritten), new Unpin(slot));
+        frame.emit(new Origin(node, roleWritten), new Unpin(slot), new ProofOnlyPhase());
     }
 }
 

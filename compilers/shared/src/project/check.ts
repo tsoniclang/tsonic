@@ -12,7 +12,7 @@ import { appendRow, createList } from "../platform/list.js";
 import { Error, is, move, type borrow, type mut, type owned, type uint32 } from "../platform/core.js";
 import { compile, Evidence } from "../program/assembly/compile.js";
 import { Roots } from "../program/applications/entries.js";
-import type { Program } from "../program/rows/program.js";
+import type { Assembly } from "../program/rows/program.js";
 import { Syntax } from "../syntax/tree/tree.js";
 import type { Collection } from "./collection.js";
 import { placeItems } from "./descriptions.js";
@@ -77,7 +77,7 @@ export function readFileSyntax(project: mut<SourceProject>, inspection: mut<Insp
     return null;
 }
 
-export type Outcome = Program | InputIssue | Diagnostics | LimitIssue;
+export type Outcome = Assembly | InputIssue | Diagnostics | LimitIssue;
 
 export function checkProject(project: mut<SourceProject>): Outcome {
     let unused = new Inspection();
@@ -198,9 +198,9 @@ function checkCollected(
         return move(errors);
     }
     const roots = new Roots(input.application, closure.roots, input.drivers, collection.admitted.wrappers);
-    const program = compile(bindings, roots, reports, inspection.evidence);
+    const assembly = compile(bindings, roots, reports, inspection.evidence);
     const keep = reports.inspecting;
-    const outcome = result(bindings, collection, input, move(program), move(reports));
+    const outcome = result(bindings, collection, input, move(assembly), move(reports));
     if (keep) {
         inspection.bound = move(bindings);
     }
@@ -211,7 +211,7 @@ function result(
     bindings: Bindings,
     collection: Collection,
     input: ProjectInput,
-    program: owned<Program | null>,
+    assembly: owned<Assembly | null>,
     reports: owned<Reports>,
 ): Outcome {
     if (reports.stopped()) {
@@ -224,8 +224,8 @@ function result(
     if (reports.hasErrors()) {
         return reports.rejection(new Places(bindings.syntax(), input));
     }
-    if (program === null) {
+    if (assembly === null) {
         throw new Error("No program and no finding");
     }
-    return move(program);
+    return move(assembly);
 }

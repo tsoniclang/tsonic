@@ -1,6 +1,7 @@
+import { proofRows, proofOperation, proofBody } from "../../lowering/proof.tsonic.js";
 import { kindInt32, kindString } from "../../../src/types/domains/domains.js";
 import { IdList } from "../../../src/base/identity/list.js";
-import { Body, BodyRows } from "../../../src/core/bodies/body.js";
+
 import { Block } from "../../../src/core/storage/block.js";
 import { rootScope } from "../../../src/core/storage/marks.js";
 import { Run, type BodyPool, type VerifiedPool } from "../../../src/core/storage/run.js";
@@ -63,13 +64,13 @@ export function acceptsConversion(program: Program, change: string): boolean {
         const number = program.types.existingPrimitive(kindInt32);
         const first = program.types.alternative(op.from, 0);
         const second = program.types.alternative(op.from, 1);
-        let rows = new BodyRows();
+        let rows = proofRows();
         const input = rows.slots.add(new Slot(temporarySlot, op.from, ownedPassing, null, rootScope()));
         const result = rows.slots.add(new Slot(temporarySlot, op.to, ownedPassing, null, rootScope()));
         const step = new Widen(result, op.from, op.to, input);
-        const id = rows.operations.add(new OperationRow(site.origin, step));
+        const id = proofOperation(rows, new OperationRow(site.origin, step));
         const empty = new Run<Slot, BodyPool>(0, 0);
-        const body = new Body(move(rows), empty, empty, null, new Block(0, 1));
+        const body = proofBody(move(rows), empty, empty, null, new Block(0, 1));
         let facts = new Facts(neverFails);
         let arms = new IdList<TypeRow>();
         if (change === "extra") {

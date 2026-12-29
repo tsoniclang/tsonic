@@ -1,3 +1,4 @@
+import type { BodyStamps } from "../../core/bodies/structure.js";
 import { OperatorUse as OperatorQuery } from "../../signatures/contracts/contracts.js";
 import { selectOperator } from "../../signatures/relations/operator-bounds.js";
 import { CallableHeader } from "../../signatures/types/publication.js";
@@ -514,7 +515,13 @@ class Filling {
     }
 
     // Null after a finding or if the work is refused.
-    bodies(headers: mut<Headers>, demand: Demand, map: mut<Relocation>, reports: mut<Reports>): Projected | null {
+    bodies(
+        headers: mut<Headers>,
+        demand: Demand,
+        map: mut<Relocation>,
+        reports: mut<Reports>,
+        stamps: mut<BodyStamps>,
+    ): Projected | null {
         const sites = new DimensionSites(demand.bindings, demand.externals);
         const dimensions = new Dimensions(this.shared.constants, sites, this.site);
         let bodies = createList<Body>();
@@ -531,7 +538,7 @@ class Filling {
                 const shapes = new ClosedShapes(demand.bindings, headers);
                 let selected = new Ways();
                 const fields = new SharedFields(headers.types(), shapes);
-                appendRow(bodies, substitute(fields, body, map, this.part.ways(i), selected));
+                appendRow(bodies, substitute(fields, this.part.code(i), map, selected, stamps));
                 appendRow(ways, move(selected));
             } else {
                 valid = false;
@@ -561,7 +568,10 @@ export class Expansion {
     // What the application contains, if that is not the whole template.
     private own: Part | null;
 
-    constructor(template: Template, shared: Shared, site: Span) {
+    private stamps: mut<BodyStamps, stamps>;
+
+    constructor(template: Template, shared: Shared, site: Span, stamps: mut<BodyStamps>) {
+        this.stamps = stamps;
         this.template = template;
         this.shared = shared;
         this.site = site;
@@ -592,7 +602,7 @@ export class Expansion {
         }
         const before = reports.findingCount();
         let decisions = new Decisions(demand.bindings, headers, context, this.site);
-        this.own = this.template.part(decisions, this.shared.constants, reports);
+        this.own = this.template.part(decisions, this.shared.constants, reports, this.stamps);
         if (reports.stopped() || reports.findingCount() !== before) {
             return null;
         }
@@ -616,7 +626,9 @@ export class Expansion {
             return null;
         }
         let map: Relocation = move(reached);
-        const filling = new Filling(this.part(), this.shared, this.site);
+        const own: borrow<Part | null> = this.own;
+        const part: borrow<Part> = own === null ? this.template.whole : own;
+        const filling = new Filling(part, this.shared, this.site);
         const quotes = key.quotes;
         if (quotes !== null) {
             demand.quoted(headers, key, this.site, reports);
@@ -626,7 +638,7 @@ export class Expansion {
             return null;
         }
         filling.supply(headers, new Application(key, this.template.range.conversions), demand, map, output);
-        let projected = filling.bodies(headers, demand, map, reports);
+        let projected = filling.bodies(headers, demand, map, reports, this.stamps);
         if (reports.inspecting && projected !== null) {
             const empty = new PairIndex();
             projected.relocation = move(map.types);

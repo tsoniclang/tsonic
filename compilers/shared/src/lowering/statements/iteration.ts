@@ -1,3 +1,18 @@
+import {
+    Acquire,
+    Deliver,
+    Leave as LeavePhase,
+    Observe as ObservePhase,
+    type Point,
+    ProofOnly as ProofOnlyPhase,
+    Request as RequestPhase,
+    Test as TestPhase,
+} from "../../core/bodies/structure.js";
+import type { Child, Pause } from "../../core/bodies/links.js";
+import { Read } from "../../core/bodies/expressions.js";
+import { Offer, Evaluate } from "../../core/bodies/statements.js";
+import { Write } from "../../core/operations/transfer.js";
+import { pause } from "../frame/occurrences.js";
 import { Block } from "../../core/storage/block.js";
 import { Test } from "../../core/operations/compute.js";
 import {
@@ -16,7 +31,7 @@ import type { LoopId, ScopeId } from "../../core/storage/marks.js";
 import { Origin, roleWritten } from "../../core/storage/origin.js";
 import { ArmStep, ElementStep, type Taken } from "../../core/storage/place.js";
 import type { SlotId } from "../../core/storage/slot.js";
-import { Error, is, type ImplicitlyCopyable, type mut } from "../../platform/core.js";
+import { Error, is, type ImplicitlyCopyable, move, type mut } from "../../platform/core.js";
 import type { NodeId } from "../../syntax/nodes/node.js";
 import {
     kindAbsence,
@@ -27,7 +42,7 @@ import {
     kindUInt32,
     kindAsyncSequence,
 } from "../../types/domains/domains.js";
-import { ownedPassing, readPassing, type TypeId } from "../../types/rows/type-rows.js";
+import { mutablePassing, ownedPassing, readPassing, type TypeId } from "../../types/rows/type-rows.js";
 import type { TypedRows } from "../../typing/rows/body.js";
 import { DirectCall, type ExpressionId } from "../../typing/rows/expressions.js";
 import { CursorCalls, type Bound, type Iteration, type Relaying } from "../../typing/rows/statements.js";
@@ -47,14 +62,25 @@ export class Walk implements ImplicitlyCopyable {
     private readonly loop: LoopId;
     private readonly source: SlotId;
     private readonly cursor: SlotId | null;
+    readonly acquired: Child;
+    readonly request: Point;
+    readonly waiting: Pause | null;
+    readonly exhausted: Point;
 
     private constructor(origin: Origin, frame: mut<Frame>, scope: ScopeId, source: SlotId, cursor: SlotId | null) {
         this.origin = origin;
         this.scope = scope;
         this.source = source;
         this.cursor = cursor;
-        this.loop = frame.builder.loop();
-        this.round = frame.builder.scope();
+        this.loop = frame.newLoop();
+        const parent = frame.scope();
+        this.round = frame.builder.scope(parent);
+        const take = frame.builder.point(new Acquire());
+        this.acquired = frame.occurrences.child(take);
+        this.request = frame.builder.point(new RequestPhase());
+        const waits = frame.targets.kind(frame.builder.rows.slots.at(source).type).same(kindAsyncSequence);
+        this.waiting = waits ? pause(frame.builder) : null;
+        this.exhausted = frame.builder.point(new LeavePhase());
     }
 
     // Null if the work is refused, or if the path ends in the source.
@@ -67,7 +93,8 @@ export class Walk implements ImplicitlyCopyable {
     ): Walk | null {
         const stepped = bound === null;
         const outer = frame.loop();
-        const scope = frame.builder.scope();
+        const parent = frame.scope();
+        const scope = frame.builder.scope(parent);
         frame.begin(scope, outer);
         const row = rows.expressions.at(source);
         const origin = new Origin(row.node, roleWritten);
@@ -75,6 +102,10 @@ export class Walk implements ImplicitlyCopyable {
         // A sequence contains no loans, so the temporaries of its expression end first.
         if (stepped) {
             frame.beginExpression();
+        }
+        if (is<CursorCalls>(bound)) {
+            const call = rows.expressions.at(bound.iterate);
+            frame.occurrences.expression(frame.builder, new Origin(call.node, roleWritten), call.type);
         }
         const value = granted(frame, rows, source, mode);
         if (frame.stopped()) {
@@ -87,7 +118,9 @@ export class Walk implements ImplicitlyCopyable {
         }
         if (value === null) {
             const block = frame.end();
-            frame.emit(new Origin(node, roleWritten), new Scope(scope, block));
+            frame.emit(new Origin(node, roleWritten), new Scope(scope, block), new ProofOnlyPhase());
+            const input = frame.occurrences.child(frame.builder.point(new Acquire()));
+            frame.occurrences.endStatement(frame.builder, new Evaluate<Child>(input));
             return null;
         }
         // All exits must end the cursor before the storage of a temporary source.
@@ -104,7 +137,7 @@ export class Walk implements ImplicitlyCopyable {
 
     private leave(frame: mut<Frame>): Block {
         frame.arm();
-        frame.emit(this.origin, new Leave(new BreakExit(this.loop)));
+        frame.emitAt(this.origin, new Leave(new BreakExit(this.loop)), this.exhausted);
         return frame.end();
     }
 
@@ -113,7 +146,7 @@ export class Walk implements ImplicitlyCopyable {
         const end = this.leave(frame);
         const next = frame.temporary(element);
         const waits = frame.targets.kind(frame.builder.rows.slots.at(this.source).type).same(kindAsyncSequence);
-        frame.emit(this.origin, new Advance(this.source, new Produce(next, waits), end));
+        frame.emitAt(this.origin, new Advance(this.source, new Produce(next, waits), end), this.request);
         return next;
     }
 
@@ -122,6 +155,13 @@ export class Walk implements ImplicitlyCopyable {
         if (cursor === null) {
             throw new Error("Missing cursor");
         }
+        const advance = rows.expressions.at(bound.next);
+        const site = new Origin(advance.node, roleWritten);
+        frame.occurrences.expression(frame.builder, site, advance.type);
+        const type = frame.builder.rows.slots.at(cursor).type;
+        frame.occurrences.expression(frame.builder, site, type);
+        const receiver = new Read(frame.builder.binding(cursor));
+        frame.occurrences.endExpression(frame.builder, receiver, mutablePassing, null);
         const next = called(frame, rows, cursor, bound.next);
         const row = rows.expressions.at(bound.next);
         const result = through(frame, next);
@@ -129,10 +169,10 @@ export class Walk implements ImplicitlyCopyable {
         const empty = frame.temporary(logical);
         const absence = frame.targets.primitive(kindAbsence);
         const arms = frame.builder.rows.pool.single(absence);
-        frame.emit(this.origin, new Test(empty, result, arms, null, row.type));
+        frame.emit(this.origin, new Test(empty, result, arms, null, row.type), new ObservePhase());
         const end = this.leave(frame);
         const check = frame.builder.place(empty);
-        frame.emit(this.origin, new Choose(check, end, new Block(0, 0)));
+        frame.emit(this.origin, new Choose(check, end, new Block(0, 0)), new TestPhase());
         if (frame.targets.kind(bound.item).same(kindUnion)) {
             return widen(frame, row, row.type, bound.item, next);
         }
@@ -142,7 +182,7 @@ export class Walk implements ImplicitlyCopyable {
     }
 
     // A built-in traversal owns its progress. Bind only the item of this round.
-    item(frame: mut<Frame>, rows: TypedRows, action: Iteration): void {
+    item(frame: mut<Frame>, rows: TypedRows, action: Iteration): Point {
         const item = action.item;
         const bound = action.bound;
         const local = rows.locals.at(item);
@@ -159,10 +199,10 @@ export class Walk implements ImplicitlyCopyable {
                 : frame.targets.primitive(kindUInt32);
             const next = frame.temporary(type);
             if (kind.same(kindString)) {
-                frame.emit(this.origin, new Advance(this.source, new Scalar(next), end));
+                frame.emitAt(this.origin, new Advance(this.source, new Scalar(next), end), this.request);
                 value = next;
             } else {
-                frame.emit(this.origin, new Advance(this.source, new Element(next), end));
+                frame.emitAt(this.origin, new Advance(this.source, new Element(next), end), this.request);
                 const list = through(frame, this.source);
                 const step = frame.builder.rows.steps.add(new ElementStep(next, local.type, null));
                 const element = extended(frame, list, step, local.type);
@@ -171,20 +211,25 @@ export class Walk implements ImplicitlyCopyable {
         }
         frame.declare(item, local);
         const slot = frame.slot(item);
-        install(frame, new Origin(local.site, roleWritten), slot, value);
+        const deliver = frame.builder.point(new Deliver());
+        if (value !== null) {
+            const target = frame.builder.place(slot);
+            frame.emitAt(new Origin(local.site, roleWritten), new Write(target, value, null), deliver);
+        }
+        return deliver;
     }
 
     close(frame: mut<Frame>): void {
         const round = frame.end();
-        frame.emit(this.origin, new Scope(this.round, round));
+        frame.emit(this.origin, new Scope(this.round, round), new ProofOnlyPhase());
         const body = frame.end();
         const step = new Block(0, 0);
-        frame.emit(this.origin, new Repeat(this.loop, body, step));
+        frame.emit(this.origin, new Repeat(this.loop, body, step), new ProofOnlyPhase());
         if (this.cursor !== null) {
             frame.endExpression(this.origin);
         }
         const block = frame.end();
-        frame.emit(this.origin, new Scope(this.scope, block));
+        frame.emit(this.origin, new Scope(this.scope, block), new ProofOnlyPhase());
     }
 }
 
@@ -211,8 +256,10 @@ function called(frame: mut<Frame>, rows: TypedRows, receiver: SlotId, id: Expres
     const run = frame.builder.rows.pool.single(argument);
     const answer = directed(frame, row, call, run);
     const origin = new Origin(row.node, roleWritten);
-    install(frame, origin, result, answer);
+    install(frame, origin, result, answer.result);
     frame.endExpression(origin);
+    const kind = answer.expression(frame, 1, true);
+    frame.occurrences.endExpression(frame.builder, move(kind), access, null);
     return result;
 }
 
@@ -223,6 +270,9 @@ export function relay(frame: mut<Frame>, rows: TypedRows, node: NodeId, action: 
         return;
     }
     const item = walk.step(frame, action.element);
-    frame.emit(new Origin(node, roleWritten), new Yield(item));
+    const waiting = pause(frame.builder);
+    frame.emitAt(new Origin(node, roleWritten), new Yield(item), waiting.suspend);
     walk.close(frame);
+    const offer = new Offer<Child, Pause>(walk.acquired, true, walk.acquired.take, waiting);
+    frame.occurrences.endStatement(frame.builder, move(offer));
 }

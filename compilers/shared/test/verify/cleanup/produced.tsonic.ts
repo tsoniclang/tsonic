@@ -1,3 +1,4 @@
+import { BodyStamps } from "../../../src/core/bodies/structure.js";
 import { Reports } from "../../../src/diagnostics/reports.js";
 import { Closure } from "../../../src/names/bindings/closure.js";
 import { Bindings, bindProject } from "../../../src/names/resolution/scopes.js";
@@ -44,7 +45,8 @@ function verified(context: mut<Context>, body: TypedBody, demand: mut<Demand>, r
     }
     let constants = new Arena<Constant>();
     const arrows = arrowsOf(body.rows, 0);
-    let bodies = lower(body, arrows, new ResolvedTargets(context.headers, demand), constants, reports);
+    let stamps = new BodyStamps();
+    let bodies = lower(stamps, body, arrows, new ResolvedTargets(context.headers, demand), constants, reports);
     if (bodies === null) {
         throw new Error("Stopped lowering a function");
     }

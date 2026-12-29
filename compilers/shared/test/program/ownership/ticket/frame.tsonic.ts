@@ -1,3 +1,5 @@
+import { type BodyStamps, Point } from "../../../../src/core/bodies/structure.js";
+import { TicketTree, record } from "./tree.tsonic.js";
 // The exported task needs the package registration as well as the executor.
 // Its two callbacks end here. An independent host supplies the two handles.
 // Only this supporting body uses the verifier. Ticket's facts stay handwritten.
@@ -90,7 +92,12 @@ function handles(types: Types, rows: mut<ProgramRows>, site: Origin, result: Typ
     return id;
 }
 
-export function ticketFrame(types: mut<Types>, rows: mut<ProgramRows>, site: Origin): Id<InstanceKey> {
+export function ticketFrame(
+    stamps: mut<BodyStamps>,
+    types: mut<Types>,
+    rows: mut<ProgramRows>,
+    site: Origin,
+): Id<InstanceKey> {
     let reports = createReports();
     const place = new Span(new ModuleKey("app", "a", 0), 0, 1);
     const flag = types.primitive(kindBoolean);
@@ -112,7 +119,7 @@ export function ticketFrame(types: mut<Types>, rows: mut<ProgramRows>, site: Ori
     rows.addCleanup(new Cleanup(poll, null, new Run<CleanupPart, ProgramPool>(0, 0)));
     const result = rights(types, rows, action, place);
     const host = handles(types, rows, site, result);
-    let code = new BodyRows();
+    let code = new BodyRows(stamps.next());
     const root = code.scopes.add(new ScopeMark());
     let args = new IdList<Slot>();
     let inputs = new IdList<Input>();
@@ -123,8 +130,15 @@ export function ticketFrame(types: mut<Types>, rows: mut<ProgramRows>, site: Ori
     }
     const output = code.slots.add(new Slot(temporarySlot, result, ownedPassing, null, root));
     let ids = new IdList<OperationRow>();
-    ids.append(code.operations.add(new OperationRow(site, new Call(output, host, new Run<Taken, BodyPool>(0, 0)))));
-    ids.append(code.operations.add(new OperationRow(site, new Leave(new ReturnExit(output)))));
+    let tree = new TicketTree(code.owner);
+    const scope = tree.scope(null);
+    const call = tree.call(site, host, result, false);
+    const returned = tree.use(site, call, true);
+    const entry = tree.sequence(site, scope, returned, null);
+    const invoke = new Call(output, host, new Run<Taken, BodyPool>(0, 0));
+    ids.append(record(code, new OperationRow(site, invoke), new Point(call, 1)));
+    ids.append(record(code, new OperationRow(site, new Leave(new ReturnExit(output))), new Point(returned, 0)));
+    move(tree).seal(code, entry);
     const block = code.block(ids);
     const slots = code.pool.run(args);
     const body = new Body(move(code), slots, new Run<Slot, BodyPool>(0, 0), new Result(result, ownedPassing), block);

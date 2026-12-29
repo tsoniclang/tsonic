@@ -25,10 +25,6 @@ import { Failures } from "./failures.js";
 import { Context } from "./cycles.js";
 import { Discovery, SelectedKernels } from "./demand.js";
 
-export type { Entry } from "../../rows/boundary.js";
-export type { Demand, Subject, Source } from "../../rows/demand.js";
-export type { SelectedKernels } from "./demand.js";
-
 export class ById implements ImplicitlyCopyable {
     readonly entry: Id<Entry>;
     constructor(entry: Id<Entry>) {
@@ -166,7 +162,7 @@ function wakeIssue(program: Program, index: DemandIndex, executor: Reached): str
     return executor.value(wake) || executor.release(wake) ? "Frame wake requires an executor" : null;
 }
 
-export class Selection {
+export class Facts {
     readonly entries: List<Entry>;
     readonly demand: List<Demand>;
     readonly index: DemandIndex;
@@ -323,7 +319,7 @@ function resolve(program: Program, choice: Choice, position: uint32): Entry | Se
     return new SelectionIssue(position, "Missing", null, null);
 }
 
-function entriesOf(program: Program, choices: List<Choice>): List<Entry> | SelectionIssue {
+export function entriesOf(program: Program, choices: List<Choice>): List<Entry> | SelectionIssue {
     let entries = createList<Entry>();
     const main = program.main;
     if (main !== null) {
@@ -351,14 +347,4 @@ function entriesOf(program: Program, choices: List<Choice>): List<Entry> | Selec
         }
     }
     return move(entries);
-}
-
-export function select(program: Program, choices: List<Choice>): Selection | SelectionIssue {
-    const entries = entriesOf(program, choices);
-    if (is<SelectionIssue>(entries)) {
-        return entries;
-    }
-    const result = new Selection(program, move(entries));
-    const issue = result.issue;
-    return issue === null ? move(result) : issue;
 }

@@ -1,6 +1,7 @@
+import { BodyStamps } from "../../src/core/bodies/structure.js";
+import { proofRows, proofOperation } from "../lowering/proof.tsonic.js";
 import { Id } from "../../src/base/identity/id.js";
-import { BodyRows } from "../../src/core/bodies/body.js";
-import { Verified } from "../../src/core/bodies/verified.js";
+
 import { Begin, Quoted } from "../../src/core/operations/build.js";
 import { OperationRow } from "../../src/core/operations/operation.js";
 import { ScopeMark } from "../../src/core/storage/marks.js";
@@ -19,7 +20,7 @@ import { Types } from "../../src/types/formation/formation.js";
 import type { Quotation } from "../../src/types/formation/quotations.js";
 import { ownedPassing, type TypeRow } from "../../src/types/rows/type-rows.js";
 import { validOperands } from "../../src/verify/checks/coverage.js";
-import { addRun, ticketBody, ticketFacts, ticketRows, ticketSites, TicketTypes } from "./ownership/ticket.tsonic.js";
+import { addRun, ticketCode, ticketRows, ticketSites, TicketTypes } from "./ownership/ticket.tsonic.js";
 
 // Keep the same name and call. Change only the module which supplies the external.
 export function externalAllowed(language: boolean): boolean {
@@ -33,21 +34,22 @@ export function externalAllowed(language: boolean): boolean {
     rows.externals.append(
         new External(source, new Overload(null, 0, null), prior.application, prior.signature, move(rules)),
     );
-    addRun(types, t, rows, new Verified(ticketBody(), ticketFacts()));
-    return validateProgram(ticketSites(move(types), move(rows)));
+    let stamps = new BodyStamps();
+    addRun(types, t, rows, ticketCode(stamps, t));
+    return validateProgram(ticketSites(stamps, move(types), move(rows)));
 }
 
 // Both operations have one result and no inputs.
 export function publishedOperand(quote: boolean): boolean {
-    let rows = new BodyRows();
+    let rows = proofRows();
     const scope = rows.scopes.add(new ScopeMark());
     const type = new Id<TypeRow>(0);
     const result = rows.slots.add(new Slot(temporarySlot, type, ownedPassing, null, scope));
     const at = new Origin(new Id<Node>(0), roleWritten);
     if (quote) {
-        rows.operations.add(new OperationRow(at, new Quoted(result, type, new Id<Quotation>(0))));
+        proofOperation(rows, new OperationRow(at, new Quoted(result, type, new Id<Quotation>(0))));
     } else {
-        rows.operations.add(new OperationRow(at, new Begin(result, type)));
+        proofOperation(rows, new OperationRow(at, new Begin(result, type)));
     }
     return validOperands(rows);
 }

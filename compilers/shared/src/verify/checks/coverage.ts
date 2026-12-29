@@ -23,6 +23,7 @@ import { checkedConditions, type ConditionFacts } from "../places/conditions.js"
 import type { ReplayDuties } from "./occupancy.js";
 import { hasExclusions, validExclusions, validEvidence } from "./evidence.js";
 import { validDepartures } from "./departures.js";
+import { validPoints } from "./points.js";
 
 // A mark has one definition. A second visit may be a back edge in execution,
 // but there must be no such edge in the ownership tree of the written blocks.
@@ -254,7 +255,7 @@ export function validateBody(checked: Verified, closed: ClosedOperations | null)
     if (!walk(checked.body.rows, checked.body.root, closed)) {
         return false;
     }
-    return validDepartures(checked) && validEvidence(checked);
+    return validDepartures(checked) && validEvidence(checked) && (closed === null || validPoints(checked));
 }
 
 // Only closed rows supply constants and union layouts. One walk supplies

@@ -9,7 +9,6 @@ import { roleWritten } from "../../core/storage/origin.js";
 import type { GroupCode } from "../../instances/template.js";
 import type { TypeId } from "../../types/rows/type-rows.js";
 import type { Body } from "../../core/bodies/body.js";
-import type { Constant } from "../../core/storage/constant.js";
 import type { Reports } from "../../diagnostics/reports.js";
 import type { Declaration, DeclarationId } from "../../names/declarations/declaration.js";
 import type { Bindings } from "../../names/resolution/scopes.js";
@@ -18,7 +17,7 @@ import { type List } from "../../platform/list.js";
 import type { Headers } from "../../signatures/contracts/completed.js";
 import { Unresolved } from "../../typing/rows/returned.js";
 import type { Demand } from "../applications/demand.js";
-import { check, generic, type Source } from "../applications/translation.js";
+import { check, generic, type BodyOutput, type Source } from "../applications/translation.js";
 
 // Keep the selections made during the actual publication of a body and its arrows.
 export class ObservedBody {
@@ -223,7 +222,7 @@ export class Sources {
         headers: mut<Headers>,
         demand: mut<Demand>,
         id: DeclarationId,
-        output: mut<Arena<Constant>>,
+        output: mut<BodyOutput>,
         reports: mut<Reports>,
     ): List<Body> | null {
         const prior = this.positions.lookup(id.position, 0);
