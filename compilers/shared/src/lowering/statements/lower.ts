@@ -68,7 +68,7 @@ import { ArrowValue, type ExpressionId, type TypedExpression } from "../../typin
 import {
     Branch,
     CursorCalls,
-    type CaseArm,
+    type TypedStatement,
     SwitchChoice,
     Break,
     Combine,
@@ -176,6 +176,8 @@ function branch(frame: mut<Frame>, rows: TypedRows, first: Branch): void {
             return;
         }
         if (test === null) {
+            const value = frame.occurrences.child(frame.builder.point(new Complete()));
+            frame.occurrences.endStatement(frame.builder, new Evaluate<Child>(value));
             break;
         }
         frame.arm();
@@ -358,25 +360,23 @@ function iteration(frame: mut<Frame>, rows: TypedRows, node: NodeId, action: Loo
     }
     const loop = frame.newLoop();
     frame.begin(scope, loop);
-    if (action.test !== null && !action.late) {
-        guard(frame, rows, action.test, loop);
-    }
+    const entered = action.test === null || action.late || guard(frame, rows, action.test, loop);
     if (frame.stopped()) {
         return;
     }
-    statement(frame, rows, action.body);
+    if (entered) {
+        statement(frame, rows, action.body);
+    }
     if (frame.stopped()) {
         return;
     }
     const body = frame.end();
     const onContinue = frame.builder.point(new Resume());
     frame.begin(scope, loop);
-    if (action.step !== null) {
+    if (entered && action.step !== null) {
         statement(frame, rows, action.step);
     }
-    if (action.test !== null && action.late) {
-        guard(frame, rows, action.test, loop);
-    }
+    const repeats = action.test === null || !action.late || guard(frame, rows, action.test, loop);
     if (frame.stopped()) {
         return;
     }
@@ -386,8 +386,8 @@ function iteration(frame: mut<Frame>, rows: TypedRows, node: NodeId, action: Loo
     frame.emit(origin, new Scope(scope, block), new ProofOnlyPhase());
     const initial = action.initializer === null ? null : frame.occurrences.branch();
     const inner = frame.occurrences.branch();
-    const change = action.step === null ? null : frame.occurrences.branch();
-    const decision = action.test === null ? null : frame.occurrences.decision();
+    const change = entered && (action.step !== null || !repeats) ? frame.occurrences.branch() : null;
+    const decision = action.test === null || !entered || !repeats ? null : frame.occurrences.decision();
     const test = decision === null ? null : frame.occurrences.child(decision);
     const onBreak = frame.builder.point(new LeavePhase());
     const cycle = new Cycle<Child>(initial, test, action.late, inner, change, onContinue, onBreak);
@@ -764,11 +764,11 @@ class Group {
     private bodies: List<Body | null>;
 
     private readonly firstConstant: uint32;
-    private keyed: boolean;
+    private needsFalse: boolean;
 
     constructor(arrows: Arrows, operand: boolean, firstConstant: uint32) {
         this.firstConstant = firstConstant;
-        this.keyed = false;
+        this.needsFalse = false;
         let numbers = new Numbers(operand);
         let bodies = createList<Body | null>();
         appendRow<Body | null>(bodies, null);
@@ -782,14 +782,19 @@ class Group {
         this.bodies = move(bodies);
     }
 
-    // A fragment does not inherit switches from its enclosing function.
+    // An operand fragment does not inherit its enclosing function's tests.
     put(this: mut<Group>, position: uint32, body: owned<Body>, rows: TypedRows | null): void {
-        if (rows !== null && !this.keyed) {
-            for (let i: uint32 = 0; i < rows.switches.count() && !this.keyed; i += 1) {
-                const arms = rows.switches.at(new Id<List<CaseArm>>(i));
-                for (let j: uint32 = 0; j < rowCount(arms); j += 1) {
-                    if (rowCount(rowAt(arms, j).keys) !== 0) {
-                        this.keyed = true;
+        if (rows !== null && !this.needsFalse) {
+            for (let i: uint32 = 0; i < rows.statements.count(); i += 1) {
+                const action = rows.statements.at(new Id<TypedStatement>(i)).action;
+                if (is<Loop>(action) && action.test !== null) {
+                    this.needsFalse = true;
+                    break;
+                }
+                if (is<SwitchChoice>(action)) {
+                    const arms = rows.switches.at(action.arms);
+                    if (rowCount(arms) !== 0 && rowCount(rowAt(arms, 0).keys) !== 0) {
+                        this.needsFalse = true;
                         break;
                     }
                 }
@@ -852,7 +857,7 @@ class Group {
     }
 
     finish(this: mut<Group>, constants: mut<Arena<Constant>>, targets: Targets): List<Body> {
-        if (this.keyed) {
+        if (this.needsFalse) {
             this.supplyFalse(constants, targets);
         }
         let result = createList<Body>();

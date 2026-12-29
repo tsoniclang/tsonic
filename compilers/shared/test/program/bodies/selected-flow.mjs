@@ -1,11 +1,16 @@
 import assert from "node:assert/strict";
+import { followCleanup } from "./selected-cleanup.mjs";
 
 // Only selected occurrences, events and bindings are visible on this side.
 // Use the exact suspended live set instead of keeping the whole activation.
-export function selectedFlow(api, body, names, literal, script) {
+export function selectedFlow(api, body, literal, script) {
     let values = new Map(body.signature.parameters.map((ref, i) => [ref.position, script.inputs[i]]));
     if (body.signature.receiver !== null) {
         values.set(body.signature.receiver.position, script.receiver);
+    }
+    const constructing = api.variantForm(body.form) === "ConstructorBody";
+    if (constructing) {
+        values.set(body.form.value.receiver.position, { fields: [] });
     }
     function get(ref) {
         api.textBinding(body, ref.position);
@@ -30,37 +35,27 @@ export function selectedFlow(api, body, names, literal, script) {
             return result;
         }
         assert.equal(api.variantOutcome(outcome), "Path");
-        const cleanup = api.textCleanup(body);
-        let key = outcome.value.transfer.entry;
-        const seen = new Set();
-        for (;;) {
-            assert.ok(!seen.has(key.position), "cleanup cycle");
-            seen.add(key.position);
-            const entry = cleanup.entries[key.position];
-            const start = api.variantStart(entry.start);
-            if (start === "OrderedStart") {
-                const region = cleanup.regions[entry.scope.position];
-                assert.equal(api.variantRegion(region.form), "Ordered");
-                for (const end of region.form.value.ends.slice(entry.start.value.index)) {
-                    assert.equal(end.condition, null);
-                    assert.equal(api.variantWork(end.work), "EndValue");
-                    const work = end.work.value;
-                    assert.equal(api.variantRoot(work.value.root), "BindingRef");
-                    const failure = script.end(get(work.value.root.value), work.type, work.hook);
-                    if (failure) {
-                        assert.ok(end.fails);
-                        assert.equal(api.variantArrival(entry.onFailure.arrival), "Finish");
-                        result = failure;
-                    }
-                }
-            } else {
-                assert.equal(start, "NoWork");
-            }
-            if (api.variantSuccess(entry.success) === "Arrive") {
-                return result;
-            }
-            key = entry.success.value;
+        return followCleanup(api, api.textCleanup(body), outcome.value.transfer.entry, result, work => {
+            assert.equal(api.variantRoot(work.value.root), "BindingRef");
+            return script.end(get(work.value.root.value), work.type, work.hook);
+        });
+    }
+    let closing = null;
+    function exits(event) {
+        const contexts = event.outcomes;
+        if (api.variantContexts(contexts) === "Outcomes") {
+            return contexts.value;
         }
+        const matches = contexts.value.filter(row =>
+            closing === null
+                ? row.context.closing.length === 0
+                : row.context.closing.some(
+                      point =>
+                          point.phase === closing.phase && point.node.value.position === closing.node.value.position,
+                  ),
+        );
+        assert.equal(matches.length, 1, "ambiguous departure context");
+        return matches[0];
     }
     function test(use) {
         const result = expression(use);
@@ -88,9 +83,19 @@ export function selectedFlow(api, body, names, literal, script) {
                 const left = test(op.left);
                 return left === op.decisive ? left : expression(op.right);
             }
-            case "Compare":
-                assert.equal(op.relation.label, "equal");
-                return expression(op.left) === expression(op.right);
+            case "Compare": {
+                assert.ok(["equal", "not equal"].includes(op.relation.label));
+                const equal = expression(op.left) === expression(op.right);
+                return op.relation.label === "equal" ? equal : !equal;
+            }
+            case "Scalar": {
+                assert.equal(op.operation.policy.label, "Wrapping");
+                const operator = op.operation.operator.label;
+                assert.ok(["Add", "Subtract"].includes(operator));
+                const left = expression(op.left),
+                    right = expression(op.right);
+                return (operator === "Add" ? left + right : left - right) | 0;
+            }
             case "Projection": {
                 if (api.variantPart(op.part) === "Field") {
                     return expression(op.base).fields[op.part.value.position];
@@ -122,7 +127,7 @@ export function selectedFlow(api, body, names, literal, script) {
                 }
                 assert.equal(targetKind, "Instance");
                 return script.invoke(
-                    names[op.target.target.value.position],
+                    op.target.target.value,
                     args.map((value, i) => (op.inputs[i].save === null ? value : get(op.inputs[i].save))),
                 );
             }
@@ -167,6 +172,7 @@ export function selectedFlow(api, body, names, literal, script) {
         assert.equal(api.variantOutcome(closed), "Path");
         const { arrival, continuation } = closed.value.transfer;
         if (api.variantArrival(arrival) === "FinalizeAt") {
+            closing = wait.point;
             const replacement = statement(arrival.value.body);
             if (replacement) {
                 return replacement;
@@ -191,8 +197,8 @@ export function selectedFlow(api, body, names, literal, script) {
                     }
                 }
                 if (script.end) {
-                    const exits = event(op.fallthrough).outcomes.value;
-                    return depart(exits.completed ?? exits.left, null);
+                    const outcome = exits(event(op.fallthrough));
+                    return depart(outcome.completed ?? outcome.left, null);
                 }
                 break;
             case "Branch": {
@@ -203,8 +209,34 @@ export function selectedFlow(api, body, names, literal, script) {
                 values.set(op.binding.position, expression(op.initial));
                 return depart(event(op.complete).outcomes.value.completed, null);
             }
+            case "Store": {
+                assert.equal(op.condition, null);
+                const target = api.textExpression(body, op.place.expression).kind;
+                const destination = target.value;
+                let store;
+                if (api.variantExpression(target) === "Projection") {
+                    assert.equal(api.variantPart(destination.part), "Field");
+                    const base = expression(destination.base);
+                    store = value => {
+                        base.fields[destination.part.value.position] = value;
+                    };
+                } else {
+                    assert.equal(api.variantExpression(target), "Read");
+                    store = value => values.set(destination.root.value.position, value);
+                }
+                const value = expression(op.value);
+                assert.equal(api.phaseName(event(op.install).phase), "Install");
+                store(value);
+                break;
+            }
             case "ThrowValue":
-                return { raised: expression(op.error) };
+            case "ReturnValue": {
+                const result =
+                    type === "ThrowValue" ? { raised: expression(op.error) } : { returned: expression(op.value) };
+                const leave = events.filter(e => api.phaseName(e.phase) === "Leave" && exits(e).left);
+                assert.equal(leave.length, 1);
+                return depart(exits(leave[0]).left, result);
+            }
             case "Protected": {
                 const result = statement(op.body);
                 if (result) {
@@ -236,15 +268,6 @@ export function selectedFlow(api, body, names, literal, script) {
             case "Evaluate":
                 expression(op.value);
                 break;
-            case "ReturnValue": {
-                const result = { returned: expression(op.value) };
-                if (!script.end) {
-                    return result;
-                }
-                const exits = events.filter(e => api.phaseName(e.phase) === "Leave" && e.outcomes.value.left);
-                assert.equal(exits.length, 1);
-                return depart(exits[0].outcomes.value.left, result);
-            }
             default:
                 assert.fail("unexpected selected flow statement " + type);
         }
@@ -257,7 +280,7 @@ export function selectedFlow(api, body, names, literal, script) {
                 return closed;
             }
         }
-        return statement(body.root) ?? { returned: undefined };
+        return statement(body.root) ?? { returned: constructing ? get(body.form.value.receiver) : undefined };
     } catch (error) {
         if (error === rangeError) {
             return error;

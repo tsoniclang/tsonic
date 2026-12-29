@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 
 // Execute the closed operations for the synchronous call fixture. Physical
 // row order is not execution order. Follow the recorded block runs.
-export function runVerified(code, names, inputs, calls) {
+export function runVerified(code, inputs, calls) {
     const { body, facts } = code;
     const rows = body.rows;
     const positions = run => rows.pool.positions.rows.slice(run.first, run.first + run.count);
@@ -30,7 +30,7 @@ export function runVerified(code, names, inputs, calls) {
             seen.add(action.position);
             const row = facts.actions.rows[action.position];
             const release = facts.releases.rows[row.work.value.step.position];
-            const error = calls.end(read(root(release.place)), "caller");
+            const error = calls.end(read(root(release.place)), release.type);
             if (error === null) {
                 action = row.then;
             } else {
@@ -53,7 +53,7 @@ export function runVerified(code, names, inputs, calls) {
                 }
             } else if (op.target && op.inputs) {
                 const args = positions(op.inputs).map(i => read(rows.taken.rows[i].value.position));
-                const result = calls.invoke(names[op.target.value.position], args);
+                const result = calls.invoke(op.target.value, args);
                 if ("raised" in result) {
                     return failed(index, result);
                 }
