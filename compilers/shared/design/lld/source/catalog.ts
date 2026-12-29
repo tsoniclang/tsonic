@@ -1,6 +1,6 @@
 /** [lld]
  * Data and work: Modules in the order in which they came, found by their key; transferable units; the text of each
- *   module, also after its unit was taken, which modules are for one target only. `Extents`: the places of a pass as
+ *   module, also after its unit was taken, the targets required by each file. `Extents`: the places of a pass as
  *   the caller sees them
  * Excludes: parsing unreachable files
  */
@@ -18,6 +18,24 @@ import {
     type SourcePaths,
 } from "./project.js";
 import type { Span } from "./span.js";
+
+export class TargetSet {
+    constructor() {
+        design();
+    }
+    add(this: mut<TargetSet>, name: string): boolean {
+        design();
+    }
+    covers(required: TargetSet): boolean {
+        design();
+    }
+    listed(): string {
+        design();
+    }
+    copied(): TargetSet {
+        design();
+    }
+}
 
 export class Catalog {
     constructor() {
@@ -71,10 +89,10 @@ export class Catalog {
         design();
     }
 
-    restrict(this: mut<Catalog>, id: ModuleId): void {
+    use(this: mut<Catalog>, id: ModuleId, name: string): boolean {
         design();
     }
-    restricted(id: ModuleId): boolean {
+    targets(id: ModuleId): borrow<TargetSet, this> {
         design();
     }
 

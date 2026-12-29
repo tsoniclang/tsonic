@@ -43,7 +43,10 @@ export function installedSources(packages, projectSource = () => null) {
             return null;
         }
         const settings = settingsOf(instance, packages.get(instance));
-        const multiple = Object.keys(settings.targets ?? {}).length > 1;
+        const names = Array.isArray(settings.targets) ? settings.targets : Object.keys(settings.targets ?? {});
+        const targets = existsSync(path)
+            ? names
+            : names.filter(name => existsSync(path.replace(/\.ts$/, "." + name + ".ts")));
         const internal = settings.internal?.includes(module.slice(0, -3));
         files.set(path, {
             instance,
@@ -51,8 +54,8 @@ export function installedSources(packages, projectSource = () => null) {
             bytes: readFileSync(selected),
             named: null,
             autoImport: settings.autoImport,
-            targetOnly: selected !== path && !existsSync(path),
-            shared: selected === path && multiple && !internal,
+            targets,
+            shared: selected === path && names.length > 1 && !internal,
         });
         return files.get(path);
     }

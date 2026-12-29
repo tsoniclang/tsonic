@@ -89,7 +89,12 @@ export function main(): void { a(); }
 -- src/x/a.ts
 export function a(): void {}
 $ check
-! src/main.ts:1:19 LINK09 "./a" This module exists for one target only, and a module for all targets imports it.
+> Checked 2 modules
+= 0
+-- tsonic.json
+{ "main": "src/main.ts", "targets": ["x","y"], "files": "{target}/{path}" }
+$ check
+! src/main.ts:1:19 LINK09 "./a" This module is unavailable on a required target. Available targets: x
 = 1
 
 == a path that names the file of a target
@@ -247,7 +252,7 @@ $ check
 
 == an installed pair is portable and only the selected file contributes imports
 -- tsonic.json
-{ "main": "src/main.ts", "targets": ["x"] }
+{ "main": "src/main.ts", "targets": ["x", "y"] }
 -- installed
 words@1 packages/words
 -- src/main.ts
@@ -258,7 +263,7 @@ export function main(): void { one(); }
 -- packages/words/src/index.x.ts
 export function one(): int32 { return 1; }
 $ check
-! src/main.ts:1:21 LINK09 "acme" This module exists for one target only, and a module for all targets imports it.
+! src/main.ts:1:21 LINK09 "acme" This module is unavailable on a required target. Available targets: x
 = 1
 -- packages/words/src/index.ts
 export function one(): int32 { return 2; }
@@ -529,4 +534,105 @@ $ check
 export function one(): int32 { return 1; }
 $ check
 ! tsonic.json SET03 There is no source in the folder of the sources.
+= 1
+
+== separate files together cover an application import
+-- tsonic.json
+{ "main": "src/main.ts", "targets": ["x", "y"] }
+-- src/main.ts
+import { a } from "./a";
+export function main(): void { a(); }
+-- src/a.x.ts
+export function a(): void {}
+-- src/a.y.ts
+this implementation must not be read
+$ check
+> Checked 2 modules
+= 0
+-- tsonic.json
+{ "main": "src/main.ts", "targets": ["x", "y", "z"] }
+$ check
+! src/main.ts:1:19 LINK09 "./a" This module is unavailable on a required target. Available targets: x, y
+= 1
+
+== public roots excluded through an import are grouped and an unknown name remains an error
+-- tsonic.json
+{ "name": "lib:", "targets": ["x", "y"], "internal": ["helper"] }
+-- src/main.ts
+export function main(): void {}
+-- src/a.ts
+export { value } from "./helper";
+-- src/b.ts
+export { value } from "./a";
+-- src/helper.y.ts
+export const value = 2;
+$ check
+> Unavailable on x through ./helper
+>   lib:a needs ./helper
+>   lib:b needs lib:a needs ./helper
+> Checked 1 modules
+= 0
+-- src/a.ts
+export { value } from "./unknown";
+$ check
+! src/a.ts:1:23 LINK01 "./unknown" The module path does not resolve to an available source.
+= 1
+
+== a cycle needs a real missing edge to lose a target
+-- tsonic.json
+{ "name": "lib:", "targets": ["x", "y"] }
+-- src/a.ts
+import { b } from "./b";
+export function a(): void { b(); }
+-- src/b.ts
+import { a } from "./a";
+export function b(): void { a(); }
+$ check
+> Checked 2 modules
+= 0
+-- src/b.ts
+import { a } from "./a";
+export { tick } from "./clock";
+export function b(): void { a(); }
+-- src/clock.y.ts
+export function tick(): void {}
+$ check
+> Unavailable on x through ./clock
+>   lib:a needs lib:b needs ./clock
+>   lib:b needs ./clock
+> Checked 0 modules
+= 0
+
+== a library module with no target remaining is an error
+-- tsonic.json
+{ "name": "lib:", "targets": ["x", "y"], "internal": ["a", "b"] }
+-- src/index.ts
+export { a } from "./a";
+export { b } from "./b";
+-- src/a.x.ts
+export function a(): void {}
+-- src/b.y.ts
+export function b(): void {}
+$ check
+! tsonic.json LINK09 lib:index needs ./b. No target remains.
+= 1
+
+== imports of an unavailable library module show the dependency chain
+-- tsonic.json
+{ "main": "src/main.ts", "targets": ["x"] }
+-- src/main.ts
+import { one } from "acme";
+export function main(): void { one(); }
+-- installed
+words@1 packages/words
+-- packages/words/tsonic.json
+{ "name": "acme", "targets": ["x", "y"] }
+-- packages/words/src/index.ts
+export { one } from "./port";
+-- packages/words/src/port.ts
+export { one } from "./edge";
+-- packages/words/src/edge.y.ts
+export function one(): void {}
+$ check
+! src/main.ts:1:21 LINK09 "acme" This module is unavailable on a required target. Available targets: y. acme needs acme/port needs ./edge.
 = 1

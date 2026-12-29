@@ -41,7 +41,15 @@ import {
     validFlag,
 } from "../source/project.js";
 import { admitDescriptions } from "./descriptions.js";
-import type { AmbientInput, InputLimits, ProjectInput, SettingsSpan, SlashInput, SourceInput } from "./input-data.js";
+import type {
+    AmbientInput,
+    InputLimits,
+    ProjectInput,
+    SettingsSpan,
+    SlashInput,
+    SourceInput,
+    TargetInput,
+} from "./input-data.js";
 
 function validSpan(span: SettingsSpan): boolean {
     return isUint32(span.start) && isUint32(span.end) && span.start <= span.end;
@@ -205,7 +213,7 @@ export class Admitted {
     private round: uint32;
     private modules: uint32;
     private mappings: uint32;
-    private restrictions: uint32;
+    private targets: uint32;
     private refusals: uint32;
     private ambients: uint32;
     private settings: TextIndex;
@@ -225,7 +233,7 @@ export class Admitted {
         this.round = 0;
         this.modules = 0;
         this.mappings = 0;
-        this.restrictions = 0;
+        this.targets = 0;
         this.refusals = 0;
         this.ambients = 0;
         this.settings = new TextIndex(0xffff_ffff);
@@ -317,7 +325,7 @@ export class Admitted {
         }
         return (
             this.readMappings(input, problems) &&
-            this.readRestrictions(input.restrictions, problems, reports) &&
+            this.readTargets(input.targets, problems, reports) &&
             this.readRefusals(input, problems, reports) &&
             this.readAmbients(input.ambients, last, problems, reports) &&
             this.readSlashes(input.slashes, last, problems)
@@ -558,25 +566,39 @@ export class Admitted {
         return true;
     }
 
-    private readRestrictions(
+    private readTargets(
         this: mut<Admitted>,
-        keys: List<ModuleKey>,
+        rows: List<TargetInput>,
         problems: mut<Problems>,
         reports: mut<Reports>,
     ): boolean {
-        const count = rowCount(keys);
-        if (!problems.admitRows(count - this.restrictions, reports)) {
+        const count = rowCount(rows);
+        if (!problems.admitRows(count - this.targets, reports)) {
             return false;
         }
-        for (let position = this.restrictions; position < count; position += 1) {
-            const key = rowAt(keys, position);
-            const id = key.valid() ? this.catalog.module(key) : null;
-            if (id === null) {
-                return this.refused(InputIssue.row("key"), problems);
+        for (let position = this.targets; position < count; position += 1) {
+            const row = rowAt(rows, position);
+            const key = row.key;
+            const library = row.library;
+            if (!key.valid() || !validLabel(row.target) || !this.catalog.hasPackage(key.instance)) {
+                return this.refused(InputIssue.row("target"), problems);
             }
-            this.catalog.restrict(id);
+            if (library === null) {
+                const id = this.catalog.find(key);
+                if (id === null || !this.catalog.use(id, row.target)) {
+                    return this.refused(InputIssue.row("target"), problems);
+                }
+            } else {
+                if (!validFlag(library)) {
+                    return this.refused(InputIssue.row("target"), problems);
+                }
+                const address = this.paths.address(new Address(key.instance, key.module, library));
+                if (!this.paths.offer(address, row.target)) {
+                    return this.refused(InputIssue.row("target"), problems);
+                }
+            }
         }
-        this.restrictions = count;
+        this.targets = count;
         return true;
     }
 

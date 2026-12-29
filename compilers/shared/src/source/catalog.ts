@@ -3,7 +3,6 @@ import { Id } from "../base/identity/id.js";
 import { PairIndex } from "../base/identity/pair-index.js";
 import { Table } from "../base/identity/table.js";
 import { TextIndex } from "../base/text/text-index.js";
-import { Uint32Vector } from "../base/identity/uint32-vector.js";
 import { Extent, Units } from "../base/text/units.js";
 import {
     Error,
@@ -15,7 +14,8 @@ import {
     type owned,
     type uint32,
 } from "../platform/core.js";
-import { appendRow, createList, type List, rowAt } from "../platform/list.js";
+import { appendRow, createList, editRow, type List, rowAt, rowCount } from "../platform/list.js";
+import { createText, appendText, finishText } from "../platform/unicode.js";
 import type { SourceText } from "../platform/text.js";
 import {
     type DescribedUnit,
@@ -27,6 +27,57 @@ import {
 } from "./project.js";
 import type { Span } from "./span.js";
 
+export class TargetSet {
+    private names: List<string>;
+    constructor() {
+        this.names = createList<string>();
+    }
+    add(this: mut<TargetSet>, name: string): boolean {
+        if (this.has(name)) {
+            return false;
+        }
+        appendRow(this.names, name);
+        return true;
+    }
+    private has(name: string): boolean {
+        for (let i: uint32 = 0; i < rowCount(this.names); i += 1) {
+            if (rowAt(this.names, i) === name) {
+                return true;
+            }
+        }
+        return false;
+    }
+    covers(required: TargetSet): boolean {
+        // Unannotated inputs, including language modules, have no target restriction.
+        if (rowCount(this.names) === 0) {
+            return true;
+        }
+        for (let i: uint32 = 0; i < rowCount(required.names); i += 1) {
+            if (!this.has(rowAt(required.names, i))) {
+                return false;
+            }
+        }
+        return true;
+    }
+    listed(): string {
+        let text = createText();
+        for (let i: uint32 = 0; i < rowCount(this.names); i += 1) {
+            if (i !== 0) {
+                appendText(text, ", ");
+            }
+            appendText(text, rowAt(this.names, i));
+        }
+        return finishText(text);
+    }
+    copied(): TargetSet {
+        let result = new TargetSet();
+        for (let i: uint32 = 0; i < rowCount(this.names); i += 1) {
+            appendRow(result.names, rowAt(this.names, i));
+        }
+        return move(result);
+    }
+}
+
 // The modules of a project in the order in which they came. Their identities survive the transfer of their text to
 // the syntax trees.
 export class Catalog {
@@ -37,8 +88,7 @@ export class Catalog {
     private packages: TextIndex;
     private names: TextIndex;
     private positions: PairIndex;
-    // One for a module that exists for this target only.
-    private restrictions: Uint32Vector;
+    private required: List<TargetSet>;
     // By a module, its file for all targets. The other way round it has the same rows.
     private forms: PairIndex;
     private modules: PairIndex;
@@ -50,7 +100,7 @@ export class Catalog {
         this.packages = new TextIndex(0xffff_ffff);
         this.names = new TextIndex(0xffff_ffff);
         this.positions = new PairIndex();
-        this.restrictions = new Uint32Vector(0xffff_ffff);
+        this.required = createList<TargetSet>();
         this.forms = new PairIndex();
         this.modules = new PairIndex();
     }
@@ -80,7 +130,7 @@ export class Catalog {
         file.shared = shared;
         this.files.append(move(file));
         this.texts.append(text);
-        this.restrictions.append(0);
+        appendRow(this.required, new TargetSet());
         return id;
     }
 
@@ -132,11 +182,11 @@ export class Catalog {
         return this.keys.at(id);
     }
 
-    restrict(this: mut<Catalog>, id: ModuleId): void {
-        this.restrictions.replace(id.position, 1);
+    use(this: mut<Catalog>, id: ModuleId, name: string): boolean {
+        return editRow(this.required, id.position).add(name);
     }
-    restricted(id: ModuleId): boolean {
-        return this.restrictions.at(id.position) !== 0;
+    targets(id: ModuleId): borrow<TargetSet, this> {
+        return rowAt(this.required, id.position);
     }
 
     unit(id: owned<ModuleId>): borrow<UnitSource, this> {

@@ -199,9 +199,11 @@ For an exported class keep the declared name, public fields in order, public con
 
 ## Give a helper to just one target
 
-A file can import a module available on every target that the file needs. A common file needs all targets of its own package. A file for one target needs only that target.
+A file can import a module available on every target the file needs. An application’s common file needs all its declared targets. A file for one target needs only that target. One implementation per required target also works.
 
-For example, a library supporting only Rust can import a module supplied by `screen.rust.ts` from its common `index.ts`. If the library also supports JavaScript, the same import needs a JavaScript implementation as well. Supply a common helper or one file for each required target. An import that leaves a required target uncovered gives `LINK09` when the selected file exists.
+For example, a library with Rust and JavaScript targets has a `screen.rust.ts` helper. A common library module that imports it is available only on Rust. Checking the library on JavaScript lists the module and shows the chain to the missing helper. Adding `screen.js.ts` makes the helper available on both. If a replacement exists, only the imports in the implementation selected on that target count towards availability.
+
+The compiler follows imports and re-exports until the available targets stop changing. A cycle by itself rules out no targets. A misspelling, a private import from another package or a module left with no target is an error. An application that imports a library module outside its available targets gets `LINK09`. For example, `common:process/ports` needs `platform:io`, which JavaScript does not provide.
 
 ```ts {file="screen.js.ts" target="js" project="helper"}
 export function screen(): string { return "Preview"; }

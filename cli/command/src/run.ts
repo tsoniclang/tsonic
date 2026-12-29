@@ -192,6 +192,16 @@ function make<T extends Target>(target: mut<T>, request: Request): int32 {
     );
     checkInternal(collecting.libraries.packages[0], collecting.findings);
     addRoots(collecting, plan, target);
+    for (const group of collecting.omissions) {
+        say(`Unavailable on ${target.name()} through ${group.key}`);
+        for (const chain of group.value) {
+            say(`  ${chain}`);
+        }
+    }
+    if (!writes && collecting.findings.none() && collecting.modules() === 0) {
+        say("Checked 0 modules");
+        return done;
+    }
     for (let i: uint32 = 0; i < plan.imports.len() && collecting.findings.none(); i += 1) {
         collecting.wrapperImport(plan.imports[i], target);
     }

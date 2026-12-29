@@ -8,6 +8,7 @@ import type { DeclarationId } from "../declarations/declaration.js";
 import type { Id } from "../../base/identity/id.js";
 import { Finding } from "../../diagnostics/finding.js";
 import { type borrow, type ImplicitlyCopyable, type mut, type uint32 } from "../../platform/core.js";
+import type { TargetSet } from "../../source/catalog.js";
 import type { ModuleKey } from "../../source/project.js";
 import type { Span } from "../../source/span.js";
 import type { SyntaxFile } from "../../syntax/events/file.js";
@@ -49,9 +50,8 @@ export class AmbientModule implements ImplicitlyCopyable {
     readonly specifier: string;
     readonly place: Span;
     readonly module: Id<SyntaxFile>;
-    readonly restricted: boolean;
 
-    constructor(owner: string, specifier: string, place: Span, module: Id<SyntaxFile>, restricted: boolean) {
+    constructor(owner: string, specifier: string, place: Span, module: Id<SyntaxFile>) {
         design();
     }
 }
@@ -61,13 +61,13 @@ export class Ambients {
         design();
     }
 
-    add(this: mut<Ambients>, row: AmbientModule): void {
+    add(this: mut<Ambients>, row: AmbientModule, offered: TargetSet): void {
         design();
     }
     miss(this: mut<Ambients>, owner: string): void {
         design();
     }
-    addFile(this: mut<Ambients>, targeted: boolean): void {
+    addFile(this: mut<Ambients>, required: TargetSet): void {
         design();
     }
 
@@ -86,7 +86,7 @@ export class Ambients {
         design();
     }
 
-    allowed(row: AmbientModule, file: uint32): boolean {
+    restriction(position: uint32, file: uint32): AmbientRestriction | null {
         design();
     }
 
@@ -111,7 +111,8 @@ export class AmbientOmission implements ImplicitlyCopyable {
 
 export class AmbientRestriction implements ImplicitlyCopyable {
     readonly module: AmbientModule;
-    constructor(module: AmbientModule) {
+    readonly targets: string;
+    constructor(module: AmbientModule, targets: string) {
         design();
     }
 }
