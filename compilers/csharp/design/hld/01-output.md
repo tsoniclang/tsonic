@@ -282,7 +282,7 @@ Keep runtime types in Tsonic.Runtime and user products in Tsonic.Generated.
 Qualify any type hidden by an authored name. Preserve Socket, Registration,
 Block, Text, List, Task and String even when the runtime needs those names.
 Select runtime files from the actual operations, closed fields and nested
-type arguments. Record the transitive file set in the build output. Follow
+type arguments. Import `Tsonic.Runtime` only for files in that namespace. The native contract belongs to `Tsonic.Native` and can be the only selected file. Record the transitive file set in the build output. Follow
 [part 11](11-machine.md) for managed carriers. A class name alone never
 requests a runtime file.
 
