@@ -191,6 +191,11 @@ duplicates and incompatible placements. These annotations belong to the
 
 At module level, use [`attr`](lld/target-access/27-attributes.md) immediately
 before the declaration it describes. Consecutive directives share that subject.
+The reader accepts a call at module level as a possible directive.
+The checker refuses `f();` at the end of a module because it has no subject
+(`ATTR01`). Before a declaration, an ordinary call such as `f(1);` is
+refused because only `attr` can introduce the directive (`ATTR02`).
+Put calls that run in a function body.
 Only comments and whitespace can intervene. Write `attr(inline);`
 before a function. A final object names class members, record fields or function parameters,
 as in `attr(Table("users"), { name: Column("user_name") });`.
@@ -343,11 +348,15 @@ const objects = [new Box<int32>(1), new uint8[4](), new files.Handle(), []];
 const records = { name, size: 1, inner: { name } };
 const texts = `${name} has ${size}`;
 const pattern = /a+[b-z]/ims;
+const a = /b/g;
 const whole = longest(name, ...names);
 const joined = [first, ...names, ...move(others)];
 const older = { ...person, age: 56 };
 const arrows = [() => 1, x => x, (x: int32, y): int32 => { return x; }, async () => await f(), move(() => a)];
 ```
+
+The reader recognizes `/b/g` as slash syntax. The configured slash provider
+decides which flags it accepts.
 
 ### Forms that are not here
 
@@ -396,7 +405,6 @@ type A = { [name: string]: int32 };
 function f<T = int32>(): void { }
 function f<F extends typefn<[T: Shape]>>(): void { }
 let a = 1;
-f();
 function f(): void { var a = 1; }
 function f(): void { let a = 1, b = 2; }
 function f(): void { function g(): void { } }
@@ -426,7 +434,6 @@ const a = b?.[c];
 const a = b?.();
 const a = <T>(x: T) => x;
 const a = new A;
-const a = /b/g;
 const a = 1n;
 const a = void b;
 const a = (b = c);
