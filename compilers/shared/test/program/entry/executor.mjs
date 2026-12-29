@@ -42,7 +42,7 @@ export const caseFrame = `
     attr(native({ fails: false, reenters: false, thread: "any", requires: "nothing" }));
     declare function wakeFrame(ticket: int32): void;
 
-    attr(native({ fails: true, reenters: true, thread: "any", requires: "nothing" }));
+    attr(native({ fails: true, reenters: true, thread: "any", executor: "caller", requires: "nothing" }));
     declare function stopFrame(ticket: int32): void;
 
     export function accept(poll: owned<() => boolean | null>, end: owned<Action>, independent: boolean): origins<Rights, never> {
