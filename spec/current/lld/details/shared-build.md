@@ -338,6 +338,8 @@ S8 begins when S6 has taken out the library types. It adds nothing.
   that the build of the compiler uses for it. Change the test packages and
   the handbook pages that still show such a file. A `.rules.json` file has
   no meaning: nothing looks for it.
+* `referSource` replaces `referRole` ([part 11](../11-interface.md)). The
+  search for a source type by its runtime role goes with it.
 * `lang:` declares exactly the 80 names of the
   [language](../../LANGUAGE.md). Delete the operations `checked` and `copy`
   with their typing, rows and diagnostics. Checked arithmetic that answers
