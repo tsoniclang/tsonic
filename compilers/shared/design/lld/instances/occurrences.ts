@@ -14,6 +14,10 @@
  * point if compaction removes its operation. A sequence still names its
  * fallthrough and a return or throw still names the take of its operand.
  * Preserve the point without restoring the impossible transfer.
+ * Append a separate ProofOnly phase for each surviving type check of a
+ * removed predicate to the owning statement. Retain the operation and
+ * its original operands. Do not introduce an evaluation, a decision or
+ * a competing public entry. Reject any other surviving operation there.
  * A shared Origin, type, literal or callee is never a key for matching occurrences.
  */
 

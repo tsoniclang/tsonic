@@ -88,7 +88,10 @@ function statement(ids: Occurrences, id: StatementRef, extra: mut<Additions>): S
 /**
  * [lld] Evaluate the subject once. Consult each key's and guard's own Child.decision in order. A false
  * result skips only its edge. A true result skips later alternatives on that path. Keep prior dynamic
- * alternatives and any effectful final test. An empty final key list is a default only when reached.
+ * alternatives and any effectful final test. A verification read alone
+ * has no evaluation or decision here. The selected body of a known hit
+ * is also the miss target for preceding dynamic keys in the same group.
+ * An empty final key list is a default only when reached.
  * Preserve a shared miss/body reference and distinguish a missing default from an empty body.
  * A false key or guard whose effects remain becomes Prefix(original evaluation, false) at that exact use.
  * Give the prefix its own Observe and Test. Only false can complete. A pure false guard following live keys needs
