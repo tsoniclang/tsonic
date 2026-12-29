@@ -397,7 +397,7 @@ function requiring(link: mut<Link>, type: TypeId, position: uint32, signature: C
 // The end of an environment or of an object in its block, or null if there is no block.
 function endOf(dispatch: mut<Dispatch>, target: ClosureId | InstanceId | DeliveryId | ExternalId): Statement | null {
     if (is<Id<ClosureKey>>(target)) {
-        if (!dispatch.link.layout.environments.block(target)) {
+        if (captureCount(dispatch.link, target) === 0) {
             return null;
         }
         const object = dispatch.part(objectName);

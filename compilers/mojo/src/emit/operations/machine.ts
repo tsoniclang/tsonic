@@ -1,3 +1,5 @@
+import { RemovedRange, type Frame } from "../frame/frame.js";
+import { eventAt, outcomesAt } from "../frame/events.js";
 import type { SourceSite } from "@program/rows/program";
 import {
     projection,
@@ -58,7 +60,6 @@ import { operatorGreater } from "../../tree/operator.js";
 import { If, Raise, type Statement } from "../../tree/statement.js";
 import { runtimeCall, runtimeCall2 } from "../adapters/apply.js";
 import { binary, type ExpressionId, integer, invoke1, load, member, method0, typeValue } from "../frame/expression.js";
-import type { Frame } from "../frame/frame.js";
 import { released } from "../releases/ending.js";
 import { valueType } from "../types/typing.js";
 import { armOut } from "../values/arm.js";
@@ -202,7 +203,17 @@ export function machineCall(
             return construct(frame, call, values, target);
         }
         if (is<Storage>(row)) {
-            return storage(frame, target, values, row, site);
+            const action = storage(frame, target, values, row, site);
+            if (row.action.same(storageEnd)) {
+                const event = eventAt(frame.body, node.invoke);
+                const replacement = outcomesAt(event, frame.contextAt(event)).replacement;
+                const carrier = frame.link.program.types.carrier(target.type);
+                if (replacement !== null && carrier !== null && frame.link.layout.releasing.has(carrier.element)) {
+                    frame.removed = new RemovedRange(node.invoke, action);
+                    return null;
+                }
+            }
+            return action;
         }
         if (row.action.same(interiorEnclose)) {
             return construct(frame, call, values, target);

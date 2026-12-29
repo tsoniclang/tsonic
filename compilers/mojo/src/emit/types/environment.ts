@@ -1,5 +1,5 @@
 import { heldAs, holding, type Frame } from "../frame/frame.js";
-import { runtimeNewobject, runtimeObjectof, runtimeFailure, runtimeTakeobject } from "../../runtime/catalog.js";
+import { runtimeNewobject, runtimeFailure, runtimeTakeobject } from "../../runtime/catalog.js";
 import { Error, type borrow, is, type mut, type uint32 } from "@platform/core";
 import { rowAt, rowCount } from "@platform/list";
 import { Host, type Binding as SelectedBinding, type SelectedBody } from "@program/targets/control/bodies";
@@ -218,9 +218,5 @@ export function settleCaptures(frame: mut<Frame>, id: ClosureId, values: IdList<
     const form = environmentType(frame.link, id);
     const make = typeValue(frame.link.tree, form);
     const environment = invoke(frame.link.tree, make, fields);
-    if (frame.link.layout.environments.block(id)) {
-        return runtimeCall(frame.link, runtimeNewobject, environment);
-    }
-    const local = frame.temporary(environment, false);
-    return runtimeCall(frame.link, runtimeObjectof, local);
+    return runtimeCall(frame.link, runtimeNewobject, environment);
 }

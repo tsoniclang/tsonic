@@ -196,6 +196,18 @@ function writeSequence(reading: Reading, frame: mut<Frame>, id: StatementRef, no
     if (exit.reachable) {
         const answers = outcomesAt(exit, frame.contextAt(exit));
         const edge: borrow<Outcome | null> = answers.left === null ? answers.completed : answers.left;
+        if (
+            root &&
+            edge === null &&
+            is<Ordinary>(reading.body.form) &&
+            !reading.program.types.kind(reading.body.signature.result.type).same(kindVoid) &&
+            frame.trailingIf()
+        ) {
+            const binding = frame.link.runtime(runtimeUnreached);
+            const callee = reference(frame.link.tree, binding);
+            const stop = invoke0(frame.link.tree, callee);
+            frame.statement(new Discard(stop, true));
+        }
         if (exit.resumesWaiting) {
             finishWaiting(reading, frame, id, exit);
         } else if (
@@ -241,8 +253,12 @@ function writeDeclare(reading: Reading, frame: mut<Frame>, id: StatementRef, nod
         const home = rowAt(frame.storage, node.binding.position);
         const type = home.type;
         if (type !== null && home.field === null) {
-            const name = frame.name(node.binding);
-            frame.statement(new Variable(name, type, null));
+            if (frame.body.canSuspend || home.guarded) {
+                reserveHome(frame, node.binding);
+            } else {
+                const name = frame.name(node.binding);
+                frame.statement(new Variable(name, type, null));
+            }
         }
     } else {
         if (frame.body.canSuspend && rowCount(reading.body.binding(node.binding).storage.support) !== 0) {
@@ -341,7 +357,7 @@ function writeStore(reading: Reading, frame: mut<Frame>, id: StatementRef, node:
         const type = reading.body.expression(node.value.expression).type;
         const held = heldAs(frame.link, type, node.value.mode);
         const value = holding(frame.link, observed, held);
-        if (!replace(reading, frame, node.replace, place, value)) {
+        if (!replace(reading, frame, node, place, value)) {
             complete(reading, frame, node.install);
         }
         return;
@@ -360,7 +376,7 @@ function writeStore(reading: Reading, frame: mut<Frame>, id: StatementRef, node:
     frame.begin();
     const value = writeUse(reading, frame, node.value);
     if (value !== null) {
-        if (!replace(reading, frame, node.replace, old, value)) {
+        if (!replace(reading, frame, node, old, value)) {
             complete(reading, frame, node.install);
         }
     }
@@ -395,7 +411,7 @@ function writeUpdate(reading: Reading, frame: mut<Frame>, id: StatementRef, node
     const computed = arithmetic(frame.link, node.operation, left, right, site);
     const value = computed;
     complete(reading, frame, node.compute);
-    if (!replace(reading, frame, node.replace, target, value)) {
+    if (!replace(reading, frame, node, target, value)) {
         complete(reading, frame, node.install);
     }
 }

@@ -1,3 +1,4 @@
+import { samePoint, BindingRef } from "@core/bodies/structure";
 import {
     EndValue,
     type OrderedEnd,
@@ -7,18 +8,16 @@ import {
     type End,
 } from "@program/targets/control/cleanup";
 import { dispatched } from "../../layout/union.js";
-import { runtimeUnreached, runtimeTakefrom, runtimeDetachafter } from "../../runtime/catalog.js";
+import { runtimeUnreached, runtimeTakefrom } from "../../runtime/catalog.js";
 import { Handler, Protect, Assign, If, Evaluate } from "../../tree/statement.js";
 import { reference, invoke0, member, method0, truth, take, unary, type ExpressionId } from "../frame/expression.js";
 import { followed, still, movedOut } from "../slots/moved.js";
 import type { Installation } from "../statements/stores.js";
 import { receiver, type Expression } from "../../tree/expression.js";
-import { BindingRef } from "@core/bodies/structure";
-import { Deref, type Guard, BoundCheck, Location, type Change } from "@program/targets/control/events";
-import { runtimeCall, runtimeCall2 } from "../adapters/apply.js";
+import { Deref, type Guard, Location, type Change } from "@program/targets/control/events";
+import { runtimeCall } from "../adapters/apply.js";
 import { move, type borrow, is, Error, type uint32, type mut } from "@platform/core";
 import type { Reading } from "../frame/source.js";
-import type { Fault } from "@types/domains/operators";
 import { Id } from "@base/identity/id";
 import { IdList } from "@base/identity/list";
 import type { InstanceKey } from "@core/storage/key";
@@ -27,7 +26,6 @@ import { rowAt, rowCount, type List } from "@platform/list";
 import { operatorNot } from "../../tree/operator.js";
 import { foreignCall } from "../adapters/foreign.js";
 import { location } from "../expressions/places.js";
-import { eventAt } from "../frame/events.js";
 import { ending, hooked } from "../releases/ending.js";
 import { constantOperand } from "../values/constant.js";
 import type { Frame } from "../frame/frame.js";
@@ -41,7 +39,14 @@ export function writeEnd(
     installation: Installation | null,
 ): boolean {
     if (is<ReleaseStorage>(end)) {
-        if (frame.kept(end.binding)) {
+        if (rowAt(frame.storage, end.binding.position).explicitEnd) {
+            const type = reading.body.binding(end.binding).type;
+            const held = frame.kept(end.binding);
+            const place = held ? frame.home(end.binding) : frame.local(end.binding);
+            const owner = held ? method0(frame.link.tree, place, "take") : movedOut(frame.link, type, place);
+            const action = ending(frame.link, type, owner, frame.loop);
+            frame.statement(move(action));
+        } else if (frame.kept(end.binding)) {
             const home = frame.home(end.binding);
             const drop = method0(frame.link.tree, home, "empty");
             frame.statement(new Evaluate(drop, true));
@@ -52,18 +57,11 @@ export function writeEnd(
         if (!frame.link.layout.releasing.has(end.element)) {
             return false;
         }
-        const source = frame.local(end.source);
-        const bound: borrow<Fault | BoundCheck | null> = eventAt(reading.body, end.bounds).check;
-        if (bound === null || !is<BoundCheck>(bound)) {
-            throw new Error("Missing selected range bound");
+        const removed = frame.removed;
+        if (removed === null || !samePoint(removed.at, end.bounds)) {
+            throw new Error("Missing release at the selected removal");
         }
-        const count = checkedValue(reading, frame, bound.index);
-        const tail = runtimeCall2(frame.link, runtimeDetachafter, source, count);
-        const detached = frame.temporary(tail, false);
-        const type = reading.body.binding(end.source).type;
-        const removed = take(frame.link.tree, detached);
-        const action = ending(frame.link, type, removed, frame.loop);
-        frame.statement(move(action));
+        frame.statement(new Evaluate(removed.action, true));
         return false;
     }
     if (is<EndOffer>(end)) {

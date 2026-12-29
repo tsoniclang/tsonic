@@ -62,7 +62,7 @@ import { runtimeCheckindex, runtimeSplitcheck } from "../../runtime/catalog.js";
 import { Binding } from "../../tree/binding.js";
 import { runtimeCall3 } from "../adapters/apply.js";
 import { checkedValue } from "../cleanup/ends.js";
-import { enterCleanup } from "../cleanup/entries.js";
+import { entryBlock, enterCleanup } from "../cleanup/entries.js";
 import { eventAt, outcomesAt } from "../frame/events.js";
 
 export function depart(
@@ -190,8 +190,19 @@ export function leaving(reading: Reading, frame: mut<Frame>, id: StatementRef, v
                     save(reading, frame, payload, value);
                 } else {
                     const direct = passThrough(reading, frame, transfer.transfer);
-                    const held = direct ? value : frame.temporary(value, !transfer.transfer.pending.mode.owned());
-                    frame.bind(payload, held);
+                    const mode = transfer.transfer.pending.mode;
+                    if (direct) {
+                        frame.bind(payload, value);
+                    } else if (mode.owned()) {
+                        const name = frame.link.tree.bindings.add(new Binding(null));
+                        const form = contentType(frame.link, reading.body.binding(payload).type, mode);
+                        frame.statement(new Variable(name, form, value));
+                        const held = reference(frame.link.tree, name);
+                        frame.bind(payload, held);
+                    } else {
+                        const held = frame.temporary(value, true);
+                        frame.bind(payload, held);
+                    }
                 }
             }
             depart(reading, frame, transfer.transfer, null, null);
@@ -281,13 +292,19 @@ export function callResult(
         frame.statement(new Evaluate(value, true));
         result = null;
     }
+    const replacement = outcomes.replacement;
     if (
         result !== null &&
-        outcomes.completed !== null &&
-        is<Path>(outcomes.completed) &&
-        !passThrough(reading, frame, outcomes.completed.transfer)
+        (replacement !== null ||
+            (outcomes.completed !== null &&
+                is<Path>(outcomes.completed) &&
+                !passThrough(reading, frame, outcomes.completed.transfer)))
     ) {
         result = frame.temporary(result, false);
+    }
+    if (replacement !== null) {
+        entryBlock(reading, frame, replacement, null);
+        frame.removed = null;
     }
     return result === null ? null : exposed(frame.link, result, held);
 }

@@ -28,12 +28,10 @@ export class CaptureConvention implements ImplicitlyCopyable {
 
 export class Environments {
     private readonly facts: borrow<Selection, selection>;
-    private blocks: Uint32Vector;
     private ends: Uint32Vector;
     private plans: List<CaptureConvention>;
     private positions: PairIndex;
     constructor(selection: Selection) {
-        this.blocks = zeros(selection.facts.bodies.count);
         this.ends = zeros(selection.facts.bodies.count);
         this.plans = createList<CaptureConvention>();
         this.positions = new PairIndex();
@@ -60,9 +58,6 @@ export class Environments {
             const slot = body.binding(rowAt(captures, i));
             const type = slot.type;
             const own = slot.mode.owned();
-            if (slot.storage.escapes || slot.storage.sharedCell || own) {
-                this.blocks.replace(key.position, 1);
-            }
             if (own && this.facts.facts.index.release(type)) {
                 this.ends.replace(key.position, 1);
             }
@@ -95,9 +90,6 @@ export class Environments {
     }
     needsEnd(id: ClosureId): boolean {
         return this.ends.at(id.position) !== 0;
-    }
-    block(closure: ClosureId): boolean {
-        return this.blocks.at(closure.position) !== 0;
     }
     functionObject(type: TypeId, outside: Outside): boolean {
         return outside.gives(type) || !this.facts.facts.environmentFree(type);

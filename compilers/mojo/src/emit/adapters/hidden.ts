@@ -111,7 +111,7 @@ export function hidden(step: mut<Step>): IdList<Statement> {
         const target = row.target;
         let inside = new IdList<Statement>();
         if (is<Id<ClosureKey>>(target)) {
-            if (step.link.layout.environments.block(target)) {
+            if (captureCount(step.link, target) !== 0) {
                 environment(step, inside, target);
             }
         } else if (is<Id<DeliveryKey>>(target) && step.link.names.callables.owns(target)) {

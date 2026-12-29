@@ -1,0 +1,155 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import { projectsOf } from "../support/emission.mjs";
+import { runOutput } from "../support/output.mjs";
+
+const mark = `
+import { record as note, notes } from "./boundary";
+class Mark {
+    n: int32;
+    constructor(n: int32) { this.n = n; }
+    @drop end(this: mut<Mark>): void { note(this.n); }
+}
+`;
+
+function check(name, source) {
+    const { files } = projectsOf({ source, boundary: true }).projects[0];
+    assert.equal(runOutput(files, name), "");
+}
+
+test("a move into a wider alternative vacates the original guarded home", () => {
+    check(
+        "widen-move",
+        mark +
+            `
+function choose(transfer: boolean): Mark | null {
+    const b = new Mark(1);
+    if (transfer) return move(b);
+    return null;
+}
+function take(transfer: boolean): void {
+    const result = choose(transfer);
+    if (result !== null) note(2);
+}
+export function main(): void {
+    take(true);
+    take(false);
+    const log = notes();
+    if (log.len() !== 3 || log[0] !== 2 || log[1] !== 1 || log[2] !== 1) throw new Error("guard");
+}
+`,
+    );
+});
+
+test("a switch after narrowing still selects the original arm", () => {
+    check(
+        "narrow-switch",
+        `
+function select(x: int32 | string | null): int32 {
+    if (x === null) return 0;
+    switch (x) {
+        case is<int32>: return 1;
+        case is<string>: return 2;
+    }
+}
+export function main(): void {
+    if (select(null) !== 0 || select(3) !== 1 || select("s") !== 2) throw new Error("wrong arm");
+}
+`,
+    );
+});
+
+test("local cleanup at finalizer completion preserves the pending exit", () => {
+    check(
+        "carry-exit",
+        mark +
+            `
+function choose(early: boolean): int32 {
+    try {
+        try { if (early) return 7; }
+        finally { const local = new Mark(1); }
+        note(2);
+        return 8;
+    } finally { note(3); }
+}
+export function main(): void {
+    if (choose(true) !== 7 || choose(false) !== 8) throw new Error("return");
+    const log = notes();
+    if (log.len() !== 5 || log[0] !== 1 || log[1] !== 3 ||
+        log[2] !== 1 || log[3] !== 2 || log[4] !== 3) throw new Error("selector");
+}
+`,
+    );
+});
+
+test("a failed request cleans its live scope before entering the handler", () => {
+    check(
+        "failed-next",
+        mark +
+            `
+function* values(): Sequence<int32> {
+    yield 1;
+    throw new Error("request");
+}
+export function main(): void {
+    try {
+        const local = new Mark(2);
+        for (const value of values()) note(value);
+        note(4);
+    } catch (e) { if (e.message === "request") note(3); }
+    const log = notes();
+    if (log.len() !== 3 || log[0] !== 1 || log[1] !== 2 || log[2] !== 3) throw new Error("request order");
+}
+`,
+    );
+});
+
+test("an outer end failure bypasses the exited inner catch", () => {
+    check(
+        "end-between",
+        `
+import { record as note, notes, started } from "./boundary";
+function* pending(): Sequence<int32> {
+    try { yield 1; } finally { throw new Error("closed"); }
+}
+function leave(): int32 {
+    try {
+        const child = started(pending());
+        try { return 8; }
+        catch { note(1); return 9; }
+    } finally { note(2); }
+}
+export function main(): void {
+    try { note(leave()); }
+    catch (e) { if (e.message === "closed") note(3); }
+    const log = notes();
+    if (log.len() !== 2 || log[0] !== 2 || log[1] !== 3) throw new Error("catch");
+}
+`,
+    );
+});
+
+test("an early break gives the selected producer end its own failure route", () => {
+    check(
+        "break-next",
+        mark +
+            `
+function* values(): Sequence<int32> {
+    try { yield 1; } finally { note(2); throw new Error("close"); }
+}
+export function main(): void {
+    try {
+        const local = new Mark(3);
+        for (const value of values()) {
+            note(value);
+            if (value === 1) break;
+        }
+        note(5);
+    } catch (e) { if (e.message === "close") note(4); }
+    const log = notes();
+    if (log.len() !== 4 || log[0] !== 1 || log[1] !== 2 ||
+        log[2] !== 3 || log[3] !== 4) throw new Error("break order");
+}
+`,
+    );
+});

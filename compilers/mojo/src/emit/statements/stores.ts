@@ -1,17 +1,18 @@
+import { Store, type Update } from "@core/bodies/statements";
+import { type Use, type Location, Deref } from "@program/targets/control/events";
+import { method1, type ExpressionId } from "../frame/expression.js";
 import { type ImplicitlyCopyable, type uint32, is, type borrow, Error, type mut } from "@platform/core";
 import { runtimeFillplace } from "../../runtime/catalog.js";
 import { runtimeCall2 } from "../adapters/apply.js";
 import { followed, movedOut } from "../slots/moved.js";
-import { BindingRef, type Point } from "@core/bodies/structure";
+import { BindingRef } from "@core/bodies/structure";
 import { rowAt, rowCount } from "@platform/list";
-import { Deref } from "@program/targets/control/events";
 import { Evaluate, Assign } from "../../tree/statement.js";
 import type { Reading } from "../frame/source.js";
 import { entryBlock } from "../cleanup/entries.js";
 import { eventAt, outcomesAt } from "../frame/events.js";
 import { complete } from "./exits.js";
 import type { Frame } from "../frame/frame.js";
-import type { ExpressionId } from "../frame/expression.js";
 import type { InstallValue } from "@program/targets/control/cleanup";
 
 export class Installation implements ImplicitlyCopyable {
@@ -30,10 +31,11 @@ export class Installation implements ImplicitlyCopyable {
 export function replace(
     reading: Reading,
     frame: mut<Frame>,
-    at: Point,
+    node: Store<Use> | Update<Use>,
     place: ExpressionId,
     value: ExpressionId,
 ): boolean {
+    const at = is<Store<Use>>(node) ? node.replace : node.replace;
     const event = eventAt(reading.body, at);
     const entry = outcomesAt(event, frame.contextAt(event)).replacement;
     if (entry !== null) {
@@ -64,6 +66,21 @@ export function replace(
         const installation = new Installation(place, given, pointer, false);
         entryBlock(reading, frame, entry, installation);
         return true;
+    }
+    if (is<Store<Use>>(node) && node.previous === null && node.condition === null && node.place.save === null) {
+        const direct: borrow<Location | null> = node.place.place;
+        if (direct !== null && rowCount(direct.path) === 0) {
+            const root = direct.root;
+            if (is<BindingRef>(root) && frame.kept(root)) {
+                const binding = reading.body.binding(root);
+                if (binding.mode.owned() && !binding.storage.sharedCell) {
+                    const home = frame.home(root);
+                    const fill = method1(frame.link.tree, home, "fill", value);
+                    frame.statement(new Evaluate(fill, true));
+                    return false;
+                }
+            }
+        }
     }
     frame.statement(new Assign(place, value));
     return false;

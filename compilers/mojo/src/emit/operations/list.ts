@@ -1,4 +1,7 @@
-import { eventAt } from "../frame/events.js";
+import { member, binary, type ExpressionId, integer, invoke, method0, reference } from "../frame/expression.js";
+import { released } from "../releases/ending.js";
+import { RemovedRange, type Frame } from "../frame/frame.js";
+import { outcomesAt, eventAt } from "../frame/events.js";
 import type { SourceSite } from "@program/rows/program";
 import { type borrow, Error, is, type mut, type uint32 } from "@platform/core";
 import type { Call } from "@core/bodies/expressions";
@@ -48,9 +51,6 @@ import { operatorLess, operatorNotEqual } from "../../tree/operator.js";
 import { Evaluate, type Statement, While } from "../../tree/statement.js";
 import { runtimeCall, runtimeCall2, runtimeCall3, runtimeCalls } from "../adapters/apply.js";
 import { maybeValue } from "../values/arm.js";
-import { released } from "../releases/ending.js";
-import { binary, type ExpressionId, integer, invoke, method0, reference } from "../frame/expression.js";
-import type { Frame } from "../frame/frame.js";
 import { callerExecutor } from "../adapters/driver.js";
 import { counted, plainInvoke, viewed } from "../adapters/view.js";
 import { devicePart } from "../adapters/slice.js";
@@ -160,23 +160,34 @@ function nextElement(frame: mut<Frame>, action: Resize, fill: ExpressionId): Exp
     if (clone === null) {
         return runtimeCall(frame.link, runtimeDuplicate, fill);
     }
-    const binding = frame.link.instance(clone);
-    const callee = reference(frame.link.tree, binding);
     let inputs = new IdList<Expression>();
     const body = frame.link.layout.bodies.instance(clone);
     const loop = callerExecutor(frame.link.layout.selected.facts.needsExecutor(body), frame.loop);
     if (loop !== null) {
         inputs.append(loop);
     }
+    const method = frame.link.names.methods.name(clone);
+    if (method !== null) {
+        const selected = member(frame.link.tree, fill, method);
+        return invoke(frame.link.tree, selected, inputs);
+    }
+    const binding = frame.link.instance(clone);
+    const callee = reference(frame.link.tree, binding);
     inputs.append(fill);
     return invoke(frame.link.tree, callee, inputs);
 }
 
-function endDetached(frame: mut<Frame>, type: TypeId, rest: ExpressionId): ExpressionId {
-    if (frame.link.layout.releasing.has(type)) {
-        return released(frame.link, type, rest, frame.loop);
+function removeContents(frame: mut<Frame>, call: Call<Use, Invocation>, rest: ExpressionId): ExpressionId | null {
+    const event = eventAt(frame.body, call.invoke);
+    const key = outcomesAt(event, frame.contextAt(event)).replacement;
+    const type = inputType(frame, call, 0);
+    const element = frame.link.program.types.argument(type, 0);
+    if (key === null || !frame.link.layout.releasing.has(element)) {
+        return runtimeCall(frame.link, runtimeEnddetached, rest);
     }
-    return runtimeCall(frame.link, runtimeEnddetached, rest);
+    const action = released(frame.link, type, rest, frame.loop);
+    frame.removed = new RemovedRange(call.invoke, action);
+    return null;
 }
 
 // All inputs have been evaluated. Reads of the fill borrow the same stable
@@ -186,7 +197,7 @@ function changeLength(
     call: Call<Use, Invocation>,
     values: IdList<Expression>,
     action: Resize,
-): ExpressionId {
+): ExpressionId | null {
     const type = inputType(frame, call, 0);
     const element = frame.link.program.types.argument(type, 0);
     const plain = !frame.link.layout.releasing.has(element);
@@ -206,7 +217,7 @@ function changeLength(
     const block = frame.link.tree.block(body);
     frame.statement(new While(grow, block));
     const rest = runtimeCall2(frame.link, runtimeDetachafter, list, desired);
-    return endDetached(frame, type, rest);
+    return removeContents(frame, call, rest);
 }
 
 export function machineList(
@@ -241,7 +252,7 @@ export function machineList(
             return method0(frame.link.tree, list, "clear");
         }
         const old = runtimeCall(frame.link, runtimeDrainlist, list);
-        return endDetached(frame, type, old);
+        return removeContents(frame, call, old);
     }
     if (action.same(listReserve)) {
         const origin = eventAt(frame.body, call.invoke).site;

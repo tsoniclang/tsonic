@@ -54,6 +54,7 @@ export class Frame {
     context: ActiveRow | null;
     route: FinalRoute | null;
     nativeRoutes: List<FinalRoute>;
+    removed: RemovedRange | null;
     contextAt(event: Event): uint32 {
         const active = this.context;
         if (active === null) {
@@ -64,6 +65,14 @@ export class Frame {
         }
         const origin = eventAt(this.body, active.point);
         return event.index(origin.at(active.index).context);
+    }
+    trailingIf(): boolean {
+        const size = this.statements.count();
+        if (size === 0) {
+            return false;
+        }
+        const last = this.link.tree.statementAt(this.statements.at(size - 1));
+        return is<If>(last) && last.no === null;
     }
     mark(): uint32 {
         return this.destinations.count();
@@ -173,6 +182,7 @@ export class Frame {
         this.context = null;
         this.route = null;
         this.nativeRoutes = createList<FinalRoute>();
+        this.removed = null;
         this.names = zeros(rowCount(body.bindings));
         this.aliases = zeros(rowCount(body.bindings));
         this.aliasesUsed = zeros(rowCount(body.bindings));
@@ -402,4 +412,13 @@ export function concreteField(link: mut<Link>, type: Id<Type>, place: Expression
     argumentsList.append(place);
     const argumentsRun = link.tree.expressions.run(argumentsList);
     return link.tree.addExpression(new Invoke(callee, argumentsRun, true));
+}
+
+export class RemovedRange implements ImplicitlyCopyable {
+    readonly at: Point;
+    readonly action: ExpressionId;
+    constructor(at: Point, action: ExpressionId) {
+        this.at = at;
+        this.action = action;
+    }
 }

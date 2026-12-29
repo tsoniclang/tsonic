@@ -901,3 +901,34 @@ export function main(): void {
     const { files } = projectsOf({ source, boundary: true }).projects[0];
     assert.equal(runOutput(files, "coalescing-mark"), "");
 });
+
+test("clear follows the replacement failure after publishing an empty list", () => {
+    const source = `
+import { record, notes, started } from "./boundary";
+function* child(): Sequence<int32> {
+    try { yield 1; } finally { throw new Error("child"); }
+}
+class Item {
+    n: int32;
+    constructor(n: int32) { this.n = n; }
+    @drop end(this: mut<Item>): void {
+        record(this.n);
+        if (this.n === 2) { const items = started(child()); }
+    }
+}
+function clear(us: mut<Item[]>): void {
+    const live = new Item(3);
+    us.clear();
+    record(4);
+}
+export function main(): void {
+    let xs: Item[] = [new Item(1), new Item(2)];
+    try { clear(xs); } catch (e) { if (e.message === "child") record(5); }
+    const log = notes();
+    if (xs.len() !== 0 || log.len() !== 4 || log[0] !== 2 || log[1] !== 1 ||
+        log[2] !== 3 || log[3] !== 5) throw new Error("wrong cleanup");
+}
+`;
+    const { files } = projectsOf({ source, boundary: true }).projects[0];
+    assert.equal(runOutput(files, "clear-failure"), "");
+});

@@ -1,9 +1,13 @@
+import { type borrow, is, type uint32, Error, type mut } from "@platform/core";
+import { BindingRef } from "@core/bodies/structure";
+import { Read, type ExpressionKind, type Cast, type TypeTest } from "@core/bodies/expressions";
+import type { Suspension, Use } from "@program/targets/control/events";
+import type { Invocation } from "@program/targets/control/bodies";
 import { heldRead, holding, type Frame } from "../frame/frame.js";
 import { followed } from "../slots/moved.js";
 import type { Reading } from "../frame/source.js";
 import { fieldChoice, insertField, readFields, itemName } from "./fields.js";
 import { rowAt, rowCount } from "@platform/list";
-import { type uint32, Error, type mut } from "@platform/core";
 import { kindUnion } from "@types/domains/domains";
 import { absence, armTag, onlyArm, tagged } from "../../layout/union.js";
 import { loanForm, type LoanForm, loanMaybe, loanUnion, loanValue, loanWide } from "../../layout/loan.js";
@@ -36,12 +40,22 @@ import {
 import type { Link } from "../frame/link.js";
 import { nativeChoice, recordChoice, testChoice } from "./choice.js";
 import { loanType, valueType } from "../types/typing.js";
-import type { Cast, TypeTest } from "@core/bodies/expressions";
-import type { Use } from "@program/targets/control/events";
 import type { TypeId } from "@types/rows/type-rows";
 
 export function test(reading: Reading, frame: mut<Frame>, node: TypeTest<Use>, value: ExpressionId): ExpressionId {
-    const type = reading.body.expression(node.value.expression).type;
+    const subject = reading.body.expression(node.value.expression);
+    const kind: borrow<ExpressionKind<Use, Invocation, Suspension>> = subject.kind;
+    let type = subject.type;
+    let borrowed = false;
+    let root: BindingRef | null = node.value.save;
+    if (root === null && is<Read>(kind) && is<BindingRef>(kind.root)) {
+        root = kind.root;
+    }
+    if (root !== null) {
+        const binding = reading.body.binding(root);
+        type = binding.type;
+        borrowed = !binding.mode.owned() && !binding.mode.mutable();
+    }
     const count = rowCount(node.types);
     if (!reading.program.types.kind(type).same(kindUnion) || count === 0) {
         frame.statement(new Evaluate(value, false));
@@ -72,7 +86,7 @@ export function test(reading: Reading, frame: mut<Frame>, node: TypeTest<Use>, v
         const none = frame.link.tree.addExpression(absent);
         return binary(frame.link.tree, empty ? operatorIs : operatorIsNot, value, none);
     }
-    const variant = nativeChoice(frame.link, type) || recordChoice(frame.link, type);
+    const variant = nativeChoice(frame.link, type) || (!borrowed && recordChoice(frame.link, type));
     let tag = variant ? value : member(frame.link.tree, value, "tag");
     if (count > 1) {
         tag = frame.temporary(tag, false);
@@ -97,15 +111,6 @@ export function widen(
         return value;
     }
     if (frame.link.program.types.kind(result).same(kindUnion)) {
-        if (
-            !node.value.mode.owned() &&
-            node.value.place !== null &&
-            !fieldChoice(frame.link, from) &&
-            !loanForm(reading.program, from, false).whole
-        ) {
-            const held = holding(frame.link, value, heldRead);
-            return widenLoan(frame.link, from, result, held);
-        }
         return unionInput(frame, from, result, node.value.mode.owned(), value);
     }
     if (frame.link.program.types.kind(from).same(kindUnion)) {
@@ -223,8 +228,7 @@ export function unionInput(
     }
     let arm = value;
     if (!loanForm(frame.link.program, source, false).whole) {
-        const place = followed(frame.link.tree, value) ? value : frame.temporary(value, false);
-        arm = holding(frame.link, place, heldRead);
+        arm = holding(frame.link, value, heldRead);
     }
     return widenLoan(frame.link, source, target, arm);
 }

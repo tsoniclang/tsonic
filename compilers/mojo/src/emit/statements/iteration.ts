@@ -2,7 +2,7 @@ import type { Point, BindingRef } from "@core/bodies/structure";
 import { Producer, Scalars, type Protocol, Cursor, Elements, type Traversal } from "@core/bodies/statements";
 import { Error, type borrow, is, type mut } from "@platform/core";
 import { rowAt } from "@platform/list";
-import { activeCase, awaitItem, freshPrefix, atEntry, awaitTask } from "../suspension/resume.js";
+import { activeCase, awaitItem, freshPrefix, awaitTask } from "../suspension/resume.js";
 import { kindList, kindSlice } from "@types/domains/domains";
 import { heldAs, exposed, type Frame } from "../frame/frame.js";
 import { intrinsicUInt32, intrinsicOptional, intrinsicInt, intrinsicLen } from "../../tree/intrinsic.js";
@@ -38,7 +38,6 @@ import {
 import { applied, runtimeCall, runtimeCall2 } from "../adapters/apply.js";
 import { plainInvoke, counted } from "../adapters/view.js";
 import { frameArgument, valueType } from "../types/typing.js";
-import { releaseProducer } from "../releases/ending.js";
 import { onFailure, passThrough, complete, follow } from "./exits.js";
 import type { Reading } from "../frame/source.js";
 import { Subscript } from "../../tree/expression.js";
@@ -254,7 +253,6 @@ function producer(
         freshPrefix(frame);
     }
     frame.begin();
-    frame.begin();
     const sequence = method0(frame.link.tree, home, "take");
     let next = sequence;
     if (waiting !== null) {
@@ -282,34 +280,6 @@ function producer(
     complete(reading, frame, loop.onContinue);
     const body = frame.end();
     frame.statement(new While(null, body));
-    const code = frame.end();
-    frame.begin();
-    const there = method0(frame.link.tree, home, "there");
-    frame.begin();
-    const held = method0(frame.link.tree, home, "take");
-    const release = releaseProducer(frame.link, type, held, frame.loop);
-    frame.statement(new Evaluate(release, true));
-    const end = frame.end();
-    frame.statement(new If(there, end, null));
-    let cleanup = frame.end();
-    if (reading.body.canSuspend) {
-        const exiting = atEntry(frame);
-        frame.begin();
-        frame.statement(new If(exiting, cleanup, null));
-        cleanup = frame.end();
-    }
-    if (!reading.body.signature.fails && !reading.body.canSuspend) {
-        frame.begin();
-        const binding = frame.link.runtime(runtimeUnreached);
-        const unreachable = reference(frame.link.tree, binding);
-        const fault = invoke0(frame.link.tree, unreachable);
-        frame.statement(new Evaluate(fault, true));
-        const failed = frame.end();
-        frame.begin();
-        frame.statement(new Protect(cleanup, new Handler(null, failed), null));
-        cleanup = frame.end();
-    }
-    frame.statement(new Protect(code, null, cleanup));
 }
 
 function answer(reading: Reading, frame: mut<Frame>, point: Point, advance: ExpressionId): ExpressionId {

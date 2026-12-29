@@ -1,3 +1,4 @@
+import { kindUnion, kindString, floating, kindArray, kindList, kindVoid } from "@types/domains/domains";
 import { savedOperand, reserveBackings, readCarrier, observe, save, projectField } from "./places.js";
 import { tagged, absence, onlyArm } from "../../layout/union.js";
 import { operatorNotEqual, operatorNot, operatorIsNot } from "../../tree/operator.js";
@@ -18,7 +19,6 @@ import { followed, movedOut } from "../slots/moved.js";
 import { Error, type borrow, is, move, type uint32, type mut } from "@platform/core";
 import { constantLoan, kept, inMemory, textPlace, constantOperand } from "../values/constant.js";
 import { homeKept, homeStatic } from "../../layout/constant.js";
-import { kindString, floating, kindArray, kindList, kindVoid } from "@types/domains/domains";
 import { loanForm } from "../../layout/loan.js";
 import { fieldChoice, fieldValue } from "../values/fields.js";
 import type { TypeId } from "@types/rows/type-rows";
@@ -122,7 +122,14 @@ export function writeUse(reading: Reading, frame: mut<Frame>, use: Use): Express
     const saved = use.save;
     let result = observed;
     if (saved !== null) {
-        result = savedOperand(reading, frame, use, saved, observed);
+        const storage = reading.body.binding(saved);
+        const received =
+            storage.mode.owned() &&
+            !node.type.same(storage.type) &&
+            reading.program.types.kind(storage.type).same(kindUnion)
+                ? unionInput(frame, node.type, storage.type, true, observed)
+                : observed;
+        result = savedOperand(reading, frame, use, saved, received);
         if (is<Call<Use, Invocation>>(kind)) {
             complete(reading, frame, kind.invoke);
         }
@@ -700,9 +707,17 @@ function writeCall(
         if (is<CallSignature>(signature)) {
             const offset = signature.receiver && receiver !== null ? i + 1 : i;
             const formal = reading.program.input(reading.program.at(signature.inputs, offset));
-            const actual = reading.body.expression(input.expression).type;
+            const saved = input.save;
+            const savedSum =
+                saved !== null &&
+                reading.body.binding(saved).mode.owned() &&
+                reading.program.types.kind(reading.body.binding(saved).type).same(kindUnion);
+            const actual =
+                saved !== null && savedSum
+                    ? reading.body.binding(saved).type
+                    : reading.body.expression(input.expression).type;
             const loan = !formal.content.owned() && !formal.content.mutable();
-            const owner = input.place !== null && !readCarrier(reading, input);
+            const owner = savedSum || (input.place !== null && !readCarrier(reading, input));
             const operand =
                 loan && owner && fieldChoice(frame.link, actual) ? method0(frame.link.tree, value, "lent") : value;
             args.append(unionInput(frame, actual, formal.type, formal.content.owned(), operand));
