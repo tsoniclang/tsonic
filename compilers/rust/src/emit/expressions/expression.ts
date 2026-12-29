@@ -6,7 +6,7 @@ import { Host } from "@program/targets/control/bodies";
 import type { Departure } from "@program/targets/control/events";
 import type { Source } from "../frame/source.js";
 import type { borrow } from "@platform/core";
-import { kindVoid } from "@types/domains/domains";
+import { kindVoid, kindNever, floating, numeric } from "@types/domains/domains";
 import type { ExpressionKind } from "@core/bodies/expressions";
 import type { Element as SharedElement } from "@core/bodies/expressions";
 import type { Facts } from "@program/targets/selection/facts";
@@ -37,6 +37,7 @@ import { Path, Raise, Lend, Immediate, CopyValue } from "@program/targets/contro
 import { Task, SequenceBody, AsyncSequence, ConstructorBody } from "@program/targets/control/bodies";
 import { kindArray, kindList, kindUnion } from "@types/domains/domains";
 import {
+    Builtin,
     Binary,
     Negated,
     Truth,
@@ -80,7 +81,7 @@ import { bound as checkBound } from "../operations/list.js";
 import { awaitValue } from "../suspension/resume.js";
 import { rawCall, taskBody } from "./calls.js";
 import { installField, installGroup, appendRange, completeReceiver } from "./construction.js";
-import { save, observe } from "./places.js";
+import { save, observe, projectionPlace } from "./places.js";
 
 import {
     Literal,
@@ -125,7 +126,12 @@ export function writeUse(frame: mut<Frame>, page: Source, use: Use): ExpressionI
     const temporary = use.save;
     // A deferred loan selects its place here. Its saved selectors have
     // already run. Acquiring the address waits until the call handoff.
-    if (temporary !== null && is<Lend>(use.access) && !is<Immediate>(use.activation) && use.place !== null) {
+    if (
+        temporary !== null &&
+        is<Lend>(use.access) &&
+        !is<Immediate>(use.activation) &&
+        projectionPlace(page, use) !== null
+    ) {
         const home = frame.name(temporary);
         frame.tree.substitute(home, value);
         if (use.observe.phase !== use.handoff.phase) {
@@ -350,8 +356,8 @@ function writeConditional(
     node: Conditional<Use>,
 ): ExpressionId | null {
     const test = operand(frame, page, node.test);
-    const yes = arm(frame, page, node.yes);
-    const no = arm(frame, page, node.no);
+    const yes = arm(frame, page, id, node.yes);
+    const no = arm(frame, page, id, node.no);
     return frame.expression(new IfValue(test, yes, no));
 }
 
@@ -363,13 +369,13 @@ function writeShortCircuit(
 ): ExpressionId | null {
     const test = operand(frame, page, node.left);
     const decisive = frame.expression(new Truth(node.decisive));
-    const right = arm(frame, page, node.right);
+    const right = arm(frame, page, id, node.right);
     return frame.expression(new IfValue(test, node.decisive ? decisive : right, node.decisive ? right : decisive));
 }
 
 function writeCoalesce(frame: mut<Frame>, page: Source, id: ExpressionRef, node: Coalesce<Use>): ExpressionId | null {
     const test = operand(frame, page, node.left);
-    const fallback = arm(frame, page, node.fallback);
+    const fallback = arm(frame, page, id, node.fallback);
     return frame.expression(new IfValue(test, null, fallback));
 }
 
@@ -415,9 +421,17 @@ function writeInterpolate(
     let parts = new IdList<TemplatePart>();
     for (let i: uint32 = 0; i < rowCount(node.parts); i += 1) {
         const child = rowAt(node.parts, i);
-        const value = operand(frame, page, child);
+        let value = operand(frame, page, child);
         const type = page.body.expression(child.expression).type;
-        const maximum = bound(page.program.types.kind(type));
+        const kind = page.program.types.kind(type);
+        const domain = numeric(kind);
+        if (domain !== null && floating(domain)) {
+            let inputs = new IdList<Expression>();
+            inputs.append(value);
+            const args = frame.tree.expressions.run(inputs);
+            value = frame.expression(new Builtin("tsonic_runtime::number_text::show", args, false));
+        }
+        const maximum = bound(kind);
         parts.append(frame.tree.templateParts.add(new TemplatePart(value, maximum)));
     }
     const template = new Template(frame.tree.templateParts.run(parts));
@@ -501,9 +515,14 @@ function writeWait(
     return awaitValue(frame, page, node.waiting, task, direct);
 }
 
-function arm(frame: mut<Frame>, page: Source, use: Use): ExpressionId {
+function arm(frame: mut<Frame>, page: Source, parent: ExpressionRef, use: Use): ExpressionId {
     frame.begin();
-    const value = operand(frame, page, use);
+    const child = operand(frame, page, use);
+    const source = page.body.expression(use.expression);
+    const value =
+        !source.reachable || page.program.types.kind(source.type).same(kindNever)
+            ? child
+            : deliverUnion(frame, page, use, child, page.body.expression(parent).type);
     const block = frame.end();
     if (block.count === 0) {
         return value;

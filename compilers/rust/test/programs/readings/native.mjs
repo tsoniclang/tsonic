@@ -56,6 +56,7 @@ const suspended = `use std::future::Future;
 const alternatives = new Map([
     ["read", "assert_eq!(main::readOrZero().unwrap(), 7);"],
     ["caught", "assert_eq!(main::readOrZero().unwrap(), 0);"],
+    ["turn", clients[13]],
     ["closed", suspended + "close.unwrap();"],
     ["closeFails", suspended + 'assert!(close.unwrap_err().message() == tsonic_runtime::Text::literal("close"));'],
 ]);
@@ -90,6 +91,16 @@ export function runReadings(outputs, supplements) {
             if (file.path === "lib.rs") {
                 if (project.files.some(part => part.text.includes("crate::provider::"))) {
                     extra += "\n#[path = " + JSON.stringify(provider) + "] pub mod provider;\n";
+                }
+                if (project.files.some(part => part.text.includes("crate::paused::later"))) {
+                    // Admission and wait can both poll before f yields to its caller.
+                    extra += `
+pub mod paused {
+    pub async fn later() -> Result<(), tsonic_runtime::Failure> {
+        std::future::pending().await
+    }
+}
+`;
                 }
                 if (client.includes("case_driver::")) {
                     extra += frameModule;

@@ -4,7 +4,7 @@ import { proceed, continues } from "../statements/exits.js";
 import type { ExpressionKind } from "@core/bodies/expressions";
 import type { Invocation } from "@program/targets/control/bodies";
 import { pointer } from "../../layout/loan.js";
-import { Address } from "../../tree/expression.js";
+import { Address, Filled, Vector } from "../../tree/expression.js";
 import { bound } from "../operations/list.js";
 import { deliverUnion } from "../values/union.js";
 import type { ClosureKey } from "@core/storage/key";
@@ -224,7 +224,16 @@ function writeDeclare(frame: mut<Frame>, page: Source, id: StatementRef, node: D
             frame.statement(new Assign(name, value));
         }
     } else if (value !== null) {
-        frame.statement(new Hold(name, value));
+        const source = frame.tree.expressions.at(value);
+        const empty = is<Vector>(source) && source.elements.count === 0;
+        const absent = is<Filled>(source) && is<Optional>(frame.tree.expressions.at(source.value));
+        if (empty || absent) {
+            const parameter = new Parameter(name, frame.type(page, node.binding));
+            frame.statement(new Local(parameter));
+            frame.statement(new Assign(name, value));
+        } else {
+            frame.statement(new Hold(name, value));
+        }
     } else {
         const parameter = new Parameter(name, frame.type(page, node.binding));
         frame.statement(new Local(parameter));

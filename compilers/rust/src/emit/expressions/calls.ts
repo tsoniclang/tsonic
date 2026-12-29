@@ -141,6 +141,9 @@ export function invoke(
     if (is<MachineTarget>(destination)) {
         return machineCall(frame, page, destination, call, values);
     }
+    if (invocation.retainsTask) {
+        frame.tree.usage.invoke("crate::tsonic_driver::retain");
+    }
     const callee: borrow<Use | null> = call.callee;
     if (is<Callable>(destination) && callee !== null) {
         const read: borrow<ExpressionKind<Use, Invocation, Suspension>> = page.body.expression(callee.expression).kind;
@@ -180,7 +183,9 @@ export function invoke(
         }
         const type = page.body.expression(callee.expression).type;
         const form = page.layout.arrow(page.program, type);
-        frame.tree.usage.invoke(arrowPath(type));
+        if (!form.pointer) {
+            frame.tree.usage.invoke(arrowPath(type));
+        }
         let indirect = new Indirect(target, args, form.plain ? null : fails);
         indirect.form = form;
         result = frame.expression(indirect);

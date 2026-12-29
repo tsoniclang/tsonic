@@ -471,6 +471,10 @@ function selection(out: mut<Writer>, tree: Tree, row: Matches | Extract): void {
     if (is<Matches>(row)) {
         const tags = row.tags;
         if (is<boolean>(tags)) {
+            const operand = tree.expressions.at(row.value);
+            if (is<Optional>(operand) && operand.value === null) {
+                return out.text(tags ? "true" : "false");
+            }
             out.text("{ let _ = &");
             plain(out, tree, row.value, true);
             out.text(tags ? "; true }" : "; false }");

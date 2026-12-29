@@ -107,10 +107,25 @@ export function selectPlace(
     return result;
 }
 
+export function projectionPlace(page: Source, use: Use): borrow<Location | null, use> {
+    if (use.place !== null || !is<Lend>(use.access) || rowCount(use.support) !== 1) {
+        return use.place;
+    }
+    const kind: borrow<ExpressionKind<Use, Invocation, Suspension>> = page.body.expression(use.expression).kind;
+    if (!is<Projection<Use>>(kind)) {
+        return use.place;
+    }
+    const right = rowAt(use.support, 0);
+    if (rowCount(right.part) !== 0 || !right.reborrow || (use.mode.mutable() && !right.rights.mutable())) {
+        return use.place;
+    }
+    return right.backing;
+}
+
 export function observe(frame: mut<Frame>, page: Source, use: Use, value: ExpressionId): ExpressionId {
     const observation = eventAt(page.body, use.observe);
     proceed(frame, page, observation.point);
-    const place: borrow<Location | null> = use.place;
+    const place: borrow<Location | null> = projectionPlace(page, use);
     const expression = page.body.expression(use.expression);
     const kind: borrow<ExpressionKind<Use, Invocation, Suspension>> = expression.kind;
     let selectedPlace = value;

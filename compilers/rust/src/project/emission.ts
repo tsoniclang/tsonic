@@ -131,6 +131,10 @@ export function emitSelected(program: Program, options: RustOptions, output: mut
     if (structs.exposed !== 0 || structs.sequences.count() !== 0) {
         manifest.types = exposeTypes(root, program, structs, layout, layout.selection.facts.names);
     }
+    const issue = entriesOf(root, program, layout, manifest, aliases);
+    if (issue !== null) {
+        return refused(issue);
+    }
     types.usage.include(root.usage);
     const arrows = emitArrows(types, program, layout, structs);
     if (arrows !== null) {
@@ -138,10 +142,6 @@ export function emitSelected(program: Program, options: RustOptions, output: mut
     }
     if (types.items.count() !== 0) {
         addTypes(root, types, manifest, files);
-    }
-    const issue = entriesOf(root, program, layout, manifest, aliases);
-    if (issue !== null) {
-        return refused(issue);
     }
     const start = program.main === null ? "lib.rs" : "main.rs";
     appendRow(manifest.files, start);

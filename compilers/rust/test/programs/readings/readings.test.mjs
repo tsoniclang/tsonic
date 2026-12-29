@@ -9,6 +9,7 @@ test("the fourteen Rust readings fit the reviewed source spans and run", () => {
     runReadings(outputs, [
         compileReading(13, "read"),
         compileReading(13, "caught"),
+        compileReading(14, "turn"),
         compileReading(14, "closed"),
         compileReading(14, "closeFails"),
     ]);
