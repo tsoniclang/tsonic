@@ -9,6 +9,7 @@ import type { Verified } from "../../../core/bodies/verified.js";
 import type { borrow, ImplicitlyCopyable, mut, owned, uint32 } from "../../../platform/core.js";
 import type { List } from "../../../platform/list.js";
 import type { Outline } from "../../rows/outline.js";
+import type { Flags } from "./flags.js";
 import type { Actions } from "./exits.js";
 
 /** [lld] Index lexical exits once per body by their verified scope. */
@@ -116,6 +117,8 @@ export function roundEntry(loop: Loop<Child>): Point {
  * independent incoming signal remains a conflict.
  */
 export class Landings {
+    /** [lld] One ordered map of retained guard writes for path comparison and projection. */
+    readonly flags: Flags;
     readonly conflict: Point | null;
     constructor(code: Verified, points: List<Point | null>, actions: Actions, failed: owned<Uint32Vector>) {
         design();
@@ -146,7 +149,7 @@ export class Landings {
 }
 
 /** [lld]
- * Share a local sequence completion or traversal exhaustion across waits
+ * Share any local completion or traversal exhaustion across waits
  * only with equal effects and the same destination. A traversal exhausts
  * by leaving its loop. Neither transfer may change a pending context.
  */

@@ -37,7 +37,8 @@ import type { CleanupPlan } from "./projection.js";
  * context installs that store on success and on any failed end. A move of
  * the owner or a part, or uncertain occupancy, breaks the proof.
  *
- * Bind each checked start's guard writes once to its unique first entry,
+ * Use the same guard groups as transfer comparison. Bind each checked
+ * start's guard writes once to its unique first entry,
  * including starts without scope crossings, replacements and failed ends.
  * Share equivalent tails without moving the writes into a common suffix.
  * A continued start reaches its own first entry only after preceding

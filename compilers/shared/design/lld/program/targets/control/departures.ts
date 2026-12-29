@@ -38,7 +38,8 @@ import type { Observations } from "./observations.js";
  * on all work and destinations. Keep the failure site, checked fault
  * and operand cleanup. An inner catch and operands of explicit overrides
  * keep their waiting contexts.
- * Share a local completion or traversal exhaustion only for equal work, changes,
+ * Share local completion at any expression or statement and traversal
+ * exhaustion only for equal work, changes,
  * crossed scopes and destinations. The surrounding waits are unchanged.
  * Keep distinct resumptions at the boundary of a completing finalizer.
  * Set Event.resumesWaiting only on its reachable fallthrough when each
@@ -54,8 +55,6 @@ export class Departures {
     readonly view: borrow<Observations, view>;
     /** [lld] Account for every candidate storage release and the selected effects of each duty. */
     readonly actions: Actions;
-    /** [lld] Preserve the verifier's ordering of changes, including guarded writes before presence changes. */
-    readonly flags: Flags;
 
     /** [lld] A reached operation has a Suspend start with a Possible answer. Independent of ReadyTasks.completes. */
     readonly canSuspend: boolean;
@@ -65,6 +64,11 @@ export class Departures {
 
     /** [lld] Join the selected local effect and immediate-delivery proofs with the verified starts. */
     constructor(view: Observations, ready: ReadyTasks) {
+        design();
+    }
+
+    /** [lld] Give the binder the same ordered guard writes used to compare transfers. */
+    flags(): borrow<Flags, this> {
         design();
     }
 
