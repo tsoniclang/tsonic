@@ -15,7 +15,6 @@ import {
     Conditional,
     Construct,
     Element,
-    Fill,
     FunctionValue,
     Initializer,
     Interpolate,
@@ -28,7 +27,14 @@ import {
     TypeTest,
     Wait,
 } from "./expressions.js";
-import { type Child, type ExpressionRow, OpenScalar, type Pause, type StatementRow } from "./links.js";
+import {
+    type Child,
+    type ExpressionRow,
+    type OpenQuotation,
+    OpenScalar,
+    type Pause,
+    type StatementRow,
+} from "./links.js";
 import {
     type StatementKind,
     type Protocol,
@@ -79,7 +85,7 @@ function construction(out: mut<List<Child>>, value: Construct<Child>): void {
 
 export function expressionInputs(row: ExpressionRow): List<Child> {
     let out = createList<Child>();
-    const kind: borrow<ExpressionKind<Child, Target, Pause> | OpenScalar> = row.kind;
+    const kind: borrow<ExpressionKind<Child, Target, Pause> | OpenScalar | OpenQuotation> = row.kind;
     if (is<Projection<Child>>(kind)) {
         appendRow(out, kind.base);
         const part: borrow<Field | SharedField | ArmValue | Element<Child> | ThroughLoan> = kind.part;
@@ -116,9 +122,6 @@ export function expressionInputs(row: ExpressionRow): List<Child> {
         appendRow(out, kind.fallback);
     } else if (is<Construct<Child>>(kind)) {
         construction(out, kind);
-    } else if (is<Fill<Child>>(kind)) {
-        appendRow(out, kind.count);
-        appendRow(out, kind.value);
     } else if (is<Interpolate<Child>>(kind)) {
         group(out, kind.parts);
     } else if (is<FunctionValue<Child>>(kind)) {

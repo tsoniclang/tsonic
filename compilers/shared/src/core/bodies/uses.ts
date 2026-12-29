@@ -53,7 +53,7 @@ import type { Constant } from "../storage/constant.js";
 import { Fillers } from "./fillers.js";
 import { expressionInputs, statementInputs } from "./children.js";
 import { Call as InvokeValue, type ExpressionKind, Literal, Read } from "./expressions.js";
-import type { Child, OpenScalar, Pause, Site, Structure } from "./links.js";
+import type { Child, OpenQuotation, OpenScalar, Pause, Site, Structure } from "./links.js";
 import {
     BindingRef,
     ExpressionRef,
@@ -477,7 +477,7 @@ class PhaseIndex {
         for (let i: uint32 = 0; i < rowCount(tree.expressions); i += 1) {
             const row = rowAt(tree.expressions, i);
             const node = new ExpressionRef(tree.owner, i);
-            const kind: borrow<ExpressionKind<Child, Target, Pause> | OpenScalar> = row.kind;
+            const kind: borrow<ExpressionKind<Child, Target, Pause> | OpenScalar | OpenQuotation> = row.kind;
             const invoke = is<InvokeValue<Child, Target>>(kind) ? kind.invoke : null;
             if (invoke !== null && !sameNode(invoke.node, node)) {
                 return false;
@@ -532,7 +532,7 @@ function operandIds(code: Verified, id: OperationId): IdList<Use> {
 function accepts(code: Verified, edge: Child, use: Use): boolean {
     const tree = code.body.structure();
     const row = rowAt(tree.expressions, edge.expression.position);
-    const kind: borrow<ExpressionKind<Child, Target, Pause> | OpenScalar> = row.kind;
+    const kind: borrow<ExpressionKind<Child, Target, Pause> | OpenScalar | OpenQuotation> = row.kind;
     const subject = use.subject;
     if (is<Id<Constant>>(subject)) {
         return !is<Literal>(kind) || kind.constant.same(subject);
