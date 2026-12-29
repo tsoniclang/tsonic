@@ -37,7 +37,9 @@ See [native identities and omitted methods](06c-rustdoc.md) for publication of c
 - **Identity:** the name, the version and the checksum of `Cargo.lock`. A crate from a folder has the content of its files.
 - **Several versions.** Cargo can build two versions of one crate. A package gets the one that its own `Cargo.toml` names, and their types are different types, as for Rust.
 - The shared npm reader resolves Tsonic libraries through the importing package's `package.json` and `node_modules`. The import name comes from the selected package's `tsonic.json`. Preserve the npm instance even if a Cargo package has the same name. Pure Tsonic code needs no Cargo dependency.
-- A package with native Rust code ships its own `Cargo.toml` and Rust sources inside that npm package. For each such library used by the application, the user supplies a direct Cargo path dependency on the selected folder. Match the resolved path to that npm instance, including nested installs and workspace links. Use the dependency alias Cargo resolves in emitted paths. Cargo brings along the crate's native dependencies.
+- A package with native Rust code ships its own `Cargo.toml` and Rust sources inside that npm package. For each such library used by the application, the user supplies a direct Cargo path dependency on the selected folder. Match the resolved path to that npm instance, including nested installs and workspace links. Use the dependency alias Cargo resolves in emitted paths. Dependencies used only inside that crate stay transitive.
+- When a package imports a crate whose function, type or marker appears in the generated application, the application needs a direct edge to that crate. Match the producer's normal dependency by resolved Cargo package ID to an active, normal application dependency. Emit its local crate name, including a rename. A different version under the right name does not match.
+- If that edge is missing, report RUST_LINK at the provider declaration with `cargo add` using the producer's requirement, path or rename. For example, an application using the platform's `libc` calls needs `cargo add libc@0.2` even when it already depends on `platform_rust`.
 - For a missing or mismatched path, give RUST_LINK at the declaration with the exact command for the selected package. For example, `cargo add --path node_modules/@tsonic/platform-rust`. Use the shared command quoting for the actual relative path. Include an explicit alias when two instances need different names. Preserve the project manifest. A clean checkout supports metadata after `npm install` with a prepared Cargo lock and cache, before emission.
 
 ## 3. Reading
@@ -48,9 +50,10 @@ offline and without resolving the graph for a plain program. This also applies
 to `check`. A source-only library needs no project manifest. Finding a Tsonic
 package through npm and reading local source files require no Cargo queries.
 
-Only when the cargo executable is absent, a plain `check` still checks the
-language and prints one line, `Cargo.toml was not checked because cargo was not found.`
-For a build or a native package give the usual setup diagnostic instead.
+Both `check` and `build` require Cargo and rustc. A program reaches the
+platform even without explicit imports. When either tool is missing, give one
+RUST_VERSION setup diagnostic naming the tool and the installation command
+`rustup toolchain install 1.98.1`. No manifest check can be skipped.
 A malformed manifest, a failed invocation and a missing required lock or crate
 are errors. None of them means the executable is absent.
 
@@ -72,7 +75,7 @@ folder. `toolVersion(folder, name)` in both hosts returns the output of
 `-V` for rustc, rustdoc or cargo, empty on failure. Honor RUSTC for
 rustc. Keep the minimum and version comparison in `reader/cargo`.
 Reading standard library metadata needs the compiler identity. For a
-crate or native file also require Cargo and Rustdoc. The actual signature
+crate or native file also require Rustdoc. The actual signature
 format remains a separate check on the document. Do not cache failures
 or let a probe for a different folder satisfy the check.
 
@@ -405,6 +408,7 @@ The Rust reader describes provider signatures before checking. Keep its internal
 | a Task link omitting delivery or close failure permission in turn, with native Drop and plain completion as controls | selection |
 | a native file with a wrong input, result or error, and one that is missing | command |
 | native files: a failure, a result that comes later, a class with a constructor and methods, two functions with one name | command |
+| a package supplies a crate call to the application, a renamed edge, a mismatched version and a private transitive native dependency | command |
 | npm source-only dependency without Cargo files, nested npm instances, workspace path links, native dependency with a Cargo alias | command |
 | missing or wrong native dependency path gives RUST_LINK with the selected npm folder and quoted cargo add command, even with spaces | command |
 | a library with an optional feature that is off: a program that does not reach its file builds, one that does gets the sentence of section 8 | command |
