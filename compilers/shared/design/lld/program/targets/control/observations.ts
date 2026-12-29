@@ -58,6 +58,15 @@ export class Observations {
         design();
     }
 
+    /** [lld] Before publication require a supplier for every binding used by an end or an installation,
+     * including the replacement operand, destination and saved selectors. A slot number alone proves
+     * no supply. Recognize entry inputs and captures, declared homes, explicit structural and protocol
+     * deliveries, and saves at the producing operand. Report the first unresolved binding.
+     */
+    missingSupply(): BindingRef | null {
+        design();
+    }
+
     /** [lld] One binding per slot, including a home used only on an exceptional path. */
     binding(slot: SlotId): BindingRef {
         design();
@@ -147,6 +156,9 @@ export class Observations {
      * value, name the newly filled backing as its save, even for immediate
      * handoff. The loan needs that home before it can be activated.
      * A loan of an existing place introduces no such save.
+     * A result needed by cleanup or a replacement needs storage even when discarded or handed
+     * off immediately. If no structural delivery supplies it, save the actual temporary filled
+     * by its producer at observation. Do not save a constructor's own receiver a second time.
      * A computed address selected through one or more projections
      * needs its original result when the verified location is rooted
      * there. Save that root at its producer, once. Use it unchanged
