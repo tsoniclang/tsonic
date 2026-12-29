@@ -13,6 +13,11 @@ export class Graph {
         design();
     }
 
+    // Append an isolated node without changing any previous number.
+    addNode(this: mut<Graph>): void {
+        design();
+    }
+
     count(): uint32 {
         design();
     }
