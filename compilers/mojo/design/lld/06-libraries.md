@@ -72,8 +72,7 @@ runtime search path just as for a native provider. Keep the input
 path and its content identity. Preserve the module's original
 directory structure for its own imports. An installed package
 and an explicit file both produce the same `DocModule`, overloads,
-omissions, argument and failure facts and native links. Do not give
-a local file the privileges of a standard module. Never inspect
+omissions, argument and failure facts and native links. For direct use of a local file, require the program thread and explicit acknowledgement of the native preconditions. Never inspect
 unrelated source files to find a declaration in a named file.
 
 Name the description by the source installation and the canonical
