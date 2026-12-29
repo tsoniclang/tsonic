@@ -10,7 +10,7 @@ import {
     finishLoop,
     loopJump,
 } from "./exits.js";
-import { sameNode, samePoint, type StatementRef } from "@core/bodies/structure";
+import { sameNode, samePoint, type Point, type StatementRef } from "@core/bodies/structure";
 import { inlinePhases, handled, disposition } from "../frame/signals.js";
 import {
     signalLeft,
@@ -586,7 +586,7 @@ function writeLoop(reading: Reading, frame: mut<Frame>, id: StatementRef, node: 
     if (step === null && !post) {
         frame.begin();
         if (test !== null) {
-            testLoop(reading, frame, test, id);
+            testLoop(reading, frame, test, node.exhausted);
         }
         freshPrefix(frame);
         writeStatement(reading, frame, node.body);
@@ -604,14 +604,14 @@ function writeLoop(reading: Reading, frame: mut<Frame>, id: StatementRef, node: 
             writeStatement(reading, frame, step);
         }
         if (post && test !== null) {
-            testLoop(reading, frame, test, id);
+            testLoop(reading, frame, test, node.exhausted);
         }
         const next = frame.end();
         frame.statement(new If(again, next, null));
         const clear = truth(frame.link.tree, false);
         frame.statement(new Assign(first, clear));
         if (!post && test !== null) {
-            testLoop(reading, frame, test, id);
+            testLoop(reading, frame, test, node.exhausted);
         }
         writeStatement(reading, frame, node.body);
         const body = frame.end();
@@ -802,14 +802,27 @@ function inside(reading: Reading, frame: mut<Frame>, id: StatementRef): Block {
     writeStatement(reading, frame, id);
     return frame.end();
 }
-function testLoop(reading: Reading, frame: mut<Frame>, test: Use, id: StatementRef): void {
+function testLoop(reading: Reading, frame: mut<Frame>, test: Use, exhausted: Point | null): void {
     if (!reading.body.expression(test.expression).reachable) {
         return;
     }
     const value = required(reading, frame, test);
+    if (exhausted === null) {
+        throw new Error("Missing exit for a tested loop");
+    }
     const stop = unary(frame.link.tree, operatorNot, value);
+    const event = eventAt(reading.body, exhausted);
     frame.begin();
-    if (!leaving(reading, frame, id, null)) {
+    if (event.reachable) {
+        const exit: borrow<Outcome | null> = outcomesAt(event, frame.contextAt(event)).left;
+        if (exit !== null) {
+            handled(reading, frame, event, signalLeft, disposition(exit));
+            follow(reading, frame, exit);
+        }
+        if (exit === null || !is<Path>(exit)) {
+            frame.statement(jumpBreak);
+        }
+    } else {
         frame.statement(jumpBreak);
     }
     const leave = frame.end();
