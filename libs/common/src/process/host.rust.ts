@@ -1,12 +1,10 @@
 import { Mutex } from "../mutex";
 import { process, slot } from "../threads";
 import { split, startsWith, find, slice, end, trim, isEmpty, toBytes } from "../text";
-import { type Endpoint, adopt } from "platform:io";
 import { linux } from "platform:system/host";
 import { statusText, changeMask } from "platform:process";
-import { signalFile } from "./subscriptions";
 
-export { releaseSignal } from "./subscriptions";
+export { signalSource, releaseSignal } from "./subscriptions";
 
 function linuxMask(): uint32 {
     const text = statusText();
@@ -52,8 +50,4 @@ export function fileMask(mask: uint32 | null): uint32 {
     const old = changeMask(0o077);
     changeMask(old);
     return old;
-}
-
-export function signalSource(number: int32, nativeCode: (error: Error) => int32 | null): Endpoint {
-    return adopt(signalFile(number, nativeCode));
 }

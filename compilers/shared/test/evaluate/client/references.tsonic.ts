@@ -108,7 +108,11 @@ function operation(sample: Sample, name: string, rows: mut<BodyRows>, place: Id<
         return new OpenCompute(slot, new OpenOperation(opAdd, one), place, place, false);
     }
     if (name === "MachineTarget") {
-        return new Call(slot, new MachineTarget(new ReplaceValue(two), one), none);
+        return new Call(slot, new MachineTarget(new ReplaceValue(null), one), none);
+    }
+    if (name === "ReplaceValue") {
+        // Give the view the first type so hasLayout checks that the view gets a layout.
+        return new Call(slot, new MachineTarget(new ReplaceValue(one), two), none);
     }
     if (name === "ElementAccess") {
         return new Call(slot, new MachineTarget(new ListAction(listPush), one), none);
@@ -172,8 +176,12 @@ function digits(sample: Sample, rows: BodyRows, row: Operation): uint32 {
             return sample.closed(elements.type);
         }
         const action = target.operation;
-        const view = is<ReplaceValue>(action) ? action.view : null;
-        return view === null ? 0 : sample.closed(target.type) * 10 + sample.closed(view);
+        if (!is<ReplaceValue>(action)) {
+            return 0;
+        }
+        const closed = sample.closed(target.type);
+        const view = action.view;
+        return view === null ? closed : closed * 10 + sample.closed(view);
     }
     if (is<Test>(row)) {
         let result: uint32 = 0;
