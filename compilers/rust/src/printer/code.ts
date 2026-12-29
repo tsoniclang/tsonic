@@ -141,7 +141,7 @@ export function plain(out: mut<Writer>, tree: Tree, id: Id<Expression>, propagat
     } else if (is<PatternValue>(row)) {
         patternValue(out, row.index);
     } else if (is<Launch>(row)) {
-        launch(out, tree, row);
+        launch(out, tree, row, propagate);
     } else if (is<Common>(row)) {
         common(out, tree, row);
     } else if (is<Dispatch>(row)) {
@@ -549,7 +549,31 @@ function remap(out: mut<Writer>, tree: Tree, row: Remap): void {
     }
     out.text("}");
 }
+// The environment moves exactly once, into the invocation or into its checked end.
+function retirement(out: mut<Writer>, tree: Tree, row: FunctionValue, capture: Captured | null): void {
+    out.text(row.alias);
+    out.text("::Independent({ ");
+    if (capture !== null) {
+        out.text("let environment = ");
+        expression(out, tree, capture.object);
+        out.text("; ");
+    }
+    out.text("Box::new(move |invoke| if invoke { ");
+    openCall(out, row.effect);
+    out.text(row.path);
+    out.text(capture === null ? "()" : "(environment)");
+    closeCall(out, row.effect);
+    out.text(
+        capture === null
+            ? " } else { Ok(()) }) })"
+            : " } else { tsonic_runtime::TryRelease::try_release(environment) }) })",
+    );
+}
+
 function functionValue(out: mut<Writer>, tree: Tree, row: FunctionValue, capture: Captured | null): void {
+    if (row.form.independent) {
+        return retirement(out, tree, row, capture);
+    }
     if (row.form.pointer) {
         return functionItem(out, row);
     }
@@ -717,6 +741,17 @@ function rewrite(out: mut<Writer>, tree: Tree, row: Rewrite, propagate: boolean)
 }
 function adapt(out: mut<Writer>, tree: Tree, row: Adapt): void {
     const name = row.form;
+    if (name === "executor-owner") {
+        expression(out, tree, row.value);
+        return out.text(".clone()");
+    }
+    if (name === "retirement") {
+        out.text("{ let job = ");
+        expression(out, tree, row.value);
+        out.text(".into_retirement(); let owner = tsonic_runtime::Owned::new(core::cell::Cell::new(Some(job)), ");
+        out.text("|slot| match slot.into_inner() { Some(job) => job(false), None => Ok(()) }); ");
+        return out.text("Box::new(move || owner.get().take().unwrap()(true)) }");
+    }
     if (name === "boxed-plain" || name === "boxed-once") {
         out.text("{ let owner = tsonic_runtime::Owned::new(core::cell::Cell::new(Some(");
         expression(out, tree, row.value);
@@ -776,12 +811,26 @@ function adapt(out: mut<Writer>, tree: Tree, row: Adapt): void {
         out.text(")");
     }
 }
-function launch(out: mut<Writer>, tree: Tree, row: Launch): void {
+function launch(out: mut<Writer>, tree: Tree, row: Launch, propagate: boolean): void {
+    if (row.action === "retain") {
+        if (!propagate) {
+            printExpression(out, tree, row.value, false);
+            return out.text(".and_then(|task| crate::tsonic_driver::retain(task, ts0_executor))");
+        }
+        out.text("crate::tsonic_driver::retain(");
+        expression(out, tree, row.value);
+        return out.text(", ts0_executor)?");
+    }
+    if (row.action === "detach" && tree.installed) {
+        out.text("crate::tsonic_driver::detach(");
+        expression(out, tree, row.value);
+        return out.text(", ts0_executor)");
+    }
     const completion = row.completion;
     if (completion !== null) {
         const name = binding(tree, completion.slot);
         const close = completion.close;
-        beginTask(out, true);
+        beginTask(out, true, tree.installed);
         out.text(name);
         if (close === null) {
             out.text(", |_| Ok(())");
@@ -792,19 +841,19 @@ function launch(out: mut<Writer>, tree: Tree, row: Launch): void {
         out.text("), |");
         out.text(name);
         out.text("| tsonic_runtime::task::Delivery::from((|| Ok(");
-    } else if (!row.background) {
-        beginTask(out, false);
+    } else if (row.action === "start") {
+        beginTask(out, false, tree.installed);
     }
     expression(out, tree, row.value);
     if (completion !== null) {
         out.text("))())");
     }
-    if (row.background) {
+    if (row.action === "detach") {
         out.text(".background(");
         quote(out, row.place);
         out.text(")");
     } else {
-        taskResult(out, row.release, row.place);
+        taskResult(out, row.release, row.place, tree.installed);
     }
     out.text('.expect("application task loop")');
 }

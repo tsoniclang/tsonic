@@ -110,8 +110,7 @@ export function callbacks(
                 if (
                     !form.consumes ||
                     !program.types.kind(program.types.resultType(input.type)).same(kindVoid) ||
-                    form.executor !== null ||
-                    valueExecutor(layout.selection, input.type)
+                    (conversion === "worker" && (form.executor !== null || valueExecutor(layout.selection, input.type)))
                 ) {
                     return new Refusal(
                         "RUST_LINK",
@@ -120,6 +119,9 @@ export function callbacks(
                     );
                 }
                 if (conversion === "boxed-once") {
+                    if (form.executor !== null || valueExecutor(layout.selection, input.type)) {
+                        inputs.insert(key.position, j, 3);
+                    }
                     continue;
                 }
                 if (
@@ -193,6 +195,30 @@ function inspect(
         for (let i: uint32 = 0; i < op.inputs.count; i += 1) {
             const mode = inputs.lookup(target.position, i);
             if (mode === null) {
+                continue;
+            }
+            if (mode === 3) {
+                const supplies = suppliers.input(program, layout.selection, body, id, i);
+                if (supplies === null) {
+                    return new Refusal(
+                        "RUST_LINK",
+                        "Missing supplier for a retained action",
+                        siteOf(program, row.origin),
+                    );
+                }
+                const signature = program.external(target).signature;
+                const type = program.input(program.at(signature.inputs, i)).type;
+                for (let n: uint32 = 0; n < rowCount(supplies); n += 1) {
+                    const source = rowAt(supplies, n);
+                    if (source.callExecutor || source.endExecutor) {
+                        return new Refusal(
+                            "RUST_LINK",
+                            "A retained action needs its caller",
+                            siteOf(program, row.origin),
+                        );
+                    }
+                    layout.environments.retirement(type, source.invocation);
+                }
                 continue;
             }
             const value = argument(code.body.rows, op, i);

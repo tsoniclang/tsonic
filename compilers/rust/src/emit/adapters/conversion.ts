@@ -563,7 +563,7 @@ function callback(tree: mut<Tree>, forms: Forms, type: TypeId, input: CallbackIn
             args.append(tree.read(receiver));
         }
     } else if (needs && source === null) {
-        callerArgument(tree, args);
+        callerArgument(tree, args, false);
     }
     const local = tree.bindings.add(new Binding(0, "callback", false, null));
     const call = invokeCallback(tree, local, input.owned, args);

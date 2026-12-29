@@ -8,7 +8,7 @@
     "run1.mjs": "import \"./out/module0.mjs\";",
     "run2.mjs": "await import(\"./out/module0.mjs\");",
     "run3.mjs": "import assert from \"node:assert/strict\";\nimport * as api from \"./out/@entry\";\n\n        const camera = {};\n        assert.equal(api.duplicate(), 12);\n        assert.equal(api.transfer(camera), camera);\n        assert.equal(api.scalar(17), 17);\n    ",
-    "tsonic.json": "{\"targets\":{\"js\":{\"exports\":{\"main.ts\":[\"duplicate\",\"transfer\",\"scalar\"]}}},\"source\":\".\",\"output\":\"out\"}"
+    "tsonic.json": "{\"targets\":{\"js\":{\"exports\":{\"main.ts\":[\"duplicate\",\"transfer\",\"scalar\"]}}},\"source\":\".\",\"output\":\"out\",\"autoImport\":[\"lang:all\"]}"
   },
   "runs": [
     {

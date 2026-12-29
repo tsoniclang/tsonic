@@ -204,7 +204,7 @@ function releaseMethod(
             if (executor === null) {
                 return internal("release executor", site);
             }
-            callerArgument(tree, inputs);
+            callerArgument(tree, inputs, false);
         }
         const run = tree.expressions.run(inputs);
         const call = tree.expressions.add(new Invoke(layout.routines.at(hook), run, false, false));

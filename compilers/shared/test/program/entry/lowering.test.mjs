@@ -775,6 +775,31 @@ test("a kept task owns a root while the following direct await stays on the curr
     );
 });
 
+test("the owner reaches a pending root through both package calls to poll and end", () => {
+    const pending = `
+        import { attr, native } from "lang:attributes";
+        attr(native({thread:"any", requires:"nothing", reenters:false, fails:false}));
+        declare function child(): Task<void>;
+        async function f(): Task<int32> { await child(); return 1; }
+        export function g(): void { const t = f(); }
+    `;
+    function check(source, expected) {
+        const checked = frameProgram(source, "package");
+        assert.ok(checked.program, JSON.stringify([checked.issue, checked.limit, checked.diagnostics]));
+        assert.equal(api.frameExecutor(checked.program, 0), expected);
+        return checked.program;
+    }
+    assert.equal(api.retainedCalls(check(pending, "V-V-RF"), 0), "R");
+    check("export function g(child: () => Task<int32>): void { const t = child(); }", "V-V-RF");
+    check("export function g(child: () => Task<void>): void { child(); }", "V-V-RF");
+    check(
+        pending.replace("function g(): void { const t = f(); }", "function g(): Task<int32> { return f(); }"),
+        "V-V-RF",
+    );
+    check("export async function g(): Task<int32> { return 1; }", "------");
+    check("export function g(): void {}", "unused");
+});
+
 test("a synchronous owner selects a frame at a possibly pending call even without an outside task result", () => {
     const source = "export function run(first: () => Task<void>): void { const saved = first(); }";
     assert.equal(selectedFrame(source, null), "Missing driver frame");
@@ -804,6 +829,7 @@ test("a background call hands off once and a reached handoff value selects the s
     const value = prefix + `export function run(): void { const transfer = hand; }`;
     for (const source of [direct, saved, value]) {
         assert.equal(api.backgroundReport(frameProgram(source, frameSource, false, null).program, 0), "unused");
+        assert.equal(api.frameExecutor(frameProgram(source, "package").program, 0), "V-V-RF");
         assert.equal(selectedFrame(source, null), "Missing driver frame");
         assert.equal(selectedFrame(source, frameSource), "accept");
     }

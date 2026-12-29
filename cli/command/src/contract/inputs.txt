@@ -100,7 +100,6 @@ $ build
 + out/x/common.ts
 export function f(): void {}
 
-
 == nor an explicitly imported native file
 -- tsonic.json
 { "main": "main.ts", "source": ".", "targets": ["x"] }

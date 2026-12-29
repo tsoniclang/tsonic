@@ -1,5 +1,8 @@
 /** [lld]
  * Owns: Propagate effects over calls, adapters, callbacks and release edges using one supplier graph
+ * In the selected executor graph, connect asynchronous work, retained roots and
+ * background transfers to the invocation of both checked frame inputs, poll and end.
+ * Use ordinary value edges to callers. Leave wake and callback release independent.
  * Excludes: Choosing a native calling convention
  */
 

@@ -4,9 +4,7 @@ import { sourceProject } from "../support/adapter.mjs";
 import * as api from "@tsonic/rust";
 
 export function emit(text, application = false, testBuild = false) {
-    const source = sourceProject(application);
-    api.addModule(source, "project", "main.ts", Buffer.from(text));
-    api.addRoot(source, "project", "main.ts");
+    const source = sourceProject(application, text);
     const checked = api.checkSource(source);
     assert.ok(checked.program, JSON.stringify(checked.diagnostics));
     const options = api.createOptions();

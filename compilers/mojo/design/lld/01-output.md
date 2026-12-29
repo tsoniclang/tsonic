@@ -84,6 +84,7 @@ This is the complete list. `test/architecture/structure.test.mjs` compares it wi
           local.ts              host detail projection and address instructions
           worker.ts             closed transfer callbacks
           runtime.ts              checked runtime roles
+          subscription.ts         the selected installer and its completion callback
           apply.ts              calls of functions of the runtime
           checks.ts             device bounds, places and integer division
           combine.ts            native device function arguments
@@ -237,7 +238,6 @@ This is the complete list. `test/architecture/structure.test.mjs` compares it wi
       tool.mojo               the same functions in the finished command
       installation.mojo       the location and version of a command built by Mojo
     build/                  building with the published compiler
-      unicode.mjs             unicode tables
       target.d.ts             the declarations of what `src/index.ts` exports, for a caller in JavaScript
       build.mjs               builds `dist`
       native-command.mjs      the finished command: its program and the files beside it
@@ -296,6 +296,7 @@ This is the complete list. `test/architecture/structure.test.mjs` compares it wi
         self.test.mjs         self compilation
       programs/               one folder for each program: sources, expected output, order of releases (fixtures)
         entry.test.mjs          synchronous entry and uncaught failure
+        installation.test.mjs   installer, stop and case driver lifetimes
         programs.test.mjs       whole programs
         ticket/                (fixtures)
           proof.mjs            release counts of the ticket program
@@ -345,6 +346,7 @@ This is the complete list. `test/architecture/structure.test.mjs` compares it wi
         output.mjs            run generated Mojo files in isolation
         entries.mjs           which libraries have no entry, if the shared case does not say it
         join.mjs              many cases as one program
+        frames.mojo           case driver tickets and owner callbacks
         natives.mjs           the functions of the native files in `programs`
         handbook.mjs          builds and runs handbook projects for the shared checker
         immediate.mjs         completed tasks in the nine release contexts

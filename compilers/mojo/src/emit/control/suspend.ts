@@ -56,7 +56,7 @@ import { give, taken, whole } from "../slots/operand.js";
 import { infallible } from "../releases/handler.js";
 import type { Source } from "../frame/source.js";
 import { closeFrames, stepFrames } from "../types/frames.js";
-import { contentType, frameType, valueType } from "../types/typing.js";
+import { contentType, frameArgument, frameType, valueType } from "../types/typing.js";
 import type { Variables } from "../slots/variable.js";
 
 // The type of the result of a task, or of the items of a sequence.
@@ -404,7 +404,8 @@ function produced(frame: mut<Frame>, source: Source, operation: Advance): Expres
         return keepAnswer(frame, source, found);
     }
     const sequence = whole(frame, source, operation.source);
-    const loop = loopOf(frame);
+    const loan = frame.link.layout.releaseLooped(source.slot(operation.source).type);
+    const loop = frameArgument(frame.link, frame.loop, loan);
     const found = method1(frame.link.tree, sequence, "next", loop);
     return keepAnswer(frame, source, found);
 }

@@ -193,7 +193,7 @@ export function statement(out: mut<Writer>, tree: Tree, row: Statement): void {
     } else if (is<Branch | Choice>(row)) {
         return branch(out, tree, row);
     } else if (is<Repeat>(row)) {
-        return repeat(out, tree, row);
+        return repeat(out, tree, row, null);
     } else if (is<Jump>(row)) {
         jump(out, row);
     }
@@ -276,7 +276,7 @@ function readNext(out: mut<Writer>, tree: Tree, row: ReadNext): void {
     }
 }
 
-function repeat(out: mut<Writer>, tree: Tree, row: Repeat): void {
+function repeat(out: mut<Writer>, tree: Tree, row: Repeat, locals: Block | null): void {
     opening(out, tree, row);
     const test = row.head.test;
     if (test !== null) {
@@ -294,12 +294,15 @@ function repeat(out: mut<Writer>, tree: Tree, row: Repeat): void {
         }
         out.text(" ");
     }
-    if (!row.head.step && row.step.count === 0) {
+    if (!row.head.step && row.step.count === 0 && locals === null) {
         return block(out, tree, row.body);
     }
     out.text("{");
     out.depth += 1;
     out.line();
+    if (locals !== null) {
+        sequence(out, tree, locals);
+    }
     if (row.head.step) {
         stepLabel(out, row);
     }
@@ -686,8 +689,7 @@ function give(out: mut<Writer>, tree: Tree, row: Offer): void {
 // callback, so the checked end block can transfer to its enclosing loop.
 function visit(out: mut<Writer>, tree: Tree, row: Visit): void {
     if (row.request.mode !== walkRound && !out.direct) {
-        sequence(out, tree, row.locals);
-        return repeat(out, tree, row.loop);
+        return repeat(out, tree, row.loop, row.locals);
     }
     const forwarded = row.relay;
     if (forwarded !== null) {

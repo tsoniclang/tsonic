@@ -11,11 +11,26 @@ export function linkTurn(options, id) {
     api.linkNeeds(options, false, true, "");
 }
 
+const frameFunctions = new Set(["registerFrame", "wakeFrame", "stopFrame"]);
+export const driverSite = site =>
+    site.instance === "driver" && (site.name === "Executor" || frameFunctions.has(site.name));
+
 export function linkDriver(program, options) {
     const linked = new Set();
     for (const site of api.externalClasses(program)) {
-        if (site.name === "Executor" && site.instance === "driver") {
+        if (driverSite(site)) {
             api.linkClass(options, site.id, "native.loop", "Executor");
+            linked.add(site.id);
+        }
+    }
+    for (const site of api.externals(program)) {
+        if (driverSite(site)) {
+            api.linkFunction(options, site.id, "support", "", site.name);
+            if (site.name === "registerFrame") {
+                api.linkCallback(options, 0, "support", "CasePoll");
+                api.linkCallback(options, 1, "support", "CaseEnd");
+            }
+            api.linkNeeds(options, site.fails, false, "");
             linked.add(site.id);
         }
     }
@@ -43,17 +58,13 @@ export const runAll = (rows, warnings) =>
 
 const { compiler } = await import(new URL("../test/cases/current.mjs", import.meta.resolve("@tsonic/host/build")));
 
-const { addFrame, addExecutor } = await import(
+const { caseFrame, withCaseDriver } = await import(
     new URL("../test/program/entry/executor.mjs", import.meta.resolve("@tsonic/host/build"))
 );
 
-export function checkWithDriver(project) {
-    addFrame(api, project);
-    addExecutor(api, project);
-    return api.checkSource(project);
-}
+export const caseApi = withCaseDriver(api, caseFrame);
 
 export function engine() {
-    const current = compiler({ ...api, checkSource: checkWithDriver }, emit);
+    const current = compiler(caseApi, emit);
     return { ...current, prepare: project => current.prepare(targetFiles(project)) };
 }

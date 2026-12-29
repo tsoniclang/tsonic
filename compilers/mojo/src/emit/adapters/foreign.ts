@@ -1,5 +1,3 @@
-import { roleTaskSuspend } from "@source/facts";
-import { subscribe } from "./subscription.js";
 import { Id } from "@base/identity/id";
 import { IdList } from "@base/identity/list";
 import type { ExternalId } from "@core/storage/key";
@@ -176,10 +174,7 @@ export function foreignCall(
         return archiveCall(link, id, binding.symbol, given);
     }
     if (is<RuntimeLink>(binding)) {
-        if (roleTaskSuspend.same(binding.role)) {
-            return subscribe(link, id, loop, given);
-        }
-        return runtimeExpression(link, id, binding.role, given);
+        return runtimeExpression(link, id, binding.role, given, loop);
     }
     const value = calling(link, caller, loop, id, given);
     const row = link.names.functions.at(id);

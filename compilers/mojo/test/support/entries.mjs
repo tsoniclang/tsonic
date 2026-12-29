@@ -9,7 +9,10 @@ export function entryGroups(entries, accepted) {
             accepted,
         );
     } else {
-        assert.ok(entries.length > 0, "A library without entries must state its empty export list");
+        assert.ok(
+            accepted === true || entries.length > 0,
+            "A library without entries must state its empty export list",
+        );
     }
     const groups = [],
         seen = new Map();

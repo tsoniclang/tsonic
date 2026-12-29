@@ -287,6 +287,7 @@ function write(tree: mut<Tree>, program: Program, instance: Source, layout: Layo
     const effects = routineEffects(tree, program, instance, frame, first);
     const block = tree.block(statements);
     let routine = new Routine(instance.name, tree.parameters.run(inputs), result, block, effects);
+    routine.holdsExecutor = frame.waits && !frame.yields && bodyExecutor(layout.selection, bodyId);
     routine.scoped = layout.environments.lifetime(bodyId, false) || layout.environments.lifetime(bodyId, true);
     tree.items.add(routine);
     return null;
@@ -474,7 +475,7 @@ function parametersOf(
     if (!bodyExecutor(frame.layout.selection, frame.uses.body)) {
         return true;
     }
-    return callerParameter(tree, frame.layout, inputs) !== null;
+    return callerParameter(tree, frame.layout, inputs, frame.waits && !frame.yields) !== null;
 }
 
 function environmentInput(

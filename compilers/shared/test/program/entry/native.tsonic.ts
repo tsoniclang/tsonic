@@ -765,6 +765,52 @@ export function rootFrame(program: Program, entry: uint32): string {
     return registration(program, entry, true);
 }
 
+// Query both the incoming frame values and their package callers. The wake
+// travels in the opposite direction and can run on a thread without the owner.
+export function frameExecutor(program: Program, entry: uint32): string {
+    let choices = createList<Choice>();
+    appendRow<Choice>(choices, new ById(new Id<Entry>(entry)));
+    const selected = select(program, choices);
+    if (is<SelectionIssue>(selected)) {
+        return selected.reason;
+    }
+    const frame = selected.driver.frame;
+    if (frame === null) {
+        return "unused";
+    }
+    const signature = program.instance(frame).signature;
+    const wakeField = program.types.fieldPosition(signature.result, "wake");
+    if (wakeField === null) {
+        return "missing wake";
+    }
+    const wake = program.types.argument(signature.result, wakeField);
+    if (selected.needsExecutorValue(wake) || selected.needsExecutorRelease(wake)) {
+        return "wake needs owner";
+    }
+    let result = createText();
+    for (let i: uint32 = 0; i < 2; i += 1) {
+        const input = program.input(program.at(signature.inputs, i)).type;
+        appendText(result, selected.needsExecutorValue(input) ? "V" : "-");
+        appendText(result, selected.needsExecutorRelease(input) ? "E" : "-");
+    }
+    let resume = false;
+    let finish = false;
+    for (let body: uint32 = 0; body < selected.bodies.instances; body += 1) {
+        if (selected.index.body(body) && selected.needsExecutor(body)) {
+            const name = program.instance(new Id<InstanceKey>(body)).name;
+            if (name === "resume") {
+                resume = true;
+            }
+            if (name === "finish") {
+                finish = true;
+            }
+        }
+    }
+    appendText(result, resume ? "R" : "-");
+    appendText(result, finish ? "F" : "-");
+    return finishText(result);
+}
+
 export function backgroundReport(program: Program, entry: uint32): string {
     let choices = createList<Choice>();
     appendRow<Choice>(choices, new ById(new Id<Entry>(entry)));

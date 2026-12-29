@@ -358,6 +358,16 @@ unused. Only a retained child needs to erase the stop into its own
 close path. Keep the wake right separate in both cases. A failed
 admission closes the child and a failing close takes precedence.
 
+In tree/driver, emit/adapters/driver and printer/driver, keep one local
+reference to the runtime slot in each poll, end and delivery action.
+An erased action allocates that reference once. Its call borrows the
+concrete value for this invocation and its release owns the same type.
+A stored future owns a clone of the local executor handle whenever its
+body takes the caller. Direct calls and adapters pass that clone. The
+async body lends it to ordinary calls and ends it with its frame.
+On refused admission of a bare statement report the final error with
+true through the selected report entry after cleanup.
+
 In the writer bind frame and install by their selected instances. Obtain
 the action types from their inputs and results, and stop and wake from
 the checked field positions. Generate only the selected adapters at crate
@@ -433,3 +443,9 @@ end displaces the result and runs its end before publishing the resulting failur
 An external worker call consumes the prepared once-only job at its checked input. Preserve the original outcome and release requirement, including for void. A failure before acceptance consumes the unused job through its end exactly once and never calls it. After acceptance the worker owns the invocation. A join consumes the handle and transfers the result once. Handle release without a join follows the library's checked detach path.
 
 Exercise rejection, completion before return from submission, late failure, cancellation and a job whose only demand for an executor comes from a captured end. The caller keeps no residual claim. Thread slots retire at thread exit and executor slots at executor shutdown, each in reverse publication order.
+
+The direct consumer and the cursor share the declarations chosen by
+Rounds.locals. In the cursor emit them inside the loop at the beginning
+of every round. A new item and its local copies are initialized once
+there, just as on entry to the consumer callback. Keep the sequence
+itself outside the loop.

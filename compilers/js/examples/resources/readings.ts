@@ -1,3 +1,4 @@
+import { Mutex } from "common:mutex";
 type Reading = int32 | float64 | null;
 
 export function sensor(): Mutex<Reading> {
@@ -5,17 +6,17 @@ export function sensor(): Mutex<Reading> {
 }
 
 export function recordRaw(sensor: Mutex<Reading>, count: int32): void {
-    using guard = sensor.lock();
+    let guard = sensor.lock();
     guard.value = count;
 }
 
 export function calibrate(sensor: Mutex<Reading>, degrees: float64): void {
-    using guard = sensor.lock();
+    let guard = sensor.lock();
     guard.value = degrees;
 }
 
 export function temperature(sensor: Mutex<Reading>): float64 | null {
-    using guard = sensor.lock();
+    let guard = sensor.lock();
     const reading = guard.value;
     if (reading === null) {
         return null;

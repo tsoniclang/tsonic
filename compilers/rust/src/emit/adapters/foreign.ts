@@ -137,7 +137,9 @@ export function foreign(
     }
     let call = converted;
     if (link.waits) {
-        call = tree.expressions.add(new Launch(converted, place, forms.layout.releasePolicy(idResult), false, adapter));
+        call = tree.expressions.add(
+            new Launch(converted, place, forms.layout.releasePolicy(idResult), "start", adapter),
+        );
     }
     const fails = external.rules.effects.mayFail;
     rows.append(tree.addStatement(new Return(call, fails, false)));
@@ -315,7 +317,7 @@ function argumentsOf(
         if (links.conversion(link, i) === "boxed-once") {
             const form = forms.layout.arrow(program, input.type);
             tree.usage.invoke(arrowPath(input.type));
-            const conversion = form.plain ? "boxed-plain" : "boxed-once";
+            const conversion = form.mixed ? "retirement" : form.plain ? "boxed-plain" : "boxed-once";
             argumentsList.append(tree.expressions.add(new Adapt(variable, conversion)));
             continue;
         }
@@ -353,7 +355,7 @@ function argumentsOf(
         argumentsList.append(value);
     }
     if (externalExecutor(program, id)) {
-        const executor = callerParameter(tree, forms.layout, parameters);
+        const executor = callerParameter(tree, forms.layout, parameters, false);
         if (executor === null) {
             return internal("missing executor type", site);
         }

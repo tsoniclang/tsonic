@@ -10,7 +10,7 @@ import {
     type uint32,
 } from "../../platform/core.js";
 import { routineMethod } from "../../syntax/tokens/declaration-roles.js";
-import { Routine, Field } from "../../syntax/nodes/declaration.js";
+import { Contract, Routine, Field } from "../../syntax/nodes/declaration.js";
 import { chargeRelation } from "../../diagnostics/dimensions.js";
 import {
     kindChar,
@@ -241,7 +241,9 @@ export class ThreadBounds {
         return move(methods);
     }
 
-    // The type is a class with its own parameters as arguments.
+    // A displaced class with omitted storage promises only the thread capabilities it states.
+    // Preserve each such promise. A target can offer a capability left unstated by that class.
+    // When storage is known the fields still determine the requirements on generic arguments.
     needs(claim: ThreadClaim, reports: mut<Reports>): ThreadNeeds {
         let methods = new IdList<Declaration>();
         let derivation = new Derivation(this.types.nominalOwner(claim.type));
@@ -328,9 +330,14 @@ class Derivation {
         const target = types.nominalOwner(demand.type);
         const declared = syntax.definition(target.position);
         const contract = syntax.production(declared);
-        if (externalClass(contract) && syntax.outlined(declared)) {
-            this.stated = false;
-            return true;
+        if (syntax.outlined(declared)) {
+            if (types.bounds.statesThread(target, demand.capability)) {
+                return true;
+            }
+            if (externalClass(contract) || (is<Contract>(contract) && contract.hiddenStorage)) {
+                this.stated = false;
+                return true;
+            }
         }
         const stated = crosses(syntax, syntax.definition(target.position), demand.capability);
         if (stated !== null) {

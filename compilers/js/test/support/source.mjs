@@ -2,7 +2,7 @@ import * as api from "@tsonic/javascript";
 import { accepted, emitted, prepared, providers } from "../../build/project.mjs";
 import { store } from "./build.mjs";
 
-import { checkWithDriver } from "./adapter.mjs";
+import { caseAPI } from "./adapter.mjs";
 
 const tests = new URL("../test/", import.meta.resolve("@tsonic/host/build"));
 const { inlineDeclarations } = await import(new URL("program/build.mjs", tests));
@@ -14,7 +14,7 @@ export async function checked(text, rules = {}, limits) {
     const entries = Object.entries(rules).map(([name, facts]) => ({ name, facts }));
     const source = inlineDeclarations(text, entries);
     const project = projectOf({ source, limits, library: true, ambient: { app: ["lang:all"] } });
-    return accepted({ checkSource: checkWithDriver }, build(api, project));
+    return accepted(api, build(caseAPI, project));
 }
 
 export function selected(program, names) {

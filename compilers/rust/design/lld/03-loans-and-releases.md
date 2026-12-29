@@ -505,3 +505,16 @@ must use bounded native stack even when discarded without invocation.
 
 The sole owner of an UnsafeCell releases its payload through safe `into_inner`, preserving the selected Release,
 TryRelease or executor-taking form. This grants no access through a shared reference and no thread capability.
+
+### Nested fixed indices and conditional receiver ends
+
+For nested fixed index paths group equal prefixes within the same grant.
+At each level split distinct constant indices once in first-use order.
+Descend within each group until the resulting references are the checked
+operands. Preserve the original argument order.
+
+The constructor representation in selection/constructors must account
+for a release reached under Select as well as a guard on RunEnd. A flag
+can prove that a complete receiver exists even when Rust cannot prove
+initialization of its separate locals. Keep contiguous guarded storage
+for that receiver. A partially initialized object never runs its hook.
