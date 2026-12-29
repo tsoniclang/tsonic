@@ -5,7 +5,7 @@ import type { Entry } from "@program/rows/boundary";
 import { Refusal } from "@program/targets/refusal";
 import { Publication } from "../../tree/publication.js";
 
-/** [lld] Publish the selected signatures. The inline task exception requires a selected Task with canSuspend false. */
+/** [lld] Publish the selected signatures. The inline task exception requires a selected Task with canSuspend false. Read storedInput on the selected parameter into Transport.kept. A writable kept value requires a write back even when its public type equals the internal type. */
 export function publications(shapes: Shapes, entries: List<Entry>, space: string): Publication[] | Refusal {
     design();
 }

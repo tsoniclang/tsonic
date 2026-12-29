@@ -76,17 +76,23 @@ function capturedName(body: SelectedBody, row: Routine, use: Use): string | null
     design();
 }
 
-/** [lld] A selected escaping or stored loan (Storage.escapes or Storage.storedLoan) requires managed transport. Preserve the original home of address-required scalars. Value and view inputs and read descriptors keep their own established transport. Use identically on its declaration and direct call. */
-export function storedInput(input: Binding, type: Type): boolean {
+/** [lld] Use the same selected formal for its declaration, direct call and CLR export. A stored, captured or suspended loan requires a stable address. An escaping loan returned by native reference can use in or ref, while an owned result carrying the loan needs a descriptor. A lazy iterator or a suspending task transports every by-reference input to its activation. Keep an existing view, read sum or callable representation. Scalars travel by value only without address or escape. */
+export function storedInput(body: SelectedBody, input: Binding, type: Type): boolean {
     design();
 }
 
-/** [lld] Assign one native representation for a selected binding at both its declaration and its delivery boundary. */
+/** [lld] Assign one native representation for a selected binding at both its declaration and its delivery boundary. Preserve the address of a scalar returned by reference. */
 export function bindingSlot(layout: Layout, row: Binding, type: Type): Variable {
     design();
 }
 
 /** [lld] Apply storedInput to the formal slot, including a borrowed receiver. Preserve its authored name. A constructor creates its receiver locally. */
-function installInput(layout: mut<Layout>, routine: mut<Routine>, input: Binding, slot: uint32): void {
+function installInput(
+    layout: mut<Layout>,
+    routine: mut<Routine>,
+    body: SelectedBody,
+    input: Binding,
+    slot: uint32,
+): void {
     design();
 }

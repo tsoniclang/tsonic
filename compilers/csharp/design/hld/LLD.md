@@ -905,7 +905,17 @@ A direct call and its formal read the same input binding. Use
 `Storage.escapes` for lifetime and `Storage.addressRequired` for
 whole-slot replacement. They answer different questions. A retained
 loan to an aggregate needs a location even if only a nested field
-changes. Call-only loans keep `in` or `ref`. Dedicated sum, callable
+changes. A reference returned directly by the CLR can escape from an
+`in` or `ref` parameter. A result carrying a loan inside a value needs
+a stable address. `Storage.storedLoan` requires that address even for
+a function with a value result unrelated to the input. Use the same
+formal decision in the declaration, the call and the public wrapper.
+A wrapper converts a kept input into a cell and passes its location,
+then writes a mutable cell back through the original CLR parameter.
+A separate activation takes the prepared input by its actual name.
+It cannot store a CLR by-reference parameter in a field. Use the
+stable address for that boundary, including a receiver first used
+before the wait. Dedicated sum, callable
 and view descriptors keep their own passing rules.
 
 Use `writeStoredLoan` at that input, at an initializer of a borrowed
@@ -983,7 +993,7 @@ mutable location. A call without residual work stays a direct expression.
 
 ### Nonreturning branches, interface loans and dispatch
 
-In a conditional, an arm typed `never` contributes its work and no
+In a conditional or coalescing expression, an arm typed `never` contributes its work and no
 value. In that block evaluate the arm once and finish with the CLR
 unreachable endpoint if its method has a void signature. Only the
 other arm reaches the continuation. Do not use a void invocation as

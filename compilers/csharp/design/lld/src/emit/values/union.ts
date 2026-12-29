@@ -20,7 +20,7 @@ export function deliverValue(frame: mut<Frame>, source: Source, from: TypeId, to
     design();
 }
 
-/** [lld] Read the selected nonempty payload once and keep the fallback conditional. Run node.acquire once on the present path after observing the left and before delivery. The present alternatives already agree with the result. Keep the same representation or project the non-null arm or subset. Only explicit Cast nodes change the alternatives. With expression-only alternatives emit ?: directly. Only alternatives with statement prefixes need a result home and separate assignments. */
+/** [lld] Read the selected nonempty payload once and keep the fallback conditional. Run node.acquire once on the present path after observing the left and before delivery. The present alternatives already agree with the result. Keep the same representation or project the non-null arm or subset. Only explicit Cast nodes change the alternatives. With expression-only alternatives emit ?: directly. Only alternatives with statement prefixes need a result home and separate assignments. If the fallback type is never, evaluate it only in the absent arm, finishNever there and continue with the present value. A void call never supplies a C# operand. */
 export function coalesce(frame: mut<Frame>, source: Source, node: Coalesce<Use>, result: TypeId): uint32 {
     design();
 }
@@ -35,7 +35,7 @@ function deliverArms(frame: mut<Frame>, source: Source, selected: TypeId, target
     design();
 }
 
-/** [lld] Select the live left payload or the lazily evaluated fallback as one CLR location. Keep the fallback prefix and the present acquisition in opposite branches before selecting the ref. */
+/** [lld] Select the live left payload or the lazily evaluated fallback as one CLR location. Keep the fallback prefix and the present acquisition in opposite branches before selecting the ref. Apply the same terminal fallback rule before taking the managed reference to the surviving arm. */
 function coalescePlace(frame: mut<Frame>, source: Source, node: Coalesce<Use>, result: TypeId): uint32 {
     design();
 }
