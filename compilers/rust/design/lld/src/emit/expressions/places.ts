@@ -11,6 +11,11 @@ import type { ExpressionId, Frame } from "../frame/frame.js";
 import type { Location, Use } from "@program/targets/control/events";
 import type { BindingRef } from "@core/bodies/structure";
 
+/** [lld] Use the occupancy slot only for a conditional named owner. An end or move takes the owner, a loan projects in place. */
+export function ownerValue(frame: mut<Frame>, root: BindingRef, take: boolean, write: boolean): ExpressionId {
+    design();
+}
+
 /** [lld] Load the selected root of a projection, including module storage. */
 export function location(frame: mut<Frame>, page: Source, place: Location): ExpressionId {
     design();

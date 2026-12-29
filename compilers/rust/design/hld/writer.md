@@ -57,6 +57,10 @@ For a captured binding, homes receives the environment binding before allocating
 
 Use one native home for the assembled receiver, declared outside the statement that first assigns it. Route subsequent accesses to that home. The assembly point comes from the active outcome. A sibling arm starts with its own incoming homes. Reuse the receiver for return and cleanup. Record the actual field home as the destination of an initial write, including when a second write precedes completion. Use the selected incoming state for a join that can have both representations.
 
+### Conditional storage of named owners
+
+For a named owned binding with an explicit end and Storage.conditional, use an Option slot from declaration to its final end. An input arrives in its normal ABI and enters occupied storage at routine entry. A declaration starts empty and each completed whole installation fills it. At an ordinary whole read use a shared or mutable reference into the slot. At a whole move or an enabled end take its one owner. A projection keeps its enclosing storage in place. A selection of a whole store names the slot itself. Keep the authored name on both the argument and its local storage. A change to physical storage must never become a second authored write. The same rule covers mutually exclusive moves that reach different contexts of one finalizer. Storage.conditional alone grants the extra slot. Preserve the existing saved operand and pending payload conventions for temporaries.
+
 ### Lifetimes of Rust fields
 
 Keep the shared loan facts for all source obligations. For the Rust type parameter use the selected field representation. A mutable reference, slice, read trait object, borrowed closure environment or stored address needs a lifetime. A scalar read or a plain function pointer stored by value has no Rust reference. Read variants use their selected arm representations. Propagate lifetime use to containers through the published TypeContents.named graph, omitting signature-only parts. The aggregate declaration, nested type, inherent implementation and any release implementation use that single layout answer. A record of two read parts that are represented as a number and a function pointer has no lifetime parameter.
@@ -187,6 +191,10 @@ A handler needs a normal branch past the catch only when its protected sequence 
 
 For a call with a prepared owner still held by the caller, evaluate later required input observations before moving that owner into the argument list. A later failure can then consume the owner in the indicated cleanup. Mutable selections record a write to the supplied owned root, including a mutable loan. A write through an incoming Rust reference targets its pointee. Compare an unsaved copy by borrowing at the comparison. A save still snapshots the specified value.
 
+### Publication and sampling
+
+The completed outcome of Call.invoke publishes its result. Where that outcome has work, evaluate the invocation and bind its successful result before applying the completion and only then pass it on to observation. A failing invocation bypasses the publication. An already consumed shortening operation needs no second invocation. A projected occupancy guard has one local Cell<bool>. Initialize it from Region.initial, read it at the named sample and set it at every supplied change, including the clear before the final enabled release. The cell belongs to one activation and is neither shared nor allocated separately. No last-use search, discarded reads or diagnostic suppression is necessary.
+
 ### Ends of removed contents
 
 Follow [the common call rule](../../../shared/design/hld/writers.md) in checkedValue. At each reachable phase read the selected Outcomes. An operation failure follows failed. At a replacement enter the named entry even when failed is absent. Supply the native invocation with its evaluated operands to this entry. Its EndRange.bounds names the same point. The invocation itself shortens and consumes the removed range in reverse order. Use its one Result as the end result and route the last error through the action’s failure, preserving the handler, enclosing ends and pending transfer. Emit the raw operation once without an implicit question mark inside this arm. Never release the remaining collection here. With no projected work keep the ordinary invocation. A handed-out item, including pop, remains the responsibility of its receiving use. Ordinary stores still supply their prepared destination and source to Install.
@@ -284,6 +292,8 @@ Evaluate each part once in order. Convert a floating point part with the runtime
 ### Executor forwarding
 
 The outer sequence factory forwards its executor input to the producer. Record that use while printing the argument and finish naming the outer parameter before the worker header. The worker makes its own choice of a name or underscore from its own printed uses. Both signatures keep the selected executor position. Only the one ordinary sequence and request interface is emitted.
+
+The synchronous factory input is a borrowed executor. A producer escapes the factory and cannot hold this borrow. Copy the selected executor handle once at factory creation, move it through the closure into the producer coroutine and lend it inside that body. Do this only for a selected executor parameter. Keep the surface signature unchanged.
 
 ### Native test client
 

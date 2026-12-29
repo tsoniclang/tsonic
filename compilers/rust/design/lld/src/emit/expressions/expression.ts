@@ -166,7 +166,7 @@ function checkedValue(frame: mut<Frame>, page: Source, id: ExpressionRef, value:
     design();
 }
 
-/** [lld] Evaluate callee, receiver and inputs in that order. Check each child departure, then prepareCall with the containing Expression. Only success reaches handoff and then invoke, each once. */
+/** [lld] Evaluate callee, receiver and inputs in that order. Check each child departure, then prepareCall with the containing Expression. Only success reaches handoff and then invoke, each once. Publish a held result before observing it. */
 function writeCall(
     frame: mut<Frame>,
     page: Source,
