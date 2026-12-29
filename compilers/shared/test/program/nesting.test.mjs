@@ -1023,3 +1023,16 @@ test("a loop enters its first child even after specialization removes the false 
         checkNamedArrivals(body);
     }
 });
+
+test("a retained evaluation enters its child when the proof scope is empty", () => {
+    const select = compile(`
+        function choose<B extends comptime<boolean>>(): int32 { if (B) return 1; return 2; }
+        export function run(): int32 { is<int64>(3); return choose<false>(); }
+    `);
+    const body = select();
+    const root = body.named("sequence")[0].value;
+    const first = body.event(root.enter).outcomes.value.completed.value.transfer.arrival.value;
+    assert.deepEqual(first.node.value, body.statements[1].value.value.expression);
+    assert.equal(first.phase, 0);
+    checkNamedArrivals(body);
+});
