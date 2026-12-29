@@ -41,6 +41,27 @@
           ]
         }
       ]
+    },
+    {
+      "rule": "A pattern literal keeps its flags and runs only in the selected arm",
+      "cases": [
+        {
+          "name": "pattern",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "with": [],
+              "gives": true,
+              "evaluation": "CONST03"
+            }
+          ]
+        }
+      ]
     }
-  ]
+  ],
+  "literal": "common:pattern"
 }

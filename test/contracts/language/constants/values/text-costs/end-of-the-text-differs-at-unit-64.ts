@@ -1,0 +1,2 @@
+import { endsWith } from "common:text";
+function f(): boolean { const a = "xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaab"; const b = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaac"; return a.endsWith(b); } export const x: boolean = f();

@@ -440,6 +440,19 @@
               "gives": "STRASSE ʼN 𖺠 οδος i̇ 𖺻"
             }
           ]
+        },
+        {
+          "name": "a-method-that-is-not-called",
+          "library": true,
+          "refused": [
+            {
+              "code": "BODY05",
+              "at": "trim",
+              "start": 62,
+              "end": 66,
+              "expected": "Callable"
+            }
+          ]
         }
       ]
     },

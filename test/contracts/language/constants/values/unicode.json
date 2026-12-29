@@ -57,6 +57,19 @@
               "gives": 10
             }
           ]
+        },
+        {
+          "name": "empty-text-has-no-bytes",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": 0
+            }
+          ]
         }
       ]
     },
@@ -221,6 +234,50 @@
             {
               "call": "run",
               "gives": "The separator is empty"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "Trimming uses the Unicode White_Space property at the two ends and leaves the inside alone.",
+      "cases": [
+        {
+          "name": "surrounding-whitespace",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": "中 a"
+            }
+          ]
+        },
+        {
+          "name": "no-break-mark-is-kept",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": "﻿"
+            }
+          ]
+        },
+        {
+          "name": "all-whitespace",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": ""
             }
           ]
         }

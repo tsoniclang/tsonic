@@ -1,0 +1,2 @@
+import { compare } from "common:text";
+function f(): boolean { const a = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaab"; const b = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaac"; return a.compare(b) < 0; } export const x: boolean = f();

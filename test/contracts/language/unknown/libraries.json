@@ -14,58 +14,17 @@
               "module": "entry",
               "logical": "entry.ts",
               "path": "src/entry.ts"
+            },
+            {
+              "instance": "app",
+              "module": "files",
+              "logical": "files.ts",
+              "path": "src/files.ts"
             }
           ],
           "library": true,
-          "maps": [
-            [
-              "app",
-              "files",
-              [
-                "sys",
-                "files"
-              ]
-            ]
-          ],
           "accepted": [
             "f"
-          ],
-          "libraries": [
-            {
-              "instance": "sys",
-              "module": "files",
-              "native": "Files",
-              "content": "1",
-              "items": [
-                {
-                  "id": "get",
-                  "name": "get",
-                  "text": "export declare function get(key: string): Unknown;",
-                  "facts": {
-                    "fails": false,
-                    "thread": "any",
-                    "requires": "nothing",
-                    "inputs": [
-                      {}
-                    ]
-                  }
-                },
-                {
-                  "id": "put",
-                  "name": "put",
-                  "text": "export declare function put(key: string, value: Unknown): void;",
-                  "facts": {
-                    "fails": false,
-                    "thread": "any",
-                    "requires": "nothing",
-                    "inputs": [
-                      {},
-                      {}
-                    ]
-                  }
-                }
-              ]
-            }
           ]
         },
         {
@@ -76,58 +35,17 @@
               "module": "entry",
               "logical": "entry.ts",
               "path": "src/entry.ts"
+            },
+            {
+              "instance": "app",
+              "module": "files",
+              "logical": "files.ts",
+              "path": "src/files.ts"
             }
           ],
           "library": true,
-          "maps": [
-            [
-              "app",
-              "files",
-              [
-                "sys",
-                "files"
-              ]
-            ]
-          ],
           "accepted": [
             "run"
-          ],
-          "libraries": [
-            {
-              "instance": "sys",
-              "module": "files",
-              "native": "Files",
-              "content": "1",
-              "items": [
-                {
-                  "id": "boundary#readUnknown",
-                  "name": "get",
-                  "text": "export declare function get(key: string): Unknown;",
-                  "facts": {
-                    "fails": false,
-                    "thread": "any",
-                    "requires": "nothing",
-                    "inputs": [
-                      {}
-                    ]
-                  }
-                },
-                {
-                  "id": "boundary#writeUnknown",
-                  "name": "put",
-                  "text": "export declare function put(key: string, value: Unknown): void;",
-                  "facts": {
-                    "fails": false,
-                    "thread": "any",
-                    "requires": "nothing",
-                    "inputs": [
-                      {},
-                      {}
-                    ]
-                  }
-                }
-              ]
-            }
           ],
           "calls": [
             {
@@ -135,6 +53,27 @@
               "gives": "text",
               "evaluation": "CONST03"
             }
+          ]
+        },
+        {
+          "name": "result",
+          "modules": [
+            {
+              "instance": "app",
+              "module": "entry",
+              "logical": "entry.ts",
+              "path": "src/entry.ts"
+            },
+            {
+              "instance": "app",
+              "module": "files",
+              "logical": "files.ts",
+              "path": "src/files.ts"
+            }
+          ],
+          "library": true,
+          "accepted": [
+            "f"
           ]
         }
       ]

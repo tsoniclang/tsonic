@@ -25,6 +25,24 @@
           ]
         }
       ]
+    },
+    {
+      "rule": "Copying the selected arm preserves its value and the tag of the resulting union.",
+      "cases": [
+        {
+          "name": "choice-storage-receiver",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": 13
+            }
+          ]
+        }
+      ]
     }
   ]
 }

@@ -1,0 +1,198 @@
+{
+  "autoImport": [
+    "lang:all"
+  ],
+  "rules": [
+    {
+      "rule": "a function that only reads what it has captured can be given to calls that overlap",
+      "cases": [
+        {
+          "name": "with-a-capture-that-it-owns",
+          "library": true,
+          "modules": [
+            {
+              "instance": "app",
+              "module": "entry",
+              "logical": "entry.ts",
+              "path": "src/entry.ts"
+            }
+          ],
+          "maps": [
+            [
+              "app",
+              "g",
+              [
+                "lib",
+                "g"
+              ]
+            ]
+          ],
+          "libraries": [
+            {
+              "instance": "lib",
+              "module": "g",
+              "native": "g",
+              "content": "1",
+              "items": [
+                {
+                  "id": "map",
+                  "name": "map",
+                  "text": "export declare function map(list: Slice<string>, call: owned<(x: string) => string>): string[];",
+                  "facts": {
+                    "fails": true,
+                    "thread": "any",
+                    "requires": "nothing",
+                    "inputs": [
+                      {
+                        "escapes": "no"
+                      },
+                      {
+                        "keeps": true,
+                        "calls": [
+                          "during",
+                          "later",
+                          "repeated",
+                          "overlapping"
+                        ],
+                        "accepts": "native"
+                      }
+                    ]
+                  }
+                }
+              ]
+            }
+          ],
+          "accepted": true
+        },
+        {
+          "name": "async-with-a-copy",
+          "library": true,
+          "modules": [
+            {
+              "instance": "app",
+              "module": "entry",
+              "logical": "entry.ts",
+              "path": "src/entry.ts"
+            }
+          ],
+          "maps": [
+            [
+              "app",
+              "g",
+              [
+                "lib",
+                "g"
+              ]
+            ]
+          ],
+          "libraries": [
+            {
+              "instance": "lib",
+              "module": "g",
+              "native": "g",
+              "content": "1",
+              "items": [
+                {
+                  "id": "each",
+                  "name": "each",
+                  "text": "export declare function each(call: owned<() => Task<void>>): void;",
+                  "facts": {
+                    "fails": true,
+                    "thread": "any",
+                    "requires": "nothing",
+                    "inputs": [
+                      {
+                        "keeps": true,
+                        "calls": [
+                          "during",
+                          "later",
+                          "repeated",
+                          "overlapping"
+                        ],
+                        "accepts": "native"
+                      }
+                    ]
+                  }
+                }
+              ]
+            }
+          ],
+          "accepted": true
+        },
+        {
+          "name": "map-a-slice-with-an-owned-capture",
+          "library": true,
+          "modules": [
+            {
+              "instance": "app",
+              "module": "entry",
+              "logical": "entry.ts",
+              "path": "src/entry.ts"
+            }
+          ],
+          "maps": [
+            [
+              "app",
+              "g",
+              [
+                "lib",
+                "g"
+              ]
+            ]
+          ],
+          "libraries": [
+            {
+              "instance": "lib",
+              "module": "g",
+              "native": "g",
+              "content": "1",
+              "items": [
+                {
+                  "id": "boundary#map",
+                  "name": "map",
+                  "text": "export declare function map(list: Slice<string>, call: owned<(x: string) => string>): string[];",
+                  "facts": {
+                    "fails": true,
+                    "thread": "any",
+                    "requires": "nothing",
+                    "inputs": [
+                      {
+                        "escapes": "no"
+                      },
+                      {
+                        "keeps": true,
+                        "calls": [
+                          "during",
+                          "later",
+                          "repeated",
+                          "overlapping"
+                        ],
+                        "accepts": "native"
+                      }
+                    ]
+                  }
+                }
+              ]
+            }
+          ],
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "with": [
+                " ! "
+              ],
+              "gives": [
+                "a!",
+                "b!"
+              ],
+              "evaluation": "CONST03"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

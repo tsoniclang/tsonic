@@ -18,6 +18,32 @@
               "gives": "ba|ab"
             }
           ]
+        },
+        {
+          "name": "first-and-last-empty",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": true
+            }
+          ]
+        },
+        {
+          "name": "step-back-and-match",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": true
+            }
+          ]
         }
       ]
     },
@@ -62,6 +88,32 @@
               "gives": "The position belongs to another text"
             }
           ]
+        },
+        {
+          "name": "foreign-end",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": "The position belongs to another text"
+            }
+          ]
+        },
+        {
+          "name": "reversed",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": "The end is before the start"
+            }
+          ]
         }
       ]
     },
@@ -78,6 +130,73 @@
             {
               "call": "run",
               "gives": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "The conversion to UTF-16 counts two units for a supplementary character and excludes its middle.",
+      "cases": [
+        {
+          "name": "units-and-characters",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "Text search and comparison include the characters after a long common prefix.",
+      "cases": [
+        {
+          "name": "long-common-prefix",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "Equality compares offsets in equal texts. Comparing positions in different texts fails even when the offsets agree.",
+      "cases": [
+        {
+          "name": "same-text-at-another-position",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": true
+            }
+          ]
+        },
+        {
+          "name": "same-offset-in-different-texts",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": "The position belongs to another text"
             }
           ]
         }
