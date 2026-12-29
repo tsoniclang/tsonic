@@ -88,7 +88,10 @@ Preserve approved file contents and decisions when relocating an inventory.
 The private root package owns formatting for the whole checkout. Compiler
 and library packages have no dependency on these tools. Run `npm ci` at
 the root to install the pinned tools and activate the tracked pre-push hook.
-Install the shared compiler's dependencies in `compilers/shared` as usual.
+Use worktree configuration when the clone has enabled it. Otherwise use
+the clone's local configuration. Installing from an archive needs no Git
+configuration. Install the shared compiler's dependencies in `compilers/shared`
+as usual.
 
 | Owner | Responsibility |
 | --- | --- |
@@ -100,6 +103,9 @@ Install the shared compiler's dependencies in `compilers/shared` as usual.
 Leave the bytes of programs with expected source positions, text fixtures,
 expected output, generated tables, seed inputs and reviewed native sources
 to their owners. Their tests and approval records depend on those bytes.
+Tests that inspect authored source read its declarations or formatted
+text. When the source changes, update the guide's quotations to match it.
+Keep the same checks of names, positions, arity and diagnostic coverage.
 Markdown and JSON contain machine-read examples, manifests and test data.
 
 A file has at most 1,050 lines and a function at most 120, including tests.
