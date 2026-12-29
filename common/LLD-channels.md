@@ -111,6 +111,23 @@ jobs and releases them outside the lock. Close is idempotent. Wake
 both sides. A waiting send that loses to close fails and releases its
 unaccepted input once. A completed receive owns the removed item.
 
+**Ownership across admission.** In `threads/channel.ts` the waiting
+send owns T directly. On rejection, failure or cancellation the guard
+ends before the send releases the unaccepted value. On admission transfer
+the value once into `Inbox<T>`. On removal the receive owns it through
+notification until it returns the item. A failed notification releases
+the removed value outside the guard. For an open T the compiler checks
+the completion duty at the closed use as for the list storing the item.
+Never allocate a separate container to discharge that obligation.
+A delivered item containing null remains distinct from end of input.
+
+In `threads/inbox.ts`, decide admission before taking ownership, under
+the caller's guard. The channel rechecks closed and full after each
+wake. In `executor/posts.ts` ignore a retired port and reject a full
+inbox as a host error. Only then transfer to the private FIFO. Its
+insertion reports the empty transition. Numeric tickets stay unboxed.
+No rejection route may discard an unconstrained owned parameter.
+
 One mutex serializes close, enqueue, removal and waiter changes.
 Block with `changed.wait(guard)` on that mutex in a predicate loop.
 Use separate reader and writer conditions. A change signals the other

@@ -18,6 +18,7 @@ export class Inbox<T> {
     pending(): boolean { return this.items.hasValue(); }
     full(): boolean { return this.items.len() === this.limit; }
 
+    // The caller has checked open capacity under this same guard.
     // True only for the transition which must wake an idle owner.
     // The caller holds the grant and has checked capacity and closure.
     admit(this: mut<Inbox<T>>, value: owned<T>): boolean {
