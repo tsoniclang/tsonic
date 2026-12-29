@@ -24,3 +24,5 @@ src/printer/runtime.ts	transfer	out.text("unsafe { core::ptr::copy_nonoverlappin
 src/printer/runtime.ts	transfer	out.text(concat("unsafe { ", concat(first, ".read() }")));
 src/printer/runtime.ts	transfer	out.text("unsafe { ");
 src/printer/runtime.ts	address	out.text("unsafe { ");
+test/command/command.test.mjs	main	"pub fn compare(a: *mut i8, b: *const i8) -> bool { !a.is_null() && b.is_null() }",
+test/command/command.test.mjs	main	writeFileSync(file, "pub fn compare(a: *mut i16, b: *const i8) -> bool { !a.is_null() && b.is_null() }");
