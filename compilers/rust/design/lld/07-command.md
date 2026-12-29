@@ -455,7 +455,7 @@ ordinary Rust imports in the same fixture must still resolve.
 
 Use the language imports of the selected package. Omission supplies
 lang:defaults. A written list replaces it, including the empty list.
-The compiler assembly requests lang:all. A language module has no Rust
+The compiler assembly uses the shared compiler package list of automatic imports, including common:prelude. A language module has no Rust
 path. Preserve the parameter subject of a method or constructor marker
 on the written input, excluding the receiver. Apply the reader's subject
 check there. An unsupported subject remains a diagnostic.

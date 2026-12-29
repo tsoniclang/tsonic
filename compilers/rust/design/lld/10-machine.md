@@ -1,12 +1,18 @@
 # 10. Machine instructions and the native boundary
 
-This section implements the [shared writer contract](https://github.com/tsoniclang/tsonic/blob/main/compilers/shared/design/lld/program/writers.md),
+This section implements the [shared writer contract](https://github.com/tsoniclang/tsonic/blob/main/compilers/shared/design/hld/writers.md),
 part 26 and the platform inventory in library surface section 8.
 Read `program.types.carrier(id)` for carrier types and the Storage, Interior and Atomic families. Use the returned kind and element for representation and operations.
 The fixture interns its types in the same shared table and uses the same
 query. Neither a class name nor a method name
 selects an instruction. A Call owns its ordered arguments, result and
-failure edge. Read its MachineTarget once. Check the shared shape and
+failure edge. Resolve each call through the selected demand index using the body number, operation id and original call.
+Read the operands of the original call in order through the body pool. Only a selected MachineTarget denotes
+an instruction. Collection methods, text walks and literal factories follow ordinary bodies and constants.
+Keep the family parameter on each run so the wrong storage pool is a compile error.
+Compare data-free method and carrier tags by identity. Narrow Resize before reading its clone, ReplaceValue
+before reading its view and CompareExchange before reading its failure order. Init has no order.
+Use the runtime role identity until an output boundary needs its key. Check the shared shape and
 word predicates before writing. Reject an absent required row.
 
 ## 1. Representation and operations

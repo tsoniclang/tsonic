@@ -2,6 +2,11 @@
 
 Test after the whole change.
 
+Build a synchronous application with a private `twice(n: int32)` and an exported main. Compile and run
+the generated Rust. Checking `twice(21) !== 42` must give silent success. With only the comparison
+changed to 41 the process must fail and report the uncaught error containing `answer`.
+Use the compiler API and a real native executable for each case. An omitted main must fail the second case.
+
 The default command covers native runtime tests, debug shared calls and
 manual storage and simultaneous slice projections under both Miri models. Run additional modes
 separately. Record the input revision, counts, ignored cases and failures
