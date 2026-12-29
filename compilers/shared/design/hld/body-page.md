@@ -20,7 +20,7 @@ export function sum(xs: int32[]): int32 {
 }
 ```
 
-`selection.body` gives a synchronous function taking a read of the array. Its root `statement` declares `total`, traverses `xs` once and returns `total`. The item and accumulator `binding` reads give a copied integer and a mutable local. The body tests `x > 0` and updates only on true. The `expression` reads and update specify signed 32-bit wrapping. No index is observed. Exhaustion reaches the return. `cleanup` has no work.
+`selection.body` gives a synchronous function taking a read of the array. Its root `statement` declares `total`, traverses `xs` once and returns `total`. The item and accumulator `binding` reads give a read loan and a mutable local. Both uses of the item copy the integer. Its source stays unchanged and its loan needs neither an address nor escape, so the target may hold it by value. The body tests `x > 0` and updates only on true. The `expression` reads and update specify signed 32-bit wrapping. No index is observed. Exhaustion reaches the return. `cleanup` has no work.
 
 | JavaScript | C# | Rust | Mojo |
 | --- | --- | --- | --- |

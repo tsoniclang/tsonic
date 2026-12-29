@@ -174,7 +174,7 @@ export type Target = BodyId | ExternalId | MachineTarget | DispatchSlot | Callab
 
 /** [lld] A selected callback and the separate effects of invoking it and ending its environment. */
 export class CallbackSupplier implements ImplicitlyCopyable {
-    /** [lld] Body number for selection.body in the call's domain. */
+    /** [lld] Body number for selection.body in the domain of the call or fixed capture. */
     readonly invocation: uint32;
     /** [lld] Invoking this supplier requires an executor. */
     readonly callExecutor: boolean;
@@ -196,8 +196,9 @@ export class CallEffects {
     readonly acknowledged: boolean;
     /** [lld] Supply `Invocation.retainsTask` at construction. */
     readonly retainsTask: boolean;
-    /** [lld] Transfer the per-formal effects to Invocation without copying the selected sets. */
+    /** [lld] Transfer each formal's selected callbacks and executor obligations to `Invocation.suppliers`. */
     suppliers: List<List<CallbackSupplier> | null>;
+
     constructor(
         fails: boolean,
         requiresExecutor: boolean,
@@ -263,6 +264,43 @@ export class Statement {
     }
 }
 
+/** [lld] A host helper with the supplier environment selected for this occurrence. */
+export class Forward implements ImplicitlyCopyable {
+    /** [lld] Read this number in the Host domain, including for a function-valued helper. */
+    readonly number: uint32;
+
+    constructor(number: uint32) {
+        design();
+    }
+}
+
+/** [lld] A host invocation that submits one or more kernels. */
+export class Submissions {
+    /** [lld]
+     * Index by formal position in Call.inputs. Each present number indexes
+     * Facts.kernels.launches in this selection. Null denotes an ordinary input.
+     */
+    readonly launches: List<uint32 | null>;
+
+    constructor(launches: owned<List<uint32 | null>>) {
+        design();
+    }
+}
+
+/** [lld] The source and selected result before attaching executable children. */
+export class ExpressionSite {
+    /** [lld] Supply Expression.site including the original module and range. */
+    readonly site: SourceSite;
+    /** [lld] Supply Expression.type after closing its arguments. */
+    readonly type: TypeId;
+    /** [lld] Transfer the evaluated location, if any, to Expression.place. */
+    place: Location | null;
+
+    constructor(site: SourceSite, type: TypeId, place: owned<Location | null>) {
+        design();
+    }
+}
+
 /** [lld] One selected evaluation with its result and owned phases. */
 export class Expression {
     /** [lld] Original location even after substitution. */
@@ -276,10 +314,16 @@ export class Expression {
     /** [lld] Phases belonging directly to this occurrence. */
     readonly events: List<Event>;
 
+    /** [lld]
+     * Host only. Forward selects a specialized helper at Call or FunctionValue.
+     * Submissions belongs to the submitting Call. No answer on an ordinary
+     * expression. A direct device call uses Invocation.device instead.
+     */
+    readonly kernel: Forward | Submissions | null;
+
     constructor(
-        site: SourceSite,
-        type: TypeId,
-        place: owned<Location | null>,
+        source: owned<ExpressionSite>,
+        kernel: owned<Forward | Submissions | null>,
         kind: owned<ExpressionKind<Use, Invocation, Suspension>>,
         events: owned<List<Event>>,
     ) {
@@ -358,7 +402,15 @@ export class DeclarationSite implements ImplicitlyCopyable {
     readonly name: string | null;
     /** [lld] Supply `Binding.scope` at construction. */
     readonly scope: ScopeRef;
-    constructor(site: SourceSite, declaration: StatementRef | null, name: string | null, scope: ScopeRef) {
+    /** [lld] Supply the fixed capture's Binding.supplier before any call is visited. */
+    readonly supplier: CallbackSupplier | null;
+    constructor(
+        site: SourceSite,
+        declaration: StatementRef | null,
+        name: string | null,
+        scope: ScopeRef,
+        supplier: CallbackSupplier | null,
+    ) {
         design();
     }
 }
@@ -381,29 +433,40 @@ export class Binding {
     readonly mutable: boolean;
     /** [lld] Lifetime, backing and suspension requirements. */
     readonly storage: Storage;
+    /** [lld]
+     * The fixed supplier of a function-valued device capture. Read the binding
+     * at Signature.captures[i] to lay out nested environments before emitting
+     * calls. Its invocation is a number in the same Device domain. Null for a
+     * capture without a fixed function and for ordinary bindings.
+     */
+    readonly supplier: CallbackSupplier | null;
 
     constructor(source: DeclarationSite, type: TypeId, mode: PassingMode, mutable: boolean, storage: owned<Storage>) {
         design();
     }
 }
 
-/** [lld] Private storage transferred whole into one selected owner after coverage succeeds. */
+/** [lld] Private columns transferred into one selected owner after coverage succeeds. */
 export class SelectedRows {
     /** [lld] Preserve the closed statement positions and scope of every sequence. */
-    readonly statements: List<Statement>;
+    statements: List<Statement>;
     /** [lld] Keep one expression per evaluation including repeated projections of the same value. */
-    readonly expressions: List<Expression>;
-    /** [lld] Transfer the binding table into SelectedBody.bindings. */
-    bindings: List<Binding>;
+    expressions: List<Expression>;
     /** [lld] Keep one unfiltered cleanup with stable entries for every departure in these rows. */
-    readonly cleanup: CleanupPlan;
+    cleanup: CleanupPlan;
 
-    /** [lld] Take the completed rows without retaining proof tables, builders or selection state. */
+    /** [lld] Transfer the ordered home table directly into `SelectedBody.bindings`. */
+    bindings: List<Binding>;
+    /** [lld] Loss evidence from the selected cleanup before any native projection. */
+    readonly taskLoss: TaskLoss | null;
+
+    /** [lld] Move the columns into their single owner after checking their common stamp. */
     constructor(
         statements: owned<List<Statement>>,
         expressions: owned<List<Expression>>,
-        bindings: owned<List<Binding>>,
         cleanup: owned<CleanupPlan>,
+        bindings: owned<List<Binding>>,
+        taskLoss: TaskLoss | null,
     ) {
         design();
     }
@@ -419,9 +482,7 @@ export class BodyIdentity implements ImplicitlyCopyable {
     readonly domain: Domain;
     /** [lld] Number in the selected execution domain. */
     readonly number: uint32;
-    /** [lld] Root in this same stamped identity. */
-    readonly root: StatementRef;
-    constructor(owner: BodyStamp, id: BodyId, domain: Domain, number: uint32, root: StatementRef) {
+    constructor(owner: BodyStamp, id: BodyId, domain: Domain, number: uint32) {
         design();
     }
 }
@@ -444,21 +505,15 @@ export class TaskLoss implements ImplicitlyCopyable {
 export class Execution {
     /** [lld] Supply `SelectedBody.form` at construction. */
     readonly form: Form;
+    /** [lld] Supply `SelectedBody.root` at construction. */
+    readonly root: StatementRef;
     /** [lld] Supply `SelectedBody.canSuspend` at construction. */
     readonly canSuspend: boolean;
     /** [lld] Supply `SelectedBody.initial` at construction. */
     initial: Suspension | null;
     /** [lld] Supply `SelectedBody.cost` at construction. */
     readonly cost: uint32;
-    /** [lld] Supply `SelectedBody.taskLoss` at construction. */
-    readonly taskLoss: TaskLoss | null;
-    constructor(
-        form: Form,
-        canSuspend: boolean,
-        initial: owned<Suspension | null>,
-        cost: uint32,
-        taskLoss: TaskLoss | null,
-    ) {
+    constructor(form: Form, root: StatementRef, canSuspend: boolean, initial: owned<Suspension | null>, cost: uint32) {
         design();
     }
 }
