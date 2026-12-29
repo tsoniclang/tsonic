@@ -12,7 +12,9 @@ import type { ConstantId } from "../storage/constant.js";
 import type { BodyId, DeliveryId, ExternalId, ModuleConstantId } from "../storage/key.js";
 import type { BindingRef, Point } from "./structure.js";
 
+/** [lld] A selected constant, including a folded computation. */
 export class Literal implements ImplicitlyCopyable {
+    /** [lld] Identity in the program's constant table. */
     readonly constant: ConstantId;
 
     constructor(constant: ConstantId) {
@@ -20,7 +22,9 @@ export class Literal implements ImplicitlyCopyable {
     }
 }
 
+/** [lld] Access a named or generated root. */
 export class Read implements ImplicitlyCopyable {
+    /** [lld] Local storage or a module constant. */
     readonly root: BindingRef | ModuleConstantId;
 
     constructor(root: BindingRef | ModuleConstantId) {
@@ -28,7 +32,9 @@ export class Read implements ImplicitlyCopyable {
     }
 }
 
+/** [lld] Select a field of a single closed layout. */
 export class Field implements ImplicitlyCopyable {
+    /** [lld] Position in that layout. */
     readonly position: uint32;
 
     constructor(position: uint32) {
@@ -36,7 +42,9 @@ export class Field implements ImplicitlyCopyable {
     }
 }
 
+/** [lld] Select the payload of the checked alternative. */
 export class ArmValue implements ImplicitlyCopyable {
+    /** [lld] Type of the active arm. */
     readonly type: TypeId;
 
     constructor(type: TypeId) {
@@ -44,8 +52,11 @@ export class ArmValue implements ImplicitlyCopyable {
     }
 }
 
+/** [lld] Select an indexed place or value. */
 export class Element<U> {
+    /** [lld] Index evaluated once before access. */
     readonly selector: origins<U, selector>;
+    /** [lld] Site of the checked bound or its proof. */
     readonly bounds: Point;
 
     constructor(selector: owned<U>, bounds: Point) {
@@ -53,10 +64,14 @@ export class Element<U> {
     }
 }
 
+/** [lld] Follow a selected loan to its referent. */
 export class ThroughLoan implements ImplicitlyCopyable {}
 
+/** [lld] Select one component of an evaluated base. */
 export class Projection<U> {
+    /** [lld] Source of the selected component. */
     readonly base: origins<U, base>;
+    /** [lld] Chosen projection with any computed selector. */
     readonly part: origins<Field | ArmValue | Element<U> | ThroughLoan, part>;
 
     constructor(base: owned<U>, part: owned<Field | ArmValue | Element<U> | ThroughLoan>) {
@@ -64,8 +79,11 @@ export class Projection<U> {
     }
 }
 
+/** [lld] Test membership against closed alternatives. */
 export class TypeTest<U> {
+    /** [lld] Subject evaluated before the test. */
     readonly value: origins<U, value>;
+    /** [lld] Permitted alternatives. */
     readonly types: List<TypeId>;
 
     constructor(value: owned<U>, types: owned<List<TypeId>>) {
@@ -73,9 +91,13 @@ export class TypeTest<U> {
     }
 }
 
+/** [lld] Apply the selected conversion at this use. */
 export class Cast<U> {
+    /** [lld] Source with its original support. */
     readonly value: origins<U, value>;
+    /** [lld] Width and conversion rule for a numeric change. */
     readonly numeric: NumericConversion | null;
+    /** [lld] Selected interface evidence when required. */
     readonly delivery: DeliveryId | null;
 
     constructor(value: owned<U>, numeric: NumericConversion | null, delivery: DeliveryId | null) {
@@ -83,9 +105,13 @@ export class Cast<U> {
     }
 }
 
+/** [lld] Perform a numeric operation in the selected domain. */
 export class Scalar<U> {
+    /** [lld] First or sole operand. */
     readonly left: origins<U, left>;
+    /** [lld] Chosen operator and overflow policy. */
     readonly operation: NumericOperation;
+    /** [lld] Second operand for a binary operation. */
     readonly right: origins<U | null, right>;
 
     constructor(left: owned<U>, operation: NumericOperation, right: owned<U | null>) {
@@ -93,7 +119,9 @@ export class Scalar<U> {
     }
 }
 
+/** [lld] Compute logical negation. */
 export class Negate<U> {
+    /** [lld] Boolean input observed once. */
     readonly value: origins<U, value>;
 
     constructor(value: owned<U>) {
@@ -101,10 +129,15 @@ export class Negate<U> {
     }
 }
 
+/** [lld] Compare two values in the selected domain. */
 export class Compare<U> {
+    /** [lld] First observation. */
     readonly left: origins<U, left>;
+    /** [lld] Chosen equality or ordering test. */
     readonly relation: Relation;
+    /** [lld] How the selected operands compare. */
     readonly subject: CompareSubject;
+    /** [lld] Second observation. */
     readonly right: origins<U, right>;
 
     constructor(left: owned<U>, relation: Relation, subject: CompareSubject, right: owned<U>) {
@@ -112,9 +145,13 @@ export class Compare<U> {
     }
 }
 
+/** [lld] Compute a value from exactly one chosen arm. */
 export class Conditional<U> {
+    /** [lld] Predicate with the exact decision point. */
     readonly test: origins<U, test>;
+    /** [lld] Value evaluated on true. */
     readonly yes: origins<U, yes>;
+    /** [lld] Value evaluated on false. */
     readonly no: origins<U, no>;
 
     constructor(test: owned<U>, yes: owned<U>, no: owned<U>) {
@@ -122,9 +159,13 @@ export class Conditional<U> {
     }
 }
 
+/** [lld] Evaluate only the operands required for a boolean result. */
 export class ShortCircuit<U> {
+    /** [lld] First observation and decision. */
     readonly left: origins<U, left>;
+    /** [lld] Result that skips the right side. */
     readonly decisive: boolean;
+    /** [lld] Operand executed only for the nondecisive result. */
     readonly right: origins<U, right>;
 
     constructor(left: owned<U>, decisive: boolean, right: owned<U>) {
@@ -132,8 +173,11 @@ export class ShortCircuit<U> {
     }
 }
 
+/** [lld] Supply a fallback only for a null result. */
 export class Coalesce<U> {
+    /** [lld] One observation used for the decision and the present value. */
     readonly left: origins<U, left>;
+    /** [lld] Value evaluated on the absent arm. */
     readonly fallback: origins<U, fallback>;
 
     constructor(left: owned<U>, fallback: owned<U>) {
@@ -141,9 +185,13 @@ export class Coalesce<U> {
     }
 }
 
+/** [lld] A single construction step. */
 export class Initializer<U> {
+    /** [lld] Selected field or ordinal in construction order. */
     readonly position: uint32;
+    /** [lld] Value evaluated before installation. */
     readonly value: origins<U, value>;
+    /** [lld] Point at which the acquired prefix grows. */
     readonly install: Point;
 
     constructor(position: uint32, value: owned<U>, install: Point) {
@@ -153,8 +201,11 @@ export class Initializer<U> {
 
 /** [lld] Evaluate one list spread, append by its selected access and reserve the remaining individual elements. */
 export class AppendRange<U> {
+    /** [lld] Input whose use chooses borrowed or consuming append. */
     readonly source: origins<U, source>;
+    /** [lld] Later individual elements requiring capacity. */
     readonly remaining: uint32;
+    /** [lld] Append point after evaluating this source. */
     readonly install: Point;
 
     constructor(source: owned<U>, remaining: uint32, install: Point) {
@@ -164,8 +215,11 @@ export class AppendRange<U> {
 
 /** [lld] Bind the source once even when a later field replaces all of its public fields. */
 export class FieldGroup<U> {
+    /** [lld] Record or class evaluated once. */
     readonly source: origins<U, source>;
+    /** [lld] Storage shared by field projections. */
     readonly binding: BindingRef;
+    /** [lld] Ordered surviving installations from this source. */
     readonly fields: List<Initializer<U>>;
 
     constructor(source: owned<U>, binding: BindingRef, fields: owned<List<Initializer<U>>>) {
@@ -176,9 +230,13 @@ export class FieldGroup<U> {
 /** [lld] Each part is visited in source order. A spread may install zero, one or many members. */
 export type ConstructionPart<U> = Initializer<U> | AppendRange<U> | FieldGroup<U>;
 
+/** [lld] Assemble an aggregate with prefix cleanup. */
 export class Construct<U> {
+    /** [lld] Storage under construction. */
     readonly receiver: BindingRef;
+    /** [lld] Ordered initializers and spread groups. */
     readonly parts: List<ConstructionPart<U>>;
+    /** [lld] Point where the entire aggregate is available. */
     readonly complete: Point;
 
     constructor(receiver: BindingRef, parts: owned<List<ConstructionPart<U>>>, complete: Point) {
@@ -186,8 +244,11 @@ export class Construct<U> {
     }
 }
 
+/** [lld] Initialize the selected number of elements. */
 export class Fill<U> {
+    /** [lld] Element count with its checks. */
     readonly count: origins<U, count>;
+    /** [lld] Selected initializer for the fill. */
     readonly value: origins<U, value>;
 
     constructor(count: owned<U>, value: owned<U>) {
@@ -195,7 +256,9 @@ export class Fill<U> {
     }
 }
 
+/** [lld] Evaluate and combine the written pieces. */
 export class Interpolate<U> {
+    /** [lld] Text fragments and converted values in source order. */
     readonly parts: List<U>;
 
     constructor(parts: owned<List<U>>) {
@@ -203,8 +266,11 @@ export class Interpolate<U> {
     }
 }
 
+/** [lld] Bind a callable with its selected captures. */
 export class FunctionValue<U> {
+    /** [lld] Resolved function, closure or external contract. */
     readonly functionId: BodyId | ExternalId;
+    /** [lld] Capture uses in acquisition order. */
     readonly captures: List<U>;
 
     constructor(functionId: BodyId | ExternalId, captures: owned<List<U>>) {
@@ -212,12 +278,19 @@ export class FunctionValue<U> {
     }
 }
 
+/** [lld] A written or implicit invocation with an explicit handoff. */
 export class Call<U, C> {
+    /** [lld] Resolved target including a machine instruction when selected. */
     readonly target: origins<C, target>;
+    /** [lld] Callable expression for a value call. */
     readonly callee: origins<U | null, callee>;
+    /** [lld] Receiver use when present. */
     readonly receiver: origins<U | null, receiver>;
+    /** [lld] One child per formal after rest gathering or forwarding. */
     readonly inputs: List<U>;
+    /** [lld] Last caller responsibility before entering the callee. */
     readonly handoff: Point;
+    /** [lld] Call point whose failure follows handoff. */
     readonly invoke: Point;
 
     constructor(
@@ -232,8 +305,11 @@ export class Call<U, C> {
     }
 }
 
+/** [lld] Begin the selected work according to its execution contract. */
 export class Start<U> {
+    /** [lld] Task or selected work to start. */
     readonly task: origins<U, task>;
+    /** [lld] Whether responsibility transfers to background execution. */
     readonly background: boolean;
 
     constructor(task: owned<U>, background: boolean) {
@@ -241,8 +317,11 @@ export class Start<U> {
     }
 }
 
+/** [lld] Observe a task completion at a single wait site. */
 export class Wait<U, W> {
+    /** [lld] Task acquired before suspension. */
     readonly task: origins<U, task>;
+    /** [lld] Timing, delivery and close facts. */
     readonly waiting: origins<W, waiting>;
 
     constructor(task: owned<U>, waiting: owned<W>) {
@@ -250,6 +329,7 @@ export class Wait<U, W> {
     }
 }
 
+/** [lld] The expression alternatives shared between formation and closed selection. */
 export type ExpressionKind<U, C, W> =
     | Literal
     | Read
