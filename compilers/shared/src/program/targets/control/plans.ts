@@ -14,6 +14,7 @@ import {
     IfReady,
     Install as Write,
     Lose,
+    Occupied,
     Possible,
     Range,
     Replace,
@@ -23,7 +24,7 @@ import {
     type StartId,
 } from "../../../core/bodies/release.js";
 import { Declare } from "../../../core/bodies/statements.js";
-import { BindingRef, type Point, ScopeRef } from "../../../core/bodies/structure.js";
+import { BindingRef, type Point, ScopeRef, StatementRef } from "../../../core/bodies/structure.js";
 import { ClosingBody, Raising, Value } from "../../../core/bodies/ways.js";
 import type { OperationId } from "../../../core/operations/operation.js";
 import { Cleanup as Duty } from "../../../core/storage/layout.js";
@@ -155,10 +156,36 @@ function install(view: Observations, row: Write): InstallValue {
     return new InstallValue(view.location(row.place), is<Id<Slot>>(value) ? view.binding(value) : value, at);
 }
 
-function follow(pending: mut<List<ActionId>>, next: ActionId | null): void {
-    if (next !== null) {
-        appendRow(pending, next);
+// An arm returns to its Select. A failure leaves that arm and must
+// independently reach the installation before escaping the store.
+class InstallPath implements ImplicitlyCopyable {
+    readonly action: ActionId;
+    readonly arm: boolean;
+
+    constructor(action: ActionId, arm: boolean) {
+        this.action = action;
+        this.arm = arm;
     }
+}
+
+function follow(pending: mut<List<InstallPath>>, next: ActionId | null, arm: boolean): boolean {
+    if (next === null) {
+        return arm;
+    }
+    appendRow(pending, new InstallPath(next, arm));
+    return true;
+}
+
+function matches(store: Store, install: Write): boolean {
+    if (!store.place.same(install.place)) {
+        return false;
+    }
+    const old = store.value;
+    const value = install.value;
+    if (is<Id<Slot>>(old)) {
+        return is<Id<Slot>>(value) && old.same(value);
+    }
+    return !is<Id<Slot>>(value) && old.same(value);
 }
 
 // A statement in a finalizer has one write, but may have many starts.
@@ -166,12 +193,14 @@ function follow(pending: mut<List<ActionId>>, next: ActionId | null): void {
 // Stop at Install. The outer scope's work belongs to another entry.
 class Installations {
     private owners: Uint32Vector;
+    private arms: Uint32Vector;
     private writes: Uint32Vector;
     valid: boolean;
 
     constructor(exits: Departures) {
         const code: borrow<Verified> = exits.view.code;
         this.owners = zeros(code.actionCount());
+        this.arms = zeros(code.actionCount());
         this.writes = zeros(code.startCount());
         this.valid = true;
         for (let i: uint32 = 0; i < code.startCount(); i += 1) {
@@ -195,35 +224,44 @@ class Installations {
     ): boolean {
         const code: borrow<Verified> = exits.view.code;
         const owner = exits.entry(id, 0).position + 1;
-        let pending = createList<ActionId>();
-        follow(pending, first);
+        const store = code.body.row(op).operation;
+        let pending = createList<InstallPath>();
+        if (!is<Store>(store) || !follow(pending, first, false)) {
+            return false;
+        }
         while (rowCount(pending) !== 0) {
-            const next = popRow(pending);
+            const step = popRow(pending);
+            const next = step.action;
             const seen = this.owners.at(next.position);
             if (seen !== 0) {
-                if (seen !== owner) {
+                if (seen !== owner || (this.arms.at(next.position) !== 0) !== step.arm) {
                     return false;
                 }
                 continue;
             }
             this.owners.replace(next.position, owner);
+            if (step.arm) {
+                this.arms.replace(next.position, 1);
+            }
             const action = code.action(next);
             const work = action.work;
             if (is<Write>(work)) {
-                if (!work.write.same(op)) {
+                if (step.arm || !work.write.same(op) || !matches(store, work)) {
                     return false;
                 }
                 this.writes.replace(id.position, next.position + 1);
                 continue;
             }
-            follow(pending, action.then);
+            if (!follow(pending, action.then, step.arm)) {
+                return false;
+            }
             if (is<Select>(work)) {
-                follow(pending, work.yes);
-                follow(pending, work.no);
+                follow(pending, work.yes, true);
+                follow(pending, work.no, true);
             }
             const failure = action.failure;
-            if (is<Possible>(failure)) {
-                follow(pending, code.route(failure.route).first);
+            if (is<Possible>(failure) && !follow(pending, code.route(failure.route).first, false)) {
+                return false;
             }
         }
         return this.writes.at(id.position) !== 0;
@@ -492,9 +530,26 @@ function plans(rows: mut<List<List<Step>>>): List<General> {
     return move(result);
 }
 
-// A scope-wide lifetime starts only after the declaration actually
-// acquires the whole value. A departure transferring any of its parts
-// or a further whole assignment rules out one uninterrupted lifetime.
+// Installations already proved both continuations install this write.
+// A plain replacement does not introduce a fresh gap in ownership.
+function occupied(code: Verified, op: OperationId): boolean {
+    const starts = code.starts(op);
+    let found = false;
+    for (let i: uint32 = 0; i < starts.count; i += 1) {
+        const id = code.at(starts, i);
+        const at = code.start(id).site;
+        if (is<Replace>(at) && is<Possible>(code.answer(id))) {
+            if (!at.write.same(op) || !is<Occupied>(code.replaced(id))) {
+                return false;
+            }
+            found = true;
+        }
+    }
+    return found;
+}
+
+// Only the declaration can start the interval. Transfer of the whole
+// owner or one part breaks it even if a later store fills the hole.
 function acquisitions(view: Observations, count: uint32): List<Point | null> {
     const code: borrow<Verified> = view.code;
     const tree = code.body.structure();
@@ -510,8 +565,14 @@ function acquisitions(view: Observations, count: uint32): List<Point | null> {
             const place = code.body.place(op.place);
             const root = place.root;
             if (is<Id<Slot>>(root) && place.steps.count === 0) {
-                const prior = writes.at(root.position);
-                writes.replace(root.position, prior + 1);
+                const point = tree.link(id).point;
+                const node = point.node;
+                if (is<StatementRef>(node) && is<Declare<Child>>(rowAt(tree.statements, node.position).kind)) {
+                    const prior = writes.at(root.position);
+                    writes.replace(root.position, prior + 1);
+                } else if (!occupied(code, id)) {
+                    writes.replace(root.position, 2);
+                }
             }
         }
     }
