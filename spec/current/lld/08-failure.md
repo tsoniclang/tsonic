@@ -36,7 +36,6 @@ This part adds `throw`, `try`, `catch` and `finally`, and completes the checks o
 | `Call` of a library operation | Its external mayFail at entry. Later execution and close have their own may answers. |
 | `Split` | if the field `fails` is true: `split` with a place that is not known to be inside |
 | `Advance` | Only Produce can fail directly, on a failed request. An end of its work can fail separately. |
-| `Compare` of two positions | always, because their texts can be different |
 | `Await` | A possible failure of the task execution. Keep this way unless the actual contract excludes it. |
 | `Bound` | if the field `fails` is true. Typing skips this operation for a known valid index. An open length keeps the failure edge. After substitution both operands can be known. A valid index clears the flag in the closed body, an invalid one gives INDEX01. |
 | `Arithmetic`, `Convert` | what `types/builtins/faults` says |
