@@ -3,6 +3,8 @@
 # loan's type so the last access also ends the owner's native loan.
 # A wider carrier requires the selected backing and lifetime.
 # Three lifetime tests move an owning String before and after last use.
+# The optional case consumes the loan wrapper with takeoption at last use,
+# then moves the owner. A loan used after the move must be rejected.
 def lend[T: AnyType, //, O: ImmOrigin](ref[O] place: T) -> Pointer[T, O]:
     """Read from the original place and preserve O through projections."""
     ...
