@@ -261,8 +261,14 @@ type for indirect calls.
 Before demanding either body, close the suppliers of the original input
 at that call site. The proof follows values through construction, direct
 calls and returns, captures, moves and destructuring. For a record follow
-the selected field through each such transfer. Combine the possible
-suppliers of that field alone. Two fields with the same once-only Send
+the selected field through each such transfer. On a return, match each
+forwarded parameter to the argument of that call. A submission inside
+the callee still sees all callers that can reach it. Follow the writes
+that reach the read on verified continuations. A replacement cuts off
+the previous supply of that path, including when ending the old value
+fails after installation. Keep that end at the replacement. Preserve
+other fields and real alternatives at joins and loops. Combine the
+possible suppliers of that field alone. Two fields with the same once-only Send
 type can have different executor requirements. An outside or mutably
 aliased source still prevents a closed proof. Include the calls and
 releases of the suppliers. Select `fresh` if

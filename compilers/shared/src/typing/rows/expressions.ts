@@ -1,3 +1,4 @@
+import type { OperatorBound } from "../../types/formation/bounds.js";
 import type { OrderChoice } from "../../types/builtins/orders.js";
 import type { Id } from "../../base/identity/id.js";
 import type { RegionId } from "../../flow/regions.js";
@@ -446,6 +447,18 @@ export class UnaryCalculation implements ImplicitlyCopyable {
     }
 }
 
+export class BoundCalculation implements ImplicitlyCopyable {
+    readonly bound: OperatorBound;
+    readonly left: ExpressionId;
+    readonly right: ExpressionId;
+
+    constructor(bound: OperatorBound, left: ExpressionId, right: ExpressionId) {
+        this.bound = bound;
+        this.left = left;
+        this.right = right;
+    }
+}
+
 export class Calculation implements ImplicitlyCopyable {
     readonly operation: NumericOperation;
     readonly left: ExpressionId;
@@ -597,6 +610,7 @@ export type Meaning =
     | Conversion
     | UnaryCalculation
     | Calculation
+    | BoundCalculation
     | OpenCalculation
     | Comparison
     | Joining

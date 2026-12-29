@@ -391,6 +391,10 @@ export class Solution {
         if (reports.stopped() || !results.solve(context, rows, solution, reports)) {
             return null;
         }
+        // A defaulted literal can supply the last missing operand.
+        if (call.claims && !this.claims(context, rows, solution, reports)) {
+            return null;
+        }
         const selected = solution.complete(context, this.invocation.call, reports);
         if (selected === null) {
             return null;

@@ -35,7 +35,7 @@ function linkAll(options, program) {
             continue;
         }
         api.linkFunction(options, id, "native", declaringClass ?? "", constructs ? "__init__" : name);
-        api.linkNeeds(options, fails, false, "");
+        api.linkNeeds(options, fails);
         for (const [index, input] of inputs.entries()) {
             if (input.type === "DeviceCallback") {
                 api.linkCallback(options, index, "native", "DeviceCallback");

@@ -1,3 +1,4 @@
+import { OperatorBound } from "../../types/formation/bounds.js";
 import { GivenConstructor, takesAll } from "../../signatures/relations/constructor-bounds.js";
 import { meetsShape } from "../../signatures/relations/shape-bounds.js";
 import { IdList } from "../../base/identity/list.js";
@@ -255,7 +256,9 @@ export class BoundPattern implements ImplicitlyCopyable {
     readonly slot: uint32;
     readonly pattern: TypeId;
 
-    constructor(slot: uint32, pattern: TypeId) {
+    readonly operator: OperatorBound | null;
+    constructor(slot: uint32, pattern: TypeId, operator: OperatorBound | null) {
+        this.operator = operator;
         this.slot = slot;
         this.pattern = pattern;
     }
@@ -396,7 +399,7 @@ export class Callee implements ImplicitlyCopyable {
             }
             const site = syntax.span(node);
             const filled = Filled.at(context.headers.types(), scope, enclosing, i);
-            const missing = context.headers.missing(filled, site, reports);
+            const missing = context.headers.missing(context.bindings, filled, site, reports);
             if (reports.stopped()) {
                 return false;
             }
@@ -447,6 +450,21 @@ export class Callee implements ImplicitlyCopyable {
                 : new Specialization(context.headers.bound(head).environment, projection.callable, null);
         for (let slot: uint32 = 0; slot < actuals.count(); slot += 1) {
             const parameter = context.headers.editTypes().parameter(this.declaration, slot);
+            for (let i: uint32 = 0; ; i += 1) {
+                const bound = context.headers.types().bounds.operatorAt(parameter, i);
+                if (bound === null) {
+                    break;
+                }
+                const right = scope.project(context.headers, bound.right, site, reports);
+                const result = scope.project(context.headers, bound.result, site, reports);
+                if (right === null || result === null) {
+                    return move(found);
+                }
+                if (context.headers.types().open(result)) {
+                    const projected = new OperatorBound(bound.requirement, parameter, right, result);
+                    appendRow(found, new BoundPattern(slot, result, projected));
+                }
+            }
             for (let i: uint32 = 0; i < context.headers.claimCount(parameter); i += 1) {
                 const claim: Contract = context.headers.claim(parameter, i);
                 let items = new IdList<TypeRow>();
@@ -460,7 +478,7 @@ export class Callee implements ImplicitlyCopyable {
                 }
                 const type = context.headers.editTypes().nominal(claim.environment.owner, items, kindInterface);
                 if (context.headers.types().open(type)) {
-                    appendRow(found, new BoundPattern(slot, type));
+                    appendRow(found, new BoundPattern(slot, type, null));
                 }
             }
         }

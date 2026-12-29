@@ -23,7 +23,11 @@ export function providerCall(program: Program, row: External, link: Supplier): b
         }
     }
     const owner = row.application.owner;
-    if (row.rules.effects.needsExecutor || platformOwner(program, row.signature.result)) {
+    if (
+        row.rules.effects.needsExecutor ||
+        platformOwner(program, row.signature.result) ||
+        (row.signature.content.read() && clrHandle(program, row.signature.result))
+    ) {
         return true;
     }
     return owner !== null && platformOwner(program, owner);
@@ -214,13 +218,19 @@ function resultOf(program: Program, layout: mut<Layout>, row: External): Transpo
     const id = sig.result;
     if (!sig.content.owned()) {
         const origins = program.types.binding(sig.origins);
-        if (
-            !sig.content.read() ||
-            !sig.receiver ||
-            origins.count() !== 1 ||
-            origins.at(0).parameter !== null ||
-            !clrHandle(program, id)
-        ) {
+        if (!sig.content.read() || origins.count() !== 1 || !clrHandle(program, id)) {
+            return null;
+        }
+        const origin = origins.at(0).parameter;
+        if (origin === null && !sig.receiver) {
+            return null;
+        }
+        const position: uint32 = origin === null ? 0 : sig.receiver ? origin + 1 : origin;
+        if (position >= sig.inputs.count) {
+            return null;
+        }
+        const source = program.input(program.at(sig.inputs, position));
+        if (!source.content.read() || !platformOwner(program, source.type)) {
             return null;
         }
         const handle = clrField(program, layout, id, sig.content);

@@ -84,6 +84,7 @@ This is the complete list. `test/architecture/structure.test.mjs` compares it wi
           local.ts              host detail projection and address instructions
           worker.ts             closed transfer callbacks
           runtime.ts              checked runtime roles
+          roots.ts                checked frame admission and ownership transfer
           subscription.ts         the selected installer and its completion callback
           apply.ts              calls of functions of the runtime
           checks.ts             device bounds, places and integer division
@@ -368,7 +369,7 @@ The target folders are ordered `tree`, `runtime`, `printer`, `layout`, `selectio
 | `build` | `target.d.ts`, `command-package.mjs`, `native-command.mjs`, `target.mjs` |
 | `src` | `index.ts` |
 | `src/emit` | `module.ts`, `routine.ts` |
-| `src/emit/adapters` | `apply.ts`, `checks.ts`, `device.ts`, `driver.ts`, `entry.ts`, `foreign.ts`, `hidden.ts`, `kernel.ts`, `library.ts`, `numeric.ts`, `runtime.ts`, `slice.ts`, `view.ts` |
+| `src/emit/adapters` | `apply.ts`, `checks.ts`, `device.ts`, `driver.ts`, `entry.ts`, `foreign.ts`, `hidden.ts`, `kernel.ts`, `library.ts`, `numeric.ts`, `roots.ts`, `runtime.ts`, `slice.ts`, `view.ts` |
 | `src/emit/control` | `control.ts`, `finalizer.ts`, `jump.ts`, `part.ts`, `resume.ts`, `round.ts`, `scope.ts`, `suspend.ts` |
 | `src/emit/frame` | `expression.ts`, `frame.ts`, `link.ts`, `placement.ts`, `source.ts` |
 | `src/emit/operations` | `build.ts`, `call.ts`, `closure.ts`, `compute.ts`, `element.ts`, `parts.ts`, `transfer.ts` |

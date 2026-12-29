@@ -32,6 +32,14 @@ const ours = new Map([
     ...Array.from(commandLibraries(providers[0][1]), ([name, path]) => ["@tsonic/" + name, path]),
 ]);
 
+// Follow the other platform links in common and service without making
+// another compiler's development dependencies C# build roots.
+const indirect = new Map([
+    ["@tsonic/platform-rust", join(workspace, "libs/platform/rust")],
+    ["@tsonic/platform-mojo", join(workspace, "libs/platform/mojo")],
+    ["@tsonic/rust", join(workspace, "compilers/rust")],
+]);
+
 // These components belong to the selected .NET SDK. Match whole identities, never prefixes.
 const packages = new Set(["Microsoft.DotNet.ILCompiler", "Microsoft.NET.ILLink.Tasks"]);
 for (const rid of ["linux-x64", "osx-arm64"]) {
@@ -89,13 +97,14 @@ function npmPath(folder, name) {
 function javascript(list) {
     const seen = new Set();
     const queue = [...ours].map(([name, path]) => ({ name, path, build: true }));
-    for (const { name, path, build } of queue) {
+    for (const { name, path, build, tool } of queue) {
         const folder = realpathSync(path);
         const info = json(join(folder, "package.json"));
-        list.add(
-            "npm " + info.name + "@" + info.version,
-            info.name === name && ours.has(name) && folder === realpathSync(ours.get(name)),
-        );
+        const known = ours.get(name) ?? indirect.get(name);
+        const allowed = tool
+            ? name === "typescript" && info.version === "6.0.3"
+            : known !== undefined && folder === realpathSync(known);
+        list.add("npm " + info.name + "@" + info.version, info.name === name && allowed);
         if (seen.has(folder)) {
             continue;
         }
@@ -107,9 +116,21 @@ function javascript(list) {
             ...(build ? info.devDependencies : {}),
         };
         for (const child of Object.keys(requests)) {
-            const input = build ? (ours.get(child) ?? npmPath(folder, child)) : npmPath(folder, child);
+            const input =
+                (build ? ours.get(child) : null) ?? npmPath(folder, child) ?? indirect.get(child) ?? ours.get(child);
             if (input) {
-                queue.push({ name: child, path: input, build: false });
+                const tool =
+                    build &&
+                    child === "typescript" &&
+                    ((name === "@tsonic/host" &&
+                        info.devDependencies?.[child] === "6.0.3" &&
+                        !info.dependencies?.[child]) ||
+                        (name === "@tsonic/javascript" &&
+                            info.dependencies?.[child] === "6.0.3" &&
+                            !info.devDependencies?.[child])) &&
+                    !info.peerDependencies?.[child] &&
+                    !info.optionalDependencies?.[child];
+                queue.push({ name: child, path: input, build: false, tool });
             } else if (!info.optionalDependencies?.[child] && !info.peerDependenciesMeta?.[child]?.optional) {
                 list.add("missing " + name + " -> " + child, false);
             }

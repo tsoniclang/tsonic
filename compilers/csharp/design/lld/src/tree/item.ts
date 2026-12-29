@@ -1,0 +1,36 @@
+import { design } from "../../design.js";
+import type { Attribute } from "./attribute.js";
+import type { Type } from "./type.js";
+
+export class Placement {
+    readonly size: uint32;
+    readonly alignment: uint32;
+    order: uint32[];
+    offsets: uint32[];
+    anchor: string;
+    constructor(size: uint32, alignment: uint32) {
+        design();
+    }
+}
+
+export class Struct {
+    placement: Placement | null;
+    readonly type: Type;
+    attributes: Attribute[];
+    properties: Set<uint32>;
+    stack: boolean;
+    alignment: uint32;
+    fieldsOnly: Set<uint32>;
+    id: uint32;
+    names: string[];
+    fields: Type[];
+    tags: uint32[];
+
+    constructor(type: Type) {
+        design();
+    }
+}
+
+export function distinct(stem: string, taken: mut<Set<string>>): string {
+    design();
+}

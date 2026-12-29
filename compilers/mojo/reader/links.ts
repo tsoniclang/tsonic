@@ -4,19 +4,6 @@
 
 import { DocFunction } from "./document";
 
-// What stands before the inputs of the declaration.
-export class Before {
-    readonly count: uint32;
-    readonly looped: boolean;
-    readonly state: string;
-
-    constructor(count: uint32, looped: boolean, state: string) {
-        this.count = count;
-        this.looped = looped;
-        this.state = state;
-    }
-}
-
 export class CallbackLink {
     readonly input: uint32;
     readonly module: string;
@@ -59,12 +46,7 @@ export class NativeLink {
     // One conversion for each input, and the last one for the result. An empty text is none.
     conversions: string[];
     readonly raises: boolean;
-    // Whether the first input is the loop of the thread.
-    readonly looped: boolean;
-    // The struct with what stays between two calls, or empty.
-    readonly state: string;
-
-    constructor(id: string, module: string, owner: string, row: DocFunction, before: Before) {
+    constructor(id: string, module: string, owner: string, row: DocFunction) {
         this.signature = row.signature;
         this.binding = null;
         this.boundary = "";
@@ -76,8 +58,6 @@ export class NativeLink {
         this.name = row.name;
         this.conversions = [];
         this.raises = row.raises;
-        this.looped = before.looped;
-        this.state = before.state;
     }
 }
 

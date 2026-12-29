@@ -71,12 +71,82 @@ export class Supplier implements ImplicitlyCopyable {
         this.operation = operation;
         this.position = position;
     }
+    invocation(program: Program, bodies: BodyList): uint32 {
+        const source = this.source;
+        if (is<Id<InstanceKey>>(source)) {
+            return bodies.instance(source);
+        }
+        const code = bodies.code(program, this.body);
+        return bodies.closure(buildAt(code.body.rows, source).body);
+    }
+}
+
+// Labels 0 and 1 are local flow and entry into a closure's environment.
+// Each call owns a pair of labels, even for its arguments, odd for its return.
+const local: uint32 = 0;
+const captured: uint32 = 1;
+const unresolved: uint32 = 1;
+const outsideCaller: uint32 = 2;
+
+// Walk backwards. Context zero is the submitted input. Every other context
+// names one returned path plus one. Its formal inputs and the waiting callers
+// meet at (context, call), in either order. Recursion revisits finite pairs.
+class Search {
+    pending: PairIndex;
+    private matches: PairIndex;
+    private callers: Graph;
+    private actuals: Graph;
+
+    constructor(node: uint32) {
+        this.pending = new PairIndex();
+        this.pending.insert(0, node, 0);
+        this.matches = new PairIndex();
+        this.callers = new Graph(0);
+        this.actuals = new Graph(0);
+    }
+
+    private match(this: mut<Search>, context: uint32, call: uint32): uint32 {
+        const index = this.matches.count();
+        const prior = this.matches.insert(context, call, index);
+        if (prior !== null) {
+            return prior;
+        }
+        this.callers.addNode();
+        this.actuals.addNode();
+        return index;
+    }
+
+    follow(this: mut<Search>, context: uint32, label: uint32, from: uint32): void {
+        if (label === local || label === captured) {
+            this.pending.insert(label === local ? context : 0, from, 0);
+        } else if ((label & 1) !== 0) {
+            const child = from + 1;
+            const key = this.match(child, label - 1);
+            this.pending.insert(child, from, 0);
+            this.callers.connect(key, context);
+            for (let e = this.actuals.first(key); e !== 0; e = this.actuals.next(e)) {
+                this.pending.insert(context, this.actuals.target(e), 0);
+            }
+        } else if (context === 0) {
+            // The submission itself is inside this body. Any caller may reach it.
+            this.pending.insert(0, from, 0);
+        } else {
+            const key = this.match(context, label);
+            this.actuals.connect(key, from);
+            for (let e = this.callers.first(key); e !== 0; e = this.callers.next(e)) {
+                this.pending.insert(this.callers.target(e), from, 0);
+            }
+        }
+    }
 }
 
 // One edge per actual value. A constant is a distinct occurrence at every use.
 class Table {
     readonly space: SlotSpace;
     incoming: Graph;
+    labels: Uint32Vector;
+    reads: PairIndex;
+    all: PairIndex;
     starts: Graph;
     seeds: List<Supplier>;
     unknown: Uint32Vector;
@@ -87,6 +157,10 @@ class Table {
         const count = space.count;
         this.space = move(space);
         this.incoming = new Graph(count);
+        this.labels = new Uint32Vector(0xffff_ffff);
+        this.labels.append(local);
+        this.reads = new PairIndex();
+        this.all = new PairIndex();
         this.starts = new Graph(count);
         this.seeds = createList<Supplier>();
         this.unknown = new Uint32Vector(0xffff_ffff);
@@ -100,27 +174,36 @@ class Table {
         appendRow(this.seeds, supplier);
     }
 
+    read(body: uint32, slot: SlotId, operation: OperationId | null): uint32 {
+        const base = this.space.at(body, slot);
+        if (operation === null) {
+            return this.all.lookup(base, 0) ?? base;
+        }
+        return this.reads.lookup(base, operation.position) ?? base;
+    }
+
     gather(node: uint32): List<Supplier> | null {
+        let search = new Search(node);
         let seen = new PairIndex();
-        let pending = new Uint32Vector(0xffff_ffff);
         let found = createList<Supplier>();
-        pending.append(node);
-        while (pending.count() !== 0) {
-            const at = pending.pop();
-            if (seen.insert(at, 0, 0) !== null) {
-                continue;
-            }
-            if (this.unknown.at(at) !== 0) {
+        for (let i: uint32 = 0; i < search.pending.count(); i += 1) {
+            const context = search.pending.leftAt(i);
+            const at = search.pending.rightAt(i);
+            const unknown = this.unknown.at(at);
+            if (unknown === unresolved || (unknown === outsideCaller && context === 0)) {
                 return null;
             }
             if (this.starts.first(at) === 0 && this.incoming.first(at) === 0) {
                 return null;
             }
             for (let e = this.starts.first(at); e !== 0; e = this.starts.next(e)) {
-                appendRow(found, rowAt(this.seeds, this.starts.target(e)));
+                const seed = this.starts.target(e);
+                if (seen.insert(seed, 0, 0) === null) {
+                    appendRow(found, rowAt(this.seeds, seed));
+                }
             }
             for (let e = this.incoming.first(at); e !== 0; e = this.incoming.next(e)) {
-                pending.append(this.incoming.target(e));
+                search.follow(context, this.labels.at(e), this.incoming.target(e));
             }
         }
         return rowCount(found) === 0 ? null : move(found);
@@ -150,12 +233,20 @@ class Scan {
     private fields: PairIndex;
     private projected: Graph;
     private links: PairIndex;
+    private versions: PairIndex;
+    private installed: PairIndex;
+    private aliases: Uint32Vector;
+    private nextCall: uint32;
 
     constructor(table: mut<Table>) {
         this.neighbors = new Graph(table.space.count);
         this.projected = new Graph(table.space.count);
         this.fields = new PairIndex();
         this.links = new PairIndex();
+        this.versions = new PairIndex();
+        this.installed = new PairIndex();
+        this.aliases = new Uint32Vector(0xffff_ffff);
+        this.nextCall = 2;
         this.table = table;
     }
 
@@ -163,12 +254,8 @@ class Scan {
         this.links.insert(from, to, 0);
     }
 
-    private field(this: mut<Scan>, parent: uint32, index: uint32): uint32 {
+    private node(this: mut<Scan>): uint32 {
         const next = this.table.incoming.count();
-        const previous = this.fields.insert(parent, index, next);
-        if (previous !== null) {
-            return previous;
-        }
         this.table.incoming.addNode();
         this.table.starts.addNode();
         this.table.unknown.append(0);
@@ -176,6 +263,53 @@ class Scan {
         this.neighbors.addNode();
         this.projected.addNode();
         return next;
+    }
+
+    private field(this: mut<Scan>, parent: uint32, index: uint32): uint32 {
+        const next = this.table.incoming.count();
+        const previous = this.fields.insert(parent, index, next);
+        return previous === null ? this.node() : previous;
+    }
+
+    private version(this: mut<Scan>, base: uint32, id: OperationId): uint32 {
+        const prior = this.versions.insert(base, id.position, this.table.incoming.count());
+        return prior === null ? this.node() : prior;
+    }
+
+    // Each read has its own set of definitions. Keep the union for a query
+    // about a storage slot without a use site, never as an input to a read.
+    private flow(this: mut<Scan>, program: Program, selection: SupplyScope, body: uint32): void {
+        const code = selection.bodies.code(program, body);
+        for (let i: uint32 = 0; i < code.writeCount(); i += 1) {
+            const row = code.reachingWrite(i);
+            if (!carries(program, selection, code.body.slot(row.slot).type)) {
+                continue;
+            }
+            const base = this.table.space.at(body, row.slot);
+            const all = this.table.all.insert(base, 0, this.table.incoming.count());
+            const union = all === null ? this.node() : all;
+            const prior = this.table.reads.insert(base, row.read.position, this.table.incoming.count());
+            const read = prior === null ? this.node() : prior;
+            const write = row.write;
+            const from = write === null ? base : this.version(base, write);
+            this.connect(from, read);
+            this.connect(read, union);
+            if (all === null) {
+                this.neighbors.connect(base, union);
+                this.neighbors.connect(union, base);
+            }
+        }
+    }
+
+    private project(this: mut<Scan>, from: uint32, row: uint32, label: uint32): void {
+        const target = this.fields.valueAt(row);
+        // A partial installation inherits its siblings, never the old field.
+        if (this.installed.lookup(target, 0) !== null) {
+            return;
+        }
+        const index = this.fields.rightAt(row);
+        const source = this.field(from, index);
+        this.links.insert(source, target, label);
     }
 
     // A projection can precede a transfer of its parent or follow it.
@@ -187,46 +321,48 @@ class Scan {
             if (link < this.links.count()) {
                 const from = this.links.leftAt(link);
                 const to = this.links.rightAt(link);
+                const label = this.links.valueAt(link);
+                this.table.labels.append(label);
                 link += 1;
                 this.table.incoming.connect(to, from);
                 this.neighbors.connect(from, to);
                 this.neighbors.connect(to, from);
                 for (let e = this.projected.first(to); e !== 0; e = this.projected.next(e)) {
                     const row = this.projected.target(e);
-                    const index = this.fields.rightAt(row);
-                    const target = this.fields.valueAt(row);
-                    const source = this.field(from, index);
-                    this.connect(source, target);
+                    this.project(from, row, label);
                 }
             } else {
                 const parent = this.fields.leftAt(path);
-                const index = this.fields.rightAt(path);
-                const target = this.fields.valueAt(path);
                 this.projected.connect(parent, path);
-                path += 1;
                 for (let e = this.table.incoming.first(parent); e !== 0; e = this.table.incoming.next(e)) {
                     const from = this.table.incoming.target(e);
-                    const source = this.field(from, index);
-                    this.connect(source, target);
+                    const label = this.table.labels.at(e);
+                    this.project(from, path, label);
                 }
+                path += 1;
+            }
+        }
+        // A mutable loan affects every read of the same installed value.
+        for (let i: uint32 = 0; i < this.aliases.count(); i += 1) {
+            const read = this.aliases.at(i);
+            for (let e = this.table.incoming.first(read); e !== 0; e = this.table.incoming.next(e)) {
+                this.table.unknown.replace(this.table.incoming.target(e), unresolved);
             }
         }
         // Parents are numbered before their descendants.
         for (let i: uint32 = 0; i < this.fields.count(); i += 1) {
-            if (this.table.unknown.at(this.fields.leftAt(i)) !== 0) {
-                this.table.unknown.replace(this.fields.valueAt(i), 1);
+            const unknown = this.table.unknown.at(this.fields.leftAt(i));
+            const node = this.fields.valueAt(i);
+            if (unknown !== 0 && this.table.unknown.at(node) !== unresolved) {
+                this.table.unknown.replace(node, unknown);
             }
         }
         this.neighbors.spread(this.table.jobs);
     }
 
-    private place(this: mut<Scan>, rows: BodyRows, body: uint32, id: PlaceId): uint32 | null {
+    private path(this: mut<Scan>, rows: BodyRows, base: uint32, id: PlaceId): uint32 | null {
         const place = rows.places.at(id);
-        const root = place.root;
-        if (!is<Id<Slot>>(root)) {
-            return null;
-        }
-        let node = this.table.space.at(body, root);
+        let node = base;
         for (let i: uint32 = 0; i < place.steps.count; i += 1) {
             const step = rows.steps.at(rows.pool.at(place.steps, i));
             if (is<FieldStep>(step)) {
@@ -238,15 +374,44 @@ class Scan {
         return node;
     }
 
+    private write(this: mut<Scan>, program: Program, selection: SupplyScope, site: Site, op: Write): void {
+        const rows: borrow<BodyRows> = selection.bodies.code(program, site.body).body.rows;
+        const place = rows.places.at(op.place);
+        const root = place.root;
+        if (!is<Id<Slot>>(root)) {
+            return;
+        }
+        const base = this.table.space.at(site.body, root);
+        const changing = this.table.all.lookup(base, 0) !== null;
+        if (!changing && !carries(program, selection, place.type)) {
+            return;
+        }
+        const node = changing ? this.version(base, site.id) : base;
+        if (changing && place.steps.count !== 0) {
+            const before = this.table.read(site.body, root, site.id);
+            this.connect(before, node);
+        }
+        if (!carries(program, selection, place.type)) {
+            return;
+        }
+        const to = this.path(rows, node, op.place);
+        if (to !== null) {
+            if (changing && to !== node) {
+                this.installed.insert(to, 0, 0);
+            }
+            this.take(program, site, op.value, 0, to);
+        }
+    }
+
     private take(this: mut<Scan>, program: Program, site: Site, value: Taken, position: uint32, to: uint32): void {
         if (is<Id<Slot>>(value)) {
-            const from = this.table.space.at(site.body, value);
+            const from = this.table.read(site.body, value, site.id);
             this.connect(from, to);
             return;
         }
         const target = namedFunction(program.rows, value);
         if (target === null) {
-            this.table.unknown.replace(to, 1);
+            this.table.unknown.replace(to, unresolved);
         } else {
             this.table.start(to, new Supplier(site.body, target, value, site.id, position));
         }
@@ -268,13 +433,15 @@ class Scan {
             if (!carries(program, selection, rows.slots.at(slot).type)) {
                 continue;
             }
-            const source = this.table.space.at(site.body, slot);
+            const source = this.table.read(site.body, slot, site.id);
             const capture = this.table.space.listed(program, selection.bodies, body, true, i);
-            this.connect(source, capture);
+            this.links.insert(source, capture, captured);
         }
     }
 
     private call(this: mut<Scan>, program: Program, selection: SupplyScope, site: Site, operation: Call): void {
+        const label = this.nextCall;
+        this.nextCall += 2;
         const native = externalOfTarget(operation.target);
         const target = bodyOfTarget(operation.target);
         for (let i: uint32 = 0; i < operation.inputs.count; i += 1) {
@@ -282,7 +449,7 @@ class Scan {
             if (native !== null && is<Id<Slot>>(value)) {
                 const bound = program.external(native).rules.input(i).bound;
                 if (bound !== null && bound.same(boundReceiver)) {
-                    const slot = this.table.space.at(site.body, value);
+                    const slot = this.table.read(site.body, value, site.id);
                     this.table.jobs.replace(slot, 1);
                 }
             }
@@ -299,7 +466,10 @@ class Scan {
                 continue;
             }
             const to = this.table.space.at(callee, parameter);
-            this.take(program, site, value, i, to);
+            // Keep two uses of the same actual distinct, including constants.
+            const actual = this.node();
+            this.take(program, site, value, i, actual);
+            this.links.insert(actual, to, label);
         }
         const result = operation.result;
         if (
@@ -308,11 +478,11 @@ class Scan {
         ) {
             const to = this.table.space.at(site.body, result);
             if (target === null) {
-                this.table.unknown.replace(to, 1);
+                this.table.unknown.replace(to, unresolved);
             } else {
                 const callee = is<Id<InstanceKey>>(target) ? target.position : selection.bodies.closure(target);
                 const returned = this.table.space.result(program, selection.bodies, callee);
-                this.connect(returned, to);
+                this.links.insert(returned, to, label + 1);
             }
         }
     }
@@ -329,7 +499,7 @@ class Scan {
             return;
         }
         if (is<Unpack>(operation)) {
-            const from = this.table.space.at(site.body, operation.value);
+            const from = this.table.read(site.body, operation.value, site.id);
             for (let i: uint32 = 0; i < operation.parts.count; i += 1) {
                 const part = rows.pool.at<Slot>(operation.parts, i);
                 if (carries(program, selection, rows.slots.at(part).type)) {
@@ -341,12 +511,7 @@ class Scan {
             return;
         }
         if (is<Write>(operation)) {
-            if (carries(program, selection, rows.places.at(operation.place).type)) {
-                const to = this.place(rows, site.body, operation.place);
-                if (to !== null) {
-                    this.take(program, site, operation.value, 0, to);
-                }
-            }
+            this.write(program, selection, site, operation);
             return;
         }
         const result = filled(rows, operation);
@@ -362,18 +527,25 @@ class Scan {
                 ? operation.place
                 : null;
         if (source !== null) {
-            const from = this.place(rows, site.body, source);
-            if (from !== null) {
-                if (is<Borrow>(operation) && operation.access.mutable()) {
-                    this.table.unknown.replace(from, 1);
+            const root = rows.places.at(source).root;
+            if (is<Id<Slot>>(root)) {
+                const read = this.table.read(site.body, root, site.id);
+                const from = this.path(rows, read, source);
+                if (from !== null) {
+                    if (is<Borrow>(operation) && operation.access.mutable()) {
+                        this.table.unknown.replace(from, unresolved);
+                        if (read !== this.table.space.at(site.body, root)) {
+                            this.aliases.append(from);
+                        }
+                    }
+                    this.connect(from, to);
+                    return;
                 }
-                this.connect(from, to);
-                return;
             }
         }
         const input = functionInput(rows, operation);
         if (input === null) {
-            this.table.unknown.replace(to, 1);
+            this.table.unknown.replace(to, unresolved);
             return;
         }
         const value = is<Id<ModuleConstantKey>>(input) ? program.constant(input).value : input;
@@ -385,7 +557,7 @@ class Scan {
         const inputs = selection.bodies.code(program, body).body.inputs;
         for (let i: uint32 = 0; i < inputs.count; i += 1) {
             const node = this.table.space.listed(program, selection.bodies, body, false, i);
-            this.table.unknown.replace(node, 1);
+            this.table.unknown.replace(node, outsideCaller);
         }
     }
 
@@ -394,6 +566,7 @@ class Scan {
             if (!selection.index.body(body)) {
                 continue;
             }
+            this.flow(program, selection, body);
             if (selection.dispatch.indirectCaller(body)) {
                 this.outside(program, selection, body);
             }
@@ -426,9 +599,9 @@ export class SupplyGraph {
         return this.table.jobs.at(this.table.space.at(body, slot)) !== 0;
     }
 
-    resolve(program: Program, body: uint32, value: Taken): List<Supplier> | null {
+    resolve(program: Program, body: uint32, value: Taken, operation: OperationId | null): List<Supplier> | null {
         if (is<Id<Slot>>(value)) {
-            return this.table.gather(this.table.space.at(body, value));
+            return this.table.gather(this.table.read(body, value, operation));
         }
         const instance = namedFunction(program.rows, value);
         if (instance === null) {
@@ -453,23 +626,14 @@ function needsLaunch(context: Context, site: UseSite, graph: SupplyGraph, execut
     if (!is<Call>(call)) {
         throw new Error("Missing job transfer");
     }
-    const suppliers = graph.resolve(context.program, body, argument(rows, call, 0));
+    const suppliers = graph.resolve(context.program, body, argument(rows, call, 0), id);
     if (suppliers === null) {
         return null;
     }
     for (let i: uint32 = 0; i < rowCount(suppliers); i += 1) {
         const supplier = rowAt(suppliers, i);
-        const source = supplier.source;
-        if (is<Id<InstanceKey>>(source)) {
-            if (executor.body(context.bodies.instance(source))) {
-                return true;
-            }
-        } else {
-            const code = context.bodies.code(context.program, supplier.body);
-            const build = buildAt(code.body.rows, source);
-            if (executor.body(context.bodies.closure(build.body))) {
-                return true;
-            }
+        if (executor.body(supplier.invocation(context.program, context.bodies))) {
+            return true;
         }
     }
     return false;

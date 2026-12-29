@@ -216,6 +216,18 @@ export class OperationFacts implements ImplicitlyCopyable {
     }
 }
 
+// The last installation at a read of storage that can change. A null write
+// denotes the original value. A field store itself reads the other fields.
+export class ReachingWrite implements ImplicitlyCopyable {
+    readonly read: OperationId;
+    readonly slot: SlotId;
+    readonly write: OperationId | null;
+
+    constructor(read: OperationId, slot: SlotId, write: OperationId | null) {
+        design();
+    }
+}
+
 export class FunctionEnd implements ImplicitlyCopyable {
     readonly closure: ClosureId | null;
 
@@ -263,6 +275,7 @@ export class Facts {
     readonly fails: boolean;
     pool: Pool<VerifiedPool>;
     ends: FunctionEnds;
+    writes: Arena<ReachingWrite>;
     blocks: Arena<Block>;
     starts: Arena<Start>;
     routes: Arena<Route>;
@@ -495,6 +508,13 @@ export class Verified {
     }
 
     nextReached(start: uint32): OperationId | null {
+        design();
+    }
+
+    writeCount(): uint32 {
+        design();
+    }
+    reachingWrite(position: uint32): ReachingWrite {
         design();
     }
 

@@ -2,7 +2,9 @@
 
 [The checked program](../../shared/design/HLD.md#5-core-program) defines meaning.
 [The target interface](../../shared/design/hld/writers.md) supplies target queries.
-Other part numbers refer to this design.
+The numbered parts below describe the C# target. The [low-level design](lld/design.ts)
+pairs each compiler source with its declarations. [Part 1](hld/01-output.md#1-directory-structure)
+lists the other files.
 
 C# is output. A CLR value copy, safe context or collector root cannot
 establish a Tsonic copy, loan or release. The same principle applies to
@@ -31,7 +33,7 @@ Use published identities and borrowed rows for one emission. A C# plan
 is private to the output. The SDK project and provider metadata describe
 the platform. Neither adds operations, permissions or exits.
 
-[Part 1](lld/01-output.md#6-names) groups generated
+[Part 1](hld/01-output.md#6-names) groups generated
 methods by source module and splits large files at member boundaries.
 Preserve authored identifiers with exact spelling and case on declarations
 and uses. Escape C# keywords. Suffix only a real collision. Generated
@@ -49,7 +51,7 @@ JavaScript program. The C# compiler is the only producer of managed code.
 There is no second IL generator. A loan can name a movable location. The CLR tracks a direct byref.
 A retained loan identifies its managed backing and evaluated path.
 
-For a CLR caller, [public signatures](lld/01-output.md#public-clr-signatures-for-030)
+For a CLR caller, [public signatures](hld/01-output.md#public-clr-signatures-for-030)
 use export identities and public names from the selection.
 The target maps them to CLR values, scoped spans, disposable reference handles
 or single-reader cursors. Generated wrappers preserve the source transfer and
@@ -57,19 +59,19 @@ release rules. Report an incompatible boundary before emitting the project.
 
 | Path | Decision made there | Contract |
 | --- | --- | --- |
-| `command/` | Implement the shared Target, including settings, assembly freshness, output and package entry | [7. Command](lld/07-command.md) |
-| `reader/` | Resolve the .NET assemblies, read their metadata, describe usable members and give links | [6. Libraries](lld/06-libraries.md) |
+| `command/` | Implement the shared Target, including settings, assembly freshness, output and package entry | [7. Command](hld/07-command.md) |
+| `reader/` | Resolve the .NET assemblies, read their metadata, describe usable members and give links | [6. Libraries](hld/06-libraries.md) |
 | Shared compiler | Publish checked rows, selection, storage proofs and control | The checked program and writer interface |
-| `src/selection/` | Bind selected uses to CLR members and place native definitions | [1. Output](lld/01-output.md) |
-| `src/layout/` | Closed field and union layouts, storage, access to loans, runtime obligations | [2. Values](lld/02-values.md), [3. Loans and releases](lld/03-loans-and-releases.md) |
-| `src/emit/` | Write actions, in checked order, using the selected storage | [3](lld/03-loans-and-releases.md), [4. Functions](lld/04-functions.md), [5. Tasks, sequences and threads](lld/05-tasks-and-threads.md) |
-| `src/tree/` and `src/printer/` | Typed C# units and their text, escaping and source positions | [1](lld/01-output.md) |
-| `runtime/` | Target services used by emitted code, written in C# | [2](lld/02-values.md)–[5](lld/05-tasks-and-threads.md) |
-| `src/project/` | Generated entry and source set | [1](lld/01-output.md) |
-| `platform/` | The shared compiler's private host primitives for this target | [8. Tests](lld/08-tests.md) |
-| `test/` and `build/` | Structural checks, cases, package and native builds, comparisons | [8](lld/08-tests.md) |
+| `src/selection/` | Bind selected uses to CLR members and place native definitions | [1. Output](hld/01-output.md) |
+| `src/layout/` | Closed field and union layouts, storage, access to loans, runtime obligations | [2. Values](hld/02-values.md), [3. Loans and releases](hld/03-loans-and-releases.md) |
+| `src/emit/` | Write actions, in checked order, using the selected storage | [3](hld/03-loans-and-releases.md), [4. Functions](hld/04-functions.md), [5. Tasks, sequences and threads](hld/05-tasks-and-threads.md) |
+| `src/tree/` and `src/printer/` | Typed C# units and their text, escaping and source positions | [1](hld/01-output.md) |
+| `runtime/` | Target services used by emitted code, written in C# | [2](hld/02-values.md)–[5](hld/05-tasks-and-threads.md) |
+| `src/project/` | Generated entry and source set | [1](hld/01-output.md) |
+| `host/` | The shared compiler's private host primitives for this target | [8. Tests](hld/08-tests.md) |
+| `test/` and `build/` | Structural checks, cases, package and native builds, comparisons | [8](hld/08-tests.md) |
 
-Only `command` imports both `libraries` and `src`. Neither imports the other.
+Only `command` imports both `reader` and `src`. Neither imports the other.
 No generated code calls the compiler. No compiler stage knows a library by
 its spelling. The target needs assembly identities and calling conventions
 to lay out native values. That is why linking precedes layout. Local native calls bind by declaration.
@@ -85,14 +87,14 @@ Part 1 consumes a single selection including exported cleanup, driver
 demand and callable suppliers. The writer emits selected bodies, including
 structural copies with no source declaration. Parts 2–5 own CLR forms
 and control. Part 10 maps selected attributes and low-level access.
-[Part 11](lld/11-machine.md) owns the only machine-call target. Missing
+[Part 11](hld/11-machine.md) owns the only machine-call target. Missing
 evidence never permits a narrower form or an omitted end. Refuse an
 unavailable capability at its first selected use before writing files.
 
 Only a project with a `launch` input has a private driver module. Enter
 through the selected synchronous start or directly through synchronous
 main. For a library preserve the exported signature and caller executor.
-Use the closed hidden-argument decisions of [part 5a](lld/05a-executor-boundary.md).
+Use the closed hidden-argument decisions of [part 5a](hld/05a-executor-boundary.md).
 The driver package owns waiting, thread services and shutdown.
 
 For `for (const x of xs) use(x)`, `request(loop)` supplies the traversal.
@@ -113,7 +115,7 @@ An Element uses a C# `for` and a reference into xs. For `s=s+part()`,
 | Tasks | Keep native .NET 11 runtime async and immediate close. Resume on the owning executor. Background transfers a task once. |
 | Shared storage | Use stable managed locations. `Word` uses indivisible operations with at least the checked memory order. A cell alone gives no permission to share. |
 | Text and package types | Preserve primitive text and scalar traversal. Containers, synchronization classes, parsing and matching use ordinary layouts, selected methods and ends. |
-| GPU | No C# device provider. Use [part 9](lld/09-kernels.md) for reached execution. |
+| GPU | No C# device provider. Use [part 9](hld/09-kernels.md) for reached execution. |
 
 ### Observable differences
 
@@ -157,7 +159,7 @@ Use one subject per file, at most 1,050 lines, preferably 500. At most 20
 direct units per folder, preferably 15. Exclude one public library entry file per module name. Same-stem native companions and
 facts count together. Group by subject, omit repeated prefixes, and keep
 tests in their subject folders. No numbered source shards. The numbers
-on design parts are navigation. Part 1 owns the file inventory.
+on design parts are navigation. Part 1 defines how to check the file inventory.
 
 Shared cases have one expected result and no target exemptions. Native
 behavior belongs in target cases. A complete target has no unfinished
@@ -168,18 +170,18 @@ design.
 
 ## 7. Target access
 
-The [shared launcher](lld/07-command.md) selects native commands on Linux x64
+The [shared launcher](hld/07-command.md) selects native commands on Linux x64
 and macOS on Apple silicon. The C# binary packages still require validation.
-The [task design](lld/05-tasks-and-threads.md) uses .NET 11 async.
+The [task design](hld/05-tasks-and-threads.md) uses .NET 11 async.
 Part 5 covers background work and immediate close.
-[Part 10](lld/10-target-access.md) maps `Attribute`, `Bound` and linked
+[Part 10](hld/10-target-access.md) maps `Attribute`, `Bound` and linked
 package operations to CLR metadata, checks and native adapters. A C#
 `unsafe` block grants no language permission. The command supplies the
 project context. Editor types grant no rights.
 
 ## 8. Managed storage and safety
 
-An ordinary program compiles without AllowUnsafeBlocks. The selected runtime, generated C# and helpers have no unchecked access or C imports. A source acknowledgement never grants unsafe C#. Apply the [dependency policy](#9-dependencies) to every service. Document unsupported options. The signed C# exception list is empty. A raw memory package would need separate approval for any unchecked operation, including real addresses and absolute alignment. Each such use records layout, extent, access rights, proof of lifetime through the last foreign access on every exit and exactly one release. [Part 8](lld/08-tests.md) checks these boundaries.
+An ordinary program compiles without AllowUnsafeBlocks. The selected runtime, generated C# and helpers have no unchecked access or C imports. A source acknowledgement never grants unsafe C#. Apply the [dependency policy](#9-dependencies) to every service. Document unsupported options. The signed C# exception list is empty. A raw memory package would need separate approval for any unchecked operation, including real addresses and absolute alignment. Each such use records layout, extent, access rights, proof of lifetime through the last foreign access on every exit and exactly one release. [Part 8](hld/08-tests.md) checks these boundaries.
 A provider’s project settings do not propagate to the caller.
 
 For `edit(n)` pass the actual `ref`. If a loan is kept in a field,
@@ -213,6 +215,8 @@ to a project are independent of this rule.
    and packages maintained by Microsoft. Verify each package individually,
    including those brought by an approved package. A name prefix is
    insufficient. The JavaScript bootstrap uses Node and our own code.
+   The shared compiler uses TypeScript 6.0.3 for development. The JavaScript
+   reader uses the same version. Neither adds it to C# output.
 2. For a missing pure calculation, write one shared implementation in
    ets and compile it to the target. Never implement cryptography here.
 3. For a missing platform service use only the common library, written
@@ -224,4 +228,4 @@ to a project are independent of this rule.
    to core. No C library or other external package is permitted.
 
 Report unavailable operations explicitly. The C# exception list is empty.
-[Part 8](lld/08-tests.md#dependency-inventory) checks the actual closure.
+[Part 8](hld/08-tests.md#dependency-inventory) checks the actual closure.

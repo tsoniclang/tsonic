@@ -275,7 +275,7 @@ export class HeaderTasks {
         const end = rowCount(this.signatures.work().kinds.applications);
         const first = this.settled;
         if (first < end) {
-            let applications = new Applications(bindings.syntax(), this.members.contracts, this.claimed);
+            let applications = new Applications(bindings, this.members.contracts, this.claimed);
             if (
                 !applications.check(this.table, this.signatures, first, reports) ||
                 !this.shapes(bindings, first, reports)
@@ -681,6 +681,7 @@ export class HeaderTasks {
         this.inputs.assertComplete();
         const verified =
             checkOverloads(bindings, this.table, this.signatures, reports) &&
+            this.members.contracts.checkOperators(bindings, this.table, this.signatures, reports) &&
             this.membersReady(bindings, reports) &&
             checkContents(bindings, this.table, this.signatures.annotations, reports) &&
             checkSuppliers(bindings, this.members.conformance.evidence, this.rows, reports) &&

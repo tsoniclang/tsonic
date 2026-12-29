@@ -27,7 +27,7 @@ See [part 6A](06a-boundaries.md) for archives, paths, native handles, foreign ca
 | `reader/links` | for each id the function, the conversions and what the call needs | |
 | `command/describe`, `command/links` | answer to the shared command, checks against native files and links supplied to the backend | call emission |
 | `src/selection/native`, `src/selection/links` | closed signatures and link checking | package discovery |
-| `src/emit/adapters/library`, `src/emit/adapters/foreign` | arguments, conversions, wrappers, state, call and error handler | choosing the overload |
+| `src/emit/adapters/library`, `src/emit/adapters/foreign` | arguments, conversions, wrappers, call and error handler | choosing the overload |
 
 The bootstrap command uses `tool.mjs` and `bytes.mjs`. The native command uses `tool.mojo` and `host/backend/bytes.ts`.
 
@@ -219,6 +219,12 @@ The checker handles source conditions. Emission adds no inferred precondition or
 ## 7. Links and calls
 
 Pass a pointer to a live local directly to a synchronous native output parameter of the matching type. Pass the buffer extent in the unit required by the callee. Expose only the initialized prefix after checking the result. If a callback can outlive the call, keep its owner alive until the last callback. Never replace a checked length or a retained owner with an origin cast.
+
+Native links record whether the implementation raises. Only the checked
+effect can supply an executor loan. No prefix argument may smuggle in
+a loop or package state. A fixture owns its counters and saved callbacks
+and ends them at the end of the case. A native task uses the same
+`Task[T]` carrier and selected frame as any other producer.
 
 Keep the receiver distinct from numbered arguments before adding a selected executor loan. For `h.update(xs)` use the checked effects on h and xs on their own normal and failure edges. A failed call can have written xs. A callback can reenter. End exclusive access to library state before that callback. Use the same thread's loop to find the retained state on the next call. Do not count hidden operands as arguments of the source.
 

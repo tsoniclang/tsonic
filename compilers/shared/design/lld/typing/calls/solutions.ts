@@ -1,5 +1,6 @@
 /** [lld]
  * Owns: Assemble a call from its written prefix, structural evidence and numeric defaults
+ * Project results again when literal defaults or arrow results have determined an operand.
  * Excludes: Enumerating candidates
  */
 

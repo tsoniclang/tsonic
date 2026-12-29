@@ -1,0 +1,37 @@
+import { design } from "../../../design.js";
+import type { Program } from "@program/rows/program";
+import { TypeNames } from "@program/types/public-names";
+import type { TypeId } from "@types/rows/type-rows";
+import type { Transport } from "../../tree/binding.js";
+import { PublicRoot, PublicType, type Publication } from "../../tree/publication.js";
+
+export function encoded(name: string): string {
+    design();
+}
+
+export function memberName(name: string): string {
+    design();
+}
+
+export class Names {
+    readonly shared: borrow<TypeNames, names>;
+    constructor(names: TypeNames, space: string) {
+        design();
+    }
+
+    qualify(this: mut<Names>, rows: Publication[]): boolean {
+        design();
+    }
+
+    owner(root: PublicRoot): string {
+        design();
+    }
+
+    expose(slot: mut<Transport>, name: string): void {
+        design();
+    }
+
+    describe(program: Program, id: TypeId, handle: boolean): PublicType {
+        design();
+    }
+}

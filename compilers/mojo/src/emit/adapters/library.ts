@@ -17,6 +17,7 @@ import { environment } from "../types/fixed.js";
 import { caught, foreignCall } from "./foreign.js";
 import { type Frame, Result } from "../frame/frame.js";
 import type { Link } from "../frame/link.js";
+import { retained } from "./roots.js";
 import { give, input } from "../slots/operand.js";
 import type { Source } from "../frame/source.js";
 import type { Variables } from "../slots/variable.js";
@@ -72,7 +73,9 @@ export function libraryCall(
     if (result === null || !source.completes(id)) {
         frame.statement(new Evaluate(value, true));
     } else {
-        give(frame, source, variables, result, new Result(value, false));
+        const type = source.slot(result).type;
+        const answer = retained(frame, source, id, type, value);
+        give(frame, source, variables, result, new Result(answer, false));
     }
     if (!translates) {
         return;

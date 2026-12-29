@@ -123,7 +123,7 @@ function facts(...inputs) {
 const read = { escapes: "no", calls: [] };
 function link(options, name, owner = "") {
     api.linkFunction(options, "edge#" + (owner ? owner + "." : "") + name, "native", owner, name);
-    api.linkNeeds(options, false, false, "");
+    api.linkNeeds(options, false);
 }
 
 test("selected entries omit unrelated native and local function values", () => {
@@ -459,7 +459,7 @@ test("a native callback input may have only one wrapper", () => {
     api.linkFunction(options, "edge#check", "native", "", "check");
     api.linkCallback(options, 0, "native", "Ticker");
     api.linkCallback(options, 0, "native", "Ticker");
-    api.linkNeeds(options, true, false, "");
+    api.linkNeeds(options, true);
     emit(program, options, /Duplicate native callback input/);
 });
 

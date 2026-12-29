@@ -52,7 +52,13 @@ internal static class CaseFrames
         }
     }
 
-    internal static void stopFrame(int ticket)
+    internal static void stopFrame(int ticket, CancellationTokenSource executor)
+    {
+        ArgumentNullException.ThrowIfNull(executor);
+        Retire(ticket);
+    }
+
+    private static void Retire(int ticket)
     {
         Frame? frame;
         lock (gate)
@@ -101,7 +107,7 @@ internal static class CaseFrames
                 try { result = frame.Poll(); }
                 finally { frame.Running = false; }
                 frame.Foreign = result == -1;
-                if (result == 1 || frame.Stopped) { stopFrame(ticket); }
+                if (result == 1 || frame.Stopped) { Retire(ticket); }
             }
         }
         finally
@@ -111,7 +117,7 @@ internal static class CaseFrames
             {
                 using var keys = frames.Keys.GetEnumerator();
                 keys.MoveNext();
-                stopFrame(keys.Current);
+                Retire(keys.Current);
             }
         }
     }
