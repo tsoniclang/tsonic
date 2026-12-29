@@ -51,3 +51,8 @@ function pushNodes(stack: mut<Piece[]>, row: Routine, indent: string, block: uin
 function localHeader(symbols: Symbols, row: Routine): string {
     design();
 }
+
+/** [lld] One short protected action or a pair of actions with a rethrow can share a line. Return the block with braces, preserving the full statements. Nested control, labels, bindings and long text stay expanded. */
+function simpleBlock(symbols: Symbols, row: Routine, index: uint32): string | null {
+    design();
+}

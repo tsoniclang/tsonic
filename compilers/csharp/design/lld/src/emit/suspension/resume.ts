@@ -4,7 +4,7 @@ import type { Execution, Routine } from "../../tree/routine.js";
 import type { Source } from "../frame/source.js";
 import type { Suspension, Resumption, Delivery } from "@program/targets/control/events";
 
-/** [lld] Retain shared cells and suspended CLR references that need their backing across the wait. A suspended scalar value or the implicit executor alone permits native async. Never search another definition for a completion proof. */
+/** [lld] Reserve explicit fields only for a suspended address that must survive outside the native async function. CLR locals, managed cells and implicit inputs live in the native continuation. Never search another definition for a completion proof. */
 export function execution(source: Source, routine: Routine): Execution {
     design();
 }

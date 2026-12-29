@@ -3,7 +3,7 @@ import type { Frame } from "../frame/frame.js";
 import type { Source } from "../frame/source.js";
 import type { Call } from "@core/bodies/expressions";
 import type { Invocation, Forward, Submissions } from "@program/targets/control/bodies";
-import type { Use } from "@program/targets/control/events";
+import type { Event, Use } from "@program/targets/control/events";
 
 /** [lld] Use the prepared callee, receiver and inputs. Apply the shared transfer point once after all children succeed. Select each formal callback from its suppliers and distinct call and end executor needs. */
 export function handoff(frame: mut<Frame>, source: Source, call: Call<Use, Invocation>, values: uint32[]): void {
@@ -18,5 +18,10 @@ export function invoke(
     values: uint32[],
     kernel: Forward | Submissions | null,
 ): uint32 {
+    design();
+}
+
+/** [lld] Apply the invoke event's own failure entry. Only a nonempty unprotected cleanup needs a local catch and bare rethrow. Evaluate the result inside that protection, after handoff. */
+function protectedCall(frame: mut<Frame>, source: Source, event: Event, call: uint32): uint32 {
     design();
 }

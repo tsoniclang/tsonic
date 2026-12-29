@@ -384,3 +384,35 @@ the loop. Otherwise bind the selected arm with `deliver.access`, apply
 `deliver.point` and enter the body. A continue starts at the next
 request. Enclose the loop in a finalizer only for an explicit closing
 use. A producer's `MoveNext` and `Current` belong to the producer protocol.
+
+### Receiver, visibility and the invoking expression
+
+A constructor writes `ConstructorBody.receiver`. This binding denotes
+`this` inside a CLR constructor. It is not a parameter to the constructor.
+For a static factory the same binding is a local initialized to default
+and returned after normal completion. A constructor invocation uses
+the selected CLR signature in either case. Native adapter methods are
+internal members of `M0`. Qualify those calls in a generated struct.
+Apply this visibility to foreign, supplied, machine and runtime methods.
+
+For a failed `Path` at `Call.invoke`, read `Entry.failure` from the
+projected entry. Use the surrounding CLR handler for `Handler` and let
+`PassOn` escape. For `EnterCleanup` emit the selected residual work
+outside already-protected scopes in a catch of `Fault`. Omit that catch
+when there is no residual work. Run the call once, after the handoff.
+For a value result, declare a destination before the try, assign it
+inside and return the destination as the expression. A void call already
+performed here has no further evaluation. A bare rethrow preserves the
+original fault unless an end failed. No surrounding argument or parent
+call may be covered by a child's handler.
+
+One short evaluation, assignment, return or throw can occupy the same
+line as a protected clause. The same applies to a short action followed
+by a bare rethrow. Preserve full statement text, braces and source sites.
+The bound is 100 characters including the clause header and indentation.
+Use the ordinary multiline printer for every other block.
+
+An ordinary local surviving a pause is already a native continuation
+field. The execution object needs its own address fields for incoming
+byrefs with independent backing. A managed local cell does not need
+a second holder. The native function captures its executor directly.
