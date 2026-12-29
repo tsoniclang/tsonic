@@ -40,6 +40,11 @@ export class Stored implements ImplicitlyCopyable {
     }
 }
 
+/** [lld] Observe the value and its optional key once, in order, before a later effect can change either. Used for delayed installations and expression operands. */
+export function held(frame: mut<Frame>, value: Stored): Stored {
+    design();
+}
+
 /** [lld] Spell the already selected local, element or field as a load or assignment target. */
 export function content(tree: mut<Tree>, address: Address): ExpressionId {
     design();
