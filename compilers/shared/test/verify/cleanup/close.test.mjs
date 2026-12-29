@@ -27,7 +27,7 @@ function observed(text, inspect = api.closeEffects) {
         result.diagnostics.map(d => d.code),
         [],
     );
-    return inspect(result.program);
+    return inspect(result.assembly?.program);
 }
 
 test("a decided arm is excluded even in a body without owned locals", () => {

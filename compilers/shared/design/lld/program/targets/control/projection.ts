@@ -54,12 +54,23 @@ export class CleanupPlan {
      * Resolve StepRef against that plan directly, including a local install
      * with its own key in a scope whose lexical exit is Ordered. Give every
      * empty suffix NoWork. No duties or guard state means a null region.
+     * Keep Region.enter unchanged for every surviving region, including
+     * one retaining only initial guards. Projection cannot move a lexical
+     * initialization to routine entry or turn a resume into a fresh entry.
      *
-     * Resolve incoming failures outward once. EnterCleanup names the first
-     * effective scope and its exact entry. Bypass only entries with no work,
-     * changes or samples. PassOn requires an unchanged error going straight
-     * to the caller, with no changes, displaced payload, pending context or
-     * intervening handler, finalizer or close. Handler keeps all other local
+     * After filtering, resolve each start outward once. A projected entry
+     * is effective if its start does work or it retains an installation,
+     * sample or change. Memoize the first effective key or Arrive along
+     * success edges. Reject a cycle of empty entries. Set each success to
+     * the resolved destination of its original successor. Do not renumber
+     * entries or alter a departure. Cleanup.first now resolves every start
+     * in constant time, including onFailure and each failed action.
+     *
+     * Use that same resolution for incoming failures. EnterCleanup names
+     * the first effective scope and its exact entry. Preserve any required
+     * handling even if resolution gives Arrive. PassOn requires an unchanged
+     * error going straight to the caller, with no changes, displaced payload,
+     * pending context or intervening handler, finalizer or close. Handler keeps all other local
      * transfers on the attached departure. Never infer this from signature
      * failure alone. Recompute this decision for the retained set.
      */

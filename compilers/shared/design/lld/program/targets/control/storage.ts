@@ -1,5 +1,5 @@
 /** [lld]
- * Owns: Prove whole backing, stable union arms and joint activation at one call from checked operations
+ * Owns: Prove access, backing, stable reads and joint activation from checked operations
  * Excludes: Moving a grant or promising a native address
  */
 
@@ -15,6 +15,41 @@ import { type PlaceId } from "../../../core/storage/place.js";
 import { type uint32 } from "../../../platform/core.js";
 
 import type { Outline } from "../../rows/outline.js";
+import type { Program } from "../../rows/program.js";
+import type { Child } from "../../../core/bodies/links.js";
+import type { Facts } from "../selection/facts.js";
+import type { Access } from "./events.js";
+
+/** [lld]
+ * Establish the access of a child from its own acquisition and operand
+ * uses. Distinguish passing a result from consuming its source. Follow
+ * a retained take through its exact binding or unpacked field only.
+ * Return null on missing evidence. Observations publishes the answer.
+ */
+export function modeOf(
+    program: Program,
+    code: Verified,
+    points: PointUses,
+    makers: Fillers,
+    child: Child,
+): Access | null {
+    design();
+}
+
+/** [lld]
+ * Check the collection behind a traversal in both directions of the
+ * selected loan flow. For a separate cursor use the checked receiver
+ * of the cursor call. Withhold the answer on an ambiguous receiver.
+ */
+export function unchangedSource(
+    code: Verified,
+    points: PointUses,
+    selected: Facts,
+    number: uint32,
+    source: Child | SlotId,
+): boolean {
+    design();
+}
 
 /** [lld] Return the subject slot or the root slot of a place, excluding constants and globals. */
 export function slotOf(code: Verified, subject: Subject): SlotId | null {
@@ -22,7 +57,12 @@ export function slotOf(code: Verified, subject: Subject): SlotId | null {
 }
 
 /** [lld] Follow a sole read loan and its widening conversions to the copied source, never through a named slot. */
-export function borrowedCopy(code: Verified, makers: Fillers, maker: OperationId): OperationId | null {
+export function borrowedCopy(
+    code: Verified,
+    makers: Fillers,
+    counts: Uint32Vector,
+    maker: OperationId,
+): OperationId | null {
     design();
 }
 
@@ -76,6 +116,6 @@ export function directCalls(code: Verified, makers: Fillers): Uint32Vector {
  * selector, repeatable computation, intervening change or suspension may
  * be introduced. A previously materialized value stays in its own home.
  */
-export function directSubjects(code: Verified, points: PointUses): Uint32Vector {
+export function directSubjects(code: Verified, points: PointUses, counts: Uint32Vector): Uint32Vector {
     design();
 }

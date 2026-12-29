@@ -197,7 +197,7 @@ const schema = {
     EnterCleanup: { scope: "ScopeRef", entry: "EntryKey" },
     StepRef: { plan: "GeneralRef" },
     InstallValue: { destination: "Location", source: "?Index", at: "Point" },
-    Region: { scope: "ScopeRef", initial: "Change", form: "?Region" },
+    Region: { scope: "ScopeRef", enter: "Point", initial: "Change", form: "?Region" },
     Ordered: { ends: "OrderedEnd" },
     OrderedEnd: { work: "?Work", condition: "Guard", before: "Change", activeFrom: "?Acquisition" },
     General: { steps: "?Step" },

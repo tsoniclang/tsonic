@@ -32,8 +32,8 @@ function compile(text, { client = api, native = null, named = [], library = fals
         [...result.diagnostics].map(row => [row.code, row.site.line, row.site.column, row.reason]),
         [],
     );
-    assert.ok(result.program, JSON.stringify([result.issue, result.limit]));
-    return result.program;
+    assert.ok(result.assembly?.program, JSON.stringify([result.issue, result.limit]));
+    return result.assembly?.program;
 }
 
 // The number of a body by its name. The arrows are `arrow 1` and so on.
@@ -656,8 +656,8 @@ test("the answers for every program of the corpus are those of a second calculat
             continue;
         }
         const project = projectOf(content);
-        const { program } = api.checkSource(build(api, project));
-        const other = slow.checkSource(build(slow, project)).program;
+        const program = api.checkSource(build(api, project)).assembly?.program ?? null;
+        const other = slow.checkSource(build(slow, project)).assembly?.program ?? null;
         assert.ok(program !== null && other !== null, name);
         programs += 1;
         exerciseEntries(program, project, name);
@@ -862,7 +862,7 @@ test("a library slot keeps its external id and its applied signature", () => {
     });
     const result = api.checkSource(build(api, project));
     assert.deepEqual([...result.diagnostics], []);
-    const program = result.program,
+    const program = result.assembly?.program,
         type = at(typesOf(program), "Src<string>");
     assert.equal(api.requirement(program, 0, 0), "Src.0");
     assert.equal(api.slotResult(program, type, 0), "string");

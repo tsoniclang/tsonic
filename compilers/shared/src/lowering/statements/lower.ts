@@ -7,6 +7,7 @@ import {
     Test,
     Complete,
     Enter,
+    Install,
     Leave as LeavePhase,
     ProofOnly as ProofOnlyPhase,
     Resume,
@@ -63,7 +64,16 @@ import { truth } from "../../types/domains/value.js";
 import { kindBoolean, kindString, kindVoid } from "../../types/domains/domains.js";
 import { ownedPassing, readPassing, type TypeId } from "../../types/rows/type-rows.js";
 import type { Reports } from "../../diagnostics/reports.js";
-import { type borrow, Error, is, move, type mut, type owned, type uint32 } from "../../platform/core.js";
+import {
+    type borrow,
+    Error,
+    type ImplicitlyCopyable,
+    is,
+    move,
+    type mut,
+    type owned,
+    type uint32,
+} from "../../platform/core.js";
 import { appendRow, createList, exchangeRow, type List, popRow, rowAt, rowCount } from "../../platform/list.js";
 import type { NodeId } from "../../syntax/nodes/node.js";
 import { BodyResult, type TypedBody, type TypedRows } from "../../typing/rows/body.js";
@@ -133,8 +143,18 @@ function sequence(frame: mut<Frame>, rows: TypedRows, group: Sequence): void {
     }
 }
 
+class Predicate implements ImplicitlyCopyable {
+    readonly value: Operand;
+    readonly take: Point | null;
+
+    constructor(value: Operand, take: Point | null) {
+        this.value = value;
+        this.take = take;
+    }
+}
+
 // Only the truth value can outlive the owners created by the test.
-function condition(frame: mut<Frame>, rows: TypedRows, id: ExpressionId): Operand | null {
+function condition(frame: mut<Frame>, rows: TypedRows, id: ExpressionId): Predicate | null {
     const scope = frame.scope();
     const row = rows.expressions.at(id);
     const origin = new Origin(row.node, roleCondition);
@@ -144,25 +164,28 @@ function condition(frame: mut<Frame>, rows: TypedRows, id: ExpressionId): Operan
         return null;
     }
     let test: Operand | null = null;
+    let take: Point | null = null;
     if (value !== null && rows.known.test(rows.expressions, id) === null) {
         const result = frame.builder.temporary(row.type, scope);
-        install(frame, origin, result, value);
-        test = frame.builder.place(result);
+        const place = frame.builder.place(result);
+        take = frame.builder.point(new Install());
+        frame.emitAt(origin, new Write(place, value, null), take);
+        test = place;
     } else {
         test = predicate(frame, rows, id, value);
     }
     frame.endExpression(origin);
-    return test;
+    return test === null ? null : new Predicate(test, take);
 }
 
 // One test of a chain, with the block for the answer yes.
 class Decision {
     readonly node: NodeId;
-    readonly test: Operand;
+    readonly test: Predicate;
     readonly yes: Block;
     readonly other: boolean;
 
-    constructor(node: NodeId, test: Operand, yes: Block, other: boolean) {
+    constructor(node: NodeId, test: Predicate, yes: Block, other: boolean) {
         this.other = other;
         this.node = node;
         this.test = test;
@@ -215,8 +238,12 @@ function branch(frame: mut<Frame>, rows: TypedRows, first: Branch): void {
         const decision = popRow(chain);
         const no = frame.end();
         const point = frame.occurrences.decision();
-        frame.emitAt(new Origin(decision.node, roleCondition), new Choose(decision.test, decision.yes, no), point);
-        const test = frame.occurrences.child(point);
+        frame.emitAt(
+            new Origin(decision.node, roleCondition),
+            new Choose(decision.test.value, decision.yes, no),
+            point,
+        );
+        const test = frame.occurrences.child(decision.test.take ?? point);
         const positive = frame.occurrences.branch();
         const negative = decision.other ? frame.occurrences.branch() : null;
         frame.occurrences.endStatement(frame.builder, new If<Child>(test, positive, negative));
@@ -298,7 +325,7 @@ function choice(frame: mut<Frame>, rows: TypedRows, node: NodeId, action: Switch
                 appendRow(constants, value);
             }
             const at = frame.occurrences.decision();
-            appendRow(keys, frame.occurrences.child(at));
+            appendRow(keys, frame.occurrences.child(answer.take ?? at));
             if (last || grouped) {
                 frame.arm();
                 if (matched !== null) {
@@ -306,10 +333,10 @@ function choice(frame: mut<Frame>, rows: TypedRows, node: NodeId, action: Switch
                     install(frame, keySite, matched, yes);
                 }
                 const hit = frame.end();
-                appendRow(pending, new Label(keySite, answer, at, hit));
+                appendRow(pending, new Label(keySite, answer.value, at, hit));
                 frame.arm();
             } else {
-                test = answer;
+                test = answer.value;
                 point = at;
             }
         }

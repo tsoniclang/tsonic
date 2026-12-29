@@ -66,9 +66,9 @@ test("the platform engine needs both transfer and sharing promises", () => {
         return api.checkSource(p);
     }
     const good = engine(true, true);
-    assert.ok(good.program, JSON.stringify([good.issue, good.diagnostics, good.limit]));
+    assert.ok(good.assembly?.program, JSON.stringify([good.issue, good.diagnostics, good.limit]));
     const trusted = engine(false, false, false, "implements Unsafe<Send>, Unsafe<Sync>");
-    assert.ok(trusted.program, JSON.stringify([trusted.issue, trusted.diagnostics, trusted.limit]));
+    assert.ok(trusted.assembly?.program, JSON.stringify([trusted.issue, trusted.diagnostics, trusted.limit]));
     for (const capability of ["Send", "Sync"]) {
         const partial = engine(false, false, false, `implements Unsafe<${capability}>`);
         assert.ok(
@@ -113,13 +113,13 @@ test("LINK08 compares the promises available for legal generic arguments", () =>
     }
     const same = pair(" extends Send", "implements Unsafe<Send>");
     const inferred = pair("", "implements Unsafe<Send, Send<T>>");
-    assert.ok(inferred.program, JSON.stringify([inferred.issue, inferred.diagnostics, inferred.limit]));
+    assert.ok(inferred.assembly?.program, JSON.stringify([inferred.issue, inferred.diagnostics, inferred.limit]));
     const opposite = pair("", "implements Unsafe<Send, Sync<T>>");
     assert.ok(
         opposite.diagnostics.some(d => d.code === "LINK08"),
         JSON.stringify(opposite.diagnostics),
     );
-    assert.ok(same.program, JSON.stringify([same.issue, same.diagnostics, same.limit]));
+    assert.ok(same.assembly?.program, JSON.stringify([same.issue, same.diagnostics, same.limit]));
     const mismatch = pair("", "implements Unsafe<Send>");
     assert.ok(
         mismatch.diagnostics.some(d => d.code === "LINK08"),
@@ -152,7 +152,7 @@ test("a handle in a shared class needs its own sharing promise", () => {
         const result = api.checkSource(p);
         const details = JSON.stringify([result.issue, result.diagnostics, result.limit]);
         if (accepted) {
-            assert.ok(result.program, details);
+            assert.ok(result.assembly?.program, details);
         } else {
             assert.deepEqual(
                 result.diagnostics.map(d => d.code),

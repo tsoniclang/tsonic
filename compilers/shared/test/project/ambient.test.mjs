@@ -18,7 +18,8 @@ function begin(source) {
 }
 
 function check(project) {
-    const { issue, diagnostics, program } = api.checkSource(project);
+    const { issue, diagnostics, assembly } = api.checkSource(project);
+    const program = assembly?.program ?? null;
     return {
         program,
         issue: issue && [issue.code, issue.field],

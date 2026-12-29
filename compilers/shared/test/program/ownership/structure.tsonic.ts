@@ -1,3 +1,4 @@
+import { selectedFacts } from "../selected-facts.tsonic.js";
 import { BodyStamps } from "../../../src/core/bodies/structure.js";
 import type { Outside } from "../../../src/program/types/outside.js";
 import { Run, type ProgramPool } from "../../../src/core/storage/run.js";
@@ -17,13 +18,7 @@ import { type Entry } from "../../../src/program/rows/boundary.js";
 import type { Program } from "../../../src/program/rows/program.js";
 import { project, type Retained } from "../../../src/program/targets/control/releases.js";
 import { Releasing } from "../../../src/program/targets/releasing.js";
-import {
-    ById,
-    type Choice,
-    select,
-    type Selection,
-    SelectionIssue,
-} from "../../../src/program/targets/selection/selection.js";
+import { ById, type Choice, type Facts, SelectionIssue } from "../../../src/program/targets/selection/facts.js";
 import type { Node } from "../../../src/syntax/nodes/node.js";
 import { kindInt32, kindList, kindNominal } from "../../../src/types/domains/domains.js";
 import { Types } from "../../../src/types/formation/formation.js";
@@ -39,10 +34,10 @@ import {
     TicketTypes,
 } from "./ticket.tsonic.js";
 
-function choose(program: Program): Selection {
+function choose(program: Program): Facts {
     let choices = createList<Choice>();
     appendRow<Choice>(choices, new ById(new Id<Entry>(0)));
-    const result = select(program, choices);
+    const result = selectedFacts(program, choices);
     if (is<SelectionIssue>(result)) {
         throw new Error(result.reason);
     }
