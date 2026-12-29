@@ -118,7 +118,7 @@ export function writeProtected(frame: mut<Frame>, source: Source, id: StatementR
     design();
 }
 
-/** [lld] Observe the optional returned value before departing. Keep the result and key live while an intervening finalizer may replace them. */
+/** [lld] Represent the optional returned value for the closed result, using its payload in a Task body, before departing. Keep the result and key live while an intervening finalizer may replace them. */
 export function writeReturnValue(frame: mut<Frame>, source: Source, id: StatementRef, node: ReturnValue<Use>): void {
     design();
 }
@@ -143,7 +143,7 @@ export function writeCloseBody(frame: mut<Frame>, source: Source, id: StatementR
     design();
 }
 
-/** [lld] Evaluate the offer once. Transfer on delivery, delegate only when selected and end any held offer on its supplied close path. Begin a guarded close before the closed-path work. For native yield* mark Offer.value.save as already closed only while emitting that path. */
+/** [lld] Evaluate the offer once. Represent a single item for the closed element type. Transfer on delivery, delegate only when selected and end any held offer on its supplied close path. Begin a guarded close before the closed-path work. For native yield* mark Offer.value.save as already closed only while emitting that path. */
 export function writeOffer(frame: mut<Frame>, source: Source, id: StatementRef, node: Offer<Use, Suspension>): void {
     design();
 }
