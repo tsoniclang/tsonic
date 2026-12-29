@@ -98,6 +98,15 @@ export class Builder {
     }
 
     /** [lld]
+     * A read or projection keeps the unique Acquire point of its open site,
+     * null if absent. For indexed access begin after the bound check.
+     * Earlier acquisitions supply the length, never the element.
+     */
+    acquisition(after: Point | null): Point | null {
+        design();
+    }
+
+    /** [lld]
      * Observe the result before its Test. Reserve one Test on the evaluating
      * child before it closes. Keep this
      * point outstanding until the corresponding choice is appended after

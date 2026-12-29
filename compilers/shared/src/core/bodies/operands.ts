@@ -474,6 +474,11 @@ export class OperandSources {
             }
             return this.supplies(code, edge, slot, false);
         }
+        // A stored decision takes the observed slot before the choice
+        // reads its destination. Equal modes say nothing about its source.
+        if (edge.decision !== null && is<StatementRef>(parent) && is<Read>(kind) && is<Id<Slot>>(subject)) {
+            return use.action.same(useTake) && edge.mode.same(use.access) && this.supplies(code, edge, subject, false);
+        }
         if (!use.action.same(useTake) || edge.mode.same(use.access)) {
             return true;
         }

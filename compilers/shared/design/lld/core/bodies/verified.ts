@@ -291,7 +291,11 @@ export class Facts {
     waiting: Arena<Waiting>;
     supports: Arena<Support>;
     saved: PairIndex;
-    /** [lld] Sparse set of reachable starts where the constructor receiver becomes whole. */
+    /** [lld]
+     * Sparse map of reachable starts where the constructor receiver
+     * becomes whole. Preserve whether the same install can also be
+     * reached whole. Both queries read this one settled fact.
+     */
     receiverCompletions: PairIndex;
     live: Arena<LivePlace>;
     frames: Arena<Frame>;
@@ -495,6 +499,11 @@ export class Verified {
 
     /** [lld] A completion belongs to the checked start, including its continuation context. */
     completesReceiver(start: StartId): boolean {
+        design();
+    }
+
+    /** [lld] True only for a completion with both split and already whole incoming paths. */
+    conditionalReceiver(start: StartId): boolean {
         design();
     }
 
