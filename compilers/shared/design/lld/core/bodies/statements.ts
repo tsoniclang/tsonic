@@ -358,10 +358,10 @@ export type Protocol<U> = Elements | Scalars | Cursor<U> | Producer;
 /** [lld] Request and possible suspension, the item home, exhaustion and early close for one traversal. */
 export class TraversalBounds<U, W> {
     readonly request: Point;
-    waiting: origins<W | null, waiting>;
+    readonly waiting: origins<W | null, waiting>;
     readonly item: BindingRef;
     readonly exhausted: Point;
-    close: origins<U | null, close>;
+    readonly close: origins<U | null, close>;
 
     constructor(request: Point, waiting: owned<W | null>, item: BindingRef, exhausted: Point, close: owned<U | null>) {
         design();

@@ -165,10 +165,10 @@ export class Link implements ImplicitlyCopyable {
 
 /** [lld] Transfer the four tables of the completed tree together, before attaching proof links. */
 export class StructureRows {
-    statements: List<StatementRow>;
-    expressions: List<ExpressionRow>;
-    bindings: List<Local>;
-    scopes: List<ScopeRow>;
+    readonly statements: List<StatementRow>;
+    readonly expressions: List<ExpressionRow>;
+    readonly bindings: List<Local>;
+    readonly scopes: List<ScopeRow>;
 
     constructor(
         statements: owned<List<StatementRow>>,
