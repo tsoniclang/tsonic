@@ -564,6 +564,10 @@ export class Pair implements ImplicitlyCopyable {
 }
 
 export class Destination implements ImplicitlyCopyable {
+    /** [lld] Preserve the optional result of next at a counted list position, including absence until the check. */
+    optional: boolean;
+    /** [lld] Flatten one additional absence layer for an already nullable list element. */
+    flatten: boolean;
     readonly field: string;
     readonly gap: uint32;
     readonly target: Id<Binding>;

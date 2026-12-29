@@ -513,7 +513,7 @@ Match the client type to the public variant owner with an elided lifetime omitte
 ### Native clients of the checked driver
 
 Use the shared case builder with the native case frame. Give each registration a distinct ticket.
-Keep poll and end on the owner thread. A cross-thread wake marks only the live ticket ready and wakes
+Keep poll and end on the owner thread. When the final ticket is removed, release the empty registry's allocation as well as its entry. Release both registry borrows before invoking end. Never retain an empty map to amortize allocations across measured calls. A cross-thread wake marks only the live ticket ready and wakes
 its client. Pump after admission, outside the registry borrow. A pending poll distinguishes a local
 wait from a foreign one. Retire before calling end, even on failure or cancellation. Drain detached
 work before reporting the answer. Pass the executor only to an entry whose printed inputs require it.

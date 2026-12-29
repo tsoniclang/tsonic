@@ -131,9 +131,13 @@ Each value-producing arm of a conditional and the fallback of a coalescing expre
 
 At a projection or split, emit the supplied BoundCheck at its own event before forming a native subscript or either slice. Take index and length from their selected locations or constants. For MeasuredLength use the selected base once and save its count in the specified binding. Use the event site for the fault. Omit only the comparison under Proven or disabled TestOnly. A failing check uses the same departure rules as a failing call and returns unit on success. The resulting access uses safe native indexing.
 
+### Stored and delivered union representations
+
+A use describes the requested delivery. A binding, field or invocation result supplies the stored representation. Consult the result passing convention on the selected direct signature or the callable result binding for a call. An owned producer passed to a read parameter still produces an owner. Keep that owner through handoff and convert its arms to the loan form once. In the opposite direction, copy scalar payloads directly and materialize a borrowed payload only for an authorized value copy. Preserve the outer Option independently of the arm. Do not create a new owner for a noncopyable value merely to fit a signature. Publishing a public loan enum alias also marks its declaration as used.
+
 ### Present arm acquisition
 
-For Coalesce use the selected left observation once. When Coalesce.acquire is present, open a block inside the present match arm. Execute that point once before returning the bound payload or retained option. Preserve the selected fallback and evaluate it only on absence. No later read of the original left operand may repeat the transfer. Exercise a Mark with an end log returned from either arm of Mark | null ?? Mark. Both paths must close one Mark.
+For Coalesce use the selected left observation once. When Coalesce.acquire is present, open a block inside the present match arm. Execute that point once before returning the bound payload or retained option. Preserve the selected fallback and evaluate it only on absence. When an optional reference supplies a copied owned result, clone only the present referent. When the payload remains a loan keep the reference. No later read of the original left operand may repeat the transfer. Exercise a Mark with an end log returned from either arm of Mark | null ?? Mark. Both paths must close one Mark.
 
 ### Native expression shapes
 
@@ -237,6 +241,10 @@ The ordinary wait and the terminal delivery form use the same directFuture opera
 A Wait over a direct call to a selected Task with retainsTask false consumes the native future directly, even when Suspension.immediate is absent. An immediate proof permits the ready form but never decides the executor ABI. Use the receiver's wait method only for a Rust task handle, including a provider adapter that returns that handle. A forwarding return or background submission introduces no wait. For a selected immediate task, pass the native future directly to a local pinned wait. The existing `task::local` polls eagerly and owns the child until its wait. Use native polling and resume immediately on a ready delivery. A previously admitted Task uses its own wait. Keep a single `receive!` match in runtime/async/task.rs for Delivered, Failed and Closed. The expression supplies the wait and its two lexical exit blocks, so they can return or break from the caller. On Closed, the release of Resumption.outstanding consumes the delivered close Result at its selected end. Never attempt a second release of the consumed task. An offer also uses its supplied closed path, independently of whether an executor may cancel the wait.
 
 ## 6. Output boundary
+
+### Counted list patterns
+
+A required dynamic component may be absent until the PatternCheck. At extraction, compare the selected component slot type with the list element. Store next() itself for an optional staging slot and collapse the extra Option when the element already permits absence. Extract a required value only after its bound succeeds or is proved. PatternDelivery.staged and binding determine whether that transfer removes the outer Option. The authored declaration belongs to that delivery. Do not unwrap a missing element before the selected error path. Save the count before consuming any element, and make the source mutable only for a drain of a retained suffix. Fixed patterns preserve their ordinary representation.
 
 ### Native bindings
 
