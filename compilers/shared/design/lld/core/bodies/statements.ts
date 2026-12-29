@@ -369,8 +369,8 @@ export class LoopControl implements ImplicitlyCopyable {
 
 /** [lld] Supply the tested value and its false edge together, or omit both. */
 export class LoopTest<U> {
-    /** [lld] Taken once by the Loop constructor. Empty only after the take. */
-    predicate: origins<U | null, predicate>;
+    /** [lld] Move the pair apart once in the Loop constructor. */
+    readonly predicate: origins<U, predicate>;
     /** [lld] The false edge has its own Leave before the break destination. */
     readonly leave: Point;
 
