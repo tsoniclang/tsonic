@@ -13,6 +13,7 @@ import type { OperationId } from "../operations/operation.js";
 import type { PlaceId } from "../storage/place.js";
 import type { Slot } from "../storage/slot.js";
 import type { ExpressionRef, Occurrence, Point } from "./structure.js";
+import type { Child } from "./links.js";
 import type { Body } from "./body.js";
 import { type ActionId, type Work } from "./release.js";
 import { type Facts, type Recipient, type Subject, type Use, type UseAction, type Verified } from "./verified.js";
@@ -74,6 +75,15 @@ export class PointUses {
      * verification and publication, including a call with no arguments.
      */
     parent(child: ExpressionRef): Occurrence {
+        design();
+    }
+
+    /** [lld]
+     * Return the one incoming edge recorded while validating parentage. Its
+     * take may belong to the expression itself. Keep the original mode and
+     * observation distinct from the proof operation that consumes the result.
+     */
+    edge(child: ExpressionRef): Child {
         design();
     }
 

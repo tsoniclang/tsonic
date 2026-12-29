@@ -45,6 +45,9 @@ export class Observations {
     /** [lld] Index that body's links once for uses, outcomes and suspension. */
     readonly points: PointUses;
 
+    /** [lld] First expression lacking a proven access after indexing a valid body. Never publish a partial answer. */
+    readonly unresolved: ExpressionRef | null;
+
     /** [lld] Resolve the selected number to the proof body. Index scopes, slots and last support before lending any answer. */
     constructor(program: Program, selected: Facts, selectedNumber: uint32, domain: Domain, owner: BodyStamp) {
         design();
@@ -84,7 +87,12 @@ export class Observations {
     }
 
     /** [lld]
-     * Resolve access from PointUses. SelectOnly performs no load. Save only
+     * Resolve access once per incoming edge from PointUses. SelectOnly performs
+     * no load. Respect a verified take, loan, move or copy. Without a separate
+     * take, a fresh owned result, including delivery on resumption, transfers
+     * by MoveValue when the closed type has no implicit copy. A place read
+     * needs proof of its access. Never infer a copy from missing evidence.
+     * Save only
      * the value or selectors that the proof requires at the observation. The
      * first argument remains owned across a failing sibling until handoff.
      * For read arguments follow the delivered loan back through widening to
