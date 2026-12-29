@@ -1,7 +1,8 @@
+import { PairIndex } from "../../../base/identity/pair-index.js";
 import { Id } from "../../../base/identity/id.js";
 import { Uint32Vector, zeros } from "../../../base/identity/uint32-vector.js";
 import { SharedField } from "../../../core/bodies/expressions.js";
-import { BindingRef, ExpressionRef, Point } from "../../../core/bodies/structure.js";
+import { BindingRef, ExpressionRef, Point, type ScopeRef } from "../../../core/bodies/structure.js";
 import { InstanceKey } from "../../../core/storage/key.js";
 import { type borrow, is, move, type mut, type owned, type uint32 } from "../../../platform/core.js";
 import { appendRow, createList, type List, rowAt, rowCount } from "../../../platform/list.js";
@@ -15,14 +16,25 @@ import {
     type GeneralRef,
     Guarded,
     Install,
+    NoWork,
+    PassOn,
     ReleaseStorage,
+    type Step,
     StepRef,
     type Work,
 } from "./cleanup.js";
 import {
     type Arrival,
     ArmPath,
+    BreakTo,
     CatchAt,
+    type Change,
+    Closing,
+    type Context,
+    ContinueAt,
+    Normal,
+    type Reason,
+    ReturnResult,
     type Component,
     type Departure,
     Deref,
@@ -88,6 +100,67 @@ function sameArrival(left: Arrival, right: Arrival): boolean {
     return is<Finish>(right);
 }
 
+function sameReason(a: Reason, b: Reason): boolean {
+    if (is<BreakTo>(a)) {
+        return is<BreakTo>(b) && a.loop.position === b.loop.position;
+    }
+    if (is<ContinueAt>(a)) {
+        return is<ContinueAt>(b) && a.loop.position === b.loop.position;
+    }
+    if (is<Normal>(a)) {
+        return is<Normal>(b);
+    }
+    if (is<ReturnResult>(a)) {
+        return is<ReturnResult>(b);
+    }
+    return is<Raise>(a) ? is<Raise>(b) : is<Closing>(b);
+}
+
+function sameClosing(left: List<Point>, right: List<Point>): boolean {
+    if (rowCount(left) !== rowCount(right)) {
+        return false;
+    }
+    for (let i: uint32 = 0; i < rowCount(left); i += 1) {
+        if (!samePoint(rowAt(left, i), rowAt(right, i))) {
+            return false;
+        }
+    }
+    return true;
+}
+
+function sameArrivals(left: List<Arrival>, right: List<Arrival>): boolean {
+    if (rowCount(left) !== rowCount(right)) {
+        return false;
+    }
+    for (let i: uint32 = 0; i < rowCount(left); i += 1) {
+        if (!sameArrival(rowAt(left, i), rowAt(right, i))) {
+            return false;
+        }
+    }
+    return true;
+}
+
+function sameContext(left: Context, right: Context): boolean {
+    if (!sameClosing(left.closing, right.closing) || rowCount(left.waiting) !== rowCount(right.waiting)) {
+        return false;
+    }
+    for (let i: uint32 = 0; i < rowCount(left.waiting); i += 1) {
+        const a = rowAt(left.waiting, i);
+        const b = rowAt(right.waiting, i);
+        if (
+            !samePoint(a.protect, b.protect) ||
+            !sameReason(a.pending.reason, b.pending.reason) ||
+            !sameBinding(a.pending.payload, b.pending.payload) ||
+            !a.pending.mode.same(b.pending.mode) ||
+            !sameArrivals(a.resume, b.resume) ||
+            !sameClosing(a.closing, b.closing)
+        ) {
+            return false;
+        }
+    }
+    return true;
+}
+
 // The error may change, but a different waiting context or continuation
 // cannot be represented by a single ordered failure destination.
 function compatible(left: Departure, right: Departure, skip: uint32): boolean {
@@ -97,27 +170,15 @@ function compatible(left: Departure, right: Departure, skip: uint32): boolean {
         !sameBinding(left.pending.payload, right.pending.payload) ||
         !left.pending.mode.same(right.pending.mode) ||
         !sameArrival(left.arrival, right.arrival) ||
-        rowCount(left.continuation) !== rowCount(right.continuation) ||
+        !sameArrivals(left.continuation, right.continuation) ||
         rowCount(left.crossed) !== rowCount(right.crossed) + skip ||
         rowCount(right.changes) !== 0 ||
-        rowCount(left.context.waiting) !== 0 ||
-        rowCount(right.context.waiting) !== 0 ||
-        rowCount(left.context.closing) !== rowCount(right.context.closing)
+        !sameContext(left.context, right.context)
     ) {
         return false;
     }
-    for (let i: uint32 = 0; i < rowCount(left.continuation); i += 1) {
-        if (!sameArrival(rowAt(left.continuation, i), rowAt(right.continuation, i))) {
-            return false;
-        }
-    }
     for (let i: uint32 = 0; i < rowCount(right.crossed); i += 1) {
         if (rowAt(left.crossed, i + skip).position !== rowAt(right.crossed, i).position) {
-            return false;
-        }
-    }
-    for (let i: uint32 = 0; i < rowCount(left.context.closing); i += 1) {
-        if (!samePoint(rowAt(left.context.closing, i), rowAt(right.context.closing, i))) {
             return false;
         }
     }
@@ -222,20 +283,24 @@ function sameWork(a: Work, b: Work): boolean {
 }
 
 function sameEnd(a: Action, b: Action): boolean {
-    if (
-        a.site.instance !== b.site.instance ||
-        a.site.source !== b.site.source ||
-        a.site.start !== b.site.start ||
-        a.site.end !== b.site.end ||
-        (a.failure === null) !== (b.failure === null) ||
-        rowCount(a.before) !== rowCount(b.before) ||
-        !sameWork(a.work, b.work)
-    ) {
+    return (
+        a.site.instance === b.site.instance &&
+        a.site.source === b.site.source &&
+        a.site.start === b.site.start &&
+        a.site.end === b.site.end &&
+        (a.failure === null) === (b.failure === null) &&
+        sameChanges(a.before, b.before) &&
+        sameWork(a.work, b.work)
+    );
+}
+
+function sameChanges(a: List<Change>, b: List<Change>): boolean {
+    if (rowCount(a) !== rowCount(b)) {
         return false;
     }
-    for (let i: uint32 = 0; i < rowCount(a.before); i += 1) {
-        const left = rowAt(a.before, i);
-        const right = rowAt(b.before, i);
+    for (let i: uint32 = 0; i < rowCount(a); i += 1) {
+        const left = rowAt(a, i);
+        const right = rowAt(b, i);
         if (
             !sameGuard(left.guard, right.guard) ||
             left.value !== right.value ||
@@ -251,26 +316,138 @@ function at(retained: Uint32Vector, ref: StepRef | null): uint32 {
     return ref === null ? 0 : retained.at(ref.position);
 }
 
+// The two actions can name different copies of an outer suffix.
+// Compare the entries they would actually run, including both outcomes
+// of every fallible end. Never cross a local install by equating its site.
+function link(pairs: mut<PairIndex>, a: StepRef | null, b: StepRef | null): boolean {
+    if (a === null || b === null) {
+        return a === null && b === null;
+    }
+    if (a.plan.position !== b.plan.position) {
+        return false;
+    }
+    if (a.position !== b.position) {
+        pairs.insert(a.position, b.position, 1);
+    }
+    return true;
+}
+
+function sameSteps(all: Cleanup, entries: mut<PairIndex>, a: StepRef, b: StepRef): boolean {
+    let pairs = new PairIndex();
+    if (!link(pairs, a, b)) {
+        return false;
+    }
+    const steps: borrow<List<Step>> = rowAt(all.generals, a.plan.position).steps;
+    for (let i: uint32 = 0; i < pairs.count(); i += 1) {
+        const x = rowAt(steps, pairs.leftAt(i));
+        const y = rowAt(steps, pairs.rightAt(i));
+        if (is<Guarded>(x)) {
+            if (
+                !is<Guarded>(y) ||
+                !sameGuard(x.sample, y.sample) ||
+                !link(pairs, x.yes, y.yes) ||
+                !link(pairs, x.no, y.no)
+            ) {
+                return false;
+            }
+            continue;
+        }
+        if (!is<Action>(y) || !sameEnd(x, y) || !link(pairs, x.success, y.success)) {
+            return false;
+        }
+        const left: borrow<Departure | null> = x.failure;
+        const right: borrow<Departure | null> = y.failure;
+        if (left !== null && right !== null) {
+            if (!compatible(left, right, 0) || rowCount(left.changes) !== 0) {
+                return false;
+            }
+            entries.insert(left.entry.position, right.entry.position, 1);
+        }
+    }
+    return true;
+}
+
+function sameResidual(all: Cleanup, left: uint32, right: uint32): boolean {
+    if (left === right) {
+        return true;
+    }
+    let pairs = new PairIndex();
+    pairs.insert(left, right, 1);
+    for (let i: uint32 = 0; i < pairs.count(); i += 1) {
+        const x = pairs.leftAt(i);
+        const y = pairs.rightAt(i);
+        if (x === y) {
+            continue;
+        }
+        const a = rowAt(all.entries, x);
+        const b = rowAt(all.entries, y);
+        const u = a.start;
+        const v = b.start;
+        if (
+            a.install !== null ||
+            b.install !== null ||
+            a.onFailure !== null ||
+            b.onFailure !== null ||
+            (a.failure === null) !== (b.failure === null) ||
+            is<PassOn>(a.failure) !== is<PassOn>(b.failure) ||
+            rowCount(a.sample) !== rowCount(b.sample) ||
+            !sameChanges(a.changes, b.changes)
+        ) {
+            return false;
+        }
+        for (let j: uint32 = 0; j < rowCount(a.sample); j += 1) {
+            if (!sameGuard(rowAt(a.sample, j), rowAt(b.sample, j))) {
+                return false;
+            }
+        }
+        if (is<StepRef>(u)) {
+            if (!is<StepRef>(v) || !sameSteps(all, pairs, u, v)) {
+                return false;
+            }
+        } else if (!is<NoWork>(u) || !is<NoWork>(v)) {
+            return false;
+        }
+        const p = a.success;
+        const q = b.success;
+        if (is<EntryKey>(p)) {
+            if (!is<EntryKey>(q)) {
+                return false;
+            }
+            pairs.insert(p.position, q.position, 1);
+        } else if (is<EntryKey>(q)) {
+            return false;
+        }
+    }
+    return true;
+}
+
 // A suffix can have several incoming transfers. Its last failed end must
 // use the continuation of the actual path, not that of a representative.
 class Residuals {
     failures: Uint32Vector;
     onward: Uint32Vector;
+    sampled: Uint32Vector;
 
     constructor(count: uint32) {
         this.failures = zeros(count);
         this.onward = zeros(count);
+        this.sampled = zeros(count);
     }
 
-    inherit(this: mut<Residuals>, index: uint32, next: uint32): void {
+    inherit(this: mut<Residuals>, index: uint32, next: uint32, guarded: boolean): void {
         if (next !== 0) {
             const failure = this.failures.at(next - 1);
             const onward = this.onward.at(next - 1);
+            if (guarded || this.sampled.at(next - 1) !== 0) {
+                this.sampled.replace(index, 1);
+            }
             this.failures.replace(index, failure);
             this.onward.replace(index, onward);
         }
     }
 
+    // Record the actual residual first. A failure may enter a different
+    // copy of the suffix, even at a step numbered after this one.
     accept(this: mut<Residuals>, all: Cleanup, ref: GeneralRef, retained: Uint32Vector, index: uint32): boolean {
         const plan = rowAt(all.generals, ref.position);
         const action = rowAt(plan.steps, index);
@@ -278,49 +455,113 @@ class Residuals {
             return false;
         }
         const next = at(retained, action.success);
-        this.inherit(index, next);
+        this.inherit(index, next, false);
         const failure: borrow<Departure | null> = action.failure;
         if (failure === null) {
             return true;
         }
         const target = rowAt(all.entries, failure.entry.position);
         const start = target.start;
+        const after = target.success;
         if (next === 0) {
-            if (is<StepRef>(start) && start.plan.position === ref.position && at(retained, start) !== 0) {
-                return false;
+            let onward = failure.entry.position;
+            if (is<StepRef>(start) && start.plan.position === ref.position) {
+                if (at(retained, start) !== 0) {
+                    return false;
+                }
+                // All work at this crossing was physical. Its tests have
+                // disappeared with it. Keep any independent changes.
+                if (
+                    is<EntryKey>(after) &&
+                    target.install === null &&
+                    rowCount(target.changes) === 0 &&
+                    target.scope !== null &&
+                    rowCount(failure.crossed) !== 0 &&
+                    rowAt(failure.crossed, 0).position === target.scope.position
+                ) {
+                    onward = after.position;
+                }
             }
             this.failures.replace(index, index + 1);
-            this.onward.replace(index, failure.entry.position);
+            this.onward.replace(index, onward);
             return true;
         }
-        const after = target.success;
         if (
             !is<StepRef>(start) ||
             start.plan.position !== ref.position ||
-            at(retained, start) !== next ||
             target.scope === null ||
             rowCount(failure.crossed) === 0 ||
             rowAt(failure.crossed, 0).position !== target.scope.position ||
-            rowCount(target.sample) !== 0 ||
             rowCount(target.changes) !== 0 ||
             rowCount(failure.changes) !== 0 ||
+            target.install !== null ||
             !is<EntryKey>(after)
         ) {
             return false;
         }
-        const last = this.failures.at(index);
-        if (last === 0) {
+        if (this.failures.at(index) === 0) {
             this.failures.replace(index, index + 1);
             this.onward.replace(index, after.position);
+        }
+        return true;
+    }
+
+    private agrees(all: Cleanup, plan: General, index: uint32, failure: Departure): boolean {
+        const last = this.failures.at(index);
+        if (last === 0) {
             return true;
         }
         const final = rowAt(plan.steps, last - 1);
-        return (
-            is<Action>(final) &&
-            final.failure !== null &&
-            this.onward.at(index) === after.position &&
-            compatible(failure, final.failure, at(retained, final.success) === 0 ? 1 : 0)
-        );
+        if (!is<Action>(final) || final.failure === null) {
+            return false;
+        }
+        const target = rowAt(all.entries, failure.entry.position);
+        const after = target.success;
+        if (!is<EntryKey>(after) || !sameResidual(all, after.position, this.onward.at(index))) {
+            return false;
+        }
+        // A last end may itself name the empty crossing of this very
+        // scope. In that case both departures still include the crossing.
+        const remaining = this.onward.at(index) === final.failure.entry.position;
+        const scope = target.scope;
+        const crossed: borrow<List<ScopeRef>> = final.failure.crossed;
+        const same = scope !== null && rowCount(crossed) !== 0 && rowAt(crossed, 0).position === scope.position;
+        return compatible(failure, final.failure, remaining && !same ? 1 : 0);
+    }
+
+    check(all: Cleanup, ref: GeneralRef, retained: Uint32Vector, starts: Uint32Vector): boolean {
+        const plan = rowAt(all.generals, ref.position);
+        for (let i: uint32 = 0; i < rowCount(plan.steps); i += 1) {
+            const action = rowAt(plan.steps, i);
+            if (retained.at(i) !== i + 1 || !is<Action>(action) || action.failure === null) {
+                continue;
+            }
+            const next = at(retained, action.success);
+            if (next === 0) {
+                continue;
+            }
+            const failure: borrow<Departure> = action.failure;
+            const start = rowAt(all.entries, failure.entry.position).start;
+            if (!is<StepRef>(start)) {
+                return false;
+            }
+            const failed = at(retained, start);
+            // Only tests still present on the projected suffix sample
+            // again on failure. The original list includes erased tests.
+            if (this.sampled.at(next - 1) !== 0) {
+                return false;
+            }
+            if (
+                failed === 0 ||
+                starts.at(next - 1) === 0 ||
+                starts.at(next - 1) !== starts.at(failed - 1) ||
+                !this.agrees(all, plan, next - 1, failure) ||
+                (next !== failed && !this.agrees(all, plan, failed - 1, failure))
+            ) {
+                return false;
+            }
+        }
+        return true;
     }
 }
 
@@ -387,7 +628,7 @@ export function commonOrder(all: Cleanup, ref: GeneralRef, retained: Uint32Vecto
                 return null;
             }
         } else {
-            residuals.inherit(i, position + 1);
+            residuals.inherit(i, position + 1, true);
         }
         if (inner.at(i) !== 0) {
             continue;
@@ -407,6 +648,9 @@ export function commonOrder(all: Cleanup, ref: GeneralRef, retained: Uint32Vecto
             }
         }
         starts.replace(i, depth + 1);
+    }
+    if (!residuals.check(all, ref, retained, starts)) {
+        return null;
     }
     const length = representatives.count();
     for (let i: uint32 = 0; i < count; i += 1) {

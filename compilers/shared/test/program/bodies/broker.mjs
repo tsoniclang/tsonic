@@ -56,6 +56,22 @@ function selectedRoutes(api, body) {
     }
     const root = statement(body.root);
     const declarations = root.kind.value.children.map(statement);
+    const region = cleanup.regions[root.kind.value.scope.position];
+    assert.equal(api.variantRegion(region.form), "Ordered");
+    const ends = region.form.value.ends;
+    assert.deepEqual(
+        ends.map(end => name(end.work.value.value.root.value)),
+        ["notifications", "pending"],
+    );
+    for (const end of ends) {
+        const id = end.work.value.value.root.value;
+        const declaration = declarations.find(
+            row => api.variantStatement(row.kind) === "Declare" && row.kind.value.binding.position === id.position,
+        );
+        assert.deepEqual(end.activeFrom, declaration.kind.value.complete);
+        assert.equal(end.condition, null);
+        assert.equal(end.fails, true);
+    }
     const lock = declarations.find(row =>
         row.kind.value.children?.some(child => {
             const candidate = statement(child).kind;

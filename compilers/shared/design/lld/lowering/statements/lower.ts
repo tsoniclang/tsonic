@@ -63,6 +63,10 @@ export function arrowsOf(rows: TypedRows, first: uint32): Arrows {
  * Start an independent frame per body and nested arrow. Build the root
  * sequence around prologue, written statements and any fallthrough. Keep
  * nested scopes, absent alternatives and empty written blocks distinct.
+ * When installation checking has refused a store and requires independent
+ * constructor diagnostics, lower that statement as an empty block. It has
+ * no evaluation or write. Keep the statement position even in a single
+ * arm so the remaining paths still undergo ordinary field checks.
  * Open each branch before its test. Suspend its occurrence along with the
  * iterative branch stack and close it only when both children are available.
  * Keep each SwitchChoice as one Choose. Evaluate the subject once, passing

@@ -17,7 +17,7 @@ import type { Child, OpenQuotation, OpenScalar, Pause, Structure } from "../../c
 import { PatternCheck } from "../../core/bodies/statements.js";
 import { Bound } from "../../core/operations/compute.js";
 import type { OperationRow } from "../../core/operations/operation.js";
-import { BindingRef, ExpressionRef, StatementRef } from "../../core/bodies/structure.js";
+import { BindingRef, ExpressionRef, Install, Observe, StatementRef } from "../../core/bodies/structure.js";
 import { Call, type Target } from "../../core/operations/call.js";
 import { rowAt, rowCount } from "../../platform/list.js";
 import { widthOf } from "../../types/domains/numbers.js";
@@ -26,6 +26,12 @@ import { type Uint32Vector, zeros } from "../../base/identity/uint32-vector.js";
 import { Id } from "../../base/identity/id.js";
 import { fits } from "../../base/order/range.js";
 import type { Body } from "../../core/bodies/body.js";
+import { behind, Fillers, wholeSlot } from "../../core/bodies/fillers.js";
+import { observedPresence, sameNode } from "../../core/bodies/operands.js";
+import type { Verified } from "../../core/bodies/verified.js";
+import type { PlaceId } from "../../core/storage/place.js";
+import { isTemporary } from "../../core/storage/slot.js";
+import { Write } from "../../core/operations/transfer.js";
 import { Choose } from "../../core/operations/control.js";
 import { type ClosureBuild, Widen } from "../../core/operations/build.js";
 import {
@@ -241,8 +247,8 @@ function exactCount(program: Program, id: ConstantId, expected: uint32): boolean
     return is<ScalarConstant>(value) && value.value.kind.same(kindUInt32) && value.value.bits.word3 === expected;
 }
 
-function presence(program: Program, literal: ConstantId, test: ConstantId): boolean {
-    if (literal.position >= program.values() || test.position >= program.values()) {
+function presence(program: Program, present: boolean, test: ConstantId): boolean {
+    if (test.position >= program.values()) {
         return false;
     }
     const value = program.value(test);
@@ -255,31 +261,115 @@ function presence(program: Program, literal: ConstantId, test: ConstantId): bool
     ) {
         return false;
     }
-    return (value.value.bits.word3 === 1) === !is<AbsentConstant>(program.value(literal));
+    return (value.value.bits.word3 === 1) === present;
 }
 
-function fixedOperands(program: Program, body: Body, widened: mut<Uint32Vector>): boolean {
+// A computed union can be delivered in storage. Its decision then reads
+// the result of the arm test, not an independently supplied boolean.
+function storedPresence(
+    program: Program,
+    code: Verified,
+    makers: Fillers,
+    parent: ExpressionRef,
+    left: Child,
+    literal: ConstantId,
+    active: TypeId,
+    test: PlaceId,
+): boolean {
+    const body: borrow<Body> = code.body;
+    const result = wholeSlot(body, test);
+    if (result === null) {
+        return false;
+    }
+    const question = observedPresence(code, makers, parent, result);
+    if (question === null || question.shape !== null) {
+        return false;
+    }
+    const direct = wholeSlot(body, question.place);
+    const slot = direct ?? behind(body, question.place);
+    if (
+        slot === null ||
+        !isTemporary(body.slot(slot)) ||
+        (direct === null && body.place(question.place).steps.count !== 1)
+    ) {
+        return false;
+    }
+    const source = makers.source(slot);
+    if (source === null || !code.reached(source)) {
+        return false;
+    }
+    const tree = body.structure();
+    const at = tree.link(source).point;
+    const input = rowAt(tree.expressions, left.expression.position);
+    if (
+        !sameNode(at.node, left.expression) ||
+        at.phase >= left.take.phase ||
+        !is<Install | Observe>(rowAt(input.site.phases, at.phase))
+    ) {
+        return false;
+    }
+    const write = body.row(source).operation;
+    if (!is<Write>(write) || !is<Id<Constant>>(write.value) || !write.value.same(literal)) {
+        return false;
+    }
+    let matched = false;
+    for (let i: uint32 = 0; i < question.arms.count; i += 1) {
+        if (body.at(question.arms, i).same(active)) {
+            matched = true;
+        }
+    }
+    const answer = question.result.same(result) ? matched : !matched;
+    return answer === !program.types.kind(active).same(kindAbsence);
+}
+
+function fixedOperands(program: Program, code: Verified, widened: mut<Uint32Vector>): boolean {
+    const body: borrow<Body> = code.body;
     const tree = body.structure();
     let tests = zeros(rowCount(tree.expressions));
+    let fixed = false;
     for (let i: uint32 = 0; i < rowCount(tree.expressions); i += 1) {
         const row = rowAt(tree.expressions, i);
         if (is<Coalesce<Child>>(row.kind)) {
             const left = row.kind.left;
             const test = left.decision;
             if (test !== null && is<Literal>(rowAt(tree.expressions, left.expression.position).kind)) {
-                tests.replace(left.expression.position, test.phase + 1);
+                tests.replace(left.expression.position, i + 1);
+                fixed = true;
             }
         }
     }
+    const makers = fixed ? new Fillers(body) : null;
     for (let i: uint32 = 0; i < body.operationCount(); i += 1) {
         const id = new Id<OperationRow>(i);
         const op = body.row(id).operation;
         const at = tree.link(id).point;
         const owner = at.node;
-        if (is<Choose>(op) && is<ExpressionRef>(owner) && tests.at(owner.position) === at.phase + 1) {
+        if (is<Choose>(op) && is<ExpressionRef>(owner) && tests.at(owner.position) !== 0) {
+            const parent = new ExpressionRef(tree.owner, tests.at(owner.position) - 1);
+            const row = rowAt(tree.expressions, parent.position);
             const left = rowAt(tree.expressions, owner.position);
+            if (
+                !is<Coalesce<Child>>(row.kind) ||
+                !is<Literal>(left.kind) ||
+                row.kind.left.take.phase !== at.phase ||
+                !closedType(program, left.type) ||
+                !constantType(program, left.kind.constant, left.type)
+            ) {
+                return false;
+            }
+            const active = activeType(program, left.type, left.kind.constant);
+            if (active === null) {
+                return false;
+            }
             const test = op.test;
-            if (!is<Literal>(left.kind) || !is<Id<Constant>>(test) || !presence(program, left.kind.constant, test)) {
+            if (is<Id<Constant>>(test)) {
+                if (!presence(program, !program.types.kind(active).same(kindAbsence), test)) {
+                    return false;
+                }
+            } else if (
+                makers === null ||
+                !storedPresence(program, code, makers, parent, row.kind.left, left.kind.constant, active, test)
+            ) {
                 return false;
             }
         } else if (is<Widen>(op) && is<ExpressionRef>(owner)) {
@@ -321,10 +411,11 @@ function fixedOperands(program: Program, body: Body, widened: mut<Uint32Vector>)
     return true;
 }
 
-export function validOccurrences(program: Program, body: Body): boolean {
+export function validOccurrences(program: Program, code: Verified): boolean {
+    const body: borrow<Body> = code.body;
     const tree = body.structure();
     let widened = zeros(rowCount(tree.expressions));
-    if (!fixedOperands(program, body, widened)) {
+    if (!fixedOperands(program, code, widened)) {
         return false;
     }
     for (let i: uint32 = 0; i < rowCount(tree.statements); i += 1) {
