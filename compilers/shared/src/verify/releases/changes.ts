@@ -6,6 +6,10 @@ import { returnedTo } from "../../core/bodies/inputs.js";
 import { Edge, wayCompleted } from "../../core/bodies/edge.js";
 import {
     type ActionId,
+    ByFlag,
+    Possible,
+    Select,
+    Start,
     Flag,
     FlagChange,
     type FlagId,
@@ -17,7 +21,11 @@ import {
 } from "../../core/bodies/release.js";
 import type { Facts } from "../../core/bodies/verified.js";
 import { Value } from "../../core/bodies/ways.js";
-import { replacing } from "../state/recording.js";
+import { beforeOperation, type Points, replacing } from "../state/recording.js";
+import { Scope } from "../../core/operations/control.js";
+import type { OperationRow } from "../../core/operations/operation.js";
+import { type Uint32Vector, zeros } from "../../base/identity/uint32-vector.js";
+import { appendRow, createList, editRow, type List, rowAt, rowCount } from "../../platform/list.js";
 import type { Run, VerifiedPool } from "../../core/storage/run.js";
 import { CaptureSlot, InputSlot } from "../../core/storage/slot.js";
 import { type borrow, is, type mut, type uint32 } from "../../platform/core.js";
@@ -28,11 +36,125 @@ import { incomplete, unsure, whole } from "../state/state.js";
 import { ArrivalSubject, FieldSubject, type Subject, type SubjectId } from "../state/subjects.js";
 import { Groups, type Routes } from "./routes.js";
 
+// Demand is at the entrance to a change group. Its own snapshot cannot
+// observe a write in the group. Index only the points that change a guard.
+class Samples {
+    private demand: PairIndex;
+    private heads: PairIndex;
+    private groups: List<IdList<FlagChange>>;
+
+    constructor() {
+        this.demand = new PairIndex();
+        this.heads = new PairIndex();
+        this.groups = createList<IdList<FlagChange>>();
+    }
+
+    private write(this: mut<Samples>, point: uint32, flag: FlagId, id: Id<FlagChange>): void {
+        const index = rowCount(this.groups);
+        const known = this.heads.insert(point, flag.position, index);
+        if (known === null) {
+            appendRow(this.groups, new IdList<FlagChange>());
+        }
+        editRow(this.groups, known ?? index).append(id);
+    }
+
+    action(this: mut<Samples>, facts: Facts, point: uint32, work: Work, changes: Run<FlagChange, VerifiedPool>): void {
+        if (is<Select>(work)) {
+            this.demand.insert(point, work.flag.position, 1);
+        } else if (is<RunEnd>(work)) {
+            const when = facts.releases.at(work.step).when;
+            if (is<ByFlag>(when)) {
+                this.demand.insert(point, when.flag.position, 1);
+            }
+        }
+        for (let i: uint32 = 0; i < changes.count; i += 1) {
+            const id = facts.pool.at(changes, i);
+            this.write(point, facts.changes.at(id).flag, id);
+        }
+    }
+
+    // Install commits on both the normal and failed old end. Its write
+    // supersedes any earlier clear of that place in this replacement.
+    private supply(this: mut<Samples>, facts: Facts, point: uint32, flag: uint32, live: mut<Uint32Vector>): boolean {
+        const index = this.heads.lookup(point, flag);
+        if (index === null) {
+            return false;
+        }
+        const ids: borrow<IdList<FlagChange>> = rowAt(this.groups, index);
+        let installed = false;
+        for (let i: uint32 = 0; i < ids.count(); i += 1) {
+            const at = facts.changes.at(ids.at(i)).at;
+            if (!is<Id<Start>>(at) && is<Install>(facts.actions.at(at).work)) {
+                installed = true;
+                break;
+            }
+        }
+        let definite = false;
+        for (let i: uint32 = 0; i < ids.count(); i += 1) {
+            const id = ids.at(i);
+            const change = facts.changes.at(id);
+            const at = change.at;
+            if (installed && (is<Id<Start>>(at) || !is<Install>(facts.actions.at(at).work))) {
+                continue;
+            }
+            live.replace(id.position, 1);
+            const guard = change.unless;
+            if (guard !== null) {
+                this.demand.insert(point, guard.position, 1);
+            } else if (installed || is<Id<Start>>(at)) {
+                definite = true;
+            }
+        }
+        return definite;
+    }
+
+    prove(this: mut<Samples>, records: Records, facts: mut<Facts>, graph: Routes): void {
+        if (facts.changes.count() === 0) {
+            return;
+        }
+        for (let i: uint32 = 0; i < facts.changes.count(); i += 1) {
+            const id = new Id<FlagChange>(i);
+            const change = facts.changes.at(id);
+            const at = change.at;
+            if (is<Id<Start>>(at)) {
+                const answer = facts.answers.at(at);
+                if (is<Possible>(answer)) {
+                    this.write(graph.at(answer.route.position).point, change.flag, id);
+                }
+            }
+        }
+        let live = zeros(facts.changes.count());
+        const points: borrow<Points> = records.points;
+        for (let i: uint32 = 0; i < this.demand.count(); i += 1) {
+            const point = this.demand.leftAt(i);
+            const flag = this.demand.rightAt(i);
+            if (points.phase(point) === beforeOperation) {
+                const op = records.body.row(new Id<OperationRow>(points.site(point))).operation;
+                if (is<Scope>(op) && op.mark.same(facts.flags.at(new Id<Flag>(flag)).scope)) {
+                    continue;
+                }
+            }
+            for (let j: uint32 = 0; j < points.incoming(point); j += 1) {
+                const from = points.from(points.predecessor(point, j));
+                if (!this.supply(facts, from, flag, live)) {
+                    this.demand.insert(from, flag, 1);
+                }
+            }
+        }
+        for (let i: uint32 = 0; i < live.count(); i += 1) {
+            if (live.at(i) === 0) {
+                facts.unobserved.insert(i, 0, 1);
+            }
+        }
+    }
+}
+
 // An arrival bit changes on the first fill of either field, never on an
 // occupied replacement. The two directional tests use the same old state.
 export class Changes {
     private readonly records: borrow<Records, records>;
     private flags: PairIndex;
+    private samples: Samples;
     private groups: Groups<FlagChange>;
     private paths: PairIndex;
     private branches: Groups<Subject>;
@@ -40,6 +162,7 @@ export class Changes {
     constructor(records: Records) {
         this.records = records;
         this.flags = new PairIndex();
+        this.samples = new Samples();
         this.groups = new Groups<FlagChange>(records.subjects.count());
         this.branches = new Groups<Subject>(records.subjects.count());
         this.paths = new PairIndex();
@@ -180,7 +303,14 @@ export class Changes {
                 this.put(facts, ids, id, new Fill(subject, old.operation, old.before));
             }
         }
-        return facts.pool.run(ids);
+        const run = facts.pool.run(ids);
+        this.samples.action(facts, point, work, run);
+        return run;
+    }
+
+    reuse(this: mut<Changes>, facts: Facts, point: uint32, id: ActionId): void {
+        const action = facts.actions.at(id);
+        this.samples.action(facts, point, action.work, action.changes);
     }
 
     publish(this: mut<Changes>, facts: mut<Facts>, graph: Routes): void {
@@ -227,5 +357,6 @@ export class Changes {
                 !is<ArrivalSubject>(this.records.subjects.at(subject)) && is<InputSlot | CaptureSlot>(slot.role);
             facts.flags.add(new Flag(slot.scope, present, facts.pool.run(this.groups.at(i))));
         }
+        this.samples.prove(this.records, facts, graph);
     }
 }

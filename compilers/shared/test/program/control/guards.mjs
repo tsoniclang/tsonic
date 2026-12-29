@@ -1,0 +1,162 @@
+import assert from "node:assert/strict";
+import { addExecutor, addFrame } from "../entry/executor.mjs";
+
+const file = `
+    class File {
+        number: int32;
+        constructor(number: int32) { this.number = number; }
+        @drop close(this: mut<File>): void { this.number += 1; }
+    }
+    function discard(it: owned<File>): void {}
+`;
+
+function changes(plan) {
+    return plan.entries.flatMap(entry => entry.changes);
+}
+
+function same(a, b) {
+    return a.position === b.position && a.scope.position === b.scope.position;
+}
+
+function noLastClear(plan, guard) {
+    const before = [
+        ...plan.generals.flatMap(general => general.steps.flatMap(step => step.value.before ?? [])),
+        ...plan.regions.flatMap(region => (region?.form.value.ends ?? []).flatMap(end => end.before)),
+    ];
+    assert.ok(!before.some(change => same(change.guard, guard) && !change.value));
+}
+
+export function terminalClear(api, compile) {
+    const body = compile(
+        file +
+            `
+        export function run(last: boolean, take: boolean): void {
+            const item = new File(1);
+            if (last) { discard(move(item)); return; }
+            if (take) { discard(move(item)); }
+        }
+    `,
+    )();
+    for (const keep of [false, true]) {
+        const plan = api.cleanupOf(body.sample, keep);
+        const [initial] = plan.regions.flatMap(region => region?.initial ?? []);
+        assert.equal(initial.value, false);
+        const writes = changes(plan).filter(change => same(change.guard, initial.guard));
+        assert.equal(writes.filter(change => change.value).length, 1);
+        assert.equal(writes.filter(change => !change.value).length, 1);
+        const [first, second] = body
+            .named("call")
+            .filter(row => body.source.slice(row.row.site.start, row.row.site.end).startsWith("discard("));
+        assert.ok(first.row.site.start < second.row.site.start);
+        const clearAt = call => {
+            const sites = body.expressions.filter(
+                row => row.row.site.start >= call.row.site.start && row.row.site.end <= call.row.site.end,
+            );
+            return sites
+                .flatMap(site => site.events)
+                .some(event =>
+                    [event.outcomes.value].flat().some(row => {
+                        const key = row.completed?.value.transfer?.entry;
+                        return (
+                            key &&
+                            plan.entries[key.position].changes.some(
+                                change => same(change.guard, initial.guard) && !change.value,
+                            )
+                        );
+                    }),
+                );
+        };
+        assert.equal(clearAt(first), false);
+        assert.equal(clearAt(second), true);
+        noLastClear(plan, initial.guard);
+    }
+}
+
+export function loopClear(api, compile) {
+    const body = compile(
+        file +
+            `
+        export function run(stop: boolean): void {
+            let item = new File(1);
+            while (true) {
+                item = new File(2);
+                if (stop) { return; }
+                discard(move(item));
+            }
+        }
+    `,
+    )();
+    for (const keep of [false, true]) {
+        const plan = api.cleanupOf(body.sample, keep);
+        const [clear] = changes(plan).filter(change => !change.value);
+        assert.ok(clear);
+        const replace = body.event(body.named("store")[0].value.replace);
+        const key = replace.outcomes.value.replacement;
+        assert.ok(plan.entries[key.position].sample.some(bit => same(bit, clear.guard)));
+        noLastClear(plan, clear.guard);
+    }
+}
+
+export function waitClear(api, compile) {
+    const body = compile(
+        file +
+            `
+        export async function run(take: owned<boolean>, t: owned<Task<void>>): Task<void> {
+            const item = new File(1);
+            if (take) { discard(move(item)); }
+            await move(t);
+        }
+    `,
+        (client, project) => {
+            addExecutor(client, project);
+            addFrame(client, project);
+        },
+    )();
+    const pause = body.named("wait")[0].events.find(event => api.phaseName(event.phase) === "Suspend");
+    const close = pause.outcomes.value.closed.value.transfer.entry;
+    for (const keep of [false, true]) {
+        const plan = api.cleanupOf(body.sample, keep);
+        const tested = [];
+        let key = close;
+        while (key !== null) {
+            const entry = plan.entries[key.position];
+            tested.push(...entry.sample);
+            key = api.variantSuccess(entry.success) === "Arrive" ? null : entry.success.value;
+        }
+        const clear = changes(plan).find(change => !change.value && tested.some(bit => same(bit, change.guard)));
+        assert.ok(clear);
+        noLastClear(plan, clear.guard);
+    }
+}
+
+export function protectedClear(api, compile) {
+    const selected = compile(
+        file +
+            `
+        export function caught(take: boolean): void {
+            const item = new File(1);
+            try {
+                if (take) { discard(move(item)); }
+                throw new Error("caught");
+            } catch { return; }
+        }
+        export function finished(take: boolean, log: mut<int32[]>): void {
+            const item = new File(1);
+            try {
+                if (take) { discard(move(item)); }
+                return;
+            } finally { log.push(1); }
+        }
+    `,
+    );
+    for (const name of ["caught", "finished"]) {
+        const body = selected(name);
+        for (const keep of [false, true]) {
+            const plan = api.cleanupOf(body.sample, keep);
+            const [clear] = changes(plan).filter(change => !change.value);
+            assert.ok(clear);
+            assert.ok(plan.entries.some(entry => entry.sample.some(bit => same(bit, clear.guard))));
+            noLastClear(plan, clear.guard);
+        }
+    }
+}

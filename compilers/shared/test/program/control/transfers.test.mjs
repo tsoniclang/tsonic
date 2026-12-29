@@ -5,6 +5,7 @@ import { bodyClient, compileEntries, readBody } from "../bodies.mjs";
 import { followCleanup } from "../bodies/selected-cleanup.mjs";
 import { build } from "../../cases/current.mjs";
 import { projectOf, readFileOfCases } from "../../cases/read.mjs";
+import { terminalClear, loopClear, waitClear, protectedClear } from "./guards.mjs";
 import { priorAssignments, fieldAssignments } from "./history.mjs";
 import { specializedStores } from "./specialization.mjs";
 import { partialConstructor, listOperations, zeroFill } from "./shortening.mjs";
@@ -18,6 +19,11 @@ before(async () => {
         "test/program/bodies/coverage.tsonic.ts",
     ]);
 });
+
+test("a clear on a returning arm and the clear after the last sample are dead", () => terminalClear(api, compile));
+test("the next loop iteration samples a clear before its replacement", () => loopClear(api, compile));
+test("the close of a wait observes a clear before suspension", () => waitClear(api, compile));
+test("a clear survives the handler and the resumption of a pending return", () => protectedClear(api, compile));
 
 test("write history survives a move and expires at each fresh declaration", () => priorAssignments(compile));
 test("a constructor tracks prior installations independently for each field", () => fieldAssignments(api));

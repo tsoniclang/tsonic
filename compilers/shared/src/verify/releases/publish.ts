@@ -280,6 +280,7 @@ export class Publication {
             const continuation = this.steps.continuation(section, context, tail, fails);
             const known = this.steps.claim(row, clears, evidence, continuation, this.facts.actions.count());
             if (known !== null) {
+                this.changes.reuse(this.facts, section.point, known);
                 return known;
             }
         }
