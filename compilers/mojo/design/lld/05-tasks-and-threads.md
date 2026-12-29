@@ -130,10 +130,9 @@ On completion publish the typed outcome before waking the waiter. A task may com
 ### Background calls
 
 Distinguish the core `Background` transfer from the callable
-`task.background`. The former has no failure edge. Keep a failed
-admission or its replacing end out of the caller's catch and offer
-it through the checked uncaught entry. A task failure after transfer
-remains a task failure in the common executor. Take the failed
+`task.background`. The former has no failure edge. The common frame body offers a failed admission, its replacing end
+or a later task failure on the owner executor. Keep the offer out of
+the caller's catch. Take the failed
 handle once. On success let its consumed release discard any unread
 typed result. The callable operation still propagates an admission
 failure to its caller and returns a stop right only on success.
@@ -240,7 +239,7 @@ Thread and process slots are package-owned. Preserve the selected native ownersh
 
 Use the selected synchronous zero-argument start exactly once if present. It is the ordinary checked launch of main. A synchronous application without launch demand calls main directly. A library exports only its selected signatures with caller executor loans where required. No second launch, search through main, private driver construction or branch on the source name.
 
-The selected launch body owns draining. If a failure escapes direct main or start after shutdown, the process entry reports the final error once on stderr with first line `Error: <text>` and exits 1. Preserve execution of main, outstanding background owners, a rejected failure, cancellation of remaining work, handlers and cleanup in the order of the selected bodies. On a detached task failure transfer the original error to the selected uncaught entry. Do not offer it again after a claim. Preserve shutdown replacements and final status. No target listener table.
+The selected launch body owns draining. If a failure escapes direct main or start after shutdown, the process entry reports the final error once on stderr with first line `Error: <text>` and exits 1. Preserve execution of main, outstanding background owners, a rejected failure, cancellation of remaining work, handlers and cleanup in the order of the selected bodies. The common frame body offers the original detached failure. Do not offer it again after a claim. Preserve shutdown replacements and final status. No target listener table.
 
 ## 12. Tests
 
