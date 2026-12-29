@@ -1,6 +1,23 @@
 {
   "rules": [
     {
+      "rule": "Moving a list into a task or sequence transfers the same owner into the producer, including a generic instance.",
+      "cases": [
+        {
+          "name": "owned-list-in-task", "library": true, "turn": true, "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 1, "evaluation": "CONST03" }]
+        },
+        {
+          "name": "owned-list-in-sequence", "library": true, "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 12, "evaluation": "CONST03" }]
+        },
+        {
+          "name": "owned-list-in-async-sequence", "library": true, "turn": true, "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 12, "evaluation": "CONST03" }]
+        }
+      ]
+    },
+    {
       "rule": "An async function has its own copy of an input whose declared type is copied implicitly, and can use it after an `await`.",
       "cases": [
         {
