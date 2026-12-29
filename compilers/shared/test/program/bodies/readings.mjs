@@ -542,8 +542,14 @@ export function indirectAddresses(api) {
             }
         `;
         const root = selection(api, { library: true, source }, "run");
-        assert.equal(binding(root, "run", "a").addressRequired, write, source);
-        assert.equal(binding(root, "call", "y").addressRequired, write, source);
+        // The callback takes a location even when its only supplier never writes.
+        assert.equal(binding(root, "run", "a").addressRequired, true, source);
+        assert.equal(binding(root, "call", "y").addressRequired, true, source);
+        if (!external) {
+            const supplier = binding(root, "change", "x");
+            assert.equal(supplier.addressRequired, true, source);
+            assert.equal(supplier.replacesInput, write, source);
+        }
         assert.equal(binding(root, "call", "y").replacesInput, write, source);
     }
 }

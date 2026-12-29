@@ -71,7 +71,7 @@ export class StorageUses {
         design();
     }
 
-    /** [lld] Preserve a whole replacement location or the original backing of a stored scalar loan. */
+    /** [lld] Preserve the original location for a boundary, whole replacement or stored scalar loan. */
     requiresAddress(node: uint32): boolean {
         design();
     }
@@ -107,6 +107,13 @@ export class StorageUses {
  * effects to the caller's mutable actual, never to an unrelated supplier.
  * An open interface can also replace its mutable arguments. A slice
  * authorizes contents changes alone.
+ *
+ * Keep the location of mutable inputs at selected entries and indirect
+ * suppliers and of mutable actuals at native and indirect calls. A slice
+ * supplies a view of its contents. It needs no slot address on that account.
+ * Carry the location requirement to origins along the same whole-referent
+ * edges even when no replacement occurs. Do not infer a write or retention.
+ * A closed direct call alone adds no such requirement.
  *
  * Close replacement first. Require an address where a mutable loan can
  * replace its whole referent across a call (both actual and formal),
