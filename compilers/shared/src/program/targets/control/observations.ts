@@ -62,7 +62,7 @@ import {
     SharedStep,
     type Step,
 } from "../../../core/storage/place.js";
-import { isLocal, isResult, Slot, type SlotId, SlotUse, constantSlot } from "../../../core/storage/slot.js";
+import { InputSlot, isLocal, isResult, Slot, type SlotId, SlotUse, constantSlot } from "../../../core/storage/slot.js";
 import { type borrow, Error, is, move, type mut, type origins, type uint32 } from "../../../platform/core.js";
 import { appendRow, createList, editRow, type List, rowAt, rowCount } from "../../../platform/list.js";
 import { readPassing, type TypeId } from "../../../types/rows/type-rows.js";
@@ -168,6 +168,7 @@ function slotOf(code: Verified, subject: Subject): SlotId | null {
 class State {
     address: boolean;
     captured: boolean;
+    captureInput: boolean;
     changed: boolean;
     conditional: boolean;
     partial: boolean;
@@ -180,6 +181,7 @@ class State {
     constructor() {
         this.address = false;
         this.captured = false;
+        this.captureInput = false;
         this.changed = false;
         this.conditional = false;
         this.partial = false;
@@ -191,15 +193,28 @@ class State {
     }
 }
 
+// The capture grant travels with the closure. Keeping that closure in
+// a local is not an independent loan of its captured binding.
+function captureGrant(code: Verified, states: List<State>, right: ProofSupport): boolean {
+    const grant = right.grant;
+    if (grant === null) {
+        return false;
+    }
+    const op = code.body.row(grant).operation;
+    return is<Borrow>(op) && rowAt(states, op.result.position).captureInput;
+}
+
 function storageFacts(code: Verified, selected: Facts, number: uint32, points: PointUses): List<State> {
     let states = createList<State>();
     for (let i: uint32 = 0; i < code.body.slotCount(); i += 1) {
         const slot = new Id<Slot>(i);
         const node = selected.loans.nodes.slot(number, slot);
         let state = new State();
-        state.address = selected.loans.compared(node);
         state.written = selected.loans.changed(node) || selected.loans.replaced(node);
         appendRow(states, move(state));
+    }
+    for (let id = code.nextReached(0); id !== null; id = code.nextReached(id.position + 1)) {
+        inspectOperation(code, id, states);
     }
     for (let i: uint32 = 0; i < code.supportCount(); i += 1) {
         const right = code.support(new Id<ProofSupport>(i));
@@ -221,13 +236,11 @@ function storageFacts(code: Verified, selected: Facts, number: uint32, points: P
         if (
             right.through.count === 0 &&
             wholeSlot(code.body, right.backing) !== null &&
+            !captureGrant(code, states, right) &&
             (returned || isLocal(destination) || selected.loans.compared(selected.loans.nodes.slot(number, at)))
         ) {
             editRow(states, backing.position).address = true;
         }
-    }
-    for (let id = code.nextReached(0); id !== null; id = code.nextReached(id.position + 1)) {
-        inspectOperation(code, id, states);
     }
     for (let i: uint32 = 0; i < code.useCount(); i += 1) {
         const key = new Id<ProofUse>(i);
@@ -280,13 +293,11 @@ function inspectOperation(code: Verified, id: OperationId, states: mut<List<Stat
     if (is<ClosureBuild>(op)) {
         for (let j: uint32 = 0; j < op.captures.count; j += 1) {
             const capture = code.body.capture(code.body.at(op.captures, j));
+            editRow(states, capture.value.position).captureInput = true;
             const slot = slotOf(code, capture.source);
             if (slot !== null) {
                 let state: mut<State> = editRow(states, slot.position);
                 state.captured = true;
-                if (!code.body.slot(capture.value).content.owned() && wholeSlot(code.body, capture.source) !== null) {
-                    state.address = true;
-                }
             }
         }
     }
@@ -643,9 +654,16 @@ export class Observations {
             const slot = new Id<Slot>(this.homes.slots.at(i));
             const row = this.code.body.slot(slot);
             const state = rowAt(this.states, slot.position);
-            const sharing = new Sharing(state.address, state.captured && state.changed, state.captured, state.changed);
-            const lifetime = new Lifetime(state.conditional, state.partial, state.suspended, state.escapes);
             const node = this.selected.loans.nodes.slot(this.number, slot);
+            const replaces = is<InputSlot>(row.role) && row.content.mutable() && storage.replaces(node);
+            const sharing = new Sharing(
+                state.address || storage.requiresAddress(node),
+                state.captured && state.changed,
+                state.captured,
+                state.changed,
+                replaces,
+            );
+            const lifetime = new Lifetime(state.conditional, state.partial, state.suspended, state.escapes);
             const required = new Storage(
                 sharing,
                 lifetime,
@@ -670,7 +688,7 @@ export class Observations {
             const root = rowAt(tree.statements, tree.root.position);
             const scope = new ScopeRef(this.owner, this.homes.scopes.at(this.code.body.rootScope.position) - 1);
             const source = new DeclarationSite(siteOf(this.program, root.site.origin), null, null, scope, null);
-            const sharing = new Sharing(true, false, false, false);
+            const sharing = new Sharing(true, false, false, false, false);
             const lifetime = new Lifetime(false, false, this.code.frameRowCount() !== 0, false);
             const required = new Storage(sharing, lifetime, createList<Support>(), null, false);
             appendRow(result, new Binding(source, executor, readPassing, false, move(required)));
@@ -941,6 +959,20 @@ export class Observations {
         return true;
     }
 
+    private fixedSource(source: Child): boolean {
+        const expression = rowAt(this.code.body.structure().expressions, source.expression.position);
+        const kind: borrow<ExpressionKind<Child, Target, Pause> | OpenScalar | OpenQuotation> = expression.kind;
+        if (!is<Invoke<Child, Target>>(kind) || kind.receiver === null) {
+            return false;
+        }
+        const keys = this.points.takes(kind.receiver.expression);
+        if (keys.count() !== 1) {
+            return false;
+        }
+        const subject = this.code.use(keys.at(0)).subject;
+        return is<Id<Slot>>(subject) && this.unchanged(subject);
+    }
+
     item(deliver: Point): ItemDelivery {
         const node = deliver.node;
         const tree = this.code.body.structure();
@@ -957,7 +989,9 @@ export class Observations {
         if (item === null || !item.same(rowAt(tree.bindings, kind.item.position).slot)) {
             throw new Error("Traversal delivers to another binding");
         }
-        let stable = false;
+        // A cursor is a separate value. Prove stability on the receiver
+        // that supplied it, never on the cursor that next() changes.
+        let stable = is<Cursor<Child>>(kind.protocol) && this.fixedSource(kind.source);
         let scalar = false;
         for (let i: uint32 = 0; i < this.points.count(kind.request); i += 1) {
             const op = this.code.body.row(this.points.operation(kind.request, i)).operation;

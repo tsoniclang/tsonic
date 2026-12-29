@@ -16,6 +16,8 @@ import type { CleanupPlan } from "./projection.js";
  * any handler can observe the destination.
  *
  * Emit changes exactly once at event completion, transfer, entry or action.
+ * On resuming a pending transfer use its own first entry for the changes
+ * after finalizer cleanup, before ending any more enclosing scopes.
  * Sample entry guards before changes. Test each unless against its group's
  * pre-change state. Clear the consumed duty before calling an end. Skipping
  * an end skips its own changes. End live parts in the checked order, a

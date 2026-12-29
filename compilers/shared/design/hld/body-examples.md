@@ -79,11 +79,8 @@ fn retire(broker: &Broker, error: Option<Failure>, ending: bool, exec: &Executor
     -> Result<(), Failure>
 {
     let mut pending = Vec::new();
-    let mut outcome = 'tickets: {
-        let mut notifications = match Map::new() {
-            Ok(map) => map,
-            Err(e) => break 'tickets Err(e),
-        };
+    let mut outcome = {
+        let mut notifications = Map::new();
         let mut result = 'work: {
             let mut guard = match broker.book.lock() {
                 Ok(g) => g,
@@ -102,10 +99,7 @@ fn retire(broker: &Broker, error: Option<Failure>, ending: bool, exec: &Executor
                 if let Err(e) = old {
                     break 'locked Err(e);
                 }
-                let empty = match Map::new() {
-                    Ok(map) => map,
-                    Err(e) => break 'locked Err(e),
-                };
+                let empty = Map::new();
                 let callbacks = std::mem::replace(&mut book.notifications, empty);
                 let old = try_release(notifications);
                 notifications = callbacks;
@@ -236,7 +230,9 @@ static void Retire(Broker broker, Fault? error, bool ending, Executor exec)
 }
 ```
 
-Check both outputs against an independent trace. Failed initial map allocation ends only the list. A failed replacement still installs its successor under the lock. Unlock precedes ringing or invoking callbacks. Failed post retirement skips the protected call and its finalizer. A failure of the protected call escapes only when the original error was absent and no later failure replaces it. Only the first pending ticket can receive the original error. A failure delivering a notification skips later deliveries. End notifications before tickets on every applicable path. If both ends fail the ticket end wins.
+Check both outputs against an independent trace. Neither empty map constructor in this broker has a failure exit. A failed replacement still installs its successor under the lock. Unlock precedes ringing or invoking callbacks. Failed post retirement skips the protected call and its finalizer. A failure of the protected call escapes only when the original error was absent and no later failure replaces it. Only the first pending ticket can receive the original error. A failure delivering a notification skips later deliveries. End notifications before tickets on every applicable path. If both ends fail the ticket end wins.
+
+Test the two acquisition failures in a separate program with a fallible factory. Failure while acquiring the initial notifications ends only the pending list. Failure while acquiring the replacement before the exchange releases the guard, ends the original notifications and ends the new pending list, in that order.
 
 ## 4. Size tests
 

@@ -130,7 +130,7 @@ Use [broker.ts](../../../../libs/common/src/executor/broker.ts#L292), from the d
 | Declare guard | Call lock with selected receiver broker.book. Failure enters O without ending guard. Success binds guard. |
 | Ordinary children | Read guard.value.armed. ShortCircuit with decisive false and right operand error unequal to null. Store keepPair. Branch on ending writes ended only in the true arm. Store armed from keepPair. |
 | Store pending | Select the outer destination once. The right side exchanges tickets for an empty collection. Keep the acquired tickets for installation. The local replacement entry ends old pending and installs the new value exactly once even on failure. |
-| Store notifications | Select the outer destination once. Construct the empty map before exchanging notifications. Map creation failure enters L with the old notifications still installed. Otherwise use the separate replacement entry for notifications. |
+| Store notifications | Select the outer destination once. Construct the empty map before exchanging notifications. The constructor has no failure exit. Use the separate replacement entry for notifications. |
 | Both replacement entries | After a successful install continue at the supplied next child if the old end succeeded. If it failed, carry its error through L into O. The first failed end skips the second exchange. |
 | Last store | Set budget to zero only on the continuing path. |
 | L | OrderedStart(0), ends [EndValue(guard)] with condition null and fails false. Normal goes to the following branch. Failure goes to O. No release on a failed lock. |
@@ -148,9 +148,7 @@ Rust writer
     emit let old = end(pending)
     emit pending = batch
     emit if let Err(e) = old { break 'locked Err(e) }    // L
-    emit let fresh = match Map::new() {
-      emit Ok(m) => m, Err(e) => break 'locked Err(e)    // L
-    emit }
+    emit let fresh = Map::new()
     emit let callbacks = replace(&mut guard.value.notifications, fresh)
     emit let old = end(notifications)
     emit notifications = callbacks
@@ -174,4 +172,4 @@ C# writer
   emit } finally { Release(guard); }                     // L
 ```
 
-In Rust the enclosing labelled block branches to O. In C# enclosing finalizers implement O. The [complete example](body-examples.md#3-retiring-the-broker) also shows the work outside this fragment. On empty-map failure the trace is unlock, end original notifications, end new pending. On failed old-notifications end it is install callbacks, unlock, end new notifications, end new pending. An error from the last end wins.
+In Rust the enclosing labelled block branches to O. In C# enclosing finalizers implement O. The [complete example](body-examples.md#3-retiring-the-broker) also shows the work outside this fragment. On failed old-notifications end it is install callbacks, unlock, end new notifications, end new pending. An error from the last end wins.
