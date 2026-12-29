@@ -126,6 +126,7 @@ class OpenSite {
     readonly origin: Origin;
     readonly type: TypeId | null;
     phases: List<Phase>;
+    destination: PlaceId | null;
     private observed: boolean;
 
     constructor(node: Occurrence, origin: Origin, type: TypeId | null) {
@@ -133,6 +134,7 @@ class OpenSite {
         this.origin = origin;
         this.type = type;
         this.phases = createList<Phase>();
+        this.destination = null;
         this.observed = false;
     }
 
@@ -243,6 +245,15 @@ export class Builder {
         return count - 1;
     }
 
+    destination(this: mut<Builder>, place: PlaceId): void {
+        const top = this.top();
+        let current = editRow(this.open, top);
+        if (!is<StatementRef>(current.node) || current.destination !== null) {
+            throw new Error("Expected one destination on an open statement");
+        }
+        current.destination = place;
+    }
+
     point(this: mut<Builder>, phase: Phase): Point {
         const index = this.top();
         let current = editRow(this.open, index);
@@ -278,7 +289,8 @@ export class Builder {
             throw new Error("Unexpected statement completion");
         }
         let current = popRow(this.open);
-        this.statements.put(id.position, new StatementRow(move(current).close(), move(kind)));
+        const destination = current.destination;
+        this.statements.put(id.position, new StatementRow(move(current).close(), move(kind), destination));
     }
 
     endExpression(
