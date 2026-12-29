@@ -619,7 +619,9 @@ export class IfValue implements ImplicitlyCopyable {
 export class Fallible implements ImplicitlyCopyable {
     readonly value: Id<Expression>;
     readonly failed: Block;
-    constructor(value: Id<Expression>, failed: Block) {
+    /** [lld] Destructure a unit success without introducing a value binding. */
+    readonly unit: boolean;
+    constructor(value: Id<Expression>, failed: Block, unit: boolean) {
         design();
     }
 }

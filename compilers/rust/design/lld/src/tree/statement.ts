@@ -50,6 +50,8 @@ export class Evaluate implements ImplicitlyCopyable {
 }
 
 export class Return implements ImplicitlyCopyable {
+    /** [lld] Forward a native call Result when both selected outcomes directly finish the routine. */
+    direct: boolean;
     readonly success: boolean;
     readonly failure: boolean;
     readonly value: Id<Expression> | null;
@@ -244,6 +246,17 @@ export class NextItem implements ImplicitlyCopyable {
     }
 }
 
+/** [lld] One unit Result, a sequence of success continuations and one native end shared by all exits. */
+export class UnitChain implements ImplicitlyCopyable {
+    readonly result: Id<Binding>;
+    readonly calls: Run<Expression>;
+    readonly owner: Id<Expression>;
+    readonly executor: boolean;
+    constructor(result: Id<Binding>, calls: Run<Expression>, owner: Id<Expression>, executor: boolean) {
+        design();
+    }
+}
+
 /** [lld] Forward the last close result only when either outcome returns directly to the closer. Null is the received child result. */
 export class CloseResult implements ImplicitlyCopyable {
     readonly value: Id<Expression> | null;
@@ -311,7 +324,27 @@ export class Endings implements ImplicitlyCopyable {
 
 /** [lld] In an ordered run keep only the last failure. An explicit block follows the residual path immediately. */
 export class Remember implements ImplicitlyCopyable {}
-export type EndFailure = Remember | Block | null;
+/** [lld] Use the unchanged Rust error result at an end whose failure is PassOn. */
+export class PassEnd implements ImplicitlyCopyable {}
+
+/** [lld] Save the end Result until the common installation has completed. */
+export class SaveEnd implements ImplicitlyCopyable {
+    readonly result: Id<Binding>;
+    constructor(result: Id<Binding>) {
+        design();
+    }
+}
+
+/** [lld] Resume the saved end failure after one common installation, with ? for a direct exit. */
+export class ReportEnd implements ImplicitlyCopyable {
+    readonly result: Id<Binding>;
+    readonly failed: Block | null;
+    constructor(result: Id<Binding>, failed: Block | null) {
+        design();
+    }
+}
+
+export type EndFailure = Remember | PassEnd | SaveEnd | Block | null;
 
 export class End implements ImplicitlyCopyable {
     readonly value: Id<Expression> | null;
@@ -404,12 +437,14 @@ export type Statement =
     | ReserveList
     | Offer
     | NextItem
+    | UnitChain
     | CloseResult
     | Request
     | CatchError
     | Group
     | Installed
     | Delivery
+    | ReportEnd
     | Endings
     | End
     | ErrorValue

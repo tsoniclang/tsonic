@@ -3,6 +3,7 @@
  * Excludes: Replaying guard changes or pending work on arrival.
  */
 
+import type { Sequence } from "@core/bodies/statements";
 import type { CleanupInput } from "../cleanup/entries.js";
 import type { Source } from "../frame/source.js";
 import { design } from "../../../design.js";
@@ -44,5 +45,15 @@ export function finishInterval(frame: mut<Frame>, page: Source, exit: Departure,
 
 /** [lld] Visit one supplied arrival and its remaining continuations. A FinalizeAt moves the pending payload out, then rebinds it on successful resume. */
 function continueAt(frame: mut<Frame>, page: Source, exit: Departure, arrival: Arrival, next: uint32): void {
+    design();
+}
+
+/** [lld] Return the first child of a common terminal unit interval or the child count when no interval applies. */
+export function chainStart(frame: Frame, page: Source, node: Sequence): uint32 {
+    design();
+}
+
+/** [lld] Emit consecutive unit calls with a shared ordered end and forward the saved Result. */
+export function writeChain(frame: mut<Frame>, page: Source, node: Sequence, first: uint32): void {
     design();
 }
