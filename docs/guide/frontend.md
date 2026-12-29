@@ -162,7 +162,7 @@ Call `wantedModules(project)` after adding the roots and after each batch of ans
 | `answerUnknown(project, instance, specifier, reason)` | No library supplies the name (`LINK07`). |
 | `answerSeveral(project, instance, specifier, reason)` | More than one library supplies the name (`LINK02`). |
 
-Resolve all files before describing libraries. A new file can introduce more imports or use more members. Send the remaining requests and `spelledMembers(project)`, the names written after a dot in the sources, to the target together. Give the resulting descriptions in one batch.
+Resolve all files before describing libraries. A new file can introduce more imports or use more members. Send the remaining requests and `spelledMembers(project)`, the sorted names used after a dot or declared as members of a source `declare class` (including members with no callers), to the target together. Give the resulting descriptions in one batch.
 
 ### Libraries without a source
 
