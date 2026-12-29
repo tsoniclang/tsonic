@@ -77,7 +77,7 @@ Tree records name, repeatability and native effect information while allocating 
 
 ### Native storage and control
 
-Use a local cell only for sharedCell or a required address. A retained backing alone lives in the native activation. A stable dense traversal with no requested index or replaceable item uses for-of. Allocate the loop label at a jump and print it only if referenced. Read fixed array positions as indices. A pattern binding can be declared in the enclosing JS block because the native names are unique and selected scopes still own cleanup.
+Use a local cell only for sharedCell or a required address. Use one declaration writer for locals, entry transfers, cursor acquisition and other saves. At entry install the exact Signature.homes pairs from their incoming values before a possible unopened close. A Cursor source's save is the actual cursor home. Only its advance child accesses this home at each request. A retained backing alone lives in the native activation. A stable dense traversal with no requested index or replaceable item uses for-of. Allocate the loop label at a jump and print it only if referenced. Read fixed array positions as indices. A pattern binding can be declared in the enclosing JS block because the native names are unique and selected scopes still own cleanup.
 
 A full unmodified range of a dense array with identity element copies can use array spread in an array literal. Check for a one-input Part instruction and no saved intermediate, conditional update or installation work. Consume its operand exactly once. Keep the descriptor for an actual subrange or a non-native layout.
 
@@ -85,7 +85,7 @@ A full unmodified range of a dense array with identity element copies can use ar
 
 Read an event by point, then by the enclosing waiting and closing context. Keep success, failure, left, yes, no, exhausted and closed separate. Null means the signal does not apply. Impossible cannot run. ContinueHere reaches its named point. A Path carries the exact pending transfer and fault site. Preserve its arrival and subsequent destinations when control crosses a handler or finalizer. The native stack can carry a simple pending return or exception. Bind a payload explicitly when its displacement requires work.
 
-JavaScript carries pending transfers through a native finally. An event with several incoming contexts can use that single native continuation when every applicable path projects to no explicit JS action and carries the same delivery. Never select a representative for differing work. Apply all event changes independently of this choice.
+JavaScript carries pending transfers through a native finally. An event with several incoming contexts can use that single native continuation when every applicable path projects to no explicit JS action and carries the same delivery. A replacement may accompany this event only if every case supplies that event's immediate installation. Use the same directInstall decision as the store. This emits a single assignment on the authored path. A guarded action, another end, a changed guard or a transfer to further work requires a distinct case. Never select a representative for differing work. Apply all event changes independently of this choice.
 
 Use [part 3](03-loans-and-releases.md#7-releases) to choose no finalizer, an ordered finalizer or labelled blocks.
 

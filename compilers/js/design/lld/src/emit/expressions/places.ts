@@ -17,7 +17,7 @@ export function observe(frame: mut<Frame>, source: Source, use: Use, value: Stor
     design();
 }
 
-/** [lld] Bind the observed result and any returned key in the supplied home before the next child. Carry each selected support across a pause. */
+/** [lld] At a non-null Use.save call declare for the supplied home once, preserving a cell or a key where requested. Return a value read for owned storage, the original base and key for an address. */
 export function save(frame: mut<Frame>, source: Source, use: Use, value: Stored): Stored {
     design();
 }

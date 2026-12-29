@@ -7,7 +7,7 @@ import type { Anonymous } from "../tree/expression.js";
 import type { Frame } from "./frame/frame.js";
 import type { Link } from "./frame/link.js";
 
-/** [lld] Use the selected source, choose Homes for the ordered bindings, then writeStatement on the root. Clear the pending capture right of a consuming closure on entry, before body work. Bind signature inputs, captures and any executor. Return form and routine together. With unopened work, use an ordinary outer function around the lazy generator and close guard. Keep observable argument setup outside. */
+/** [lld] Use the selected source, choose Homes for the ordered bindings, then writeStatement on the root. Clear the pending capture right of a consuming closure on entry, before body work. Bind signature inputs, captures and any executor. Install each Signature.homes input at its supplied destination before initial close, without inferring a home from parameter uses. Return form and routine together. With unopened work, use an ordinary outer function around the lazy generator and close guard. Keep observable argument setup outside. */
 export function writeBody(link: mut<Link>, source: Source): Anonymous {
     design();
 }

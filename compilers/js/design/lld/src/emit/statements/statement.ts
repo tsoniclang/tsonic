@@ -1,5 +1,4 @@
 import type { Block } from "../../tree/block.js";
-import type { Stored } from "../values/place.js";
 import type { ExpressionId } from "../frame/expression.js";
 /** [lld] Dispatch the selected statement directly. Keep recursion in this file and use native fragments for children requiring preparation. */
 import { design } from "../../../design.js";
@@ -142,10 +141,5 @@ function interval(frame: mut<Frame>, value: ExpressionId, first: uint32, limit: 
 
 /** [lld] Visit the selected statement once in a nested native block. */
 export function block(frame: mut<Frame>, source: Source, id: StatementRef): Block {
-    design();
-}
-
-/** [lld] Install an acquired value, cell or base and key pair into its chosen home. */
-export function declare(frame: mut<Frame>, source: Source, id: BindingRef, input: Stored | null): void {
     design();
 }

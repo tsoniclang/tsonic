@@ -1,3 +1,5 @@
+import type { Frame } from "./frame.js";
+import type { Stored } from "../values/place.js";
 import type { Binding as Native } from "../../tree/binding.js";
 import type { Id } from "@base/identity/id";
 /** [lld] Choose JavaScript homes once in the selected binding order. Keep each choice stable across captures and pauses. */
@@ -50,5 +52,10 @@ export class Homes {
 
 /** [lld] Return the empty list for GC storage. Never discard an observable hook, unlock, release of a loan or guard change. */
 export function retained(): List<BindingRef> {
+    design();
+}
+
+/** [lld] Install an acquired value, cell or base and key pair into its chosen home. */
+export function declare(frame: mut<Frame>, source: Source, id: BindingRef, input: Stored | null): void {
     design();
 }
