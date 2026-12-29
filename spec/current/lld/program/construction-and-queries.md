@@ -158,7 +158,6 @@ A node is one of these. An owned slot or field stands for the place itself, and 
 | `functionInput(type, n)`, `functionResult(type)` | of each function type. They are joined in both directions with those of each function that becomes a value of the type. |
 | `member(seen, m, n)` | the inputs and the result of a function of an interface, joined with those of each implementation |
 | `view(seen)` | what a value of the interface shows |
-| `guard(type)` | the loan of the mutex in a guard |
 | `released(type)` | the loan graph node for a value while its end runs |
 | `outside` | everything that external code gets or gives |
 
@@ -181,11 +180,10 @@ An edge without a place comes from an operation that names no place. It is `same
 | `InterfaceBuild` with a loan | the slot with the result | `view` | `same` |
 | a function that is a value; a class behind an interface | its inputs and its result | those of the type or of the interface | `same`, in both directions |
 | a class behind an interface | `view` | the receiver of each function | `same` |
-| `lock` | the mutex | `guard` | `same` |
 | a collection call that releases elements | the collection | `released` of the collection type | `same`, once at the call. Its `EndRemaining(Range)` performs this disposal and introduces no second loan. |
 | `EndRemaining(Whole)` or `Lose` of an owned value | the source or pending result slot | `released` of its type | a part |
 | the hook of a type | `released` | the receiver of the hook | `same` |
-| an operation that lends an element, an entry or a slice | the list, the array, the map or the slice | the slot with the result | a part |
+| a machine projection | input zero (slice source, block or cell) | the slot with the result | a part |
 | `Split` | the whole | each half | a part |
 | a release | `released` of the whole | `released` of a field, of the elements, of an arm or of the content | a part |
 | a release of a function value | the capture that owns its value | `released` of its type | a part |
