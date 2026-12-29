@@ -250,7 +250,6 @@ The tables have each function in `names`, `signatures`, `typing` and `program` t
 
 | Function | What |
 | --- | --- |
-| `checkedAttributes` | module directives after the last round, with the values of their constant arguments. A generated function has no module directive of its own. |
 | `subjectLinks` | [written attribute uses](target-access/27-attributes.md#publication) after the last round, including signatures and uses inside generated functions. Skip this pass for a program without requests. |
 | `Bodies.collect` | the bodies of the program. A body that was checked before a constant had its value is checked again here: `x => x << k` with `k` from a function is NUM04 at 32 and right at 31 |
 | `Execution.again`, `Execution.note`, `Execution.distribute`, `Execution.answers`, `Execution.requested` | the constants of the program |
@@ -262,13 +261,13 @@ The tables have each function in `names`, `signatures`, `typing` and `program` t
 | Function | Reason |
 | --- | --- |
 | `typeOrder`, `declareContents`, `declareLayouts`, `PathRequest.descend`, `SignatureFormation.declareAggregate`, `Storage.declare`, `Storage.components`, `Frame.take`, `collect`, `HeaderTasks.inferParts`, `checkConstructors`, `Contracts.add` | only classes, interfaces, their members and aliases |
-| `declareCapabilities`, `preventsClaim`, `checkCapabilities`, `Witnesses.check`, `provide`, `requirements`, `headersOf`, `reliedMethods`, `Derivation.project` | only what belongs to a class or an interface, or implements one |
+| `declareCapabilities`, `preventsClaim`, `checkCapabilities`, `Witnesses.check`, `requirements`, `headersOf`, `reliedMethods`, `Derivation.project`, `Schema.node` | only what belongs to a class or an interface, or implements one |
 | `checkPublicForms`, `Surface.declaration` | a generated function adds no public export or member to the common module signatures |
 | `publishClassForms` | a generated function declares no class whose form must be published |
 | `checkOverloads` | a made function has no name, so it is in no family |
 | `declareNumbers`, `expectDefaults` | only the bound and the default of a written type parameter: the names of a text have neither, and the parameters around it are closed |
-| `checkContents`, `checkCallbacks` | only external declarations, and a text can name only those that are there |
-| `Components.constructor`, `constructors`, `compareForms`, `Forms.members`, `Forms.fields`, `Counterparts.constructor`, `compareValues`, `FixedValues.members`, `exportedConstants`, `lines` | only files and modules, and a text is neither |
+| `checkContents`, `checkCallbacks`, `bindProviders`, `bindDeviceBodies`, `executorType` | only external declarations, and a text can name only those that are there |
+| `Components.constructor`, `constructors`, `compareForms`, `Forms.members`, `Forms.fields`, `Bindings.constructor`, `driverFile`, `compareValues`, `FixedValues.members`, `exportedConstants`, `lines` | only files and modules, and a text is neither |
 | `Initializers.number`, `Order.types`, `Order.initializers`, `PrivateGroup.constructor`, `PrivateGroup.count` | only constants of a module |
 
 A loop over all declarations is not the only way to miss a late function. An old declaration can get a new request, as a method behind a claim about threads, and a step can use up what the next one needs. `rounds.json` and `bounds.json` in section 14 have a program for each of these.
@@ -278,13 +277,14 @@ A loop over all declarations is not the only way to miss a late function. An old
 | Function | What |
 | --- | --- |
 | `Discovery.activeUses` | choose dependencies of the supplied modules and automatic imports before checking bodies. A generated function cannot add an import |
+| `Discovery.closeSlashes` | the module that the project names for a regular expression literal is found with the other modules |
+| `requestsOf` | the module directives `attr(...)` of the files. A generated function has no module directive of its own. Their constant arguments are read after the last round |
 | `asked` | whether some source has a name behind a point. A target was asked for these names, and never for one that only a text has |
 
 **Not needed**, because it is over before the first text comes:
 
 | Function | What |
 | --- | --- |
-| `Heads.languageNames` | the language identities available to links of the home module |
 | `stateLanguage` | the facts about the functions of the AST |
 
 **Only the size of a table**, which grows:
@@ -299,7 +299,7 @@ Tables with a row for each type are not in the list. Types are made at all times
 
 | Function | What |
 | --- | --- |
-| `Bindings.associate` | The uses of the original class constants determine which declarations need a class application. |
+| `Associations.collect` | The uses of the original class constants determine which declarations need a class application. |
 
 A generated function adds no class constants. Check its new references when appending it. It has no implicit class application, even when a method provided the text. Pass a size as a static argument instead.
 
