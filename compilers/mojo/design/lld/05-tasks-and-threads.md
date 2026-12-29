@@ -118,7 +118,9 @@ Keep structured loops and a resume number. This exposes the loop to native optim
 At the first pending wait of a retained start, admit one root without
 an independent liveness claim. Keep its result or failure for the owner
 after retirement. Before a later await takes over, revoke the old wake.
-Only the waiting chain may then poll the task.
+Only the waiting chain may then poll the task. Every child was taken
+over before it was linked. A registration left on any member of the
+detached chain is an internal fault and aborts before cleanup.
 
 At a successful Call use the shared retention decision. Both direct
 and indirect calls and external results pass through the same admission
