@@ -1,12 +1,100 @@
-import type { ScopeId } from "@core/storage/marks";
-import type { Plan } from "../slots/plan.js";
+import { Id } from "@base/identity/id";
+import type { ModuleKey } from "@source/project";
+import { createList } from "@platform/list";
+import type { Point } from "@core/bodies/structure";
+import { distinct } from "../../tree/item.js";
+import { Variable } from "../../tree/routine.js";
+import { Reference } from "../../tree/expression.js";
+import type { Homes } from "./bindings.js";
+import type { Routine } from "../../tree/routine.js";
+import { Context, type Waiting } from "@program/targets/control/events";
+import { Type } from "../../tree/type.js";
+import { Line, type Statement, Declare } from "../../tree/statement.js";
+import type { Refusal, Program, SourceSite } from "@program/rows/program";
+import type { Expression } from "../../tree/expression.js";
 
 export class Frame {
-    readonly plan: borrow<Plan, plan>;
-    readonly scope: ScopeId;
+    readonly homes: Homes;
+    routine: Routine;
+    context: Context;
+    issue: Refusal | null;
+    line: Line;
+    type: Type;
+    loops: uint32[];
+    loopBlocks: uint32[];
+    guards: Map<string, uint32>;
+    samples: Map<string, uint32>;
+    nextLabel: uint32;
+    switches: uint32[];
+    protectedScopes: Set<uint32>;
 
-    constructor(plan: Plan, scope: ScopeId) {
-        this.plan = plan;
-        this.scope = scope;
+    emit(this: mut<Frame>, item: owned<Statement>): void {
+        this.routine.add(move(item), this.line);
     }
+
+    temporary(this: mut<Frame>, type: Type, stem: string): uint32 {
+        const index = this.routine.variables.len();
+        let local = new Variable(type, "", this.routine.current);
+        local.name = distinct(stem, this.routine.taken);
+        this.routine.variables.push(local);
+        return index;
+    }
+
+    add(this: mut<Frame>, item: owned<Expression>): uint32 {
+        const site = this.line;
+        return this.value(move(item), site);
+    }
+
+    constructor(routine: owned<Routine>, homes: owned<Homes>) {
+        this.issue = homes.issue;
+        this.homes = move(homes);
+        this.routine = move(routine);
+        this.context = new Context(createList<Waiting>(), createList<Point>());
+        this.type = new Type("void");
+        this.line = new Line("", 1, 1, true);
+        this.loops = [];
+        this.loopBlocks = [];
+        this.guards = new Map<string, uint32>();
+        this.samples = new Map<string, uint32>();
+        this.nextLabel = 0;
+        this.switches = [];
+        this.protectedScopes = new Set<uint32>();
+    }
+
+    value(this: mut<Frame>, expression: owned<Expression>, site: Line): uint32 {
+        const index = this.routine.expressions.len();
+        this.routine.expressions.push(move(expression));
+        this.routine.expressionSites.push(site);
+        this.routine.expressionTypes.push(this.type);
+        return index;
+    }
+
+    keep(this: mut<Frame>, value: uint32): uint32 {
+        const type = this.routine.expressionTypes[value];
+        const local = this.temporary(type, "value");
+        const site = this.routine.expressionSites[value];
+        this.routine.add(new Declare(local, value, false), site);
+        return this.value(new Reference(local), site);
+    }
+
+    finish(this: owned<Frame>): Routine | Refusal {
+        const issue = this.issue;
+        if (issue !== null) {
+            return issue;
+        }
+        return move(this.routine);
+    }
+}
+
+export function mark(program: Program, root: string, site: SourceSite): Line {
+    for (let i: uint32 = 0; i < program.modules(); i += 1) {
+        const id = new Id<ModuleKey>(i);
+        const row = program.module(id);
+        if (row.packageInstance === site.instance && row.name === site.source) {
+            const path = row.path.startsWith("/") ? row.path : root + row.path;
+            const at = program.position(id, site.start);
+            return new Line(path, at.line + 1, at.column + 1, row.language());
+        }
+    }
+    return new Line("", 1, 1, true);
 }

@@ -25,6 +25,8 @@ export class Struct {
     names: string[];
     fields: Type[];
     tags: uint32[];
+    /** [lld] All mapped arms allow public by-value extraction. */
+    unionPattern: boolean;
 
     constructor(type: Type) {
         design();
@@ -41,7 +43,7 @@ export function distinct(stem: string, taken: mut<Set<string>>): string {
 
 /** [lld] CLR fields required by native ref, nested mutation or disposal expressions. Combine per-routine records before assigning properties. */
 export class NativeFields {
-    readonly fields: Map<uint32, Set<uint32>>;
+    private fields: Map<uint32, Set<uint32>>;
 
     constructor() {
         design();

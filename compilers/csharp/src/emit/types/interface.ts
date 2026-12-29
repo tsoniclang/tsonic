@@ -5,7 +5,7 @@ import type { Program } from "@program/rows/program";
 import type { Layout } from "../../layout/layout.js";
 import type { Alternatives } from "../../layout/view.js";
 import { Dispatch, Receiver } from "../../tree/tree.js";
-import { mode, parameter } from "../slots/variable.js";
+import { mode, parameter } from "../frame/bindings.js";
 
 export function delivery(
     program: Program,

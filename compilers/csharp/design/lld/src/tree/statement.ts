@@ -1,4 +1,5 @@
 import { design } from "../../design.js";
+import type { Reference } from "./expression.js";
 import type { ImplicitlyCopyable } from "@platform/core";
 
 /** [lld] Native statements use routine-local expression, variable and block indices. Source ranges remain attached to emitted nodes. */
@@ -79,7 +80,8 @@ export class Case {
     readonly values: uint32[];
     readonly body: uint32;
     readonly otherwise: boolean;
-    constructor(values: owned<uint32[]>, body: uint32, otherwise: boolean) {
+    readonly guard: uint32 | null;
+    constructor(values: owned<uint32[]>, body: uint32, otherwise: boolean, guard: uint32 | null) {
         design();
     }
 }
@@ -118,13 +120,15 @@ export class Raise {
 }
 
 export class Break {
-    constructor() {
+    readonly label: string;
+    constructor(label: string) {
         design();
     }
 }
 
 export class Continue {
-    constructor() {
+    readonly label: string;
+    constructor(label: string) {
         design();
     }
 }
@@ -165,7 +169,26 @@ export class BlockStatement {
     }
 }
 
+export class ReleaseValue {
+    caller: boolean;
+    element: uint32 | null;
+    block: boolean;
+    retire: uint32 | null;
+    policy: uint32 | null;
+    group: uint32 | null;
+    push: boolean;
+    binding: boolean;
+    collect: boolean;
+    readonly place: Reference;
+    readonly hook: uint32 | null;
+    readonly free: boolean;
+    constructor(place: owned<Reference>, hook: uint32 | null, free: boolean) {
+        design();
+    }
+}
+
 export type Statement =
+    | ReleaseValue
     | Declare
     | Evaluate
     | Assign

@@ -3,7 +3,6 @@ import type { Frame } from "../frame/frame.js";
 import type { Source } from "../frame/source.js";
 import type { Initializer, AppendRange, FieldGroup } from "@core/bodies/expressions";
 import type { Use } from "@program/targets/control/events";
-import type { StatementRef } from "@core/bodies/structure";
 
 /** [lld] Apply the supplied conversion and mark this field acquired only at install. Preserve unfinished struct storage. */
 export function installField(
@@ -22,7 +21,7 @@ export function appendRange(
     source: Source,
     item: AppendRange<Use>,
     value: uint32,
-    store: StatementRef | null,
+    store: uint32,
 ): void {
     design();
 }

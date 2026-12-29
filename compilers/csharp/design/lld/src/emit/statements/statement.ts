@@ -139,3 +139,8 @@ export function writeCloseBody(frame: mut<Frame>, source: Source, id: StatementR
 export function writeOffer(frame: mut<Frame>, source: Source, id: StatementRef, node: Offer<Use, Suspension>): void {
     design();
 }
+
+/** [lld] Write one embedded body into its own lexical block. */
+export function child(frame: mut<Frame>, source: Source, id: StatementRef): uint32 {
+    design();
+}

@@ -28,3 +28,8 @@ export function checkBound(
 ): void {
     design();
 }
+
+/** [lld] Read the root and every supplied component, preserving its native type and ref identity. */
+export function location(frame: mut<Frame>, source: Source, place: Location): uint32 {
+    design();
+}

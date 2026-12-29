@@ -69,7 +69,34 @@ export function localLiteral(type: Type, high: uint32, value: uint32): Literal {
     return new Literal(type, new NumericBits(0, 0, high, value));
 }
 
-export type Operand = TextLiteral | Reference | Literal | Aggregate;
+export class Child implements ImplicitlyCopyable {
+    readonly index: uint32;
+    constructor(index: uint32) {
+        this.index = index;
+    }
+}
+
+export type Operand = TextLiteral | Reference | Literal | Aggregate | Child;
+
+/** [lld] Keep the two alternatives at their C# conditional evaluation points. */
+export class Conditional {
+    readonly condition: uint32;
+    readonly yes: uint32;
+    readonly no: uint32;
+    constructor(condition: uint32, yes: uint32, no: uint32) {
+        this.condition = condition;
+        this.yes = yes;
+        this.no = no;
+    }
+}
+
+/** [lld] Await one selected native operation, with its continuation in the containing block. */
+export class Await {
+    readonly value: uint32;
+    constructor(value: uint32) {
+        this.value = value;
+    }
+}
 
 export class Binary {
     left: Operand;
@@ -173,7 +200,31 @@ export class MachineUnit {
     }
 }
 
+export class Syntax {
+    readonly parts: string[];
+    readonly children: uint32[];
+    constructor(parts: owned<string[]>, children: owned<uint32[]>) {
+        this.parts = move(parts);
+        this.children = move(children);
+    }
+}
+
+export class FieldAccess {
+    readonly receiver: uint32;
+    readonly owner: string;
+    readonly field: uint32;
+    constructor(receiver: uint32, owner: string, field: uint32) {
+        this.receiver = receiver;
+        this.owner = owner;
+        this.field = field;
+    }
+}
+
 export type Expression =
+    | FieldAccess
+    | Syntax
+    | Conditional
+    | Await
     | MachineUnit
     | View
     | Environment

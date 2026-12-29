@@ -7,3 +7,8 @@ import type { Ordered, Entry } from "@program/targets/control/cleanup";
 export function writeOrdered(frame: mut<Frame>, source: Source, entry: Entry, region: Ordered): void {
     design();
 }
+
+/** [lld] Emit the selected suffix under the current lexical finalizer. */
+export function suffix(frame: mut<Frame>, source: Source, region: Ordered, first: uint32): void {
+    design();
+}

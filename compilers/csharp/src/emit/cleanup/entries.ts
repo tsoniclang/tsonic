@@ -1,0 +1,70 @@
+import { rowAt, rowCount } from "@platform/list";
+import { OrderedStart, Ordered, StepRef, Arrive } from "@program/targets/control/cleanup";
+import { retained } from "../frame/bindings.js";
+import { Type } from "../../tree/type.js";
+import { Declare } from "../../tree/statement.js";
+import { flag, applyChanges } from "./ends.js";
+import { writeOrdered } from "./ordered.js";
+import { writeGeneral } from "./general.js";
+import type { Frame } from "../frame/frame.js";
+import type { Source } from "../frame/source.js";
+import type { SelectedBody } from "@program/targets/control/bodies";
+import type { Cleanup } from "@program/targets/control/cleanup";
+import { Departure, type EntryKey } from "@program/targets/control/events";
+import type { Homes } from "../frame/bindings.js";
+
+export function projectCleanup(body: SelectedBody, homes: Homes): Cleanup {
+    return body.cleanup(retained(homes));
+}
+
+export function enterCleanup(
+    frame: mut<Frame>,
+    source: Source,
+    start: Departure | EntryKey,
+    installation: uint32 | null,
+): void {
+    const first = is<Departure>(start) ? start.entry : start;
+    let current = first;
+    let entering = true;
+    while (true) {
+        if (current.owner.serial !== source.cleanup.owner.serial) {
+            throw new Error("Foreign cleanup entry");
+        }
+        const entry = rowAt(source.cleanup.entries, current.position);
+        let previous = replace(frame.samples, new Map<string, uint32>());
+        for (let i: uint32 = 0; i < rowCount(entry.sample); i += 1) {
+            const guard = rowAt(entry.sample, i);
+            const value = flag(frame, guard, false);
+            const saved = frame.temporary(new Type("bool"), "wasLive");
+            frame.emit(new Declare(saved, value, false));
+            frame.samples.set(`${guard.scope.position}.${guard.position}`, saved);
+        }
+        if (entering && is<Departure>(start)) {
+            applyChanges(frame, source, start.changes);
+        }
+        entering = false;
+        applyChanges(frame, source, entry.changes);
+        const work = entry.start;
+        const scope = entry.scope;
+        if (is<OrderedStart>(work)) {
+            if (scope === null) {
+                throw new Error("Ordered cleanup without a scope");
+            }
+            const region = rowAt(source.cleanup.regions, scope.position);
+            if (region === null || !is<Ordered>(region.form)) {
+                throw new Error("Missing ordered scope");
+            }
+            if (!frame.protectedScopes.contains(scope.position)) {
+                writeOrdered(frame, source, entry, region.form);
+            }
+        } else if (is<StepRef>(work)) {
+            writeGeneral(frame, source, work, installation);
+        }
+        frame.samples = move(previous);
+        const next = entry.success;
+        if (is<Arrive>(next)) {
+            return;
+        }
+        current = next;
+    }
+}

@@ -1,6 +1,5 @@
-import type { Body } from "@core/bodies/body";
-import { BodyList } from "@program/rows/body-list";
-import type { Slot } from "@core/storage/slot";
+import { Host } from "@program/targets/control/bodies";
+import { rowAt } from "@platform/list";
 import { Type } from "../../tree/type.js";
 import { Id } from "@base/identity/id";
 import type { TypeRow } from "@types/rows/type-rows";
@@ -10,23 +9,22 @@ import { armType } from "../../layout/shape.js";
 import { Member, Reference } from "../../tree/expression.js";
 import { Routine } from "../../tree/routine.js";
 import type { Tree } from "../../tree/tree.js";
-import { Steps, expand, stepRelease } from "./step.js";
+import { EndStack, expand, stepRelease } from "./step.js";
 
 export function stepped(program: Program, layout: Layout, tree: mut<Tree>, consuming: Set<uint32>): void {
-    const bodies: borrow<BodyList> = layout.shapes.selected.bodies;
-    const steps = new Steps(layout.shapes, layout.releasing);
+    const steps = new EndStack(layout.shapes, layout.releasing);
     for (let index: uint32 = 0; index < tree.methods.len(); index += 1) {
         const row: borrow<Routine> = tree.methods[index];
         if (row.captures.len() === 0) {
             continue;
         }
-        const body: borrow<Body> = bodies.code(program, row.method).body;
+        const body = layout.shapes.selected.body(row.method, new Host());
         let end = new Routine(row.method, new Type(`E${row.method}`));
         let i = row.captures.len();
         while (i !== 0) {
             i -= 1;
-            const field = body.slot(new Id<Slot>(row.captures[i]));
-            if (!field.content.owned() || !layout.releasing.has(field.type)) {
+            const field = body.binding(rowAt(body.signature.captures, i));
+            if (!field.mode.owned() || !layout.releasing.has(field.type)) {
                 continue;
             }
             if (layout.releasing.throws(field.type)) {
@@ -36,7 +34,7 @@ export function stepped(program: Program, layout: Layout, tree: mut<Tree>, consu
             place.fields.push(new Member("f", i));
             stepRelease(steps, field.type, place, end, layout.releasing.group(field.type));
         }
-        if (end.nodes.len() === 0) {
+        if (end.statements.len() === 0) {
             continue;
         }
         end.consumesEnvironment = consuming.contains(row.method);
@@ -51,7 +49,7 @@ export function stepped(program: Program, layout: Layout, tree: mut<Tree>, consu
             step.element = element.position;
             step.elementBinding = armType(layout.shapes, element).keyword === "global::Tsonic.Runtime.Binding";
         }
-        tree.steps.push(move(step));
+        tree.unwind.push(move(step));
     }
     let actions = new Set<uint32>();
     for (const type of layout.structs) {
@@ -71,7 +69,7 @@ export function stepped(program: Program, layout: Layout, tree: mut<Tree>, consu
         let step = new Routine(type.position, armType(layout.shapes, type));
         step.collecting = layout.releasing.throws(type);
         expand(steps, type, new Reference(0), step);
-        tree.steps.push(move(step));
+        tree.unwind.push(move(step));
     }
     policies(layout, tree);
 }
@@ -100,14 +98,14 @@ function policies(layout: Layout, tree: mut<Tree>): void {
             }
         }
     }
-    for (const row of tree.steps) {
+    for (const row of tree.unwind) {
         for (const id of row.endPolicies) {
             if (seen.insert(id)) {
                 queue.push(id);
             }
         }
     }
-    const steps = new Steps(layout.shapes, layout.releasing);
+    const steps = new EndStack(layout.shapes, layout.releasing);
     for (let i: uint32 = 0; i < queue.len(); i += 1) {
         const id = queue[i];
         const type = new Id<TypeRow>(id);

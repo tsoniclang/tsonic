@@ -1,10 +1,12 @@
 import { design } from "../../../design.js";
+import type { Refusal } from "@program/rows/program";
 import type { Binding, SelectedBody } from "@program/targets/control/bodies";
 import type { BindingRef } from "@core/bodies/structure";
 import type { List } from "@platform/list";
 import type { Layout } from "../../layout/layout.js";
 import type { Type } from "../../tree/type.js";
-import type { Routine } from "../../tree/routine.js";
+import type { PassingMode } from "@types/rows/type-rows";
+import type { Routine, Variable } from "../../tree/routine.js";
 
 /** [lld] Read the binding by its own body reference. No numbering relationship to a native local is assumed. */
 export function binding(body: SelectedBody, id: BindingRef): borrow<Binding, body> {
@@ -19,9 +21,11 @@ export function listHome(layout: Layout, binding: Binding, type: Type): Type {
 /** [lld] Native local, parameter, retained owner or cell at each binding. */
 export class Homes {
     /** [lld] Native variable index per selected binding position. No proof positions enter this table. */
-    readonly variables: uint32[];
+    variables: uint32[];
     /** [lld] Physical obligations for the single cleanup projection. */
-    readonly releases: List<BindingRef>;
+    releases: List<BindingRef>;
+
+    issue: Refusal | null;
 
     /** [lld] Reserve names and representations in SelectedBody.bindings order. Read actual storage and support requirements, including captured and suspended places. */
     constructor(body: SelectedBody, layout: mut<Layout>, routine: mut<Routine>) {
@@ -36,5 +40,10 @@ export class Homes {
 
 /** [lld] Include only CLR representations with physical storage obligations, such as leased buffers. Empty for collector-only storage. Logical ends stay in either case. */
 export function retained(homes: Homes): borrow<List<BindingRef>, homes> {
+    design();
+}
+
+/** [lld] Native parameter mode for a byref, scalar value, view or owned input. */
+export function parameter(type: Type, access: PassingMode, scope: uint32, bits: boolean): Variable {
     design();
 }

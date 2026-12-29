@@ -1,0 +1,116 @@
+import { rowAt, rowCount } from "@platform/list";
+import { Id } from "@base/identity/id";
+import type { ExternalKey } from "@core/storage/key";
+import type { ConstantId } from "@core/storage/constant";
+import { EndValue, EndRange, EndOffer } from "@program/targets/control/cleanup";
+import { Location, BoundCheck } from "@program/targets/control/events";
+import { Child, Reference, Invoke, Syntax } from "../../tree/expression.js";
+import { Type } from "../../tree/type.js";
+import { Assign, Evaluate, If, While, Declare } from "../../tree/statement.js";
+import { location } from "../expressions/places.js";
+import { constantOperand } from "../values/constant.js";
+import { eventAt } from "../frame/events.js";
+import { armType } from "../../layout/shape.js";
+import type { Frame } from "../frame/frame.js";
+import type { Source } from "../frame/source.js";
+import type { End } from "@program/targets/control/cleanup";
+import type { Change, Guard } from "@program/targets/control/events";
+import type { List } from "@platform/list";
+
+export function writeEnd(frame: mut<Frame>, source: Source, end: End): void {
+    if (is<EndValue>(end)) {
+        const value = location(frame, source, end.value);
+        const hook = end.hook;
+        if (hook !== null) {
+            let call = new Invoke(hook.position);
+            call.native = is<Id<ExternalKey>>(hook);
+            call.arguments.push(new Child(value));
+            call.modes.push("ref ");
+            const code = frame.add(move(call));
+            frame.emit(new Evaluate(code));
+            return;
+        }
+        const type = armType(source.layout.shapes, end.type);
+        const call = frame.add(new Syntax([`${type.keyword}.End(ref `, ")"], [value]));
+        frame.emit(new Evaluate(call));
+        return;
+    }
+    if (is<EndRange>(end)) {
+        const list = frame.homes.local(end.source);
+        const value = frame.add(new Reference(list));
+        const range = eventAt(source.body, end.bounds);
+        const check = range.check;
+        if (!is<BoundCheck>(check)) {
+            throw new Error("Missing detached range bounds");
+        }
+        const high = bound(frame, source, check.length);
+        const low = bound(frame, source, check.index);
+        const cursor = frame.temporary(new Type("uint"), "end");
+        frame.emit(new Declare(cursor, high, false));
+        const index = frame.add(new Reference(cursor));
+        const more = frame.add(new Syntax(["", " > ", ""], [index, low]));
+        const block = frame.routine.child();
+        frame.routine.enter(block);
+        const type = armType(source.layout.shapes, end.element);
+        const call = frame.add(new Syntax([`${type.keyword}.End(ref `, "[(int)--", "])"], [value, index]));
+        frame.emit(new Evaluate(call));
+        frame.routine.leave();
+        frame.emit(new While(more, block, false));
+        return;
+    }
+    const index = frame.homes.local(is<EndOffer>(end) ? end.value : end.binding);
+    const type = frame.routine.variables[index].type;
+    const reference = frame.add(new Reference(index));
+    const call = frame.add(new Syntax([`${type.keyword}.End(ref `, ")"], [reference]));
+    frame.emit(new Evaluate(call));
+}
+
+export function applyChanges(frame: mut<Frame>, source: Source, changes: List<Change>): void {
+    let tests: (uint32 | null)[] = [];
+    for (let i: uint32 = 0; i < rowCount(changes); i += 1) {
+        const unless = rowAt(changes, i).unless;
+        if (unless === null) {
+            tests.push(null);
+        } else {
+            const name = flag(frame, unless, false);
+            const saved = frame.temporary(new Type("bool"), "unless");
+            frame.emit(new Declare(saved, name, false));
+            tests.push(saved);
+        }
+    }
+    for (let i: uint32 = 0; i < rowCount(changes); i += 1) {
+        const change = rowAt(changes, i);
+        const target = flag(frame, change.guard, false);
+        const value = frame.add(new Syntax([change.value ? "true" : "false"], []));
+        const test = tests[i];
+        if (test !== null) {
+            const block = frame.routine.child();
+            const local = frame.add(new Reference(test));
+            const take = frame.add(new Syntax(["!", ""], [local]));
+            frame.routine.enter(block);
+            frame.emit(new Assign(target, value, "="));
+            frame.routine.leave();
+            frame.emit(new If(take, block, null));
+        } else {
+            frame.emit(new Assign(target, value, "="));
+        }
+    }
+}
+
+export function flag(frame: mut<Frame>, guard: Guard, snapshot: boolean): uint32 {
+    const key = `${guard.scope.position}.${guard.position}`;
+    const saved = frame.samples.get(key);
+    const home = snapshot && saved !== null ? saved : frame.guards[key];
+    return frame.add(new Reference(home));
+}
+
+function bound(frame: mut<Frame>, source: Source, input: Location | ConstantId): uint32 {
+    if (is<Location>(input)) {
+        return location(frame, source, input);
+    }
+    const value = constantOperand(source.layout.shapes, input);
+    if (value === null) {
+        throw new Error("Missing bound constant");
+    }
+    return frame.add(move(value));
+}

@@ -1,0 +1,67 @@
+import { MachineTarget, ListAction, SliceAction } from "@core/operations/machine";
+import { rolePointer } from "@source/facts";
+import { kindBoolean } from "@types/domains/domains";
+import { machineMethod, indexedMethod } from "../../selection/machine.js";
+import { carrierValue, storage } from "../../layout/shape.js";
+import { Declare } from "../../tree/statement.js";
+import { CollectionCall, MachineUnit, Child, Syntax, Reference } from "../../tree/expression.js";
+import type { Frame } from "../frame/frame.js";
+import type { Source } from "../frame/source.js";
+import type { Invocation } from "@program/targets/control/bodies";
+import type { Event } from "@program/targets/control/events";
+
+export function emitMachine(
+    frame: mut<Frame>,
+    source: Source,
+    invocation: Invocation,
+    values: uint32[],
+    event: Event,
+): uint32 {
+    const target = invocation.target;
+    if (!is<MachineTarget>(target)) {
+        throw new Error("Expected a selected machine operation");
+    }
+    const op = target.operation;
+    if (is<ListAction | SliceAction>(op)) {
+        const receiver = frame.routine.expressions[values[0]];
+        const slot = is<Reference>(receiver) ? receiver.slot : null;
+        let home: uint32;
+        if (slot !== null) {
+            home = slot;
+        } else {
+            const type = frame.routine.expressionTypes[values[0]];
+            home = frame.temporary(type, "items");
+            frame.emit(new Declare(home, values[0], false));
+        }
+        let call = new CollectionCall(home, "", "");
+        call.indexed = indexedMethod(op);
+        for (let i: uint32 = 1; i < values.len(); i += 1) {
+            call.arguments.push(new Child(values[i]));
+        }
+        return frame.add(move(call));
+    }
+    const method = machineMethod(op);
+    const carrier = source.program.types.carrier(target.type);
+    const owner = carrier === null ? null : carrierValue(source.layout.shapes, carrier);
+    if (method.owner === "Interior" && method.name === "Value") {
+        return frame.add(new Syntax(["", ".cell"], [values[0]]));
+    }
+    let code = new MachineUnit(method, owner === null ? "" : owner.keyword,
+        owner === null ? "" : owner.viewItem, source.layout.test);
+    if (carrier !== null) {
+        const element = carrier.element;
+        if (method.owner === "Word") {
+            const layout = source.program.classLayout(element);
+            code.booleanWord = source.program.types.kind(element).same(kindBoolean);
+            code.pointerWord = layout !== null && rolePointer.same(layout.form.runtime);
+        }
+        if (method.name === "End" &&
+            (source.layout.shapes.selected.facts.hasDuty(element) || storage(source.layout.shapes, element))) {
+            code.release = element.position;
+        }
+    }
+    for (const value of values) {
+        code.arguments.push(new Child(value));
+    }
+    return frame.add(move(code));
+}

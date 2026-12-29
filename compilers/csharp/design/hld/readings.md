@@ -25,7 +25,7 @@ never added to the enclosing count a second time.
 | 1 · sum | 7 / 7 / 144 | 10 / 10 / 177 | 10 | 1.43× |
 | 2 · run | 3 / 3 / 87 | 11 / 11 / 205 | 11 | 3.67× |
 | 3 · processFile | 6 / 6 / 122 | 11 / 11 / 190 | 11 | 1.83× |
-| 4 · retire | 42 / 42 / 1439 | 67 / 67 / 2172 | 67 | 1.60× |
+| 4 · retire | 42 / 42 / 1439 | 67 / 67 / 2158 | 67 | 1.60× |
 | 5 · accumulate | 9 / 9 / 174 | 11 / 11 / 169 | 11 | 1.22× |
 | 5 · add | 3 / 3 / 73 | 4 / 4 / 80 | 4 | 1.33× |
 | 6 · direction | 7 / 7 / 160 | 9 / 9 / 158 | 9 | 1.29× |
@@ -217,7 +217,7 @@ static void retire(Broker broker, Fault? error, bool ending, Executor exec)
             }
             finally
             {
-                var message = error is null ? "Executor ended" : error.Message;
+                var message = error?.Message ?? "Executor ended";
                 var cursor = notifications.iterate();
                 while (cursor.next() is { } entry)
                     entry.value(Fresh(message, s320), exec);

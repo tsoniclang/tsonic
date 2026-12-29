@@ -9,6 +9,21 @@ The numbered chapters own the C# choices. [Fourteen readings](readings.md)
 show complete source spans, C# and length charges. Generated output is subject to a
 limit of four times each source function, including attributed helpers.
 
+## C# 14 and 15 on .NET 11
+
+Use the SDK default language version. Decisions apply after CLR mapping.
+
+| Feature | Rule and owner |
+| --- | --- |
+| Union patterns | `emit/types/variant` and `printer/struct` use [§4](02-values.md#4-absence-and-unions). On SDK 11.0.100 the coordinator measured 24 B per numeric short-union payload versus 0 B with typed fields over 20 million iterations. Keep the typed representation for all value arms. |
+| Collection expressions and argument lists | `writeConstruct` uses `[.. xs, last]` for reading 8. Supply `with(capacity: n)` only on a growable CLR collection with the matching constructor and a selected fixed count. Arrays and inline arrays have no capacity argument. |
+| Labeled break and continue | `writeBreakLoop` and `writeContinueLoop` use the target loop body label when an intervening loop or switch would intercept the exit. Reserve labels after authored names. Emit only referenced labels. |
+| Inline arrays, spans, ref fields | `printTypes` retains inline storage for compatible fixed extents. Use first-class span conversions at calls and ref fields in stack-only carriers. Permit a ref struct generic argument only at a matching `allows ref struct` constraint with no escape or suspension. |
+| Extensions, `field`, conditional assignment, compound operators | Prefer direct members, auto-properties and an ordinary assignment. Use an extension for a foreign receiver only if it removes a helper, `field` for a custom accessor without a byref home, `?.` only with exactly the same skipped operands, and `op=` only for the selected in-place operation with identical checks. Reading 4 keeps the exchange because both outgoing values have ends. |
+| Closed classes | No generated inheritance family needs closing. Source classes supply no such hierarchy. |
+| Runtime async | Use the SDK async lowering for native waits with the selected scheduling and cancellation obligations. No compiler-generated frame just to duplicate the CLR continuation. |
+| Preview memory safety | Excluded from the SDK default. Reassess when stable. |
+
 ## Entry points
 
 The library function `emitCSharp` and the command `CSharp.emit` each
@@ -43,6 +58,9 @@ signatures, diagnostics, native callback selection or printing.
 1. Enumerate reached host instances and closures using `facts.bodies` and
    the selected host numbers in `facts.kernels`. Key the reservation by
    domain and number. `frame/source.selectedBody` calls `selection.body`.
+   `reserveModule` writes the native routines while the layout is mutable,
+   so every selected binding type is registered before printing CLR types.
+   `emitModule` then closes dispatch, environment and end policies.
    Carry the returned owner stamp on all shared references. A private
    C# name or local index cannot stand in for a shared reference.
 2. Choose homes in `bindings` order through `body.binding`. Name authored

@@ -10,10 +10,9 @@ import type { Program } from "@program/rows/program";
 import { siteOf, type Refusal } from "@program/targets/refusal";
 import type { TypeRow } from "@types/rows/type-rows";
 import type { Layout } from "../../layout/layout.js";
-import { type Expression, Invoke, View } from "../../tree/expression.js";
-import { Assign } from "../../tree/statement.js";
+import { Invoke, View } from "../../tree/expression.js";
 import { Dispatch, type Tree } from "../../tree/tree.js";
-import { parameter } from "../slots/variable.js";
+import { parameter } from "../frame/bindings.js";
 
 function signature(program: Program, layout: mut<Layout>, index: uint32): Dispatch | null {
     const type = new Id<TypeRow>(index);
@@ -49,11 +48,7 @@ export function dispatch(
 ): Refusal | null {
     let done = new Set<string>();
     for (const method of tree.methods) {
-        for (const item of method.nodes) {
-            if (!is<Assign>(item)) {
-                continue;
-            }
-            const value: borrow<Expression> = item.value;
+        for (const value of method.expressions) {
             if (is<View>(value) && value.own && !value.type.view) {
                 layout.boxes.insert(value.concrete);
             }

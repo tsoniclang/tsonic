@@ -12,7 +12,7 @@ import type { TypeId } from "@types/rows/type-rows";
 import { armTag } from "../../layout/union.js";
 import { ArmTest, Member, Reference } from "../../tree/expression.js";
 import type { Routine } from "../../tree/routine.js";
-import { ReleaseValue } from "../../tree/statement.js";
+import { ReleaseValue, Line, If } from "../../tree/statement.js";
 
 function location(source: Reference): Reference {
     let result = new Reference(source.slot);
@@ -22,7 +22,7 @@ function location(source: Reference): Reference {
     return move(result);
 }
 
-export class Steps {
+export class EndStack {
     readonly shapes: borrow<Shapes, shapes>;
     readonly program: borrow<Program, shapes>;
     readonly releasing: borrow<Releasing, releasing>;
@@ -34,7 +34,7 @@ export class Steps {
 }
 
 // The branch for a tagged arm does not materialize any inactive field.
-function arm(steps: Steps, type: TypeId, place: Reference, routine: mut<Routine>, group: uint32 | null): void {
+function arm(steps: EndStack, type: TypeId, place: Reference, routine: mut<Routine>, group: uint32 | null): void {
     const armIndex = armTag(steps.program, type);
     let active = new ArmTest(location(place));
     active.tags.push(armIndex);
@@ -45,12 +45,17 @@ function arm(steps: Steps, type: TypeId, place: Reference, routine: mut<Routine>
     child.fields.push(new Member("a", armIndex));
     stepRelease(steps, type, child, routine, group);
     routine.leave();
-    routine.branch(move(active), yes, null);
+    const at = routine.expressions.len();
+    const site = new Line("", 1, 1, true);
+    routine.expressions.push(move(active));
+    routine.expressionTypes.push(routine.result);
+    routine.expressionSites.push(site);
+    routine.add(new If(at, yes, null), site);
 }
 
 // Whole aggregates share the same field walk as collection elements.
 // A lone hook or a plain shell needs only the call itself.
-function compound(steps: Steps, type: TypeId): boolean {
+function compound(steps: EndStack, type: TypeId): boolean {
     const program: borrow<Program> = steps.program;
     if (!steps.releasing.has(type)) {
         return false;
@@ -88,7 +93,7 @@ export function plainWrapper(shapes: Shapes, type: TypeId): boolean {
 }
 
 export function stepRelease(
-    steps: Steps,
+    steps: EndStack,
     type: TypeId,
     place: Reference,
     routine: mut<Routine>,
@@ -101,8 +106,8 @@ export function stepRelease(
     if (
         !place.constant &&
         place.fields.len() === 0 &&
-        place.slot < routine.slots.len() &&
-        (!routine.slots[place.slot].type.listForm.isEmpty() || routine.slots[place.slot].type.plainCollection())
+        place.slot < routine.variables.len() &&
+        (!routine.variables[place.slot].type.listForm.isEmpty() || routine.variables[place.slot].type.plainCollection())
     ) {
         return;
     }
@@ -130,12 +135,12 @@ export function stepRelease(
         call.push = group !== null && target === group;
     }
     call.collect = !call.push && routine.collecting && releasing.throws(type);
-    routine.add(move(call));
+    routine.add(move(call), new Line("", 1, 1, true));
 }
 
 // Inline the immediate parts once. Only an edge within the same group
 // can put a child on the current work stack.
-export function expand(steps: Steps, type: TypeId, place: Reference, routine: mut<Routine>): void {
+export function expand(steps: EndStack, type: TypeId, place: Reference, routine: mut<Routine>): void {
     const program: borrow<Program> = steps.program;
     const releasing: borrow<Releasing> = steps.releasing;
     const group = releasing.group(type);
@@ -146,13 +151,13 @@ export function expand(steps: Steps, type: TypeId, place: Reference, routine: mu
         if (carrierBlock.same(carrier.kind)) {
             let release = new ReleaseValue(location(place), null, false);
             release.block = true;
-            routine.add(move(release));
+            routine.add(move(release), new Line("", 1, 1, true));
         } else if (carrierUnsafeCell.same(carrier.kind) && (releasing.has(item) || storage(steps.shapes, item))) {
             let release = new ReleaseValue(location(place), null, false);
             release.retire = item.position;
             release.collect = routine.collecting && releasing.throws(item);
             routine.endPolicies.push(item.position);
-            routine.add(move(release));
+            routine.add(move(release), new Line("", 1, 1, true));
         }
         return;
     }
@@ -163,7 +168,7 @@ export function expand(steps: Steps, type: TypeId, place: Reference, routine: mu
             const body = steps.shapes.selected.bodies.instance(hook);
             let invoke = new ReleaseValue(location(place), body, false);
             invoke.collect = routine.collecting && releasing.hookThrows(type);
-            routine.add(move(invoke));
+            routine.add(move(invoke), new Line("", 1, 1, true));
         }
     }
     if (wide(steps.shapes, type) || nativeBlock(steps.shapes, type) || platformOwner(program, type)) {
@@ -178,7 +183,7 @@ export function expand(steps: Steps, type: TypeId, place: Reference, routine: mu
             end.element = program.types.argument(type, 0).position;
         }
         end.collect = routine.collecting && releasing.throws(type);
-        routine.add(move(end));
+        routine.add(move(end), new Line("", 1, 1, true));
         return;
     }
     if (is<Cleanup>(cleanup)) {
@@ -205,13 +210,13 @@ export function expand(steps: Steps, type: TypeId, place: Reference, routine: mu
         physicalParts(steps, type, place, routine);
     }
     if (free) {
-        routine.add(new ReleaseValue(location(place), null, true));
+        routine.add(new ReleaseValue(location(place), null, true), new Line("", 1, 1, true));
     }
 }
 
 // Shared cleanup rows omit parts whose only cost is physical storage.
 // Their owned edges come from the same layouts, never from slot liveness.
-function physicalParts(steps: Steps, type: TypeId, place: Reference, routine: mut<Routine>): void {
+function physicalParts(steps: EndStack, type: TypeId, place: Reference, routine: mut<Routine>): void {
     const program: borrow<Program> = steps.program;
     const releasing: borrow<Releasing> = steps.releasing;
     const group = releasing.group(type);

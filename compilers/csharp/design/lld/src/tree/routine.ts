@@ -10,6 +10,7 @@ import { NativeFields } from "./item.js";
 export class Block {
     readonly parent: uint32;
     nodes: uint32[];
+    label: string;
     constructor(parent: uint32) {
         design();
     }
@@ -54,7 +55,7 @@ export type Execution = Direct | ReadyTask | AsyncTask | IteratorBody | GatedBod
 /** [lld] A finished member with C# expressions, blocks and variables. Native suspension storage is separate from the writer's temporary Frame. */
 export class Routine {
     readonly method: uint32;
-    readonly required: NativeFields;
+    required: NativeFields;
     executor: string;
     authored: string;
     sourceModule: uint32;
@@ -65,6 +66,15 @@ export class Routine {
     constructs: boolean;
     execution: Execution;
     fallible: boolean;
+    outcome: Type;
+    collecting: boolean;
+    endPolicies: uint32[];
+    consumesEnvironment: boolean;
+    element: uint32 | null;
+    elementBinding: boolean;
+    unopened: uint32 | null;
+    paused: uint32[];
+    gated: boolean;
     result: Type;
     attributes: Attribute[];
     captures: uint32[];
@@ -72,6 +82,8 @@ export class Routine {
     variables: Variable[];
     expressions: Expression[];
     expressionSites: Line[];
+    expressionTypes: Type[];
+    taken: Set<string>;
     statements: Statement[];
     sites: Line[];
     blocks: Block[];

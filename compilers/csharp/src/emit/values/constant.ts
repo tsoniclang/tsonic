@@ -3,8 +3,7 @@ import { activeType } from "@program/types/type-contents";
 import { rowAt, rowCount } from "@platform/list";
 import { internal } from "../../selection/diagnostic.js";
 import type { Shapes } from "../../layout/size.js";
-import { Assign } from "../../tree/statement.js";
-import { type Expression, Invoke, Reference } from "../../tree/expression.js";
+import { Invoke, Reference } from "../../tree/expression.js";
 import { Id } from "@base/identity/id";
 import {
     type Constant,
@@ -61,11 +60,7 @@ export function lentConstants(program: Program, layout: mut<Layout>, tree: mut<T
     }
     let wanted = new Set<uint32>();
     for (const method of tree.methods) {
-        for (const row of method.nodes) {
-            if (!is<Assign>(row)) {
-                continue;
-            }
-            const value: borrow<Expression> = row.value;
+        for (const value of method.expressions) {
             if (is<Reference>(value) && value.constant) {
                 wanted.insert(value.slot);
             }

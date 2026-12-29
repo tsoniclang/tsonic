@@ -155,7 +155,27 @@ export class MachineUnit {
     }
 }
 
+/** [lld] Native member access, index, conversion or call. Spelling fragments alternate with child indices. No statement or shared row is stored here. */
+export class Syntax {
+    readonly parts: string[];
+    readonly children: uint32[];
+    constructor(parts: owned<string[]>, children: owned<uint32[]>) {
+        design();
+    }
+}
+
+export class FieldAccess {
+    readonly receiver: uint32;
+    readonly owner: string;
+    readonly field: uint32;
+    constructor(receiver: uint32, owner: string, field: uint32) {
+        design();
+    }
+}
+
 export type Expression =
+    | FieldAccess
+    | Syntax
     | Conditional
     | Await
     | MachineUnit

@@ -1,0 +1,400 @@
+import { rowAt, rowCount } from "@platform/list";
+import { type PlainSubject, compareText, compareIdentity, relationEqual, relationNotEqual,
+    relationLess, relationLessEqual, relationGreater } from "@types/domains/operators";
+import { floating } from "@types/domains/domains";
+import { BindingRef } from "@core/bodies/structure";
+import { BoundCheck, Proven } from "@program/targets/control/events";
+import { Field, FieldGroup, Initializer, AppendRange, SharedField, Element, ArmValue } from "@core/bodies/expressions";
+import { mark } from "../frame/frame.js";
+import { eventAt } from "../frame/events.js";
+import { applyChanges } from "../cleanup/ends.js";
+import { constantOperand } from "../values/constant.js";
+import { binaryNumber, unaryNumber, conversion } from "../values/number.js";
+import { test, widenValue } from "../values/union.js";
+import { view } from "../values/view.js";
+import { armType } from "../../layout/shape.js";
+import { className } from "../../layout/platform.js";
+import { armTag } from "../../layout/union.js";
+import { Binary, Child, Conditional as NativeConditional, DefaultValue, Reference, Syntax, FieldAccess } from "../../tree/expression.js";
+import { Declare, Evaluate, Assign, If } from "../../tree/statement.js";
+import { observe, save, checkBound } from "./places.js";
+import { invoke, handoff } from "./calls.js";
+import { array } from "../values/array.js";
+import { installField, appendRange, installGroup } from "./construction.js";
+import { joinText } from "../values/text.js";
+import { environment } from "../types/environment.js";
+import { suspend } from "../suspension/resume.js";
+import type { Frame } from "../frame/frame.js";
+import type { Source } from "../frame/source.js";
+import type { ExpressionRef } from "@core/bodies/structure";
+import {
+    Literal,
+    Read,
+    Projection,
+    TypeTest,
+    Cast,
+    Scalar,
+    Negate,
+    Compare,
+    Prefix,
+    Conditional,
+    ShortCircuit,
+    Coalesce,
+    Construct,
+    Fill,
+    Interpolate,
+    FunctionValue,
+    Call,
+    Start,
+    Wait,
+} from "@core/bodies/expressions";
+import type { Use, Suspension } from "@program/targets/control/events";
+import { Forward, type Invocation, type Submissions } from "@program/targets/control/bodies";
+
+export function writeExpression(frame: mut<Frame>, source: Source, id: ExpressionRef): uint32 {
+    const entry = source.body.expression(id);
+    const previous = frame.line;
+    const outer = frame.type;
+    frame.line = mark(source.program, source.layout.sourceRoot, entry.site);
+    frame.type = armType(source.layout.shapes, entry.type);
+    const node = entry.kind;
+    const kernel = entry.kernel;
+    let value: uint32;
+    if (is<Literal>(node)) {
+        value = writeLiteral(frame, source, id, node);
+    } else if (is<Read>(node)) {
+        value = writeRead(frame, source, id, node);
+    } else if (is<Projection<Use>>(node)) {
+        value = writeProjection(frame, source, id, node);
+    } else if (is<TypeTest<Use>>(node)) {
+        value = writeTypeTest(frame, source, id, node);
+    } else if (is<Cast<Use>>(node)) {
+        value = writeCast(frame, source, id, node);
+    } else if (is<Scalar<Use>>(node)) {
+        value = writeScalar(frame, source, id, node);
+    } else if (is<Negate<Use>>(node)) {
+        value = writeNegate(frame, source, id, node);
+    } else if (is<Compare<Use>>(node)) {
+        value = writeCompare(frame, source, id, node);
+    } else if (is<Prefix<Use>>(node)) {
+        value = writePrefix(frame, source, id, node);
+    } else if (is<Conditional<Use>>(node)) {
+        value = writeConditional(frame, source, id, node);
+    } else if (is<ShortCircuit<Use>>(node)) {
+        value = writeShortCircuit(frame, source, id, node);
+    } else if (is<Coalesce<Use>>(node)) {
+        value = writeCoalesce(frame, source, id, node);
+    } else if (is<Construct<Use>>(node)) {
+        value = writeConstruct(frame, source, id, node);
+    } else if (is<Fill>(node)) {
+        value = writeFill(frame, source, id, node);
+    } else if (is<Interpolate<Use>>(node)) {
+        value = writeInterpolate(frame, source, id, node);
+    } else if (is<FunctionValue<Use>>(node)) {
+        value = writeFunctionValue(frame, source, id, node, is<Forward>(kernel) ? kernel : null);
+    } else if (is<Call<Use, Invocation>>(node)) {
+        value = writeCall(frame, source, id, node, kernel);
+    } else if (is<Start<Use>>(node)) {
+        value = writeStart(frame, source, id, node);
+    } else if (is<Wait<Use, Suspension>>(node)) {
+        value = writeWait(frame, source, id, node);
+    } else {
+        throw new Error("Unknown selected expression");
+    }
+    frame.line = previous;
+    frame.type = outer;
+    return value;
+}
+
+export function writeUse(frame: mut<Frame>, source: Source, use: Use): uint32 {
+    const value = writeExpression(frame, source, use.expression);
+    const outer = frame.type;
+    frame.type = frame.routine.expressionTypes[value];
+    const observed = observe(frame, source, use, value);
+    const result = save(frame, source, use, observed);
+    const at = eventAt(source.body, use.observe);
+    applyChanges(frame, source, at.changes);
+    frame.type = outer;
+    return result;
+}
+
+export function writeLiteral(frame: mut<Frame>, source: Source, id: ExpressionRef, node: Literal): uint32 {
+    const value = constantOperand(source.layout.shapes, node.constant);
+    if (value === null) {
+        throw new Error("Unrepresentable selected literal");
+    }
+    return frame.add(move(value));
+}
+
+export function writeRead(frame: mut<Frame>, source: Source, id: ExpressionRef, node: Read): uint32 {
+    const root = node.root;
+    if (is<BindingRef>(root)) {
+        const index = frame.homes.local(root);
+        frame.type = frame.routine.variables[index].type;
+        return frame.add(new Reference(index));
+    }
+    let value = new Reference(root.position);
+    value.constant = true;
+    return frame.add(move(value));
+}
+
+export function writeProjection(
+    frame: mut<Frame>,
+    source: Source,
+    id: ExpressionRef,
+    node: Projection<Use>,
+): uint32 {
+    const receiver = writeUse(frame, source, node.base);
+    const part = node.part;
+    if (is<Field>(part)) {
+        const owner = source.body.expression(node.base.expression).type;
+        const name = frame.routine.expressionTypes[receiver].keyword;
+        if (!node.base.mode.owned()) {
+            frame.routine.required.requireField(owner.position, part.position);
+        }
+        return frame.add(new FieldAccess(receiver, name, part.position));
+    }
+    if (is<Element<Use>>(part)) {
+        const index = writeUse(frame, source, part.selector);
+        const event = eventAt(source.body, part.bounds);
+        const check = event.check;
+        if (is<BoundCheck>(check) && !is<Proven>(check.policy)) {
+            const length = frame.add(new Syntax(["", ".Length"], [receiver]));
+            checkBound(frame, source, check, index, length);
+        }
+        return frame.add(new Syntax(["", "[(int)", "]"], [receiver, index]));
+    }
+    if (is<SharedField>(part)) {
+        return frame.add(new Syntax(["", "." + className(part.name)], [receiver]));
+    }
+    if (is<ArmValue>(part)) {
+        const tag = armTag(source.program, part.type);
+        return frame.add(new Syntax(["", `.Data.a${tag}`], [receiver]));
+    }
+    return receiver;
+}
+
+export function writeTypeTest(frame: mut<Frame>, source: Source, id: ExpressionRef, node: TypeTest<Use>): uint32 {
+    const value = writeUse(frame, source, node.value);
+    return test(frame, source, node, value);
+}
+
+export function writeCast(frame: mut<Frame>, source: Source, id: ExpressionRef, node: Cast<Use>): uint32 {
+    const value = writeUse(frame, source, node.value);
+    if (node.numeric !== null) {
+        return conversion(frame, source, node, value);
+    }
+    if (node.delivery !== null) {
+        return view(frame, source, node, value);
+    }
+    return widenValue(frame, source, node, value);
+}
+
+export function writeScalar(frame: mut<Frame>, source: Source, id: ExpressionRef, node: Scalar<Use>): uint32 {
+    const left = writeUse(frame, source, node.left);
+    const right = node.right;
+    const value = right === null ? null : writeUse(frame, source, right);
+    return binaryNumber(frame, source, node, left, value);
+}
+
+export function writeNegate(frame: mut<Frame>, source: Source, id: ExpressionRef, node: Negate<Use>): uint32 {
+    const value = writeUse(frame, source, node.value);
+    return unaryNumber(frame, source, node, value);
+}
+
+export function writeCompare(frame: mut<Frame>, source: Source, id: ExpressionRef, node: Compare<Use>): uint32 {
+    const left = writeUse(frame, source, node.left);
+    const right = writeUse(frame, source, node.right);
+    const relation = node.relation;
+    const op = relation.same(relationEqual) ? "==" : relation.same(relationNotEqual) ? "!=" :
+        relation.same(relationLess) ? "<" : relation.same(relationGreater) ? ">" :
+        relation.same(relationLessEqual) ? "<=" : ">=";
+    let value = new Binary(new Child(left), op, new Child(right), null);
+    const subject = node.subject;
+    if (is<PlainSubject>(subject)) {
+        value.text = subject.same(compareText);
+        value.pointerIdentity = subject.same(compareIdentity);
+    } else {
+        value.floating = floating(subject);
+    }
+    return frame.add(move(value));
+}
+
+export function writePrefix(frame: mut<Frame>, source: Source, id: ExpressionRef, node: Prefix<Use>): uint32 {
+    for (let i: uint32 = 0; i < rowCount(node.effects); i += 1) {
+        const value = writeUse(frame, source, rowAt(node.effects, i));
+        frame.emit(new Evaluate(value));
+    }
+    return writeUse(frame, source, node.result);
+}
+
+export function writeConditional(
+    frame: mut<Frame>,
+    source: Source,
+    id: ExpressionRef,
+    node: Conditional<Use>,
+): uint32 {
+    const condition = writeUse(frame, source, node.test);
+    const yes = frame.routine.child();
+    frame.routine.enter(yes);
+    const first = writeUse(frame, source, node.yes);
+    frame.routine.leave();
+    const no = frame.routine.child();
+    frame.routine.enter(no);
+    const second = writeUse(frame, source, node.no);
+    frame.routine.leave();
+    if (frame.routine.blocks[yes].nodes.len() === 0 && frame.routine.blocks[no].nodes.len() === 0) {
+        return frame.add(new NativeConditional(condition, first, second));
+    }
+    const type = frame.type;
+    const temp = frame.temporary(type, "choice");
+    frame.emit(new Declare(temp, null, false));
+    const result = frame.add(new Reference(temp));
+    frame.routine.enter(yes);
+    frame.emit(new Assign(result, first, "="));
+    frame.routine.leave();
+    frame.routine.enter(no);
+    frame.emit(new Assign(result, second, "="));
+    frame.routine.leave();
+    frame.emit(new If(condition, yes, no));
+    return result;
+}
+
+export function writeShortCircuit(
+    frame: mut<Frame>,
+    source: Source,
+    id: ExpressionRef,
+    node: ShortCircuit<Use>,
+): uint32 {
+    const left = writeUse(frame, source, node.left);
+    return lazy(frame, source, left, node.right, node.decisive ? "||" : "&&");
+}
+
+export function writeCoalesce(frame: mut<Frame>, source: Source, id: ExpressionRef, node: Coalesce<Use>): uint32 {
+    const left = writeUse(frame, source, node.left);
+    return lazy(frame, source, left, node.fallback, "??");
+}
+
+export function writeConstruct(frame: mut<Frame>, source: Source, id: ExpressionRef, node: Construct<Use>): uint32 {
+    const slot = frame.homes.local(node.receiver);
+    frame.type = frame.routine.variables[slot].type;
+    let values: uint32[] = [];
+    let incremental = source.body.binding(node.receiver).storage.partial;
+    for (let i: uint32 = 0; i < rowCount(node.parts); i += 1) {
+        const part = rowAt(node.parts, i);
+        if (is<FieldGroup<Use>>(part)) {
+            incremental = true;
+        }
+    }
+    if (incremental) {
+        const empty = frame.add(new DefaultValue());
+        frame.emit(new Declare(slot, empty, false));
+    }
+    const receiver = frame.add(new Reference(slot));
+    for (let i: uint32 = 0; i < rowCount(node.parts); i += 1) {
+        const part = rowAt(node.parts, i);
+        if (is<Initializer<Use>>(part)) {
+            const value = writeUse(frame, source, part.value);
+            if (incremental) {
+                installField(frame, source, part, receiver, value);
+            } else {
+                values.push(value);
+            }
+        } else if (is<AppendRange<Use>>(part)) {
+            const value = writeUse(frame, source, part.source);
+            if (incremental) {
+                appendRange(frame, source, part, value, slot);
+            } else {
+                values.push(value);
+            }
+        } else {
+            const value = writeUse(frame, source, part.source);
+            installGroup(frame, source, part, receiver, value);
+        }
+    }
+    const result = incremental ? receiver : array(frame, source, node, values);
+    applyChanges(frame, source, eventAt(source.body, node.complete).changes);
+    return result;
+}
+
+export function writeFill(frame: mut<Frame>, source: Source, id: ExpressionRef, node: Fill): uint32 {
+    return array(frame, source, node, []);
+}
+
+export function writeInterpolate(
+    frame: mut<Frame>,
+    source: Source,
+    id: ExpressionRef,
+    node: Interpolate<Use>,
+): uint32 {
+    let values: uint32[] = [];
+    for (let i: uint32 = 0; i < rowCount(node.parts); i += 1) {
+        values.push(writeUse(frame, source, rowAt(node.parts, i)));
+    }
+    return joinText(frame, source, node, values);
+}
+
+export function writeFunctionValue(
+    frame: mut<Frame>,
+    source: Source,
+    id: ExpressionRef,
+    node: FunctionValue<Use>,
+    forward: Forward | null,
+): uint32 {
+    let captures: uint32[] = [];
+    for (let i: uint32 = 0; i < rowCount(node.captures); i += 1) {
+        captures.push(writeUse(frame, source, rowAt(node.captures, i)));
+    }
+    return environment(frame, source, node, captures, forward);
+}
+
+export function writeCall(
+    frame: mut<Frame>,
+    source: Source,
+    id: ExpressionRef,
+    node: Call<Use, Invocation>,
+    kernel: Forward | Submissions | null,
+): uint32 {
+    let values: uint32[] = [];
+    const callee = node.callee;
+    const receiver = node.receiver;
+    if (callee !== null) {
+        values.push(writeUse(frame, source, callee));
+    }
+    if (receiver !== null) {
+        values.push(writeUse(frame, source, receiver));
+    }
+    for (let i: uint32 = 0; i < rowCount(node.inputs); i += 1) {
+        values.push(writeUse(frame, source, rowAt(node.inputs, i)));
+    }
+    handoff(frame, source, node, values);
+    return invoke(frame, source, node, values, kernel);
+}
+
+export function writeStart(frame: mut<Frame>, source: Source, id: ExpressionRef, node: Start<Use>): uint32 {
+    const task = writeUse(frame, source, node.task);
+    return frame.add(new Syntax([node.background ? "Background(" : "Start(", ")"], [task]));
+}
+
+export function writeWait(frame: mut<Frame>, source: Source, id: ExpressionRef, node: Wait<Use, Suspension>): uint32 {
+    const value = writeUse(frame, source, node.task);
+    return suspend(frame, source, node.waiting, value);
+}
+
+function lazy(frame: mut<Frame>, source: Source, left: uint32, use: Use, operator: string): uint32 {
+    const block = frame.routine.child();
+    frame.routine.enter(block);
+    const right = writeUse(frame, source, use);
+    frame.routine.leave();
+    if (frame.routine.blocks[block].nodes.len() === 0) {
+        return frame.add(new Binary(new Child(left), operator, new Child(right), null));
+    }
+    const result = frame.keep(left);
+    const condition = operator === "&&" ? result : operator === "||"
+        ? frame.add(new Syntax(["!", ""], [result])) : frame.add(new Syntax(["", " is null"], [result]));
+    frame.routine.enter(block);
+    frame.emit(new Assign(result, right, "="));
+    frame.routine.leave();
+    frame.emit(new If(condition, block, null));
+    return result;
+}

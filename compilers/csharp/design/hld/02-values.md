@@ -136,6 +136,19 @@ For general sums use one tag per closed alternative, no overlapping fields and
 §12 for size. Absence has no payload. Its unit reads as zero or a shared readonly
 zero for a loan. Project only the active arm.
 
+Use the C# 15 non-boxing pattern for disjoint CLR arms when conversions
+are unambiguous and every payload permits unrestricted value access.
+Exclude subtyping, collisions after CLR mapping, loans, mutable backing
+and any owner with an end. Emit `[Union]`, `IUnion`, typed constructors,
+`HasValue`, `TryGetValue(out T)` and `Value`. The writer uses typed
+patterns for by-value matches and never calls the boxing `Value` getter.
+Zero has no value and no successful extraction. Accept zero as a real
+null only for a selected absence arm. Reject an invalid default at
+a non-null public boundary. Keep tag and field access for loans,
+in-place changes and cleanup. The short `union` declaration is eligible
+only for entirely reference-valued arms with no addressable payload.
+The simple optional still takes priority.
+
 For immediate synchronous transfer to a result of the same type, install the owned
 union producer there. Keep every observable cleanup and result ownership through the
 last successful exit. Vacate the old owner even if an enclosing value needs its tag.

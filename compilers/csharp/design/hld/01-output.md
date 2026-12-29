@@ -379,7 +379,7 @@ P means the public form of a component. For a C# caller report the first incompa
 | Text, optional values | string, nullable P | Copy text by length. Use null only for absence. |
 | Class requiring @finish, directly or through owned fields | Refused | Export a wrapper that finishes the resource before returning. |
 | Arrays, lists, data records and classes with public data only | P[], generated struct | Copy recursively, check extents and write back changes. Linear in contents. |
-| Union | object with distinct CLR arm types | Test tag or type, copy the active arm. For colliding arms export two functions. |
+| Union | Public typed union for disjoint, unambiguous, freely transferable CLR arms | Convert just the active arm. Preserve its tag when handout would expose ownership or the CLR types overlap. Use distinct exports when there is no lossless public form. |
 | Slice input | ReadOnlySpan<P> or mutable Span<P> for synchronous compatible data without retention. Otherwise P[]. | Pass the actual span through synchronous users. For conversion copy in order, keep through completion and write mutable elements back before release. |
 | Read result | Copy scalar, text or small data value | Convert before releasing inputs. No address leaves the wrapper. Use owned values for mutable results. |
 | Package class | The class rules below | Keep the declared identity and all component obligations. |

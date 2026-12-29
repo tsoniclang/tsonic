@@ -2,7 +2,9 @@ import { design } from "../../../design.js";
 import type { Homes } from "./bindings.js";
 import type { Routine } from "../../tree/routine.js";
 import type { Context } from "@program/targets/control/events";
-import type { Refusal, SourceSite } from "@program/rows/program";
+import type { Type } from "../../tree/type.js";
+import type { Line, Statement } from "../../tree/statement.js";
+import type { Refusal, Program, SourceSite } from "@program/rows/program";
 import type { Expression } from "../../tree/expression.js";
 
 /** [lld] One native routine, its current lexical block and the exact selected cleanup context. */
@@ -11,6 +13,30 @@ export class Frame {
     routine: Routine;
     context: Context;
     issue: Refusal | null;
+    line: Line;
+    type: Type;
+    loops: uint32[];
+    loopBlocks: uint32[];
+    guards: Map<string, uint32>;
+    samples: Map<string, uint32>;
+    nextLabel: uint32;
+    switches: uint32[];
+    protectedScopes: Set<uint32>;
+
+    /** [lld] Append to the current block with the selected range. */
+    emit(this: mut<Frame>, item: owned<Statement>): void {
+        design();
+    }
+
+    /** [lld] Reserve a temporary after every authored name. */
+    temporary(this: mut<Frame>, type: Type, stem: string): uint32 {
+        design();
+    }
+
+    /** [lld] Index a native expression in the current origin and type context. */
+    add(this: mut<Frame>, item: owned<Expression>): uint32 {
+        design();
+    }
 
     /** [lld] Enter the initial context with the signature and homes prepared. Source owns all immutable projected entries. */
     constructor(routine: owned<Routine>, homes: owned<Homes>) {
@@ -18,7 +44,7 @@ export class Frame {
     }
 
     /** [lld] Append one native expression with its source range and return its routine-local index. */
-    value(this: mut<Frame>, expression: owned<Expression>, site: SourceSite): uint32 {
+    value(this: mut<Frame>, expression: owned<Expression>, site: Line): uint32 {
         design();
     }
 
@@ -31,4 +57,9 @@ export class Frame {
     finish(this: owned<Frame>): Routine | Refusal {
         design();
     }
+}
+
+/** [lld] Map the supplied module and half-open range to the native source mark. */
+export function mark(program: Program, root: string, site: SourceSite): Line {
+    design();
 }
