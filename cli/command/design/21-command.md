@@ -216,6 +216,8 @@ two nonempty strings, as in `"slash": {"module": "common:pattern", "export": "li
 SET03 and a duplicate key follows the ordinary settings rule. Preserve each value's own span. When the first module
 of this installation enters the project, give both settings to the frontend independently. An absent import list
 does not suppress a factory. A dependency has its own settings even when its first use comes through a driver.
+Use the logical settings name `tsonic.json` within each package, so that `./grammar` names `grammar.ts` in
+that package's source root. Show the installed settings path in a diagnostic by looking up its package instance.
 
 The compiler package supplies `common:prelude` through its automatic imports. Use its ordinary maps, sets and text
 operations. Where a file joins text and paths, name the path import `joinPath` to leave the text extension visible.
