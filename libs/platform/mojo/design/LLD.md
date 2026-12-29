@@ -500,3 +500,22 @@ Keep the last failure across the entire drain. After releasing the registry,
 end_thread raises that failure. A dedicated thread publishes its final
 outcome to join only after the drain. A foreign thread has no caller and
 reports an unhandled failure only after all ends have run.
+
+## 13. GPU device operations
+
+Implement the [GPU contract](../../../common/contracts/gpu.json) in
+`src/gpu.ts` over Mojo device primitives. Keep the queue, allocation,
+view, room, point, graph and pin on the program thread. Read properties
+once when opening the queue. Preserve allocation identity across subviews.
+Only form a device address for nonempty storage. Retain every referenced
+allocation and frozen upload through graph destruction or completion.
+
+Checkpoint records an event after all earlier copies and fault snapshots.
+Claim on the owner partitions snapshots at the point's sequence number.
+Only this owned claim may cross to a worker. Synchronize consumes it,
+waits for that event and returns the first code, place and optional stamp.
+It never calls an executor or touches a caller's list. The caller in
+common owns the subscription, failure mapping, timing and materialization.
+Graph capture borrows the callback for one synchronous build and restores
+the queue on either exit. Test the contract and compile the host operations
+without launching device work.

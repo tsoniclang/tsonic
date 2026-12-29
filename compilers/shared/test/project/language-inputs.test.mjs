@@ -559,7 +559,7 @@ test("a binding keeps the reader identity and checks the provider before use", (
     check(paired(mixed, 0));
     check(paired(mixed, 1), "EXTERNAL02");
     check(paired(mixed.replace("direct():string", "direct():uint32"), 0), "refused");
-    check(paired(mixed, 0, { requires: undefined }), "LINK10");
+    check(paired(mixed, 0, { requires: undefined }), "UNSAFE01");
     const unknown = { thread: undefined, requires: undefined };
     check(input(count, unknown), "EXTERNAL02");
     check(input(count.replace("binds:", "fails:false, binds:"), unknown), "EXTERNAL02");
@@ -568,7 +568,10 @@ test("a binding keeps the reader identity and checks the provider before use", (
         export function read():uint32 { return provider(); }`;
     check(input(direct, unknown), "LINK10");
     check(input(direct, { thread: undefined }), "LINK10");
-    check(input(direct, { requires: undefined }), "LINK10");
+    check(input(direct, { requires: undefined }), "UNSAFE01");
+    const acknowledged = direct.replace("return provider()", "return unsafe(() => provider())");
+    check(input(acknowledged, { requires: undefined }));
+    check(input(acknowledged, unknown), "LINK10");
     check(input(count, { thread: "program", requires: undefined }), "EXTERNAL02");
     check(input(count, { thread: undefined, requires: { text: "Hold the lock" } }), "EXTERNAL02");
     check(input(count.replace("binds:", "reenters:false, binds:"), { ...unknown, reenters: true }), "EXTERNAL02");
@@ -585,6 +588,48 @@ test("a binding keeps the reader identity and checks the provider before use", (
         'function local():void {} attr(native({binds:local, thread:"any",requires:"nothing"})); declare function other():void;',
         "EXTERNAL02",
     );
+});
+
+test("a direct SDK member with no stated premise needs unsafe and still checks its slice", () => {
+    function receive(call, facts, mode = "mut<Slice<uint8>>") {
+        const project = begin(
+            `import { Socket } from "./net.cs";
+             export function read(s: Socket, data: ${mode}): int32 { return ${call}; }`,
+            ["lang:all"],
+        );
+        api.nativeEnding(project, ".cs");
+        api.mapModule(project, "app", "./net.cs", "native", "sockets");
+        describe(api, project, {
+            instance: "native",
+            module: "sockets",
+            native: "net.cs",
+            content: "1",
+            items: [
+                {
+                    id: "socket",
+                    name: "Socket",
+                    text: "export declare class Socket implements Copy",
+                    facts: { category: "handle" },
+                    members: [
+                        {
+                            id: "socket.receive",
+                            text: "Receive(data: mut<Slice<uint8>>, flags: int32): int32;",
+                            facts: { thread: "any", inputs: [{ escapes: "no" }, {}], ...facts },
+                        },
+                    ],
+                },
+            ],
+        });
+        return project;
+    }
+    const call = "s.Receive(data, 0)";
+    const checked = `unsafe(() => ${call})`;
+    check(receive(call), "UNSAFE01");
+    check(receive(checked));
+    check(receive(call, { requires: "nothing" }));
+    check(receive(checked, { thread: undefined }), "LINK10");
+    check(receive(checked, { inputs: [] }), "invalid");
+    check(receive(checked, {}, "Slice<uint8>"), "ACCESS01");
 });
 
 test("raw reader evidence is distinct from absence, unknown facts and an exact condition", () => {

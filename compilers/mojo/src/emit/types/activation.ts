@@ -37,7 +37,16 @@ import {
 import { Binding } from "../../tree/binding.js";
 import { absent } from "../../tree/literal.js";
 import { type Expression, receiver } from "../../tree/expression.js";
-import { copyNever, FunctionItem, Method, StructEnd, StructField, StructForm, StructItem } from "../../tree/item.js";
+import {
+    copyNever,
+    ElementTrait,
+    FunctionItem,
+    Method,
+    StructEnd,
+    StructField,
+    StructForm,
+    StructItem,
+} from "../../tree/item.js";
 import { Routine } from "../../tree/routine.js";
 import { Evaluate, If, Return, type Statement, Variable } from "../../tree/statement.js";
 import { intrinsicOptional } from "../../tree/intrinsic.js";
@@ -75,6 +84,7 @@ import {
     frameType,
     inputsType,
     pointerTo,
+    loopInput,
     loopParameter,
     readsLoans,
     storeType,
@@ -218,7 +228,7 @@ function framePlace(link: mut<Link>, body: uint32): ExpressionId {
     return link.tree.types.at(form).inputs.count === 0 ? self : applied(link, runtimePlaceas, form, self);
 }
 
-// def step(mut self, mut loop: Loop) raises Failure -> Step: return load_step(self, loop)
+// def step(mut self, loop: Self.Executor) raises Failure -> Step: return load_step(self, loop)
 function stepping(link: mut<Link>, body: uint32, inlined: boolean): Method {
     let inputs = new IdList<Parameter>();
     const loop = link.layout.looped(body) ? loopParameter(link, inputs) : null;
@@ -239,7 +249,7 @@ function stepping(link: mut<Link>, body: uint32, inlined: boolean): Method {
     );
 }
 
-// def drop(mut self, mut loop: Loop) raises Failure: the unread answer of an ended task. A producer closes its item at IfReady.
+// def drop(mut self, loop: Self.Executor) raises Failure: the unread answer of an ended task. A producer closes its item at IfReady.
 function dropping(link: mut<Link>, body: uint32, type: TypeId): Method {
     let inputs = new IdList<Parameter>();
     const loop = loopParameter(link, inputs);
@@ -301,7 +311,10 @@ function writeFrame(link: mut<Link>, source: Source, fields: FrameFields, inner:
         const drop = dropping(link, source.body, inner);
         methods.append(link.tree.methods.add(drop));
     }
-    const trait = link.runtime(source.looped ? runtimeSuspended : runtimeStepped);
+    const bindingTrait = link.runtime(source.looped ? runtimeSuspended : runtimeStepped);
+    const trait: ElementTrait | Id<Binding> = source.looped
+        ? new ElementTrait(bindingTrait, loopInput(link).type, "Executor")
+        : bindingTrait;
     const form = new StructForm(
         link.names.frames.origins.reading(source.body, false),
         link.names.frames.origins.changing(source.body, false),
@@ -424,7 +437,8 @@ function unopened(link: mut<Link>, source: Source, fields: FrameFields, incoming
     let methods = new IdList<Method>();
     const open = start(link, source, fields, incoming);
     methods.append(link.tree.methods.add(open));
-    const trait = link.runtime(runtimeUnopened);
+    const unopened = link.runtime(runtimeUnopened);
+    const trait = new ElementTrait(unopened, loopInput(link).type, "Executor");
     const shape = new StructForm(
         link.names.frames.origins.reading(body, true),
         link.names.frames.origins.changing(body, true),
