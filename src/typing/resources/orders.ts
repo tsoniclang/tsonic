@@ -4,8 +4,8 @@ import { Finding } from "../../diagnostics/finding.js";
 import type { Reports } from "../../diagnostics/reports.js";
 import type { mut } from "../../platform/core.js";
 import type { NodeId } from "../../syntax/nodes/node.js";
-import { type BuiltIn, builtCompareExchange } from "../../types/builtins/operations.js";
-import { type OrderArgument, type OrderChoice, MemoryOrder, badOrder, selectOrders } from "../../types/builtins/orders.js";
+import { type BuiltIn, builtLoad, builtStore, builtCompareExchange } from "../../types/builtins/operations.js";
+import { type OrderArgument, OrderChoice, MemoryOrder, badOrder } from "../../types/builtins/orders.js";
 import { kindUInt8 } from "../../types/domains/domains.js";
 import type { Context } from "../context/context.js";
 import { writtenType } from "../inputs/static.js";
@@ -30,12 +30,12 @@ export function wordOrders(context: mut<Context>, op: BuiltIn, head: NodeId, lis
     if (success === null) return null;
     const failure = second !== null ? order(context, second, head, reports) : null;
     if (second !== null && failure === null) return null;
-    const bad = badOrder(op, success, failure);
+    const bad = badOrder(op.same(builtLoad), op.same(builtStore), success, failure);
     if (bad !== null) {
         const places = context.bindings.syntax();
         const at = bad.input === 1 || second === null ? first : second;
         reports.report(Finding.difference(issueCALL03, places.span(at), places.span(head), bad.expected, bad.actual));
         return null;
     }
-    return selectOrders(success, failure);
+    return new OrderChoice(success, failure);
 }

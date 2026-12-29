@@ -1,11 +1,11 @@
 import { Id } from "../../../src/base/identity/id.js";
 import { Allocate, Capacity, Edit, End, Free, Put, Read, Slide, Storage, Take, Transfer, Access, Enclose, Exclusive, Inspect,
     Interior, Open, Atomic, CompareExchange, Exchange, FetchAdd, Init, Load, Store, Clear, Len, ListAction, Push, Remove, Resize,
-    Error as MakeError, ErrorAction, MachineTarget, type MachineOp, ReplaceValue, Part, PartToChange, SliceAction } from "../../../src/core/operations/machine.js";
-import { acquire, acquireRelease, relaxed, release, sequential } from "../../../src/types/builtins/orders.js";
+    Error as MakeError, ErrorAction, MachineTarget, wordTarget, type MachineOp, ReplaceValue, Part, PartToChange, SliceAction } from "../../../src/core/operations/machine.js";
+import { OrderChoice, acquire, acquireRelease, relaxed, release, sequential } from "../../../src/types/builtins/orders.js";
 import { IdList } from "../../../src/base/identity/list.js";
 import { ArrayBuild, ArrayFill, Begin, Capture, ClosureBuild, Complete, InterfaceBuild, Widen } from "../../../src/core/operations/build.js";
-import { BuiltInTarget, Call, SlotTarget, type Target, ValueTarget } from "../../../src/core/operations/call.js";
+import { Call, SlotTarget, type Target, ValueTarget } from "../../../src/core/operations/call.js";
 import { builtWordInit, builtCompareExchange, type BuiltIn, builtLoad, builtStore } from "../../../src/types/builtins/operations.js";
 import { Arithmetic, below, Bound, Compare, Convert, Not, Test, Unary } from "../../../src/core/operations/compute.js";
 import type { Constant } from "../../../src/core/storage/constant.js";
@@ -195,7 +195,8 @@ export function callsBuiltIn(draft: mut<Draft>, result: uint32, name: string, ty
         calls(draft, result, new MachineTarget(new ErrorAction(new MakeError()), typeAt(type), null));
         return;
     }
-    calls(draft, result, new BuiltInTarget(builtIn(name), typeAt(type), null, null));
+    const orders = name === "init" ? null : new OrderChoice(relaxed, name === "compare exchange" ? relaxed : null);
+    calls(draft, result, wordTarget(builtIn(name), typeAt(type), orders));
 }
 export function buildsArray(draft: mut<Draft>, result: uint32, type: uint32): void {
     const elements = draft.code.pool.run(draft.taken);

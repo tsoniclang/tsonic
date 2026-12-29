@@ -3,7 +3,7 @@ import type { IdList } from "../../base/identity/list.js";
 import { Id } from "../../base/identity/id.js";
 import { noMembers } from "../../base/identity/sets.js";
 import { ArrayBuild, ArrayFill, Begin, ClosureBuild, InterfaceBuild, Join, Quoted, Widen } from "../../core/operations/build.js";
-import { BuiltInTarget, type Call } from "../../core/operations/call.js";
+import { type Call } from "../../core/operations/call.js";
 import { Advance, Await } from "../../core/operations/control.js";
 import { type InputRun, resultOf } from "../../core/bodies/inputs.js";
 import type { Operation } from "../../core/operations/operation.js";
@@ -82,7 +82,7 @@ export function callLoans(ledger: mut<Ledger>, held: Lending, row: Call, loans: 
         const value = inputOf(ledger.body, row, promise.input);
         if (!is<Id<Slot>>(value)) continue;
         // An operation of the language lends the place itself, or a part of a list.
-        const exact = is<BuiltInTarget | MachineTarget>(row.target);
+        const exact = is<MachineTarget>(row.target);
         const support = provided(ledger, held, value, promise.source, new Handed(promise.access.read(), exact, null));
         join(ledger, loans, promise.result, support);
     }

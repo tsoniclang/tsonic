@@ -8,7 +8,7 @@ import { PairIndex } from "../../base/identity/pair-index.js";
 import { Uint32Vector, zeros } from "../../base/identity/uint32-vector.js";
 import type { BodyRows } from "../../core/bodies/body.js";
 import { ClosureBuild, InterfaceBuild } from "../../core/operations/build.js";
-import { BuiltInTarget, Call, elementUse } from "../../core/operations/call.js";
+import { Call, elementUse } from "../../core/operations/call.js";
 import { type BodyId, type ExternalId, ExternalKey, InstanceKey, type ModuleConstantId } from "../../core/storage/key.js";
 import { type Operation, OperationRow } from "../../core/operations/operation.js";
 import type { PlaceId } from "../../core/storage/place.js";
@@ -256,7 +256,7 @@ class Reader {
         } else if (is<Call>(operation)) {
             const target = operation.target;
             if (is<Id<InstanceKey> | Id<ExternalKey>>(target)) this.runs(target, site);
-            else if (is<MachineTarget | BuiltInTarget>(target)) {
+            else if (is<MachineTarget>(target)) {
                 const access = elementUse(target);
                 const element = access !== null && access.use.releases ? this.course.evidence.element(access.type) : null;
                 if (element !== null) this.clean(element);

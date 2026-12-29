@@ -8,7 +8,7 @@ import type { Application } from "../../../core/bodies/function.js";
 import type { Action } from "../../../core/bodies/release.js";
 import { endType } from "../../../core/bodies/uses.js";
 import { ClosureBuild, InterfaceBuild } from "../../../core/operations/build.js";
-import { bodyOfTarget, BuiltInTarget, Call, externalOfTarget, openTarget } from "../../../core/operations/call.js";
+import { bodyOfTarget, Call, externalOfTarget, openTarget } from "../../../core/operations/call.js";
 import { Background, Yield } from "../../../core/operations/control.js";
 import type { Operation } from "../../../core/operations/operation.js";
 import { Write } from "../../../core/operations/transfer.js";
@@ -234,7 +234,7 @@ export class Discovery {
             }
             const clone = cloneOf(action);
             if (clone !== null) this.instance(context, clone, at);
-        } else if (is<BuiltInTarget>(target)) this.operandTypes(target.type, target.view, at);
+        }
         const part = releasedElement(context.program.types, op);
         if (part !== null) this.put(part, end, at);
         if (openTarget(target) !== null) throw new Error("Open target in a selected body");

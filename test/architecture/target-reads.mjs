@@ -55,7 +55,7 @@ allow("types/domains/operators", `faultOverflow faultZeroDivisor faultShiftRange
     relationLessEqual relationGreater relationGreaterEqual compareTruth compareText compareIdentity compareExternal
     CompareSubject orderOf Fault ArithmeticPolicy PlainSubject Relation`);
 allow("types/domains/value", `Scalar zeroBits truth`);
-allow("types/builtins/orders", "AtomicOrders MemoryOrder Order relaxed acquire release acquireRelease sequential");
+allow("types/builtins/orders", "OrderArgument MemoryOrder Order relaxed acquire release acquireRelease sequential");
 allow("types/builtins/operations", `Family Inputs familyList familyText familyPlace builtErrorText
     builtLoad builtStore builtAtomicExchange builtFetchAdd builtCompareExchange builtCount builtAdd builtInsert
     builtPop builtRemove builtExchange builtClear builtReserve builtResize builtPart
@@ -97,11 +97,11 @@ allow("core/operations/machine", `MachineTarget MachineOp ReplaceValue
     ListAction ListActionKind Len Push Insert Append AppendOwned Pop Remove Swap Clear Reserve Resize
     SliceAction SliceActionKind Part PartToChange
     ScalarUnit ScalarUnitKind CharCode Code8 Code16 FromCode
-    ErrorAction ErrorActionKind Error NativeError`);
+    ErrorAction ErrorActionKind Error NativeError Message`);
 allow("types/rows/carrier", "Carrier CarrierKind Block UnsafeCell Word");
 allow("program/rows/driver", "Driver");
 allow("source/conditions", "ConditionEvidence Unknown None Required Stated AboveMinimum Residual Condition");
-allow("core/operations/call", `SlotTarget ValueTarget BuiltInTarget Target bodyOfTarget externalOfTarget Call elementUse`);
+allow("core/operations/call", `SlotTarget ValueTarget Target bodyOfTarget externalOfTarget Call elementUse`);
 allow("core/bodies/function", `ordinaryForm taskForm sequenceForm asyncSequenceForm Application Instance Closure BodyForm`);
 allow("program/rows/boundary", `Overload External ModuleConstant ExportedAlias Entry Module Site`);
 allow("program/rows/packed", `AddressDemand`);

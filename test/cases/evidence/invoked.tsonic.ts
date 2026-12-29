@@ -8,7 +8,7 @@ import type { BodyRows } from "../../../src/core/bodies/body.js";
 import type { Action } from "../../../src/core/bodies/release.js";
 import { endType } from "../../../src/core/bodies/uses.js";
 import { ClosureBuild, InterfaceBuild } from "../../../src/core/operations/build.js";
-import { bodyOfTarget, BuiltInTarget, Call, elementUse, externalOfTarget, SlotTarget, ValueTarget } from "../../../src/core/operations/call.js";
+import { bodyOfTarget, Call, elementUse, externalOfTarget, SlotTarget, ValueTarget } from "../../../src/core/operations/call.js";
 import { Yield } from "../../../src/core/operations/control.js";
 import { CallableConstant, type Constant } from "../../../src/core/storage/constant.js";
 import { type ExternalKey, InstanceKey } from "../../../src/core/storage/key.js";
@@ -57,16 +57,11 @@ class Calls {
         else if (is<SlotTarget>(target)) {
             const type = valueType(program, rows, rows.taken.at(rows.pool.at(call.inputs, 0)));
             if (type !== null) this.graph.connect(body, this.nodes.requirement(program.rows.requirementAt(type, target.position)));
-        } else if (is<BuiltInTarget | MachineTarget>(target)) {
+        } else if (is<MachineTarget>(target)) {
             const elements = elementUse(target);
             if (elements !== null && elements.use.releases) this.graph.connect(body, this.nodes.release(elements.type));
-            if (is<MachineTarget>(target)) {
-                const clone = cloneOf(target.operation);
-                if (clone !== null) this.graph.connect(body, clone.position);
-            } else if (target.operation.effect.calls) {
-                const last = rows.taken.at(rows.pool.at(call.inputs, call.inputs.count - 1));
-                this.value(body, valueType(program, rows, last));
-            }
+            const clone = cloneOf(target.operation);
+            if (clone !== null) this.graph.connect(body, clone.position);
         }
     }
 

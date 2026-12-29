@@ -4,7 +4,7 @@ import { Id } from "../../../base/identity/id.js";
 import { type Uint32Vector, zeros } from "../../../base/identity/uint32-vector.js";
 import type { Body } from "../../../core/bodies/body.js";
 import { ClosureBuild } from "../../../core/operations/build.js";
-import { BuiltInTarget, Call, SlotTarget, ValueTarget } from "../../../core/operations/call.js";
+import { Call, SlotTarget, ValueTarget } from "../../../core/operations/call.js";
 import { AggregateConstant, type Constant, FilledConstant } from "../../../core/storage/constant.js";
 import { Background, Advance, Await, Produce, Yield } from "../../../core/operations/control.js";
 import { type DeliveryKey, ExternalKey, InstanceKey } from "../../../core/storage/key.js";
@@ -315,13 +315,11 @@ export class Invocations {
             const type = valueType(program, rows, rows.taken(rows.at(call.inputs, 0)));
             if (type !== null) this.graph.connect(this.nodes.requirement(program.requirementAt(type, target.position)), body);
         }
-        else if (is<MachineTarget | BuiltInTarget>(target)) {
+        else if (is<MachineTarget>(target)) {
             const element = releasedElement(program.types, call);
             if (element !== null) this.graph.connect(this.nodes.release(element), body);
-            if (is<MachineTarget>(target)) {
-                const clone = cloneOf(target.operation);
-                if (clone !== null) this.graph.connect(clone.position, body);
-            }
+            const clone = cloneOf(target.operation);
+            if (clone !== null) this.graph.connect(clone.position, body);
         }
     }
 
