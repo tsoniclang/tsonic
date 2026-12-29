@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { mkdirSync, mkdtempSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, rmSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
@@ -8,8 +8,9 @@ import { command, installCommand, run } from "../support/project.mjs";
 
 const root = fileURLToPath(new URL("../..", import.meta.url));
 const manifest = () => JSON.parse(readFileSync(join(root, "package.json")));
-function project(source, replace) {
+function project(context, source, replace) {
     const cwd = mkdtempSync(join(tmpdir(), "js-provider-"));
+    context.after(() => rmSync(cwd, { recursive: true, force: true }));
     installCommand(cwd, replace);
     const dependencies = { "@tsonic/common": manifest().dependencies["@tsonic/common"] };
     writeFileSync(join(cwd, "package.json"), JSON.stringify({ type: "module", dependencies }));
@@ -20,8 +21,8 @@ function project(source, replace) {
 }
 
 const pure = "export function main(): void {}";
-test("an unused driver contributes no host failure call to the output", () => {
-    const cwd = project(pure);
+test("an unused driver contributes no host failure call to the output", context => {
+    const cwd = project(context, pure);
     run(cwd, [command, "build"]);
     const out = join(cwd, "out/js");
     for (const file of readdirSync(out).filter(file => file.endsWith(".mjs"))) {
@@ -29,8 +30,10 @@ test("an unused driver contributes no host failure call to the output", () => {
     }
 });
 
-test("a synchronous main drains nested microtasks after the callbacks already queued", () => {
-    const cwd = project(`import { microtask } from "common:tasks";
+test("a synchronous main drains nested microtasks after the callbacks already queued", context => {
+    const cwd = project(
+        context,
+        `import { microtask } from "common:tasks";
 import { mark } from "./native";
 export function main(): void {
     microtask((): void => {
@@ -39,7 +42,8 @@ export function main(): void {
     });
     microtask((): void => { mark(2); });
     mark(0);
-}`);
+}`,
+    );
     writeFileSync(
         join(cwd, "src/native.ts"),
         `import { attr, native } from "lang:attributes";
@@ -52,15 +56,17 @@ export declare function mark(value: int32): void;`,
     assert.equal(run(cwd, ["out/js/start.mjs"]).stdout, "0\n1\n2\n3\n");
 });
 
-test("the wrapper must declare its own common dependency for private imports", () => {
-    const cwd = project(pure, metadata => {
+test("the wrapper must declare its own common dependency for private imports", context => {
+    const cwd = project(context, pure, metadata => {
         metadata.dependencies = {};
     });
     assert.match(run(cwd, [command, "build"], { status: 1 }).stderr, /FILE05/);
 });
 
-test("a Node failure keeps its checked kind and code through a second read and rethrow", () => {
-    const cwd = project(`import { fail } from "./native";
+test("a Node failure keeps its checked kind and code through a second read and rethrow", context => {
+    const cwd = project(
+        context,
+        `import { fail } from "./native";
 import { hostFailure as inspect, claim } from "common:host-failure";
 import { NotFound } from "common:failure";
 export function main(): void {
@@ -83,7 +89,8 @@ export function main(): void {
         return;
     }
     throw new Error("missing failure");
-}`);
+}`,
+    );
     writeFileSync(
         join(cwd, "src/native.ts"),
         `import { attr, native } from "lang:attributes";
@@ -100,8 +107,10 @@ export function fail() { readFileSync(new URL("missing", import.meta.url)); }`,
     run(cwd, ["out/js/start.mjs"]);
 });
 
-test("each index failure has its own claim", () => {
-    const cwd = project(`import { claim } from "common:host-failure";
+test("each index failure has its own claim", context => {
+    const cwd = project(
+        context,
+        `import { claim } from "common:host-failure";
 function at(index: uint32): int32 {
     const values: int32[] = [42];
     return values[index];
@@ -114,15 +123,19 @@ export function main(): void {
             if (!claim(caught) || claim(caught)) throw move(caught);
         }
     }
-}`);
+}`,
+    );
     run(cwd, [command, "build"]);
     run(cwd, ["out/js/start.mjs"]);
 });
 
-test("a reached foreign symbol has no JavaScript ABI", () => {
-    const cwd = project(`import { value } from "./native";
+test("a reached foreign symbol has no JavaScript ABI", context => {
+    const cwd = project(
+        context,
+        `import { value } from "./native";
 import { unsafe } from "lang:unsafe";
-export function main(): void { unsafe(() => value()); }`);
+export function main(): void { unsafe(() => value()); }`,
+    );
     writeFileSync(
         join(cwd, "src/native.ts"),
         `import { attr, native } from "lang:attributes";
@@ -178,8 +191,8 @@ const { suspension } = await import(
     new URL("../../../cli/command/test/suspension.mjs", import.meta.resolve("@tsonic/host/build"))
 );
 for (const { name, source, code, trace } of suspension) {
-    test(name, () => {
-        const cwd = project(source);
+    test(name, context => {
+        const cwd = project(context, source);
         const dependencies = manifest().dependencies;
         writeFileSync(
             join(cwd, "package.json"),
@@ -210,8 +223,8 @@ for (const [name, provider, body] of [
     ["scoped launch", "scope", "scope(group => { group.spawn(() => {}); });"],
     ["scope", "scope", "scope(group => {});"],
 ]) {
-    test("a reached " + name + " requires a JavaScript provider at its use", () => {
-        const cwd = project(threads + "export function main(): void { " + body + " }");
+    test("a reached " + name + " requires a JavaScript provider at its use", context => {
+        const cwd = project(context, threads + "export function main(): void { " + body + " }");
         const { stderr } = run(cwd, [command, "build"], { status: 1 });
         assert.match(stderr, /^src\/main\.ts:2:\d+ JS_PROVIDER /);
         assert.ok(stderr.includes(" JS_PROVIDER " + provider + " has no JavaScript provider"), stderr);
@@ -227,8 +240,8 @@ for (const [name, provider, body] of [
     });
 }
 
-test("a pooled job is located in the requesting app module even when main is in a different file", () => {
-    const cwd = project('import { run } from "./work"; export function main(): void { run(); }');
+test("a pooled job is located in the requesting app module even when main is in a different file", context => {
+    const cwd = project(context, 'import { run } from "./work"; export function main(): void { run(); }');
     writeFileSync(
         join(cwd, "src/work.ts"),
         threads +
@@ -245,8 +258,9 @@ export function run(): void {
     assert.match(stderr, /related node_modules\/@tsonic\/common\/src\/threads\/notice\.js\.ts:\d+:\d+/);
 });
 
-test("unreached job and scope operations do not demand a JavaScript provider", () => {
+test("unreached job and scope operations do not demand a JavaScript provider", context => {
     const cwd = project(
+        context,
         threads +
             `
         function unused(): Task<int32> {
@@ -261,8 +275,10 @@ test("unreached job and scope operations do not demand a JavaScript provider", (
     run(cwd, ["out/js/start.mjs"]);
 });
 
-test("a blocked channel wait fails without losing the lock or the queued item", () => {
-    const cwd = project(`import { channel } from "common:threads";
+test("a blocked channel wait fails without losing the lock or the queued item", context => {
+    const cwd = project(
+        context,
+        `import { channel } from "common:threads";
 export function main(): void {
     const jobs = channel<uint32>(1);
     const blocked = "Cannot wait on the only JavaScript thread because no other thread can notify it";
@@ -281,13 +297,16 @@ export function main(): void {
     }
     const item = jobs.receiver.receive();
     if (item === null || item.value !== 17) throw new Error("lost queued item");
-}`);
+}`,
+    );
     run(cwd, [command, "build"]);
     run(cwd, ["out/js/start.mjs"]);
 });
 
-test("the platform supplies condition notifications and all four supported fences", () => {
-    const cwd = project(`import { Condvar } from "common:mutex";
+test("the platform supplies condition notifications and all four supported fences", context => {
+    const cwd = project(
+        context,
+        `import { Condvar } from "common:mutex";
 import { fence, Acquire, Release, AcqRel, SeqCst } from "common:atomic";
 export function main(): void {
     const changed = new Condvar();
@@ -297,7 +316,8 @@ export function main(): void {
     fence(Release);
     fence(AcqRel);
     fence(SeqCst);
-}`);
+}`,
+    );
     run(cwd, [command, "build"]);
     run(cwd, ["out/js/start.mjs"]);
 });
@@ -317,8 +337,9 @@ for (const [name, use] of [
     ["readVolatile", "const v = readVolatile(word);"],
     ["writeVolatile", "writeVolatile(word, 1);"],
 ]) {
-    test("a demand for unbound " + name + " names the missing JavaScript provider", () => {
+    test("a demand for unbound " + name + " names the missing JavaScript provider", context => {
         const cwd = project(
+            context,
             unbound +
                 `export function main(): void {
     let words: Word[] = [];
@@ -333,8 +354,9 @@ for (const [name, use] of [
     });
 }
 
-test("unselected volatile operations need no provider", () => {
+test("unselected volatile operations need no provider", context => {
     const cwd = project(
+        context,
         unbound +
             `function unused(word: Word): void { writeVolatile(word, readVolatile(word)); }
 export function main(): void {}`,

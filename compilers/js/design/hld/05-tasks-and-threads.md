@@ -79,6 +79,33 @@ receiver, explicit arguments and any result address.
 
 At `Background` attach one thread-owned continuation. End a delivered owner once. Let rejection or result-end failure leave the poll or end. The selected common frame offers it once on that executor, even after main. Bypass the caller’s catch.
 
+At a reached call, the shared selection's retainsTask(body, operation)
+decides whether a pending owned result needs a root. Leave a direct await,
+a forwarded return, an immediate background handoff and a proved inline
+completion without a new root. A settled rejection can still need the
+nonconsuming observer described above.
+
+For a retained result the generated owner holds the native promise and
+the stop right together. Move the holder with the value, including through
+aggregates. A holder already under observation needs no second admission.
+The selected frame takes no independent claim. Both settlement paths mark
+readiness and wake the frame. The poll reports readiness without taking
+the value or throwing the failure. The original promise keeps either for
+its owner. Clear the right before stopping the frame for an await, a
+background handoff or an ordinary end. A stale notification cannot revive
+a retired root. The public and native interfaces still transfer the
+original promise. Never attach fields to a provider's promise or use a
+process-wide registry of tasks.
+
+Emit one adapter for the checked task.background role, also when taken
+as a function value. Supply the selected frame and pass the caller's
+executor last. Use the same observer and handoff as Background. The
+explicit call returns the frame's stop right. The statement leaves that
+right with the frame. Dropping the right does not stop the work.
+If admission fails, clean up the task first. A failing cleanup replaces the
+admission error. Keep the failure as the retained task's outcome, report
+it to common for a statement, or fail the callable form at the call site.
+
 ## 5. The loop of a thread
 
 Node supplies the event loop. The selected package owns waiting, registrations, idle decisions and shutdown. A promise alone cannot keep Node alive. A program with an unhandled failure reports `Error: <text>` and exits with status 1. Preserve executor identity at each continuation.

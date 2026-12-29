@@ -60,8 +60,10 @@ JavaScript function still needs its TypeScript declaration.
 
 ## Threads and callback ownership
 
-A native callback that takes ownership of a value also takes its cleanup
-obligation. Calling an owned `once` callback consumes it, including when
-an argument fails. The shared compiler checks transfer and sharing.
+A JavaScript provider that takes ownership of a callback must call
+`callback.release?.()` once on the owning thread after the last use.
+This includes detachment and cancellation. A borrowed callback stays
+with its owner. See the [native interface](../../design/hld/06-libraries.md).
+The shared compiler checks transfer and sharing.
 A worker crossing requires a provider that preserves the representation
 and ownership of every transferred value. See the [thread contract](../../design/hld/05-tasks-and-threads.md#10-threads).

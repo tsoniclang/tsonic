@@ -4,7 +4,8 @@ import { compile, exercise, run, text } from "../../support/project.mjs";
 import { foreign } from "../../support/foreign.mjs";
 import { traced } from "../../support/trace.mjs";
 
-const build = (source, options) => compile({ "main.ts": source }, { names: ["run"], ...options });
+const build = (source, options) =>
+    compile({ "main.ts": source }, { names: ["run"], settings: { autoImport: ["lang:all"] }, ...options });
 const plain = "async function save(): Task<int32> { return 3; }\n";
 const sourceOf = output => output.modules.map(name => text(output, name)).join("\n");
 
@@ -245,14 +246,17 @@ test("a background call can return an observed promise from another owner", () =
         ],
         ["", "let a: Task<void>[] = [fail()]; const t = a.pop(); if (t !== null) pass(move(t));"],
         [
-            "",
+            'import { Map } from "common:collections";',
             'let m = new Map<string, Task<void>>(); m.set("t", fail()); const t = m.remove("t"); if (t !== null) pass(move(t));',
         ],
     ]) {
         reports(
-            compile({
-                "main.ts": [fail, pass, declarations, "export function main(): void { " + body + " }"].join("\n"),
-            }),
+            compile(
+                {
+                    "main.ts": [declarations, fail, pass, "export function main(): void { " + body + " }"].join("\n"),
+                },
+                { dependencies: { "@tsonic/common": "*" } },
+            ),
             1,
         );
     }
@@ -339,15 +343,23 @@ test("only a certain field release requires moving out the task", () => {
         }`,
     );
     exercise(moved, "assert.equal(await api.run(), 3);");
-    for (const [type, value] of [
+    for (const [type, value, imports = ""] of [
         ["Task<int32> | null", "null"],
         ["Task<int32>[]", "[]"],
-        ["Map<int32, Task<int32>>", "new Map<int32, Task<int32>>()"],
+        ["Map<int32, Task<int32>>", "new Map<int32, Task<int32>>()", 'import { Map } from "common:collections";'],
         ["Item | int32", "3"],
         ["() => Task<int32>", "() => save()"],
     ]) {
         build(
-            plain + item + "export function run(): void { const r: { job: " + type + " } = { job: " + value + " }; }",
+            imports +
+                plain +
+                item +
+                "export function run(): void { const r: { job: " +
+                type +
+                " } = { job: " +
+                value +
+                " }; }",
+            { dependencies: { "@tsonic/common": "*" } },
         );
     }
     build(

@@ -94,6 +94,7 @@ test("literal names stay ordinary data, including a field named __proto__", () =
     const output = compile(
         {
             "main.ts": `
+        import { Copy } from "lang:capabilities";
         class Row implements Copy {
             __proto__: int32;
             code: int32;

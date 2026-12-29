@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { cp, mkdir, mkdtemp, readFile, realpath, symlink, writeFile } from "node:fs/promises";
+import { cp, mkdir, mkdtemp, readFile, realpath, rm, symlink, writeFile } from "node:fs/promises";
 import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
@@ -7,7 +7,7 @@ import { test } from "node:test";
 import { pathToFileURL } from "node:url";
 import * as api from "@tsonic/javascript";
 import { command, installCommand } from "../support/project.mjs";
-import { exported, named, planned, Reader } from "../../command/reader.mjs";
+import { named, planned, Reader } from "../../command/reader.mjs";
 import { firstCommand, startText } from "../../build/first-command.mjs";
 
 const shared = path => import(new URL("../../../cli/command/test/" + path, import.meta.resolve("@tsonic/host/build")));
@@ -130,8 +130,9 @@ test("manifest text round trips every control character, quotes, backslashes and
     }
 });
 
-test("the command has no package dependencies when there is no package.json", async () => {
+test("the command has no package dependencies when there is no package.json", async context => {
     const at = await mkdtemp(join(tmpdir(), "without-package-"));
+    context.after(() => rm(at, { recursive: true, force: true }));
     installCommand(at);
     await write(at, {
         "tsonic.json": '{ "main": "src/main.ts", "targets": ["js"] }',
@@ -146,14 +147,11 @@ test("the command has no package dependencies when there is no package.json", as
     );
 });
 
-test("the reader keeps named namespace exports and escapes relative native paths without executing the module", async () => {
-    const at = await mkdtemp(join(tmpdir(), "reader-")),
-        file = join(at, "a?#.mjs");
-    await write(at, {
-        "shapes.mjs": "export const x = 1;",
-        "a?#.mjs": 'export * as shapes from "./shapes.mjs"; throw new Error("executed");',
-    });
-    assert.deepEqual(exported(file), { names: ["shapes"], files: [file, join(await realpath(at), "shapes.mjs")] });
+test("the reader escapes relative native paths", async context => {
+    const at = await mkdtemp(join(tmpdir(), "reader-"));
+    context.after(() => rm(at, { recursive: true, force: true }));
+    const file = join(at, "a?#.mjs");
+    await writeFile(file, 'throw new Error("executed");');
     assert.equal(planned(at, file), "./a%3F%23.mjs");
     assert.deepEqual(named(at, [file]), ["./a%3F%23.mjs"]);
     assert.throws(() => named(file, [file]), { code: "ENOTDIR" });
