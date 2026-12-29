@@ -2,7 +2,7 @@ import { Uint32Vector } from "../../../base/identity/uint32-vector.js";
 import { appendNumber } from "../../../base/text/digits.js";
 import { appendText, createText, finishText } from "../../../platform/unicode.js";
 import type { DeviceSupplier } from "../selection/demand.js";
-import type { StorageNeeds } from "../selection/storage.js";
+import type { LoanNeeds, StorageNeeds } from "../selection/storage.js";
 import { Error, is, move } from "../../../platform/core.js";
 import type { borrow, ImplicitlyCopyable, mut, owned, uint32 } from "../../../platform/core.js";
 import { createList, type List, rowAt, rowCount } from "../../../platform/list.js";
@@ -335,15 +335,17 @@ export class Sharing implements ImplicitlyCopyable {
     readonly changedAfterCapture: boolean;
     readonly replacesInput: boolean;
     readonly storedLoan: boolean;
+    readonly interfaceLoan: boolean;
     constructor(
         addressRequired: boolean,
         captured: boolean,
         changedAfterCapture: boolean,
         replacesInput: boolean,
-        storedLoan: boolean,
+        loans: LoanNeeds | null,
     ) {
         this.replacesInput = replacesInput;
-        this.storedLoan = storedLoan;
+        this.storedLoan = loans !== null && loans.stored;
+        this.interfaceLoan = loans !== null && loans.interfaceLoan;
         this.addressRequired = addressRequired;
         this.sharedCell = captured && changedAfterCapture;
         this.captured = captured;
@@ -370,6 +372,7 @@ export class Storage {
     readonly addressRequired: boolean;
     readonly replacesInput: boolean;
     readonly storedLoan: boolean;
+    readonly interfaceLoan: boolean;
     readonly sharedCell: boolean;
     readonly captured: boolean;
     readonly changedAfterCapture: boolean;
@@ -395,6 +398,7 @@ export class Storage {
         this.addressRequired = sharing.addressRequired;
         this.replacesInput = sharing.replacesInput;
         this.storedLoan = sharing.storedLoan;
+        this.interfaceLoan = sharing.interfaceLoan;
         this.sharedCell = sharing.sharedCell;
         this.captured = sharing.captured;
         this.changedAfterCapture = sharing.changedAfterCapture;
