@@ -236,8 +236,9 @@ export class ShortCircuit<U> {
 }
 
 /** [lld]
- * Supply a fallback only for a null result. The present payload already
- * has the result type. A required widening belongs to an explicit arm
+ * Supply a fallback only for a null result. The present alternatives
+ * are unchanged, even if the result can also be null. A widening of
+ * the present payload belongs to a Cast in an explicit arm
  * of Conditional, even if a target uses identical native representations.
  */
 export class Coalesce<U> {
