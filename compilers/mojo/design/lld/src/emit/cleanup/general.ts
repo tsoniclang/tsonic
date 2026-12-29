@@ -15,7 +15,7 @@ export function writeGeneral(reading: Reading, frame: mut<Frame>, plan: GeneralR
     design();
 }
 
-/** [lld] Select by plan and position. Test the entry snapshot. For an action consume before changes, then work, branching to success or the exact residual failed departure including Install. */
+/** [lld] Select by plan and position. Test the entry snapshot. For an action consume before changes, then work, branching to success or the exact residual failed departure including Install. Carry the resulting vacancy along both outgoing branches of a destructive take. A direct Install without an old end has no such vacancy. Discharge the installation before following its successor. */
 export function writeStep(reading: Reading, frame: mut<Frame>, at: StepRef, installation: Installation | null): void {
     design();
 }
