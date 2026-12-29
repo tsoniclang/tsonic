@@ -912,8 +912,12 @@ would start the body before an element is requested.
 
 ### Decisions with only one successor
 
-Read `Use.decision` and the active `Outcomes.yes` and `no`.
-`Impossible` removes just that edge. Evaluate the test once at
+Read `Use.decision`. When the event has one direct `Outcomes`,
+`Impossible` in `yes` or `no` removes just that edge. When
+`outcomes` is a list, retain the ordinary native test. Inside a
+CLR finalizer its runtime condition handles all incoming reasons.
+No context is needed to print the original test. Never select a
+waiting chain merely to simplify a condition. Evaluate the test once at
 the original point, including every iteration, even if its truth
 value is fixed. A branch with an impossible false edge runs its
 true arm directly even when no else was written. A loop can use

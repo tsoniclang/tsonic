@@ -189,7 +189,7 @@ export function discard(frame: mut<Frame>, value: uint32): void {
     design();
 }
 
-/** [lld] Evaluate a test at its original point. An explicit Impossible outcome fixes the native condition without eliminating effects. */
+/** [lld] Evaluate a test at its original point. Only one direct Outcomes with an Impossible edge fixes the native condition. Keep context-dependent tests and their effects. */
 export function writeTest(frame: mut<Frame>, source: Source, use: Use): uint32 {
     design();
 }
