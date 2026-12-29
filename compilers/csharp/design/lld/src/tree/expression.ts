@@ -182,6 +182,7 @@ export type Expression =
     | Syntax
     | Conditional
     | Await
+    | AsyncReader
     | MachineUnit
     | View
     | Environment
@@ -316,4 +317,12 @@ export class Environment {
 
 export function fieldMember(product: uint32, index: uint32): Member {
     design();
+}
+
+/** [lld] Transfer the evaluated producer to a native asynchronous reader using this routine's flow. */
+export class AsyncReader {
+    readonly cursor: uint32;
+    constructor(cursor: uint32) {
+        design();
+    }
 }

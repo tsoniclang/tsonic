@@ -496,3 +496,57 @@ Only the present case removes an element. A synchronous explicit
 producer request uses `MoveNext(out var item)` and its one delivered
 item. Its finally calls `End` even on early departure. A named
 cursor retains the independent `advance` and `close` calls.
+
+### Requests on a selected producer
+
+`Store.previous` is the one saved read of a compound store before
+the right operand. Declare its `saved` binding from the selected
+place at `old`, consume the event changes and let the operator call
+read that binding. The conditional old-value test is independent.
+
+A synchronous producer eligible for `foreach` supplies the pattern
+`Cursor<T>.GetEnumerator() -> Enumerator`. The struct takes the cursor,
+`MoveNext() -> bool` calls `MoveNext(out T)`, `Current -> T` delivers
+the element, and `Dispose()` ends the registration. Use direct out
+delivery for explicit loops. The imported reader and published
+enumerator keep their own boundaries.
+
+`AsyncReader` prints the evaluated source's `ReadAsync(flow)`. Use the
+same owner as an ordinary wait. Its struct result is the pattern reader
+for `await foreach`, or a named reader for explicit requests. On an
+explicit iteration place `MoveNextAsync` at the test inside the loop
+and close the reader from finally. The named cursor protocol remains
+a separate source call. A completed asynchronous dispose has no extra
+turn. Its only operation is to end the cursor.
+
+The runtime signatures in `async/Sequence.cs` are
+
+```cs
+Cursor<T>.Enumerator GetEnumerator()
+Cursor<T>.AsyncReader ReadAsync(Flow owner)
+AsyncReader GetAsyncEnumerator()
+Request MoveNextAsync()
+T Current { get; }
+ValueTask DisposeAsync()
+Request GetAwaiter()
+bool IsCompleted { get; }
+bool GetResult()
+void OnCompleted(Action continuation)
+void UnsafeOnCompleted(Action continuation)
+```
+
+`Request` is a struct awaiter. It contains an immediate answer or
+the one pending `Advance<T>` gate and a reference to the cursor's
+existing registration. Store the current element there until delivery,
+then clear it. For a native async iterator use `Step` once. It reads
+a ready result directly. For any other source issue one request,
+then read immediately if the worker is absent or available. A ready
+answer creates no gate. Only a pending move passes to `Advance`.
+The gate owns the cursor until delivery or cancellation and registers
+the continuation with the parent flow. Its delivered turn restores
+the same registration. Closure while outstanding clears the registration
+and closes the child first. Exhaustion and request failure consume the
+handle. Dispose after either is a no-op. Do not retain the old
+`Next(Flow, out Turn<T>)` entry. The synchronous `Next()` still serves
+the published reader. No interface conversion of these structs is
+required.
