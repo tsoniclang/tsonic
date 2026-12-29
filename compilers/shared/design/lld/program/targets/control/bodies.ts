@@ -441,7 +441,13 @@ export class Storage {
      * exit, a later replacement through a returned or retained loan, and
      * a call whose possible effects do not exclude replacement. Carry the
      * requirement along the entire forwarding path. A closed contents-only
-     * use needs no address even when it retains the loan.
+     * use establishes no whole replacement.
+     *
+     * Also require the original location for a scalar whose loan is
+     * stored in a keyed field, including the whole actual lent through
+     * a temporary or a forwarding input. A copy of the scalar cannot
+     * supply that location. This does not make replacesInput true.
+     * Copying a scalar value into an owned field requires no such address.
      * Preserve loan identity, lifetime and backing independently
      * for comparisons, reborrows and retained references. An immediate
      * read, suspension or a loan of a projected element alone does not require
