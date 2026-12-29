@@ -732,7 +732,11 @@ export class Emission {
                 i < n ? rowAt(rows.statements, i).events : rowAt(rows.expressions, i - n).events;
             for (let j: uint32 = 0; j < rowCount(events); j += 1) {
                 phases.append(masks.count());
-                const choices: borrow<Outcomes | List<Outcomes>> = rowAt(events, j).outcomes;
+                const event: borrow<Event> = rowAt(events, j);
+                if (!event.reachable) {
+                    continue;
+                }
+                const choices: borrow<Outcomes | List<Outcomes>> = event.outcomes;
                 if (is<Outcomes>(choices)) {
                     masks.append(supplied(choices));
                 } else {
@@ -792,6 +796,9 @@ export class Emission {
         const first = this.nodes.at(index);
         if (point.phase >= this.nodes.at(index + 1) - first) {
             throw new Error("Invalid emission phase");
+        }
+        if (!event.reachable) {
+            throw new Error("Unreachable emission event");
         }
         const phase = first + point.phase;
         if (is<NativeGroup>(row)) {
