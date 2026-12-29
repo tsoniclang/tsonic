@@ -281,6 +281,7 @@ This is the complete list. `test/architecture/structure.test.mjs` compares it wi
       self/
         self.test.mjs         self compilation
       programs/               one folder for each program: sources, expected output, order of releases (fixtures)
+        entry.test.mjs          synchronous entry and uncaught failure
         programs.test.mjs       whole programs
         ticket/                (fixtures)
           proof.mjs            release counts of the ticket program
