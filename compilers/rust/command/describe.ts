@@ -1,3 +1,4 @@
+import { replace as takeNames } from "common:ownership";
 import { Answer, OmittedInput, OmittedType } from "@command/project/answer";
 import { Question, Use } from "@command/project/question";
 import { mismatch } from "../reader/cargo";
@@ -32,6 +33,10 @@ function declare(answer: mut<Answer>, item: Item): void {
     }
     for (const fact of item.facts) {
         state(answer, item.id, fact);
+    }
+    const shape = item.binding;
+    if (shape !== null) {
+        answer.binding(shape.id, shape.owner, shape.name, shape.form, shape.arity);
     }
 }
 
@@ -236,6 +241,20 @@ class Sources {
         return true;
     }
 
+    // The request now belongs to the canonical module. Finish borrowing
+    // the lookup table before widening its selection.
+    private redirect(this: mut<Sources>, from: uint32, to: uint32): void {
+        const key = this.queue[from].folder + "\u0000" + this.queue[from].module;
+        this.lookup.set(key, to);
+        if (this.queue[from].all) {
+            return this.include(to, "");
+        }
+        const names = takeNames(this.queue[from].names, []);
+        for (const name of names) {
+            this.include(to, name);
+        }
+    }
+
     read(this: mut<Sources>, reader: mut<Reader>, answer: mut<Answer>): boolean {
         for (let step: uint32 = 0; step < this.pending.len(); step += 1) {
             const i = this.pending[step];
@@ -252,16 +271,7 @@ class Sources {
             const key = lib.instance + "\u0000" + lib.module;
             const known = this.known.get(key);
             if (known !== null && known !== i) {
-                // Every later dependency from this spelling widens the same selection.
-                this.lookup.set(folder + "\u0000" + module, known);
-                if (this.queue[i].all) {
-                    this.include(known, "");
-                } else {
-                    for (let j: uint32 = 0; j < this.queue[i].names.len(); j += 1) {
-                        const name = this.queue[i].names[j];
-                        this.include(known, name);
-                    }
-                }
+                this.redirect(i, known);
                 continue;
             }
             if (known === null) {
