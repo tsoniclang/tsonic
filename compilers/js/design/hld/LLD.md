@@ -183,3 +183,7 @@ The layer order for types, selection, emission, the native tree, printer and pro
 | emit root | frame, values, adapters, statements, cleanup, suspension |
 
 The printer sees the JS tree, native bindings and marks. It has no access to selected bodies. See the [field choices](answers.md) and [worked emissions](readings.md).
+
+## Ticket test application
+
+Build the two Ticket assemblies with their own body stamps. In the client at `test/programs/applications/reading.ts` select the exported run through the normal request. Check external demand and module membership on the resulting selection. Follow the root Sequence to the protected Loop and its finalizer. The predicate, check, awaited call and final call are independent children with empty input lists. The wait consumes the task through its named Use. Read the observation, handoff, request case, available success and failure deliveries and the close path directly. Check that the failed wait enters the selected finalizer and names an entry in the same cleanup projection. Verify this for both the ordinary ticket and the ticket with a failing end. These assertions depend on child relationships and named signals, never on the numbering of lowered operations. The companion provider test runs both assemblies.
