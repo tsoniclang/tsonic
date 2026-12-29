@@ -628,6 +628,8 @@ export class TailValue implements ImplicitlyCopyable {
 
 /** [lld] Evaluate just one selected Rust expression. A null yes arm unwraps Some in a match. */
 export class IfValue implements ImplicitlyCopyable {
+    /** [lld] Keep the original option on a present bare coalescence with unchanged result type. */
+    keepOption: boolean;
     readonly test: Id<Expression>;
     readonly yes: Id<Expression> | null;
     readonly no: Id<Expression>;

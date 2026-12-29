@@ -106,7 +106,7 @@ function writePrefix(frame: mut<Frame>, page: Source, id: ExpressionRef, node: P
     design();
 }
 
-/** [lld] Emit only the selected child on each edge and join the native value once. */
+/** [lld] Emit only the selected child on each edge, including its supplied conversion. Join the native value once. */
 function writeConditional(
     frame: mut<Frame>,
     page: Source,
@@ -126,7 +126,7 @@ function writeShortCircuit(
     design();
 }
 
-/** [lld] Observe the nullable left once and evaluate fallback only for absence. Preserve the carried origins on either result. */
+/** [lld] Observe the nullable left once. Preserve the option when the result type is unchanged. Evaluate fallback only for absence. Preserve the carried origins on either result. */
 function writeCoalesce(frame: mut<Frame>, page: Source, id: ExpressionRef, node: Coalesce<Use>): ExpressionId | null {
     design();
 }

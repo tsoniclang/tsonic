@@ -9,7 +9,7 @@ import type { Source } from "../frame/source.js";
 import { design } from "../../../design.js";
 import type { mut } from "@platform/core";
 import type { ExpressionId } from "../frame/frame.js";
-/** [lld] Consume one task through the supplied future or handle ABI. Preserve the selected resume and close paths. */
+/** [lld] Consume one task through the supplied future or handle ABI. Take failure from the operation point, close from pending, and successful completion from resume. */
 export function awaitValue(
     frame: mut<Frame>,
     page: Source,
