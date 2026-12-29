@@ -292,7 +292,7 @@ contract in `platform/mojo/src/gpu.ts` assembles the returned records.
 | --- | --- | --- |
 | `gpu_memory.mojo` | MAX context, allocation and device layout | none |
 | `gpu_transfer.mojo` | MAX pinned storage and device copy operations | gpu_memory |
-| `gpu_schedule.mojo` | MAX event, clock, fault and graph operations | gpu_memory, loop |
+| `gpu_schedule.mojo` | MAX event, clock, fault and graph operations | gpu_memory |
 | `gpu_device.mojo`, `gpu_cooperate.mojo`, `gpu_atomics.mojo` | Device operations and the launch coordinates | gpu_memory, gpu_atomics, gpu_cooperate |
 
 ### 3.3 Opaque handle observations
@@ -351,8 +351,9 @@ for the physical results. The writer must check their shapes.
   Detach only the prefix through this point. Keep its bytes and names
   on the owner. Drain abandoned entries before freeing them. Return the
   raw first code, text of its place and optional timestamp. The scoped
-  builder calls the closure once and clears its context on either
-  exit. Propagate the original closure failure. Keep captured storage
+  builder calls the closure once without an executor parameter. The
+  closed adapter lends any required executor only for that call.
+  Clear the recording context on either exit. Propagate the original closure failure. Keep captured storage
   and the graph through replay. Transfer the raw fault slot and source
   places only when requested by the shared replay sequence.
 
@@ -561,6 +562,11 @@ took 70–79 µs. The package took 87–91 µs. Compare matching waits.
 | Sort | 1.110 | 1.30 | The two cleared buffers and the checked comparison reads remain on every merge. |
 
 ## Tests
+
+`test/native/checkpoint.mojo` runs on the CPU. Compile the queue's
+checkpoint and claim partition against a context that fails copy, reset
+or event recording. Retry, check each fault once in order and verify
+the pins, clocks and recorded graphs remain owned.
 
 `test/support/install.mjs` prepares a fresh project root. It installs
 the published files in `node_modules/@tsonic/gpu` for both targets.
