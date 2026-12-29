@@ -91,6 +91,12 @@ fixture with the named definitions in scope, not ambient globals.
    Validate concrete obligations on instantiation. Emission reachability is
    not a language validity rule. Missing modules and invalid ordinary code
    cannot be hidden by an unused import.
+7. When a target file replaces a common implementation, compare the public
+   declarations and exported constant values of the two files. Follow the
+   dependencies needed to establish those contracts, including private names
+   used indirectly. A private field, member or implementation used only by
+   the displaced code creates no import requirement for this comparison.
+   Check each implementation in full on every target that selects it.
 
 ## Names of the language
 
@@ -597,14 +603,13 @@ be detached. Use an [owned job](../handbook/concurrency/threads.md) for independ
 
 ### Waiting for a predicate
 
-A [condition](#waiting-for-a-predicate) belongs to one mutex.
-Each call to `condition(state)` creates a distinct wait set. Hold the guard
+Each `new Condvar()` creates a distinct wait set. The first wait binds it
+to the mutex of the supplied guard. Hold the guard
 when testing the predicate. A wait returns with that guard locked again,
 possibly before the predicate is true. Use a loop.
 
 ```ts
-import { Mutex } from "common:mutex";
-import { Condvar, condition } from "common:mutex";
+import { Mutex, Condvar } from "common:mutex";
 
 type State = { ready: boolean };
 function receive(state: Mutex<State>, changed: Condvar): void {
@@ -618,7 +623,7 @@ function publish(state: Mutex<State>, changed: Condvar): void {
 }
 ```
 
-Create `const changed = condition(state);` once for both participants.
+Create `const changed = new Condvar();` once for both participants.
 `notifyOne()` wakes one current waiter. `notifyAll()` wakes all current waiters.
 Neither stores a notification for a later wait. A guard from another mutex
 fails before unlock. No loan into the protected value may span a wait.
