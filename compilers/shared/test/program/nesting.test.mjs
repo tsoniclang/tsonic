@@ -302,6 +302,46 @@ export function run(input: int32): int32 {
     assert.notDeepEqual(first.observe, first.handoff);
 });
 
+function checkMeasurement(body, event, base, selector) {
+    assert.equal(api.variantCheck(event.check), "BoundCheck");
+    const bound = event.check.value;
+    assert.equal(api.variantLimit(bound.length), "MeasuredLength");
+    const measured = bound.length.value;
+    assert.deepEqual(measured.base, base.expression);
+    assert.deepEqual(measured.at.node, event.point.node);
+    assert.ok(measured.at.phase < event.point.phase);
+    assert.equal(api.phaseName(body.event(measured.at).phase), "Invoke");
+    assert.deepEqual(measured.binding.owner, base.expression.owner);
+    assert.equal(api.variantLimit(bound.index), "Location");
+    assert.deepEqual(bound.index.value.path, []);
+    assert.deepEqual(bound.index.value.root.value, selector.save);
+    assert.notDeepEqual(measured.binding, selector.save);
+    assert.deepEqual(selector.observe.node.value, selector.expression);
+}
+
+test("an effectful selector supplies one saved index before the measured bound", () => {
+    const body = compile(`
+function position(i: mut<uint32>): uint32 { i += 1; return i; }
+export function run(xs: int32[], i: mut<uint32>): int32 { return xs[position(i)]; }`)();
+    const projection = body.named("projection").find(row => row.value.part.value.bounds);
+    const part = projection.value.part.value;
+    assert.equal(body.expression(part.selector).name, "call");
+    assert.equal(body.named("call").length, 1);
+    checkMeasurement(body, body.event(part.bounds), projection.value.base, part.selector);
+});
+
+test("insertion retains its index through the last argument and measures its receiver once", () => {
+    const body = compile(`
+function value(i: mut<uint32>): int32 { i += 1; return 4; }
+export function run(xs: mut<int32[]>, i: mut<uint32>): void { xs.insert(i, value(i)); }`)();
+    const insert = body.named("call").find(row => row.value.inputs.length === 3);
+    const [base, index, value] = insert.value.inputs;
+    assert.equal(body.expression(value).name, "call");
+    const checks = insert.events.filter(event => event.check !== null);
+    assert.equal(checks.length, 1);
+    checkMeasurement(body, checks[0], base, index);
+});
+
 test("an indexed loan retains its selector and the bound belongs to its projection", () => {
     const body = compile(`
 function get(n: int32): int32 { return n; }
@@ -313,6 +353,7 @@ export function run(xs: int32[], i: uint32): int32 { return get(xs[i]); }`)();
     assert.equal(body.expression(element.selector).name, "read");
     const check = body.event(element.bounds);
     assert.ok(check.check);
+    checkMeasurement(body, check, projection.value.base, element.selector);
     assert.ok(api.hasFailure(check));
     assert.equal(projection.events.filter(event => event.check !== null).length, 1);
     assert.ok(input.selectors.length > 0 || input.place?.path.length > 0);
