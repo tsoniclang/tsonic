@@ -21,6 +21,8 @@ const library = "lib@1";
 export class Invented<Backend extends Target> implements Target {
     private readonly backend: Backend;
     private flag: boolean;
+    private notices: boolean;
+    private build: boolean;
     private suffix: string;
     private unavailable: boolean;
     // Link each installation that supplied an explicitly imported file once.
@@ -37,6 +39,8 @@ export class Invented<Backend extends Target> implements Target {
     constructor(backend: owned<Backend>) {
         this.backend = move(backend);
         this.flag = false;
+        this.notices = false;
+        this.build = false;
         this.suffix = ".native";
         this.unavailable = false;
         this.links = false;
@@ -64,6 +68,9 @@ export class Invented<Backend extends Target> implements Target {
     }
 
     configure(this: mut<Invented<Backend>>, own: mut<Fields>, plan: mut<Plan>): void {
+        this.build = plan.build;
+        const notices = own.truth("notices");
+        this.notices = notices !== null && notices.value;
         const suffix = own.text("suffix");
         if (suffix !== null) {
             this.suffix = suffix.text;
@@ -123,6 +130,9 @@ export class Invented<Backend extends Target> implements Target {
 
     // The library `lib:math` has `twice`, `choose`, which is left out for a text, and `never`, which cannot be used.
     describe(this: mut<Invented<Backend>>, question: Question, answer: mut<Answer>): void {
+        if (question.build !== this.build) {
+            throw new Error("Question changed the command");
+        }
         this.asked += 1;
         if (this.unavailable) {
             const reason = question.library
@@ -220,6 +230,14 @@ export class Invented<Backend extends Target> implements Target {
         const reads = this.reads;
         if (reads !== null) {
             output.uses(joinPath(plan.folder, reads));
+        }
+        if (this.notices) {
+            if (plan.build !== this.build) {
+                throw new Error("Emission changed the command");
+            }
+            output.notice("First notice.");
+            output.notice("Second notice.");
+            output.next(plan.build ? "Build complete." : "Unexpected build.");
         }
         output.next("Start it with x.");
     }

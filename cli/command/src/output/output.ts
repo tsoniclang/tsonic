@@ -30,6 +30,8 @@ export class Output {
     failure: string | null;
     // All inputs in first-use order. Distinct paths can lead to the same file.
     used: Set<string>;
+    // Notices after a successful check.
+    notices: string[];
     // What to do after the build.
     lines: string[];
 
@@ -40,6 +42,7 @@ export class Output {
         this.refusals = [];
         this.failure = null;
         this.used = new Set<string>();
+        this.notices = [];
         this.lines = [];
     }
 
@@ -81,6 +84,10 @@ export class Output {
     // `start` is an offset in the source of the module.
     refuseAt(this: mut<Output>, instance: string, module: string, start: uint32, code: string, sentence: string): void {
         this.refusals.push(new Refusal(code, sentence, new SourceSite(instance, module, start)));
+    }
+
+    notice(this: mut<Output>, line: string): void {
+        this.notices.push(line);
     }
 
     next(this: mut<Output>, line: string): void {
