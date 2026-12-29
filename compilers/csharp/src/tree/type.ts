@@ -51,6 +51,7 @@ export class Type implements ImplicitlyCopyable {
     indirect: boolean;
     separate: boolean;
     address: boolean;
+    refReturn: string;
     wideInteger(): boolean {
         return this.keyword === "global::System.Int128" || this.keyword === "global::System.UInt128";
     }
@@ -97,5 +98,6 @@ export class Type implements ImplicitlyCopyable {
         this.indirect = false;
         this.separate = false;
         this.address = false;
+        this.refReturn = "";
     }
 }

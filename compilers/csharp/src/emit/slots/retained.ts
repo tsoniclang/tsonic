@@ -60,7 +60,7 @@ class Nodes {
             }
             inputs.set(`F${row.method}`, move(args));
             next += row.slots.len();
-            if (row.result.view) {
+            if (row.result.view || row.result.address) {
                 results.set(`F${row.method}`, next);
                 next += 1;
             }
@@ -76,7 +76,7 @@ class Nodes {
             }
             const name = key(table.id, table.slot);
             inputs.set(name, move(args));
-            if (table.result.view) {
+            if (table.result.view || table.result.address) {
                 results.set(name, next);
                 next += 1;
             }
@@ -98,15 +98,23 @@ class Nodes {
         if (formals === null) {
             throw new Error("Missing dispatch nodes");
         }
+        const output = this.resultNode(key(table.id, table.slot));
+        if (output !== null && table.result.address && (table.managed || table.adapters.len() !== 0)) {
+            this.held.replace(output, 1);
+        }
         for (const target of table.targets) {
             const actuals = this.inputs.get(`F${target}`);
             if (actuals === null) {
                 throw new Error("Missing implementation nodes");
             }
             const result = this.resultNode(`F${target}`);
-            const output = this.resultNode(key(table.id, table.slot));
             if (result !== null && output !== null) {
-                this.ranges.connect(result, output);
+                if (table.result.address) {
+                    this.edges.connect(output, result);
+                    this.edges.connect(result, output);
+                } else {
+                    this.ranges.connect(result, output);
+                }
             }
             const offset: uint32 = table.slot === null ? 0 : 1;
             for (let i: uint32 = 0; i < formals.len(); i += 1) {
@@ -136,7 +144,15 @@ class Nodes {
         const name = invoke.direct ? `F${invoke.method}` : key(invoke.method, invoke.slot);
         const result = this.resultNode(name);
         if (!invoke.native && result !== null && target !== null) {
-            this.ranges.connect(result, base + target.slot);
+            if (invoke.address) {
+                if (target.address) {
+                    this.held.replace(result, 1);
+                } else {
+                    this.edges.connect(base + target.slot, result);
+                }
+            } else {
+                this.ranges.connect(result, base + target.slot);
+            }
         }
         for (let i: uint32 = 0; i < invoke.arguments.len(); i += 1) {
             let parameter: uint32 | null = null;
@@ -172,11 +188,20 @@ class Nodes {
         }
         const output = this.resultNode(`F${row.method}`);
         for (const item of row.nodes) {
-            if (is<Return>(item) && output !== null && item.slot !== null) {
-                this.ranges.connect(base + item.slot, output);
-            }
-            if (is<Return>(item) && (row.outcome ?? row.result).address && item.slot !== null) {
-                this.held.replace(base + item.slot, 1);
+            if (is<Return>(item) && item.slot !== null) {
+                const value = base + item.slot;
+                if (output !== null && row.result.address) {
+                    // Returning a location transfers the caller's demand. A
+                    // ref local scoped to a control-flow join cannot escape.
+                    this.edges.connect(output, value);
+                    if (!row.atBinding.contains(item.slot) && !this.aliases.contains(value)) {
+                        this.held.replace(output, 1);
+                    }
+                } else if (output !== null) {
+                    this.ranges.connect(value, output);
+                } else if ((row.outcome ?? row.result).address) {
+                    this.held.replace(value, 1);
+                }
             }
             if (!is<Assign>(item)) {
                 continue;
@@ -249,12 +274,20 @@ class Nodes {
 
     result(name: string, type: Type): Type {
         const node = this.resultNode(name);
-        return node !== null && this.spans.at(node) !== 0 ? stackView(type) : type;
+        if (node === null) {
+            return type;
+        }
+        if (type.address && this.held.at(node) !== 0) {
+            let kept = type;
+            kept.refReturn = "";
+            return kept;
+        }
+        return type.view && this.spans.at(node) !== 0 ? stackView(type) : type;
     }
 
     install(row: mut<Routine>, at: uint32): Refusal | null {
         const base = this.starts[at];
-        if (row.result.view) {
+        if (row.result.view || row.result.address) {
             row.result = this.result(`F${row.method}`, row.result);
         }
         for (let i: uint32 = 0; i < row.slots.len(); i += 1) {
@@ -298,7 +331,12 @@ class Nodes {
                 continue;
             }
             let invoke: mut<Invoke> = item.value;
-            const args = this.inputs.get(invoke.direct ? `F${invoke.method}` : key(invoke.method, invoke.slot));
+            const name = invoke.direct ? `F${invoke.method}` : key(invoke.method, invoke.slot);
+            const output = this.resultNode(name);
+            if (invoke.address && output !== null && this.held.at(output) === 0) {
+                invoke.address = false;
+            }
+            const args = this.inputs.get(name);
             if (args === null) {
                 continue;
             }
@@ -374,7 +412,7 @@ export function retained(
                 table.inputs[j].type = view;
             }
         }
-        if (table.result.view) {
+        if (table.result.view || table.result.address) {
             table.result = nodes.result(key(table.id, table.slot), table.result);
         }
         if (table.slot === null) {

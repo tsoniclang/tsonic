@@ -422,7 +422,8 @@ function dispatch(symbols: Symbols, lines: mut<string[]>, row: Dispatch): void {
         }
         const passed = withCaller(symbols.executor.methods.contains(method), prefix + args.join(", "));
         const call = `M0.${symbols.method(method)}(${passed});`;
-        const action = output === "void" ? call + " return;" : "return " + call;
+        const prefixResult = row.result.refReturn.isEmpty() ? "return " : "return ref ";
+        const action = output === "void" ? call + " return;" : prefixResult + call;
         lines.push(single ? `        ${action}` : `            case ${armIndex}U: ${action}`);
     }
     if (!single) {

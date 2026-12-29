@@ -143,7 +143,7 @@ export function storedResult(program: Program, layout: mut<Layout>, row: Externa
     if (item === null || item.view || item.stackOnly) {
         return null;
     }
-    const output = resultType(item, sig.content.read(), sig.content.owned());
+    const output = resultType(item, sig.content.read(), sig.content.owned(), true);
     let part = new Transport(output, item, 0, item.keyword);
     part.conversion = "Descriptor";
     if (!sig.content.owned()) {

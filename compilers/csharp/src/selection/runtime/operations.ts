@@ -127,7 +127,7 @@ export function runtimeAdapter(
     if (output === null || output.address || output.indirect) {
         return null;
     }
-    const returned = resultType(output, signature.content.read(), signature.content.owned());
+    const returned = resultType(output, signature.content.read(), signature.content.owned(), true);
     let result = new Transport(returned, output, 0, output.keyword);
     if (roleMemoryArray.same(key)) {
         const size = program.types.size(program.types.extent(signature.result));
