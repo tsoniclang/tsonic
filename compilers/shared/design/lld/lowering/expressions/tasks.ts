@@ -5,6 +5,7 @@
  */
 
 import { design } from "../../design.js";
+import type { CopyTarget } from "../../core/operations/call.js";
 import type { InstanceId } from "../../core/storage/key.js";
 import { Arena } from "../../base/identity/arena.js";
 import { Id } from "../../base/identity/id.js";
@@ -82,6 +83,11 @@ export class Arm implements ImplicitlyCopyable {
     }
 }
 
+/** [lld]
+ * A projection through a choice evaluates its remaining path on the selected
+ * arm. The arm starts from path.leaf and closes the outermost projection,
+ * including its selector, with the type and origin of the projected result.
+ */
 export class Project implements ImplicitlyCopyable {
     readonly visit: Visit;
     readonly path: Segment;
@@ -178,6 +184,20 @@ export function scheduleIndices(
     design();
 }
 
+/** [lld] Carry the selected clone until its single read input is complete. */
+export class CloneInput implements ImplicitlyCopyable {
+    readonly visit: Visit;
+    readonly target: InstanceId | CopyTarget;
+
+    constructor(visit: Visit, target: InstanceId | CopyTarget) {
+        design();
+    }
+}
+
+/** [lld]
+ * A fresh executor input passes through a private identity routine.
+ * Record the routine and its argument as a call before the next input.
+ */
 export class JobInput implements ImplicitlyCopyable {
     readonly input: ExpressionId;
     readonly type: TypeId;
@@ -193,6 +213,7 @@ export class JobInput implements ImplicitlyCopyable {
 }
 
 export type Task =
+    | CloneInput
     | JobInput
     | IndexInput
     | PathPart

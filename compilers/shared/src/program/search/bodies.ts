@@ -1,11 +1,13 @@
+import type { BodyStamps } from "../../core/bodies/structure.js";
+import { SearchInputs } from "./search.js";
 import type { DriverSource } from "../../source/project.js";
 import type { IdList } from "../../base/identity/list.js";
 import type { Declaration, DeclarationId } from "../../names/declarations/declaration.js";
 import type { Activations } from "./activations.js";
-import { Applied, type AppliedOperand } from "../templates/requests.js";
+import { Applied, type AppliedOperand, type Origin } from "../templates/requests.js";
 import type { Body } from "../../core/bodies/body.js";
 import { appendRow, createList, type List, rowAt, rowCount } from "../../platform/list.js";
-import { generated, generic, type Source, symbolic } from "../applications/translation.js";
+import { BodyOutput, generated, generic, type Source, symbolic } from "../applications/translation.js";
 import { type Roots, type Progress, type Waiting, waitingIn } from "./waiting.js";
 import { Arena } from "../../base/identity/arena.js";
 import { Id } from "../../base/identity/id.js";
@@ -58,6 +60,16 @@ function deliver(
     }
 }
 
+export class OperandSource {
+    readonly input: Origin;
+    readonly fragment: borrow<Source | null, fragment>;
+
+    constructor(input: Origin, fragment: Source | null) {
+        this.input = input;
+        this.fragment = fragment;
+    }
+}
+
 export class Bodies {
     observe(this: mut<Bodies>): void {
         this.templates.sources.retired = new Arena<Source>();
@@ -81,7 +93,10 @@ export class Bodies {
     // The functions and applications that were found wrong. Another group says nothing more about them.
     private wrong: Keys;
 
-    constructor(driver: DriverSource | null) {
+    private stamps: mut<BodyStamps, stamps>;
+
+    constructor(driver: DriverSource | null, stamps: mut<BodyStamps>) {
+        this.stamps = stamps;
         this.pending = new Pending();
         this.hidden = new Arena<Constant>();
         this.templates = new Templates(driver);
@@ -102,7 +117,7 @@ export class Bodies {
             const first = demand.arrows.count();
             const key = demand.key(this.pending.count());
             if (key.made()) {
-                const copies = generated(headers, demand, this.pending.count(), reports);
+                const copies = generated(headers, demand, this.pending.count(), reports, this.stamps);
                 if (copies === null) {
                     return false;
                 }
@@ -112,7 +127,7 @@ export class Bodies {
             if (symbolic(demand.bindings, headers, key)) {
                 // Only the thread rule asks for the definition of something generic. Its template has the answer.
                 if (
-                    !this.templates.require(demand.bindings, headers, key.declaration(), reports) ||
+                    !this.templates.require(demand.bindings, headers, key.declaration(), reports, this.stamps) ||
                     !this.bonds.define(
                         headers,
                         demand,
@@ -132,7 +147,8 @@ export class Bodies {
                 continue;
             }
             const before = reports.findingCount();
-            const bodies = this.templates.body(headers, demand, this.pending.count(), constants, reports);
+            let output = new BodyOutput(constants, this.stamps);
+            const bodies = this.templates.body(headers, demand, this.pending.count(), output, reports);
             if (reports.stopped()) {
                 return false;
             }
@@ -159,7 +175,7 @@ export class Bodies {
     }
 
     prove(this: mut<Bodies>, bindings: Bindings, headers: mut<Headers>, reports: mut<Reports>): boolean {
-        return this.templates.prove(bindings, headers, reports);
+        return this.templates.prove(bindings, headers, reports, this.stamps);
     }
 
     // All request ids precede the first callee. Neither arrows nor calls can change their order.
@@ -172,7 +188,8 @@ export class Bodies {
         reports: mut<Reports>,
     ): boolean {
         const arrows = demand.arrows.count();
-        const body = source.translate(headers, demand, rows.constants, reports);
+        let output = new BodyOutput(rows.constants, this.stamps);
+        const body = source.translate(headers, demand, output, reports);
         if (body === null) {
             return false;
         }
@@ -197,6 +214,43 @@ export class Bodies {
         this.bonds = new Bonds();
     }
 
+    searchFragment(
+        this: mut<Bodies>,
+        search: mut<Activations>,
+        headers: mut<Headers>,
+        source: Source,
+        reports: mut<Reports>,
+    ): boolean {
+        return search.fragment(headers, source, reports, this.stamps);
+    }
+
+    searchDefinition(
+        this: mut<Bodies>,
+        search: mut<Activations>,
+        headers: mut<Headers>,
+        id: DeclarationId,
+        reports: mut<Reports>,
+    ): boolean {
+        return search.definition(headers, this.templates.sources.at(id), reports, this.stamps);
+    }
+
+    lowerOperand(
+        this: mut<Bodies>,
+        headers: mut<Headers>,
+        group: mut<Demand>,
+        operand: OperandSource,
+        rows: mut<ProgramRows>,
+        reports: mut<Reports>,
+    ): List<Body> | null {
+        const fragment: borrow<Source | null> = operand.fragment;
+        const input = operand.input;
+        let output = new BodyOutput(rows.constants, this.stamps);
+        if (fragment !== null) {
+            return input.lower(headers, group, fragment.rows(), output, reports);
+        }
+        return input.lower(headers, group, this.templates.sources.at(input.owner).rows(), output, reports);
+    }
+
     // The texts of a round, in this order. False if the work is refused, here and in the next two.
     texts(
         this: mut<Bodies>,
@@ -206,7 +260,8 @@ export class Bodies {
         waiting: List<Waiting>,
         reports: mut<Reports>,
     ): boolean {
-        return search.texts(headers, group, this.templates, waiting, reports);
+        let inputs = new SearchInputs(this.templates, this.stamps);
+        return search.texts(headers, group, inputs, waiting, reports);
     }
 
     expand(
@@ -216,7 +271,8 @@ export class Bodies {
         search: mut<Activations>,
         reports: mut<Reports>,
     ): boolean {
-        return search.expand(headers, group, this.templates, reports);
+        let inputs = new SearchInputs(this.templates, this.stamps);
+        return search.expand(headers, group, inputs, reports);
     }
 
     expandAll(
@@ -226,7 +282,8 @@ export class Bodies {
         search: mut<Activations>,
         reports: mut<Reports>,
     ): boolean {
-        return search.expandAll(headers, group, this.templates, this.evaluated, reports);
+        let inputs = new SearchInputs(this.templates, this.stamps);
+        return search.expandAll(headers, group, inputs, this.evaluated, reports);
     }
 
     // The places of `code` without a function. The findings of this search come again from the program.
@@ -240,7 +297,8 @@ export class Bodies {
         this.templates.retain(true);
         reports.beginSearch(progress.instances);
         const quiet = reports.beginTrial();
-        const found = waitingIn(roots, headers, this.templates, progress, reports);
+        let inputs = new SearchInputs(this.templates, this.stamps);
+        const found = waitingIn(roots, headers, inputs, progress, reports);
         reports.discardTrial(quiet);
         progress.instances = reports.endSearch();
         this.templates.sources.forgetRefused();
@@ -263,7 +321,12 @@ export class Bodies {
     ): boolean {
         const first = group.arrows.count();
         const proof = this.templates.at(input.application.key.declaration());
-        let closed = new Expansion(proof.operand(input.site), proof.shared, group.requested(input.root.position));
+        let closed = new Expansion(
+            proof.operand(input.site),
+            proof.shared,
+            group.requested(input.root.position),
+            this.stamps,
+        );
         const key = group.key(input.root.position);
         const body = closed.build(headers, key, group, rows.constants, reports);
         if (body === null) {
@@ -303,8 +366,8 @@ export class Bodies {
         }
     }
 
-    review(headers: mut<Headers>, demand: mut<Demand>, index: uint32, reports: mut<Reports>): void {
-        this.templates.review(headers, demand, index, reports);
+    review(this: mut<Bodies>, headers: mut<Headers>, demand: mut<Demand>, index: uint32, reports: mut<Reports>): void {
+        this.templates.review(headers, demand, index, reports, this.stamps);
     }
 
     keep(this: mut<Bodies>, id: DeclarationId, source: owned<Source>): void {

@@ -16,10 +16,7 @@ function compile(
     roots = ["entry.ts"],
     forms = {},
     named = {},
-    instances = 1000,
-    application = false,
-    executor = false,
-    frame = executor,
+    { instances = 1000, application = false, executor = false, frame = executor } = {},
 ) {
     const project = api.createProject(application);
     api.limitSource(project, 10, 1000000, 100000, 100);
@@ -49,13 +46,14 @@ function compile(
         [...result.diagnostics].map(row => [row.code, row.site.line, row.site.column]),
         [],
     );
-    assert.ok(result.program, result.limit?.dimension ?? result.issue);
-    return result.program;
+    assert.ok(result.assembly, result.limit?.dimension ?? result.issue);
+    return result.assembly;
 }
 
 const range = count => Array.from({ length: count }, (_, i) => i);
 // Every type of a slot has an answer, and only what has a copy is copied.
-function agrees(program) {
+function agrees(assembly) {
+    const program = assembly.program;
     const without = new Set();
     for (const type of api.slotTypes(program)) {
         try {
@@ -67,7 +65,7 @@ function agrees(program) {
     assert.deepEqual([...without], []);
     assert.equal(api.consistent(program), true);
     assert.deepEqual([...new Set(api.idleRows(program))], [0]);
-    assert.ok(api.verifyAgain(program) > 0);
+    assert.ok(api.verifyAgain(assembly) > 0);
 }
 const names = program =>
     range(api.instanceCount(program))
@@ -82,7 +80,7 @@ const types = program =>
     );
 
 test("an instance has its class and its arguments in its name", () => {
-    const program = compile({
+    const assembly = compile({
         "entry.ts": `
 class Point implements Copy { readonly x: int32; constructor(x: int32) { this.x = x; } }
 class Box<T extends Copy> {
@@ -98,6 +96,7 @@ export function run(): int32 {
 }
 `,
     });
+    const program = assembly.program;
     assert.deepEqual(names(program), [
         "Box<Point | null>.constructor",
         "Box<Point | null>.count<int32>",
@@ -108,7 +107,7 @@ export function run(): int32 {
 });
 
 test("an argument that is a type constructor has its declared name", () => {
-    const program = compile({
+    const assembly = compile({
         "entry.ts": `
 class Box<T> {}
 class Pair<A, B> {}
@@ -124,6 +123,7 @@ export function run(a: Box<boolean>, b: Pair<string, Never>, c: Deep<int32>, d: 
 }
 `,
     });
+    const program = assembly.program;
     assert.deepEqual(names(program), [
         "Holder<Box>.size<Pair>",
         "Holder<Fixed>.size<Pair>",
@@ -136,7 +136,7 @@ export function run(a: Box<boolean>, b: Pair<string, Never>, c: Deep<int32>, d: 
 });
 
 test("types that a signature only names have a layout and a text", () => {
-    const program = compile({
+    const assembly = compile({
         "entry.ts": `
 class Named { readonly n: int32; constructor() { this.n = 1; } }
 interface Seen { show(other: Named): string; }
@@ -144,6 +144,7 @@ export function run(use: (a: Named, b: mut<int32>, c: owned<string>) => int32 | 
 export function other(value: Seen): string { return "x"; }
 `,
     });
+    const program = assembly.program;
     assert.deepEqual(
         range(api.classCount(program)).map(i => api.className(program, i)),
         ["Named"],
@@ -180,7 +181,8 @@ test("the types of a signature have a layout, also if the body gives no value of
                     continue;
                 }
                 const source = `${declared}\nexport ${form} run(): ${result} { ${body} }`;
-                const program = compile({ "entry.ts": source });
+                const assembly = compile({ "entry.ts": source });
+                const program = assembly.program;
                 assert.deepEqual(
                     [
                         ...range(api.classCount(program)).map(i => api.className(program, i)),
@@ -189,7 +191,7 @@ test("the types of a signature have a layout, also if the body gives no value of
                     ["Named"],
                     source,
                 );
-                agrees(program);
+                agrees(assembly);
             }
         }
     }
@@ -210,7 +212,8 @@ export function run(a: Plain, b: Written, c: Small, d: View, e: CopiedView, f: E
     return null;
 }
 `;
-    const program = compile({ "entry.ts": source });
+    const assembly = compile({ "entry.ts": source });
+    const program = assembly.program;
     const answers = Object.fromEntries(
         [...types(program)]
             .filter(([text]) => !text.includes("=> Written"))
@@ -250,15 +253,16 @@ export function run(a: Plain, b: Written, c: Small, d: View, e: CopiedView, f: E
         Object.entries(answers).find(([text]) => text.split(" | ").sort().join() === [...parts].sort().join())?.[1];
     assert.equal(union(["Written", "Small", "null"]), true);
     assert.equal(union(["Written", "Plain"]), false);
-    agrees(program);
+    agrees(assembly);
 });
 
 test("the text of an array says the outer size first", () => {
-    const program = compile({
+    const assembly = compile({
         "entry.ts": `
 export function run(a: int32[2][3], b: int32[][3], c: int32[2][], d: (int32 | null)[], e: ((n: int32) => int32)[]): int32 { return b[0][1]; }
 `,
     });
+    const program = assembly.program;
     const known = types(program);
     for (const text of [
         "int32[2][3]",
@@ -278,19 +282,20 @@ test("the text of a type has a limit", () => {
         .split("")
         .map((name, i) => `type ${name} = Pair<${"ABCDEFG"[i]}, ${"ABCDEFG"[i]}>;`)
         .join(" ");
-    const program = compile({
+    const assembly = compile({
         "entry.ts": `
 class Pair<T, U> { readonly a: origins<T, a>; readonly b: origins<U, b>; constructor(a: owned<T>, b: owned<U>) { this.a = move(a); this.b = move(b); } }
 type A = Pair<int32, int32>; ${pairs}
 export function run(value: H): int32 { return 1; }
 `,
     });
+    const program = assembly.program;
     const longest = Math.max(...[...types(program).keys()].map(text => text.length));
     assert.ok(longest > 100 && longest < 1000, String(longest));
 });
 
 test("what a type contains", () => {
-    const program = compile({
+    const assembly = compile({
         "entry.ts": `
 class Plain { readonly n: int32; constructor() { this.n = 1; } }
 class View { readonly text: borrow<string, text>; constructor(text: string) { this.text = text; } }
@@ -308,6 +313,7 @@ class Upward { up: Marker<Upward> | null; constructor() { this.up = null; } }
 export function run(a: Plain, b: View, c: Editor, d: Outer, e: Around, f: Handler, g: Screen, h: Holder, i: Upward): int32 { return 1; }
 `,
     });
+    const program = assembly.program;
     const known = types(program),
         rows = api.contents(program);
     const facts = name => {
@@ -340,7 +346,8 @@ export function run(a: Plain, b: View, c: Editor, d: Outer, e: Around, f: Handle
 
 test("a line and a column for each offset", () => {
     const text = "// é𝒳\r\nexport function run(): int32 {\n    return 1;\n}\n// a\u2028// b";
-    const program = compile({ "entry.ts": text });
+    const assembly = compile({ "entry.ts": text });
+    const program = assembly.program;
     let line = 0,
         start = 0;
     for (let offset = 0; offset <= text.length; offset += 1) {
@@ -357,7 +364,7 @@ test("a line and a column for each offset", () => {
 });
 
 test("an entry reaches what it calls, releases, builds and shows, and nothing else", () => {
-    const program = compile({
+    const assembly = compile({
         "lib.ts": `
 export class Held { n: int32; constructor() { this.n = 1; } @drop drop(this: mut<Held>): void { this.n = hidden(); } }
 function hidden(): int32 { return 0; }
@@ -376,10 +383,11 @@ export function called(): int32 { const f = (n: int32): int32 => n + far(); retu
 export function value(): int32 { const use: (n: int32) => int32 = named; return use(2); }
 `,
     });
+    const program = assembly.program;
     const all = range(api.instanceCount(program));
     const entries = [...api.programEntries(program)].map(row => row.name);
     const at = name => {
-        const reach = api.reachOf(program, entries.indexOf(name));
+        const reach = api.reachOf(assembly, entries.indexOf(name));
         const list = all
             .filter(i => api.reaches(reach, i))
             .map(i => api.instanceText(program, i) + (api.linked(reach, i) ? "*" : ""));
@@ -389,11 +397,11 @@ export function value(): int32 { const use: (n: int32) => int32 = named; return 
     assert.deepEqual(at("shown"), [["Item.constructor", "Item.show", "near", "shown", "take"], 5]);
     assert.deepEqual(at("called"), [["called", "far*"], 3]);
     assert.deepEqual(at("value"), [["named", "value"], 2]);
-    agrees(program);
+    agrees(assembly);
 });
 
 test("only the terminal method discharges an owned receiver by its fields", () => {
-    const program = compile({
+    const assembly = compile({
         "entry.ts": `
 class Tx {
     @finish end(this: owned<Tx>): void {}
@@ -402,6 +410,7 @@ class Tx {
 export function run(): void { const tx = new Tx(); move(tx).pass(); }
 `,
     });
+    const program = assembly.program;
     const names = range(api.instanceCount(program)).map(i => api.instanceText(program, i));
     for (const name of ["Tx.end", "Tx.pass", "run"]) {
         const i = names.indexOf(name);
@@ -413,7 +422,7 @@ export function run(): void { const tx = new Tx(); move(tx).pass(); }
 });
 
 test("a body says whether it waits and whether it gives a sequence", () => {
-    const program = compile({
+    const assembly = compile({
         "entry.ts": `
 class Bag {
     constructor() {}
@@ -431,6 +440,7 @@ export async function run(): Task<int32> {
 }
 `,
     });
+    const program = assembly.program;
     const count = api.instanceCount(program),
         forms = position => [api.waits(program, position), api.yields(program, position)];
     const methods = Object.fromEntries(range(count).map(i => [api.instanceText(program, i), forms(i)]));
@@ -454,7 +464,7 @@ test("constant and slot yields both account for their offer homes", () => {
     agrees(compile({ "entry.ts": "export function* give(x: owned<int32>): Sequence<int32> { yield 1; yield x; }" }));
 });
 test("an asynchronous sequence releases an item that nobody took", () => {
-    const program = compile(
+    const assembly = compile(
         {
             "entry.ts": `
 class Item { constructor() {} @drop close(this: mut<Item>): void {} }
@@ -465,16 +475,14 @@ export function* plain(): Sequence<Item> { yield new Item(); }
         ["entry.ts"],
         {},
         {},
-        1000,
-        false,
-        false,
-        true,
+        { instances: 1000, application: false, executor: false, frame: true },
     );
+    const program = assembly.program;
     const texts = range(api.instanceCount(program)).map(i => api.instanceText(program, i)),
         close = texts.indexOf("Item.close");
     const entries = [...api.programEntries(program)].map(row => row.name);
     assert.deepEqual(
-        ["asynchronous", "plain"].map(name => api.reaches(api.reachOf(program, entries.indexOf(name)), close)),
+        ["asynchronous", "plain"].map(name => api.reaches(api.reachOf(assembly, entries.indexOf(name)), close)),
         [true, false],
     );
 });
@@ -488,7 +496,7 @@ test("the release of a value of an open type can fail only in the instances wher
         ["four", "items: mut<Bag<Task<void>>>", "forget", true],
     ];
     for (const order of [functions, functions.toReversed()]) {
-        const program = compile({
+        const assembly = compile({
             "entry.ts": `
 function clear<T>(items: mut<T[]>): void { items.clear(); }
 class Bag<T> {
@@ -500,6 +508,7 @@ function forget<T>(items: mut<Bag<T>>): void { items.clear(); }
 ${order.map(([name, input, call]) => `export function ${name}(${input}): void { ${call}(items); }`).join("\n")}
 `,
         });
+        const program = assembly.program;
         const fails = new Map(
             range(api.instanceCount(program)).map(i => [api.instanceText(program, i), api.failing(program, i)]),
         );
@@ -510,7 +519,7 @@ ${order.map(([name, input, call]) => `export function ${name}(${input}): void { 
 });
 
 test("the blocks of nested statements form a tree in the order of the source", () => {
-    const program = compile({
+    const assembly = compile({
         "entry.ts": `
 export function run(n: int32): int32 {
     let sum: int32 = 0;
@@ -524,8 +533,9 @@ export function run(n: int32): int32 {
 }
 `,
     });
+    const program = assembly.program;
     assert.equal(api.bodyCount(program), 2);
-    agrees(program);
+    agrees(assembly);
 });
 
 // `f` is applied to a number, which has no field, and to a record, which has it.
@@ -540,7 +550,10 @@ test("an instance has nothing that only a branch needs that never runs", () => {
         "function kept(b: Big): int32 { return 1; }",
         tested.replace("BODY", "return helper(x.v);"),
     ];
-    const dead = compile({ "entry.ts": [...parts, "export function run(): int32 { return f(1, 1); }"].join("\n") });
+    const deadAssembly = compile({
+        "entry.ts": [...parts, "export function run(): int32 { return f(1, 1); }"].join("\n"),
+    });
+    const dead = deadAssembly.program;
     assert.deepEqual(
         names(dead).map(name => name.replace(/<.*/, "")),
         ["f", "run"],
@@ -549,10 +562,11 @@ test("an instance has nothing that only a branch needs that never runs", () => {
         types(dead).has("Big") && range(api.classCount(dead)).some(i => api.className(dead, i) === "Big"),
         false,
     );
-    agrees(dead);
-    const live = compile({
+    agrees(deadAssembly);
+    const liveAssembly = compile({
         "entry.ts": [...parts, "export function run(): int32 { return f({ v: 1 }, 1); }"].join("\n"),
     });
+    const live = liveAssembly.program;
     assert.deepEqual(
         names(live)
             .map(name => name.replace(/<.*/, ""))
@@ -563,18 +577,20 @@ test("an instance has nothing that only a branch needs that never runs", () => {
         range(api.classCount(live)).some(i => api.className(live, i) === "Big"),
         true,
     );
-    agrees(live);
+    agrees(liveAssembly);
 });
 
 test("a declared name that nothing uses has no slot, and its type no layout", () => {
-    const unused = compile({ "entry.ts": `${small}\nexport function run(): int32 { let z: Big; return 1; }` });
+    const unusedAssembly = compile({ "entry.ts": `${small}\nexport function run(): int32 { let z: Big; return 1; }` });
+    const unused = unusedAssembly.program;
     assert.equal(range(api.classCount(unused)).length, 0);
-    agrees(unused);
-    const dead = compile({
+    agrees(unusedAssembly);
+    const deadAssembly = compile({
         "entry.ts": `${small}\n${tested.replace("BODY", "let z: Big; return x.v;")}\nexport function run(): int32 { return f({ v: 1 }, 1); }`,
     });
+    const dead = deadAssembly.program;
     assert.equal(range(api.classCount(dead)).length, 0);
-    agrees(dead);
+    agrees(deadAssembly);
 });
 
 test("the rows that are left are used, whatever stands in the branches", () => {
@@ -625,12 +641,12 @@ export function add(all: Bag): int32 {
     for (const item of all) sum += item;
     return sum;
 }`;
-    const alone = [...api.languagePlaces(compile({ "entry.ts": entry }))];
+    const alone = [...api.languagePlaces(compile({ "entry.ts": entry }).program)];
     assert.deepEqual(alone, []);
     const target = "export function f(): int32 { return 1; }",
         all = `export function f(): int32 { return 2; } ${"// a longer file\n".repeat(20)}`;
     const files = { "entry.ts": entry, "p.t.ts": target };
-    assert.deepEqual([...api.languagePlaces(compile(files, ["entry.ts", "p.t.ts"], { "p.ts": all }))], alone);
+    assert.deepEqual([...api.languagePlaces(compile(files, ["entry.ts", "p.t.ts"], { "p.ts": all }).program)], alone);
 });
 
 endTests(() => api, compile, types, range);
@@ -647,12 +663,13 @@ test("the layout, constructor and read of a recursive callable field use one typ
         const inputs = ring.map(name => `x${name}: ${name}<Id>`);
         const reads = ring.map(name => `x${name}.data === null`);
         const args = ring.map(name => `new ${name}<Id>()`);
-        const program = compile({
+        const assembly = compile({
             "entry.ts": `type Id<T> = (x: T) => T;
 ${classes.join("\n")}
 function read(${inputs.join(", ")}): int32 { return ${reads.join(" && ")} ? 1 : 2; }
 export function run(): int32 { return read(${args.join(", ")}); }`,
         });
+        const program = assembly.program;
         for (const name of ring) {
             const ids = [...api.fieldIdentities(program, types(program).get(name + "<Id>"))];
             assert.equal(ids.length, 3, name);
@@ -662,7 +679,7 @@ export function run(): int32 { return read(${args.join(", ")}); }`,
 });
 
 test("closed class fields retain visibility independently of readonly", () => {
-    const program = compile({
+    const assembly = compile({
         "entry.ts": `
 class Fields {
     private hidden: int32;
@@ -679,6 +696,7 @@ class Fields {
 export function read(input: Fields): int32 { return input.open; }
 `,
     });
+    const program = assembly.program;
     const type = types(program).get("Fields");
     assert.deepEqual(
         range(4).map(i => api.fieldFlags(program, type, i)),
@@ -687,7 +705,7 @@ export function read(input: Fields): int32 { return input.open; }
 });
 
 test("a generic-only or constant-only library root is distinct from an imported module", () => {
-    const program = compile(
+    const assembly = compile(
         {
             "entry.ts": 'import { value } from "./helper.js"; export function run(): int32 { return value(); }',
             "helper.ts": "export function value(): int32 { return 1; }",
@@ -696,17 +714,18 @@ test("a generic-only or constant-only library root is distinct from an imported 
         },
         ["entry.ts", "open.ts", "constants.ts"],
     );
-    assert.equal(api.namedEntry(program, "entry.ts", "run"), "Entry");
-    assert.equal(api.namedEntry(program, "open.ts", "id"), "Missing");
-    assert.equal(api.namedEntry(program, "constants.ts", "answer"), "Missing");
-    assert.equal(api.namedEntry(program, "helper.ts", "value"), "InvalidRoot");
+    assert.equal(api.namedEntry(assembly, "entry.ts", "run"), "Entry");
+    assert.equal(api.namedEntry(assembly, "open.ts", "id"), "Missing");
+    assert.equal(api.namedEntry(assembly, "constants.ts", "answer"), "Missing");
+    assert.equal(api.namedEntry(assembly, "helper.ts", "value"), "InvalidRoot");
 });
 
 test("an otherwise unused forwarded alias publishes copy evidence for its union and both arms", () => {
-    const program = compile({
+    const assembly = compile({
         "types.ts": "export type Variant = { first: int32 } | { second: string };",
         "entry.ts": 'export { Variant as Public } from "./types.js"; export function run(): int32 { return 1; }',
     });
+    const program = assembly.program;
     assert.deepEqual([...api.aliasLayout(program)], [true, true, true]);
     assert.deepEqual(
         range(api.instanceCount(program)).map(i => api.instanceText(program, i)),
@@ -720,13 +739,15 @@ test("an alias exposes a layout without asking for a hook or consuming an instan
     const make = "function make(): Box<int32> { return new Box<int32>(); }";
     const forwarded = { "types.ts": box + alias, "entry.ts": 'export { A as Public } from "./types.js";' };
     for (const files of [forwarded, { "entry.ts": box + alias }]) {
-        const program = compile(files, ["entry.ts"], {}, {}, 0);
+        const assembly = compile(files, ["entry.ts"], {}, {}, { instances: 0 });
+        const program = assembly.program;
         assert.deepEqual(names(program), []);
         assert.equal(api.classCount(program), 1);
         assert.equal(api.copies(program, types(program).get("Box<int32>")), false);
         assert.equal(api.aliasCleanup(program), false);
     }
-    const hidden = compile({ "entry.ts": box + alias + make });
+    const hiddenAssembly = compile({ "entry.ts": box + alias + make });
+    const hidden = hiddenAssembly.program;
     assert.deepEqual(names(hidden), []);
     assert.equal(api.classCount(hidden), 1);
     assert.equal(api.aliasCleanup(hidden), false);
@@ -734,12 +755,13 @@ test("an alias exposes a layout without asking for a hook or consuming an instan
         [alias, "export " + make],
         ["export " + make, alias],
     ]) {
-        const program = compile({ "entry.ts": [box, ...declarations].join(" ") });
+        const assembly = compile({ "entry.ts": [box, ...declarations].join(" ") });
+        const program = assembly.program;
         assert.deepEqual(names(program), ["Box<int32>.constructor", "Box<int32>.end", "make"]);
         assert.equal(api.classCount(program), 1);
         assert.equal(api.aliasCleanup(program), true);
         const hook = range(api.instanceCount(program)).find(i => api.instanceText(program, i) === "Box<int32>.end");
-        assert.equal(api.reaches(api.reachOf(program, 0), hook), true);
+        assert.equal(api.reaches(api.reachOf(assembly, 0), hook), true);
     }
 });
 
@@ -750,7 +772,8 @@ test("an alias reaches the layout behind an interface result without creating bo
         "export type Numbers = Source<int32>;",
         "export type Also = Source<int32>;",
     ];
-    const program = compile({ "entry.ts": declarations.join(" ") }, ["entry.ts"], {}, {}, 0);
+    const assembly = compile({ "entry.ts": declarations.join(" ") }, ["entry.ts"], {}, {}, { instances: 0 });
+    const program = assembly.program;
     assert.deepEqual(names(program), []);
     assert.equal(api.interfaceCount(program), 1);
     assert.equal(api.classCount(program), 1);
@@ -767,7 +790,7 @@ test("public type codes and selected aliases are independent of the other entrie
         'export function tell(): string { return "ok"; }',
     ].join("\n");
     const names = text => {
-        const rows = api.publicResults(compile({ "entry.ts": text }));
+        const rows = api.publicResults(compile({ "entry.ts": text }).program);
         const output = {};
         for (let i = 0; i < rows.length; i += 3) {
             assert.match(rows[i + 2], /^[0-9a-f]{8}$/);
@@ -792,9 +815,9 @@ test("public type codes and selected aliases are independent of the other entrie
 test("a class private to a comparison form supplies no program site", () => {
     const files = { "p.t.ts": "export function f(): void {}" };
     const forms = { "p.ts": "class A { static readonly a: int32 = 2; } export function f(): void {}" };
-    const before = api.publicResults(compile(files, ["p.t.ts"]));
+    const before = api.publicResults(compile(files, ["p.t.ts"]).program);
     assert.equal(before[0], "f");
-    assert.deepEqual(api.publicResults(compile(files, ["p.t.ts"], forms)), before);
+    assert.deepEqual(api.publicResults(compile(files, ["p.t.ts"], forms).program), before);
 });
 
 test("comparing public field order cannot extend the codes of the class or its users", () => {
@@ -807,13 +830,13 @@ test("comparing public field order cannot extend the codes of the class or its u
         ].join("\n");
     const files = { "p.t.ts": source("private z: int32;", "this.z = 1;") };
     const forms = { "p.ts": source("", "") };
-    const before = api.publicResults(compile(files, ["p.t.ts"]));
+    const before = api.publicResults(compile(files, ["p.t.ts"]).program);
     assert.equal(before.length, 6);
-    assert.deepEqual(api.publicResults(compile(files, ["p.t.ts"], forms)), before);
+    assert.deepEqual(api.publicResults(compile(files, ["p.t.ts"], forms).program), before);
 });
 
 test("each generic instance owns its outer arrow and a distinct arrow inside it", () => {
-    const program = compile({
+    const assembly = compile({
         "entry.ts": `
 function observe<T>(v: T): void {}
 function nest<T>(v: T): void {
@@ -823,6 +846,7 @@ function nest<T>(v: T): void {
 export function run(): void { nest<int32>(1); nest<boolean>(true); }
 `,
     });
+    const program = assembly.program;
     const [count, ...rows] = api.nestedArrows(program);
     assert.equal(count, 4);
     assert.equal(rows.length, 16);
@@ -853,12 +877,63 @@ test("entry and first demand point to the exporting value in each root", () => {
         [alias, alias.lastIndexOf("acquire")],
         [star, star.indexOf("export")],
     ]) {
-        const program = compile({ "entry.ts": source, "lib.ts": direct });
-        assert.equal(api.selectedOrigin(program, 0), start);
+        const assembly = compile({ "entry.ts": source, "lib.ts": direct });
+        assert.equal(api.selectedOrigin(assembly, 0), start);
     }
     assert.equal(api.selectedOrigin(compile({ "entry.ts": direct }), 0), direct.indexOf("open"));
     const main = "\nexport function main(): void {}";
-    api.selectedOrigin(compile({ "entry.ts": main }, ["entry.ts"], {}, {}, 1000, true), 0);
+    api.selectedOrigin(compile({ "entry.ts": main }, ["entry.ts"], {}, {}, { instances: 1000, application: true }), 0);
 });
 
 traversalTests(() => api, compile);
+
+test("the async traversal request owns the frame deliveries and a separate pending point", () => {
+    const assembly = compile(
+        {
+            "entry.ts": `
+async function* items(): AsyncSequence<int32> { yield 1; }
+export async function run(): Task<int32> {
+    let sum: int32 = 0;
+    for await (const n of items()) sum += n;
+    return sum;
+}`,
+        },
+        ["entry.ts"],
+        {},
+        {},
+        { frame: true, executor: true },
+    );
+    assert.equal(api.selectedSuspension(assembly, true), true);
+});
+test("a literal yield keeps its verified offer home until the next request", () => {
+    const assembly = compile(
+        { "entry.ts": "export function* give(): Sequence<int32> { yield 1; }" },
+        ["entry.ts"],
+        {},
+        {},
+        { frame: true },
+    );
+    assert.equal(api.selectedSuspension(assembly, false), true);
+});
+test("a fault before a finalizer cannot propagate directly after storage projection", () => {
+    const assembly = compile({
+        "entry.ts": `
+export function run(n: int32): int32 {
+    try { return 4 / n; }
+    finally { if (n === 0) return 0; }
+}`,
+    });
+    assert.equal(api.protectedFailure(assembly), true);
+});
+test("a store in a finalizer keeps a separate installation for each pending transfer", () => {
+    const assembly = compile({
+        "entry.ts": `
+class Item { constructor() {} @drop close(this: mut<Item>): void {} }
+export function run(early: boolean): void {
+    let item = new Item();
+    try { if (early) return; }
+    finally { item = new Item(); }
+}`,
+    });
+    assert.ok(api.separateInstalls(assembly) >= 2);
+});

@@ -31,7 +31,14 @@ import {
 import { validDriverIds } from "../rows/driver.js";
 import { zeroBits } from "../../types/domains/value.js";
 import { contractConversion } from "../../types/relations/relations.js";
-import { matchesCallable, validClosure, validConstant, validDeclarations, validSignature } from "./references.js";
+import {
+    matchesCallable,
+    validClosure,
+    validConstant,
+    validDeclarations,
+    validOccurrences,
+    validSignature,
+} from "./references.js";
 import { validPlaces } from "./bounds.js";
 import { bodyOfTarget, type Call, ValueTarget, externalOfTarget, openTarget } from "../../core/operations/call.js";
 import { fits } from "../../base/order/range.js";
@@ -561,6 +568,9 @@ class ClosedConditions implements ConditionFacts, ClosedOperations {
         const direct = bodyOfTarget(target);
         let signature: CallSignature;
         if (external !== null) {
+            if (external.position >= program.externals()) {
+                return false;
+            }
             const target = program.external(external);
             if (this.code.reached(id) && target.rules.effects.mayFail && !this.code.fails(id)) {
                 return false;
@@ -569,8 +579,14 @@ class ClosedConditions implements ConditionFacts, ClosedOperations {
         } else if (direct === null) {
             return true;
         } else if (is<Id<InstanceKey>>(direct)) {
+            if (direct.position >= program.instances()) {
+                return false;
+            }
             signature = program.instance(direct).signature;
         } else {
+            if (direct.position >= program.closures()) {
+                return false;
+            }
             signature = program.closure(direct).signature;
         }
         if (is<ValueTarget>(target)) {
@@ -726,7 +742,7 @@ function validOwners(closed: ClosedConditions, signature: CallSignature, consumi
     if (error !== null && (!body.slot(error).scope.same(body.rootScope) || !errorHome(program, body, error))) {
         return false;
     }
-    if (!validateBody(code, closed) || !validPlaces(program, body)) {
+    if (!validateBody(code, closed) || !validPlaces(program, body) || !validOccurrences(program, body)) {
         return false;
     }
     const receiver = form.receiver;

@@ -17,6 +17,7 @@ export function shiftWidth(operation: NumericOperation): uint32 | null {
     design();
 }
 
+/** [lld] Refine arithmeticFault by the known divisor or count. Never classify the operator a second time. */
 export function arithmeticFails(operation: NumericOperation, right: NumericBits | null): boolean {
     design();
 }

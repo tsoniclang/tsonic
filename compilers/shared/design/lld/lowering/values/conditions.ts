@@ -17,9 +17,21 @@ import type { Frame } from "../frame/frame.js";
 /** [lld]
  * Consume the evaluated value before using a known truth value. Its effects
  * and decision point survive constant reasoning until a choice is folded.
+ * When evaluation gave a literal, keep its own constant identity for the
+ * decision. Materialize known truth only for a nonliteral result.
  */
 export function predicate(frame: mut<Frame>, rows: TypedRows, id: ExpressionId, value: Taken | null): Operand | null {
     design();
+}
+
+/** [lld] Use the evaluated operand together with the decision point on that child. */
+export class Tested implements ImplicitlyCopyable {
+    readonly test: Operand;
+    readonly decision: Point;
+
+    constructor(test: Operand, decision: Point) {
+        design();
+    }
 }
 
 /** [lld]
@@ -36,8 +48,7 @@ export class Fork implements ImplicitlyCopyable {
     readonly no: ExpressionId | null;
 
     constructor(
-        test: Operand,
-        decision: Point,
+        condition: Tested,
         slot: SlotId | null,
         yes: ExpressionId | null,
         no: ExpressionId | null,
@@ -54,8 +65,7 @@ export class Fork implements ImplicitlyCopyable {
         frame: mut<Frame>,
         row: TypedExpression,
         source: Choice | ShortCircuit,
-        test: Operand,
-        decision: Point,
+        condition: Tested,
         mode: PassingMode,
     ): Fork {
         design();

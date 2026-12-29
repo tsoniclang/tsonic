@@ -16,7 +16,7 @@ export type { Entry } from "../../rows/boundary.js";
 /** [lld] Expose demand origins for located selection diagnostics. */
 export type { Demand, Subject, Source } from "../../rows/demand.js";
 /** [lld] Expose the device entries selected in this run. */
-export type { SelectedKernels } from "../selection/demand.js";
+export type { DeviceCapture, DeviceEnvironment, DeviceSupplier, SelectedKernels } from "../selection/demand.js";
 
 /** [lld] One closed selection with a checked body index by number and domain. */
 export class Selection {
@@ -28,7 +28,11 @@ export class Selection {
         design();
     }
 
-    /** [lld] Use the BodyList number for Host and the selected kernel position for Device. Refuse an unreached pair. */
+    /** [lld]
+     * Use the selected host number, including a Forward.number for a
+     * specialized host helper, or the selected device position for Device.
+     * Refuse an unreached pair. Never fold bindings by source identity.
+     */
     body(number: uint32, domain: Domain): borrow<SelectedBody, this> {
         design();
     }
@@ -36,8 +40,9 @@ export class Selection {
 
 /** [lld]
  * Resolve entries against assembly.program and check publication before
- * returning success. Close Facts before lending them to publication. Publish
- * each reached host body and each selected device instance once. Separate
+ * returning success. Close Facts, then compute storage(program, facts) once.
+ * Lend the index to publishBody for the duration of selection only. Publish
+ * each reached host binding and each selected device instance once. Separate
  * instances sharing proof code preserve their own binding and supplier decisions. Allocate from assembly.stamps before
  * each build. A failure consumes its stamp, records the located issue and
  * withholds the entire selection. No loan of the assembly escapes.

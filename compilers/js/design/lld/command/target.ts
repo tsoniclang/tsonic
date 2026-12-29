@@ -1,7 +1,7 @@
 import { design } from "../design.js";
 import type { NativeSlots } from "@index";
 import type { InputBytes } from "@platform/input";
-import type { Program } from "@program/rows/program";
+import type { Assembly } from "@program/rows/program";
 import { Output } from "@command/output/output";
 import { Answer } from "@command/project/answer";
 import { Plan } from "@command/project/plan";
@@ -45,7 +45,8 @@ export class JavaScript implements Target {
         design();
     }
 
-    emit(this: mut<JavaScript>, program: Program, plan: Plan, output: mut<Output>): void {
+    /** [lld] Prepare against the supplied assembly. Use the same checked selection for linking, declarations and emission. */
+    emit(this: mut<JavaScript>, assembly: mut<Assembly>, plan: Plan, output: mut<Output>): void {
         design();
     }
 

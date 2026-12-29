@@ -1,11 +1,15 @@
 import type { NumericDomain } from "../../names/declarations/standard.js";
 import type { NumericBits } from "../../platform/bits.js";
 import type { uint32 } from "../../platform/core.js";
-import { opDivide, opRemainder, shift } from "../../syntax/tokens/operators.js";
 import { Calculation } from "../domains/arithmetic.js";
 import { floating } from "../domains/domains.js";
 import { signedInteger, widthOf } from "../domains/numbers.js";
-import type { NumericConversion, NumericOperation } from "../domains/operators.js";
+import {
+    arithmeticFault,
+    faultShiftRange,
+    type NumericConversion,
+    type NumericOperation,
+} from "../domains/operators.js";
 
 // Whether an operation on numbers can fail. An operand that is not known is null, and can be any number of its domain.
 
@@ -30,19 +34,20 @@ export function isMinimum(domain: NumericDomain, bits: NumericBits): boolean {
 }
 
 export function shiftWidth(operation: NumericOperation): uint32 | null {
-    return shift(operation.operator) ? widthOf(operation.domain) : null;
+    const fault = arithmeticFault(operation.operator, operation.domain);
+    return fault !== null && fault.label === faultShiftRange.label ? widthOf(operation.domain) : null;
 }
 
 // Only the divisor or shift count can make an integer operation fail.
 export function arithmeticFails(operation: NumericOperation, right: NumericBits | null): boolean {
-    if (floating(operation.domain)) {
+    const fault = arithmeticFault(operation.operator, operation.domain);
+    if (fault === null) {
         return false;
     }
-    const operator = operation.operator;
-    if (shift(operator)) {
-        return right === null || right.word3 >= widthOf(operation.domain);
+    if (right === null) {
+        return true;
     }
-    return (operator.same(opDivide) || operator.same(opRemainder)) && (right === null || zero(right));
+    return fault.label === faultShiftRange.label ? right.word3 >= widthOf(operation.domain) : zero(right);
 }
 
 export function conversionFails(conversion: NumericConversion, operand: NumericBits | null): boolean {

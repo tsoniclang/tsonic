@@ -7,16 +7,16 @@ import type { Build } from "../../core/operations/build.js";
 import { Call, type Target, ValueTarget } from "../../core/operations/call.js";
 import { CallableConstant } from "../../core/storage/constant.js";
 import { Advance, Await, Choose, Scope } from "../../core/operations/control.js";
-import { nesting, ordered, Site } from "../reads/nesting.js";
+import { PointUses } from "../../core/bodies/uses.js";
 import { Inputs, resultOf, partSlots } from "../../core/bodies/inputs.js";
 import type { ExternalKey, InstanceKey } from "../../core/storage/key.js";
 import type { Operation, OperationRow } from "../../core/operations/operation.js";
 import { type Parts, partsOf } from "../../core/operations/parts.js";
 import { type Place, type PlaceId, type Taken, TargetStep } from "../../core/storage/place.js";
-import { type Action, RunEnd } from "../../core/bodies/release.js";
+import { type Action, type Frame, RunEnd } from "../../core/bodies/release.js";
 import { CaptureSlot, InputSlot, type Slot, type SlotId } from "../../core/storage/slot.js";
 import { Borrow, Copy, Move, Write } from "../../core/operations/transfer.js";
-import { type Subject, type Use, usePut, type Verified } from "../../core/bodies/verified.js";
+import { type Subject, usePut, type Verified } from "../../core/bodies/verified.js";
 import { type borrow, Error, is, move, type mut, type owned, type uint32 } from "../../platform/core.js";
 import type { ResultBinding } from "../../types/rows/origins.js";
 import type { TypeId } from "../../types/rows/type-rows.js";
@@ -311,37 +311,34 @@ export class LoanSources {
         let uses = new Graph(rows.slots.count());
         let slots = new LoanSlots(program, contents, rows, loans);
         slots.given();
-        const placement = nesting(code, ordered);
+        const points = new PointUses(code);
+        if (!points.valid) {
+            throw new Error("Missing checked loan operand");
+        }
         for (let id = code.nextReached(0); id !== null; id = code.nextReached(id.position + 1)) {
             const operation = code.body.row(id).operation;
             slots.read(operation);
             const run = code.uses(id);
             for (let i: uint32 = 0; i < run.count; i += 1) {
-                const use = code.use(code.at(run, i));
-                const slot = subjectSlot(code, use.subject);
-                if (slot !== null && (!use.action.same(usePut) || is<Write>(operation))) {
-                    uses.connect(slot.position, id.position);
-                }
-                supportingUses(uses, code, use, id.position);
-                const at = placement.at(new Site(id, use.order));
-                const original = at === null ? null : at.original;
-                if (original === null) {
-                    continue;
-                }
-                const root = code.body.place(original.place).root;
-                if (is<Id<Slot>>(root)) {
-                    uses.connect(root.position, id.position);
-                }
-                for (let j: uint32 = 0; j < original.via.count; j += 1) {
-                    const through = placement.via(original.via, j);
-                    const result = resultOf(code.body.row(through).operation);
-                    if (result !== null) {
-                        uses.connect(result.position, id.position);
+                const key = code.at(run, i);
+                const use = code.use(key);
+                const subject = subjectSlot(code, use.subject);
+                const written = use.action.same(usePut) && !is<Write>(operation);
+                // The support includes the direct subject. A fresh output
+                // defines it, but can still read selectors and backing slots.
+                const support = points.supporting(key);
+                for (let j: uint32 = 0; j < support.count(); j += 1) {
+                    const slot = support.at(j);
+                    if (!written || subject === null || !slot.same(subject)) {
+                        uses.connect(slot.position, id.position);
                     }
                 }
             }
         }
-        this.released = releasedSlots(code);
+        for (let i: uint32 = 0; i < code.frameRowCount(); i += 1) {
+            resumedUses(uses, code, code.frameRow(new Id<Frame>(i)));
+        }
+        this.released = releasedSlots(code, points);
         this.uses = move(uses);
         this.loans = move(loans);
     }
@@ -470,12 +467,31 @@ function subjectSlot(code: Verified, id: Subject): SlotId | null {
     return is<Id<Slot>>(root) ? root : null;
 }
 
-function supportingUses(graph: mut<Graph>, code: Verified, use: Use, position: uint32): void {
-    for (let i: uint32 = 0; i < use.support.count; i += 1) {
-        const support = code.support(code.at(use.support, i));
-        const slot = subjectSlot(code, support.backing);
+function resumedUses(graph: mut<Graph>, code: Verified, frame: Frame): void {
+    const position = frame.point.position;
+    const ready = frame.ready;
+    if (ready !== null) {
+        graph.connect(ready.position, position);
+    }
+    const outstanding = frame.outstanding;
+    if (outstanding !== null) {
+        graph.connect(outstanding.position, position);
+    }
+    for (let i: uint32 = 0; i < frame.live.count; i += 1) {
+        const item = code.livePlace(code.at(frame.live, i));
+        const slot = subjectSlot(code, item.place);
         if (slot !== null) {
             graph.connect(slot.position, position);
+        }
+        for (let j: uint32 = 0; j < item.indices.count; j += 1) {
+            graph.connect(code.at(item.indices, j).position, position);
+        }
+        for (let j: uint32 = 0; j < item.supports.count; j += 1) {
+            const support = code.support(code.at(item.supports, j));
+            const backing = subjectSlot(code, support.backing);
+            if (backing !== null) {
+                graph.connect(backing.position, position);
+            }
         }
     }
 }
@@ -493,7 +509,7 @@ function lastInside(rows: BodyRows, outline: Outline, scope: uint32, operation: 
     return operation.position + 1;
 }
 
-function releasedSlots(code: Verified): Uint32Vector {
+function releasedSlots(code: Verified, points: PointUses): Uint32Vector {
     let result = zeros(code.body.slotCount());
     for (let i: uint32 = 0; i < code.actionCount(); i += 1) {
         const id = new Id<Action>(i);
@@ -503,17 +519,9 @@ function releasedSlots(code: Verified): Uint32Vector {
         }
         const run = code.uses(id);
         for (let j: uint32 = 0; j < run.count; j += 1) {
-            const use = code.use(code.at(run, j));
-            const root = subjectSlot(code, use.subject);
-            if (root !== null) {
-                result.replace(root.position, 1);
-            }
-            for (let k: uint32 = 0; k < use.support.count; k += 1) {
-                const support = code.support(code.at(use.support, k));
-                const backing = subjectSlot(code, support.backing);
-                if (backing !== null) {
-                    result.replace(backing.position, 1);
-                }
+            const support = points.supporting(code.at(run, j));
+            for (let k: uint32 = 0; k < support.count(); k += 1) {
+                result.replace(support.at(k).position, 1);
             }
         }
     }

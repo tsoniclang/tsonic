@@ -1,5 +1,5 @@
 import { Complete as Completed } from "../../core/operations/build.js";
-import { invocation, type Invoked } from "../frame/invocation.js";
+import { invocation, type Invoked, unary as invokeUnary } from "../frame/invocation.js";
 import { Handoff as HandoffPhase, Acquire, Complete, Convert, Observe } from "../../core/bodies/structure.js";
 import { Child, OpenQuotation, OpenScalar, type Pause } from "../../core/bodies/links.js";
 import {
@@ -24,7 +24,7 @@ import { pause } from "../frame/occurrences.js";
 import type { Target } from "../../core/operations/call.js";
 import { Arena } from "../../base/identity/arena.js";
 import { Background } from "../../core/operations/control.js";
-import { Origin, roleWritten } from "../../core/storage/origin.js";
+import { Origin, roleTransfer, roleWritten } from "../../core/storage/origin.js";
 import type { Slot, SlotId } from "../../core/storage/slot.js";
 import { EvaluationTarget } from "../../core/operations/call.js";
 import {
@@ -52,13 +52,7 @@ import {
     kindVoid,
     kindSlice,
 } from "../../types/domains/domains.js";
-import {
-    mutablePassing,
-    ownedPassing,
-    readPassing,
-    type PassingMode,
-    type TypeId,
-} from "../../types/rows/type-rows.js";
+import { ownedPassing, readPassing, type PassingMode, type TypeId } from "../../types/rows/type-rows.js";
 import { OpenNumber } from "../../types/builtins/open-numbers.js";
 import { compareIdentity, PlainSubject } from "../../types/domains/operators.js";
 import { Scalar, truth } from "../../types/domains/value.js";
@@ -124,6 +118,7 @@ import { converts, test, tested, widen } from "../places/unions.js";
 import { constant, resultOfExpression, stored } from "../values/values.js";
 import {
     Arm,
+    CloneInput,
     Computed,
     ConvertInput,
     CopiedInput,
@@ -375,6 +370,14 @@ class Expressions {
             this.put(deliver(frame, row.node, result, visit.mode));
             end(frame, visit, new Construct<Child>(binding, createList<ConstructionPart<Child>>(), complete));
             return;
+        }
+        if (is<Transfer>(op) && !op.moving) {
+            const target = frame.targets.copy(row.type);
+            if (target !== null) {
+                this.push(new CloneInput(visit, target));
+                this.push(Visit.value(op.operand, readPassing));
+                return;
+            }
         }
         if (is<Read | Building | Element | Projection | View | Present | Transfer>(op)) {
             const leaf = is<Transfer>(op) ? op.operand : visit.id;
@@ -667,13 +670,13 @@ class Expressions {
         if (selection === null) {
             this.push(Visit.value(id, mode));
         } else {
-            const child = rows.expressions.at(id);
-            if (!is<Present>(child.meaning)) {
-                open(frame, child);
+            const project = selection.project;
+            const transfer = project.transfer;
+            const result = selection.suffix === null ? id : transfer === null ? project.visit.id : transfer.operand;
+            if (!is<Present>(rows.expressions.at(id).meaning)) {
+                open(frame, rows.expressions.at(result));
             }
-            this.push(
-                new Project(Visit.value(id, mode), new Segment(id, selection.suffix), selection.project.transfer),
-            );
+            this.push(new Project(Visit.value(result, mode), new Segment(id, selection.suffix), transfer));
         }
     }
 
@@ -775,6 +778,17 @@ class Expressions {
             return;
         } else if (is<Comparison | Calculation>(op) || (is<OpenCalculation>(op) && op.right !== null)) {
             const right = popRow(this.values);
+            if (is<Comparison>(op) && frame.retained(op.left) !== null) {
+                if (is<Id<Constant>>(right)) {
+                    frame.label(right);
+                } else {
+                    const fixed = rows.known.constant(rows.expressions, op.right);
+                    if (fixed !== null) {
+                        const value = constant(frame, rows.expressions.at(op.right).type, fixed);
+                        frame.label(value);
+                    }
+                }
+            }
             value = binary(frame, row, popRow(this.values), right);
         } else {
             value = unary(frame, row, popRow(this.values));
@@ -870,13 +884,19 @@ class Expressions {
         this.drain(frame, rows);
     }
 
-    destination(this: mut<Expressions>, frame: mut<Frame>, rows: TypedRows, id: ExpressionId): Taken | null {
+    destination(
+        this: mut<Expressions>,
+        frame: mut<Frame>,
+        rows: TypedRows,
+        id: ExpressionId,
+        mode: PassingMode,
+    ): Taken | null {
         open(frame, rows.expressions.at(id));
         this.prepare(frame, rows, new Segment(id, null), true);
         const result = this.drain(frame, rows);
         if (!frame.stopped()) {
             const kind = pathKind(frame, rows, id);
-            frame.occurrences.endExpression(frame.builder, move(kind), mutablePassing, null);
+            frame.occurrences.endExpression(frame.builder, move(kind), mode, null);
         }
         return result;
     }
@@ -938,6 +958,13 @@ class Expressions {
             } else if (is<CopiedInput>(task)) {
                 const input = popRow(this.values);
                 this.put(task.finish(frame, rows, input));
+            } else if (is<CloneInput>(task)) {
+                const row = rows.expressions.at(task.visit.id);
+                const value = popRow(this.values);
+                const input = is<Id<Constant>>(value) ? stored(frame, row.node, row.type, value, readPassing) : value;
+                const result = input === null ? null : frame.temporary(row.type);
+                const call = invokeUnary(frame, new Origin(row.node, roleTransfer), task.target, result, input);
+                this.called(frame, row, task.visit, call, 1, false);
             } else if (is<JobInput>(task)) {
                 const input = popRow(this.values);
                 this.put(task.finish(frame, rows, input));
@@ -954,7 +981,8 @@ class Expressions {
                 this.put(value);
                 const leaf = project.path.leaf;
                 if (!is<Present>(rows.expressions.at(leaf).meaning)) {
-                    const kind = pathKind(frame, rows, leaf);
+                    const outer = project.path.next === null ? leaf : project.visit.id;
+                    const kind = pathKind(frame, rows, outer);
                     end(frame, project.visit, move(kind));
                 }
             } else {
@@ -971,9 +999,9 @@ class Expressions {
     }
 }
 
-export function destinationRoot(frame: mut<Frame>, rows: TypedRows, id: ExpressionId): Taken | null {
+export function destinationRoot(frame: mut<Frame>, rows: TypedRows, id: ExpressionId, mode: PassingMode): Taken | null {
     let work = new Expressions();
-    return work.destination(frame, rows, id);
+    return work.destination(frame, rows, id, mode);
 }
 
 // The read still observes initialization and loan conflicts. It creates no second owner.

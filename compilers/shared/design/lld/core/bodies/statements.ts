@@ -148,6 +148,17 @@ export class Store<U> {
     }
 }
 
+/** [lld] Keep computation, replacement and installation distinct on a compound assignment. */
+export class UpdatePoints implements ImplicitlyCopyable {
+    readonly compute: Point;
+    readonly replace: Point;
+    readonly install: Point;
+
+    constructor(compute: Point, replace: Point, install: Point) {
+        design();
+    }
+}
+
 /** [lld] Read a selected numeric place once before evaluating the right side. */
 export class Update<U> {
     /** [lld] Stable destination for the read and write. */
@@ -165,15 +176,18 @@ export class Update<U> {
     /** [lld] Write of the computed value. */
     readonly install: Point;
 
-    constructor(
-        place: owned<U>,
-        old: Point,
-        right: owned<U>,
-        operation: NumericOperation,
-        compute: Point,
-        replace: Point,
-        install: Point,
-    ) {
+    constructor(place: owned<U>, old: Point, right: owned<U>, operation: NumericOperation, points: UpdatePoints) {
+        design();
+    }
+}
+
+/** [lld] Keep both rights from one split in the same checked access mode. */
+export class SplitBindings implements ImplicitlyCopyable {
+    readonly left: BindingRef;
+    readonly right: BindingRef;
+    readonly mode: PassingMode;
+
+    constructor(left: BindingRef, right: BindingRef, mode: PassingMode) {
         design();
     }
 }
@@ -195,15 +209,7 @@ export class Split<U> {
     /** [lld] Point where the split rights cease. */
     readonly end: Point;
 
-    constructor(
-        source: owned<U>,
-        at: owned<U>,
-        left: BindingRef,
-        right: BindingRef,
-        mode: PassingMode,
-        begin: Point,
-        end: Point,
-    ) {
+    constructor(source: owned<U>, at: owned<U>, bindings: SplitBindings, begin: Point, end: Point) {
         design();
     }
 }
@@ -264,6 +270,17 @@ export class Choose<U> {
     }
 }
 
+/** [lld] The iteration body and its exact continue and break destinations. */
+export class LoopControl implements ImplicitlyCopyable {
+    readonly body: StatementRef;
+    readonly onContinue: Point;
+    readonly onBreak: Point;
+
+    constructor(body: StatementRef, onContinue: Point, onBreak: Point) {
+        design();
+    }
+}
+
 /** [lld] Represent pre-test, post-test and counted loops. */
 export class Loop<U> {
     /** [lld] One-time initializer if supplied. */
@@ -285,10 +302,8 @@ export class Loop<U> {
         initial: StatementRef | null,
         test: owned<U | null>,
         testAfterBody: boolean,
-        body: StatementRef,
+        control: LoopControl,
         step: StatementRef | null,
-        onContinue: Point,
-        onBreak: Point,
     ) {
         design();
     }
@@ -323,6 +338,19 @@ export class Producer implements ImplicitlyCopyable {}
 /** [lld] Governs item acquisition independently of the native loop spelling. */
 export type Protocol<U> = Elements | Scalars | Cursor<U> | Producer;
 
+/** [lld] Request and possible suspension, the item home, exhaustion and early close for one traversal. */
+export class TraversalBounds<U, W> {
+    readonly request: Point;
+    waiting: origins<W | null, waiting>;
+    readonly item: BindingRef;
+    readonly exhausted: Point;
+    close: origins<U | null, close>;
+
+    constructor(request: Point, waiting: owned<W | null>, item: BindingRef, exhausted: Point, close: owned<U | null>) {
+        design();
+    }
+}
+
 /** [lld] Bind each delivery once and preserve the exit paths. */
 export class Traversal<U, W, D> {
     /** [lld] Iterable evaluated once. */
@@ -332,7 +360,7 @@ export class Traversal<U, W, D> {
     /** [lld] Start of an item request. */
     readonly request: Point;
     /** [lld] Frame evidence for a suspending request only. */
-    readonly waiting: origins<W | null, waiting>;
+    readonly waiting: origins<W | null, bounds>;
     /** [lld] Item storage initialized on successful delivery. */
     readonly item: BindingRef;
     /** [lld] Private acquisition point, replaced by the selected item delivery at that point. */
@@ -346,20 +374,14 @@ export class Traversal<U, W, D> {
     /** [lld] Exit for a normally exhausted source. */
     readonly exhausted: Point;
     /** [lld] Selected closing use when required. */
-    readonly close: origins<U | null, close>;
+    readonly close: origins<U | null, bounds>;
 
     constructor(
         source: owned<U>,
         protocol: owned<Protocol<U>>,
-        request: Point,
-        waiting: owned<W | null>,
-        item: BindingRef,
+        bounds: owned<TraversalBounds<U, W>>,
         deliver: owned<D>,
-        body: StatementRef,
-        onContinue: Point,
-        onBreak: Point,
-        exhausted: Point,
-        close: owned<U | null>,
+        control: LoopControl,
     ) {
         design();
     }

@@ -7,6 +7,7 @@ import { design } from "../../../design.js";
 import type { BodyStamp, Point, StatementRef } from "../../../core/bodies/structure.js";
 import type { Verified } from "../../../core/bodies/verified.js";
 
+/** [lld] Index each certified spread installation by its occurrence and matching store. */
 export class Growth {
     /** [lld]
      * Follow each write's verified prefix sources, including both arms of nested

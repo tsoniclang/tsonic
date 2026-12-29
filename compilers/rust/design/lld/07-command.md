@@ -17,6 +17,11 @@ Include every installation path and resolved package folder in the ordered set.
 
 `command` is the only folder that knows both `src` and `libraries`.
 
+The command implements `emit(this: mut<Rust>, assembly: mut<Assembly>, plan: Plan, output: mut<Output>): void`.
+Pass the accepted assembly to shared selection once. Borrow its program after
+selection and use the returned bodies for the entire output. The target never
+allocates a stamp source.
+
 ## 2. Settings
 
 The key is `rust`. An application with the default settings has
@@ -36,7 +41,7 @@ Read requested exports in settings order. Resolve them only after publication.
     { "targets": { "rust": { "exports": { "src/greet.ts": ["greet", "leave"] } } } }
 
 Each key of `exports` is the path of the common file relative to the package.
-Pass the published Program and ordered choices to the writer interface `select` once. The command and API use ByName for a root and a name. Numbered API requests use ById. Keep erroneous requests too. For RUST_EXPORT use the first shared issue with its zero-based position. ApplicationChoices and NoLibraryEntry have no position. InvalidId, InvalidRoot, Missing, Ambiguous and Repeated identify the choice. Libraries use `[lib]` with `lib.rs`.
+Pass the ordered choices with the assembly. The command and API use ByName for a root and a name. Numbered API requests use ById. Keep erroneous requests too. For RUST_EXPORT use the first shared issue with its zero-based position. ApplicationChoices and NoLibraryEntry have no position. InvalidId, InvalidRoot, Missing, Ambiguous and Repeated identify the choice. Libraries use `[lib]` with `lib.rs`.
 Shared part 21 exposes a source library without a main or exports as
 `Question.library`. Its `check` visits all applicable modules and skips
 emission, including native link inspection. Its `build` is a usage error.

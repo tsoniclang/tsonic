@@ -52,3 +52,18 @@ export function invocation(
 ): Invoked {
     design();
 }
+
+/** [lld]
+ * Invoke a selected one-input routine on the already evaluated argument.
+ * Give the call the same handoff and invocation as a written call. Keep
+ * its occurrence when a nonreturning argument prevents the operation.
+ */
+export function unary(
+    frame: mut<Frame>,
+    origin: Origin,
+    target: Target,
+    result: SlotId | null,
+    input: Taken | null,
+): Invoked {
+    design();
+}

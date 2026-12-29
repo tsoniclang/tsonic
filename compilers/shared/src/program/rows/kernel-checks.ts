@@ -1,6 +1,7 @@
 import { Uint32Vector } from "../../base/identity/uint32-vector.js";
 import { PairIndex } from "../../base/identity/pair-index.js";
 import type { OperationId } from "../../core/operations/operation.js";
+import type { ConstantId } from "../../core/storage/constant.js";
 import type { Origin } from "../../core/storage/origin.js";
 import { type ImplicitlyCopyable, type mut, type uint32 } from "../../platform/core.js";
 import { appendRow, createList, type List, rowAt, rowCount } from "../../platform/list.js";
@@ -18,22 +19,22 @@ export class FeatureTest implements ImplicitlyCopyable {
 // Only calls with literal operands and choices decided by the device need a row.
 export class KernelChecks {
     private byOperation: PairIndex;
-    private literals: List<string>;
+    private literals: List<ConstantId>;
     private choices: List<FeatureTest>;
 
     constructor() {
         this.byOperation = new PairIndex();
-        this.literals = createList<string>();
+        this.literals = createList<ConstantId>();
         this.choices = createList<FeatureTest>();
     }
 
-    noteLiteral(this: mut<KernelChecks>, operation: OperationId, value: string): void {
+    noteLiteral(this: mut<KernelChecks>, operation: OperationId, value: ConstantId): void {
         if (this.byOperation.insert(operation.position, 0, rowCount(this.literals)) === null) {
             appendRow(this.literals, value);
         }
     }
 
-    literal(operation: OperationId): string | null {
+    literal(operation: OperationId): ConstantId | null {
         const index = this.byOperation.lookup(operation.position, 0);
         return index === null ? null : rowAt(this.literals, index);
     }
