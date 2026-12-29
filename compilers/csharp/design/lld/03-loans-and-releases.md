@@ -478,6 +478,11 @@ evaluating the removing operation once.
 
 ## 9. Deep structures
 
+Use the same physical end when choosing closure storage and emitting its
+release. A captured binding with no end needs no pending action. Free a raw
+block directly after its live elements have been removed. Its element type
+may be recursive, but freeing the empty storage never visits an element.
+
 For recursive release groups use an iterative stack of managed frames.
 Each frame has its typed receiver or transferred value and next step.
 Dispatch the frame through a managed method closed over the action.

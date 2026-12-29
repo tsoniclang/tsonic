@@ -400,6 +400,11 @@ Place methods by their definition module, including specializations.
 For multiple parts derive source names from the package instance and module name digest (module id for in-memory emission without a digest).
 M0.cs holds shared declarations or the entire single-part program. Split again before the next complete member group would exceed 8,192
 lines including the file wrapper. Keep a larger single group intact.
+For a dense constant backed by a CLR array, pass one typed array initializer
+to `ListBlock.Adopt`. Keep the checked element order. No chained calls,
+intermediate block or second copy. Inline and sparse constants keep their
+own extent and initial writes.
+
 Number continuations per module. Initialize constants from known values and runtime storage before user code, independently of C# static constructor order.
 
 Use the auto-generated header. Only the compiler's Command.csproj disables EnableTrimAnalyzer, EnableAotAnalyzer and EnableSingleFileAnalyzer. These Roslyn passes duplicate expensive analysis
