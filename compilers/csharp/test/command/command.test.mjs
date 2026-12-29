@@ -66,7 +66,7 @@ test("new, check, build, source finding and refusal preserve the last good outpu
 test("assembly imports require restored assets and resolve through one namespace", () => {
     const cwd = temporaryDirectory("csharp metadata ");
     invoke(cwd, "new", 0);
-    application(cwd);
+    application(cwd, { restore: false });
     writeFileSync(
         join(cwd, "src/main.ts"),
         `import { File, Directory } from "System.IO";
@@ -118,7 +118,6 @@ test("the selected CLR attribute overload and inline request have no runtime cal
     const cwd = temporaryDirectory("csharp attr ");
     invoke(cwd, "new", 0);
     application(cwd);
-    execFileSync("dotnet", ["restore", "Example.csproj"], { cwd });
     writeFileSync(
         join(cwd, "src/main.ts"),
         `import { attr, inline } from "lang:attributes";
@@ -281,7 +280,7 @@ export function omitted(): boolean { return false; }
 test("a native provider is linked by the restored project path and reports stable content ids", () => {
     const cwd = temporaryDirectory("csharp provider ");
     invoke(cwd, "new", 0);
-    application(cwd);
+    application(cwd, { restore: false });
     const lib = join(cwd, "node_modules/provider");
     mkdirSync(join(lib, "src"), { recursive: true });
     writeFileSync(join(cwd, "package.json"), JSON.stringify({ dependencies: { provider: "1.0.0" } }));
@@ -403,7 +402,6 @@ export function main(): void {
 }
 `,
     );
-    execFileSync("dotnet", ["restore", "Example.csproj"], { cwd });
     invoke(cwd, "build", 0);
     const code = moduleSource(cwd);
     assert.match(code, /global::@System\.@Array\.@Empty<int>\(\)/);
@@ -430,7 +428,6 @@ export function main(): void {
 }
 `,
     );
-    execFileSync("dotnet", ["restore", "Example.csproj"], { cwd });
     invoke(cwd, "build", 0);
     execFileSync("dotnet", ["run", "--project", "Example.csproj"], { cwd });
 });
@@ -440,7 +437,6 @@ function arithmetic(source, status = 0) {
     invoke(cwd, "new", 0);
     application(cwd);
     writeFileSync(join(cwd, "src/main.ts"), source);
-    execFileSync("dotnet", ["restore", "Example.csproj"], { cwd });
     const report = invoke(cwd, "build", status);
     if (status !== 0) {
         return report;
@@ -523,7 +519,6 @@ test("field-only metadata on a large value uses its native field cell", () => {
     const cwd = temporaryDirectory("csharp native field ");
     invoke(cwd, "new", 0);
     application(cwd);
-    execFileSync("dotnet", ["restore", "Example.csproj"], { cwd });
     const names = Array.from({ length: 257 }, (_, i) => "n" + i);
     writeFileSync(
         join(cwd, "src/main.ts"),
@@ -576,7 +571,6 @@ test("requests without a distinct CLR destination fail at the marker", () => {
     const cwd = temporaryDirectory("csharp marker destination ");
     invoke(cwd, "new", 0);
     application(cwd);
-    execFileSync("dotnet", ["restore", "Example.csproj"], { cwd });
     const file = join(cwd, "src/main.ts");
     for (const [marker, body] of [
         [

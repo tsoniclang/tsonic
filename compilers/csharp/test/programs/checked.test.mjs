@@ -15,7 +15,6 @@ function trace({ source, trace, code, error }) {
         ["globals-native", process.env.TSONIC_GLOBALS_NATIVE ?? resolve("../../libs/modules/js/native")],
     ]);
     const options = { cwd, timeout: 90000, encoding: "utf8" };
-    execFileSync("dotnet", ["restore", "Example.csproj", "--disable-parallel"], options);
     execFileSync(process.execPath, [resolve(process.env.TSONIC_CSHARP_COMMAND), "build"], options);
     execFileSync(
         "dotnet",

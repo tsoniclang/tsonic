@@ -61,7 +61,7 @@ export declare class Point implements Copy {
 test("same module and member names in two provider packages stay distinct", () => {
     const cwd = temporaryDirectory("two providers ");
     invoke(cwd, "new", 0);
-    application(cwd);
+    application(cwd, { restore: false });
     const project = join(cwd, "Example.csproj");
     const dependencies = {};
     const references = [];
@@ -349,10 +349,10 @@ export async function main(): Task<void> {
     execFileSync("dotnet", ["run", "--project", "Example.csproj", "-c", "Release"], { cwd, timeout: 90000 });
 });
 
-test("evaluated framework and pack identity without imports or restore", () => {
+test("the installed driver needs a restored graph even when main has no imports", () => {
     const cwd = temporaryDirectory("evaluated property ");
     invoke(cwd, "new", 0);
-    application(cwd);
+    application(cwd, { restore: false });
     writeFileSync(join(cwd, "src/main.ts"), "export function main(): void {}");
     const path = join(cwd, "Example.csproj");
     const project = readFileSync(path, "utf8");
@@ -369,6 +369,11 @@ test("evaluated framework and pack identity without imports or restore", () => {
         assert.match(failure, /net8\.0/);
     }
     target("net11.0");
+    for (const action of ["check", "build"]) {
+        assert.match(invoke(cwd, action, 1), /CSHARP_PROJECT.*project\.assets\.json.*dotnet restore/);
+        assert.ok(!existsSync(join(cwd, "obj/project.assets.json")));
+    }
+    execFileSync("dotnet", ["restore", "Example.csproj", "--disable-build-servers"], { cwd, timeout: 60000 });
     invoke(cwd, "check", 0);
     invoke(cwd, "build", 0);
     const manifest = JSON.parse(readFileSync(join(cwd, "out/csharp/manifest.json")));

@@ -160,6 +160,8 @@ a caller to accommodate generated storage or a library dependency.
    even on an empty question. No emit or restore. Both describe and emit
    use the same setup remedies. A missing provider project reference is
    CSHARP_PROJECT with both the reference and restore commands.
+   The installed driver imports CLR types, even when the user's source
+   has no imports. Require its restored graph in both commands.
    For assembly imports `describe` reads the pack and assets and answers platform
    names from installed metadata. No compilation. A missing prerequisite for
    the whole question uses `answer.refuse`, including with no requested names.

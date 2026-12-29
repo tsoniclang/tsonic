@@ -5,7 +5,6 @@ import { build, moduleSource, project } from "../support/project.mjs";
 
 test("fixed enum members, scalar widths and written parameter markers", () => {
     const cwd = project({ main: "src/main.ts", targets: ["csharp"], autoImport: ["lang:defaults", "lang:attributes"] });
-    execFileSync("dotnet", ["restore", "--disable-build-servers"], { cwd, timeout: 60000 });
     build(
         cwd,
         String.raw`import { attr } from "lang:attributes";

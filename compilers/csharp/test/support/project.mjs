@@ -1,14 +1,20 @@
 import assert from "node:assert/strict";
-import { spawnSync } from "node:child_process";
+import { execFileSync, spawnSync } from "node:child_process";
 import { installExecutor } from "./executor.mjs";
 import { inspectOutput } from "../architecture/managed.mjs";
 import { copyFileSync, cpSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { temporaryDirectory } from "./temporary.mjs";
 import { join, resolve } from "node:path";
 
-export function application(cwd) {
+export function application(cwd, { restore = true } = {}) {
     installExecutor(cwd);
     sdkProject(cwd);
+    if (restore) {
+        execFileSync("dotnet", ["restore", "Example.csproj", "--disable-build-servers", "-m:1"], {
+            cwd,
+            timeout: 60000,
+        });
+    }
 }
 
 export function sdkProject(cwd) {
@@ -80,9 +86,9 @@ export function installProviders(folder, providers) {
     writeFileSync(join(folder, "tsonic.json"), JSON.stringify({ main: "src/main.ts", targets: ["csharp"] }));
 }
 
-export function project(settings) {
+export function project(settings, options) {
     const cwd = temporaryDirectory("csharp metadata ");
-    application(cwd);
+    application(cwd, options);
     mkdirSync(join(cwd, "src"));
     writeFileSync(join(cwd, "tsonic.json"), JSON.stringify(settings));
     return cwd;

@@ -85,7 +85,7 @@ for (const group of Object.keys(groups)) {
         }
         writeFileSync(join(cwd, "src/main.ts"), lines.join("\n") + "\n");
         writeFileSync(join(cwd, "tsonic.json"), JSON.stringify({ main: "src/main.ts", targets: ["csharp"] }));
-        application(cwd);
+        application(cwd, { restore: false });
         const project = join(cwd, "Example.csproj");
         writeFileSync(
             project,
