@@ -134,8 +134,9 @@ Check this list against the checkout in both directions. [Part 8](08-tests.md#1-
         options.ts
         packed.ts
         properties.ts
-        public-names.ts
-        public-ownership.ts
+        public/
+          names.ts
+          ownership.ts
         publication.ts
         raw.ts
         runtime/
