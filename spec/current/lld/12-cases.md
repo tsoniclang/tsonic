@@ -224,17 +224,24 @@ The choices of constants cover both arms of a conditional, a missing value, a sw
 
 Each set sends its prepared programs to `runBatch` in the same runner as the corpus. The runner matches pending names against actual refusals of the target and delivers each call's answer once. Checking and selection of generated sources precede this step. The comparison uses the model or the other members of the group. A missing member cannot make its siblings appear equal.
 
-The generated release trees and chains call record at each end and fold
-notes in order after cleanup. A stored object carries no loan for tracing.
-Only the four forms read counters during evaluation to choose a branch,
-assign an identifier or check live objects.
+The generated release trees, chains and four forms call record at each
+end. An object keeps only its number for tracing. In the four forms,
+record a birth as the negative number, an end as twice the number plus
+one and an ordinary note as twice its value. Fold notes and ends in order
+by multiplying by 31, adding the value and taking the remainder modulo
+1000003. A flip adds 1 and tests whether the result is even. Read notes
+and restore the same events for an intermediate observation. Drain them
+at the end. Require one end for each birth, including each fresh Held made
+by an explicit clone under part 26 §3. Check the running number and
+the release counts with an independent model of the event stream.
 
-The shared four-form generator passes the owner of a maker into a task
-or sequence. A nested call can borrow the maker while its owner lives.
-For a cloneable value it can repeat a view of the counter log. A library
-client can supply independent handles for the same forms. It supplies the
-declaration, construction and duplication of a handle. Shared reads no
-client source and assumes no installed package.
+Makers take no input. A nested task or sequence must own its maker.
+In shared, reproduce the construction of a value without keeping a loan
+into another suspended call. A library client can repeat its Arc or Rc
+handle to share the same object. Shared reads no client source and
+assumes no installed package. For a possibly nullable element, remove
+the last element by index after checking the length. Part 17 excludes
+pop on such a list.
 
 The four forms of a generic function are the generic and written versions, each with and without guards. Each accepted form must give the same trace with no live owners at the end. The forms of seed seven instead require `CLOSE01` for suspension during close. Each seed is a separate group.
 
@@ -384,10 +391,7 @@ reach an implementation that can throw. The interpreter supplies its own
 error binding without changing the project's packages. Count a suspension
 refusal once for each surviving slot at each wait.
 
-Give generated makers the log as a parameter so a returned loan has an
-origin. Keep scoped uses in shared and independent handles with the
-libraries. Compare a zero-argument fixed array constructor only at zero
-length. Exercise the constant text choice here and its split and join
+Compare a zero-argument fixed array constructor only at zero length. Exercise the constant text choice here and its split and join
 operations with the library clients.
 
 ### Groups
