@@ -119,9 +119,9 @@ test("the first command takes one installed implementation and preserves its por
     const pair = library("project", "widget:pair");
     assert.equal(pair, source("widget", "pair.ts"));
     assert.equal(pair.bytes.toString(), body);
-    assert.equal(pair.targetOnly, false);
+    assert.deepEqual(pair.targets, ["js", "rust"]);
     assert.equal(pair.shared, false);
-    assert.equal(library("project", "widget:only").targetOnly, true);
+    assert.deepEqual(library("project", "widget:only").targets, ["js"]);
     assert.equal(library("project", "widget:portable").shared, true);
     assert.equal(source("widget", "hidden.ts").shared, false);
 });

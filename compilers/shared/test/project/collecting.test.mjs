@@ -399,20 +399,52 @@ test("an answer is final, and what the first question fixed cannot change", () =
     assert.equal(stateOf(project), "stopped");
 });
 
-test("only a module for one target imports another one", () => {
-    const outcome = (...restricted) => {
-        const project = start('import { a } from "./a"; export function main(): void { a(); }');
-        add(project, "a.ts", 'import { b } from "./b"; export function a(): void { b(); }');
+test("a resolved path covers every target of each importing file", () => {
+    const outcome = (entry, facade, leaf) => {
+        const project = start('import { b } from "./a"; export function main(): void { b(); }');
+        add(project, "a.ts", 'export { b } from "./b";');
         add(project, "b.ts", "export function b(): void {}");
-        for (const path of restricted) {
-            api.restrictModule(project, "app", path);
+        for (const [path, targets] of [
+            ["main.ts", entry],
+            ["a.ts", facade],
+            ["b.ts", leaf],
+        ]) {
+            for (const target of targets) {
+                api.useTarget(project, "app", path, target);
+                api.offerTarget(project, "app", path, false, target);
+            }
         }
         return codes(api.checkSource(project));
     };
-    assert.deepEqual(outcome(), []);
-    assert.deepEqual(outcome("b.ts"), [["LINK09", "a.ts", "./b", null]]);
-    assert.deepEqual(outcome("a.ts", "b.ts"), [["LINK09", "main.ts", "./a", null]]);
-    assert.deepEqual(outcome("a.ts", "b.ts", "main.ts"), []);
+    assert.deepEqual(outcome("x", "yx", "xyz"), []);
+    assert.deepEqual(outcome("x", "xy", "xz"), [["LINK09", "a.ts", "./b", "x, z"]]);
+    assert.deepEqual(outcome("yz", "xy", "xy"), [["LINK09", "main.ts", "./a", "x, y"]]);
+    assert.deepEqual(outcome("x", "x", "x"), []);
+});
+
+test("the unavailable answer carries the selected dependency chain", () => {
+    const project = start('import { b } from "widgets"; export function main(): void { b(); }');
+    api.offerTarget(project, "app", "widgets", true, "rust");
+    api.answerUnavailable(project, "app", "widgets", true, "rust. widgets needs display.");
+    assert.deepEqual(codes(api.checkSource(project)), [
+        ["LINK09", "main.ts", "widgets", "rust. widgets needs display."],
+    ]);
+});
+
+test("invalid and duplicate target rows are input errors", () => {
+    for (const put of [
+        p => api.useTarget(p, "app", "absent.ts", "x"),
+        p => api.useTarget(p, "app", "main.ts", ""),
+        p => api.useTarget(p, "app", "main.ts", "x"),
+        p => api.offerTarget(p, "app", "a.ts", false, "x"),
+        p => api.offerTarget(p, "app", "a.ts", 1, "x"),
+    ]) {
+        const project = start("export function main(): void {}");
+        api.useTarget(project, "app", "main.ts", "x");
+        api.offerTarget(project, "app", "a.ts", false, "x");
+        put(project);
+        assert.equal(api.checkSource(project).issue?.field, "target");
+    }
 });
 
 test("the members that a program spells are known once and in order", () => {

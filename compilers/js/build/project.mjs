@@ -39,7 +39,7 @@ export async function collect(api, application, roots, { source = () => null, li
         api.nativeEnding(project, ".js");
     }
     const configured = new Set();
-    const add = ({ instance, module, bytes, autoImport, targetOnly, shared }) => {
+    const add = ({ instance, module, bytes, autoImport, targets = ["js"], shared }) => {
         if (!configured.has(instance)) {
             configured.add(instance);
             if (autoImport !== undefined) {
@@ -52,9 +52,12 @@ export async function collect(api, application, roots, { source = () => null, li
         }
         added.add(key);
         api.addModule(project, instance, module, bytes);
-        if (targetOnly) {
-            api.restrictModule(project, instance, module);
-        } else if (shared) {
+        // This bootstrap builds the JavaScript command. No other backend is selected here.
+        api.useTarget(project, instance, module, "js");
+        for (const name of targets) {
+            api.offerTarget(project, instance, module, false, name);
+        }
+        if (shared) {
             api.shareModule(project);
         }
     };
@@ -79,6 +82,9 @@ export async function collect(api, application, roots, { source = () => null, li
         add(found);
         if (path === null) {
             api.mapModule(project, instance, specifier, found.instance, found.module);
+            for (const name of found.targets ?? ["js"]) {
+                api.offerTarget(project, instance, specifier, true, name);
+            }
         }
         return true;
     };
