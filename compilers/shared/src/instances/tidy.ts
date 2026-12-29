@@ -60,10 +60,17 @@ function converted(rows: mut<BodyRows>, origin: Origin, op: Operation, ids: Occu
 // Writes the rows that are used, in their old order and without gaps. The numbers of constants, types, arrows and called
 // functions do not change.
 export function tidy(body: Body, kept: Kept, uses: Uses, stamps: mut<BodyStamps>): Body {
-    return trim(body, kept, uses, stamps, null);
+    return trim(body, kept, uses, stamps, null, null);
 }
 
-export function trim(body: Body, kept: Kept, uses: Uses, stamps: mut<BodyStamps>, fallback: ConstantId | null): Body {
+export function trim(
+    body: Body,
+    kept: Kept,
+    uses: Uses,
+    stamps: mut<BodyStamps>,
+    yes: ConstantId | null,
+    no: ConstantId | null,
+): Body {
     const rows: borrow<BodyRows> = body.rows;
     const numbers = new Renumbering(rows, uses, kept);
     let result = new BodyRows(stamps.next());
@@ -113,7 +120,12 @@ export function trim(body: Body, kept: Kept, uses: Uses, stamps: mut<BodyStamps>
             continue;
         }
         const row = rows.operations.at(id);
-        const operation = numbers.operation(result, id, row.operation);
+        const answer = kept.chosen(id);
+        const literal = answer === null ? null : answer ? yes : no;
+        if (answer !== null && literal === null) {
+            throw new Error("Missing selected choice operand");
+        }
+        const operation = numbers.operation(result, id, row.operation, literal);
         if (numbers.first(id).position !== result.operations.count()) {
             throw new Error("Inconsistent operation position in compaction");
         }
@@ -126,7 +138,7 @@ export function trim(body: Body, kept: Kept, uses: Uses, stamps: mut<BodyStamps>
     const root = numbers.list(result, 0);
     const inputs = numbers.slotsOf(result.pool, body.inputs);
     const captures = numbers.slotsOf(result.pool, body.captures);
-    sealStructure(ids, result, fallback);
+    sealStructure(ids, result);
     return new Body(move(result), inputs, captures, body.result, root);
 }
 

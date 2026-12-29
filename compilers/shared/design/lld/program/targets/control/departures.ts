@@ -122,6 +122,9 @@ export class Departures {
      * independently of occurrence entry. A synthesized local completion
      * is Impossible if its source or next phase is excluded. Keep explicit
      * checked signals, including failure paths at a nonreturning call.
+     * A reachable Test on a decided choice has both outcomes. Publish Impossible on the
+     * excluded side and the verified outcome and cleanup on the selected side. Never
+     * infer a missing answer from the predicate or from the order of statements.
      * Keep the original site
      * even for a local failure in a total function. For a bound preserve its
      * evaluated operands and inclusive comparison. Publish a hidden length

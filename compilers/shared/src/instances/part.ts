@@ -65,7 +65,7 @@ import { OpenNumber } from "../types/builtins/open-numbers.js";
 import type { TypeId, TypeRow } from "../types/rows/type-rows.js";
 import { active } from "./active.js";
 import type { Kept } from "./kept.js";
-import { type Question, truthOf, surelyFalse } from "./question.js";
+import type { Question } from "./question.js";
 import { trim } from "./tidy.js";
 import { Uses } from "./uses.js";
 
@@ -404,6 +404,24 @@ class Trimmed {
 }
 
 // What is left of each body, or null for an arrow that nothing builds any more.
+function predicateLiteral(
+    constants: Arena<Constant>,
+    range: Run<Constant, DirectRows>,
+    marks: mut<Uint32Vector>,
+    answer: boolean,
+): Id<Constant> {
+    for (let i: uint32 = 0; i < range.count; i += 1) {
+        const id = new Id<Constant>(range.first + i);
+        const literal = constants.at(id);
+        const flag = is<ScalarConstant>(literal) ? literal.value.booleanValue() : null;
+        if (flag !== null && flag === answer) {
+            marks.replace(i, 1);
+            return id;
+        }
+    }
+    throw new Error("Missing boolean constant for a retained predicate");
+}
+
 export class Selection {
     private bodies: List<Trimmed | null>;
     // Whether something is gone.
@@ -426,27 +444,20 @@ export class Selection {
         let arrows = new IdList<ClosureKey>();
         let references = new References();
         let marks = zeros(range.count);
-        let fallback: Id<Constant> | null = null;
+        let yes: Id<Constant> | null = null;
+        let no: Id<Constant> | null = null;
         for (let i: uint32 = 0; i < codes.count(); i += 1) {
             const row: borrow<Trimmed | null> = rowAt(this.bodies, i);
             if (row === null) {
                 continue;
             }
-            if (fallback === null && row.uses.retained().needsFalse()) {
-                for (let j: uint32 = 0; j < range.count; j += 1) {
-                    const id = new Id<Constant>(range.first + j);
-                    const literal = constants.at(id);
-                    if (is<ScalarConstant>(literal) && truthOf(literal.value) === surelyFalse) {
-                        fallback = id;
-                        marks.replace(j, 1);
-                        break;
-                    }
-                }
-                if (fallback === null) {
-                    throw new Error("Missing false constant for a folded predicate");
-                }
+            if (yes === null && row.uses.retained().needsLiteral(true)) {
+                yes = predicateLiteral(constants, range, marks, true);
             }
-            const body = trim(codes.body(i), row.kept, row.uses, stamps, fallback);
+            if (no === null && row.uses.retained().needsLiteral(false)) {
+                no = predicateLiteral(constants, range, marks, false);
+            }
+            const body = trim(codes.body(i), row.kept, row.uses, stamps, yes, no);
             references.collect(body);
             let ways = new Ways();
             row.kept.project(codes.ways(i), ways);
@@ -486,7 +497,7 @@ export function select<Q extends Question, C extends Codes>(
     for (let next: uint32 = 0; next < reached.count(); next += 1) {
         const position = reached.at(next);
         const body = codes.body(position);
-        const kept = active(question, body, codes.ways(position), constants, reports);
+        let kept = active(question, body, codes.ways(position), constants, reports);
         if (kept === null) {
             return null;
         }
@@ -494,6 +505,16 @@ export function select<Q extends Question, C extends Codes>(
             changed = true;
         }
         const uses = new Uses(body, kept);
+        // A retained decision uses its literal, so the old operand is not a storage demand.
+        if (uses.retained().needsLiteral(true) || uses.retained().needsLiteral(false)) {
+            const tree = body.structure();
+            for (let i: uint32 = 0; i < body.rows.operations.count(); i += 1) {
+                const id = new Id<OperationRow>(i);
+                if (kept.chosen(id) !== null && uses.retained().choice(tree.link(id).point) === null) {
+                    kept.retainChoice(id);
+                }
+            }
+        }
         for (let i: uint32 = 0; i < uses.closures.count(); i += 1) {
             const arrow = places.lookup(uses.closures.at(i).position, 0);
             if (arrow === null) {

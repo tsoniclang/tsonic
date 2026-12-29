@@ -20,8 +20,14 @@ export class Kept {
         design();
     }
 
-    /** [lld] Record the selected edge of an omitted fork on its enclosing list, even if neither arm emits a row. */
-    choose(this: mut<Kept>, id: OperationId, list: uint32, yes: boolean): void {
+    /** [lld] Reserve the fork's position in its enclosing list. Record the answer and return the
+     * selected block list. Keep the other block empty. Neither list implies that the test survives. */
+    choose(this: mut<Kept>, id: OperationId, list: uint32, yes: boolean): uint32 {
+        design();
+    }
+
+    /** [lld] Give the original decision width one when its Test survives. Preserve the recorded answer. */
+    retainChoice(this: mut<Kept>, id: OperationId): void {
         design();
     }
 
@@ -59,7 +65,7 @@ export class Kept {
         design();
     }
 
-    /** [lld] Undo decisions owned by the discarded lists as well as marks. Keep the outer round intact. */
+    /** [lld] Clear decisions with their lists. Subtract only rows with nonzero width. Keep the outer round intact. */
     rewind(this: mut<Kept>, first: uint32): void {
         design();
     }

@@ -104,7 +104,7 @@ export class Occurrences {
      * on its evaluating child, even when both successor blocks are empty.
      * If folding removes the truth slot and its Install, the retained evaluation hands off at the
      * completion that replaces Test. For a decided predicate whose evaluation
-     * still controls a retained label, keep the original Test and hand off
+     * still controls a loop or label, keep the original Test and hand off
      * directly there when the truth installation was erased. Require proof
      * of the original choice before translating a missing Install.
      * A surviving Install remains the take.

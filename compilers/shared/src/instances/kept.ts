@@ -11,9 +11,8 @@ import { appendRow, createList, editRow, exchangeRow, type List, popRow, rowAt, 
 
 // The operations of a body that are left, and what each block then contains.
 export class Kept {
-    // A retained transfer can need a second operation after substitution.
     private choices: Uint32Vector;
-    private omitted: List<IdList<OperationRow>>;
+    // A retained transfer can need a second operation after substitution.
     private marks: Uint32Vector;
     expanded: boolean;
     // One more than the first list of an operation with blocks. The root block has the list 0.
@@ -25,8 +24,6 @@ export class Kept {
 
     constructor(operations: uint32) {
         this.choices = zeros(operations);
-        this.omitted = createList<IdList<OperationRow>>();
-        appendRow(this.omitted, new IdList<OperationRow>());
         this.marks = zeros(operations);
         this.firsts = zeros(operations);
         this.quiet = zeros(operations);
@@ -36,9 +33,20 @@ export class Kept {
         appendRow(this.lists, new IdList<OperationRow>());
     }
 
-    choose(this: mut<Kept>, id: OperationId, list: uint32, yes: boolean): void {
+    // Reserve the position until the typed walk tells us whether this Test stays.
+    choose(this: mut<Kept>, id: OperationId, list: uint32, yes: boolean): uint32 {
         this.choices.replace(id.position, yes ? 2 : 1);
-        editRow(this.omitted, list).append(id);
+        editRow(this.lists, list).append(id);
+        const first = this.open(id, 2);
+        return yes ? first : first + 1;
+    }
+
+    retainChoice(this: mut<Kept>, id: OperationId): void {
+        if (this.chosen(id) === null || this.has(id)) {
+            throw new Error("Expected an omitted decision");
+        }
+        this.marks.replace(id.position, 1);
+        this.count += 1;
     }
 
     chosen(id: OperationId): boolean | null {
@@ -84,17 +92,20 @@ export class Kept {
         this.firsts.replace(id.position, first + 1);
         for (let part: uint32 = 0; part < blocks; part += 1) {
             appendRow(this.lists, new IdList<OperationRow>());
-            appendRow(this.omitted, new IdList<OperationRow>());
         }
         return first;
     }
 
     private clear(this: mut<Kept>, list: IdList<OperationRow>): void {
         for (let i: uint32 = 0; i < list.count(); i += 1) {
-            this.marks.replace(list.at(i).position, 0);
-            this.quiet.replace(list.at(i).position, 0);
+            const id = list.at(i);
+            if (this.has(id)) {
+                this.count -= 1;
+            }
+            this.marks.replace(id.position, 0);
+            this.choices.replace(id.position, 0);
+            this.quiet.replace(id.position, 0);
         }
-        this.count -= list.count();
     }
 
     // The two blocks of a loop start again.
@@ -102,16 +113,9 @@ export class Kept {
         while (rowCount(this.lists) > first) {
             const list = popRow(this.lists);
             this.clear(list);
-            const omitted = popRow(this.omitted);
-            for (let i: uint32 = 0; i < omitted.count(); i += 1) {
-                const id = omitted.at(i);
-                this.choices.replace(id.position, 0);
-                this.quiet.replace(id.position, 0);
-            }
         }
         for (let i: uint32 = 0; i < 2; i += 1) {
             appendRow(this.lists, new IdList<OperationRow>());
-            appendRow(this.omitted, new IdList<OperationRow>());
         }
     }
 
@@ -128,12 +132,7 @@ export class Kept {
         const first = this.list(id, 0);
         const inside = exchangeRow(this.lists, first, new IdList<OperationRow>());
         this.drop(id);
-        const transferred = exchangeRow(this.omitted, first, new IdList<OperationRow>());
-        editRow(this.omitted, list).append(id);
-        for (let i: uint32 = 0; i < transferred.count(); i += 1) {
-            editRow(this.omitted, list).append(transferred.at(i));
-        }
-        editRow(this.lists, list).pop();
+        // Leave the zero-width wrapper in its list so a rewind also clears its decision.
         for (let i: uint32 = 0; i < inside.count(); i += 1) {
             editRow(this.lists, list).append(inside.at(i));
         }
