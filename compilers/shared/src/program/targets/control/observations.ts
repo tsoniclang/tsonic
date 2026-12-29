@@ -4,6 +4,7 @@ import { Outline, Spot } from "../../rows/outline.js";
 import { Uint32Vector, zeros } from "../../../base/identity/uint32-vector.js";
 import {
     Call as Invoke,
+    Cast,
     Element as AtIndex,
     Field,
     type ExpressionKind,
@@ -853,8 +854,7 @@ export class Observations {
 
     // A new value needs an address before it can be lent. A mutable
     // loan itself prevents Fillers from treating this home as unchanged.
-    private loanHome(ref: ExpressionRef, backing: PlaceId): BindingRef | null {
-        const slot = wholeSlot(this.code.body, backing);
+    private producedHome(ref: ExpressionRef, slot: SlotId | null): BindingRef | null {
         if (slot === null || !isTemporary(this.code.body.slot(slot))) {
             return null;
         }
@@ -870,6 +870,37 @@ export class Observations {
             }
         }
         return null;
+    }
+
+    // Only the first computed operand can own the address. A selector
+    // never supplies it, even when it has the same type as the base.
+    private selectedHome(ref: ExpressionRef): BindingRef | null {
+        const tree = this.code.body.structure();
+        const input = rowAt(tree.expressions, ref.position);
+        if (is<Read | Projection<Child> | Cast<Child>>(input.kind)) {
+            return null;
+        }
+        let current = ref;
+        let place = this.points.place(current);
+        while (place === null) {
+            const parent = this.points.parent(current);
+            if (!is<ExpressionRef>(parent)) {
+                return null;
+            }
+            const row = rowAt(tree.expressions, parent.position);
+            const base = is<Projection<Child>>(row.kind)
+                ? row.kind.base
+                : is<Cast<Child>>(row.kind)
+                  ? row.kind.value
+                  : null;
+            if (base === null || base.expression.position !== current.position) {
+                return null;
+            }
+            current = parent;
+            place = this.points.place(current);
+        }
+        const root = this.code.body.place(place).root;
+        return is<Id<Slot>>(root) ? this.producedHome(ref, root) : null;
     }
 
     private saved(use: ProofUse): BindingRef | null {
@@ -989,12 +1020,18 @@ export class Observations {
             }
             if (keys.count() === 1) {
                 backing = wholeBacking(this.code, use);
-                const home = is<Lend>(action) && backing !== null ? this.loanHome(ref, backing) : null;
+                const home =
+                    is<Lend>(action) && backing !== null
+                        ? this.producedHome(ref, wholeSlot(this.code.body, backing))
+                        : null;
                 save = home ?? this.saved(use);
                 if (is<Lend>(action)) {
                     activation = this.activation(child, use);
                 }
             }
+        }
+        if (is<SelectOnly>(action)) {
+            save = this.selectedHome(ref) ?? save;
         }
         if (activation === null && is<Lend>(action)) {
             activation = new Immediate();

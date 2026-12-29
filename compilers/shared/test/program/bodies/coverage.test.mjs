@@ -4,6 +4,7 @@ import { join } from "node:path";
 import { test } from "node:test";
 import { libraries } from "../../../../../tests/programs/comparisons/libraries.mjs";
 import { compare } from "../../cases/comparison/compare.mjs";
+import { rejectChangedStart } from "./access-damage.mjs";
 import { compareCalls } from "./call-order.mjs";
 import { compareScope, rejectHiddenEnd } from "./scope-order.mjs";
 import { compareFlow } from "./flow-order.mjs";
@@ -123,6 +124,9 @@ test("every admitted root publishes both cleanup projections in each reached dom
     await context.test("initialize owned input homes once before suspension", () => entryHomes(api));
     await context.test("await takes fresh tasks with both owned and scalar results", () => awaitedAccess(api));
     await context.test("call order and replacement failures", () => compareCalls(api));
+    await context.test("reject changed read access and a changed or missing background handoff", () =>
+        rejectChangedStart(api),
+    );
     await context.test("reject an end linked only to ProofOnly", () => rejectHiddenEnd(api));
     for (const n of [1, 2]) {
         await context.test("reading 11, visit(" + n + ")", () => compareScope(api, n));
