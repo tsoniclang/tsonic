@@ -1,5 +1,8 @@
 /** [lld]
  * Owns: Calls and selected targets, including unresolved template calls
+ * An unresolved operator target occurs only in a template. Its requirement identifies the
+ * operation and instantiated signature. Keep two ordered reads, the output slot, site and
+ * failure route. Closing it yields an ordinary calculation, string join or selected static call.
  * Excludes: selection
  */
 

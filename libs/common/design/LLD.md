@@ -1195,13 +1195,20 @@ on both sides of delivery and failed registration.
 
 Keep both suspend overloads and background with their checked attributes
 in tasks/subscription. Every common:tasks entry re-exports them.
-On Rust and Mojo re-export microtask and uncaught from executor/loop.
-They enqueue an owned action or offer the original error on this
-executor. Even a synchronous main calling only microtask needs the
-loop to drain it. Select the exact operations by the executor binding.
-Declare microtask and uncaught directly in tasks.ts for JavaScript
-and C#. Put the contract on each declaration. A re-export in the default file
-would require all targets to use that exact declaration under the module contract.
+All targets re-export uncaught from executor/loop. The function offers
+a non-task error on this executor. The two callbacks installed by
+tasks/frame use the same no-throw boundary with the task flag set.
+A failure from polling is offered once, then poll returns complete.
+An ordinary pending answer keeps its owner or foreign wake as before.
+The loop retires the frame before calling end, even after a failed poll.
+Offer an end failure once whether completion, explicit stop or shutdown
+caused the end. Preserve task listeners before general failure listeners,
+the original error and the exclusive offer claim. Do not catch an
+admission error as an unobserved task failure. Return it to the caller.
+
+On Rust and Mojo re-export microtask from executor/loop. For JavaScript
+and C# keep the native microtask declaration in tasks.ts. Even a
+synchronous main calling only microtask needs the loop to drain it.
 Do not expose loop internals through the public entry. Check a lone
 microtask, a thrown callback and the subscription cases on both paths.
 

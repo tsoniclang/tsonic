@@ -1,6 +1,10 @@
 /** [lld]
  * Owns: The candidate declarations of a call. For an operator these are the families of the classes of both operands,
  *   with a shared family once
+ * For a closed operator question use the same ordered inputs and canonical key as the direct
+ * expression. Visit both nominal heads and count a shared declaration once. Preserve generic
+ * method arguments independently of the enclosing class. Do not swap operands, use the
+ * requested output as a filter or add an implements clause to the candidate set.
  * Excludes: Comparing candidates
  */
 

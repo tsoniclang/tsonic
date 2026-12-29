@@ -39,7 +39,7 @@ export async function collect(api, application, roots, { source = () => null, li
         api.nativeEnding(project, ".js");
     }
     const configured = new Set();
-    const add = ({ instance, module, bytes, autoImport }) => {
+    const add = ({ instance, module, bytes, autoImport, targetOnly, shared }) => {
         if (!configured.has(instance)) {
             configured.add(instance);
             if (autoImport !== undefined) {
@@ -52,6 +52,11 @@ export async function collect(api, application, roots, { source = () => null, li
         }
         added.add(key);
         api.addModule(project, instance, module, bytes);
+        if (targetOnly) {
+            api.restrictModule(project, instance, module);
+        } else if (shared) {
+            api.shareModule(project);
+        }
     };
     for (const row of roots) {
         add(row);

@@ -198,9 +198,14 @@ The first command and the client checker use the target file before
 the default, as in the installed command. For example a request for
 `common:hash/equal` reads `src/hash/equal.js.ts` when present, else
 `src/hash/equal.ts`. Keep the logical module `hash/equal.ts` in both
-cases. Apply this to installed relative dependencies too. Use only
-the selected file's rules. A literal JavaScript import still follows
-the explicit file rule below.
+cases. Apply this to installed relative dependencies too. For an
+installed pair only the selected file enters the project. The common
+file establishes portability by its presence. Do not read its body,
+follow its imports or add a form. Restrict a target-only file. Mark
+a common-only public module of a multi-target library for the shared
+form check. The command still checks both files for the root project
+under [part 21](../../../../cli/command/design/21-command.md). A literal
+JavaScript import still follows the explicit file rule below.
 
 #### Explicit files in a compiler build
 

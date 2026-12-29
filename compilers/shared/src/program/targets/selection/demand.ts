@@ -379,7 +379,6 @@ export class Discovery {
         if (is<Call>(op)) {
             this.call(context, op, at);
         } else if (is<Background>(op)) {
-            this.required(context.program.driverRoots.uncaught, "uncaught", at);
             this.rootFrame(context, at);
         } else if (is<Write>(op) && this.subjects !== null) {
             const root = body.place(op.place).root;

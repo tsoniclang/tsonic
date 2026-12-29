@@ -1,5 +1,8 @@
 /** [lld]
  * Data and work: Constructor arity, binder sorts, shape and restrictions
+ * Accept an operator requirement with zero or two ordinary type arguments. For zero use the
+ * constrained type twice. Resolve both arguments with the declaration's binder identities,
+ * including a later result parameter. This is independent of the rules for trailing defaults.
  * Excludes: value argument inference, forming a default
  */
 

@@ -1,5 +1,8 @@
 /** [lld]
  * Owns: A compound write through an arithmetic operation or a declared operator
+ * Use the same operator requirement as the binary expression. Check storage of its actual
+ * result in the original place. Evaluate the location once, read, evaluate the right input
+ * and store only after success. Keep the exclusive reservation through the write.
  * Excludes: A plain assignment
  */
 
