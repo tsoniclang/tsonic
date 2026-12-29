@@ -262,7 +262,7 @@ ${body}`;
     api.mapModule(source, "project", "./units", "native", "units");
     api.addRoot(source, "project", "main.ts");
     api.describeModule(source, "native", "units", "units", declaration);
-    api.declareItem(source,"native#unit","unit","unit",declaration);
+    api.declareItem(source, "native#unit", "unit", "unit", declaration);
     api.stateFact(source, "native#unit", "whole", 0, "fails", "no");
     api.stateFact(source, "native#unit", "whole", 0, "reenters", "no");
     api.stateRequires(source, "native#unit", "whole", 0, "nothing", null);

@@ -31,7 +31,7 @@ export function linkFrame(program, options) {
 }
 
 export function emitClient(program, options) {
-    linkFrame(program,options);
+    linkFrame(program, options);
     const result = api.emitRust(program, options);
     const project = result.project;
     if (!project?.files.some(file => file.text.includes("crate::case_driver::"))) {

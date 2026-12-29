@@ -206,7 +206,7 @@ function store(tree: mut<Tree>, forms: Forms, id: ConstantId, slot: Storage): St
         if (is<FunctionValue>(expression) && !expression.form.pointer) {
             lazy = true;
         }
-        if ((is<Vector>(expression) && !expression.fixed)) {
+        if (is<Vector>(expression) && !expression.fixed) {
             lazy = true;
         }
     }

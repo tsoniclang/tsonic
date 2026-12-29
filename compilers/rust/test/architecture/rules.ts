@@ -8,6 +8,7 @@ const program = [
     "@names/declarations/standard",
     "@source/project",
     "@source/external",
+    "@source/facts",
     "@syntax/tokens/operators",
 ];
 const general = ["@base/", "@platform/", "platform/format.ts"];

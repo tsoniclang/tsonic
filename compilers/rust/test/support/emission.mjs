@@ -146,7 +146,9 @@ export function invocation(project, call) {
     const future = "async { " + action + " }";
     const entered = project.frame
         ? "finish(crate::case_driver::drive(" + future + "))"
-        : waits ? "finish(" + future + ")" : "enter(|| " + result + ")";
+        : waits
+          ? "finish(" + future + ")"
+          : "enter(|| " + result + ")";
     return (
         locals.join("\n") +
         "\n    match tsonic_runtime::start::" +

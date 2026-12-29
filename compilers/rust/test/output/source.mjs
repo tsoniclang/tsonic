@@ -6,7 +6,7 @@ import { sourceProject } from "../support/adapter.mjs";
 import * as api from "@tsonic/rust";
 
 export function emit(text, application = false, testBuild = false, imports = []) {
-    const source = sourceProject(application, text,imports);
+    const source = sourceProject(application, text, imports);
     const options = api.createOptions();
     collect(source, options);
     const checked = api.checkSource(source);
@@ -33,6 +33,6 @@ fn main() {
     );
 }
 
-export function emitText(text,application=false,testBuild=false) {
+export function emitText(text, application = false, testBuild = false) {
     return emit(text, application, testBuild, ["common:text"]);
 }

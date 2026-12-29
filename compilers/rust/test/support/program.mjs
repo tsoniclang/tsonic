@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { collect } from "../programs/applications/packages.mjs";
 import { emitClient } from "./boundary/frame.mjs";
-import { caseApi,sourceProject } from "./adapter.mjs";
+import { caseApi, sourceProject } from "./adapter.mjs";
 import * as api from "@tsonic/rust";
 import { application, build, execute } from "./build.mjs";
 

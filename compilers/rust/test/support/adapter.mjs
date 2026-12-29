@@ -16,7 +16,10 @@ export function sourceProject(application, text = null, imports = []) {
     const instance = text === null ? "project" : "app";
     const modules = text === null ? [] : [{ instance, module: "main.ts", text }];
     const roots = text === null ? [] : [[instance, "main.ts"]];
-    const source = build(caseApi, projectOf({ modules, roots, library: !application, ambient: { [instance]: ["lang:all", ...imports] } }));
+    const source = build(
+        caseApi,
+        projectOf({ modules, roots, library: !application, ambient: { [instance]: ["lang:all", ...imports] } }),
+    );
     if (text !== null) {
         api.nativeEnding(source, ".rs");
     }

@@ -46,8 +46,8 @@ tsonic_runtime = { path = ${JSON.stringify(runtime)} }
 panic = "abort"
 `,
     );
-    if (project.files.some(file=>file.text.includes("platform_rust::"))) {
-        stagePlatform(folder,runtime);
+    if (project.files.some(file => file.text.includes("platform_rust::"))) {
+        stagePlatform(folder, runtime);
     }
     return folder;
 }
@@ -176,8 +176,8 @@ library = { path = "library" }
 ${dependency}
 `,
     );
-    if (project.files.some(file=>file.text.includes("platform_rust::"))) {
-        stagePlatform(join(dir,"library"),runtime);
+    if (project.files.some(file => file.text.includes("platform_rust::"))) {
+        stagePlatform(join(dir, "library"), runtime);
     }
     write("src/main.rs", client);
     const result = execute(dir, build(dir, release, "public_client"), []);

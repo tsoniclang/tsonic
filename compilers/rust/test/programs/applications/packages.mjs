@@ -6,7 +6,9 @@ import { platformFunctions, standard } from "./providers.mjs";
 import { pathToFileURL } from "node:url";
 import { existsSync } from "node:fs";
 
-export const libraries = process.env.TSONIC_LIBS ? pathToFileURL(join(process.env.TSONIC_LIBS,"/")) : new URL("../../../../../libs/", import.meta.url);
+export const libraries = process.env.TSONIC_LIBS
+    ? pathToFileURL(join(process.env.TSONIC_LIBS, "/"))
+    : new URL("../../../../../libs/", import.meta.url);
 const platform = new URL("platform/rust/", libraries);
 const packages = new Map([
     ["common", new URL("common/src/", libraries)],
@@ -54,12 +56,12 @@ function addSource(project, added, request) {
     if (!added.has(key)) {
         added.add(key);
         const root = packages.get(instance);
-        assert.ok(root,key);
-        const variant = new URL(path.replace(/\.ts$/, ".rust.ts"),root);
+        assert.ok(root, key);
+        const variant = new URL(path.replace(/\.ts$/, ".rust.ts"), root);
         const bytes = readFileSync(existsSync(variant) ? variant : new URL(path, root));
         api.addModule(project, instance, path, bytes);
-        api.useTarget(project,instance,path,"rust");
-        api.offerTarget(project,instance,path,false,"rust");
+        api.useTarget(project, instance, path, "rust");
+        api.offerTarget(project, instance, path, false, "rust");
     }
 }
 
@@ -84,9 +86,9 @@ export function collect(project, options) {
                 needsPlatform = true;
             } else if (request.instance === "platform") {
                 if (request.specifier.includes("::")) {
-                    standard(project,options,request);
+                    standard(project, options, request);
                 } else {
-                    platformFunctions(project,options,request,packages.get("platform"));
+                    platformFunctions(project, options, request, packages.get("platform"));
                 }
                 needsPlatform = true;
             } else {
@@ -98,7 +100,7 @@ export function collect(project, options) {
     }
 }
 
-export function stagePlatform(folder,runtime) {
+export function stagePlatform(folder, runtime) {
     const crate = join(folder, "platform");
     mkdirSync(crate);
     const manifest = readFileSync(new URL("Cargo.toml", platform), "utf8");
