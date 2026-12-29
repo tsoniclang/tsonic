@@ -250,6 +250,14 @@ the same input once and have the same immediate effects. Neither may
 fail, suspend, invoke the job or leave an additional completion duty.
 If a later argument fails, retire the returned value in its normal place.
 
+For a retained one-shot native input, inspect the possible suppliers at
+that selected operation and input through `Suppliers.input`. Keep each
+supplier's source, its invoked body and the executor demands of invoking
+it and of ending the owned captures without invocation. An unresolved
+path establishes no proof. Two actions with the same type can have
+different requirements. Keep the ordinary calling convention of the
+type for indirect calls.
+
 Before demanding either body, close the suppliers of the original input
 at that call site. The proof follows values through construction, direct
 calls and returns, captures, moves and destructuring. For a record follow
