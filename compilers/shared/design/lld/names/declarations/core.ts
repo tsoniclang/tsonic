@@ -3,6 +3,7 @@
  * Excludes: inferring a standard operation from a user name
  */
 
+import type { NumericOperator } from "../../syntax/tokens/operators.js";
 import { design } from "../../design.js";
 import { Id } from "../../base/identity/id.js";
 import { type ImplicitlyCopyable, type uint32 } from "../../platform/core.js";
@@ -77,6 +78,7 @@ type Meaning =
     | PlainCapability
     | ThreadCapability
     | Operation
+    | NumericOperator
     | Qualifier
     | Decoration
     | CoreMarker;
@@ -104,6 +106,10 @@ export class CoreDeclaration implements ImplicitlyCopyable {
     isPlain(): boolean {
         design();
     }
+    operatorRequirement(): NumericOperator | null {
+        design();
+    }
+
     isCapability(): boolean {
         design();
     }

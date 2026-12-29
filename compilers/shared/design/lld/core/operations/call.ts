@@ -6,6 +6,7 @@
  * Excludes: selection
  */
 
+import { OperatorBound } from "../../types/formation/bounds.js";
 import { design } from "../../design.js";
 import { MachineTarget } from "./machine.js";
 import { type ElementUse } from "../../types/builtins/operations.js";
@@ -65,7 +66,7 @@ export class EvaluationTarget implements ImplicitlyCopyable {
     }
 }
 
-export type OpenTarget = RequirementTarget | EvaluationTarget | CopyTarget;
+export type OpenTarget = OperatorBound | RequirementTarget | EvaluationTarget | CopyTarget;
 export type Target = InstanceId | ExternalId | SlotTarget | ValueTarget | MachineTarget | OpenTarget;
 
 export function openTarget(target: Target): OpenTarget | null {

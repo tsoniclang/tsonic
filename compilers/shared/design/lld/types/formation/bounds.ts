@@ -9,6 +9,9 @@
  * Excludes: collecting source claims
  */
 
+import type { NumericOperator } from "../../syntax/tokens/operators.js";
+import type { NodeId } from "../../syntax/nodes/node.js";
+import type { ImplicitlyCopyable } from "../../platform/core.js";
 import { design } from "../../design.js";
 import type { HiddenStorage } from "../../source/facts.js";
 import { type ThreadCapability, type TransferCapability } from "../../names/declarations/standard.js";
@@ -34,8 +37,32 @@ export class ThreadPromise {
     }
 }
 
+export class OperatorBound implements ImplicitlyCopyable {
+    readonly site: NodeId;
+    readonly operator: NumericOperator;
+    readonly left: TypeId;
+    readonly right: TypeId;
+    readonly result: TypeId;
+
+    constructor(site: NodeId, operator: NumericOperator, left: TypeId, right: TypeId, result: TypeId) {
+        design();
+    }
+}
+
 export class TypeBounds {
     constructor() {
+        design();
+    }
+
+    declareOperator(this: mut<TypeBounds>, bound: OperatorBound): OperatorBound | null {
+        design();
+    }
+
+    operatorAt(left: TypeId, index: uint32): OperatorBound | null {
+        design();
+    }
+
+    operatorFor(left: TypeId, operator: NumericOperator, right: TypeId): OperatorBound | null {
         design();
     }
 
