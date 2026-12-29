@@ -109,11 +109,14 @@ export async function everyOutput(api, cases, { emit, single, check }) {
             continue;
         }
         try {
-            const { program } = api.checkSource(build(api, projectOf(row)));
-            if (program === null) {
+            const { assembly } = api.checkSource(build(api, projectOf(row)));
+            if (assembly === null) {
                 continue;
             }
-            for await (const output of outputs(program, [...api.programEntries(program).keys()], { emit, single })) {
+            for await (const output of outputs(assembly, [...api.programEntries(assembly.program).keys()], {
+                emit,
+                single,
+            })) {
                 const text = await check(output);
                 if (text !== null) {
                     wrong.push(name + " " + text);

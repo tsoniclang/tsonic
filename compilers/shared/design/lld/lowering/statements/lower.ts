@@ -69,6 +69,10 @@ export function arrowsOf(rows: TypedRows, first: uint32): Arrows {
  * arm so the remaining paths still undergo ordinary field checks.
  * Open each branch before its test. Suspend its occurrence along with the
  * iterative branch stack and close it only when both children are available.
+ * When a branch or switch key installs a truth value outside the test's
+ * scope, pass that Install as Child.take. The child retains Test as its
+ * decision after the evaluation scope has ended. Use Test for both only
+ * when the statement consumes the predicate directly.
  * Keep each SwitchChoice as one Choose. Evaluate the subject once, passing
  * the retained value into each checked key in label order. Only a miss
  * continues to a later key. Each key owns its decision. Empty final keys

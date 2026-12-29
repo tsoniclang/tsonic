@@ -33,10 +33,10 @@ import type { Observations } from "./observations.js";
  * Resolve all arrivals and saved continuations through the named signal
  * owner. Sequence fallthrough presents the final outcome, including entry
  * to a finalizer. No public continuation can refer to ProofOnly.
- * An invocation whose failure escapes a finalizer may share one outcome
- * across waits only when its success remains local and both paths agree
- * on all work and destinations. Keep the failure site and the call's
- * argument cleanup. An inner catch and operands of explicit overrides
+ * An operation whose failure escapes a finalizer may share one outcome
+ * across waits only when any success remains local and all paths agree
+ * on all work and destinations. Keep the failure site, checked fault
+ * and operand cleanup. An inner catch and operands of explicit overrides
  * keep their waiting contexts.
  * Share a local completion or traversal exhaustion only for equal work, changes,
  * crossed scopes and destinations. The surrounding waits are unchanged.
@@ -92,6 +92,21 @@ export class Departures {
      * replace point in that context. Preserve a catch reached only by a failed
      * end. ContinueHere is internal to a construct. Impossible requires proof.
      * Null is reserved for a signal inapplicable to the phase.
+     *
+     * Bind completesReceiver from the final ownership proof in each
+     * reachable constructor context. Mark the root Sequence.enter when the
+     * receiver has no fields. Otherwise mark the install that takes the
+     * receiver from possibly incomplete to definitely whole, counting
+     * trivial fields too. Use the same point for installation after a
+     * failed old end. An exit before installation never completes it.
+     *
+     * Independent branches can complete at different installs. At a join
+     * of complete paths keep the common whole receiver with no new mark.
+     * If some incoming paths remain incomplete, the next completing install
+     * assembles only those paths. Preserve that distinction through loops,
+     * handlers and finalizers. Replacing a field of a whole receiver does
+     * not construct it again. Reject missing or inconsistent evidence before
+     * publication. All other outcomes have completesReceiver false.
      *
      * Follow each possible saved return through finalizers and failed ends to
      * delivery of that same payload to the caller. Record delivered only on

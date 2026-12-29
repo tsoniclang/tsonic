@@ -24,7 +24,8 @@ function chain(count) {
 // The smallest limit with which the project is checked. Nothing but this limit may refuse it.
 function workOf(project) {
     const passes = work => {
-        const { program, limit } = api.checkSource(build(api, { ...project, limits: { ...project.limits, work } }));
+        const { assembly, limit } = api.checkSource(build(api, { ...project, limits: { ...project.limits, work } }));
+        const program = assembly?.program ?? null;
         if (program === null) {
             assert.equal(limit?.dimension, "work");
         }

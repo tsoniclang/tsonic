@@ -55,8 +55,8 @@ export function freshJobTests(compile, client, whole) {
             }
             api.addRoot(project, "app", "entry.ts");
             const checked = api.checkSource(project);
-            assert.ok(checked.program, JSON.stringify(checked.issue ?? checked.diagnostics));
-            assert.equal(api.jobs(checked.program, false), "DD");
+            assert.ok(checked.assembly?.program, JSON.stringify(checked.issue ?? checked.diagnostics));
+            assert.equal(api.jobs(checked.assembly?.program, false), "DD");
         }
     });
 

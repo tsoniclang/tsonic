@@ -5,12 +5,17 @@
  */
 
 import { design } from "../../design.js";
+import type { List } from "../../platform/list.js";
 import type { borrow } from "../../platform/core.js";
 import type { Fillers } from "./fillers.js";
-import type { Child } from "./links.js";
+import type { IdList } from "../../base/identity/list.js";
+import type { OperationRow } from "../operations/operation.js";
+import type { Target } from "../operations/call.js";
+import type { Call } from "./expressions.js";
+import type { Child, Site } from "./links.js";
 import type { Test as Presence } from "../operations/compute.js";
 import type { SlotId } from "../storage/slot.js";
-import type { ExpressionRef, Occurrence } from "./structure.js";
+import type { ExpressionRef, Occurrence, StatementRef } from "./structure.js";
 import type { Use, Verified } from "./verified.js";
 
 /** [lld] Compare family, body stamp and position. */
@@ -34,6 +39,32 @@ export function observedPresence(
     design();
 }
 
+/** [lld] Require the call's own handoff before invoke and that exact transfer for each input. */
+export function callHandoff(
+    node: ExpressionRef,
+    site: Site,
+    call: Call<Child, Target>,
+    children: List<Child>,
+): boolean {
+    design();
+}
+
+/** [lld]
+ * For a statement decision consuming a stored result, check that the
+ * whole temporary is filled at this child's take in this statement.
+ * Direct tests accept the child at the decision. Never silently look
+ * through a missing installation to recover an earlier observation.
+ */
+export function testHandoff(
+    code: Verified,
+    makers: Fillers,
+    parent: StatementRef,
+    edge: Child,
+    operations: IdList<OperationRow>,
+): boolean {
+    design();
+}
+
 /** [lld] Verify each use against the recorded producers of its own child. */
 export class OperandSources {
     /** [lld] Share the same unique producer index with implicit operands and support tracing. */
@@ -50,9 +81,8 @@ export class OperandSources {
 
     /** [lld]
      * Require the exact literal or read root. A whole temporary may carry
-     * that read through its own earlier copy. For a decision that outlives
-     * its expression scope, follow the controlling statement’s installation
-     * of that copy, never a different statement's saved condition.
+     * that read through its own earlier copy. For a saved test, bind
+     * the operand at its installation, before the separate decision.
      * For coalescence the decision reads the presence test, not the union
      * itself. Require the enclosing coalescence's own observation. A test
      * of the absent alternatives feeds its exact negation in the next

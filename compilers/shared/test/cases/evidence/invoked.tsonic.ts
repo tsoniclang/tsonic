@@ -29,7 +29,7 @@ import type { Entry } from "../../../src/program/rows/boundary.js";
 import { written } from "../../../src/program/rows/order.js";
 import type { Program } from "../../../src/program/rows/program.js";
 import { Nodes } from "../../../src/program/targets/selection/dispatch.js";
-import { Selection } from "../../../src/program/targets/selection/selection.js";
+import { Facts } from "../../../src/program/targets/selection/facts.js";
 import type { TypeId } from "../../../src/types/rows/type-rows.js";
 
 function valueType(program: Program, rows: BodyRows, value: Taken): TypeId | null {
@@ -143,7 +143,7 @@ class Calls {
         }
     }
 
-    suppliers(this: mut<Calls>, program: Program, available: Selection): void {
+    suppliers(this: mut<Calls>, program: Program, available: Facts): void {
         for (let i: uint32 = 0; i < program.rows.constants.count(); i += 1) {
             const id = new Id<Constant>(i);
             if (!available.index.constant(id)) {
@@ -192,7 +192,7 @@ class Calls {
 export function invoked(program: Program, bodies: BodyList, entry: Entry): Uint32Vector {
     let entries = createList<Entry>();
     appendRow(entries, entry);
-    const available = new Selection(program, move(entries));
+    const available = new Facts(program, move(entries));
     let calls = new Calls(program, bodies);
     calls.suppliers(program, available);
     for (let i: uint32 = 0; i < bodies.count; i += 1) {

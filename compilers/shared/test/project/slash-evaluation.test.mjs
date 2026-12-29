@@ -43,7 +43,7 @@ function check(source, factory = grammar, error = null) {
         error ? [error] : [],
         details,
     );
-    assert.equal(result.program !== null, !error, details);
+    assert.equal(result.assembly !== null, !error, details);
     return result.diagnostics[0];
 }
 

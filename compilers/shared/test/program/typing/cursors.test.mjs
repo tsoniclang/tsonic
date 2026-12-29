@@ -118,10 +118,10 @@ test("a program that only spells the word is the same as with another word", () 
         two = { entry: text("Pictura") };
     const rename = value => value.replaceAll("icture", "ictura");
     const [first, second] = [check(one), check(two)];
-    assert.ok(first.program !== null && second.program !== null);
-    const rows = rowsOf(first.program, rename);
+    assert.ok(first.assembly !== null && second.assembly !== null);
+    const rows = rowsOf(first.assembly?.program, rename);
     assert.ok(rows.length > 100, rows.length + " rows");
-    assert.equal(rows.join("\n") === rowsOf(second.program, rename).join("\n"), true);
+    assert.equal(rows.join("\n") === rowsOf(second.assembly?.program, rename).join("\n"), true);
     for (const dimension of ["work", "nodes", "bytes", "modules"]) {
         assert.equal(least(one, dimension), least(two, dimension), dimension);
     }
@@ -133,7 +133,7 @@ test("a cursor requires no compiler-owned collection module", () => {
     for (const dimension of ["nodes", "bytes", "modules"]) {
         assert.equal(least(one, dimension), least(two, dimension), dimension);
     }
-    const program = check(one).program;
+    const program = check(one).assembly?.program;
     assert.deepEqual(
         host.programModules(program).map(row => [row.instance ?? row.key?.instance, row.module ?? row.key?.module]),
         [["app", "entry"]],
@@ -157,7 +157,7 @@ test("no name of the program or of the project leads to the source", () => {
             [],
             name,
         );
-        assert.equal(host.programModules(result.program).length, 2, name);
+        assert.equal(host.programModules(result.assembly?.program).length, 2, name);
     }
 });
 
@@ -209,7 +209,7 @@ test("a limit that is reached in the source is reported at a place of the progra
 function accepted(name, entry) {
     test(name, () => {
         const out = check({ entry });
-        assert.ok(out.program, JSON.stringify([out.issue, out.limit, out.diagnostics]));
+        assert.ok(out.assembly?.program, JSON.stringify([out.issue, out.limit, out.diagnostics]));
     });
 }
 
@@ -223,7 +223,7 @@ function refused(name, code, marked) {
             [[code, start, start + Buffer.byteLength(at)]],
             JSON.stringify(result.diagnostics),
         );
-        assert.equal(result.program, null);
+        assert.equal(result.assembly, null);
     });
 }
 
