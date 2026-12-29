@@ -172,6 +172,9 @@ function writeReceiver(frame: mut<Frame>, source: Source, use: Use, writable: bo
     frame.resultHome = saved !== null && use.mode.owned() ? frame.homes.local(saved) : null;
     const value = writeExpression(frame, source, use.expression, writable);
     frame.resultHome = previous;
+    if (!eventAt(source.body, use.observe).reachable) {
+        return value;
+    }
     const outer = frame.type;
     frame.type = frame.routine.expressionTypes[value];
     const place: borrow<Location | null> = use.place;
@@ -252,8 +255,8 @@ export function writeProjection(
     node: Projection<Use>,
     writable: boolean,
 ): uint32 {
-    const base = writeReceiver(frame, source, node.base, writable || node.base.mode.mutable(), false);
     const part: borrow<Field | SharedField | ArmValue | Element<Use> | ThroughLoan> = node.part;
+    const base = writeReceiver(frame, source, node.base, writable || node.base.mode.mutable(), is<ThroughLoan>(part));
     let receiver = base;
     if (frame.routine.expressionTypes[base].address && is<Field | SharedField | ArmValue | Element<Use>>(part)) {
         const outer = frame.type;
@@ -288,9 +291,6 @@ export function writeProjection(
     }
     if (is<ArmValue>(part)) {
         return armOf(frame, source, receiver, part.type);
-    }
-    if (frame.routine.expressionTypes[receiver].address) {
-        return frame.add(new Syntax(["", ".Value"], [receiver]));
     }
     return receiver;
 }
@@ -355,7 +355,11 @@ export function writeCompare(frame: mut<Frame>, source: Source, id: ExpressionRe
 
 export function writePrefix(frame: mut<Frame>, source: Source, id: ExpressionRef, node: Prefix<Use>): uint32 {
     for (let i: uint32 = 0; i < rowCount(node.effects); i += 1) {
-        const value = writeUse(frame, source, rowAt(node.effects, i));
+        const effect = rowAt(node.effects, i);
+        const value = writeUse(frame, source, effect);
+        if (!eventAt(source.body, effect.observe).reachable) {
+            return value;
+        }
         discard(frame, value);
     }
     return writeUse(frame, source, node.result);
@@ -440,7 +444,7 @@ export function writeConstruct(frame: mut<Frame>, source: Source, id: Expression
     let values: uint32[] = [];
     const binding = source.body.binding(node.receiver);
     const restricted = source.layout.shapes.selected.facts.hasDuty(binding.type);
-    let incremental = binding.storage.partial && restricted;
+    let incremental = frame.type.indirect || (binding.storage.partial && restricted);
     for (let i: uint32 = 0; i < rowCount(node.parts); i += 1) {
         const part = rowAt(node.parts, i);
         if (is<FieldGroup<Use>>(part)) {
@@ -465,6 +469,9 @@ export function writeConstruct(frame: mut<Frame>, source: Source, id: Expression
         const part = rowAt(node.parts, i);
         if (is<Initializer<Use>>(part)) {
             const value = initialValue(frame, source, part, node.receiver);
+            if (!eventAt(source.body, part.value.observe).reachable) {
+                return value;
+            }
             if (incremental) {
                 installField(frame, source, part, node.receiver, value);
             } else {
@@ -472,6 +479,9 @@ export function writeConstruct(frame: mut<Frame>, source: Source, id: Expression
             }
         } else if (is<AppendRange<Use>>(part)) {
             const value = writeUse(frame, source, part.source);
+            if (!eventAt(source.body, part.source.observe).reachable) {
+                return value;
+            }
             if (incremental) {
                 appendRange(frame, source, part, value, slot);
             } else {
@@ -479,6 +489,9 @@ export function writeConstruct(frame: mut<Frame>, source: Source, id: Expression
             }
         } else {
             const value = writeUse(frame, source, part.source);
+            if (!eventAt(source.body, part.source.observe).reachable) {
+                return value;
+            }
             installGroup(frame, source, part, node.receiver, value);
         }
     }
@@ -619,6 +632,9 @@ function lazy(frame: mut<Frame>, source: Source, left: uint32, use: Use, operato
 
 export function writeInto(frame: mut<Frame>, source: Source, use: Use, target: TypeId): uint32 {
     const value = writeUse(frame, source, use);
+    if (!eventAt(source.body, use.observe).reachable) {
+        return value;
+    }
     const saved = use.save;
     const from =
         saved !== null && frame.routine.expressionTypes[value].union

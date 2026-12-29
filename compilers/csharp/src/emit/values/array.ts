@@ -3,7 +3,7 @@ import { Type } from "../../tree/type.js";
 import { DefaultValue, type Expression, Reference } from "../../tree/expression.js";
 import { rowAt, rowCount } from "@platform/list";
 import { AppendRange, Initializer } from "@core/bodies/expressions";
-import { Aggregate, Child, Syntax } from "../../tree/expression.js";
+import { Aggregate, Child, Syntax, Allocate } from "../../tree/expression.js";
 import type { Frame } from "../frame/frame.js";
 import type { Source } from "../frame/source.js";
 import { type Construct } from "@core/bodies/expressions";
@@ -102,6 +102,9 @@ export function elementOf(
 
 export function beginAggregate(frame: mut<Frame>, source: Source, node: Construct<Use>): uint32 {
     const type = frame.type;
+    if (type.indirect) {
+        return frame.add(new Allocate(type));
+    }
     const id = source.body.binding(node.receiver).type;
     const kind = source.program.types.kind(id);
     if (kind.same(kindArray)) {

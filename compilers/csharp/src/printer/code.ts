@@ -550,8 +550,8 @@ function environment(symbols: Symbols, row: Routine, value: Environment): string
         const input = symbols.slots[value.captures[i]];
         fields.push(`f${i} = ${input}`);
     }
-    const data = `new E${value.method} { ${fields.join(", ")} }`;
-    const type = `E${value.method}`;
+    const type = `M0.E${value.method}`;
+    const data = `new ${type} { ${fields.join(", ")} }`;
     if (symbols.environmentEnds.contains(value.method)) {
         return binding(symbols, value.local, value.method, `${type}, ${type}`, data);
     }

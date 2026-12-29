@@ -404,7 +404,11 @@ export function writeStore(frame: mut<Frame>, source: Source, id: StatementRef, 
     const value = frame.routine.expressionTypes[target].address
         ? writeStoredLoan(frame, source, node.value)
         : writeInto(frame, source, node.value, source.body.expression(node.place.expression).type);
-    replaceValue(frame, source, node, target, value);
+    if (eventAt(source.body, node.value.observe).reachable) {
+        replaceValue(frame, source, node, target, value);
+    } else {
+        finishNever(frame, value);
+    }
     if (condition !== null) {
         frame.routine.leave();
     }

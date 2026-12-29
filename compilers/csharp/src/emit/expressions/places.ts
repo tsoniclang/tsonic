@@ -18,7 +18,7 @@ import { Lend, CopyValue, MoveValue, SelectOnly, Proven, TestOnly } from "@progr
 import { Variable } from "../../tree/routine.js";
 import { Declare, Evaluate, If, Raise } from "../../tree/statement.js";
 import { Reference, Syntax, type Expression } from "../../tree/expression.js";
-import { projection } from "../values/place.js";
+import { projection, armOf } from "../values/place.js";
 import type { Frame } from "../frame/frame.js";
 import type { Source } from "../frame/source.js";
 import { type Location, type Use, BoundCheck } from "@program/targets/control/events";
@@ -40,7 +40,11 @@ export function observe(frame: mut<Frame>, source: Source, use: Use, value: uint
         return value;
     }
     if (type.keyword === "global::Tsonic.Runtime.UnionLoan" && is<CopyValue>(use.access)) {
-        const owner = armType(source.layout.shapes, source.body.expression(use.expression).type);
+        const supplied = source.body.expression(use.expression).type;
+        const owner = armType(source.layout.shapes, supplied);
+        if (!owner.union) {
+            return armOf(frame, source, value, supplied);
+        }
         frame.type = owner;
         return frame.add(new Syntax([owner.keyword + ".Read(", ")"], [value]));
     }
@@ -92,7 +96,9 @@ export function save(frame: mut<Frame>, source: Source, use: Use, value: uint32)
     }
     const destination = source.body.binding(saved);
     const input = frame.routine.expressionTypes[value];
-    if (input.address && !destination.mode.owned()) {
+    const keepSlice = input.view && !input.stackOnly && frame.routine.variables[index].type.view;
+    const keepUnion = input.keyword === "global::Tsonic.Runtime.UnionLoan" && frame.routine.variables[index].type.union;
+    if ((input.address || keepSlice || keepUnion) && !destination.mode.owned()) {
         const existing = frame.routine.variables[index];
         let descriptor = new Variable(input, "", existing.scope);
         descriptor.name = existing.name;

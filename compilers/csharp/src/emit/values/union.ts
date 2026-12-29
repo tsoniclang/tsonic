@@ -103,11 +103,13 @@ export function coalesce(frame: mut<Frame>, source: Source, node: Coalesce<Use>,
         }
         return first;
     }
+    const outputType = frame.type;
+    frame.type = frame.routine.expressionTypes[first];
     const held = left.save === null ? frame.keep(first) : first;
+    frame.type = outputType;
     const condition = frame.add(new Syntax(["", ".Tag == 0U"], [held]));
     const empty = frame.routine.child();
     const present = frame.routine.child();
-    const target = frame.type;
     frame.routine.enter(empty);
     const stopped = source.program.types.kind(source.body.expression(fallback.expression).type).same(kindNever);
     const right = stopped ? writeUse(frame, source, fallback) : writeInto(frame, source, fallback, result);
@@ -126,6 +128,11 @@ export function coalesce(frame: mut<Frame>, source: Source, node: Coalesce<Use>,
               ? deliverArms(frame, source, original, result, held)
               : armOf(frame, source, held, result);
     frame.routine.leave();
+    const liveType = frame.routine.expressionTypes[live];
+    const descriptors =
+        liveType.keyword === "global::Tsonic.Runtime.UnionLoan" &&
+        (stopped || frame.routine.expressionTypes[right].keyword === liveType.keyword);
+    const target = descriptors ? liveType : outputType;
     frame.type = target;
     if (stopped) {
         frame.emit(new If(condition, empty, null));

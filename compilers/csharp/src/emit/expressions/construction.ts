@@ -12,7 +12,7 @@ import { enumerate } from "../values/array.js";
 import { rowAt, rowCount } from "@platform/list";
 import { writeUse } from "./expression.js";
 import { Declare, Evaluate, Assign } from "../../tree/statement.js";
-import { Reference, Syntax, FieldAccess, type Expression } from "../../tree/expression.js";
+import { Reference, Syntax, type Expression } from "../../tree/expression.js";
 import type { Frame } from "../frame/frame.js";
 import type { Source } from "../frame/source.js";
 import type { Initializer, AppendRange, FieldGroup } from "@core/bodies/expressions";
@@ -35,7 +35,7 @@ export function installField(
     } else {
         const access = owner.inlineStorage.isEmpty() ? "" : ".Part()";
         const target = !owner.block
-            ? frame.add(new FieldAccess(targetValue, owner.keyword, item.position))
+            ? fieldOf(frame, targetValue, item.position)
             : owner.inlineStorage.isEmpty() && owner.listForm.isEmpty()
               ? frame.add(new Syntax(["", `.Element(${item.position}U)`], [targetValue]))
               : frame.add(new Syntax(["", `${access}[${item.position}]`], [targetValue]));

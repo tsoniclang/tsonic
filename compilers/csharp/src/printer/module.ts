@@ -385,7 +385,7 @@ function dispatch(symbols: Symbols, lines: mut<string[]>, row: Dispatch): void {
 
 function environment(lines: mut<string[]>, row: Routine): void {
     const name = `E${row.method}`;
-    lines.push(`    private partial struct ${name}`);
+    lines.push(`    internal partial struct ${name}`);
     lines.push("    {");
     if (row.consumesEnvironment) {
         lines.push("        internal bool entered;");

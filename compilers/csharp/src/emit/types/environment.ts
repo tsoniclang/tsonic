@@ -51,7 +51,20 @@ export function environment(
                     : observed;
         }
         const item: borrow<Expression> = frame.routine.expressions[value];
-        const slot = is<Reference>(item) && !item.constant ? item.slot : null;
+        const slot =
+            is<Reference>(item) &&
+            !item.constant &&
+            !item.lend &&
+            item.arm === null &&
+            !item.descriptor &&
+            item.materialize === null &&
+            !item.borrowed &&
+            !item.address &&
+            !item.take &&
+            !item.retain &&
+            item.fields.len() === 0
+                ? item.slot
+                : null;
         let home: uint32;
         if (slot !== null) {
             home = slot;
